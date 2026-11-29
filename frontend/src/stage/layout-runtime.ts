@@ -13,6 +13,7 @@ import { ActivityFilterContext } from "./activity/activity-filter-context";
 import { ExportFilterContext } from "./export-filter-context";
 import { MediaDateContext } from "./media-date-context";
 import { ModuleStackNavigationContext } from "./module-stack-navigation-context";
+import { PtzPresentationContext } from "./ptz-presentation-context";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -48,15 +49,6 @@ import {
 
 type PlaceableNode = StageModuleNode | StageComponentNode;
 
-const OVERLAY_AREAS = [
-  "top",
-  "left",
-  "media",
-  "right",
-  "lower",
-  "metadata",
-] as const;
-
 interface PlaceableRecord {
   config?: unknown;
   definition?: PlaceableDefinition<unknown>;
@@ -81,6 +73,7 @@ export class LayoutRuntime implements ReactiveController {
   private readonly _moduleStackNavigation = new ModuleStackNavigationContext(
     (stackId, moduleId) => this._showStackModule(stackId, moduleId),
   );
+  private readonly _ptzPresentation = new PtzPresentationContext();
   private _context: Omit<PlaceableRuntimeContext<never>, "placeableId"> = {};
   private readonly _activeStageIds: Partial<Record<StageVariantName, string>> =
     {};
@@ -118,6 +111,7 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   public hostUpdated(): void {
+    this._mountSlottedComponents();
     for (const record of this._records.values()) {
       if (record.element?.isConnected) this._releasePreparation(record);
     }
@@ -299,12 +293,11 @@ export class LayoutRuntime implements ReactiveController {
     if (placement.node.kind === "stack") {
       return this._renderStack(placement.node, placementStyle);
     }
-    const hasComponents = Object.values(placement.node.slots ?? {}).some(
-      (components) => components && components.length > 0,
+    return this._renderRecord(
+      placement.node,
+      "stage-placement",
+      placementStyle,
     );
-    return hasComponents
-      ? this._renderModule(placement.node, placementStyle)
-      : this._renderRecord(placement.node, "stage-placement", placementStyle);
   }
 
   private _renderContainer(
@@ -352,12 +345,7 @@ export class LayoutRuntime implements ReactiveController {
   private _renderStackModule(
     node: StageModuleNode,
   ): TemplateResult | typeof nothing {
-    const hasComponents = Object.values(node.slots ?? {}).some(
-      (components) => components && components.length > 0,
-    );
-    return hasComponents
-      ? this._renderModule(node, "")
-      : this._renderRecord(node, "stage-stack-module");
+    return this._renderRecord(node, "stage-stack-module");
   }
 
   private _showStackModule(stackId: string, moduleId: string): void {
@@ -394,96 +382,6 @@ export class LayoutRuntime implements ReactiveController {
     this._moduleStackNavigation.retain(stackIds);
   }
 
-  private _renderModule(
-    node: StageModuleNode,
-    placementStyle: string,
-  ): TemplateResult {
-    const slotEntries = Object.entries(node.slots ?? {}).filter(
-      ([name]) => name !== "overlay" && name !== "controls",
-    ) as Array<[StageSlotName, readonly StageComponentNode[]]>;
-    const overlays = node.slots?.overlay ?? [];
-    const controls = node.slots?.controls ?? [];
-    return html`<div
-      class="stage-placement module-composition has-components"
-      data-layout-node=${node.id}
-      data-module-type=${node.moduleType}
-      style=${placementStyle}
-    >
-      ${this._renderRecord(node)}
-      ${slotEntries.map(([name, components]) =>
-        this._renderComponentSlot(name, components),
-      )}
-      ${
-        overlays.length > 0 || controls.length > 0
-          ? this._renderOverlayGrid(overlays, controls)
-          : nothing
-      }
-    </div>`;
-  }
-
-  private _renderOverlayGrid(
-    overlays: readonly StageComponentNode[],
-    controls: readonly StageComponentNode[],
-  ): TemplateResult {
-    return html`<div class="camera-overlay-grid" data-stage-slot="overlay">
-      ${OVERLAY_AREAS.map((area) => {
-        const components = [
-          ...overlays.filter(
-            (component) => (component.overlayRegion ?? "media") === area,
-          ),
-          ...(area === "lower" ? controls : []),
-        ];
-        return html`<div
-          class=${`camera-overlay-area camera-overlay-area-${area}`}
-          data-overlay-area=${area}
-        >
-          ${
-            area === "lower"
-              ? this._renderLowerControls(components)
-              : repeat(
-                  components,
-                  ({ id }) => id,
-                  (component) => this._renderRecord(component),
-                )
-          }
-        </div>`;
-      })}
-    </div>`;
-  }
-
-  private _renderLowerControls(
-    components: readonly StageComponentNode[],
-  ): TemplateResult {
-    return html`${(["leading", "center", "trailing"] as const).map(
-      (region) =>
-        html`<div class=${`lower-control-group ${region}`}>
-          ${repeat(
-            components.filter(
-              (component) => (component.controlRegion ?? "center") === region,
-            ),
-            ({ id }) => id,
-            (component) => this._renderRecord(component),
-          )}
-        </div>`,
-    )}`;
-  }
-
-  private _renderComponentSlot(
-    name: StageSlotName,
-    components: readonly StageComponentNode[],
-  ): TemplateResult {
-    return html`<div
-      class=${`component-slot component-slot-${name}`}
-      data-stage-slot=${name}
-    >
-      ${repeat(
-        components,
-        ({ id }) => id,
-        (component) => this._renderRecord(component, ""),
-      )}
-    </div>`;
-  }
-
   private _renderRecord(
     node: PlaceableNode,
     extraClass = "",
@@ -502,6 +400,7 @@ export class LayoutRuntime implements ReactiveController {
     return html`<div
       class=${classes}
       data-layout-node=${node.id}
+      data-module-type=${node.kind === "module" ? node.moduleType : nothing}
       data-component-type=${
         node.kind === "component" ? node.componentType : nothing
       }
@@ -521,6 +420,41 @@ export class LayoutRuntime implements ReactiveController {
             : nothing
       }
     </div>`;
+  }
+
+  private _mountSlottedComponents(): void {
+    const variant = this._activeVariant();
+    if (!variant) return;
+    for (const module of collectModules(variant.root.children)) {
+      const moduleRecord = this._records.get(module.id);
+      const host = moduleRecord?.element;
+      if (!host || !moduleRecord.visible) continue;
+      let insertionPoint = host.firstChild;
+      for (const [slotName, components] of Object.entries(
+        module.slots ?? {},
+      ) as Array<[StageSlotName, readonly StageComponentNode[]]>) {
+        for (const component of components ?? []) {
+          const record = this._records.get(component.id);
+          const element = record?.element;
+          if (!element || !record?.visible || record.status !== "ready")
+            continue;
+          element.slot = nativeSlotName(slotName, component);
+          element.classList.add("component-node", "placeable-ready");
+          element.dataset.layoutNode = component.id;
+          element.dataset.componentType = component.componentType;
+          if (component.controlRegion) {
+            element.dataset.controlRegion = component.controlRegion;
+          } else delete element.dataset.controlRegion;
+          if (component.overlayRegion) {
+            element.dataset.overlayRegion = component.overlayRegion;
+          } else delete element.dataset.overlayRegion;
+          if (element !== insertionPoint) {
+            host.insertBefore(element, insertionPoint);
+          }
+          insertionPoint = element.nextSibling;
+        }
+      }
+    }
   }
 
   private _syncNode(node: PlaceableNode, visible: boolean): void {
@@ -688,6 +622,7 @@ export class LayoutRuntime implements ReactiveController {
       exportFilter: this._exportFilter,
       mediaDate: this._mediaDate,
       moduleStackNavigation: this._moduleStackNavigation,
+      ptzPresentation: this._ptzPresentation,
     };
     const selected = Object.fromEntries(
       (record.definition?.contextKeys ?? []).map((key) => [key, bindings[key]]),
@@ -773,6 +708,28 @@ function collectStacks(
     if (node.kind === "container") return collectStacks(node.children);
     return node.kind === "stack" ? [node] : [];
   });
+}
+
+function collectModules(
+  placements: readonly StagePlacement[],
+): StageModuleNode[] {
+  return placements.flatMap(({ node }) => {
+    if (node.kind === "container") return collectModules(node.children);
+    return node.kind === "stack" ? [...node.children] : [node];
+  });
+}
+
+function nativeSlotName(
+  slot: StageSlotName,
+  component: StageComponentNode,
+): string {
+  if (slot === "controls") {
+    return `controls-${component.controlRegion ?? "center"}`;
+  }
+  if (slot === "overlay") {
+    return `overlay-${component.overlayRegion ?? "media"}`;
+  }
+  return slot;
 }
 
 function modulePlaceables(

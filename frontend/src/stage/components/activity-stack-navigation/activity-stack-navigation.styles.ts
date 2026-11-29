@@ -2,51 +2,25 @@ import { css } from "lit";
 
 import { roundButtonStyles } from "../../../ui/controls/overlay-control.styles";
 
-export const activityNavigationStyles = [
+export const activityStackNavigationStyles = [
   ...roundButtonStyles,
   css`
-    :host {
-      display: block;
-      box-sizing: border-box;
-      inline-size: 100%;
+    :host,
+    nav {
+      display: flex;
+      align-items: center;
       min-inline-size: 0;
+    }
+
+    :host {
+      box-sizing: border-box;
+      inline-size: max-content;
       pointer-events: auto;
     }
 
-    nav,
-    .stage-stack-accessories {
-      align-items: center;
-      display: flex;
-      gap: var(--wzc-stage-stack-navigation-gap);
-    }
-
     nav {
+      gap: var(--wzc-stage-stack-navigation-gap);
       block-size: var(--wzc-stage-stack-button-size);
-      box-sizing: border-box;
-      justify-content: flex-start;
-      padding-block: 0;
-    }
-
-    .stage-stack-accessories {
-      margin-inline-start: auto;
-    }
-
-    .stage-stack-accessories > * {
-      margin-inline-start: 0;
-    }
-
-    :host([presentation="rail"]) nav,
-    :host([presentation="rail"]) .stage-stack-accessories {
-      flex-direction: column;
-    }
-
-    :host([presentation="rail"]) nav {
-      inline-size: max-content;
-    }
-
-    :host([presentation="rail"]) .stage-stack-accessories {
-      margin-block-start: auto;
-      margin-inline-start: 0;
     }
 
     .stage-stack-button {
@@ -66,18 +40,15 @@ export const activityNavigationStyles = [
       margin-inline-start: var(--wzc-stage-stack-navigation-padding);
     }
 
-    :host([presentation="rail"]) .stage-stack-button:first-child {
-      margin-inline-start: 0;
-    }
-
-    .stage-stack-button.active {
+    .stage-stack-button.active,
+    .stage-stack-button:active:not(.active) {
       --wzc-round-button-background: var(
         --wzc-stage-stack-button-active-background
       );
       --wzc-round-button-color: var(--wzc-stage-stack-button-active-color);
-      --wzc-round-button-hover-background: var(
-        --wzc-stage-stack-button-active-background
-      );
+    }
+
+    .stage-stack-button.active {
       color: var(--wzc-stage-stack-button-active-color);
       opacity: 1;
     }
@@ -92,13 +63,6 @@ export const activityNavigationStyles = [
     .stage-stack-button:focus-visible:not(.active),
     .stage-stack-button.hovered:not(.active, :disabled) {
       color: var(--wzc-stage-stack-button-hover-color);
-    }
-
-    .stage-stack-button:active:not(.active) {
-      --wzc-round-button-background: var(
-        --wzc-stage-stack-button-active-background
-      );
-      --wzc-round-button-color: var(--wzc-stage-stack-button-active-color);
     }
   `,
 ];

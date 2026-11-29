@@ -268,7 +268,7 @@ absolute-offset system may coexist with this grid.
 
 This diagram describes Camera Only and the built-in Full Stage below 600px.
 At 600px and wider in Full Stage, linked-light and two-way-talk use their
-toolbar presentation in the centered activity-navigation content slot; they
+toolbar presentation in the layout-only Toolbar module's center slot; they
 are not Camera-overlay children and do not follow its hide timer. PTZ remains
 in Camera's lower trailing area. Responsive Stage composition owns that move,
 while each component remains an independently placeable capability.

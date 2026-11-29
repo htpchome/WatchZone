@@ -411,6 +411,24 @@ export class CameraModule extends LitElement {
           </div>`,
         )}
       </div>
+      <div class="camera-overlay-grid" aria-hidden="false">
+        <slot
+          name="overlay-top"
+          @slotchange=${this._handleOverlayTopSlotChange}
+        ></slot>
+        <slot name="overlay-left"></slot>
+        <slot name="overlay-media"></slot>
+        <slot name="overlay-right"></slot>
+        <div class="camera-overlay-lower">
+          <slot name="controls-leading"></slot>
+          <span class="camera-overlay-center">
+            <slot name="overlay-lower"></slot>
+            <slot name="controls-center"></slot>
+          </span>
+          <slot name="controls-trailing"></slot>
+        </div>
+        <slot name="overlay-metadata"></slot>
+      </div>
       <button
         class=${
           this._navigationVisible
@@ -530,6 +548,16 @@ export class CameraModule extends LitElement {
     if (event.pointerType === "touch") return;
     this._releaseNavigationOverlayHold ??=
       this.cameraSession?.session?.holdOverlay();
+  };
+
+  private readonly _handleOverlayTopSlotChange = (event: Event): void => {
+    const slot = event.currentTarget as HTMLSlotElement;
+    const assigned = slot.assignedElements();
+    slot.classList.toggle(
+      "slideshow-only",
+      assigned.length === 1 &&
+        assigned[0]?.getAttribute("data-component-type") === "slideshow",
+    );
   };
 
   private readonly _handleNavigationPointerLeave = (): void => {

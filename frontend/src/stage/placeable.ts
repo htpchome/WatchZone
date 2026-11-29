@@ -6,6 +6,7 @@ import type { LocalizeFunction } from "../core/localization";
 import type { TranslationKey } from "../core/localization";
 import type { MediaDateContext } from "./media-date-context";
 import type { ExportFilterContext } from "./export-filter-context";
+import type { PtzPresentationContext } from "./ptz-presentation-context";
 import type {
   ModuleStackNavigationContext,
   StageStackAccessoryConfiguration,
@@ -30,6 +31,7 @@ export interface PlaceableContextBindings {
   readonly exportFilter: ExportFilterContext;
   readonly mediaDate: MediaDateContext;
   readonly moduleStackNavigation: ModuleStackNavigationContext;
+  readonly ptzPresentation: PtzPresentationContext;
 }
 
 export type PlaceableContextKey = keyof PlaceableContextBindings;

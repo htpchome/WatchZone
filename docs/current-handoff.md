@@ -7,15 +7,29 @@ precedence.
 ## Current state
 
 - Branch: `main`.
-- HEAD before the current uncommitted change: `b465a96b`
-  (`v0.0.5-dev.69`).
-- Application version: `0.0.5-dev.69`.
+- HEAD before the current uncommitted change: `ebf5c71`
+  (`v0.0.5-dev.71`).
+- Application version: `0.0.5-dev.72`.
 - Home Assistant config-entry schema: **2**.
-- The current uncommitted change removes the provisional wide Stage that could
-  paint before a portrait card received its first container measurement.
-- An unmeasured Stage mounts no responsive variant. The card measures its shell
-  on the first scheduled layout measurement, then mounts the correct compact or
-  wide variant once.
+- The current uncommitted change replaces the former Activity Navigation module
+  with a layout-only Toolbar module whose real native `leading`, `center`, and
+  `trailing` slots own independently loaded components.
+- Activity Stack Navigation, activity actions, filter, calendar, and PTZ
+  presentation toggle are separate Toolbar components. The removed legacy
+  Activity Navigation module is not retained as a parallel architecture.
+- Reviews, Recordings, and Exports remain the only activity-stack modules. The
+  PTZ Panel is now an independent auxiliary/backsheet surface in the activity
+  content region. Its toggle does not change the selected activity module, and
+  closing it reveals that still-selected module.
+- Stage components are mounted as stable light-DOM children of their configured
+  module and assigned native named slots. Only an explicit Camera `overlay`
+  slot grants overlay geometry; capability components are no longer painted in
+  an external renderer-owned layer over a module.
+- Camera Navigation remains an independent sibling module. It is not a Camera
+  footer or component.
+- An unmeasured Stage still mounts no responsive variant. The card measures its
+  shell on the first scheduled layout measurement, then mounts the correct
+  compact or wide variant once.
 - Phone browsers and PWAs now retain the compact, single-column Stage in both
   orientations. Companion App phones and tablets use the compact Stage in
   portrait and the wide-short Stage in landscape. Tablet and desktop browsers
@@ -52,7 +66,6 @@ The restored Vite configuration again uses Vite 8.3.5's implicit
 Firefox 114+, and Safari 16.4+. This is a syntax-transformation floor, not a
 runtime polyfill guarantee. CameraOptics does not claim support for Android
 WebView 86 or 108 in this restored state.
-
 
 ## Earlier backend schema failure
 

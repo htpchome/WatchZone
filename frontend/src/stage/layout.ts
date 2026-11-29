@@ -14,7 +14,14 @@ export type StageLayoutClientMode =
   | typeof STAGE_LAYOUT_CONTAINER
   | typeof STAGE_LAYOUT_PHONE_BROWSER;
 export type StageProfile = "mobile" | "standard";
-export type StageSlotName = "content" | "controls" | "footer" | "overlay";
+export type StageSlotName =
+  | "center"
+  | "content"
+  | "controls"
+  | "footer"
+  | "leading"
+  | "overlay"
+  | "trailing";
 export type StageControlRegion = "leading" | "center" | "trailing";
 export type StageOverlayRegion =
   "top" | "left" | "media" | "right" | "lower" | "metadata";
@@ -346,7 +353,15 @@ function validateSlots(
   const source = objectValue(value, "module.slots");
   const result: Partial<Record<StageSlotName, readonly StageComponentNode[]>> =
     {};
-  for (const name of ["content", "controls", "footer", "overlay"] as const) {
+  for (const name of [
+    "leading",
+    "center",
+    "trailing",
+    "content",
+    "controls",
+    "footer",
+    "overlay",
+  ] as const) {
     const nodes = source[name];
     if (nodes === undefined) continue;
     if (!Array.isArray(nodes)) {

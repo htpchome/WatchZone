@@ -432,8 +432,9 @@ renderer may compose them in a typed module stack that owns only the ordered
 selection controls and active-child lifecycle.
 
 A **module** is a major Stage content system. It may publish semantic slots
-named `content`, `overlay`, `controls`, or `footer`. Camera and the future events
-surface are modules. A **component** is a portable capability presentation
+such as `content`, `overlay`, `controls`, `leading`, `center`, `trailing`, or
+`footer`. Camera, Camera Navigation, Toolbar, and activity surfaces are
+modules. A **component** is a portable capability presentation
 placed in a compatible module slot. PTZ and two-way talk are components. A
 **container** owns logical grid placement and no feature behavior. A
 **presentation** is private rendering inside its owner; camera live video is a
@@ -452,6 +453,11 @@ Modules and components never import one another or another placeable of their
 own kind. Composition belongs to the Stage renderer through stable Stage
 contracts and typed runtime context. Moving a component to another compatible
 slot must not require changing its provider transport.
+
+The renderer mounts a component as a stable light-DOM child of its configured
+module and assigns the module's native named slot. A component is never painted
+as an external sibling over a module. Only a component deliberately placed in
+an `overlay` slot may overlay its module's private presentation.
 
 The camera module is a composition boundary, not a monolithic media player. It
 owns the active camera and presentation choice while composing an internal
@@ -863,11 +869,12 @@ a saved layout contains:
   not feed back into structural selection.
 - Creation and modification metadata where useful.
 
-The root is a typed grid container whose placements contain module nodes or
+The root is a typed grid container whose placements contain nested containers,
+module nodes, or
 module-stack nodes. Module stacks own the ordered selection state between child
-modules and no feature behavior. Independently placeable navigation modules may
-consume that state through typed Stage context. Module nodes may publish typed
-component slots.
+modules and no feature behavior. Independently placeable navigation components
+may consume that state through typed Stage context after being placed in a
+compatible module slot. Module nodes may publish typed component slots.
 Containers control placement, modules control major content behavior, and
 components control portable capability presentation. None may absorb another
 category's responsibility.

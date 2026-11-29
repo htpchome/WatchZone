@@ -8,4 +8,10 @@ export const panelStyles = css`
     min-inline-size: 0;
     min-block-size: 0;
   }
+
+  slot[name="content"] {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
 `;

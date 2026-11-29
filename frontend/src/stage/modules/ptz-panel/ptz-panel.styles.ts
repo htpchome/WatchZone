@@ -5,14 +5,24 @@ export const ptzPanelStyles = css`
     display: none;
     box-sizing: border-box;
     inline-size: 100%;
-    block-size: calc(100% - var(--wzc-stage-module-gap));
+    block-size: 100%;
     min-block-size: var(--wzc-ptz-panel-module-min-block-size);
-    margin-block-start: var(--wzc-stage-module-gap);
     background: var(--wzc-ptz-panel-module-background);
     border-radius: var(--wzc-ptz-panel-module-radius);
   }
 
-  :host([available]) {
+  :host([available][open]) {
     display: block;
+  }
+
+  slot[name="content"] {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  ::slotted(*) {
+    inline-size: 100%;
+    block-size: 100%;
   }
 `;

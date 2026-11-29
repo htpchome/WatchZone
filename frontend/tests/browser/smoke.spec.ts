@@ -934,7 +934,9 @@ test("uses the first real touch only to reveal hidden media controls", async ({
     });
 
     const viewport = card.locator("wzc-camera-live .viewport").first();
-    const slideshow = card.locator("wzc-slideshow button");
+    const slideshow = card.locator(
+      'wzc-slideshow[data-layout-node="wzc:default-slideshow-component"] button',
+    );
     await expect(slideshow).toHaveCount(1);
     await expect(slideshow).toBeHidden({
       timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
@@ -3744,7 +3746,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     };
   });
 
-  const stackNavigation = page.locator(".stage-stack-navigation");
+  const stackNavigation = page.locator("wzc-activity-stack-navigation nav");
   const stackButtons = stackNavigation.locator(".stage-stack-button");
   await expect(stackButtons).toHaveCount(3);
   const reviewTiles = page.locator("wzc-reviews .tile");
@@ -6311,9 +6313,13 @@ test("switches activity and recordings through the shared media calendar", async
     };
   });
 
-  const navigation = page.locator(".stage-stack-navigation");
-  const filter = navigation.locator("wzc-activity-filter");
-  const calendar = navigation.locator("wzc-activity-calendar");
+  const navigation = page.locator("wzc-toolbar .toolbar");
+  const filter = page.locator(
+    "wzc-activity-filter-control wzc-activity-filter",
+  );
+  const calendar = page.locator(
+    "wzc-activity-calendar-control wzc-activity-calendar",
+  );
   const trigger = calendar.locator(".calendar-trigger");
   await expect(page.locator("wzc-reviews .tile")).toHaveCount(2);
   const reviewDayHeaders = page.locator("wzc-reviews wzc-media-day-header");
@@ -6332,28 +6338,27 @@ test("switches activity and recordings through the shared media calendar", async
   await expect(loadingSurface).toHaveCSS("color", "rgb(0, 0, 0)");
   await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(trigger).toHaveCSS("border-top-width", "0px");
-  const alignment = await navigation.evaluate((node) => {
-    const navigationRect = node.getBoundingClientRect();
-    const filterRect = node
-      .querySelector("wzc-activity-filter")
-      ?.getBoundingClientRect();
-    const calendarRect = node
-      .querySelector("wzc-activity-calendar")
-      ?.getBoundingClientRect();
-    const triggerRect = node
-      .querySelector("wzc-activity-calendar")
-      ?.shadowRoot?.querySelector("button")
-      ?.getBoundingClientRect();
-    return {
-      endGap: calendarRect ? navigationRect.right - calendarRect.right : -1,
-      filterBeforeCalendar:
-        filterRect && calendarRect
-          ? filterRect.right <= calendarRect.left
-          : false,
-      triggerHeight: triggerRect?.height ?? 0,
-      triggerWidth: triggerRect?.width ?? 0,
-    };
-  });
+  const [navigationRect, filterRect, calendarRect, triggerRect] =
+    await Promise.all([
+      navigation.boundingBox(),
+      filter.boundingBox(),
+      calendar.boundingBox(),
+      trigger.boundingBox(),
+    ]);
+  const alignment = {
+    endGap:
+      navigationRect && calendarRect
+        ? navigationRect.x +
+          navigationRect.width -
+          (calendarRect.x + calendarRect.width)
+        : -1,
+    filterBeforeCalendar:
+      filterRect && calendarRect
+        ? filterRect.x + filterRect.width <= calendarRect.x
+        : false,
+    triggerHeight: triggerRect?.height ?? 0,
+    triggerWidth: triggerRect?.width ?? 0,
+  };
   expect(alignment.endGap).toBeLessThanOrEqual(1);
   expect(alignment.filterBeforeCalendar).toBe(true);
   expect(alignment.triggerHeight).toBeGreaterThanOrEqual(44);
@@ -6459,7 +6464,10 @@ test("switches activity and recordings through the shared media calendar", async
   await filter.locator(".reset").click();
   await expect(page.locator("wzc-reviews .tile")).toHaveCount(2);
 
-  await navigation.locator(".stage-stack-button").nth(1).click();
+  await page
+    .locator("wzc-activity-stack-navigation .stage-stack-button")
+    .nth(1)
+    .click();
   const recordings = page.locator("wzc-recordings");
   await expect(recordings.locator(".tile")).toHaveCount(8);
   await page.locator("camera-optics-card").evaluate((element) => {
@@ -6959,7 +6967,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await expect(
     page.locator("wzc-camera-navigation button[role='tab']"),
   ).toHaveCount(2);
-  const navigation = page.locator(".stage-stack-navigation");
+  const navigation = page.locator("wzc-activity-stack-navigation nav");
   const exportsButton = navigation.getByRole("button", { name: "Exports" });
   await exportsButton.click();
   await expect(exportsButton).toHaveAttribute("aria-pressed", "true");
@@ -7031,7 +7039,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   );
   await listToggle.click();
   await expect(collection).toHaveClass(/\blist\b/);
-  const exportCalendar = navigation.locator("wzc-activity-calendar");
+  const exportCalendar = page.locator(
+    "wzc-activity-calendar-control wzc-activity-calendar",
+  );
   const exportCalendarTrigger = exportCalendar.locator(".calendar-trigger");
   await expect(exportCalendarTrigger).toBeDisabled();
   await expect(exportCalendarTrigger).toHaveAttribute(
@@ -7202,7 +7212,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await expect(hoverPreview).toHaveCount(0);
   await expect(page.locator("wzc-export-media-dialog dialog")).toHaveCount(0);
 
-  const filter = navigation.locator("wzc-export-filter");
+  const filter = page.locator("wzc-activity-filter-control wzc-export-filter");
   await filter.locator(".filter-trigger").click();
   await expect(filter.locator(".popover")).toBeVisible();
   await expect(filter.getByLabel("Newest first")).toBeChecked();
@@ -7960,8 +7970,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     /swiper-initialized/,
   );
   const controlsSlot = page.locator(".camera-overlay-grid");
-  const activityNavigationComposition = page.locator(
-    '.module-composition[data-module-type="activity-navigation"]',
+  const activityToolbarPlacement = page.locator(
+    '[data-module-type="toolbar"][data-layout-node="wzc:default-activity-toolbar-module"]',
+  );
+  const activityToolbar = activityToolbarPlacement.locator(
+    ":scope > wzc-toolbar",
   );
   const selectedLiveViewport = camera
     .locator(".swiper-slide-active wzc-camera-live .viewport")
@@ -7971,11 +7984,15 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     .first();
   await selectedLiveViewport.hover();
   const talk = page.locator("wzc-two-way-talk");
-  const ptz = page.locator("wzc-ptz");
+  const ptz = page.locator(
+    'wzc-ptz[data-layout-node="wzc:default-ptz-component"]',
+  );
   const lights = page.locator("wzc-light-control");
   const cameraPicker = page.locator("wzc-camera-switcher .trigger");
   const slideshowButton = page.locator("wzc-slideshow button");
-  const sourceBadge = selectedLiveViewport.locator(".source-indicator .badge");
+  const sourceBadge = selectedLiveViewport
+    .locator(".source-indicator .badge")
+    .first();
   const talkButton = talk.locator("button.inactive");
   const ptzControl = ptz.locator(".ptz-control");
   const ptzCollapse = ptz.locator("button.center-toggle");
@@ -7988,72 +8005,62 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(talk).toHaveAttribute("presentation", "standard");
   await expect(lights).toHaveAttribute("presentation", "standard");
   await expect(
-    activityNavigationComposition.locator("wzc-two-way-talk"),
+    activityToolbar.locator(":scope > wzc-two-way-talk"),
   ).toHaveCount(1);
   await expect(
-    activityNavigationComposition.locator("wzc-light-control"),
+    activityToolbar.locator(":scope > wzc-light-control"),
   ).toHaveCount(1);
+  await expect(talk).toHaveAttribute("slot", "center");
+  await expect(lights).toHaveAttribute("slot", "center");
   const activityStack = page.locator(
     '[data-layout-node="wzc:default-activity-stack"]',
   );
-  const activityNavigationContent = activityNavigationComposition.locator(
-    "wzc-activity-navigation nav",
+  const activityNavigation = activityToolbar.locator(
+    ":scope > wzc-activity-stack-navigation",
   );
-  const activityNavigationModuleSlot = activityNavigationComposition.locator(
-    ":scope > .module-slot",
-  );
-  const activityNavigationComponentSlot = activityNavigationComposition.locator(
-    ":scope > .component-slot-content",
-  );
+  await expect(activityNavigation).toHaveAttribute("slot", "leading");
+  const activityNavigationContent = activityNavigation.locator("nav");
   const activityNavigationFirstButton = activityNavigationContent
     .locator("button")
     .first();
   const cameraPlacement = page.locator(
-    '.module-composition[data-layout-node="wzc:default-camera-module"]',
+    '[data-module-type="camera"][data-layout-node="wzc:default-camera-module"]',
   );
   const cameraNavigationSurface = page.locator("wzc-camera-navigation nav");
   await expect(activityStack).toBeVisible();
   await expect(activityNavigationContent).toBeVisible();
-  await expect(activityNavigationModuleSlot).toBeVisible();
-  await expect(activityNavigationComponentSlot).toBeVisible();
+  await expect(activityToolbar).toBeVisible();
   const [
     activityStackBox,
-    activityNavigationCompositionBox,
+    activityToolbarBox,
     activityNavigationContentBox,
     activityNavigationFirstButtonBox,
-    activityNavigationModuleSlotBox,
-    activityNavigationComponentSlotBox,
     cameraNavigationSurfaceBox,
     cameraPlacementBox,
     lightBox,
     talkBox,
   ] = await Promise.all([
     activityStack.boundingBox(),
-    activityNavigationComposition.boundingBox(),
+    activityToolbar.boundingBox(),
     activityNavigationContent.boundingBox(),
     activityNavigationFirstButton.boundingBox(),
-    activityNavigationModuleSlot.boundingBox(),
-    activityNavigationComponentSlot.boundingBox(),
     cameraNavigationSurface.boundingBox(),
     cameraPlacement.boundingBox(),
     lights.boundingBox(),
     talk.boundingBox(),
   ]);
   expect(activityStackBox).not.toBeNull();
-  expect(activityNavigationCompositionBox).not.toBeNull();
+  expect(activityToolbarBox).not.toBeNull();
   expect(activityNavigationContentBox).not.toBeNull();
   expect(activityNavigationFirstButtonBox).not.toBeNull();
-  expect(activityNavigationModuleSlotBox).not.toBeNull();
-  expect(activityNavigationComponentSlotBox).not.toBeNull();
   expect(cameraNavigationSurfaceBox).not.toBeNull();
   expect(cameraPlacementBox).not.toBeNull();
   expect(lightBox).not.toBeNull();
   expect(talkBox).not.toBeNull();
   if (activityStackBox) {
     for (const navigationBox of [
-      activityNavigationCompositionBox,
+      activityToolbarBox,
       activityNavigationContentBox,
-      activityNavigationModuleSlotBox,
     ]) {
       if (!navigationBox) continue;
       expect(navigationBox.y + navigationBox.height).toBeLessThanOrEqual(
@@ -8061,29 +8068,20 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       );
     }
   }
-  if (activityNavigationCompositionBox) {
+  if (activityToolbarBox) {
     for (const containedBox of [
-      activityNavigationModuleSlotBox,
-      activityNavigationComponentSlotBox,
+      activityNavigationContentBox,
       lightBox,
       talkBox,
     ]) {
       if (!containedBox) continue;
-      expect(containedBox.x).toBeGreaterThanOrEqual(
-        activityNavigationCompositionBox.x - 1,
-      );
-      expect(containedBox.y).toBeGreaterThanOrEqual(
-        activityNavigationCompositionBox.y - 1,
-      );
+      expect(containedBox.x).toBeGreaterThanOrEqual(activityToolbarBox.x - 1);
+      expect(containedBox.y).toBeGreaterThanOrEqual(activityToolbarBox.y - 1);
       expect(containedBox.x + containedBox.width).toBeLessThanOrEqual(
-        activityNavigationCompositionBox.x +
-          activityNavigationCompositionBox.width +
-          1,
+        activityToolbarBox.x + activityToolbarBox.width + 1,
       );
       expect(containedBox.y + containedBox.height).toBeLessThanOrEqual(
-        activityNavigationCompositionBox.y +
-          activityNavigationCompositionBox.height +
-          1,
+        activityToolbarBox.y + activityToolbarBox.height + 1,
       );
     }
   }
@@ -8280,14 +8278,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await ptzTrigger.click();
   await expect(ptzControl).toHaveClass(/\bexpanded\b/);
   await ptzControl.hover();
-  await expect(ptz.locator("xpath=..")).toHaveAttribute(
+  await expect(ptz).toHaveAttribute(
     "data-layout-node",
     "wzc:default-ptz-component",
   );
-  await expect(ptz.locator("xpath=..")).toHaveAttribute(
-    "data-control-region",
-    "trailing",
-  );
+  await expect(ptz).toHaveAttribute("data-control-region", "trailing");
   await expect(lightButton).toBeVisible();
   await expect(lightIcon).toBeVisible();
   await expect(lightButton).toHaveAttribute("title", "Turn off Porch");
@@ -8367,12 +8362,17 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       };
     });
 
-  const overlayAreas = page.locator(".camera-overlay-area");
-  await expect(page.locator('[data-stage-slot="overlay"]')).toHaveCount(1);
+  const overlayAreas = camera.locator(
+    ".camera-overlay-grid > slot, .camera-overlay-lower",
+  );
   await expect(overlayAreas).toHaveCount(6);
   expect(
     await overlayAreas.evaluateAll((areas) =>
-      areas.map((area) => area.getAttribute("data-overlay-area")),
+      areas.map((area) =>
+        area instanceof HTMLSlotElement
+          ? area.name.replace("overlay-", "")
+          : "lower",
+      ),
     ),
   ).toEqual(["top", "left", "media", "right", "lower", "metadata"]);
   const areaBoxes = await overlayAreas.evaluateAll((areas) =>
@@ -8380,7 +8380,9 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       areas.map((area) => {
         const rect = area.getBoundingClientRect();
         return [
-          area.getAttribute("data-overlay-area"),
+          area instanceof HTMLSlotElement
+            ? area.name.replace("overlay-", "")
+            : "lower",
           {
             bottom: rect.bottom,
             height: rect.height,
@@ -8419,6 +8421,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   expect(lowerArea.left).toBeCloseTo(leftArea.right, 1);
   expect(lowerArea.right).toBeCloseTo(rightArea.left, 1);
   expect(lowerArea.bottom).toBeCloseTo(metadataArea.top, 1);
+  expect(ptzHostBox.x + ptzHostBox.width).toBeCloseTo(lowerArea.right, 0);
   expect(controlsSlotBox.x).toBeCloseTo(cameraBox.x, 1);
   expect(controlsSlotBox.y).toBeCloseTo(cameraBox.y, 1);
   expect(controlsSlotBox.width).toBeCloseTo(cameraBox.width, 1);
@@ -8461,23 +8464,22 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     lightHostBox.y + lightHostBox.height,
     0,
   );
-  const activityNavigationBox =
-    await activityNavigationComposition.boundingBox();
-  const talkPlacementBox = await talk.locator("xpath=..").boundingBox();
-  expect(activityNavigationBox).not.toBeNull();
+  const toolbarBox = await activityToolbar.boundingBox();
+  const talkPlacementBox = await talk.boundingBox();
+  expect(toolbarBox).not.toBeNull();
   expect(talkPlacementBox).not.toBeNull();
-  if (!activityNavigationBox || !talkPlacementBox) return;
+  if (!toolbarBox || !talkPlacementBox) return;
   expect(talkPlacementBox.x + talkPlacementBox.width / 2).toBeCloseTo(
-    activityNavigationBox.x + activityNavigationBox.width / 2,
+    toolbarBox.x + toolbarBox.width / 2,
     0,
   );
   expect(talkHostBox.x + talkHostBox.width / 2).toBeCloseTo(
-    activityNavigationBox.x + activityNavigationBox.width / 2,
+    toolbarBox.x + toolbarBox.width / 2,
     0,
   );
-  expect(lightHostBox.y).toBeGreaterThanOrEqual(activityNavigationBox.y);
+  expect(lightHostBox.y).toBeGreaterThanOrEqual(toolbarBox.y);
   expect(talkHostBox.y + talkHostBox.height).toBeLessThanOrEqual(
-    activityNavigationBox.y + activityNavigationBox.height,
+    toolbarBox.y + toolbarBox.height,
   );
   expect(
     talkHostBox.x - (lightHostBox.x + lightHostBox.width),
@@ -8921,11 +8923,13 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await activeTalkCenter.click();
   await expect(talkButton).toBeVisible();
   const lowerAreaBox = await page
-    .locator(".camera-overlay-area-lower")
+    .locator(".camera-overlay-lower")
     .boundingBox();
+  const restoredPtzHostBox = await ptz.boundingBox();
   expect(lowerAreaBox).not.toBeNull();
-  if (!lowerAreaBox) return;
-  expect(ptzHostBox.x + ptzHostBox.width).toBeCloseTo(
+  expect(restoredPtzHostBox).not.toBeNull();
+  if (!lowerAreaBox || !restoredPtzHostBox) return;
+  expect(restoredPtzHostBox.x + restoredPtzHostBox.width).toBeCloseTo(
     lowerAreaBox.x + lowerAreaBox.width,
     0,
   );
@@ -9153,14 +9157,8 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(talk).toHaveAttribute("presentation", "overlay");
   await expect(lights).toHaveAttribute("presentation", "overlay");
-  await expect(talk.locator("xpath=..")).toHaveAttribute(
-    "data-control-region",
-    "center",
-  );
-  await expect(lights.locator("xpath=..")).toHaveAttribute(
-    "data-control-region",
-    "leading",
-  );
+  await expect(talk).toHaveAttribute("data-control-region", "center");
+  await expect(lights).toHaveAttribute("data-control-region", "leading");
   await expect
     .poll(async () => {
       const [stageBox, controlBox] = await Promise.all([
@@ -9206,7 +9204,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     .first();
   const mobileResizeHandleBox = await mobileResizeHandle.boundingBox();
   const mobileMetadataAreaBox = await page
-    .locator(".camera-overlay-area-metadata")
+    .locator('slot[name="overlay-metadata"]')
     .boundingBox();
   expect(mobileCameraBox).not.toBeNull();
   if (mobileCameraBox) {
@@ -9279,7 +9277,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       mobilePtzBox
     ) {
       const mobileLowerAreaBox = await page
-        .locator(".camera-overlay-area-lower")
+        .locator(".camera-overlay-lower")
         .boundingBox();
       expect(mobileLowerAreaBox).not.toBeNull();
       if (!mobileLowerAreaBox) return;
@@ -9365,7 +9363,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
 
       await mobileResizeHandle.focus();
       await expect(mobileResizeHandle).toHaveCSS("outline-style", "none");
-      const cameraComposition = page.locator(".module-composition").first();
+      const cameraComposition = camera;
       const [initialModuleBox, initialCompositionBox] = await Promise.all([
         camera.boundingBox(),
         cameraComposition.boundingBox(),
@@ -9379,14 +9377,18 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         1,
       );
 
+      const dragHandleBox = await mobileResizeHandle.boundingBox();
+      expect(dragHandleBox).not.toBeNull();
+      if (!dragHandleBox) return;
+
       await page.mouse.move(
-        mobileResizeHandleBox.x + mobileResizeHandleBox.width / 2,
-        mobileResizeHandleBox.y + mobileResizeHandleBox.height - 8,
+        dragHandleBox.x + dragHandleBox.width / 2,
+        dragHandleBox.y + dragHandleBox.height - 8,
       );
       await page.mouse.down();
       await page.mouse.move(
-        mobileResizeHandleBox.x + mobileResizeHandleBox.width / 2,
-        mobileResizeHandleBox.y + mobileResizeHandleBox.height + 22,
+        dragHandleBox.x + dragHandleBox.width / 2,
+        dragHandleBox.y + dragHandleBox.height + 22,
       );
       await page.mouse.up();
 
@@ -9450,9 +9452,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         expect(mobileDimmerBox.width).toBeLessThan(
           desktopDimmerBox?.width ?? Number.POSITIVE_INFINITY,
         );
-        expect(mobileDimmerBox.x).toBeGreaterThanOrEqual(mobileCameraBox.x);
+        expect(mobileDimmerBox.x).toBeGreaterThanOrEqual(
+          resizedMobileCameraBox.x,
+        );
         expect(mobileDimmerBox.x + mobileDimmerBox.width).toBeLessThanOrEqual(
-          mobileCameraBox.x + mobileCameraBox.width + 1,
+          resizedMobileCameraBox.x + resizedMobileCameraBox.width + 1,
         );
         expect(mobileDimmerBox.y).toBeGreaterThanOrEqual(
           resizedMobileCameraBox.y,
@@ -9529,7 +9533,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   }
 });
 
-test("opens the PTZ panel and recalls a provider preset without a stop subscription", async ({
+test("toggles the PTZ backsheet without changing the activity selection and recalls a provider preset", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 390 });
@@ -9580,24 +9584,29 @@ test("opens the PTZ panel and recalls a provider preset without a stop subscript
     };
   });
 
-  const ptzNavigation = page.locator(
-    "wzc-activity-navigation button[title='PTZ']",
+  const reviewsNavigation = page.locator(
+    "wzc-activity-stack-navigation button[title='Reviews']",
   );
-  await expect(ptzNavigation).toBeVisible();
-  await ptzNavigation.click();
+  const ptzToggle = page.locator("wzc-ptz-presentation-toggle button");
+  await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
+  await expect(ptzToggle).toBeVisible();
+  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
+  await ptzToggle.click();
+  await expect(ptzToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
 
   const panel = page.locator("wzc-ptz[presentation='panel']");
   await expect(panel).toBeVisible();
-  const [navigationBox, panelModuleBox] = await Promise.all([
-    page.locator("wzc-activity-navigation").boundingBox(),
+  const [toolbarBox, panelModuleBox] = await Promise.all([
+    page.locator("wzc-toolbar").boundingBox(),
     page.locator("wzc-ptz-panel").boundingBox(),
   ]);
-  expect(navigationBox).not.toBeNull();
+  expect(toolbarBox).not.toBeNull();
   expect(panelModuleBox).not.toBeNull();
-  if (navigationBox && panelModuleBox) {
+  if (toolbarBox && panelModuleBox) {
     expect(
-      panelModuleBox.y - (navigationBox.y + navigationBox.height),
-    ).toBeGreaterThan(0);
+      panelModuleBox.y - (toolbarBox.y + toolbarBox.height),
+    ).toBeGreaterThanOrEqual(-1);
   }
   await expect(panel.locator("button.wedge")).toHaveCount(4);
   await expect(panel.locator("button.center-half")).toHaveCount(2);
@@ -9666,6 +9675,10 @@ test("opens the PTZ panel and recalls a provider preset without a stop subscript
       ).presetMessages?.some(({ type }) => type === "camera_optics/ptz/move"),
     ),
   ).toBe(false);
+  await ptzToggle.click();
+  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(panel).toBeHidden();
+  await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
 });
 
 test("aligns phone carousel controls and stage handle to the active stage", async ({
@@ -10621,12 +10634,12 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
 
   const stage = card.locator(".stage-grid");
   const cameraComposition = card.locator(
-    '.module-composition[data-module-type="camera"]',
+    '[data-module-type="camera"][data-layout-node$="default-camera-module"]',
   );
-  const activityNavigationComposition = card.locator(
-    '.module-composition[data-module-type="activity-navigation"]',
+  const activityToolbarPlacement = card.locator(
+    '[data-module-type="toolbar"][data-layout-node$="default-activity-toolbar-module"]',
   );
-  const activityNavigation = card.locator("wzc-activity-navigation");
+  const activityActions = card.locator("wzc-activity-actions");
   const talk = card.locator("wzc-two-way-talk");
   const light = card.locator("wzc-light-control");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
@@ -10636,12 +10649,12 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(1);
   await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(1);
   await expect(
-    activityNavigationComposition.locator("wzc-two-way-talk"),
+    activityToolbarPlacement.locator("wzc-two-way-talk"),
   ).toHaveCount(0);
   await expect(
-    activityNavigationComposition.locator("wzc-light-control"),
+    activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
-  await expect(activityNavigation).toHaveJSProperty("hideSlideshow", false);
+  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const initialVariants = await page.evaluate(
     () =>
@@ -10681,15 +10694,15 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(1);
   await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(1);
   await expect(
-    activityNavigationComposition.locator("wzc-two-way-talk"),
+    activityToolbarPlacement.locator("wzc-two-way-talk"),
   ).toHaveCount(0);
   await expect(
-    activityNavigationComposition.locator("wzc-light-control"),
+    activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
   await expect(
-    activityNavigation.locator("wzc-activity-slideshow-toggle"),
+    activityActions.locator("wzc-activity-slideshow-toggle"),
   ).toHaveCount(0);
-  await expect(activityNavigation).toHaveJSProperty("hideSlideshow", true);
+  await expect(activityActions).toHaveJSProperty("hideSlideshow", true);
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const grouping = await stage.evaluate((element) => {
     const camera = element.querySelector<HTMLElement>(
@@ -10701,7 +10714,7 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
     return {
       activityHasControlBar: Boolean(
         activity?.querySelector(
-          '[data-layout-node$="default-activity-navigation-module"]',
+          '[data-layout-node$="default-activity-toolbar-module"]',
         ),
       ),
       activityHasStack: Boolean(
@@ -10983,13 +10996,13 @@ test("keeps a phone browser on the compact Stage in landscape", async ({
   const stage = card.locator(".stage-grid");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  const activityNavigation = card.locator("wzc-activity-navigation");
-  await expect(activityNavigation).toHaveJSProperty("hideSlideshow", false);
+  const activityActions = card.locator("wzc-activity-actions");
+  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  await expect(activityNavigation).toHaveJSProperty("hideSlideshow", false);
+  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   const surfaces = await stage.evaluate((element) => {
     const camera = element.querySelector<HTMLElement>(
@@ -11366,7 +11379,7 @@ test("exposes and honors the CameraOptics semantic theme-token contract", async 
     successFill: "rgb(19, 20, 21)",
     dangerBorder: "rgb(22, 23, 24)",
     warningBorder: "rgb(25, 26, 27)",
-    overriddenPlacementGaps: [7, 7, 0],
+    overriddenPlacementGaps: [7, 7],
     reversedTextColor: "rgb(245, 246, 247)",
     textColor: "rgb(10, 20, 30)",
   });

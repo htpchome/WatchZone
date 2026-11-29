@@ -1,5 +1,4 @@
 import {
-  ACTIVITY_NAVIGATION_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
@@ -14,6 +13,12 @@ import {
   PANEL_MODULE_TYPE,
   PTZ_PANEL_MODULE_TYPE,
   TALK_COMPONENT_TYPE,
+  TOOLBAR_MODULE_TYPE,
+  ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  ACTIVITY_ACTIONS_COMPONENT_TYPE,
+  ACTIVITY_FILTER_COMPONENT_TYPE,
+  ACTIVITY_CALENDAR_COMPONENT_TYPE,
+  PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE,
 } from "../core/constants";
 import type {
   PlaceableDefinition,
@@ -66,9 +71,9 @@ function stackConfig(config: unknown): {
 }
 
 const moduleLoaders = {
-  [ACTIVITY_NAVIGATION_MODULE_TYPE]: {
+  [TOOLBAR_MODULE_TYPE]: {
     load: () =>
-      import("./modules/activity-navigation").then(
+      import("./modules/toolbar").then(
         ({ moduleDefinition }) => moduleDefinition,
       ),
     placeholder: "control",
@@ -114,10 +119,6 @@ const moduleLoaders = {
       import("./modules/ptz-panel").then(
         ({ moduleDefinition }) => moduleDefinition,
       ),
-    navigation: {
-      icon: "ptz",
-      labelKey: "navigation.ptz",
-    },
     placeholder: "control",
   },
   [EVENTS_MODULE_TYPE]: {
@@ -150,6 +151,41 @@ const moduleLoaders = {
 } satisfies PlaceableLoaderMap;
 
 const componentLoaders = {
+  [ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/activity-stack-navigation").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
+  [ACTIVITY_ACTIONS_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/activity-actions").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
+  [ACTIVITY_FILTER_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/activity-filter").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
+  [ACTIVITY_CALENDAR_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/activity-calendar").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
+  [PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/ptz-presentation-toggle").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
   [SLIDESHOW_COMPONENT_TYPE]: {
     load: () =>
       import("./components/slideshow").then(

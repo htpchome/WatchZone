@@ -49,6 +49,126 @@ export const cameraStyles = css`
     border-color: var(--wzc-camera-detection-outline-color);
   }
 
+  .camera-overlay-grid {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: grid;
+    grid-template-areas:
+      "left top top top right"
+      "left media media media right"
+      "left lower lower lower right"
+      "metadata metadata metadata metadata metadata";
+    grid-template-columns: var(--wzc-camera-overlay-grid-columns);
+    grid-template-rows: var(--wzc-camera-overlay-grid-rows);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    min-block-size: 0;
+    pointer-events: none;
+  }
+
+  slot {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    min-block-size: 0;
+    pointer-events: none;
+  }
+
+  slot[name="overlay-top"] {
+    grid-area: top;
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
+      var(--wzc-control-dock-gap) var(--wzc-camera-switcher-inline-size)
+      var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
+      minmax(0, 1fr);
+    align-items: center;
+    padding-block: var(--wzc-camera-overlay-block-inset);
+  }
+
+  slot[name="overlay-top"]::slotted([data-component-type="camera_switcher"]) {
+    grid-column: 4;
+    justify-self: stretch;
+  }
+
+  slot[name="overlay-top"]::slotted([data-component-type="slideshow"]) {
+    grid-column: 2;
+    justify-self: stretch;
+  }
+
+  slot[name="overlay-top"].slideshow-only::slotted(
+      [data-component-type="slideshow"]
+    ) {
+    --wzc-slideshow-justify-items: center;
+    grid-column: 1 / -1;
+    justify-self: center;
+    inline-size: var(--wzc-slideshow-control-inline-size);
+  }
+
+  slot[name="overlay-left"] {
+    grid-area: left;
+    display: grid;
+    align-items: stretch;
+    justify-items: center;
+  }
+
+  slot[name="overlay-media"] {
+    grid-area: media;
+  }
+
+  slot[name="overlay-right"] {
+    grid-area: right;
+  }
+
+  slot[name="overlay-media"],
+  slot[name="overlay-right"] {
+    display: grid;
+    place-items: center;
+  }
+
+  .camera-overlay-lower {
+    grid-area: lower;
+    --wzc-camera-control-size: var(--wzc-camera-lower-control-size);
+    --wzc-camera-control-icon-size: var(--wzc-camera-lower-control-icon-size);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    align-items: end;
+    gap: var(--wzc-control-dock-gap);
+    pointer-events: none;
+  }
+
+  .camera-overlay-lower > slot,
+  .camera-overlay-center {
+    display: grid;
+    grid-auto-columns: max-content;
+    grid-auto-flow: column;
+    align-items: end;
+    gap: var(--wzc-control-dock-gap);
+    min-inline-size: 0;
+    pointer-events: none;
+  }
+
+  slot[name="controls-leading"] {
+    grid-column: 1;
+    justify-self: end;
+  }
+
+  .camera-overlay-center {
+    grid-column: 2;
+    justify-self: center;
+  }
+
+  slot[name="controls-trailing"] {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  slot[name="overlay-metadata"] {
+    grid-area: metadata;
+    display: grid;
+    align-items: center;
+  }
+
   .camera-carousel.square-camera-corners {
     --wzc-live-radius: var(--wzc-camera-square-radius);
   }

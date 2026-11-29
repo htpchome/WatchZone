@@ -11,9 +11,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   PtzPanelModuleConfig,
-  "cameraSelection"
+  "cameraSelection" | "ptzPresentation"
 > = {
-  contextKeys: ["cameraSelection"],
+  contextKeys: ["cameraSelection", "ptzPresentation"],
   type: PTZ_PANEL_MODULE_TYPE,
   createElement: () => document.createElement(PTZ_PANEL_TAG),
   define: () =>
@@ -23,6 +23,8 @@ export const moduleDefinition: ModuleDefinition<
     const panel = element as PtzPanelModule;
     panel.cameraEntityIds = config.cameraEntityIds;
     panel.cameraSelection = context.cameraSelection;
+    panel.presentationContext = context.ptzPresentation;
+    panel.presentationId = context.placeableId;
     panel.targetModuleId = config.targetModuleId;
   },
   validateConfig(value) {

@@ -21,6 +21,10 @@ ownership. It supplements `architecture.md`, which remains authoritative.
   identity. Its `content` slot composes the PTZ component through the Stage
   renderer; the module and component never import one another. The module owns
   only its panel surface and active-camera availability.
+- `ptz-presentation-toggle` is an independently placed Toolbar component. It
+  toggles a configured presentation target through narrow Stage context; it
+  does not select an activity-stack module or assume that the target is always
+  a panel. The current built-in target is a backsheet-like `ptz-panel` surface.
 
 ## Home Assistant provider
 
@@ -83,9 +87,9 @@ defaults to `false` and is omitted from YAML at its default.
   overlay visibility timer and open/closed state. It shows at most the first
   six provider-reported preset names in provider order and wraps them at
   narrower container sizes. Missing presets produce no preset buttons.
-- The `ptz-panel` surface begins after the shared Stage module gap, preserving
-  visible separation from activity navigation without coupling either
-  placeable to the other's geometry.
+- The `ptz-panel` occupies the activity content region below the Toolbar and
+  overlays only that region while open. Closing it reveals the still-selected
+  activity module. It does not overlap the Toolbar or derive spacing from it.
 - Preset recall is a finite provider-neutral command. It stops an active
   directional press before recall, sends one provider preset command, and does
   not create a movement subscription or send Stop after the preset begins.

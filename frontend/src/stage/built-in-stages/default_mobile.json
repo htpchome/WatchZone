@@ -121,13 +121,56 @@
                     "rowSpan": 1
                   },
                   "node": {
-                    "config": {
-                      "presentation": "toolbar",
-                      "targetStackId": "default-activity-stack"
-                    },
-                    "id": "default-activity-navigation-module",
+                    "config": {},
+                    "id": "default-activity-toolbar-module",
                     "kind": "module",
-                    "moduleType": "activity-navigation"
+                    "moduleType": "toolbar",
+                    "slots": {
+                      "leading": [
+                        {
+                          "componentType": "activity_stack_navigation",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-stack-navigation-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "trailing": [
+                        {
+                          "componentType": "ptz_presentation_toggle",
+                          "config": {
+                            "targetPresentationId": "default-ptz-panel-module"
+                          },
+                          "id": "default-ptz-presentation-toggle-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_actions",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-actions-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_filter",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-filter-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_calendar",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-calendar-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
                   }
                 },
                 {
@@ -163,30 +206,38 @@
                         "id": "default-exports-module",
                         "kind": "module",
                         "moduleType": "exports"
-                      },
-                      {
-                        "config": {
-                          "targetModuleId": "default-camera-module"
-                        },
-                        "id": "default-ptz-panel-module",
-                        "kind": "module",
-                        "moduleType": "ptz-panel",
-                        "slots": {
-                          "content": [
-                            {
-                              "componentType": "ptz",
-                              "config": {
-                                "presentation": "panel"
-                              },
-                              "id": "default-ptz-panel-component",
-                              "kind": "component"
-                            }
-                          ]
-                        }
                       }
                     ],
                     "id": "default-activity-stack",
                     "kind": "stack"
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 1,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-ptz-panel-module",
+                    "kind": "module",
+                    "moduleType": "ptz-panel",
+                    "slots": {
+                      "content": [
+                        {
+                          "componentType": "ptz",
+                          "config": {
+                            "presentation": "panel"
+                          },
+                          "id": "default-ptz-panel-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
                   }
                 }
               ],
@@ -318,13 +369,56 @@
                     "rowSpan": 1
                   },
                   "node": {
-                    "config": {
-                      "presentation": "toolbar",
-                      "targetStackId": "default-activity-stack"
-                    },
-                    "id": "default-activity-navigation-module",
+                    "config": {},
+                    "id": "default-activity-toolbar-module",
                     "kind": "module",
-                    "moduleType": "activity-navigation"
+                    "moduleType": "toolbar",
+                    "slots": {
+                      "leading": [
+                        {
+                          "componentType": "activity_stack_navigation",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-stack-navigation-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "trailing": [
+                        {
+                          "componentType": "ptz_presentation_toggle",
+                          "config": {
+                            "targetPresentationId": "default-ptz-panel-module"
+                          },
+                          "id": "default-ptz-presentation-toggle-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_actions",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-actions-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_filter",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-filter-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_calendar",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-calendar-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
                   }
                 },
                 {
@@ -360,30 +454,38 @@
                         "id": "default-exports-module",
                         "kind": "module",
                         "moduleType": "exports"
-                      },
-                      {
-                        "config": {
-                          "targetModuleId": "default-camera-module"
-                        },
-                        "id": "default-ptz-panel-module",
-                        "kind": "module",
-                        "moduleType": "ptz-panel",
-                        "slots": {
-                          "content": [
-                            {
-                              "componentType": "ptz",
-                              "config": {
-                                "presentation": "panel"
-                              },
-                              "id": "default-ptz-panel-component",
-                              "kind": "component"
-                            }
-                          ]
-                        }
                       }
                     ],
                     "id": "default-activity-stack",
                     "kind": "stack"
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 4,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-ptz-panel-module",
+                    "kind": "module",
+                    "moduleType": "ptz-panel",
+                    "slots": {
+                      "content": [
+                        {
+                          "componentType": "ptz",
+                          "config": {
+                            "presentation": "panel"
+                          },
+                          "id": "default-ptz-panel-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
                   }
                 }
               ],

@@ -81,6 +81,14 @@ export class PtzComponent extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public presentation: "overlay" | "panel" = "overlay";
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // A stable component can move between native module slots. Re-run
+    // configuration after reconnection so its lifecycle-owned context
+    // subscription is restored without replacing the element.
+    this.requestUpdate();
+  }
+
   protected willUpdate(changed: PropertyValues<this>): void {
     if (this.cameraSession)
       this._session.configure(this.api, this.cameraSession, this.cameras);

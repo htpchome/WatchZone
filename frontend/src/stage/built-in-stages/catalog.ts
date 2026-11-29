@@ -2,7 +2,6 @@ import type { CardConfig } from "../../core/config";
 import { cameraPresentationItems } from "../../core/camera-groups";
 import type { AvailableStageType } from "../../core/stage";
 import {
-  ACTIVITY_NAVIGATION_MODULE_TYPE,
   APP_ID,
   REVIEWS_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
@@ -17,6 +16,12 @@ import {
   PTZ_PANEL_MODULE_TYPE,
   RECORDINGS_MODULE_TYPE,
   TALK_COMPONENT_TYPE,
+  TOOLBAR_MODULE_TYPE,
+  ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  ACTIVITY_ACTIONS_COMPONENT_TYPE,
+  ACTIVITY_FILTER_COMPONENT_TYPE,
+  ACTIVITY_CALENDAR_COMPONENT_TYPE,
+  PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE,
 } from "../../core/constants";
 import {
   validateStageDesign,
@@ -191,7 +196,7 @@ function hydrateModule(
   node: StageModuleNode,
   config: CardConfig,
 ): StageModuleNode | undefined {
-  if (node.moduleType === ACTIVITY_NAVIGATION_MODULE_TYPE) {
+  if (node.moduleType === TOOLBAR_MODULE_TYPE) {
     if (config.cameras.length === 0) return undefined;
     return {
       ...node,
@@ -356,16 +361,6 @@ function hydrateModule(
 }
 
 function namespaceModuleConfig(node: StageModuleNode): unknown {
-  if (node.moduleType === ACTIVITY_NAVIGATION_MODULE_TYPE) {
-    if (typeof node.config !== "object" || node.config === null) {
-      return node.config;
-    }
-    const targetStackId = (node.config as Record<string, unknown>)
-      .targetStackId;
-    return typeof targetStackId === "string"
-      ? { ...node.config, targetStackId: namespacedId(targetStackId) }
-      : node.config;
-  }
   if (
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
     node.moduleType !== EVENTS_MODULE_TYPE &&
@@ -385,24 +380,48 @@ function namespaceModuleConfig(node: StageModuleNode): unknown {
 }
 
 function namespaceComponentConfig(node: StageComponentNode): unknown {
-  if (
-    node.componentType !== CAMERA_SWITCHER_COMPONENT_TYPE &&
-    node.componentType !== SLIDESHOW_COMPONENT_TYPE
-  )
-    return node.config;
   if (typeof node.config !== "object" || node.config === null)
     return node.config;
-  const targetModuleId = (node.config as Record<string, unknown>)
-    .targetModuleId;
-  return typeof targetModuleId === "string"
-    ? { ...node.config, targetModuleId: namespacedId(targetModuleId) }
-    : node.config;
+  const source = node.config as Record<string, unknown>;
+  if (
+    node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE ||
+    node.componentType === SLIDESHOW_COMPONENT_TYPE ||
+    node.componentType === ACTIVITY_ACTIONS_COMPONENT_TYPE
+  ) {
+    return typeof source.targetModuleId === "string"
+      ? {
+          ...node.config,
+          targetModuleId: namespacedId(source.targetModuleId),
+        }
+      : node.config;
+  }
+  if (
+    node.componentType === ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE ||
+    node.componentType === ACTIVITY_FILTER_COMPONENT_TYPE ||
+    node.componentType === ACTIVITY_CALENDAR_COMPONENT_TYPE
+  ) {
+    return typeof source.targetStackId === "string"
+      ? { ...node.config, targetStackId: namespacedId(source.targetStackId) }
+      : node.config;
+  }
+  if (node.componentType === PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE) {
+    return typeof source.targetPresentationId === "string"
+      ? {
+          ...node.config,
+          targetPresentationId: namespacedId(source.targetPresentationId),
+        }
+      : node.config;
+  }
+  return node.config;
 }
 
 function hydrateCameraComponent(
   node: StageComponentNode,
   config: CardConfig,
 ): StageComponentNode | undefined {
+  if (node.componentType === PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE) {
+    return configuredPtzCameras(config).length > 0 ? node : undefined;
+  }
   if (node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE) {
     return config.camera_switcher_overlay && config.cameras.length > 1
       ? node

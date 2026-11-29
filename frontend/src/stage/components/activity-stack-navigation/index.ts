@@ -1,0 +1,47 @@
+import {
+  ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  ACTIVITY_STACK_NAVIGATION_TAG,
+} from "../../../core/constants";
+import { englishLocalize } from "../../../core/localization";
+import type { ComponentDefinition } from "../../placeable";
+import type { ActivityStackNavigationComponent } from "./activity-stack-navigation";
+
+export interface ActivityStackNavigationConfig {
+  readonly targetStackId: string;
+}
+
+let definitionPromise: Promise<void> | undefined;
+
+export const componentDefinition: ComponentDefinition<
+  ActivityStackNavigationConfig,
+  "moduleStackNavigation"
+> = {
+  contextKeys: ["moduleStackNavigation"],
+  type: ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  createElement: () => document.createElement(ACTIVITY_STACK_NAVIGATION_TAG),
+  define: () =>
+    (definitionPromise ??= import("./activity-stack-navigation").then(
+      () => undefined,
+    )),
+  getEntityIds: () => [],
+  updateElement(element, config, context) {
+    const navigation = element as ActivityStackNavigationComponent;
+    navigation.localize = context.localize ?? englishLocalize;
+    navigation.navigationContext = context.moduleStackNavigation;
+    navigation.targetStackId = config.targetStackId;
+  },
+  validateConfig(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error(
+        "Activity stack navigation configuration must be an object.",
+      );
+    }
+    const targetStackId = (value as Record<string, unknown>).targetStackId;
+    if (typeof targetStackId !== "string" || targetStackId.length === 0) {
+      throw new Error("Activity stack navigation requires a target stack.");
+    }
+    return { targetStackId };
+  },
+};
+
+export type { ActivityStackNavigationComponent } from "./activity-stack-navigation";

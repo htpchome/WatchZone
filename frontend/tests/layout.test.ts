@@ -6,8 +6,8 @@ import { LayoutRuntime } from "../src/stage/layout-runtime";
 import { PlaceableLoader } from "../src/stage/placeable-loader";
 import { normalizeCardConfig } from "../src/core/config";
 import {
-  ACTIVITY_NAVIGATION_MODULE_TYPE,
-  DEFAULT_ACTIVITY_NAVIGATION_MODULE_NODE_ID,
+  ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  DEFAULT_ACTIVITY_TOOLBAR_MODULE_NODE_ID,
   DEFAULT_ACTIVITY_STACK_NODE_ID,
   DEFAULT_REVIEWS_MODULE_NODE_ID,
   DEFAULT_CAMERA_MODULE_NODE_ID,
@@ -25,6 +25,7 @@ import {
   STANDARD_LIGHT_COMPONENT_NODE_ID,
   STANDARD_PTZ_COMPONENT_NODE_ID,
   STANDARD_TALK_COMPONENT_NODE_ID,
+  TOOLBAR_MODULE_TYPE,
 } from "../src/core/constants";
 import {
   companionStageLayoutProfile,
@@ -40,7 +41,10 @@ import {
   type StageStackNode,
   type StageVariant,
 } from "../src/stage/layout";
-import type { ModuleDefinition } from "../src/stage/placeable";
+import type {
+  ComponentDefinition,
+  ModuleDefinition,
+} from "../src/stage/placeable";
 
 class RuntimeHost {
   public readonly controllers: Array<{
@@ -147,7 +151,7 @@ describe("layout composition", () => {
     );
 
     const children = defaultVariant(layout).root.children;
-    expect(children).toHaveLength(4);
+    expect(children).toHaveLength(3);
     expect(children[0].node).toMatchObject({
       id: DEFAULT_CAMERA_MODULE_NODE_ID,
       kind: "module",
@@ -177,8 +181,7 @@ describe("layout composition", () => {
       },
     });
     expect(
-      children.find(({ node }) => node.id === DEFAULT_ACTIVITY_STACK_NODE_ID)
-        ?.node,
+      findStack(defaultVariant(layout).root, DEFAULT_ACTIVITY_STACK_NODE_ID),
     ).toMatchObject({
       id: DEFAULT_ACTIVITY_STACK_NODE_ID,
       kind: "stack",
@@ -201,18 +204,12 @@ describe("layout composition", () => {
       ],
     });
     expect(
-      children.find(
-        ({ node }) =>
-          node.kind === "module" &&
-          node.id === DEFAULT_ACTIVITY_NAVIGATION_MODULE_NODE_ID,
-      )?.node,
+      findModule(defaultVariant(layout).root, TOOLBAR_MODULE_TYPE),
     ).toMatchObject({
-      config: {
-        presentation: "toolbar",
-        targetStackId: DEFAULT_ACTIVITY_STACK_NODE_ID,
-      },
+      config: {},
+      id: DEFAULT_ACTIVITY_TOOLBAR_MODULE_NODE_ID,
       kind: "module",
-      moduleType: ACTIVITY_NAVIGATION_MODULE_TYPE,
+      moduleType: TOOLBAR_MODULE_TYPE,
     });
     expect(activityModules(layout).map(({ config }) => config)).toEqual([
       {
@@ -471,9 +468,9 @@ describe("layout composition", () => {
       }),
     );
 
-    const navigation = moduleOfType(layout, ACTIVITY_NAVIGATION_MODULE_TYPE);
-    expect(navigation.slots?.content).toHaveLength(1);
-    expect(navigation.slots?.content?.[0]).toMatchObject({
+    const toolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
+    expect(toolbar.slots?.center).toHaveLength(1);
+    expect(toolbar.slots?.center?.[0]).toMatchObject({
       id: DEFAULT_TALK_COMPONENT_NODE_ID,
       kind: "component",
       componentType: "two_way_talk",
@@ -503,8 +500,8 @@ describe("layout composition", () => {
       }),
     );
 
-    const navigation = moduleOfType(layout, ACTIVITY_NAVIGATION_MODULE_TYPE);
-    expect(navigation.slots?.content?.[0]).toMatchObject({
+    const toolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
+    expect(toolbar.slots?.center?.[0]).toMatchObject({
       id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
       kind: "component",
       componentType: "light_control",
@@ -539,12 +536,9 @@ describe("layout composition", () => {
         ],
       }),
     );
-    const wideNavigation = moduleOfType(
-      layout,
-      ACTIVITY_NAVIGATION_MODULE_TYPE,
-    );
+    const wideToolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
     expect(
-      wideNavigation.slots?.content?.map(({ componentType, config, id }) => ({
+      wideToolbar.slots?.center?.map(({ componentType, config, id }) => ({
         componentType,
         config,
         id,
@@ -565,11 +559,8 @@ describe("layout composition", () => {
     const phone = layout.variants.phone;
     if (!phone) throw new Error("Expected the built-in phone variant.");
     const phoneCamera = findModule(phone.root, "camera");
-    const phoneNavigation = findModule(
-      phone.root,
-      ACTIVITY_NAVIGATION_MODULE_TYPE,
-    );
-    expect(phoneNavigation.slots?.content).toBeUndefined();
+    const phoneToolbar = findModule(phone.root, TOOLBAR_MODULE_TYPE);
+    expect(phoneToolbar.slots?.center).toBeUndefined();
     expect(
       phoneCamera.slots?.controls?.map(({ componentType, config, id }) => ({
         componentType,
@@ -607,11 +598,8 @@ describe("layout composition", () => {
       const variant = layout.variants[variantName];
       if (!variant) throw new Error(`Expected the ${variantName} variant.`);
       const camera = findModule(variant.root, "camera");
-      const navigation = findModule(
-        variant.root,
-        ACTIVITY_NAVIGATION_MODULE_TYPE,
-      );
-      expect(navigation.slots?.content).toBeUndefined();
+      const toolbar = findModule(variant.root, TOOLBAR_MODULE_TYPE);
+      expect(toolbar.slots?.center).toBeUndefined();
       expect(
         camera.slots?.controls?.map(
           ({ componentType, config, controlRegion, id }) => ({
@@ -669,9 +657,7 @@ describe("layout composition", () => {
         initialState: "open",
       },
     });
-    const panel = activityModules(layout).find(
-      ({ id }) => id === DEFAULT_PTZ_PANEL_MODULE_NODE_ID,
-    );
+    const panel = findModule(defaultVariant(layout).root, "ptz-panel");
     expect(panel).toMatchObject({
       id: DEFAULT_PTZ_PANEL_MODULE_NODE_ID,
       kind: "module",
@@ -715,7 +701,7 @@ describe("layout composition", () => {
       }),
     );
     const camera = moduleAt(layout, 0);
-    const navigation = moduleOfType(layout, ACTIVITY_NAVIGATION_MODULE_TYPE);
+    const toolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
 
     expect(camera.config).toMatchObject({
       groups: [
@@ -729,7 +715,7 @@ describe("layout composition", () => {
       ],
     });
     expect(
-      navigation.slots?.content?.find(
+      toolbar.slots?.center?.find(
         ({ componentType }) => componentType === "two_way_talk",
       )?.config,
     ).toEqual({
@@ -744,7 +730,7 @@ describe("layout composition", () => {
       cameras: [{ entityId: "camera.porch", provider: "home_assistant" }],
     });
     expect(
-      navigation.slots?.content?.find(
+      toolbar.slots?.center?.find(
         ({ componentType }) => componentType === "light_control",
       )?.config,
     ).toMatchObject({
@@ -965,12 +951,12 @@ describe("layout composition", () => {
     });
     const reviewsLoad = vi.fn(async () => createDefinition("reviews"));
     const eventsLoad = vi.fn(async () => createDefinition("events"));
-    const navigationDefinition: ModuleDefinition<
+    const navigationDefinition: ComponentDefinition<
       { targetStackId: string },
       "moduleStackNavigation"
     > = {
       contextKeys: ["moduleStackNavigation"],
-      type: ACTIVITY_NAVIGATION_MODULE_TYPE,
+      type: ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
       createElement: () => {
         const navigation = document.createElement("nav");
         navigation.className = "stage-stack-navigation";
@@ -997,10 +983,16 @@ describe("layout composition", () => {
       },
       validateConfig: (value) => value as { targetStackId: string },
     };
+    const toolbarDefinition: ModuleDefinition<Record<string, never>> = {
+      type: TOOLBAR_MODULE_TYPE,
+      createElement: () => document.createElement("section"),
+      define: async () => undefined,
+      getEntityIds: () => [],
+      updateElement: () => undefined,
+      validateConfig: () => ({}),
+    };
     const loader = new PlaceableLoader({
-      [ACTIVITY_NAVIGATION_MODULE_TYPE]: {
-        load: async () => navigationDefinition,
-      },
+      [TOOLBAR_MODULE_TYPE]: { load: async () => toolbarDefinition },
       reviews: {
         load: reviewsLoad,
         navigation: { icon: "reviews", labelKey: "navigation.reviews" },
@@ -1010,8 +1002,13 @@ describe("layout composition", () => {
         navigation: { icon: "events", labelKey: "navigation.events" },
       },
     });
+    const componentLoader = new PlaceableLoader({
+      [ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE]: {
+        load: async () => navigationDefinition,
+      },
+    });
     const host = new RuntimeHost();
-    const runtime = new LayoutRuntime(host, loader);
+    const runtime = new LayoutRuntime(host, loader, componentLoader);
     const container = document.createElement("div");
     host.connect();
     setRuntimeStage(runtime, layoutWithStack());
@@ -1026,6 +1023,7 @@ describe("layout composition", () => {
 
     await vi.waitFor(() => {
       render(runtime.render(), container);
+      host.updated();
       expect(container.querySelector(".stage-stack-navigation")).toBeTruthy();
     });
     const navigation = container.querySelector(".stage-stack-navigation");
@@ -1149,25 +1147,14 @@ function moduleOfType(
   design: StageDesignDocument,
   moduleType: string,
 ): StageModuleNode {
-  const node = defaultVariant(design).root.children.find(
-    ({ node }) => node.kind === "module" && node.moduleType === moduleType,
-  )?.node;
-  if (!node || node.kind !== "module") {
-    throw new Error(`Expected ${moduleType} module.`);
-  }
-  return node;
+  return findModule(defaultVariant(design).root, moduleType);
 }
 
 function activityModules(
   design: StageDesignDocument,
 ): readonly StageModuleNode[] {
-  const node = defaultVariant(design).root.children.find(
-    ({ node }) => node.kind === "stack",
-  )?.node;
-  if (!node || node.kind !== "stack") {
-    throw new Error("Expected the built-in activity stack.");
-  }
-  return (node as StageStackNode).children;
+  return findStack(defaultVariant(design).root, DEFAULT_ACTIVITY_STACK_NODE_ID)
+    .children;
 }
 
 function activityModuleOfType(
@@ -1215,6 +1202,23 @@ function findModule(
   throw new Error(`Expected ${moduleType} module.`);
 }
 
+function findStack(
+  container: StageContainerNode,
+  stackId: string,
+): StageStackNode {
+  for (const { node } of container.children) {
+    if (node.kind === "stack" && node.id === stackId) return node;
+    if (node.kind === "container") {
+      try {
+        return findStack(node, stackId);
+      } catch {
+        // Continue searching sibling containers.
+      }
+    }
+  }
+  throw new Error(`Expected ${stackId} stack.`);
+}
+
 function setRuntimeStage(
   runtime: LayoutRuntime,
   design: StageDesignDocument,
@@ -1248,13 +1252,20 @@ function layoutWithStack(): StageDesignDocument {
         {
           grid: { column: 1, columnSpan: 12, row: 1, rowSpan: 1 },
           node: {
-            config: {
-              presentation: "toolbar",
-              targetStackId: "activity-stack",
-            },
-            id: "activity-navigation",
+            config: {},
+            id: "activity-toolbar",
             kind: "module",
-            moduleType: ACTIVITY_NAVIGATION_MODULE_TYPE,
+            moduleType: TOOLBAR_MODULE_TYPE,
+            slots: {
+              leading: [
+                {
+                  componentType: ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+                  config: { targetStackId: "activity-stack" },
+                  id: "activity-navigation",
+                  kind: "component",
+                },
+              ],
+            },
           },
         },
         {

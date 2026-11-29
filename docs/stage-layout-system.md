@@ -26,8 +26,8 @@ second layout model.
 - A **module stack** is a Stage-owned navigation container whose ordered child
   modules share one placement and display one at a time. It owns no feature
   data and its children remain independent placeables.
-- A **slot** is a named placement surface: `content`, `overlay`, `controls`, or
-  `footer`.
+- A **slot** is a named placement surface. The contract includes `content`,
+  `overlay`, `controls`, `footer`, `leading`, `center`, and `trailing`.
 - A **presentation** is private rendering inside its owner. Camera live video is
   a camera presentation, not another module or component.
 - A generic **panel module** gives a standalone component a grid placement and
@@ -81,6 +81,11 @@ Slots contain component nodes with their own validated configuration. Node IDs
 must be unique within a variant. Corresponding nodes use the same stable IDs in
 both variants so switching variants preserves loaded custom elements and live
 session leases.
+
+The runtime mounts each component element as a light-DOM child of its owning
+module and assigns the module's real native slot. It does not create an
+external component layer beside or over the module. Only the explicit Camera
+`overlay` slot grants overlay geometry.
 
 The built-in Minimal Camera Stage contains one `minimal_camera` module. Its
 runtime binding resolves the first user-facing camera item and, for an A/B
@@ -146,20 +151,29 @@ root grid
 │   │       └── PTZ component (when enabled)
 │   └── camera-navigation module
 └── activity surface container
-    ├── activity-navigation module
-    └── media-list module stack
+    ├── toolbar module (layout only)
+    │   ├── leading slot
+    │   │   └── activity-stack-navigation component
+    │   ├── center slot
+    │   └── trailing slot
+    │       ├── PTZ-presentation-toggle component (when PTZ is configured)
+    │       ├── slideshow/takeover actions component
+    │       ├── active-stack filter component
+    │       └── active-stack calendar component
+    └── activity content region
+        ├── media-list module stack
         ├── reviews module (initially active)
         ├── recordings module
         ├── exports module
-        └── PTZ panel module (when the active camera is PTZ-configured)
+        └── PTZ panel module (auxiliary backsheet; when PTZ is configured)
             └── content slot
                 └── PTZ component in panel presentation
 ```
 
 In the standard built-in Full Stage, containers 600px and wider move the same
 stable linked-light and two-way-talk component nodes declaratively from
-Camera's `controls` slot into the activity-navigation module's centered
-`content` slot. The mobile built-in Full Stage keeps both components in
+Camera's `controls` slot into the Toolbar module's `center` slot. The mobile
+built-in Full Stage keeps both components in
 Camera's `controls` slot in portrait and landscape, so rotating a physical
 phone never relocates them into the activity toolbar. The activity-toolbar
 placement uses each component's `standard` presentation and is independent
@@ -168,7 +182,7 @@ controls region. This responsive relocation is a Stage-variant decision:
 neither component chooses the breakpoint, imports its host module, or
 discovers a sibling. Future Stage Designs may place either component in any
 compatible slot and select its presentation explicitly.
-The activity-navigation content slot reserves the complete active-talk width
+The Toolbar center slot reserves the complete active-talk width
 on its centerline. The inactive microphone remains centered in that reserved
 width, while linked-light controls align immediately before the active pill
 boundary with the shared gap and do not move when talk expands.
@@ -177,7 +191,7 @@ The built-in `camera_only` composition contains the same camera module and its
 private overlay and controls slots, but no standalone camera-navigation or
 media-list modules. Its normal camera switcher, slideshow, linked-light,
 two-way-talk, and PTZ capabilities therefore remain available when configured.
-Because Camera Only has no activity-navigation destination, its linked-light
+Because Camera Only has no Toolbar destination, its linked-light
 and two-way-talk components remain in Camera's controls slot at every size.
 
 Spacing between root Stage modules uses `--wzc-stage-module-gap`. It is
@@ -225,25 +239,26 @@ owned by the media presentation.
 
 Module-stack selection state is owned by the Stage runtime and published through
 typed Stage context; it is not owned by any child module. An independently
-placeable activity-navigation module consumes that context and renders the
-stack selectors plus the active module's slideshow, takeover, filter, and
-calendar accessories. Standard and mobile Stages use this same module; only its
-declarative placement and presentation may differ. The first child is the
+placeable activity-stack-navigation component consumes that context from the
+Toolbar's leading slot. Separate action, filter, and calendar components occupy
+the Toolbar's trailing slot and consume only the narrow contexts they need.
+The Toolbar is layout-only and owns no activity, camera, or PTZ behavior.
+The first stack child is the
 initial selection. Switching disconnects the hidden child so it releases
 subscriptions and timers, while a previously loaded custom element is retained
 by stable node ID and reconnected if selected again. An unvisited hidden child
 is not imported until selected. Navigation controls expose localized labels,
 pressed state, and keyboard focus.
 
-The PTZ panel is a dedicated module rather than a generic Panel configuration,
-so the future Stage Designer may drag it out of the activity stack as one
-stable placeable. Its content slot contains the independently loaded PTZ
-component. Activity navigation shows its selector only while the displayed
-physical camera is present in the module's configured PTZ camera scope. If the
-camera changes while the PTZ panel is active, navigation selects the first
-available stack child; the PTZ module does not mutate stack state itself.
-Its panel surface starts after one Stage module gap so the active selector row
-and the secondary panel background remain visually separated.
+The PTZ panel is a dedicated auxiliary module outside the activity module
+stack. Its content slot contains the independently loaded PTZ component. The
+PTZ-presentation-toggle component targets this presentation through narrow
+Stage context and toggles it without changing activity-stack selection. The
+module publishes availability for the active physical camera and owns the
+current backsheet surface; the toggle does not know whether a future Stage
+Design presents the same target as a backsheet, modal, or drawer. Closing the
+surface reveals the still-selected activity module. The PTZ panel and toolbar
+never derive their geometry from one another.
 
 The media-list stack's trailing calendar is module-aware. Reviews and Events use
 review/event availability and their shared activity filters. Recordings uses
@@ -279,8 +294,9 @@ headings.
 - No Stage variant mounts before the first real layout-profile measurement;
   the runtime has no provisional default geometry.
 - The built-in mobile Full Stage keeps two stable nested surfaces across its
-  variants: Camera plus Camera Navigation, and Control Bar plus the active
-  Reviews, Recordings, Exports, or PTZ stack.
+  variants: Camera plus Camera Navigation, and Toolbar plus the activity
+  content region. The latter contains the Reviews, Recordings, and Exports
+  stack plus the independent PTZ auxiliary surface.
 - Camera Navigation owns container-measured pages of consecutive, fully visible
   camera labels. Its controls and horizontal swipe advance exactly one page,
   while selection and resize reveal the page containing the active camera.
