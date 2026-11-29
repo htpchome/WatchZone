@@ -95,6 +95,14 @@ export const stageRuntimeStyles = css`
     grid-template-areas: "content";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
+    min-block-size: calc(
+      var(--wzc-stage-stack-button-size) + 2 *
+        var(--wzc-stage-stack-navigation-padding)
+    );
+  }
+
+  [data-module-type="activity-navigation"] > .module-slot.placeable-ready > * {
+    block-size: auto;
   }
 
   [data-module-type="activity-navigation"] > .component-slot-content {

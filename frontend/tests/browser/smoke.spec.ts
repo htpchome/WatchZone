@@ -10,6 +10,9 @@ const packageJson = JSON.parse(
 ) as { version: string };
 const expectedBuild = process.env.GITHUB_SHA?.slice(0, 7) ?? "local00";
 const expectedVersion = packageJson.version;
+const validRecordingFixture = readFileSync(
+  new URL("./fixtures/recording.mp4", import.meta.url),
+);
 const THUMBNAIL_LONG_PRESS_WAIT_MS = 500;
 const pageErrors = new WeakMap<Page, string[]>();
 
@@ -6100,7 +6103,7 @@ test("switches activity and recordings through the shared media calendar", async
     Date.now = () => Date.UTC(2026, 10, 9, 12);
   });
   await page.route("**/recording.mp4", (route) =>
-    route.fulfill({ body: "", contentType: "video/mp4" }),
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
   );
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
@@ -7990,6 +7993,25 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(
     activityNavigationComposition.locator("wzc-light-control"),
   ).toHaveCount(1);
+  const activityStack = page.locator(
+    '[data-layout-node="wzc:default-activity-stack"]',
+  );
+  const activityNavigationContent = activityNavigationComposition.locator(
+    "wzc-activity-navigation nav",
+  );
+  await expect(activityStack).toBeVisible();
+  await expect(activityNavigationContent).toBeVisible();
+  const [activityStackBox, activityNavigationContentBox] = await Promise.all([
+    activityStack.boundingBox(),
+    activityNavigationContent.boundingBox(),
+  ]);
+  expect(activityStackBox).not.toBeNull();
+  expect(activityNavigationContentBox).not.toBeNull();
+  if (activityStackBox && activityNavigationContentBox) {
+    expect(
+      activityNavigationContentBox.y + activityNavigationContentBox.height,
+    ).toBeLessThanOrEqual(activityStackBox.y + 1);
+  }
   await expect(ptzTrigger).toBeVisible();
   await talk.evaluate((element) => {
     const testWindow = window as typeof window & {
