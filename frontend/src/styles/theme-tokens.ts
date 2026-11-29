@@ -578,8 +578,7 @@ export const themeTokens = css`
       )
     );
     --wzc-stage-flex-stack-min-block-size: calc(
-      var(--wzc-stage-stack-button-size) + 2 *
-        var(--wzc-stage-stack-navigation-padding) +
+      var(--wzc-stage-stack-button-size) +
         var(--wzc-stage-flex-media-min-block-size)
     );
     --wzc-stage-stack-button-color: var(--wzc-color-text-2);

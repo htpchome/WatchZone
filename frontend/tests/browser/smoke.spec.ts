@@ -7999,18 +7999,118 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   const activityNavigationContent = activityNavigationComposition.locator(
     "wzc-activity-navigation nav",
   );
+  const activityNavigationModuleSlot = activityNavigationComposition.locator(
+    ":scope > .module-slot",
+  );
+  const activityNavigationComponentSlot = activityNavigationComposition.locator(
+    ":scope > .component-slot-content",
+  );
+  const activityNavigationFirstButton = activityNavigationContent
+    .locator("button")
+    .first();
+  const cameraPlacement = page.locator(
+    '.module-composition[data-layout-node="wzc:default-camera-module"]',
+  );
+  const cameraNavigationSurface = page.locator("wzc-camera-navigation nav");
   await expect(activityStack).toBeVisible();
   await expect(activityNavigationContent).toBeVisible();
-  const [activityStackBox, activityNavigationContentBox] = await Promise.all([
+  await expect(activityNavigationModuleSlot).toBeVisible();
+  await expect(activityNavigationComponentSlot).toBeVisible();
+  const [
+    activityStackBox,
+    activityNavigationCompositionBox,
+    activityNavigationContentBox,
+    activityNavigationFirstButtonBox,
+    activityNavigationModuleSlotBox,
+    activityNavigationComponentSlotBox,
+    cameraNavigationSurfaceBox,
+    cameraPlacementBox,
+    lightBox,
+    talkBox,
+  ] = await Promise.all([
     activityStack.boundingBox(),
+    activityNavigationComposition.boundingBox(),
     activityNavigationContent.boundingBox(),
+    activityNavigationFirstButton.boundingBox(),
+    activityNavigationModuleSlot.boundingBox(),
+    activityNavigationComponentSlot.boundingBox(),
+    cameraNavigationSurface.boundingBox(),
+    cameraPlacement.boundingBox(),
+    lights.boundingBox(),
+    talk.boundingBox(),
   ]);
   expect(activityStackBox).not.toBeNull();
+  expect(activityNavigationCompositionBox).not.toBeNull();
   expect(activityNavigationContentBox).not.toBeNull();
-  if (activityStackBox && activityNavigationContentBox) {
-    expect(
-      activityNavigationContentBox.y + activityNavigationContentBox.height,
-    ).toBeLessThanOrEqual(activityStackBox.y + 1);
+  expect(activityNavigationFirstButtonBox).not.toBeNull();
+  expect(activityNavigationModuleSlotBox).not.toBeNull();
+  expect(activityNavigationComponentSlotBox).not.toBeNull();
+  expect(cameraNavigationSurfaceBox).not.toBeNull();
+  expect(cameraPlacementBox).not.toBeNull();
+  expect(lightBox).not.toBeNull();
+  expect(talkBox).not.toBeNull();
+  if (activityStackBox) {
+    for (const navigationBox of [
+      activityNavigationCompositionBox,
+      activityNavigationContentBox,
+      activityNavigationModuleSlotBox,
+    ]) {
+      if (!navigationBox) continue;
+      expect(navigationBox.y + navigationBox.height).toBeLessThanOrEqual(
+        activityStackBox.y + 1,
+      );
+    }
+  }
+  if (activityNavigationCompositionBox) {
+    for (const containedBox of [
+      activityNavigationModuleSlotBox,
+      activityNavigationComponentSlotBox,
+      lightBox,
+      talkBox,
+    ]) {
+      if (!containedBox) continue;
+      expect(containedBox.x).toBeGreaterThanOrEqual(
+        activityNavigationCompositionBox.x - 1,
+      );
+      expect(containedBox.y).toBeGreaterThanOrEqual(
+        activityNavigationCompositionBox.y - 1,
+      );
+      expect(containedBox.x + containedBox.width).toBeLessThanOrEqual(
+        activityNavigationCompositionBox.x +
+          activityNavigationCompositionBox.width +
+          1,
+      );
+      expect(containedBox.y + containedBox.height).toBeLessThanOrEqual(
+        activityNavigationCompositionBox.y +
+          activityNavigationCompositionBox.height +
+          1,
+      );
+    }
+  }
+  if (
+    activityNavigationFirstButtonBox &&
+    cameraNavigationSurfaceBox &&
+    cameraPlacementBox
+  ) {
+    const cameraToNavigationGap =
+      cameraNavigationSurfaceBox.y -
+      (cameraPlacementBox.y + cameraPlacementBox.height);
+    const navigationToActivityGap =
+      activityNavigationFirstButtonBox.y -
+      (cameraNavigationSurfaceBox.y + cameraNavigationSurfaceBox.height);
+    expect(navigationToActivityGap).toBeCloseTo(cameraToNavigationGap, 0);
+  }
+  if (activityNavigationFirstButtonBox) {
+    const activityControlCenter =
+      activityNavigationFirstButtonBox.y +
+      activityNavigationFirstButtonBox.height / 2;
+    for (const capabilityBox of [lightBox, talkBox]) {
+      if (!capabilityBox) continue;
+      expect(capabilityBox.y + capabilityBox.height / 2).toBeCloseTo(
+        activityControlCenter,
+        0,
+      );
+    }
   }
   await expect(ptzTrigger).toBeVisible();
   await talk.evaluate((element) => {

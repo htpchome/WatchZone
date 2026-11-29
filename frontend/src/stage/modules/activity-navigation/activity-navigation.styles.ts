@@ -21,8 +21,10 @@ export const activityNavigationStyles = [
     }
 
     nav {
+      block-size: var(--wzc-stage-stack-button-size);
+      box-sizing: border-box;
       justify-content: flex-start;
-      padding-block: var(--wzc-stage-stack-navigation-padding);
+      padding-block: 0;
     }
 
     .stage-stack-accessories {

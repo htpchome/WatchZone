@@ -53,8 +53,8 @@ export const stageRuntimeStyles = css`
     --wzc-export-list-min-block-size: 0px;
   }
 
-  [data-layout-node$="activity-navigation-module"] {
-    margin-block-end: calc(-1 * var(--wzc-stage-module-gap));
+  [data-layout-node$="activity-stack"] {
+    margin-block-start: calc(-1 * var(--wzc-stage-module-gap));
   }
 
   .stage-stack {
@@ -95,14 +95,16 @@ export const stageRuntimeStyles = css`
     grid-template-areas: "content";
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
-    min-block-size: calc(
-      var(--wzc-stage-stack-button-size) + 2 *
-        var(--wzc-stage-stack-navigation-padding)
-    );
+    min-block-size: var(--wzc-stage-stack-button-size);
   }
 
   [data-module-type="activity-navigation"] > .module-slot.placeable-ready > * {
     block-size: auto;
+  }
+
+  [data-module-type="activity-navigation"] > .module-slot {
+    align-self: start;
+    block-size: var(--wzc-stage-stack-button-size);
   }
 
   [data-module-type="activity-navigation"] > .component-slot-content {
@@ -112,7 +114,8 @@ export const stageRuntimeStyles = css`
       minmax(0, 1fr) calc(3 * var(--wzc-camera-control-size) + 2px)
       minmax(0, 1fr);
     align-items: center;
-    align-self: stretch;
+    align-self: start;
+    block-size: var(--wzc-stage-stack-button-size);
     column-gap: var(--wzc-control-dock-gap);
   }
 
@@ -288,10 +291,6 @@ export const stageRuntimeStyles = css`
     inline-size: var(--wzc-camera-control-size);
     block-size: var(--wzc-camera-control-size);
     pointer-events: none;
-  }
-
-  .stage-placement.placeable-loading.placeholder-control {
-    padding-block: var(--wzc-stage-stack-navigation-padding);
   }
 
   .module-slot {
