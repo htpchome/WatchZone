@@ -59,8 +59,8 @@ export class RecordedMediaPlaybackController {
 
   public stop(video?: HTMLVideoElement): void {
     this._generation += 1;
-    if (video) this._clearSource(video);
-    else this._destroyHls();
+    this._destroyHls();
+    video?.pause();
   }
 
   private async _trySource(

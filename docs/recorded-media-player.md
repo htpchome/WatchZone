@@ -88,6 +88,12 @@ viewing. Recording discovery and grouping are governed by
   interaction.
 - The recorded video opens with native controls, autoplay requested,
   `playsinline`, and muted audio.
+- The recorded control overlay is visible while a new viewer is waiting for
+  playback. Only the media element's confirmed `playing` event releases that
+  startup hold and begins the shared 2.5-second inactivity timeout. A startup
+  failure therefore leaves the controls visible. After playback begins,
+  pointer hover or movement and touch reveal the controls and restart that
+  same timeout; recorded playback does not create a second feature timer.
 - Recording-hour video exposes one persistent stepped playback-speed control
   in a labeled lower-right footer row beneath the scrubber, with slower and
   faster actions around a compact `ha-dropdown` rate trigger. Its direct-rate

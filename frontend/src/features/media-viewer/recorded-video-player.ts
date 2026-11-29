@@ -144,7 +144,10 @@ export class RecordedVideoPlayer extends LitElement {
   private _rateAccelerationTimestamp?: number;
   private _transportHoldRelease?: () => void;
   private _volume = 1;
-  private readonly _overlay = new MediaOverlayVisibilityController(this);
+  private readonly _overlay = new MediaOverlayVisibilityController(this, {
+    hideAfterDelayWhileHovered: true,
+  });
+  private _startupControlsRelease?: () => void;
   private readonly _zoom = new ZoomController(this, {
     onActivation: (input) =>
       input === "touch"
@@ -173,6 +176,11 @@ export class RecordedVideoPlayer extends LitElement {
     (intent) => this._dispatchExport(intent),
   );
 
+  public constructor() {
+    super();
+    this._holdControlsForPlaybackStartup();
+  }
+
   public connectedCallback(): void {
     super.connectedCallback();
     document.addEventListener("fullscreenchange", this._syncControlState);
@@ -186,6 +194,8 @@ export class RecordedVideoPlayer extends LitElement {
       this._syncControlState,
     );
     this._releaseTransportHold();
+    this._startupControlsRelease?.();
+    this._startupControlsRelease = undefined;
     this._stopRateAcceleration();
     this._playback.stop(this._video());
     super.disconnectedCallback();
@@ -253,6 +263,7 @@ export class RecordedVideoPlayer extends LitElement {
             @durationchange=${this._syncControlState}
             @timeupdate=${this._syncControlState}
             @play=${this._syncControlState}
+            @playing=${this._handlePlaying}
             @pause=${this._syncControlState}
             @ended=${this._handleSegmentPreviewEnded}
             @volumechange=${this._syncControlState}
@@ -385,6 +396,9 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("request")) {
+      if (changed.get("request") !== undefined) {
+        this._holdControlsForPlaybackStartup();
+      }
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
       this._segmentPreviewTimeline = undefined;
@@ -440,6 +454,19 @@ export class RecordedVideoPlayer extends LitElement {
     this._syncMediaDimensions();
     this._syncControlState();
   }
+
+  private _holdControlsForPlaybackStartup(): void {
+    this._startupControlsRelease?.();
+    this._startupControlsRelease = this._overlay.hold();
+  }
+
+  private readonly _handlePlaying = (): void => {
+    const release = this._startupControlsRelease;
+    if (!release) return;
+    this._startupControlsRelease = undefined;
+    release();
+    this._syncControlState();
+  };
 
   private _syncMediaDimensions(): void {
     const video = this._video();

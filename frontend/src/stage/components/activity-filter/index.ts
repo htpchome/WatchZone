@@ -18,12 +18,14 @@ export const componentDefinition: ComponentDefinition<
   | "cameraSelection"
   | "exportFilter"
   | "moduleStackNavigation"
+  | "ptzPresentation"
 > = {
   contextKeys: [
     "activityFilter",
     "cameraSelection",
     "exportFilter",
     "moduleStackNavigation",
+    "ptzPresentation",
   ],
   type: ACTIVITY_FILTER_COMPONENT_TYPE,
   createElement: () => document.createElement(ACTIVITY_FILTER_COMPONENT_TAG),
@@ -40,6 +42,7 @@ export const componentDefinition: ComponentDefinition<
     filter.locale = context.hass?.locale;
     filter.localize = context.localize ?? englishLocalize;
     filter.navigationContext = context.moduleStackNavigation;
+    filter.presentationContext = context.ptzPresentation;
     filter.targetStackId = config.targetStackId;
   },
   validateConfig(value) {

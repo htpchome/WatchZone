@@ -15,6 +15,7 @@ import type { RecordedSnapshotPlayer } from "../src/features/media-viewer/record
 import type { RecordedVideoPlayer } from "../src/features/media-viewer/recorded-video-player";
 import type { RecordedVideoTransport } from "../src/features/media-viewer/transport-controls";
 import type { RecordedVideoViewer } from "../src/features/media-viewer/recorded-video-viewer";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../src/ui/media-overlay/visibility.controller";
 import "../src/features/media-viewer";
 import "../src/features/media-viewer/review-media-dialog";
 import "../src/features/media-viewer/recorded-snapshot-player";
@@ -123,7 +124,7 @@ describe("recorded media player", () => {
     expect(dialog?.dataset.testPopoverOpen).toBe("true");
   });
 
-  it("opens direct file playback muted with custom transport controls and cleans up", async () => {
+  it("opens direct file playback muted and disconnects without reloading the signed source", async () => {
     const player = document.createElement(
       "wzc-recorded-video-player",
     ) as RecordedVideoPlayer;
@@ -163,8 +164,44 @@ describe("recorded media player", () => {
 
     video?.dispatchEvent(new Event("loadeddata"));
     await vi.waitFor(() => expect(video?.play).toHaveBeenCalled());
+    const loadCalls = vi.mocked(video!.load).mock.calls.length;
     player.remove();
-    expect(video?.hasAttribute("src")).toBe(false);
+    expect(video!.pause).toHaveBeenCalled();
+    expect(video!.src).toBe("https://ha.local/signed/clip.mp4?authSig=test");
+    expect(video!.load).toHaveBeenCalledTimes(loadCalls);
+  });
+
+  it("holds controls visible until playback starts, then uses the shared hide timer", async () => {
+    vi.useFakeTimers();
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.request = request;
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot?.querySelector("video");
+    const transport = player.shadowRoot?.querySelector(
+      "wzc-recorded-video-transport",
+    ) as RecordedVideoTransport;
+    await transport.updateComplete;
+
+    expect(transport.visible).toBe(true);
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
+    await player.updateComplete;
+    expect(transport.visible).toBe(true);
+
+    video?.dispatchEvent(new Event("loadeddata"));
+    await Promise.resolve();
+    video?.dispatchEvent(new Event("playing"));
+    await player.updateComplete;
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
+    await player.updateComplete;
+    expect(transport.visible).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    await player.updateComplete;
+    await transport.updateComplete;
+    expect(transport.visible).toBe(false);
   });
 
   it("uses a signed native HLS source for alert recording ranges", async () => {

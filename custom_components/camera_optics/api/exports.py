@@ -261,7 +261,7 @@ class ExportMediaView(HomeAssistantView):
             status=upstream.status,
             headers=response_headers,
         )
-        response.content_type = upstream.content_type or resource.content_type
+        response.content_type = resource.content_type
         await response.prepare(request)
         try:
             async for chunk in upstream.content.iter_chunked(64 * 1024):

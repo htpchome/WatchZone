@@ -4,6 +4,7 @@ export const MEDIA_OVERLAY_HIDE_DELAY_MS = 2500;
 
 export interface MediaOverlayVisibilityOptions {
   readonly dismissOnOutsidePointer?: boolean;
+  readonly hideAfterDelayWhileHovered?: boolean;
   readonly onVisibilityChange?: (visible: boolean) => void;
 }
 
@@ -110,6 +111,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._interactionRoot = event.currentTarget as HTMLElement;
     this._hovered = true;
     this._show();
+    if (this._options.hideAfterDelayWhileHovered) this._scheduleHide();
   };
 
   public readonly handlePointerLeave = (event: PointerEvent): void => {
@@ -134,6 +136,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._interactionRoot = event.currentTarget as HTMLElement;
     this._hovered = true;
     this._show();
+    if (this._options.hideAfterDelayWhileHovered) this._scheduleHide();
   };
 
   public readonly handlePointerDown = (event: PointerEvent): void => {
@@ -186,10 +189,19 @@ export class MediaOverlayVisibilityController implements ReactiveController {
 
   private _scheduleHide(): void {
     this._clearHideTimer();
-    if (this._hovered || this._focused || this._holds.size > 0) return;
+    if (
+      (this._hovered && !this._options.hideAfterDelayWhileHovered) ||
+      this._focused ||
+      this._holds.size > 0
+    )
+      return;
     this._hideTimer = setTimeout(() => {
       this._hideTimer = undefined;
-      if (this._hovered || this._focused || this._holds.size > 0) {
+      if (
+        (this._hovered && !this._options.hideAfterDelayWhileHovered) ||
+        this._focused ||
+        this._holds.size > 0
+      ) {
         return;
       }
       this.visible = false;

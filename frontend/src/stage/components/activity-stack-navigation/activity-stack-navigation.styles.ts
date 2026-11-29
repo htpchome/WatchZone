@@ -49,6 +49,9 @@ export const activityStackNavigationStyles = [
     }
 
     .stage-stack-button.active {
+      --wzc-round-button-hover-background: var(
+        --wzc-stage-stack-button-active-background
+      );
       color: var(--wzc-stage-stack-button-active-color);
       opacity: 1;
     }

@@ -352,9 +352,13 @@ export class LayoutRuntime implements ReactiveController {
     const node = findStack(this._activeVariant()?.root.children ?? [], stackId);
     if (!node || node.kind !== "stack") return;
     if (!node.children.some(({ id }) => id === moduleId)) return;
-    if (this._activeStackModules.get(node.id) === moduleId) return;
+    if (this._activeStackModules.get(node.id) === moduleId) {
+      this._ptzPresentation.closeAll();
+      return;
+    }
     this._activeStackModules.set(node.id, moduleId);
     this._syncActiveVariant();
+    this._ptzPresentation.closeAll();
   }
 
   private _publishModuleStacks(placements: readonly StagePlacement[]): void {

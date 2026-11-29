@@ -20,6 +20,7 @@ const EMPTY_STATE: ExportFilterState = {
 /** Stage-owned camera filter for an independently placeable Exports module. */
 export class ExportFilter extends LitElement {
   public static properties = {
+    disabled: { type: Boolean },
     filterContext: { attribute: false },
     localize: { attribute: false },
     scopeId: { attribute: false },
@@ -27,6 +28,7 @@ export class ExportFilter extends LitElement {
     _state: { state: true },
   };
 
+  public disabled = false;
   public filterContext?: ExportFilterContext;
   public localize: LocalizeFunction = englishLocalize;
   public scopeId = "";
@@ -81,11 +83,18 @@ export class ExportFilter extends LitElement {
     }
   }
 
+  protected updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("disabled") && this.disabled && this._open) {
+      this._open = false;
+    }
+  }
+
   protected render() {
     const selected = this._hasActiveFilter();
     return html`<button
         class=${`filter-trigger wzc-toolbar-icon-button${selected ? " selected" : ""}`}
         type="button"
+        ?disabled=${this.disabled}
         aria-expanded=${this._open ? "true" : "false"}
         aria-haspopup="dialog"
         aria-label=${this.localize("exports.filter_open")}

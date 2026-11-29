@@ -55,6 +55,39 @@ describe("media overlay visibility controller", () => {
     expect(visibility).toEqual([true, false]);
   });
 
+  it("can use pointer hover as activity without pinning the overlay open", () => {
+    vi.useFakeTimers();
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      hideAfterDelayWhileHovered: true,
+    });
+
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
+    expect(controller.visible).toBe(true);
+
+    controller.handlePointerMove(pointerEvent("mouse"));
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
+    expect(controller.visible).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(controller.visible).toBe(false);
+  });
+
+  it("does not hide a delayed-hover overlay while an owner holds it", () => {
+    vi.useFakeTimers();
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      hideAfterDelayWhileHovered: true,
+    });
+    const release = controller.hold();
+
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
+    expect(controller.visible).toBe(true);
+
+    release();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
+    expect(controller.visible).toBe(false);
+  });
+
   it("hides a revealed overlay from the timer without an outside action", () => {
     vi.useFakeTimers();
     const host = new TestHost();

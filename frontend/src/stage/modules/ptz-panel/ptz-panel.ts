@@ -1,12 +1,19 @@
 import { html, LitElement, type PropertyValues } from "lit";
 
 import { PTZ_PANEL_TAG } from "../../../core/constants";
+import {
+  englishLocalize,
+  type LocalizeFunction,
+} from "../../../core/localization";
 import type {
   CameraSelectionContext,
   CameraSelectionState,
 } from "../../camera-selection-context";
 import { ptzPanelStyles } from "./ptz-panel.styles";
-import type { PtzPresentationContext } from "../../ptz-presentation-context";
+import type {
+  PtzPresentationContext,
+  PtzPresentationState,
+} from "../../ptz-presentation-context";
 
 const EMPTY_SELECTION: CameraSelectionState = { items: [] };
 
@@ -16,6 +23,7 @@ export class PtzPanelModule extends LitElement {
     available: { reflect: true, type: Boolean },
     cameraEntityIds: { attribute: false },
     cameraSelection: { attribute: false },
+    localize: { attribute: false },
     open: { reflect: true, type: Boolean },
     presentationContext: { attribute: false },
     presentationId: { attribute: false },
@@ -25,6 +33,7 @@ export class PtzPanelModule extends LitElement {
   public available = false;
   public cameraEntityIds: readonly string[] = [];
   public cameraSelection?: CameraSelectionContext;
+  public localize: LocalizeFunction = englishLocalize;
   public open = false;
   public presentationContext?: PtzPresentationContext;
   public presentationId = "";
@@ -32,21 +41,21 @@ export class PtzPanelModule extends LitElement {
 
   private _selection = EMPTY_SELECTION;
   private _unsubscribe?: () => void;
-  private _unsubscribePresentation?: () => void;
   private _publishedContext?: PtzPresentationContext;
   private _publishedId = "";
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this.open = false;
+    this.removeAttribute("open");
     this._subscribe();
     this._syncPresentation();
+    this.requestUpdate();
   }
 
   public disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
     this._clearPublishedPresentation();
     super.disconnectedCallback();
   }
@@ -62,7 +71,12 @@ export class PtzPanelModule extends LitElement {
   }
 
   protected render() {
-    return html`<slot name="content"></slot>`;
+    return html`
+      <div class="header" role="heading" aria-level="3">
+        ${this.localize("navigation.ptz")}
+      </div>
+      <slot name="content"></slot>
+    `;
   }
 
   private _subscribe(): void {
@@ -87,26 +101,37 @@ export class PtzPanelModule extends LitElement {
       this._selection.activeEntityId !== undefined &&
       this.cameraEntityIds.includes(this._selection.activeEntityId);
     if (this._publishedContext && this._publishedId) {
-      this._publishedContext.publish(this._publishedId, this, this.available);
+      this._publishedContext.publish(
+        this._publishedId,
+        this,
+        this.available,
+        this._handlePresentationState,
+      );
     }
   }
 
   private _syncPresentation(): void {
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
     this._clearPublishedPresentation();
     this.open = false;
+    this.removeAttribute("open");
     if (!this.presentationContext || !this.presentationId) return;
     this._publishedContext = this.presentationContext;
     this._publishedId = this.presentationId;
-    this._publishedContext.publish(this._publishedId, this, this.available);
-    this._unsubscribePresentation = this.presentationContext.subscribe(
-      this.presentationId,
-      (state) => {
-        this.open = state.available && state.open;
-      },
+    this._publishedContext.publish(
+      this._publishedId,
+      this,
+      this.available,
+      this._handlePresentationState,
     );
   }
+
+  private readonly _handlePresentationState = (
+    state: PtzPresentationState,
+  ): void => {
+    const open = state.available && state.open;
+    this.open = open;
+    this.toggleAttribute("open", open);
+  };
 
   private _clearPublishedPresentation(): void {
     if (this._publishedContext && this._publishedId) {

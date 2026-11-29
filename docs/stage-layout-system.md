@@ -166,6 +166,7 @@ root grid
         ├── recordings module
         ├── exports module
         └── PTZ panel module (auxiliary backsheet; when PTZ is configured)
+            ├── PTZ header
             └── content slot
                 └── PTZ component in panel presentation
 ```
@@ -257,8 +258,13 @@ Stage context and toggles it without changing activity-stack selection. The
 module publishes availability for the active physical camera and owns the
 current backsheet surface; the toggle does not know whether a future Stage
 Design presents the same target as a backsheet, modal, or drawer. Closing the
-surface reveals the still-selected activity module. The PTZ panel and toolbar
-never derive their geometry from one another.
+surface reveals the still-selected activity module. Selecting an activity-stack
+destination closes the PTZ surface even when that destination is already
+selected. The PTZ panel owns its localized header and content rows; underlying
+activity headings cannot paint through it. Activity filter and calendar
+components remain visible but disabled while this auxiliary surface covers the
+selected activity module. The PTZ panel and toolbar never derive their geometry
+from one another.
 
 The media-list stack's trailing calendar is module-aware. Reviews and Events use
 review/event availability and their shared activity filters. Recordings uses

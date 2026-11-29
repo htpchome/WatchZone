@@ -59,6 +59,7 @@ export const stageRuntimeStyles = css`
     contain: var(--wzc-stage-flex-containment, none);
     display: grid;
     grid-template-rows: minmax(0, 1fr);
+    isolation: isolate;
     min-block-size: var(--wzc-stage-flex-stack-min, 0);
   }
 

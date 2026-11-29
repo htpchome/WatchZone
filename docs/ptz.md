@@ -24,7 +24,11 @@ ownership. It supplements `architecture.md`, which remains authoritative.
 - `ptz-presentation-toggle` is an independently placed Toolbar component. It
   toggles a configured presentation target through narrow Stage context; it
   does not select an activity-stack module or assume that the target is always
-  a panel. The current built-in target is a backsheet-like `ptz-panel` surface.
+  a panel. The current built-in target is a backsheet-like `ptz-panel` surface
+  with its own localized header. Selecting any activity-stack destination,
+  including the already-active destination, closes an open PTZ presentation.
+  Activity filter and calendar controls are disabled while that presentation
+  covers their selected activity surface.
 
 ## Home Assistant provider
 

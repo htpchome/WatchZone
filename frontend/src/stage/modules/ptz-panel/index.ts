@@ -1,4 +1,5 @@
 import { PTZ_PANEL_MODULE_TYPE, PTZ_PANEL_TAG } from "../../../core/constants";
+import { englishLocalize } from "../../../core/localization";
 import type { ModuleDefinition } from "../../placeable";
 import type { PtzPanelModule } from "./ptz-panel";
 
@@ -23,6 +24,7 @@ export const moduleDefinition: ModuleDefinition<
     const panel = element as PtzPanelModule;
     panel.cameraEntityIds = config.cameraEntityIds;
     panel.cameraSelection = context.cameraSelection;
+    panel.localize = context.localize ?? englishLocalize;
     panel.presentationContext = context.ptzPresentation;
     panel.presentationId = context.placeableId;
     panel.targetModuleId = config.targetModuleId;

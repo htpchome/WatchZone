@@ -5607,7 +5607,13 @@ test("keeps activity content in an independently scrolling viewport", async ({
   }
   const transport = page.locator("wzc-recorded-video-transport");
   await page.mouse.move(0, 0);
-  await expect(transport).toBeHidden({ timeout: 500 });
+  await expect(transport).toBeVisible();
+  await recordedVideo.evaluate((video) =>
+    video.dispatchEvent(new Event("playing")),
+  );
+  await expect(transport).toBeHidden({
+    timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
+  });
   await page
     .locator("wzc-recorded-video-player .viewport")
     .hover({ force: true });
@@ -9595,11 +9601,17 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   await expect(ptzToggle).toHaveAttribute("aria-pressed", "true");
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
 
+  const panelModule = page.locator("wzc-ptz-panel");
   const panel = page.locator("wzc-ptz[presentation='panel']");
   await expect(panel).toBeVisible();
+  const panelHeading = panelModule.getByRole("heading", { name: "PTZ" });
+  await expect(panelHeading).toBeVisible();
+  await expect(
+    page.locator('[data-layout-node$="default-activity-stack"]'),
+  ).toHaveCSS("isolation", "isolate");
   const [toolbarBox, panelModuleBox] = await Promise.all([
     page.locator("wzc-toolbar").boundingBox(),
-    page.locator("wzc-ptz-panel").boundingBox(),
+    panelModule.boundingBox(),
   ]);
   expect(toolbarBox).not.toBeNull();
   expect(panelModuleBox).not.toBeNull();
@@ -9677,8 +9689,89 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   ).toBe(false);
   await ptzToggle.click();
   await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(panel).toBeHidden();
+  await expect(panelModule).toBeHidden();
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
+});
+
+test("coordinates the PTZ backsheet with activity toolbar controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 390 });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    const card = element as HTMLElement & {
+      hass: unknown;
+      setConfig(config: unknown): void;
+    };
+    card.setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [{ entity_id: "camera.front", ptz_enabled: true }],
+    });
+    card.hass = {
+      states: {
+        "camera.front": {
+          entity_id: "camera.front",
+          state: "streaming",
+          attributes: { friendly_name: "Front" },
+        },
+      },
+      connection: { subscribeMessage: async () => () => undefined },
+      hassUrl: (path: string) => path,
+      callWS: async (message: { type: string }) => {
+        if (message.type === "camera_optics/live/camera/ready") {
+          return { ready: false };
+        }
+        if (message.type === "camera_optics/ptz/capability") {
+          return {
+            supported: true,
+            pan: true,
+            tilt: true,
+            zoom: false,
+            focus: false,
+            presets: [],
+          };
+        }
+        if (message.type.endsWith("/list")) return { items: [] };
+        return undefined;
+      },
+    };
+  });
+
+  const reviewsNavigation = page.locator(
+    "wzc-activity-stack-navigation button[title='Reviews']",
+  );
+  const ptzToggle = page.locator("wzc-ptz-presentation-toggle button");
+  const panelModule = page.locator("wzc-ptz-panel");
+  const filterButton = page.locator(
+    "wzc-activity-filter button.filter-trigger",
+  );
+  const calendarButton = page.locator(
+    "wzc-activity-calendar button.calendar-trigger",
+  );
+
+  await ptzToggle.click();
+  await expect(panelModule.getByRole("heading", { name: "PTZ" })).toBeVisible();
+  await expect(filterButton).toBeDisabled();
+  await expect(calendarButton).toBeDisabled();
+
+  const activeBackground = await reviewsNavigation.evaluate(
+    (button) => getComputedStyle(button).backgroundColor,
+  );
+  await reviewsNavigation.hover();
+  await expect
+    .poll(() =>
+      reviewsNavigation.evaluate(
+        (button) => getComputedStyle(button).backgroundColor,
+      ),
+    )
+    .toBe(activeBackground);
+
+  await reviewsNavigation.click();
+  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(panelModule).not.toHaveAttribute("open", "");
+  await expect(filterButton).toBeEnabled();
+  await expect(calendarButton).toBeEnabled();
 });
 
 test("aligns phone carousel controls and stage handle to the active stage", async ({
