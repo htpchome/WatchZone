@@ -584,24 +584,6 @@ export const themeTokens = css`
           2 * var(--wzc-export-list-padding)
       )
     );
-    --wzc-stage-flex-media-natural-max-block-size: max(
-      calc(
-        var(--wzc-media-day-header-block-size) + 5 *
-          var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
-          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
-      ),
-      calc(
-        var(--wzc-media-day-header-block-size) + 5 *
-          var(--wzc-recording-tile-block-size) + 5 *
-          var(--wzc-recording-list-gap) + var(--wzc-media-day-header-gap) +
-          var(--wzc-recording-list-padding)
-      ),
-      calc(
-        var(--wzc-media-day-header-block-size) + 5 *
-          var(--wzc-export-tile-block-size) + 5 * var(--wzc-export-list-gap) +
-          2 * var(--wzc-export-list-padding)
-      )
-    );
     --wzc-stage-flex-stack-min-block-size: calc(
       var(--wzc-stage-stack-button-size) +
         var(--wzc-stage-flex-media-min-block-size)

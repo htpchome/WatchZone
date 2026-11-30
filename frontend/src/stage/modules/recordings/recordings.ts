@@ -1,5 +1,6 @@
 import { html, LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 
 import type { RecordingHour } from "../../../api/recordings";
 import {
@@ -69,8 +70,14 @@ export class RecordingsModule extends LitElement {
     const hours = this._recordings.hours;
     const previousDate = this._recordings.adjacentDate(-1);
     const nextDate = this._recordings.adjacentDate(1);
+    const visibleRows = Math.max(3, Math.min(5, hours.length));
     return html`
-      <div class="viewport">
+      <div
+        class="viewport"
+        style=${styleMap({
+          "--wzc-recording-list-visible-rows": String(visibleRows),
+        })}
+      >
         <wzc-media-day-header .label=${this._dayLabel(hours)}
           >${this._renderDayNavigation("previous", previousDate)}
           ${this._renderDayNavigation("next", nextDate)}</wzc-media-day-header

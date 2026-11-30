@@ -40,18 +40,6 @@ export const stageRuntimeStyles = css`
   .stage-container[data-layout-node$="activity-surface"] {
     position: relative;
     gap: 0;
-    --wzc-activity-list-max-block-size: var(
-      --wzc-stage-flex-media-max-block-size,
-      var(--wzc-stage-flex-media-natural-max-block-size)
-    );
-    --wzc-recording-list-max-block-size: var(
-      --wzc-stage-flex-media-max-block-size,
-      var(--wzc-stage-flex-media-natural-max-block-size)
-    );
-    --wzc-export-list-max-block-size: var(
-      --wzc-stage-flex-media-max-block-size,
-      var(--wzc-stage-flex-media-natural-max-block-size)
-    );
   }
 
   [data-stage-presentation="wide-short"]

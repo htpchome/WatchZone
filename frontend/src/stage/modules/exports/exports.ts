@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 
 import {
   deleteExport,
@@ -115,7 +116,13 @@ export class ExportsModule extends LitElement {
 
   protected render() {
     const items = this._exports.filteredItems();
-    return html`<div class="viewport">
+    const visibleRows = Math.max(3, Math.min(5, items.length));
+    return html`<div
+        class="viewport"
+        style=${styleMap({
+          "--wzc-export-list-visible-rows": String(visibleRows),
+        })}
+      >
         <wzc-media-day-header .label=${this.localize("exports.header")}>
           <button
             slot="next"

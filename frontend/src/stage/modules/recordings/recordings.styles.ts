@@ -28,8 +28,10 @@ export const recordingsStyles = css`
     min-block-size: var(
       --wzc-recording-list-min-block-size,
       calc(
-        var(--wzc-media-day-header-block-size) + 3 *
-          var(--wzc-recording-tile-block-size) + 3 *
+        var(--wzc-media-day-header-block-size) +
+          var(--wzc-recording-list-visible-rows, 3) *
+          var(--wzc-recording-tile-block-size) +
+          var(--wzc-recording-list-visible-rows, 3) *
           var(--wzc-recording-list-gap) + var(--wzc-media-day-header-gap) +
           var(--wzc-recording-list-padding)
       )

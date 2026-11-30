@@ -32,8 +32,10 @@ export const exportsStyles = css`
     min-block-size: var(
       --wzc-export-list-min-block-size,
       calc(
-        var(--wzc-media-day-header-block-size) + 3 *
-          var(--wzc-export-tile-block-size) + 3 * var(--wzc-export-list-gap) +
+        var(--wzc-media-day-header-block-size) +
+          var(--wzc-export-list-visible-rows, 3) *
+          var(--wzc-export-tile-block-size) +
+          var(--wzc-export-list-visible-rows, 3) * var(--wzc-export-list-gap) +
           2 * var(--wzc-export-list-padding)
       )
     );
