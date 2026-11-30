@@ -7274,6 +7274,76 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("uses one dark loading presentation for recorded video", async ({
+  page,
+}) => {
+  let releaseRequest = (): void => undefined;
+  const requestHeld = new Promise<void>((resolve) => {
+    releaseRequest = resolve;
+  });
+  await page.route("**/loading-recorded.mp4*", async (route) => {
+    await requestHeld;
+    await route.abort();
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    element.dispatchEvent(
+      new CustomEvent("wzc-recorded-media-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id: "review:loading-presentation",
+          kind: "video",
+          posterUrl: "/snapshot-that-must-not-render.jpg",
+          presentation: "review",
+          preferredTransport: "file",
+          sources: [
+            {
+              content_type: "video/mp4",
+              transport: "file",
+              url: "/loading-recorded.mp4",
+            },
+          ],
+          title: "Loading presentation",
+        },
+      }),
+    );
+  });
+
+  const player = page.locator("wzc-recorded-video-player");
+  const video = player.locator("video");
+  const loading = player.locator(".loading-presentation");
+  const loadingText = loading.locator("span").first();
+  const spinner = loading.locator(".loading-spinner");
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText("Loading…");
+  await expect(video).not.toHaveAttribute("poster", /.+/);
+  const presentation = await loading.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const parentStyle = getComputedStyle(element.parentElement!);
+    return {
+      alignItems: style.alignItems,
+      background: style.backgroundColor,
+      justifyContent: style.justifyContent,
+      parentBackground: parentStyle.backgroundColor,
+    };
+  });
+  expect(presentation).toEqual({
+    alignItems: "center",
+    background: "rgb(36, 36, 36)",
+    justifyContent: "center",
+    parentBackground: "rgb(36, 36, 36)",
+  });
+  const textBox = await loadingText.boundingBox();
+  const spinnerBox = await spinner.boundingBox();
+  expect(spinnerBox?.y ?? 0).toBeGreaterThan(
+    (textBox?.y ?? 0) + (textBox?.height ?? 0),
+  );
+
+  releaseRequest();
+});
+
 test("lets the camera navigation shadow paint into the card padding", async ({
   page,
 }) => {

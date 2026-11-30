@@ -55,9 +55,12 @@ viewing. Recording discovery and grouping are governed by
   must not load HLS.js or fall back to a direct file source.
 - A bounded readiness timeout advances to the next candidate. Final failure is
   reported through the shared toast system, never inline over the media.
-- Completed Review and Event video requests use the full-frame provider
-  snapshot as their initial poster, falling back to the focused thumbnail only
-  when no snapshot exists. Activity tiles retain their focused thumbnails.
+- Every recorded video presentation, including Review, Event, Recording, and
+  Export, uses the same dark media canvas while its source loads. It does not
+  paint a snapshot or thumbnail poster in the player. Centered localized
+  loading text and a Motion-owned spinner remain visible until playback is
+  ready; a final playback failure clears the loading presentation while the
+  shared toast reports the error. Activity tiles retain their own thumbnails.
 - Replacing or closing playback destroys HLS.js, removes the source, and
   releases the browser media element immediately.
 

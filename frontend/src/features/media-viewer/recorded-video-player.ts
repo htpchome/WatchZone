@@ -55,6 +55,7 @@ import type {
 } from "../../ui/media-overlay/controls";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import "../../ui/media-overlay/controls";
+import { OwnedMotion, reducedMotionRequested } from "../../ui/motion";
 import { RecordedMediaPlaybackController } from "./recorded-media-playback.controller";
 import { recordedVideoPlayerStyles } from "./recorded-video-player.styles";
 import {
@@ -138,6 +139,7 @@ export class RecordedVideoPlayer extends LitElement {
   private _muted = true;
   private _nativePlaybackRate = 1;
   private _paused = true;
+  private _playbackLoading = true;
   private _pictureInPictureActive = false;
   private _playbackRate = 1;
   private _segmentPreviewActive = false;
@@ -152,6 +154,8 @@ export class RecordedVideoPlayer extends LitElement {
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     hideAfterDelayWhileHovered: true,
   });
+  private readonly _loadingSpinnerMotion = new OwnedMotion();
+  private _loadingSpinnerElement?: HTMLElement;
   private _startupControlsRelease?: (options?: {
     readonly scheduleHide?: boolean;
   }) => void;
@@ -206,6 +210,8 @@ export class RecordedVideoPlayer extends LitElement {
     this._clearStartupControlsTimer();
     this._startupControlsRelease?.({ scheduleHide: false });
     this._startupControlsRelease = undefined;
+    this._loadingSpinnerMotion.cancel();
+    this._loadingSpinnerElement = undefined;
     this._stopRateAcceleration();
     this._playback.stop(this._video());
     super.disconnectedCallback();
@@ -266,7 +272,6 @@ export class RecordedVideoPlayer extends LitElement {
             muted
             playsinline
             preload="auto"
-            poster=${this.request?.posterUrl ?? ""}
             @loadedmetadata=${this._handleMediaDimensionsChanged}
             @resize=${this._handleMediaDimensionsChanged}
             @emptied=${this._handleMediaDimensionsChanged}
@@ -281,6 +286,18 @@ export class RecordedVideoPlayer extends LitElement {
             @leavepictureinpicture=${this._syncControlState}
             @webkitpresentationmodechanged=${this._syncControlState}
           ></video>
+          ${
+            this._playbackLoading
+              ? staticHtml`<div
+                  class="loading-presentation"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span>${this.localize("media_player.loading")}</span>
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                </div>`
+              : null
+          }
         </div>
       </div>
       <${mediaControlsTag}
@@ -409,6 +426,7 @@ export class RecordedVideoPlayer extends LitElement {
       if (changed.get("request") !== undefined) {
         this._holdControlsForPlaybackStartup();
       }
+      this._playbackLoading = true;
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
       this._segmentPreviewTimeline = undefined;
@@ -426,6 +444,7 @@ export class RecordedVideoPlayer extends LitElement {
     if (changed.has("request") && changed.get("request") !== undefined) {
       void this._loadRequest();
     }
+    this._syncLoadingSpinner();
     this._observeMediaPresentation();
     refreshNativePictureInPictureSuppression(this._video());
   }
@@ -434,6 +453,7 @@ export class RecordedVideoPlayer extends LitElement {
     const video = this._video();
     const request = this.request;
     if (!video || !request) return;
+    this._setPlaybackLoading(true);
     this._applyPlaybackRate(video);
     this._syncControlState();
     await this._playback.load(video, request);
@@ -461,8 +481,31 @@ export class RecordedVideoPlayer extends LitElement {
   };
 
   private _handlePlaybackReady(): void {
+    this._setPlaybackLoading(false);
     this._syncMediaDimensions();
     this._syncControlState();
+  }
+
+  private _setPlaybackLoading(loading: boolean): void {
+    if (loading === this._playbackLoading) return;
+    this._playbackLoading = loading;
+    this.requestUpdate();
+  }
+
+  private _syncLoadingSpinner(): void {
+    const spinner =
+      this.renderRoot.querySelector<HTMLElement>(".loading-spinner") ??
+      undefined;
+    if (spinner === this._loadingSpinnerElement) return;
+    this._loadingSpinnerMotion.cancel();
+    this._loadingSpinnerElement = spinner;
+    if (spinner && !reducedMotionRequested()) {
+      this._loadingSpinnerMotion.start(
+        spinner,
+        { transform: ["rotate(0deg)", "rotate(360deg)"] },
+        { duration: 0.8, ease: "linear", repeat: Infinity },
+      );
+    }
   }
 
   private _holdControlsForPlaybackStartup(): void {
@@ -875,6 +918,7 @@ export class RecordedVideoPlayer extends LitElement {
         selection,
       );
       this.requestUpdate();
+      this._setPlaybackLoading(true);
       await this._playback.load(video, {
         ...request,
         id: `${request.id}:segment:${selection.startTime}:${selection.endTime}`,
@@ -908,6 +952,7 @@ export class RecordedVideoPlayer extends LitElement {
     const request = this.request;
     const timeline = request?.timeline;
     if (!video || !request || !timeline) return;
+    this._setPlaybackLoading(true);
     await this._playback.load(video, request);
     this._applyPlaybackRate(video);
     if (timestamp !== undefined) {
@@ -937,6 +982,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _reportError(): void {
+    this._setPlaybackLoading(false);
     this.dispatchEvent(
       new CustomEvent(RECORDED_MEDIA_ERROR_EVENT, {
         bubbles: true,

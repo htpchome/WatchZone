@@ -82,6 +82,30 @@ export const recordedVideoPlayerStyles = css`
     will-change: transform;
   }
 
+  .loading-presentation {
+    align-items: center;
+    background: var(--wzc-recorded-media-background);
+    color: var(--wzc-recorded-media-loading-color);
+    display: flex;
+    flex-direction: column;
+    font-size: var(--wzc-font-size-large);
+    gap: 1.25rem;
+    inset: 0;
+    justify-content: center;
+    pointer-events: none;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .loading-spinner {
+    block-size: 2.25rem;
+    border: 0.3rem solid var(--wzc-recorded-media-loading-spinner-track);
+    border-block-start-color: var(--wzc-recorded-media-loading-spinner-accent);
+    border-radius: 50%;
+    box-sizing: border-box;
+    inline-size: 2.25rem;
+  }
+
   .viewport.pannable {
     cursor: move;
   }

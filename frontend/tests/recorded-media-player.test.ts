@@ -169,6 +169,10 @@ describe("recorded media player", () => {
     expect(video?.controls).toBe(false);
     expect(video?.autoplay).toBe(true);
     expect(video?.muted).toBe(true);
+    expect(video?.hasAttribute("poster")).toBe(false);
+    expect(
+      player.shadowRoot?.querySelector(".loading-presentation")?.textContent,
+    ).toContain("Loading…");
     const transport = player.shadowRoot?.querySelector(
       "wzc-recorded-video-transport",
     );
@@ -188,6 +192,11 @@ describe("recorded media player", () => {
 
     video?.dispatchEvent(new Event("loadeddata"));
     await vi.waitFor(() => expect(video?.play).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot?.querySelector(".loading-presentation"),
+      ).toBeNull(),
+    );
     const loadCalls = vi.mocked(video!.load).mock.calls.length;
     player.remove();
     expect(video!.pause).toHaveBeenCalled();

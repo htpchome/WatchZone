@@ -470,6 +470,13 @@ export const themeTokens = css`
     --wzc-recording-skeleton-color: var(--wzc-color-text-3);
     --wzc-activity-thumbnail-outline-width: 2px;
     --wzc-recorded-media-background: var(--wzc-camera-stage);
+    --wzc-recorded-media-loading-color: var(--wzc-media-overlay-color);
+    --wzc-recorded-media-loading-spinner-track: color-mix(
+      in srgb,
+      var(--wzc-media-overlay-color) 30%,
+      transparent
+    );
+    --wzc-recorded-media-loading-spinner-accent: var(--wzc-color-primary);
     --wzc-recorded-media-max-block-size: calc(90dvh - 3rem);
     --wzc-recorded-media-dialog-border: 1px solid var(--wzc-color-border);
     --wzc-recorded-media-dialog-radius: var(--wzc-dialog-radius);

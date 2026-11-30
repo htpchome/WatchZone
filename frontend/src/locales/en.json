@@ -496,6 +496,7 @@
   "media_player.fullscreen_failed": "Unable to change fullscreen mode.",
   "media_player.pip_failed": "Unable to change Picture-in-Picture mode.",
   "media_player.zoom_view": "Recorded video, zoom {percent} percent",
+  "media_player.loading": "Loading…",
   "media_player.load_failed": "Unable to play this recording.",
   "media_player.information": "Media information",
   "media_player.camera": "Camera",
