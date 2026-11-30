@@ -94,3 +94,39 @@ export function setMediaElementMuted(
   media.muted = muted;
   if (!muted) media.volume = 1;
 }
+
+const volumeControlSupport = new WeakMap<HTMLMediaElement, boolean>();
+
+interface WebKitPresentationMedia extends HTMLMediaElement {
+  readonly webkitPresentationMode?: string;
+  webkitSetPresentationMode?(mode: string): void;
+}
+
+/** Detect whether this browser permits script-owned per-element volume. */
+export function mediaElementVolumeControllable(
+  media?: HTMLMediaElement,
+): boolean {
+  if (!media) return false;
+  const cached = volumeControlSupport.get(media);
+  if (cached !== undefined) return cached;
+
+  const original = media.volume;
+  const probe = original > 0.5 ? 0.25 : 0.75;
+  let supported: boolean;
+  try {
+    media.volume = probe;
+    supported = Math.abs(media.volume - probe) < 0.001;
+    media.volume = original;
+  } catch {
+    supported = false;
+  }
+  if (!supported) {
+    const webkitMedia = media as WebKitPresentationMedia;
+    supported = !(
+      "webkitPresentationMode" in webkitMedia ||
+      typeof webkitMedia.webkitSetPresentationMode === "function"
+    );
+  }
+  if (supported) volumeControlSupport.set(media, true);
+  return supported;
+}

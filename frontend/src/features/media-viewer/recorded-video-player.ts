@@ -25,6 +25,7 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import {
+  mediaElementVolumeControllable,
   playMediaElement,
   setMediaElementMuted,
 } from "../../core/media-playback";
@@ -34,6 +35,12 @@ import {
   refreshNativePictureInPictureSuppression,
   togglePictureInPicture,
 } from "../../core/picture-in-picture";
+import {
+  airPlaySupported,
+  promptRemotePlayback,
+  remotePlaybackSupported,
+  showAirPlayPicker,
+} from "../../core/remote-playback";
 import type {
   RecordedMediaDimensions,
   RecordedMediaExportIntent,
@@ -126,6 +133,7 @@ export class RecordedVideoPlayer extends LitElement {
   private _rateAccelerationTimestamp?: number;
   private _lastAudibleVolume?: number;
   private _volume = 1;
+  private _volumeControllable = false;
   private readonly _loadingSpinnerMotion = new OwnedMotion();
   private _loadingSpinnerElement?: HTMLElement;
   private readonly _zoom = new ZoomController(this);
@@ -177,6 +185,8 @@ export class RecordedVideoPlayer extends LitElement {
       video,
     );
     const pictureInPictureSupported = Boolean(pictureInPictureMethod(video));
+    const castSupported = remotePlaybackSupported(video);
+    const airplaySupported = airPlaySupported(video);
     return staticHtml`<div class="player-frame">
       <div
         class="viewport"
@@ -225,6 +235,8 @@ export class RecordedVideoPlayer extends LitElement {
       <${transportTag}
         class="transport-row"
         .currentTime=${this._currentTime}
+        .airPlaySupported=${airplaySupported}
+        .castSupported=${castSupported}
         .duration=${this._duration}
         .fullscreenActive=${this._fullscreenActive}
         .fullscreenSupported=${fullscreenSupported}
@@ -235,6 +247,7 @@ export class RecordedVideoPlayer extends LitElement {
         .pictureInPictureSupported=${pictureInPictureSupported}
         .viewportEdge=${this._fullscreenActive}
         .volume=${this._volume}
+        .volumeControllable=${this._volumeControllable}
         @${transportEvent}=${this._handleTransport}
       ></${transportTag}>
     </div>
@@ -334,6 +347,7 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected firstUpdated(): void {
     this._observeMediaPresentation();
+    this._syncMediaCapabilities();
     void this._loadRequest();
   }
 
@@ -396,12 +410,14 @@ export class RecordedVideoPlayer extends LitElement {
   private readonly _handleMediaDimensionsChanged = (): void => {
     this._syncMediaDimensions();
     refreshNativePictureInPictureSuppression(this._video());
+    this._syncMediaCapabilities();
     this._syncControlState();
   };
 
   private _handlePlaybackReady(): void {
     this._setPlaybackLoading(false);
     this._syncMediaDimensions();
+    this._syncMediaCapabilities();
     this._syncControlState();
   }
 
@@ -452,7 +468,9 @@ export class RecordedVideoPlayer extends LitElement {
     const paused = video?.paused ?? true;
     const currentTime = finiteMediaValue(video?.currentTime);
     const duration = finiteMediaValue(video?.duration);
-    const volume = finiteVolume(video?.volume);
+    const volume = this._volumeControllable
+      ? finiteVolume(video?.volume)
+      : this._volume;
     const fullscreenActive = isMediaFullscreenActive(video);
     const pictureInPictureActive = isPictureInPictureActive(video);
     if (
@@ -485,7 +503,7 @@ export class RecordedVideoPlayer extends LitElement {
     if (video.muted) {
       const restoredVolume = this._lastAudibleVolume ?? 1;
       setMediaElementMuted(video, false);
-      video.volume = restoredVolume;
+      if (this._volumeControllable) video.volume = restoredVolume;
     } else {
       if (video.volume > 0) this._lastAudibleVolume = video.volume;
       setMediaElementMuted(video, true);
@@ -524,7 +542,7 @@ export class RecordedVideoPlayer extends LitElement {
 
   private _setVolume(value: number): void {
     const video = this._video();
-    if (!video || !Number.isFinite(value)) return;
+    if (!video || !this._volumeControllable || !Number.isFinite(value)) return;
     const volume = finiteVolume(value);
     if (volume === 0 && !video.muted && video.volume > 0) {
       this._lastAudibleVolume = video.volume;
@@ -669,12 +687,30 @@ export class RecordedVideoPlayer extends LitElement {
     this._syncControlState();
   };
 
+  private readonly _openCastPicker = async (): Promise<void> => {
+    try {
+      await promptRemotePlayback(this._video());
+    } catch {
+      this._reportControlError(this.localize("media_player.cast_failed"));
+    }
+  };
+
+  private readonly _openAirPlayPicker = (): void => {
+    try {
+      showAirPlayPicker(this._video());
+    } catch {
+      this._reportControlError(this.localize("media_player.airplay_failed"));
+    }
+  };
+
   private readonly _handleTransport = (
     event: CustomEvent<RecordedVideoTransportEventDetail>,
   ): void => {
     event.stopPropagation();
     const { action, value } = event.detail;
-    if (action === "toggle_play") void this._togglePlayback();
+    if (action === "airplay") this._openAirPlayPicker();
+    else if (action === "cast") void this._openCastPicker();
+    else if (action === "toggle_play") void this._togglePlayback();
     else if (action === "toggle_mute") this._toggleMute();
     else if (action === "fullscreen") void this._toggleFullscreen();
     else if (action === "picture_in_picture") {
@@ -682,6 +718,16 @@ export class RecordedVideoPlayer extends LitElement {
     } else if (action === "seek" && value !== undefined) this._seek(value);
     else if (action === "volume" && value !== undefined) this._setVolume(value);
   };
+
+  private _syncMediaCapabilities(): void {
+    const controllable = mediaElementVolumeControllable(this._video());
+    if (controllable === this._volumeControllable) return;
+    this._volumeControllable = controllable;
+    if (controllable) this._volume = finiteVolume(this._video()?.volume);
+    queueMicrotask(() => {
+      if (this.isConnected) this.requestUpdate();
+    });
+  }
 
   private readonly _handleRecordingScrubber = async (
     event: CustomEvent<RecordingScrubberEventDetail>,

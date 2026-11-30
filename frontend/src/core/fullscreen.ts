@@ -11,6 +11,8 @@ interface FullscreenElement extends HTMLElement {
 
 interface FullscreenVideo extends HTMLVideoElement {
   readonly webkitDisplayingFullscreen?: boolean;
+  readonly webkitPresentationMode?:
+    "inline" | "picture-in-picture" | "fullscreen";
   webkitEnterFullScreen?(): void;
   webkitEnterFullscreen?(): void;
 }
@@ -34,10 +36,12 @@ export function dispatchCameraNativeFullscreenChange(
 /** Shared browser fullscreen capability boundary for live and recorded media. */
 export function isMediaFullscreenActive(video?: HTMLVideoElement): boolean {
   const documentObject = document as FullscreenDocument;
+  const fullscreenVideo = video as FullscreenVideo | undefined;
   return Boolean(
     document.fullscreenElement ||
     documentObject.webkitFullscreenElement ||
-    (video as FullscreenVideo | undefined)?.webkitDisplayingFullscreen,
+    (fullscreenVideo?.webkitDisplayingFullscreen &&
+      fullscreenVideo.webkitPresentationMode !== "picture-in-picture"),
   );
 }
 

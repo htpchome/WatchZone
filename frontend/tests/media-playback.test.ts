@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { observeMediaElementAdvance } from "../src/core/media-playback";
+import {
+  mediaElementVolumeControllable,
+  observeMediaElementAdvance,
+} from "../src/core/media-playback";
 
 describe("media playback readiness", () => {
   it("accepts a normal readiness event when an exposed frame callback stalls", () => {
@@ -27,5 +30,28 @@ describe("media playback readiness", () => {
     video.dispatchEvent(new Event("loadeddata"));
 
     expect(onAdvance).not.toHaveBeenCalled();
+  });
+});
+
+describe("media volume capability", () => {
+  it("detects script-owned volume when the element accepts a probe", () => {
+    expect(
+      mediaElementVolumeControllable(document.createElement("video")),
+    ).toBe(true);
+  });
+
+  it("rejects an iOS-style element whose volume always reads as full", () => {
+    const video = document.createElement("video");
+    Object.defineProperty(video, "volume", {
+      configurable: true,
+      get: () => 1,
+      set: () => undefined,
+    });
+    Object.defineProperty(video, "webkitPresentationMode", {
+      configurable: true,
+      value: "inline",
+    });
+
+    expect(mediaElementVolumeControllable(video)).toBe(false);
   });
 });

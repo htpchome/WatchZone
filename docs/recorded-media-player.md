@@ -110,7 +110,11 @@ viewing. Recording discovery and grouping are governed by
 - The shared recorded-video player renders one persistent transport row
   directly below the video for Reviews, Recordings, and Exports in both viewer
   presentations. Its order is play/pause, seek, time, mute with volume,
-  browser fullscreen, then Picture-in-Picture. None of those controls
+  browser fullscreen, Picture-in-Picture, then a More menu containing Cast and
+  AirPlay route pickers. Cast uses the standards-based Remote Playback prompt;
+  AirPlay uses WebKit's native playback-target picker. Each action is enabled
+  only when its browser API exists, and neither action introduces provider or
+  presentation coupling. None of those controls
   participates in an overlay timer. The row remains in normal document flow so
   the resize handle, recording scrubber, metadata, and other content move below
   it rather than being covered by it. A future non-native rotated fullscreen
@@ -132,7 +136,11 @@ viewing. Recording discovery and grouping are governed by
   44 CSS-pixel minimum control targets; narrow layouts never shrink controls
   intended for touch. The shared transport uses no vertical bar padding, so its
   overall height remains 44 CSS pixels at every width, and uses equal inline
-  padding at both edges.
+  padding at both edges. The narrow volume popover is 128 CSS pixels tall so
+  touch adjustment has sufficient travel. Browsers such as iOS that do not
+  permit script-owned per-element volume omit the custom range rather than
+  presenting a control that cannot change playback; mute remains available and
+  device volume remains owned by the operating system.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby
@@ -235,7 +243,9 @@ viewing. Recording discovery and grouping are governed by
   bottom padding, while the player owns no viewer spacing.
 - The recorded transport uses pointer events, shared responsive sizing, and
   touch-focus release. Safe-area insets apply only when a presentation actually
-  reaches the physical viewport edge, such as native fullscreen.
+  reaches the physical viewport edge, such as native fullscreen. WebKit
+  Picture-in-Picture is not treated as fullscreen and therefore cannot add
+  safe-area height to the in-flow transport.
 
 ## Bottom-drawer viewer
 

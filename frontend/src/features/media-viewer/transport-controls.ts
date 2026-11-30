@@ -1,4 +1,5 @@
 import { html, LitElement } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 
 import {
   RECORDED_VOLUME_LONG_PRESS_MS,
@@ -16,6 +17,8 @@ import { PressInteractionController } from "../../ui/press";
 import { recordedVideoTransportStyles } from "./transport-controls.styles";
 
 export type RecordedVideoTransportAction =
+  | "airplay"
+  | "cast"
   | "fullscreen"
   | "picture_in_picture"
   | "seek"
@@ -32,6 +35,8 @@ export interface RecordedVideoTransportEventDetail {
 export class RecordedVideoTransport extends LitElement {
   public static properties = {
     currentTime: { attribute: false, type: Number },
+    airPlaySupported: { attribute: false, type: Boolean },
+    castSupported: { attribute: false, type: Boolean },
     duration: { attribute: false, type: Number },
     fullscreenActive: { attribute: false, type: Boolean },
     fullscreenSupported: { attribute: false, type: Boolean },
@@ -46,9 +51,13 @@ export class RecordedVideoTransport extends LitElement {
       type: Boolean,
     },
     volume: { attribute: false, type: Number },
+    volumeControllable: { attribute: false, type: Boolean },
+    _moreExpanded: { state: true },
     _volumeExpanded: { state: true },
   };
 
+  public airPlaySupported = false;
+  public castSupported = false;
   public currentTime = 0;
   public duration = 0;
   public fullscreenActive = false;
@@ -60,11 +69,13 @@ export class RecordedVideoTransport extends LitElement {
   public pictureInPictureSupported = false;
   public viewportEdge = false;
   public volume = 1;
+  public volumeControllable = true;
   private _longPressOpened = false;
   private _pendingSeek?: number;
   private _pressPointerType?: string;
   private _suppressVolumeClick = false;
   private _volumeExpanded = false;
+  private _moreExpanded = false;
   private _volumePressTimer?: ReturnType<typeof setTimeout>;
   private readonly _volumePress = new PressInteractionController(this, {
     actionFor: () => "volume",
@@ -89,7 +100,7 @@ export class RecordedVideoTransport extends LitElement {
       role="toolbar"
       aria-label=${this.localize("media_player.controls")}
       @click=${stopPropagation}
-      @keydown=${stopPropagation}
+      @keydown=${this._handleKeyDown}
       @pointerdown=${this._beginPointerInteraction}
       @pointerup=${this._endPointerInteraction}
       @pointercancel=${this._endPointerInteraction}
@@ -138,7 +149,13 @@ export class RecordedVideoTransport extends LitElement {
           aria-label=${this.localize(
             this.muted ? "media_player.unmute" : "media_player.mute",
           )}
-          aria-expanded=${this._volumeExpanded ? "true" : "false"}
+          aria-expanded=${ifDefined(
+            this.volumeControllable
+              ? this._volumeExpanded
+                ? "true"
+                : "false"
+              : undefined,
+          )}
           @pointerdown=${this._handleVolumePointerDown}
           @pointerup=${this._volumePress.handlePointerUp}
           @pointercancel=${this._volumePress.handlePointerCancel}
@@ -148,19 +165,23 @@ export class RecordedVideoTransport extends LitElement {
             this.muted || this.volume === 0 ? "volumeOff" : "volumeOn",
           )}
         </button>
-        <div class="volume-popover">
-          <input
-            class="volume"
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            .value=${String(displayedVolume)}
-            style=${rangeProgressStyle(volumeProgress)}
-            aria-label=${this.localize("media_player.volume")}
-            @input=${this._changeVolume}
-          />
-        </div>
+        ${
+          this.volumeControllable
+            ? html`<div class="volume-popover">
+                <input
+                  class="volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  .value=${String(displayedVolume)}
+                  style=${rangeProgressStyle(volumeProgress)}
+                  aria-label=${this.localize("media_player.volume")}
+                  @input=${this._changeVolume}
+                />
+              </div>`
+            : null
+        }
       </div>
       <button
         class="transport-button"
@@ -202,16 +223,63 @@ export class RecordedVideoTransport extends LitElement {
       >
         ${renderIcon("pipPopOut")}
       </button>
+      <div class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}>
+        <button
+          class="transport-button more-toggle"
+          type="button"
+          data-control="more"
+          title=${this.localize("media_player.more_actions")}
+          aria-label=${this.localize("media_player.more_actions")}
+          aria-haspopup="menu"
+          aria-expanded=${this._moreExpanded ? "true" : "false"}
+          @pointerup=${releaseTouchFocus}
+          @click=${this._toggleMoreMenu}
+        >
+          ${renderIcon("dotsVertical")}
+        </button>
+        <div class="more-popover" role="menu">
+          <button
+            class="transport-button"
+            type="button"
+            role="menuitem"
+            data-control="cast"
+            title=${this.localize("media_player.cast")}
+            aria-label=${this.localize("media_player.cast")}
+            ?disabled=${!this.castSupported}
+            @click=${() => this._selectMoreAction("cast")}
+          >
+            ${renderIcon("cast")}
+          </button>
+          <button
+            class="transport-button"
+            type="button"
+            role="menuitem"
+            data-control="airplay"
+            title=${this.localize("media_player.airplay")}
+            aria-label=${this.localize("media_player.airplay")}
+            ?disabled=${!this.airPlaySupported}
+            @click=${() => this._selectMoreAction("airplay")}
+          >
+            ${renderIcon("castVariant")}
+          </button>
+        </div>
+      </div>
     </div>`;
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("muted") && this.muted) this._closeVolumePopover(false);
+    if (
+      (changed.has("muted") && this.muted) ||
+      (changed.has("volumeControllable") && !this.volumeControllable)
+    ) {
+      this._closeVolumePopover(false);
+    }
   }
 
   public disconnectedCallback(): void {
     this._cancelVolumePress();
     this._closeVolumePopover(false);
+    this._closeMoreMenu(false);
     super.disconnectedCallback();
   }
 
@@ -243,7 +311,12 @@ export class RecordedVideoTransport extends LitElement {
     const pointerType = this._pressPointerType;
     this._cancelVolumePress();
     this._longPressOpened = false;
-    if (pointerType !== "touch" || this.muted || !this._usesVolumePopover()) {
+    if (
+      pointerType !== "touch" ||
+      this.muted ||
+      !this.volumeControllable ||
+      !this._usesVolumePopover()
+    ) {
       return;
     }
     this._volumePressTimer = setTimeout(() => {
@@ -266,8 +339,9 @@ export class RecordedVideoTransport extends LitElement {
       this._suppressVolumeClick = false;
       return;
     }
-    if (this.muted && this._usesVolumePopover()) this._openVolumePopover();
-    else this._closeVolumePopover();
+    if (this.muted && this.volumeControllable && this._usesVolumePopover()) {
+      this._openVolumePopover();
+    } else this._closeVolumePopover();
     this._dispatch("toggle_mute");
   };
 
@@ -282,6 +356,7 @@ export class RecordedVideoTransport extends LitElement {
 
   private _openVolumePopover(): void {
     if (this._volumeExpanded) return;
+    this._closeMoreMenu();
     this._volumeExpanded = true;
     document.addEventListener(
       "pointerdown",
@@ -305,10 +380,56 @@ export class RecordedVideoTransport extends LitElement {
     if (requestUpdate) this.requestUpdate();
   }
 
+  private readonly _toggleMoreMenu = (event: MouseEvent): void => {
+    event.stopPropagation();
+    if (this._moreExpanded) this._closeMoreMenu();
+    else this._openMoreMenu();
+  };
+
+  private _openMoreMenu(): void {
+    if (this._moreExpanded) return;
+    this._closeVolumePopover();
+    this._moreExpanded = true;
+    document.addEventListener(
+      "pointerdown",
+      this._handleOutsidePointerDown,
+      true,
+    );
+  }
+
+  private _closeMoreMenu(requestUpdate = true): void {
+    if (!this._moreExpanded) return;
+    this._moreExpanded = false;
+    document.removeEventListener(
+      "pointerdown",
+      this._handleOutsidePointerDown,
+      true,
+    );
+    if (requestUpdate) this.requestUpdate();
+  }
+
+  private _selectMoreAction(action: "airplay" | "cast"): void {
+    this._closeMoreMenu();
+    this._dispatch(action);
+  }
+
   private readonly _handleOutsidePointerDown = (event: PointerEvent): void => {
     const audioControl = this.renderRoot.querySelector(".audio-control");
     if (audioControl && event.composedPath().includes(audioControl)) return;
+    const moreControl = this.renderRoot.querySelector(".more-control");
+    if (moreControl && event.composedPath().includes(moreControl)) return;
     this._closeVolumePopover();
+    this._closeMoreMenu();
+  };
+
+  private readonly _handleKeyDown = (event: KeyboardEvent): void => {
+    event.stopPropagation();
+    if (event.key !== "Escape") return;
+    this._closeVolumePopover();
+    this._closeMoreMenu();
+    (
+      this.renderRoot.querySelector(".more-toggle") as HTMLElement | null
+    )?.focus();
   };
 
   private readonly _beginPointerInteraction = (event: PointerEvent): void => {

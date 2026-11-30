@@ -782,10 +782,17 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     const modulePath = "/src/features/media-viewer/transport-controls.ts";
     await import(modulePath);
     const transport = document.createElement("wzc-recorded-video-transport") as
-      (HTMLElement & { muted: boolean; volume: number }) | undefined;
+      | (HTMLElement & {
+          airPlaySupported: boolean;
+          castSupported: boolean;
+          muted: boolean;
+          volume: number;
+        })
+      | undefined;
     if (!transport) throw new Error("Recorded transport was not defined");
     transport.style.cssText = `
       inline-size: 390px;
+      margin-block-start: 220px;
       --wzc-recorded-transport-background: #111;
       --wzc-recorded-transport-color: #fff;
       --wzc-recorded-transport-control-size: 44px;
@@ -798,8 +805,11 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     `;
     transport.muted = true;
     transport.volume = 1;
+    transport.airPlaySupported = true;
+    transport.castSupported = true;
     transport.addEventListener("wzc-recorded-video-transport", (event) => {
       const detail = (event as CustomEvent<{ action: string }>).detail;
+      transport.dataset.lastAction = detail.action;
       if (detail.action !== "toggle_mute") return;
       transport.muted = !transport.muted;
     });
@@ -829,8 +839,10 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     inlineEnd: "8px",
     inlineStart: "8px",
   });
-  const narrowButtons = transport.locator(".transport-button");
-  await expect(narrowButtons).toHaveCount(4);
+  const narrowButtons = transport.locator(
+    ".transport > .transport-button, .audio-control > .transport-button, .more-control > .more-toggle",
+  );
+  await expect(narrowButtons).toHaveCount(5);
   for (const button of await narrowButtons.all()) {
     const box = await button.boundingBox();
     const iconBox = await button.locator("svg").boundingBox();
@@ -871,6 +883,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const popoverBox = await popover.boundingBox();
   const volumeBox = await volume.boundingBox();
   expect(popoverBox?.height ?? 0).toBeGreaterThan(popoverBox?.width ?? 0);
+  expect(popoverBox?.height).toBeCloseTo(128, 0);
   expect(
     Math.abs(
       (popoverBox?.y ?? 0) + (popoverBox?.height ?? 0) - (muteBox?.y ?? 0),
@@ -931,6 +944,31 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     button.click();
   });
   await expect(mute).toBeVisible();
+
+  const more = transport.locator('[data-control="more"]');
+  const moreMenu = transport.locator(".more-popover");
+  await more.click();
+  await expect(moreMenu).toBeVisible();
+  const moreBox = await more.boundingBox();
+  const moreMenuBox = await moreMenu.boundingBox();
+  expect(moreMenuBox?.height).toBeCloseTo(88, 0);
+  expect(moreMenuBox?.x).toBeCloseTo(moreBox?.x ?? 0, 1);
+  expect(
+    Math.abs(
+      (moreMenuBox?.y ?? 0) + (moreMenuBox?.height ?? 0) - (moreBox?.y ?? 0),
+    ),
+  ).toBeLessThanOrEqual(1.1);
+  await transport.locator('[data-control="cast"]').click();
+  await expect(moreMenu).toBeHidden();
+  await expect(transport).toHaveAttribute("data-last-action", "cast");
+
+  await transport.evaluate((element) => {
+    (
+      element as HTMLElement & { volumeControllable: boolean }
+    ).volumeControllable = false;
+  });
+  await expect(transport.locator("input.volume")).toHaveCount(0);
+  await expect(unmute).not.toHaveAttribute("aria-expanded");
 });
 
 test("renders the fixed zero-network community card picker preview", async ({
@@ -5843,9 +5881,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
     page.getByRole("button", { name: "Enter fullscreen" }),
   ).toBeVisible();
   const recordedControls = page.locator(
-    "wzc-recorded-video-player wzc-recorded-video-transport .transport-button",
+    "wzc-recorded-video-player wzc-recorded-video-transport .transport > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .audio-control > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .more-control > .more-toggle",
   );
-  await expect(recordedControls).toHaveCount(4);
+  await expect(recordedControls).toHaveCount(5);
   await expect(recordedControls.first()).toHaveCSS("border-radius", "4px");
   await expect(mediaDialog.locator(".footer-actions")).toHaveCSS("gap", "8px");
   expect(
@@ -5862,7 +5900,13 @@ test("keeps activity content in an independently scrolling viewport", async ({
     await recordedControls.evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute("data-control")),
     ),
-  ).toEqual(["toggle_play", "toggle_mute", "fullscreen", "picture_in_picture"]);
+  ).toEqual([
+    "toggle_play",
+    "toggle_mute",
+    "fullscreen",
+    "picture_in_picture",
+    "more",
+  ]);
   await expect(
     page.locator("wzc-recorded-video-player wzc-media-controls"),
   ).toHaveCount(0);
@@ -5931,6 +5975,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const pipBox = await page
     .getByRole("button", { name: "Enter Picture-in-Picture" })
     .boundingBox();
+  const moreBox = await page
+    .getByRole("button", { name: "More playback actions" })
+    .boundingBox();
   expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
   expect(fullscreenBox?.x).toBeLessThan(pipBox?.x ?? 0);
   expect(
@@ -5943,7 +5990,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const trailingInset =
     (transportBox?.x ?? 0) +
     (transportBox?.width ?? 0) -
-    ((pipBox?.x ?? 0) + (pipBox?.width ?? 0));
+    ((moreBox?.x ?? 0) + (moreBox?.width ?? 0));
   expect(leadingInset).toBeCloseTo(8, 1);
   expect(trailingInset).toBeCloseTo(leadingInset, 1);
   const currentPlayerBox = await page

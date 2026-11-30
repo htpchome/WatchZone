@@ -24,6 +24,7 @@ export const recordedVideoTransportStyles = css`
     grid-template-columns:
       var(--wzc-recorded-transport-control-size) minmax(2rem, 1fr)
       max-content max-content var(--wzc-recorded-transport-control-size)
+      var(--wzc-recorded-transport-control-size)
       var(--wzc-recorded-transport-control-size);
     align-items: center;
     box-sizing: border-box;
@@ -81,6 +82,34 @@ export const recordedVideoTransportStyles = css`
     gap: var(--wzc-recorded-transport-gap);
     min-inline-size: 0;
     position: relative;
+  }
+
+  .more-control {
+    position: relative;
+  }
+
+  .more-popover {
+    align-items: center;
+    background: var(--wzc-recorded-transport-background);
+    border-radius: var(--wzc-radius-small) var(--wzc-radius-small) 0 0;
+    box-shadow: var(--wzc-media-overlay-shadow);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    inline-size: var(--wzc-recorded-transport-control-size);
+    inset-block-end: calc(100% - 1px);
+    inset-inline-end: 0;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    visibility: hidden;
+    z-index: 4;
+  }
+
+  .more-control.more-expanded .more-popover {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
   }
 
   .volume-popover {
@@ -169,6 +198,7 @@ export const recordedVideoTransportStyles = css`
         var(--wzc-recorded-transport-control-size) minmax(1.5rem, 1fr)
         max-content max-content
         var(--wzc-recorded-transport-control-size)
+        var(--wzc-recorded-transport-control-size)
         var(--wzc-recorded-transport-control-size);
     }
 
@@ -184,7 +214,7 @@ export const recordedVideoTransportStyles = css`
       box-shadow: var(--wzc-media-overlay-shadow);
       box-sizing: border-box;
       display: flex;
-      block-size: 6rem;
+      block-size: 8rem;
       inline-size: var(--wzc-recorded-transport-control-size);
       inset-block-end: calc(100% - 1px);
       inset-inline-start: 50%;
@@ -201,7 +231,7 @@ export const recordedVideoTransportStyles = css`
     .volume-popover .volume {
       block-size: var(--wzc-recorded-transport-control-size);
       flex: none;
-      inline-size: 5rem;
+      inline-size: 7rem;
       transform: rotate(-90deg);
     }
 

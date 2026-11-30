@@ -237,6 +237,9 @@ describe("recorded media player", () => {
       "toggle_mute",
       "fullscreen",
       "picture_in_picture",
+      "more",
+      "cast",
+      "airplay",
     ]);
   });
 
