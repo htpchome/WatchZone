@@ -6550,7 +6550,7 @@ test("switches activity and recordings through the shared media calendar", async
               : Date.UTC(2026, 10, 9, 10) / 1000;
           return {
             days: ["2026-11-09", "2026-11-08"],
-            hours: Array.from({ length: 8 }, (_, index) => {
+            hours: Array.from({ length: 12 }, (_, index) => {
               const start = latestStart - index * 3600;
               return {
                 camera: "front",
@@ -6796,7 +6796,7 @@ test("switches activity and recordings through the shared media calendar", async
     .nth(1)
     .click();
   const recordings = page.locator("wzc-recordings");
-  await expect(recordings.locator(".tile")).toHaveCount(8);
+  await expect(recordings.locator(".tile")).toHaveCount(12);
   await page.locator("camera-optics-card").evaluate((element) => {
     const host = element as HTMLElement;
     host.style.setProperty("--wzc-media-tile-background", "rgb(200, 200, 200)");
@@ -7562,7 +7562,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     const collection = node.querySelector(".collection");
     const tile = collection?.querySelector(".tile");
     if (!collection || !tile) throw new Error("Export list is incomplete");
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       collection.append(tile.cloneNode(true));
     }
     node.scrollTop = node.scrollHeight;
@@ -10476,6 +10476,10 @@ test("applies viewport and parent height modes without shrinking the Full Stage 
   });
   await expect(card).toHaveClass(/height-mode-fit-viewport/);
   await expect(page.locator("wzc-activity-list .viewport")).toBeVisible();
+  await expect(page.locator("wzc-activity-list .viewport")).toHaveCSS(
+    "max-block-size",
+    "none",
+  );
 
   const fitBounds = await card.boundingBox();
   const headerHeight = await card.evaluate((element) =>
@@ -10614,6 +10618,74 @@ test("applies viewport and parent height modes without shrinking the Full Stage 
     );
   });
   expect((await card.boundingBox())?.height).toBeCloseTo(1200, 0);
+});
+
+test("publishes one natural viewport ceiling to every activity stack module", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      get: () =>
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Home Assistant/2026.9 Mobile/HomeAssistant, like Safari",
+    });
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  const card = page.locator("camera-optics-card");
+  await card.evaluate((element) => {
+    const host = element as HTMLElement & {
+      hass: unknown;
+      setConfig(config: unknown): void;
+    };
+    host.setConfig({
+      cameras: [{ entity_id: "camera.front" }],
+      type: "custom:camera-optics-card",
+    });
+    host.hass = {
+      states: {
+        "camera.front": {
+          entity_id: "camera.front",
+          state: "streaming",
+          attributes: { friendly_name: "Front" },
+        },
+      },
+      connection: { subscribeMessage: async () => () => undefined },
+      hassUrl: (path: string) => path,
+      callService: async () => undefined,
+      callWS: async (message: { type: string }) => {
+        if (message.type === "camera_optics/live/camera/ready") {
+          return { ready: false };
+        }
+        if (message.type === "camera_optics/reviews/list") {
+          return { items: [] };
+        }
+        if (message.type === "camera_optics/recordings/summary") {
+          return { items: [] };
+        }
+        if (message.type === "camera_optics/exports/list") {
+          return { items: [] };
+        }
+        return undefined;
+      },
+    };
+  });
+
+  const ceilings = await card
+    .locator('[data-layout-node$="activity-surface"]')
+    .evaluate((surface) => {
+      const style = getComputedStyle(surface);
+      return [
+        "--wzc-activity-list-max-block-size",
+        "--wzc-recording-list-max-block-size",
+        "--wzc-export-list-max-block-size",
+      ].map((name) => style.getPropertyValue(name).trim());
+    });
+
+  expect(new Set(ceilings).size).toBe(1);
+  expect(ceilings[0]).not.toBe("");
+  expect(ceilings[0]).not.toBe("none");
 });
 
 test("applies outer shell appearance toggles without changing card identity", async ({
