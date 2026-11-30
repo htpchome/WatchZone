@@ -130,7 +130,9 @@ viewing. Recording discovery and grouping are governed by
   mute state. The connected hit area lets a pointer travel from the button onto
   the range without dismissing it. Every layout uses 24 CSS-pixel icons inside
   44 CSS-pixel minimum control targets; narrow layouts never shrink controls
-  intended for touch.
+  intended for touch. The shared transport uses no vertical bar padding, so its
+  overall height remains 44 CSS pixels at every width, and uses equal inline
+  padding at both edges.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby

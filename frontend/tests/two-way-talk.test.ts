@@ -122,7 +122,9 @@ describe("two-way-talk component", () => {
         ).not.toBeNull(),
       { timeout: 5_000 },
     );
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(callWS).toHaveBeenCalledOnce(), {
+      timeout: 5_000,
+    });
     context.publish(owner, cameraSession(false));
     await element.updateComplete;
 

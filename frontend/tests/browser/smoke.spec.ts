@@ -791,7 +791,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
       --wzc-recorded-transport-control-size: 44px;
       --wzc-recorded-transport-icon-size: 24px;
       --wzc-recorded-transport-gap: 0.4rem;
-      --wzc-recorded-transport-padding: 0.25rem 1rem 0.25rem 0.35rem;
+      --wzc-recorded-transport-padding: 0 0.5rem;
       --wzc-recorded-transport-accent: #03a9d9;
       --wzc-recorded-transport-track: #777;
       --wzc-radius-small: 4px;
@@ -807,10 +807,28 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   });
 
   const transport = page.locator("wzc-recorded-video-transport");
+  const transportBar = transport.locator(".transport");
   const popover = transport.locator(".volume-popover");
   const volume = transport.locator("input.volume");
   const unmute = transport.locator('[data-control="toggle_mute"]');
   await expect(transport).toBeVisible();
+  const transportBarBox = await transportBar.boundingBox();
+  expect(transportBarBox?.height).toBeCloseTo(44, 0);
+  const transportPadding = await transportBar.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      blockEnd: style.paddingBlockEnd,
+      blockStart: style.paddingBlockStart,
+      inlineEnd: style.paddingInlineEnd,
+      inlineStart: style.paddingInlineStart,
+    };
+  });
+  expect(transportPadding).toEqual({
+    blockEnd: "0px",
+    blockStart: "0px",
+    inlineEnd: "8px",
+    inlineStart: "8px",
+  });
   const narrowButtons = transport.locator(".transport-button");
   await expect(narrowButtons).toHaveCount(4);
   for (const button of await narrowButtons.all()) {
@@ -5881,10 +5899,31 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(recordedMute).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(recordedMute).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const transportBox = await transport.boundingBox();
+  const wideTransportBar = transport.locator(".transport");
+  const wideTransportBarBox = await wideTransportBar.boundingBox();
+  const wideTransportPadding = await wideTransportBar.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      blockEnd: style.paddingBlockEnd,
+      blockStart: style.paddingBlockStart,
+      inlineEnd: style.paddingInlineEnd,
+      inlineStart: style.paddingInlineStart,
+    };
+  });
+  expect(wideTransportBarBox?.height).toBeCloseTo(44, 0);
+  expect(wideTransportPadding).toEqual({
+    blockEnd: "0px",
+    blockStart: "0px",
+    inlineEnd: "8px",
+    inlineStart: "8px",
+  });
   const timeBox = await transport.locator(".time").boundingBox();
   const audioBox = await transport.locator(".audio-control").boundingBox();
   const volumeBox = await page
     .getByRole("slider", { name: "Recorded video volume" })
+    .boundingBox();
+  const playBox = await page
+    .getByRole("button", { name: "Play recorded video" })
     .boundingBox();
   const fullscreenBox = await page
     .getByRole("button", { name: "Enter fullscreen" })
@@ -5900,11 +5939,13 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(
     (fullscreenBox?.x ?? 0) - ((volumeBox?.x ?? 0) + (volumeBox?.width ?? 0)),
   ).toBeCloseTo(6.4, 1);
-  expect(
+  const leadingInset = (playBox?.x ?? 0) - (transportBox?.x ?? 0);
+  const trailingInset =
     (transportBox?.x ?? 0) +
-      (transportBox?.width ?? 0) -
-      ((pipBox?.x ?? 0) + (pipBox?.width ?? 0)),
-  ).toBeGreaterThanOrEqual(15);
+    (transportBox?.width ?? 0) -
+    ((pipBox?.x ?? 0) + (pipBox?.width ?? 0));
+  expect(leadingInset).toBeCloseTo(8, 1);
+  expect(trailingInset).toBeCloseTo(leadingInset, 1);
   const currentPlayerBox = await page
     .locator("wzc-recorded-video-player .viewport")
     .boundingBox();
