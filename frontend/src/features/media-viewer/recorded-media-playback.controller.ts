@@ -65,7 +65,6 @@ export function resolveUnsignedFrigatePath(
 
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
-  private _remotePlaybackReturnCleanup?: () => void;
   private _generation = 0;
   private _hls?: HlsType;
   private readonly _signedFrigateUrls = new Map<string, string>();
@@ -219,7 +218,6 @@ export class RecordedMediaPlaybackController {
         this._onRemotePlaybackAvailabilityChanged(true);
       });
     }
-    this._watchRemotePlaybackReturn(video, hls, generation);
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {
@@ -327,51 +325,8 @@ export class RecordedMediaPlaybackController {
   }
 
   private _destroyHls(): void {
-    this._remotePlaybackReturnCleanup?.();
-    this._remotePlaybackReturnCleanup = undefined;
     this._hls?.destroy();
     this._hls = undefined;
-  }
-
-  private _watchRemotePlaybackReturn(
-    video: HTMLVideoElement,
-    hls: HlsType,
-    generation: number,
-  ): void {
-    this._remotePlaybackReturnCleanup?.();
-    const webkitVideo = video as HTMLVideoElement & {
-      readonly webkitCurrentPlaybackTargetIsWireless?: boolean;
-    };
-    let wirelessTargetWasActive = false;
-    const handleTargetChange = (): void => {
-      if (webkitVideo.webkitCurrentPlaybackTargetIsWireless === true) {
-        wirelessTargetWasActive = true;
-        return;
-      }
-      if (
-        webkitVideo.webkitCurrentPlaybackTargetIsWireless !== false ||
-        !wirelessTargetWasActive ||
-        generation !== this._generation ||
-        this._hls !== hls
-      ) {
-        return;
-      }
-      wirelessTargetWasActive = false;
-      if (hls.media) hls.detachMedia();
-      hls.attachMedia(video);
-      hls.startLoad();
-      void playMediaElement(video);
-    };
-    video.addEventListener(
-      "webkitcurrentplaybacktargetiswirelesschanged",
-      handleTargetChange,
-    );
-    this._remotePlaybackReturnCleanup = () => {
-      video.removeEventListener(
-        "webkitcurrentplaybacktargetiswirelesschanged",
-        handleTargetChange,
-      );
-    };
   }
 }
 

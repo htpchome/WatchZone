@@ -135,9 +135,9 @@ viewing. Recording discovery and grouping are governed by
   system route cannot claim different media without a new explicit AirPlay
   action. Opening WebKit's route picker enables AirPlay for that media but does
   not change audio state. CameraOptics unmutes and starts the media only after
-  WebKit reports an active wireless playback target. When WebKit returns playback
-  from AirPlay and has detached the ManagedMediaSource, the playback controller
-  reattaches hls.js and resumes local loading. Direct file playback already
+  WebKit reports an active wireless playback target. hls.js owns the
+  ManagedMediaSource streaming, eviction, AirPlay handoff, and return lifecycle;
+  CameraOptics does not detach or reattach its media source. Direct file playback already
   provides its own receiver-loadable URL. The persistent row does not
   participate in an overlay timer. The row remains in normal document flow so
   the resize handle, recording scrubber, metadata, and other content move below

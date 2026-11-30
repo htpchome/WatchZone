@@ -56,7 +56,10 @@ describe("recorded-media route pickers", () => {
 
   it("does not offer video AirPlay for a local MediaSource URL", () => {
     const video = document.createElement("video");
-    video.src = "blob:https://example.test/managed-media";
+    const managedSource = document.createElement("source");
+    managedSource.src = "blob:https://example.test/managed-media";
+    managedSource.type = "video/mp4";
+    video.append(managedSource);
     Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
       configurable: true,
       value: vi.fn(),
@@ -84,7 +87,9 @@ describe("recorded-media route pickers", () => {
     expect(video.getAttribute("x-webkit-airplay")).toBe("allow");
     expect(
       [...video.querySelectorAll("source")].map((source) => source.type),
-    ).toEqual(["application/vnd.apple.mpegurl", "video/mp4"]);
+    ).toEqual(["video/mp4", "application/vnd.apple.mpegurl", "video/mp4"]);
+    expect(video.hasAttribute("src")).toBe(false);
+    expect(video.querySelector("source")).toBe(managedSource);
   });
 
   it("reports unsupported route pickers without fallbacks", async () => {

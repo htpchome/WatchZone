@@ -10,7 +10,6 @@ const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
-  startLoadCount: 0,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -88,9 +87,6 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       this.media = null;
     }
     public resumeBuffering(): void {}
-    public startLoad(): void {
-      hlsTestState.startLoadCount += 1;
-    }
   },
 }));
 
@@ -142,7 +138,6 @@ describe("RecordedMediaPlaybackController", () => {
 
   it("reuses the initial signature and signs each exact HLS child request", async () => {
     hlsTestState.attachCount = 0;
-    hlsTestState.startLoadCount = 0;
     hlsTestState.openedUrls.length = 0;
     const signedPaths: string[] = [];
     const api = {
@@ -209,23 +204,6 @@ describe("RecordedMediaPlaybackController", () => {
     ]);
     expect(video.disableRemotePlayback).toBe(false);
     expect(hlsTestState.attachCount).toBe(1);
-
-    Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
-      configurable: true,
-      value: true,
-    });
-    video.dispatchEvent(
-      new Event("webkitcurrentplaybacktargetiswirelesschanged"),
-    );
-    Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
-      configurable: true,
-      value: false,
-    });
-    video.dispatchEvent(
-      new Event("webkitcurrentplaybacktargetiswirelesschanged"),
-    );
-    expect(hlsTestState.attachCount).toBe(2);
-    expect(hlsTestState.startLoadCount).toBe(1);
   });
 
   it("uses only the receiver-safe source for managed AirPlay", async () => {
