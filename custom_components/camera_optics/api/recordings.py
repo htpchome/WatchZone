@@ -23,6 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from ..const import DOMAIN
 from ..providers.recordings import RecordingQuery, RecordingSegmentRequest
 from . import runtime_from_hass
+from .recorded_media import add_remote_playback_source
 
 
 @websocket_command(
@@ -65,7 +66,10 @@ async def ws_recordings_list(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "recordings_list_failed", str(err))
         return
-    connection.send_result(msg["id"], asdict(window))
+    payload = asdict(window)
+    for item, hour in zip(payload["hours"], window.hours, strict=True):
+        add_remote_playback_source(item, entity_id, hour.start_time, hour.end_time)
+    connection.send_result(msg["id"], payload)
 
 
 @websocket_command(
@@ -113,7 +117,10 @@ async def ws_recordings_segment(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "recordings_segment_failed", str(err))
         return
-    connection.send_result(msg["id"], asdict(download))
+    connection.send_result(
+        msg["id"],
+        add_remote_playback_source(asdict(download), entity_id, start_time, end_time),
+    )
 
 
 @callback

@@ -7,8 +7,11 @@ import {
 } from "../src/features/media-viewer/recorded-media-playback.controller";
 
 const hlsTestState = vi.hoisted(() => ({
+  attachCount: 0,
+  detach: undefined as (() => void) | undefined,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
+  startLoadCount: 0,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -22,7 +25,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       return true;
     }
 
-    private video?: HTMLVideoElement;
+    public media: HTMLVideoElement | null = null;
     private readonly handlers = new Map<
       string,
       Set<(event: string, data: unknown) => void>
@@ -38,10 +41,14 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       },
     ) {
       hlsTestState.preferManagedMediaSource = config.preferManagedMediaSource;
+      hlsTestState.detach = () => {
+        this.media = null;
+      };
     }
 
     public attachMedia(video: HTMLVideoElement): void {
-      this.video = video;
+      this.media = video;
+      hlsTestState.attachCount += 1;
       this.handlers.get("media-attached")?.forEach((handler) =>
         handler("media-attached", {
           media: video,
@@ -61,7 +68,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
           xhr,
           "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=parent",
         ),
-      ]).then(() => this.video?.dispatchEvent(new Event("loadeddata")));
+      ]).then(() => this.media?.dispatchEvent(new Event("loadeddata")));
     }
 
     public on(
@@ -82,6 +89,9 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     }
     public destroy(): void {}
     public resumeBuffering(): void {}
+    public startLoad(): void {
+      hlsTestState.startLoadCount += 1;
+    }
   },
 }));
 
@@ -132,6 +142,8 @@ describe("RecordedMediaPlaybackController", () => {
   });
 
   it("reuses the initial signature and signs each exact HLS child request", async () => {
+    hlsTestState.attachCount = 0;
+    hlsTestState.startLoadCount = 0;
     hlsTestState.openedUrls.length = 0;
     const signedPaths: string[] = [];
     const api = {
@@ -185,14 +197,83 @@ describe("RecordedMediaPlaybackController", () => {
       "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
     ]);
     expect(ready).toHaveBeenCalledOnce();
-    const remoteSource = video.querySelector(
-      "source[data-wzc-remote-playback-source]",
-    ) as HTMLSourceElement | null;
-    expect(remoteSource?.type).toBe("video/mp4");
-    expect(remoteSource?.src).toBe(
-      "https://ha.example/api/frigate/main/vod/front/recording.mp4?authSig=exact",
-    );
+    const remoteSources = [
+      ...video.querySelectorAll<HTMLSourceElement>(
+        "source[data-wzc-remote-playback-source]",
+      ),
+    ];
+    expect(remoteSources.map(({ src, type }) => ({ src, type }))).toEqual([
+      {
+        src: "https://ha.example/api/frigate/main/vod/front/recording.mp4?authSig=exact",
+        type: "video/mp4",
+      },
+    ]);
     expect(video.disableRemotePlayback).toBe(false);
+    expect(hlsTestState.attachCount).toBe(1);
+
+    Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
+      configurable: true,
+      value: false,
+    });
+    hlsTestState.detach?.();
+    video.dispatchEvent(
+      new Event("webkitcurrentplaybacktargetiswirelesschanged"),
+    );
+    expect(hlsTestState.attachCount).toBe(2);
+    expect(hlsTestState.startLoadCount).toBe(1);
+  });
+
+  it("uses only the receiver-safe source for managed AirPlay", async () => {
+    const signedPaths: string[] = [];
+    const api = {
+      callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => {
+        const path = String(message.path);
+        signedPaths.push(path);
+        return { path: `${path}?authSig=exact` };
+      }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+    };
+    const controller = new RecordedMediaPlaybackController(
+      () => api as never,
+      vi.fn(),
+      vi.fn(),
+    );
+    const video = document.createElement("video");
+    vi.spyOn(video, "load").mockImplementation(() => undefined);
+    vi.spyOn(video, "pause").mockImplementation(() => undefined);
+    vi.spyOn(video, "play").mockResolvedValue(undefined);
+
+    await controller.load(video, {
+      id: "review-1",
+      kind: "video",
+      preferredTransport: "hls",
+      presentation: "review",
+      sources: [
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls",
+          url: "/api/frigate/main/vod/front/index.m3u8",
+        },
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          remote_playback_only: true,
+          transport: "hls",
+          url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+        },
+      ],
+      title: "Review",
+    });
+
+    expect(signedPaths).toContain(
+      "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+    );
+    expect(
+      video.querySelector<HTMLSourceElement>(
+        "source[data-wzc-remote-playback-source]",
+      )?.src,
+    ).toBe(
+      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
+    );
   });
 
   it("detaches a disconnecting file player from its signed source", () => {

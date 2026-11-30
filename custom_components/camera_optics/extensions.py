@@ -26,6 +26,7 @@ from .providers.live_connection import (
     LiveSourceProvider,
     TalkCapabilityProvider,
 )
+from .providers.media import RecordedMediaProvider
 from .providers.ptz import PtzProvider
 from .providers.recordings import RecordingsProvider
 from .providers.reviews import ReviewsProvider
@@ -47,6 +48,7 @@ __all__ = [
     "LiveSourceProvider",
     "ProviderExtension",
     "ProviderPreparationError",
+    "RecordedMediaProvider",
     "PtzProvider",
     "RecordingsProvider",
     "ReviewsProvider",
@@ -56,7 +58,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 8
+EXTENSION_API_VERSION = 9
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 
@@ -81,6 +83,7 @@ class ProviderExtension:
     events: EventsProvider | None = None
     exports: ExportsProvider | None = None
     recordings: RecordingsProvider | None = None
+    recorded_media: RecordedMediaProvider | None = None
     reviews: ReviewsProvider | None = None
     system_info: SystemInfoProvider | None = None
 
@@ -204,6 +207,11 @@ class ProviderRegistry:
         """Resolve one platform's optional recordings capability."""
         extension = self._platforms.get(platform)
         return extension.recordings if extension else None
+
+    def recorded_media(self, platform: str) -> RecordedMediaProvider | None:
+        """Resolve one platform's receiver-safe recorded-media capability."""
+        extension = self._platforms.get(platform)
+        return extension.recorded_media if extension else None
 
     def reviews(self, platform: str) -> ReviewsProvider | None:
         """Resolve one platform's optional review capability."""

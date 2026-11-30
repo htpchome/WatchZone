@@ -12,6 +12,7 @@ from .features.layouts import StageDesignStore
 from .features.live import LiveSignalingService
 from .features.live_connection import LiveConnectionService
 from .features.ptz import PtzService
+from .features.recorded_media import RecordedMediaService
 from .features.recordings import RecordingsService
 from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
@@ -31,6 +32,7 @@ class CameraOpticsRuntime:
     stage_designs: StageDesignStore
     ptz: PtzService
     recordings: RecordingsService
+    recorded_media: RecordedMediaService
     events: EventsService
     exports: ExportsService
     reviews: ReviewsService
@@ -45,6 +47,7 @@ class CameraOpticsRuntime:
             await self.live_signaling.async_close()
             await self.ptz.async_close()
             await self.recordings.async_close()
+            await self.recorded_media.async_close()
             await self.events.async_close()
             await self.exports.async_close()
             await self.reviews.async_close()

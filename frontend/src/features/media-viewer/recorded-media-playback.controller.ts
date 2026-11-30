@@ -14,8 +14,9 @@ import {
   suppressNativePictureInPicture,
 } from "../../core/picture-in-picture";
 import {
-  attachRemotePlaybackSourceAlternative,
   clearRemotePlaybackSourceAlternative,
+  setRemotePlaybackSourceAlternatives,
+  type RemotePlaybackSourceAlternative,
 } from "../../core/remote-playback";
 import type {
   RecordedMediaRequest,
@@ -62,6 +63,7 @@ export function resolveUnsignedFrigatePath(
 
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
+  private _remotePlaybackReturnCleanup?: () => void;
   private _generation = 0;
   private _hls?: HlsType;
   private readonly _signedFrigateUrls = new Map<string, string>();
@@ -81,14 +83,23 @@ export class RecordedMediaPlaybackController {
     setMediaElementMuted(video, true);
     suppressNativePictureInPicture(video);
 
-    const sources = orderedSources(request);
-    const remoteSource =
-      request.sources.find(({ transport }) => transport === "file") ??
-      request.sources.find(({ transport }) => transport === "hls");
+    const sources = orderedSources(request).filter(
+      ({ remote_playback_only }) => !remote_playback_only,
+    );
+    const receiverOnly = request.sources.filter(
+      ({ remote_playback_only }) => remote_playback_only,
+    );
+    const remoteSources =
+      receiverOnly.length > 0
+        ? receiverOnly
+        : request.sources.filter(
+            ({ remote_playback_only, transport }) =>
+              !remote_playback_only && transport === "file",
+          );
     for (const source of sources) {
       if (generation !== this._generation) return;
       try {
-        await this._trySource(video, source, generation, remoteSource);
+        await this._trySource(video, source, generation, remoteSources);
         if (generation !== this._generation) return;
         await playMediaElement(video);
         refreshNativePictureInPictureSuppression(video);
@@ -117,7 +128,7 @@ export class RecordedMediaPlaybackController {
     video: HTMLVideoElement,
     source: RecordedMediaSource,
     generation: number,
-    remoteSource?: RecordedMediaSource,
+    remoteSources: readonly RecordedMediaSource[],
   ): Promise<void> {
     if (source.transport === "file") {
       const url = await this._resolveSourceUrl(source.url);
@@ -158,18 +169,18 @@ export class RecordedMediaPlaybackController {
     }
 
     try {
-      const resolvedRemoteSource = remoteSource
-        ? {
-            contentType: remoteSource.content_type,
-            url: await this._resolveSourceUrl(remoteSource.url),
-          }
-        : undefined;
+      const resolvedRemoteSources = await Promise.all(
+        remoteSources.map(async (remoteSource) => ({
+          contentType: remoteSource.content_type,
+          url: await this._resolveSourceUrl(remoteSource.url),
+        })),
+      );
       await this._loadManagedHls(
         video,
         url,
         generation,
         Hls,
-        resolvedRemoteSource,
+        resolvedRemoteSources,
       );
       return;
     } catch (error) {
@@ -183,7 +194,7 @@ export class RecordedMediaPlaybackController {
     url: string,
     generation: number,
     Hls: typeof HlsType,
-    remoteSource?: { readonly contentType: string; readonly url: string },
+    remoteSources: readonly RemotePlaybackSourceAlternative[],
   ): Promise<void> {
     const hls = new Hls({
       maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
@@ -196,16 +207,13 @@ export class RecordedMediaPlaybackController {
     });
     this._hls = hls;
     const ready = waitForMediaReady(video, generation, () => this._generation);
-    if (remoteSource) {
+    if (remoteSources.length > 0) {
       hls.on(Hls.Events.MEDIA_ATTACHED, () => {
         if (generation !== this._generation || this._hls !== hls) return;
-        attachRemotePlaybackSourceAlternative(
-          video,
-          remoteSource.url,
-          remoteSource.contentType,
-        );
+        setRemotePlaybackSourceAlternatives(video, remoteSources);
       });
     }
+    this._watchRemotePlaybackReturn(video, hls, generation);
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {
@@ -309,8 +317,45 @@ export class RecordedMediaPlaybackController {
   }
 
   private _destroyHls(): void {
+    this._remotePlaybackReturnCleanup?.();
+    this._remotePlaybackReturnCleanup = undefined;
     this._hls?.destroy();
     this._hls = undefined;
+  }
+
+  private _watchRemotePlaybackReturn(
+    video: HTMLVideoElement,
+    hls: HlsType,
+    generation: number,
+  ): void {
+    this._remotePlaybackReturnCleanup?.();
+    const webkitVideo = video as HTMLVideoElement & {
+      readonly webkitCurrentPlaybackTargetIsWireless?: boolean;
+    };
+    const handleTargetChange = (): void => {
+      if (
+        webkitVideo.webkitCurrentPlaybackTargetIsWireless !== false ||
+        generation !== this._generation ||
+        this._hls !== hls ||
+        hls.media
+      ) {
+        return;
+      }
+      const resumePlayback = !video.paused;
+      hls.attachMedia(video);
+      hls.startLoad();
+      if (resumePlayback) void playMediaElement(video);
+    };
+    video.addEventListener(
+      "webkitcurrentplaybacktargetiswirelesschanged",
+      handleTargetChange,
+    );
+    this._remotePlaybackReturnCleanup = () => {
+      video.removeEventListener(
+        "webkitcurrentplaybacktargetiswirelesschanged",
+        handleTargetChange,
+      );
+    };
   }
 }
 

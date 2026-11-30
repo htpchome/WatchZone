@@ -120,12 +120,18 @@ viewing. Recording discovery and grouping are governed by
   gated by the callable API exposed by the current browser surface rather than
   by operating-system family, so Android Chrome can enable it while an Android
   Companion WebView without that API disables it. AirPlay additionally requires
-  an active native/direct media URL: on WebKit ManagedMediaSource clients,
-  CameraOptics keeps hls.js playback local and appends the signed direct MP4
-  source as the receiver-loadable alternative required for AirPlay video.
-  This preserves managed local HLS without asking the receiver to reproduce
-  JavaScript-owned HLS segment signing. Direct file sources already provide
-  their own receiver-loadable URL. The persistent row does not
+  an active native/direct media URL. On WebKit ManagedMediaSource clients,
+  CameraOptics keeps hls.js playback local and provides a signed,
+  permission-checked CameraOptics HLS boundary as the receiver-loadable
+  alternative, with direct MP4 retained behind it as a fallback. The backend
+  carries provider authentication upstream and rewrites every child playlist,
+  init file, and segment to its own independently signed URL. It neither
+  transcodes nor buffers the complete recording.
+  Activating AirPlay unmutes and starts the media within that same user gesture
+  before opening WebKit's route picker. When WebKit returns playback
+  from AirPlay and has detached the ManagedMediaSource, the playback controller
+  reattaches hls.js and resumes local loading. Direct file playback already
+  provides its own receiver-loadable URL. The persistent row does not
   participate in an overlay timer. The row remains in normal document flow so
   the resize handle, recording scrubber, metadata, and other content move below
   it rather than being covered by it. A future non-native rotated fullscreen

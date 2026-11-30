@@ -101,7 +101,7 @@ async def test_setup_registers_packaged_frontend(
     paths = register.await_args.args[0]
     assert paths[0].cache_headers is False
     assert paths[1].cache_headers is True
-    register_view.assert_called_once()
+    assert register_view.call_count == 2
 
 
 async def test_entry_adds_and_removes_card_module(hass: HomeAssistant) -> None:

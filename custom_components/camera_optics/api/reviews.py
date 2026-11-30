@@ -21,6 +21,7 @@ from homeassistant.helpers import config_validation as cv
 from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
 from . import runtime_from_hass
+from .recorded_media import add_remote_playback_source
 
 
 @websocket_command(
@@ -50,7 +51,18 @@ async def ws_reviews_get(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "review_get_failed", str(err))
         return
-    connection.send_result(msg["id"], {"item": asdict(item) if item else None})
+    connection.send_result(
+        msg["id"],
+        {
+            "item": (
+                add_remote_playback_source(
+                    asdict(item), entity_id, item.media_start_time, item.media_end_time
+                )
+                if item
+                else None
+            )
+        },
+    )
 
 
 @websocket_command(
@@ -99,7 +111,16 @@ async def ws_reviews_list(
         msg["id"],
         {
             "items": [
-                _review_summary(item) if msg["summary_only"] else asdict(item)
+                (
+                    _review_summary(item)
+                    if msg["summary_only"]
+                    else add_remote_playback_source(
+                        asdict(item),
+                        entity_id,
+                        item.media_start_time,
+                        item.media_end_time,
+                    )
+                )
                 for item in items
             ]
         },

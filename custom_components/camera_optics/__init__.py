@@ -50,6 +50,7 @@ from .features.layouts import StageDesignStore
 from .features.live import LiveSignalingService
 from .features.live_connection import LiveConnectionService
 from .features.ptz import PtzService
+from .features.recorded_media import RecordedMediaService
 from .features.recordings import RecordingsService
 from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
@@ -66,6 +67,7 @@ from .providers.frigate.events import events as frigate_events
 from .providers.frigate.exports import exports as frigate_exports
 from .providers.frigate.hls import live_hls as frigate_live_hls
 from .providers.frigate.ptz import ptz as frigate_ptz
+from .providers.frigate.recorded_media import recorded_media as frigate_recorded_media
 from .providers.frigate.recordings import recordings as frigate_recordings
 from .providers.frigate.reviews import reviews as frigate_reviews
 from .providers.frigate.source import live_source as frigate_live_source
@@ -127,6 +129,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .api.exports import async_register as async_register_exports_api
     from .api.live import async_register as async_register_live_api
     from .api.ptz import async_register as async_register_ptz_api
+    from .api.recorded_media import async_register as async_register_recorded_media_api
     from .api.recordings import async_register as async_register_recordings_api
     from .api.reviews import async_register as async_register_reviews_api
     from .api.system_info import async_register as async_register_system_info_api
@@ -141,6 +144,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_talk_api(hass)
     async_register_ptz_api(hass)
     async_register_recordings_api(hass)
+    async_register_recorded_media_api(hass)
     async_register_reviews_api(hass)
     async_register_system_info_api(hass)
     return True
@@ -168,6 +172,7 @@ async def async_setup_entry(
         stage_designs=stage_designs,
         ptz=PtzService(hass, providers),
         recordings=RecordingsService(hass, providers),
+        recorded_media=RecordedMediaService(hass, providers),
         events=EventsService(hass, providers),
         exports=ExportsService(hass, providers),
         reviews=ReviewsService(hass, providers),
@@ -276,6 +281,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             talk_capability=frigate_talk_capability,
             ptz=frigate_ptz,
             recordings=frigate_recordings,
+            recorded_media=frigate_recorded_media,
             events=frigate_events,
             exports=frigate_exports,
             reviews=frigate_reviews,

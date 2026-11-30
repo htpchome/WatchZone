@@ -30,17 +30,20 @@ def test_provider_capabilities_are_resolved_and_cleanly_unregistered() -> None:
             entity_platforms=frozenset({"external_camera", "external_doorbell"}),
             camera_runtime=provider,
             camera_runtime_poll_interval=2.0,
+            recorded_media=provider,
         )
     )
 
     assert registry.camera_runtime("external_camera") is provider
     assert registry.camera_runtime("external_doorbell") is provider
     assert registry.camera_runtime_poll_interval("external_camera") == 2.0
+    assert registry.recorded_media("external_camera") is provider
 
     unregister()
     unregister()
     assert registry.camera_runtime("external_camera") is None
     assert registry.camera_runtime("external_doorbell") is None
+    assert registry.recorded_media("external_camera") is None
 
 
 def test_provider_registry_rejects_incompatible_or_conflicting_extensions() -> None:

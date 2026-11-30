@@ -9,6 +9,7 @@ export type RecordedMediaTransport = "file" | "hls";
 
 export interface RecordedMediaSource {
   readonly content_type: string;
+  readonly remote_playback_only?: boolean;
   readonly transport: RecordedMediaTransport;
   readonly url: string;
 }

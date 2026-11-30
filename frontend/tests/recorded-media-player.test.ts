@@ -5,6 +5,7 @@ import {
   MEDIA_SESSION_RUNTIME_KEY,
   RECORDED_MEDIA_BOTTOM_DRAWER_TAG,
   RECORDED_MEDIA_EXPORT_EVENT,
+  RECORDED_VIDEO_TRANSPORT_EVENT,
   RECORDING_SCRUBBER_EVENT,
 } from "../src/core/constants";
 import { MediaSessionManager } from "../src/core/media-session-manager";
@@ -376,6 +377,44 @@ describe("recorded media player", () => {
     await player.updateComplete;
     await transport.updateComplete;
     expect(volume?.value).toBe("0.35");
+  });
+
+  it("unmutes within the AirPlay picker gesture", async () => {
+    const picker = vi.fn();
+    Object.defineProperty(
+      HTMLVideoElement.prototype,
+      "webkitShowPlaybackTargetPicker",
+      { configurable: true, value: picker },
+    );
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.request = request;
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot?.querySelector("video");
+    expect(video).not.toBeNull();
+    if (!video) return;
+    video.src = "https://ha.local/clip.mp4";
+    video.muted = true;
+
+    player.shadowRoot
+      ?.querySelector("wzc-recorded-video-transport")
+      ?.dispatchEvent(
+        new CustomEvent(RECORDED_VIDEO_TRANSPORT_EVENT, {
+          bubbles: true,
+          composed: true,
+          detail: { action: "airplay" },
+        }),
+      );
+
+    expect(video.muted).toBe(false);
+    expect(video.play).toHaveBeenCalled();
+    expect(picker).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(
+      HTMLVideoElement.prototype,
+      "webkitShowPlaybackTargetPicker",
+    );
   });
 
   it("steps recorded playback speed and resets it for new media", async () => {

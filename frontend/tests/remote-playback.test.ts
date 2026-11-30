@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  attachRemotePlaybackSourceAlternative,
   airPlaySupported,
   promptRemotePlayback,
   remotePlaybackSourceAvailable,
   remotePlaybackSupported,
+  setRemotePlaybackSourceAlternatives,
   showAirPlayPicker,
 } from "../src/core/remote-playback";
 
@@ -65,14 +65,22 @@ describe("recorded-media route pickers", () => {
     expect(remotePlaybackSourceAvailable(video)).toBe(false);
     expect(airPlaySupported(video)).toBe(false);
 
-    attachRemotePlaybackSourceAlternative(
-      video,
-      "https://example.test/recording.m3u8",
-      "application/vnd.apple.mpegurl",
-    );
+    setRemotePlaybackSourceAlternatives(video, [
+      {
+        contentType: "application/vnd.apple.mpegurl",
+        url: "https://example.test/recording.m3u8",
+      },
+      {
+        contentType: "video/mp4",
+        url: "https://example.test/recording.mp4",
+      },
+    ]);
     expect(remotePlaybackSourceAvailable(video)).toBe(true);
     expect(airPlaySupported(video)).toBe(true);
     expect(video.disableRemotePlayback).toBe(false);
+    expect(
+      [...video.querySelectorAll("source")].map((source) => source.type),
+    ).toEqual(["application/vnd.apple.mpegurl", "video/mp4"]);
   });
 
   it("reports unsupported route pickers without fallbacks", async () => {

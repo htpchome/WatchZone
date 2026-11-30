@@ -8,8 +8,7 @@ from datetime import timedelta
 from typing import Any, cast
 
 import voluptuous as vol
-from aiohttp import ClientError, ClientTimeout, web
-from aiohttp.helpers import content_disposition_header
+from aiohttp import web
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.http.const import KEY_HASS_USER
@@ -22,7 +21,6 @@ from homeassistant.components.websocket_api.decorators import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from ..const import DOMAIN
@@ -30,16 +28,7 @@ from ..features.exports import MAX_EXPORT_TITLE_LENGTH
 from ..plain_text import normalize_plain_text
 from ..providers.exports import ExportMediaKind
 from . import runtime_from_hass
-
-_MEDIA_TIMEOUT = ClientTimeout(total=None, sock_connect=15, sock_read=60)
-_FORWARDED_HEADERS = {
-    "accept-ranges",
-    "cache-control",
-    "content-length",
-    "content-range",
-    "etag",
-    "last-modified",
-}
+from .media_proxy import proxy_media_resource
 
 
 def _normalize_name(value: str) -> str:
@@ -229,47 +218,21 @@ class ExportMediaView(HomeAssistantView):
             raise web.HTTPForbidden()
         if kind not in {"thumbnail", "video"}:
             raise web.HTTPNotFound()
-        upstream = None
         try:
             resource = await runtime_from_hass(
                 request.app[KEY_HASS]
             ).exports.async_resolve_media(
                 entity_id, export_id, cast(ExportMediaKind, kind)
             )
-            headers = dict(resource.headers)
-            if range_header := request.headers.get("Range"):
-                headers["Range"] = range_header
-            session = async_get_clientsession(request.app[KEY_HASS])
-            upstream = await session.get(
-                resource.url, headers=headers, timeout=_MEDIA_TIMEOUT
-            )
-            upstream.raise_for_status()
-        except (ClientError, TimeoutError, HomeAssistantError) as err:
-            if upstream is not None:
-                upstream.release()
+        except HomeAssistantError as err:
             raise web.HTTPBadGateway() from err
-        response_headers = {
-            key: value
-            for key, value in upstream.headers.items()
-            if key.lower() in _FORWARDED_HEADERS
-        }
-        if request.query.get("download") == "true":
-            response_headers["Content-Disposition"] = content_disposition_header(
-                "attachment", filename=resource.filename
-            )
-        response = web.StreamResponse(
-            status=upstream.status,
-            headers=response_headers,
+        return await proxy_media_resource(
+            request,
+            url=resource.url,
+            headers=resource.headers,
+            content_type=resource.content_type,
+            filename=resource.filename,
         )
-        response.content_type = resource.content_type
-        await response.prepare(request)
-        try:
-            async for chunk in upstream.content.iter_chunked(64 * 1024):
-                await response.write(chunk)
-        finally:
-            upstream.release()
-        await response.write_eof()
-        return response
 
 
 def _can_control(connection: ActiveConnection, entity_id: str) -> bool:

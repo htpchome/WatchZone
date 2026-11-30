@@ -59,17 +59,23 @@ export function remotePlaybackSourceAvailable(
 }
 
 /** Adds the receiver-loadable URL required beside a ManagedMediaSource. */
-export function attachRemotePlaybackSourceAlternative(
+export interface RemotePlaybackSourceAlternative {
+  readonly contentType: string;
+  readonly url: string;
+}
+
+export function setRemotePlaybackSourceAlternatives(
   video: HTMLVideoElement,
-  url: string,
-  contentType: string,
+  alternatives: readonly RemotePlaybackSourceAlternative[],
 ): void {
   clearRemotePlaybackSourceAlternative(video);
-  const source = document.createElement("source");
-  source.setAttribute(REMOTE_PLAYBACK_SOURCE_ATTRIBUTE, "");
-  source.src = url;
-  source.type = contentType;
-  video.append(source);
+  alternatives.forEach(({ contentType, url }) => {
+    const source = document.createElement("source");
+    source.setAttribute(REMOTE_PLAYBACK_SOURCE_ATTRIBUTE, "");
+    source.src = url;
+    source.type = contentType;
+    video.append(source);
+  });
   video.disableRemotePlayback = false;
   video.setAttribute("x-webkit-airplay", "allow");
 }

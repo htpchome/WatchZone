@@ -697,8 +697,18 @@ export class RecordedVideoPlayer extends LitElement {
   };
 
   private readonly _openAirPlayPicker = (): void => {
+    const video = this._video();
+    if (!video) return;
     try {
-      showAirPlayPicker(this._video());
+      if (video.muted) {
+        setMediaElementMuted(video, false);
+        if (this._volumeControllable) {
+          video.volume = this._lastAudibleVolume ?? 1;
+        }
+      }
+      if (video.paused) void playMediaElement(video);
+      this._syncControlState();
+      showAirPlayPicker(video);
     } catch {
       this._reportControlError(this.localize("media_player.airplay_failed"));
     }
