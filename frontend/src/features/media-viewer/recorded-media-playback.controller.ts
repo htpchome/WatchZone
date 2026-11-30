@@ -332,19 +332,25 @@ export class RecordedMediaPlaybackController {
     const webkitVideo = video as HTMLVideoElement & {
       readonly webkitCurrentPlaybackTargetIsWireless?: boolean;
     };
+    let wirelessTargetWasActive = false;
     const handleTargetChange = (): void => {
+      if (webkitVideo.webkitCurrentPlaybackTargetIsWireless === true) {
+        wirelessTargetWasActive = true;
+        return;
+      }
       if (
         webkitVideo.webkitCurrentPlaybackTargetIsWireless !== false ||
+        !wirelessTargetWasActive ||
         generation !== this._generation ||
-        this._hls !== hls ||
-        hls.media
+        this._hls !== hls
       ) {
         return;
       }
-      const resumePlayback = !video.paused;
+      wirelessTargetWasActive = false;
+      if (hls.media) hls.detachMedia();
       hls.attachMedia(video);
       hls.startLoad();
-      if (resumePlayback) void playMediaElement(video);
+      void playMediaElement(video);
     };
     video.addEventListener(
       "webkitcurrentplaybacktargetiswirelesschanged",

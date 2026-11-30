@@ -379,7 +379,7 @@ describe("recorded media player", () => {
     expect(volume?.value).toBe("0.35");
   });
 
-  it("unmutes within the AirPlay picker gesture", async () => {
+  it("unmutes only after WebKit activates the AirPlay target", async () => {
     const picker = vi.fn();
     Object.defineProperty(
       HTMLVideoElement.prototype,
@@ -408,9 +408,17 @@ describe("recorded media player", () => {
         }),
       );
 
+    expect(video.muted).toBe(true);
+    expect(picker).toHaveBeenCalledOnce();
+    Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
+      configurable: true,
+      value: true,
+    });
+    video.dispatchEvent(
+      new Event("webkitcurrentplaybacktargetiswirelesschanged"),
+    );
     expect(video.muted).toBe(false);
     expect(video.play).toHaveBeenCalled();
-    expect(picker).toHaveBeenCalledOnce();
     Reflect.deleteProperty(
       HTMLVideoElement.prototype,
       "webkitShowPlaybackTargetPicker",

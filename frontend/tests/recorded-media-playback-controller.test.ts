@@ -8,7 +8,6 @@ import {
 
 const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
-  detach: undefined as (() => void) | undefined,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
   startLoadCount: 0,
@@ -41,9 +40,6 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       },
     ) {
       hlsTestState.preferManagedMediaSource = config.preferManagedMediaSource;
-      hlsTestState.detach = () => {
-        this.media = null;
-      };
     }
 
     public attachMedia(video: HTMLVideoElement): void {
@@ -88,6 +84,9 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
         ?.delete(handler as (event: string, data: unknown) => void);
     }
     public destroy(): void {}
+    public detachMedia(): void {
+      this.media = null;
+    }
     public resumeBuffering(): void {}
     public startLoad(): void {
       hlsTestState.startLoadCount += 1;
@@ -213,9 +212,15 @@ describe("RecordedMediaPlaybackController", () => {
 
     Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
       configurable: true,
+      value: true,
+    });
+    video.dispatchEvent(
+      new Event("webkitcurrentplaybacktargetiswirelesschanged"),
+    );
+    Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
+      configurable: true,
       value: false,
     });
-    hlsTestState.detach?.();
     video.dispatchEvent(
       new Event("webkitcurrentplaybacktargetiswirelesschanged"),
     );

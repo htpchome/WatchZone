@@ -214,6 +214,9 @@ export class RecordedVideoPlayer extends LitElement {
             @seeking=${this._handleSeeking}
             @ended=${this._handleSegmentPreviewEnded}
             @volumechange=${this._syncControlState}
+            @webkitcurrentplaybacktargetiswirelesschanged=${
+              this._handleWirelessPlaybackTargetChanged
+            }
             @enterpictureinpicture=${this._syncControlState}
             @leavepictureinpicture=${this._syncControlState}
             @webkitpresentationmodechanged=${this._syncControlState}
@@ -700,17 +703,35 @@ export class RecordedVideoPlayer extends LitElement {
     const video = this._video();
     if (!video) return;
     try {
-      if (video.muted) {
-        setMediaElementMuted(video, false);
-        if (this._volumeControllable) {
-          video.volume = this._lastAudibleVolume ?? 1;
-        }
-      }
-      if (video.paused) void playMediaElement(video);
-      this._syncControlState();
       showAirPlayPicker(video);
     } catch {
       this._reportControlError(this.localize("media_player.airplay_failed"));
+    }
+  };
+
+  private readonly _handleWirelessPlaybackTargetChanged = (): void => {
+    const video = this._video() as
+      | (HTMLVideoElement & {
+          readonly webkitCurrentPlaybackTargetIsWireless?: boolean;
+        })
+      | undefined;
+    if (!video) return;
+    if (video.webkitCurrentPlaybackTargetIsWireless === true) {
+      setMediaElementMuted(video, false);
+      if (this._volumeControllable) {
+        video.volume = this._lastAudibleVolume ?? 1;
+      }
+      void playMediaElement(video);
+      this._syncControlState();
+      return;
+    }
+    if (video.webkitCurrentPlaybackTargetIsWireless === false) {
+      queueMicrotask(() => {
+        if (this.isConnected && this._video() === video) {
+          void playMediaElement(video);
+          this._syncControlState();
+        }
+      });
     }
   };
 
