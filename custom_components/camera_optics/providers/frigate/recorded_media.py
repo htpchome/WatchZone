@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 from yarl import URL
 
-from ..media import RecordedMediaProvider, RecordedMediaResource
+from ..media import RecordedMediaProvider, RecordedMediaQuery, RecordedMediaResource
 from .source import async_resolve_source
 
 
@@ -19,6 +19,7 @@ class FrigateRecordedMediaProvider:
         start_time: float,
         end_time: float,
         asset: str,
+        query: RecordedMediaQuery = (),
     ) -> RecordedMediaResource:
         source = await async_resolve_source(hass, entity_id)
         url = URL(source.base_url)
@@ -33,6 +34,8 @@ class FrigateRecordedMediaProvider:
             upstream_asset,
         ):
             url /= segment
+        if query:
+            url = url.with_query(query)
         return RecordedMediaResource(
             url=str(url),
             headers=await source.client.get_auth_headers(),

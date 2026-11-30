@@ -7,7 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
-from ..providers.media import RecordedMediaResource
+from ..providers.media import RecordedMediaQuery, RecordedMediaResource
 
 
 class RecordedMediaService:
@@ -18,7 +18,12 @@ class RecordedMediaService:
         self._providers = providers
 
     async def async_resolve(
-        self, entity_id: str, start_time: float, end_time: float, asset: str
+        self,
+        entity_id: str,
+        start_time: float,
+        end_time: float,
+        asset: str,
+        query: RecordedMediaQuery = (),
     ) -> RecordedMediaResource:
         """Resolve a bounded recording range through the camera owner."""
         entry = er.async_get(self._hass).async_get(entity_id)
@@ -26,7 +31,7 @@ class RecordedMediaService:
         if provider is None:
             raise HomeAssistantError("Recorded media is unavailable for this camera")
         return await provider.async_resolve_recorded_media(
-            self._hass, entity_id, start_time, end_time, asset
+            self._hass, entity_id, start_time, end_time, asset, query
         )
 
     async def async_close(self) -> None:
