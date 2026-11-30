@@ -47,7 +47,7 @@ def add_remote_playback_source(
     sources.extend(
         (
             {
-                "content_type": "application/vnd.apple.mpegurl",
+                "content_type": "application/x-mpegURL",
                 "remote_playback_only": True,
                 "transport": "hls",
                 "url": recorded_media_path(

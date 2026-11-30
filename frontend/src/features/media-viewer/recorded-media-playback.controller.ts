@@ -14,8 +14,10 @@ import {
   suppressNativePictureInPicture,
 } from "../../core/picture-in-picture";
 import {
+  airPlayPickerSupported,
   clearRemotePlaybackSourceAlternative,
   setRemotePlaybackSourceAlternatives,
+  suspendAirPlay,
   type RemotePlaybackSourceAlternative,
 } from "../../core/remote-playback";
 import type {
@@ -72,6 +74,9 @@ export class RecordedMediaPlaybackController {
     private readonly _api: () => HomeAssistantApi | undefined,
     private readonly _onError: () => void,
     private readonly _onReady: () => void,
+    private readonly _onRemotePlaybackAvailabilityChanged: (
+      available: boolean,
+    ) => void = () => undefined,
   ) {}
 
   public async load(
@@ -211,6 +216,7 @@ export class RecordedMediaPlaybackController {
       hls.on(Hls.Events.MEDIA_ATTACHED, () => {
         if (generation !== this._generation || this._hls !== hls) return;
         setRemotePlaybackSourceAlternatives(video, remoteSources);
+        this._onRemotePlaybackAvailabilityChanged(true);
       });
     }
     this._watchRemotePlaybackReturn(video, hls, generation);
@@ -253,8 +259,10 @@ export class RecordedMediaPlaybackController {
     if (generation !== this._generation) {
       throw new DOMException("Playback superseded", "AbortError");
     }
-    video.disableRemotePlayback = false;
+    if (airPlayPickerSupported(video)) suspendAirPlay(video);
+    else video.disableRemotePlayback = false;
     video.src = url;
+    this._onRemotePlaybackAvailabilityChanged(true);
     video.load();
     return waitForMediaReady(video, generation, () => this._generation);
   }
@@ -309,10 +317,12 @@ export class RecordedMediaPlaybackController {
 
   private _clearSource(video: HTMLVideoElement): void {
     this._destroyHls();
+    if (airPlayPickerSupported(video)) suspendAirPlay(video);
+    else video.disableRemotePlayback = false;
     video.pause();
     clearRemotePlaybackSourceAlternative(video);
     video.removeAttribute("src");
-    video.disableRemotePlayback = false;
+    this._onRemotePlaybackAvailabilityChanged(false);
     video.load();
   }
 

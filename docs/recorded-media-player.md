@@ -127,9 +127,15 @@ viewing. Recording discovery and grouping are governed by
   carries provider authentication upstream and rewrites every child playlist,
   init file, and segment to its own independently signed URL. It neither
   transcodes nor buffers the complete recording.
-  Opening WebKit's route picker does not change audio state. CameraOptics
-  unmutes and starts the media only after WebKit reports an active wireless
-  playback target. When WebKit returns playback
+  AirPlay availability is owned by the prepared receiver source, not inferred
+  repeatedly from WebKit's mutable current-source DOM. The route control
+  therefore remains available while wireless playback is active and after
+  WebKit detaches its local ManagedMediaSource, including across mute changes.
+  Each newly opened recorded video begins with AirPlay denied so an existing
+  system route cannot claim different media without a new explicit AirPlay
+  action. Opening WebKit's route picker enables AirPlay for that media but does
+  not change audio state. CameraOptics unmutes and starts the media only after
+  WebKit reports an active wireless playback target. When WebKit returns playback
   from AirPlay and has detached the ManagedMediaSource, the playback controller
   reattaches hls.js and resumes local loading. Direct file playback already
   provides its own receiver-loadable URL. The persistent row does not

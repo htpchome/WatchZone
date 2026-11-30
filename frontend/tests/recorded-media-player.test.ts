@@ -395,7 +395,9 @@ describe("recorded media player", () => {
     const video = player.shadowRoot?.querySelector("video");
     expect(video).not.toBeNull();
     if (!video) return;
-    video.src = "https://ha.local/clip.mp4";
+    await vi.waitFor(() => expect(video.src).toContain("clip.mp4"));
+    expect(video.disableRemotePlayback).toBe(true);
+    expect(video.getAttribute("x-webkit-airplay")).toBe("deny");
     video.muted = true;
 
     player.shadowRoot
@@ -410,6 +412,22 @@ describe("recorded media player", () => {
 
     expect(video.muted).toBe(true);
     expect(picker).toHaveBeenCalledOnce();
+    expect(video.disableRemotePlayback).toBe(false);
+    expect(video.getAttribute("x-webkit-airplay")).toBe("allow");
+
+    video.src = "blob:https://ha.local/detached-source";
+    video.dispatchEvent(new Event("volumechange"));
+    await player.updateComplete;
+    const transport = player.shadowRoot?.querySelector(
+      "wzc-recorded-video-transport",
+    ) as RecordedVideoTransport;
+    await transport.updateComplete;
+    expect(
+      transport.shadowRoot?.querySelector<HTMLButtonElement>(
+        '[data-control="airplay"]',
+      )?.disabled,
+    ).toBe(false);
+
     Object.defineProperty(video, "webkitCurrentPlaybackTargetIsWireless", {
       configurable: true,
       value: true,

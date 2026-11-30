@@ -40,6 +40,7 @@ import {
   promptRemotePlayback,
   remotePlaybackSupported,
   showAirPlayPicker,
+  suspendAirPlay,
 } from "../../core/remote-playback";
 import type {
   RecordedMediaDimensions,
@@ -124,6 +125,7 @@ export class RecordedVideoPlayer extends LitElement {
   private _nativePlaybackRate = 1;
   private _paused = true;
   private _playbackLoading = true;
+  private _remotePlaybackSourceAvailable = false;
   private _pictureInPictureActive = false;
   private _playbackRate = 1;
   private _segmentPreviewActive = false;
@@ -141,6 +143,11 @@ export class RecordedVideoPlayer extends LitElement {
     () => this.api,
     () => this._reportError(),
     () => this._handlePlaybackReady(),
+    (available) => {
+      if (available === this._remotePlaybackSourceAvailable) return;
+      this._remotePlaybackSourceAvailable = available;
+      this.requestUpdate();
+    },
   );
   private readonly _segment = new RecordingSegmentController(
     () => this.api,
@@ -186,7 +193,8 @@ export class RecordedVideoPlayer extends LitElement {
     );
     const pictureInPictureSupported = Boolean(pictureInPictureMethod(video));
     const castSupported = remotePlaybackSupported(video);
-    const airplaySupported = airPlaySupported(video);
+    const airplaySupported =
+      this._remotePlaybackSourceAvailable && airPlaySupported(video, true);
     return staticHtml`<div class="player-frame">
       <div
         class="viewport"
@@ -199,10 +207,10 @@ export class RecordedVideoPlayer extends LitElement {
         <div class="media-host">
           <video
             autoplay
+            crossorigin="anonymous"
             muted
             playsinline
             preload="auto"
-            x-webkit-airplay="allow"
             @loadedmetadata=${this._handleMediaDimensionsChanged}
             @resize=${this._handleMediaDimensionsChanged}
             @emptied=${this._handleMediaDimensionsChanged}
@@ -729,6 +737,7 @@ export class RecordedVideoPlayer extends LitElement {
       queueMicrotask(() => {
         if (this.isConnected && this._video() === video) {
           void playMediaElement(video);
+          suspendAirPlay(video);
           this._syncControlState();
         }
       });

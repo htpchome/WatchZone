@@ -21,7 +21,7 @@ def test_remote_playback_source_is_explicit_and_frontend_signable() -> None:
 
     assert payload["playback_sources"] == [
         {
-            "content_type": "application/vnd.apple.mpegurl",
+            "content_type": "application/x-mpegURL",
             "remote_playback_only": True,
             "transport": "hls",
             "url": recorded_media_path("camera.front", 100.25, 110.5, "master.m3u8"),

@@ -35,9 +35,16 @@ export async function promptRemotePlayback(
 }
 
 /** WebKit's native AirPlay route-picker capability. */
-export function airPlaySupported(video?: HTMLVideoElement): boolean {
+export function airPlaySupported(
+  video?: HTMLVideoElement,
+  sourceAvailable = remotePlaybackSourceAvailable(video),
+): boolean {
+  return sourceAvailable && airPlayPickerSupported(video);
+}
+
+/** Whether this media element exposes WebKit's AirPlay route picker. */
+export function airPlayPickerSupported(video?: HTMLVideoElement): boolean {
   return (
-    remotePlaybackSourceAvailable(video) &&
     typeof (video as AirPlayVideo | undefined)
       ?.webkitShowPlaybackTargetPicker === "function"
   );
@@ -68,6 +75,8 @@ export function setRemotePlaybackSourceAlternatives(
   video: HTMLVideoElement,
   alternatives: readonly RemotePlaybackSourceAlternative[],
 ): void {
+  if (airPlayPickerSupported(video)) suspendAirPlay(video);
+  else video.disableRemotePlayback = false;
   clearRemotePlaybackSourceAlternative(video);
   alternatives.forEach(({ contentType, url }) => {
     const source = document.createElement("source");
@@ -76,8 +85,6 @@ export function setRemotePlaybackSourceAlternatives(
     source.type = contentType;
     video.append(source);
   });
-  video.disableRemotePlayback = false;
-  video.setAttribute("x-webkit-airplay", "allow");
 }
 
 export function clearRemotePlaybackSourceAlternative(
@@ -91,8 +98,21 @@ export function clearRemotePlaybackSourceAlternative(
 export function showAirPlayPicker(video?: HTMLVideoElement): void {
   const picker = (video as AirPlayVideo | undefined)
     ?.webkitShowPlaybackTargetPicker;
-  if (!airPlaySupported(video) || typeof picker !== "function") {
+  if (
+    !video ||
+    !airPlayPickerSupported(video) ||
+    typeof picker !== "function"
+  ) {
     throw new Error("AirPlay is not supported on this device.");
   }
+  video.disableRemotePlayback = false;
+  video.setAttribute("x-webkit-airplay", "allow");
   picker.call(video);
+}
+
+/** Keep an existing system AirPlay route from claiming a new local video. */
+export function suspendAirPlay(video?: HTMLVideoElement): void {
+  if (!video || !airPlayPickerSupported(video)) return;
+  video.disableRemotePlayback = true;
+  video.setAttribute("x-webkit-airplay", "deny");
 }
