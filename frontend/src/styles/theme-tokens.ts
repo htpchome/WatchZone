@@ -584,9 +584,8 @@ export const themeTokens = css`
           2 * var(--wzc-export-list-padding)
       )
     );
-    --wzc-stage-flex-stack-min-block-size: calc(
-      var(--wzc-stage-stack-button-size) +
-        var(--wzc-stage-flex-media-min-block-size)
+    --wzc-stage-flex-stack-min-block-size: var(
+      --wzc-stage-flex-media-min-block-size
     );
     --wzc-stage-stack-button-color: var(--wzc-color-text-2);
     --wzc-stage-stack-button-hover-color: var(--wzc-color-primary);

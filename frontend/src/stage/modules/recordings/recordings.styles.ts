@@ -20,9 +20,8 @@ export const recordingsStyles = css`
       --wzc-recording-list-max-block-size,
       calc(
         var(--wzc-media-day-header-block-size) + 5 *
-          var(--wzc-recording-tile-block-size) + 5 *
-          var(--wzc-recording-list-gap) + var(--wzc-media-day-header-gap) +
-          var(--wzc-recording-list-padding)
+          var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     min-block-size: var(
@@ -30,10 +29,10 @@ export const recordingsStyles = css`
       calc(
         var(--wzc-media-day-header-block-size) +
           var(--wzc-recording-list-visible-rows, 3) *
-          var(--wzc-recording-tile-block-size) +
+          var(--wzc-event-tile-block-size) +
           var(--wzc-recording-list-visible-rows, 3) *
-          var(--wzc-recording-list-gap) + var(--wzc-media-day-header-gap) +
-          var(--wzc-recording-list-padding)
+          var(--wzc-event-list-gap) + var(--wzc-media-day-header-gap) +
+          var(--wzc-event-list-padding)
       )
     );
     overflow: hidden;

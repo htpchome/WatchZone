@@ -117,8 +117,7 @@ export class ViewportFitController implements ReactiveController {
       (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
     const hostStyle = getComputedStyle(this._host);
     const browserChromeCompensation = this._compensateBrowserChrome
-      ? pixels(hostStyle.getPropertyValue("--wzc-ha-header-height")) +
-        pixels(hostStyle.getPropertyValue("--wzc-mobile-bottom-underlap"))
+      ? pixels(hostStyle.getPropertyValue("--wzc-mobile-bottom-underlap"))
       : 0;
     const blockSize = Math.max(
       0,

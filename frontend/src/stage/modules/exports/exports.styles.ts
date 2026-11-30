@@ -25,8 +25,8 @@ export const exportsStyles = css`
       --wzc-export-list-max-block-size,
       calc(
         var(--wzc-media-day-header-block-size) + 5 *
-          var(--wzc-export-tile-block-size) + 5 * var(--wzc-export-list-gap) +
-          2 * var(--wzc-export-list-padding)
+          var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     min-block-size: var(
@@ -34,9 +34,9 @@ export const exportsStyles = css`
       calc(
         var(--wzc-media-day-header-block-size) +
           var(--wzc-export-list-visible-rows, 3) *
-          var(--wzc-export-tile-block-size) +
-          var(--wzc-export-list-visible-rows, 3) * var(--wzc-export-list-gap) +
-          2 * var(--wzc-export-list-padding)
+          var(--wzc-event-tile-block-size) +
+          var(--wzc-export-list-visible-rows, 3) * var(--wzc-event-list-gap) +
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     overflow: hidden;

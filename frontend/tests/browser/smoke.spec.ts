@@ -10933,10 +10933,10 @@ test("keeps browser phone fit viewport stable across edge-to-edge spacing", asyn
       wrapperPadding: "56px 0px 0px",
     },
     edgeToEdge: {
-      cardHeight: 1144,
+      cardHeight: 1200,
       cardTop: 0,
       documentHeight: 1200,
-      fitBlockSize: "1108px",
+      fitBlockSize: "1164px",
       scrollY: 0,
       wrapperPadding: "0px",
     },
