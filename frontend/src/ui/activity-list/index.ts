@@ -270,7 +270,10 @@ export class ActivityList extends LitElement {
       groups.find(({ dateKey }) => dateKey === this._activeDateKey)?.label ??
       groups[0]?.label ??
       this._fallbackDayLabel();
-    const naturalRows = Math.max(3, Math.min(5, this.items.length));
+    const naturalRows =
+      this.loading && this.items.length === 0
+        ? 5
+        : Math.max(3, Math.min(5, this.items.length));
     const naturalRowStyle =
       this.presentation === "standard"
         ? {}

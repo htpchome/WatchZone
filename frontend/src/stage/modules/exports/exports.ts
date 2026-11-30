@@ -116,7 +116,10 @@ export class ExportsModule extends LitElement {
 
   protected render() {
     const items = this._exports.filteredItems();
-    const visibleRows = Math.max(3, Math.min(5, items.length));
+    const visibleRows =
+      this._exports.loading && this._exports.items.length === 0
+        ? 5
+        : Math.max(3, Math.min(5, items.length));
     return html`<div
         class="viewport"
         style=${styleMap({

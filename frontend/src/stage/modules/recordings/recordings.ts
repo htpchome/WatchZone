@@ -70,7 +70,10 @@ export class RecordingsModule extends LitElement {
     const hours = this._recordings.hours;
     const previousDate = this._recordings.adjacentDate(-1);
     const nextDate = this._recordings.adjacentDate(1);
-    const visibleRows = Math.max(3, Math.min(5, hours.length));
+    const visibleRows =
+      this._recordings.loading && hours.length === 0
+        ? 5
+        : Math.max(3, Math.min(5, hours.length));
     return html`
       <div
         class="viewport"
