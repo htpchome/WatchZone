@@ -8,29 +8,45 @@ import {
 
 const hlsTestState = vi.hoisted(() => ({
   openedUrls: [] as string[],
+  preferManagedMediaSource: false,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
   default: class FakeHls {
-    public static readonly Events = { ERROR: "error" };
+    public static readonly Events = {
+      ERROR: "error",
+      MEDIA_ATTACHED: "media-attached",
+    };
 
     public static isSupported(): boolean {
       return true;
     }
 
     private video?: HTMLVideoElement;
+    private readonly handlers = new Map<
+      string,
+      Set<(event: string, data: unknown) => void>
+    >();
 
     public constructor(
       private readonly config: {
+        readonly preferManagedMediaSource: boolean;
         readonly xhrSetup: (
           xhr: Pick<XMLHttpRequest, "open">,
           url: string,
         ) => Promise<void>;
       },
-    ) {}
+    ) {
+      hlsTestState.preferManagedMediaSource = config.preferManagedMediaSource;
+    }
 
     public attachMedia(video: HTMLVideoElement): void {
       this.video = video;
+      this.handlers.get("media-attached")?.forEach((handler) =>
+        handler("media-attached", {
+          media: video,
+        }),
+      );
     }
 
     public loadSource(url: string): void {
@@ -48,8 +64,22 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       ]).then(() => this.video?.dispatchEvent(new Event("loadeddata")));
     }
 
-    public on(): void {}
-    public off(): void {}
+    public on(
+      event: string,
+      handler: (event: string, data: never) => void,
+    ): void {
+      const handlers = this.handlers.get(event) ?? new Set();
+      handlers.add(handler as (event: string, data: unknown) => void);
+      this.handlers.set(event, handlers);
+    }
+    public off(
+      event: string,
+      handler: (event: string, data: never) => void,
+    ): void {
+      this.handlers
+        .get(event)
+        ?.delete(handler as (event: string, data: unknown) => void);
+    }
     public destroy(): void {}
     public resumeBuffering(): void {}
   },
@@ -136,12 +166,18 @@ describe("RecordedMediaPlaybackController", () => {
           transport: "hls",
           url: "/api/frigate/main/vod/front/index.m3u8?v=one",
         },
+        {
+          content_type: "video/mp4",
+          transport: "file",
+          url: "/api/frigate/main/vod/front/recording.mp4",
+        },
       ],
       title: "Recording",
     });
 
     expect(signedPaths).toEqual([
       "/api/frigate/main/vod/front/index.m3u8?v=one",
+      "/api/frigate/main/vod/front/recording.mp4",
       "/api/frigate/main/vod/front/init-v1.mp4",
     ]);
     expect(hlsTestState.openedUrls).toEqual([
@@ -149,6 +185,14 @@ describe("RecordedMediaPlaybackController", () => {
       "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
     ]);
     expect(ready).toHaveBeenCalledOnce();
+    const remoteSource = video.querySelector(
+      "source[data-wzc-remote-playback-source]",
+    ) as HTMLSourceElement | null;
+    expect(remoteSource?.type).toBe("video/mp4");
+    expect(remoteSource?.src).toBe(
+      "https://ha.example/api/frigate/main/vod/front/recording.mp4?authSig=exact",
+    );
+    expect(video.disableRemotePlayback).toBe(false);
   });
 
   it("detaches a disconnecting file player from its signed source", () => {

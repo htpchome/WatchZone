@@ -202,6 +202,7 @@ export class RecordedVideoPlayer extends LitElement {
             muted
             playsinline
             preload="auto"
+            x-webkit-airplay="allow"
             @loadedmetadata=${this._handleMediaDimensionsChanged}
             @resize=${this._handleMediaDimensionsChanged}
             @emptied=${this._handleMediaDimensionsChanged}

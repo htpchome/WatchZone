@@ -40,18 +40,10 @@ describe("media volume capability", () => {
     ).toBe(true);
   });
 
-  it("rejects an iOS-style element whose volume always reads as full", () => {
+  it("rejects iOS volume even when the WebView echoes a scripted value", () => {
     const video = document.createElement("video");
-    Object.defineProperty(video, "volume", {
-      configurable: true,
-      get: () => 1,
-      set: () => undefined,
-    });
-    Object.defineProperty(video, "webkitPresentationMode", {
-      configurable: true,
-      value: "inline",
-    });
+    video.volume = 0.25;
 
-    expect(mediaElementVolumeControllable(video)).toBe(false);
+    expect(mediaElementVolumeControllable(video, true)).toBe(false);
   });
 });

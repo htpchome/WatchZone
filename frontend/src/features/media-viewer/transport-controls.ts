@@ -2,6 +2,7 @@ import { html, LitElement } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 
 import {
+  RECORDED_TRANSPORT_POPOVER_DISMISS_MS,
   RECORDED_VOLUME_LONG_PRESS_MS,
   RECORDED_VIDEO_TRANSPORT_EVENT,
   RECORDED_VIDEO_TRANSPORT_TAG,
@@ -76,6 +77,9 @@ export class RecordedVideoTransport extends LitElement {
   private _suppressVolumeClick = false;
   private _volumeExpanded = false;
   private _moreExpanded = false;
+  private _popoverHoverActive = false;
+  private _popoverInteractionActive = false;
+  private _popoverDismissTimer?: ReturnType<typeof setTimeout>;
   private _volumePressTimer?: ReturnType<typeof setTimeout>;
   private readonly _volumePress = new PressInteractionController(this, {
     actionFor: () => "volume",
@@ -167,7 +171,11 @@ export class RecordedVideoTransport extends LitElement {
         </button>
         ${
           this.volumeControllable
-            ? html`<div class="volume-popover">
+            ? html`<div
+                class="volume-popover"
+                @pointerenter=${this._beginPopoverHover}
+                @pointerleave=${this._endPopoverHover}
+              >
                 <input
                   class="volume"
                   type="range"
@@ -177,6 +185,10 @@ export class RecordedVideoTransport extends LitElement {
                   .value=${String(displayedVolume)}
                   style=${rangeProgressStyle(volumeProgress)}
                   aria-label=${this.localize("media_player.volume")}
+                  @pointerdown=${this._beginPopoverInteraction}
+                  @pointerup=${this._endPopoverInteraction}
+                  @pointercancel=${this._endPopoverInteraction}
+                  @focusin=${this._restartPopoverDismissTimer}
                   @input=${this._changeVolume}
                 />
               </div>`
@@ -203,26 +215,6 @@ export class RecordedVideoTransport extends LitElement {
       >
         ${renderIcon(this.fullscreenActive ? "fullscreenExit" : "fullscreen")}
       </button>
-      <button
-        class="transport-button"
-        type="button"
-        data-control="picture_in_picture"
-        title=${this.localize(
-          this.pictureInPictureActive
-            ? "media_player.exit_pip"
-            : "media_player.enter_pip",
-        )}
-        aria-label=${this.localize(
-          this.pictureInPictureActive
-            ? "media_player.exit_pip"
-            : "media_player.enter_pip",
-        )}
-        ?disabled=${!this.pictureInPictureSupported}
-        @pointerup=${releaseTouchFocus}
-        @click=${() => this._dispatch("picture_in_picture")}
-      >
-        ${renderIcon("pipPopOut")}
-      </button>
       <div class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}>
         <button
           class="transport-button more-toggle"
@@ -237,7 +229,33 @@ export class RecordedVideoTransport extends LitElement {
         >
           ${renderIcon("dotsVertical")}
         </button>
-        <div class="more-popover" role="menu">
+        <div
+          class="more-popover"
+          role="menu"
+          @pointerenter=${this._beginPopoverHover}
+          @pointerleave=${this._endPopoverHover}
+          @focusin=${this._restartPopoverDismissTimer}
+        >
+          <button
+            class="transport-button"
+            type="button"
+            role="menuitem"
+            data-control="picture_in_picture"
+            title=${this.localize(
+              this.pictureInPictureActive
+                ? "media_player.exit_pip"
+                : "media_player.enter_pip",
+            )}
+            aria-label=${this.localize(
+              this.pictureInPictureActive
+                ? "media_player.exit_pip"
+                : "media_player.enter_pip",
+            )}
+            ?disabled=${!this.pictureInPictureSupported}
+            @click=${() => this._selectMoreAction("picture_in_picture")}
+          >
+            ${renderIcon("pipPopOut")}
+          </button>
           <button
             class="transport-button"
             type="button"
@@ -278,6 +296,7 @@ export class RecordedVideoTransport extends LitElement {
 
   public disconnectedCallback(): void {
     this._cancelVolumePress();
+    this._clearPopoverDismissTimer();
     this._closeVolumePopover(false);
     this._closeMoreMenu(false);
     super.disconnectedCallback();
@@ -296,6 +315,7 @@ export class RecordedVideoTransport extends LitElement {
   };
 
   private readonly _changeVolume = (event: Event): void => {
+    this._restartPopoverDismissTimer();
     this._dispatch(
       "volume",
       Number((event.currentTarget as HTMLInputElement).value),
@@ -355,7 +375,10 @@ export class RecordedVideoTransport extends LitElement {
   }
 
   private _openVolumePopover(): void {
-    if (this._volumeExpanded) return;
+    if (this._volumeExpanded) {
+      this._restartPopoverDismissTimer();
+      return;
+    }
     this._closeMoreMenu();
     this._volumeExpanded = true;
     document.addEventListener(
@@ -363,6 +386,7 @@ export class RecordedVideoTransport extends LitElement {
       this._handleOutsidePointerDown,
       true,
     );
+    this._restartPopoverDismissTimer();
   }
 
   private _usesVolumePopover(): boolean {
@@ -377,6 +401,7 @@ export class RecordedVideoTransport extends LitElement {
       this._handleOutsidePointerDown,
       true,
     );
+    if (!this._moreExpanded) this._clearPopoverDismissTimer();
     if (requestUpdate) this.requestUpdate();
   }
 
@@ -387,7 +412,10 @@ export class RecordedVideoTransport extends LitElement {
   };
 
   private _openMoreMenu(): void {
-    if (this._moreExpanded) return;
+    if (this._moreExpanded) {
+      this._restartPopoverDismissTimer();
+      return;
+    }
     this._closeVolumePopover();
     this._moreExpanded = true;
     document.addEventListener(
@@ -395,6 +423,7 @@ export class RecordedVideoTransport extends LitElement {
       this._handleOutsidePointerDown,
       true,
     );
+    this._restartPopoverDismissTimer();
   }
 
   private _closeMoreMenu(requestUpdate = true): void {
@@ -405,10 +434,13 @@ export class RecordedVideoTransport extends LitElement {
       this._handleOutsidePointerDown,
       true,
     );
+    if (!this._volumeExpanded) this._clearPopoverDismissTimer();
     if (requestUpdate) this.requestUpdate();
   }
 
-  private _selectMoreAction(action: "airplay" | "cast"): void {
+  private _selectMoreAction(
+    action: "airplay" | "cast" | "picture_in_picture",
+  ): void {
     this._closeMoreMenu();
     this._dispatch(action);
   }
@@ -434,12 +466,56 @@ export class RecordedVideoTransport extends LitElement {
 
   private readonly _beginPointerInteraction = (event: PointerEvent): void => {
     event.stopPropagation();
+    this._restartPopoverDismissTimer();
   };
 
   private readonly _endPointerInteraction = (event: PointerEvent): void => {
     event.stopPropagation();
     releaseTouchFocus(event);
   };
+
+  private readonly _beginPopoverInteraction = (): void => {
+    this._popoverInteractionActive = true;
+    this._clearPopoverDismissTimer();
+  };
+
+  private readonly _endPopoverInteraction = (): void => {
+    this._popoverInteractionActive = false;
+    this._restartPopoverDismissTimer();
+  };
+
+  private readonly _beginPopoverHover = (): void => {
+    this._popoverHoverActive = true;
+    this._clearPopoverDismissTimer();
+  };
+
+  private readonly _endPopoverHover = (): void => {
+    this._popoverHoverActive = false;
+    this._restartPopoverDismissTimer();
+  };
+
+  private readonly _restartPopoverDismissTimer = (): void => {
+    this._clearPopoverDismissTimer();
+    if (
+      this._popoverInteractionActive ||
+      this._popoverHoverActive ||
+      (!this._volumeExpanded && !this._moreExpanded)
+    ) {
+      return;
+    }
+    this._popoverDismissTimer = setTimeout(() => {
+      this._popoverDismissTimer = undefined;
+      this._closeVolumePopover();
+      this._closeMoreMenu();
+    }, RECORDED_TRANSPORT_POPOVER_DISMISS_MS);
+  };
+
+  private _clearPopoverDismissTimer(): void {
+    if (this._popoverDismissTimer !== undefined) {
+      clearTimeout(this._popoverDismissTimer);
+    }
+    this._popoverDismissTimer = undefined;
+  }
 
   private _dispatch(
     action: RecordedVideoTransportAction,

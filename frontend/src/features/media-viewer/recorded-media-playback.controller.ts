@@ -13,6 +13,10 @@ import {
   refreshNativePictureInPictureSuppression,
   suppressNativePictureInPicture,
 } from "../../core/picture-in-picture";
+import {
+  attachRemotePlaybackSourceAlternative,
+  clearRemotePlaybackSourceAlternative,
+} from "../../core/remote-playback";
 import type {
   RecordedMediaRequest,
   RecordedMediaSource,
@@ -77,10 +81,14 @@ export class RecordedMediaPlaybackController {
     setMediaElementMuted(video, true);
     suppressNativePictureInPicture(video);
 
-    for (const source of orderedSources(request)) {
+    const sources = orderedSources(request);
+    const remoteSource =
+      request.sources.find(({ transport }) => transport === "file") ??
+      request.sources.find(({ transport }) => transport === "hls");
+    for (const source of sources) {
       if (generation !== this._generation) return;
       try {
-        await this._trySource(video, source, generation);
+        await this._trySource(video, source, generation, remoteSource);
         if (generation !== this._generation) return;
         await playMediaElement(video);
         refreshNativePictureInPictureSuppression(video);
@@ -109,6 +117,7 @@ export class RecordedMediaPlaybackController {
     video: HTMLVideoElement,
     source: RecordedMediaSource,
     generation: number,
+    remoteSource?: RecordedMediaSource,
   ): Promise<void> {
     if (source.transport === "file") {
       const url = await this._resolveSourceUrl(source.url);
@@ -149,7 +158,19 @@ export class RecordedMediaPlaybackController {
     }
 
     try {
-      await this._loadManagedHls(video, url, generation, Hls);
+      const resolvedRemoteSource = remoteSource
+        ? {
+            contentType: remoteSource.content_type,
+            url: await this._resolveSourceUrl(remoteSource.url),
+          }
+        : undefined;
+      await this._loadManagedHls(
+        video,
+        url,
+        generation,
+        Hls,
+        resolvedRemoteSource,
+      );
       return;
     } catch (error) {
       this._destroyHls();
@@ -162,10 +183,12 @@ export class RecordedMediaPlaybackController {
     url: string,
     generation: number,
     Hls: typeof HlsType,
+    remoteSource?: { readonly contentType: string; readonly url: string },
   ): Promise<void> {
     const hls = new Hls({
       maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
       maxBufferSize: HLS_MAX_BUFFER_SIZE_BYTES,
+      preferManagedMediaSource: managedMediaSourceAvailable(),
       xhrSetup: async (xhr, requestUrl) => {
         const signedUrl = await this._signedFrigateRequestUrl(requestUrl);
         xhr.open("GET", signedUrl ?? requestUrl, true);
@@ -173,6 +196,16 @@ export class RecordedMediaPlaybackController {
     });
     this._hls = hls;
     const ready = waitForMediaReady(video, generation, () => this._generation);
+    if (remoteSource) {
+      hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+        if (generation !== this._generation || this._hls !== hls) return;
+        attachRemotePlaybackSourceAlternative(
+          video,
+          remoteSource.url,
+          remoteSource.contentType,
+        );
+      });
+    }
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {
@@ -212,6 +245,7 @@ export class RecordedMediaPlaybackController {
     if (generation !== this._generation) {
       throw new DOMException("Playback superseded", "AbortError");
     }
+    video.disableRemotePlayback = false;
     video.src = url;
     video.load();
     return waitForMediaReady(video, generation, () => this._generation);
@@ -268,7 +302,9 @@ export class RecordedMediaPlaybackController {
   private _clearSource(video: HTMLVideoElement): void {
     this._destroyHls();
     video.pause();
+    clearRemotePlaybackSourceAlternative(video);
     video.removeAttribute("src");
+    video.disableRemotePlayback = false;
     video.load();
   }
 
@@ -276,6 +312,10 @@ export class RecordedMediaPlaybackController {
     this._hls?.destroy();
     this._hls = undefined;
   }
+}
+
+function managedMediaSourceAvailable(): boolean {
+  return "ManagedMediaSource" in globalThis;
 }
 
 /** Warm the large HLS fallback chunk while the concrete dialog is loading. */

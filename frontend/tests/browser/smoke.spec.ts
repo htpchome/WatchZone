@@ -786,6 +786,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
           airPlaySupported: boolean;
           castSupported: boolean;
           muted: boolean;
+          pictureInPictureSupported: boolean;
           volume: number;
         })
       | undefined;
@@ -807,6 +808,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     transport.volume = 1;
     transport.airPlaySupported = true;
     transport.castSupported = true;
+    transport.pictureInPictureSupported = true;
     transport.addEventListener("wzc-recorded-video-transport", (event) => {
       const detail = (event as CustomEvent<{ action: string }>).detail;
       transport.dataset.lastAction = detail.action;
@@ -842,7 +844,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const narrowButtons = transport.locator(
     ".transport > .transport-button, .audio-control > .transport-button, .more-control > .more-toggle",
   );
-  await expect(narrowButtons).toHaveCount(5);
+  await expect(narrowButtons).toHaveCount(4);
   for (const button of await narrowButtons.all()) {
     const box = await button.boundingBox();
     const iconBox = await button.locator("svg").boundingBox();
@@ -944,6 +946,10 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     button.click();
   });
   await expect(mute).toBeVisible();
+  await expect(mute).toHaveAttribute("aria-expanded", "false", {
+    timeout: 3_500,
+  });
+  await expect(popover).toBeHidden();
 
   const more = transport.locator('[data-control="more"]');
   const moreMenu = transport.locator(".more-popover");
@@ -951,13 +957,16 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await expect(moreMenu).toBeVisible();
   const moreBox = await more.boundingBox();
   const moreMenuBox = await moreMenu.boundingBox();
-  expect(moreMenuBox?.height).toBeCloseTo(88, 0);
+  expect(moreMenuBox?.height).toBeCloseTo(132, 0);
   expect(moreMenuBox?.x).toBeCloseTo(moreBox?.x ?? 0, 1);
   expect(
     Math.abs(
       (moreMenuBox?.y ?? 0) + (moreMenuBox?.height ?? 0) - (moreBox?.y ?? 0),
     ),
   ).toBeLessThanOrEqual(1.1);
+  await expect(moreMenu).toBeHidden({ timeout: 3_500 });
+  await more.click();
+  await expect(moreMenu).toBeVisible();
   await transport.locator('[data-control="cast"]').click();
   await expect(moreMenu).toBeHidden();
   await expect(transport).toHaveAttribute("data-last-action", "cast");
@@ -5872,9 +5881,6 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(
     page.getByRole("button", { name: "Enter fullscreen" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Enter Picture-in-Picture" }),
-  ).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(transport).toBeVisible();
   await expect(
@@ -5883,7 +5889,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const recordedControls = page.locator(
     "wzc-recorded-video-player wzc-recorded-video-transport .transport > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .audio-control > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .more-control > .more-toggle",
   );
-  await expect(recordedControls).toHaveCount(5);
+  await expect(recordedControls).toHaveCount(4);
   await expect(recordedControls.first()).toHaveCSS("border-radius", "4px");
   await expect(mediaDialog.locator(".footer-actions")).toHaveCSS("gap", "8px");
   expect(
@@ -5900,13 +5906,15 @@ test("keeps activity content in an independently scrolling viewport", async ({
     await recordedControls.evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute("data-control")),
     ),
-  ).toEqual([
-    "toggle_play",
-    "toggle_mute",
-    "fullscreen",
-    "picture_in_picture",
-    "more",
-  ]);
+  ).toEqual(["toggle_play", "toggle_mute", "fullscreen", "more"]);
+  const recordedMore = page.getByRole("button", {
+    name: "More playback actions",
+  });
+  await recordedMore.click();
+  await expect(recordedMore).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    transport.locator('[data-control="picture_in_picture"]'),
+  ).toHaveCount(1);
   await expect(
     page.locator("wzc-recorded-video-player wzc-media-controls"),
   ).toHaveCount(0);
@@ -5972,14 +5980,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const fullscreenBox = await page
     .getByRole("button", { name: "Enter fullscreen" })
     .boundingBox();
-  const pipBox = await page
-    .getByRole("button", { name: "Enter Picture-in-Picture" })
-    .boundingBox();
-  const moreBox = await page
-    .getByRole("button", { name: "More playback actions" })
-    .boundingBox();
+  const moreBox = await recordedMore.boundingBox();
   expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
-  expect(fullscreenBox?.x).toBeLessThan(pipBox?.x ?? 0);
+  expect(fullscreenBox?.x).toBeLessThan(moreBox?.x ?? 0);
   expect(
     (audioBox?.x ?? 0) - ((timeBox?.x ?? 0) + (timeBox?.width ?? 0)),
   ).toBeCloseTo(6.4, 1);

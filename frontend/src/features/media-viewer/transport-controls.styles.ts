@@ -24,7 +24,6 @@ export const recordedVideoTransportStyles = css`
     grid-template-columns:
       var(--wzc-recorded-transport-control-size) minmax(2rem, 1fr)
       max-content max-content var(--wzc-recorded-transport-control-size)
-      var(--wzc-recorded-transport-control-size)
       var(--wzc-recorded-transport-control-size);
     align-items: center;
     box-sizing: border-box;
@@ -197,7 +196,6 @@ export const recordedVideoTransportStyles = css`
       grid-template-columns:
         var(--wzc-recorded-transport-control-size) minmax(1.5rem, 1fr)
         max-content max-content
-        var(--wzc-recorded-transport-control-size)
         var(--wzc-recorded-transport-control-size)
         var(--wzc-recorded-transport-control-size);
     }

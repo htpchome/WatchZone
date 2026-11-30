@@ -1,3 +1,5 @@
+import { CLIENT_PROFILE } from "./client-profile";
+
 export function playMediaElement(media: HTMLMediaElement): Promise<void> {
   try {
     return Promise.resolve(media.play());
@@ -105,8 +107,10 @@ interface WebKitPresentationMedia extends HTMLMediaElement {
 /** Detect whether this browser permits script-owned per-element volume. */
 export function mediaElementVolumeControllable(
   media?: HTMLMediaElement,
+  isIOS = CLIENT_PROFILE.isIOS,
 ): boolean {
   if (!media) return false;
+  if (isIOS) return false;
   const cached = volumeControlSupport.get(media);
   if (cached !== undefined) return cached;
 

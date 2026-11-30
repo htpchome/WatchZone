@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  attachRemotePlaybackSourceAlternative,
   airPlaySupported,
   promptRemotePlayback,
+  remotePlaybackSourceAvailable,
   remotePlaybackSupported,
   showAirPlayPicker,
 } from "../src/core/remote-playback";
@@ -10,19 +12,37 @@ import {
 describe("recorded-media route pickers", () => {
   it("opens the standards-based remote playback prompt", async () => {
     const video = document.createElement("video");
+    video.src = "https://example.test/recording.mp4";
     const prompt = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(video, "remote", {
       configurable: true,
       value: { prompt },
     });
 
-    expect(remotePlaybackSupported(video)).toBe(true);
-    await promptRemotePlayback(video);
+    expect(remotePlaybackSupported(video, false)).toBe(true);
+    await promptRemotePlayback(video, false);
     expect(prompt).toHaveBeenCalledOnce();
+  });
+
+  it("does not present standards-based remote playback as Cast on iOS", async () => {
+    const video = document.createElement("video");
+    video.src = "https://example.test/recording.mp4";
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(video, "remote", {
+      configurable: true,
+      value: { prompt },
+    });
+
+    expect(remotePlaybackSupported(video, true)).toBe(false);
+    await expect(promptRemotePlayback(video, true)).rejects.toThrow(
+      "Remote playback is not supported",
+    );
+    expect(prompt).not.toHaveBeenCalled();
   });
 
   it("opens the WebKit AirPlay route picker", () => {
     const video = document.createElement("video");
+    video.src = "https://example.test/recording.mp4";
     const picker = vi.fn();
     Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
       configurable: true,
@@ -34,11 +54,32 @@ describe("recorded-media route pickers", () => {
     expect(picker).toHaveBeenCalledOnce();
   });
 
+  it("does not offer video AirPlay for a local MediaSource URL", () => {
+    const video = document.createElement("video");
+    video.src = "blob:https://example.test/managed-media";
+    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+      configurable: true,
+      value: vi.fn(),
+    });
+
+    expect(remotePlaybackSourceAvailable(video)).toBe(false);
+    expect(airPlaySupported(video)).toBe(false);
+
+    attachRemotePlaybackSourceAlternative(
+      video,
+      "https://example.test/recording.m3u8",
+      "application/vnd.apple.mpegurl",
+    );
+    expect(remotePlaybackSourceAvailable(video)).toBe(true);
+    expect(airPlaySupported(video)).toBe(true);
+    expect(video.disableRemotePlayback).toBe(false);
+  });
+
   it("reports unsupported route pickers without fallbacks", async () => {
     const video = document.createElement("video");
-    expect(remotePlaybackSupported(video)).toBe(false);
+    expect(remotePlaybackSupported(video, false)).toBe(false);
     expect(airPlaySupported(video)).toBe(false);
-    await expect(promptRemotePlayback(video)).rejects.toThrow(
+    await expect(promptRemotePlayback(video, false)).rejects.toThrow(
       "Remote playback is not supported",
     );
     expect(() => showAirPlayPicker(video)).toThrow("AirPlay is not supported");

@@ -236,8 +236,8 @@ describe("recorded media player", () => {
       "toggle_play",
       "toggle_mute",
       "fullscreen",
-      "picture_in_picture",
       "more",
+      "picture_in_picture",
       "cast",
       "airplay",
     ]);

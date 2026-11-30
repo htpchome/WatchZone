@@ -110,12 +110,23 @@ viewing. Recording discovery and grouping are governed by
 - The shared recorded-video player renders one persistent transport row
   directly below the video for Reviews, Recordings, and Exports in both viewer
   presentations. Its order is play/pause, seek, time, mute with volume,
-  browser fullscreen, Picture-in-Picture, then a More menu containing Cast and
-  AirPlay route pickers. Cast uses the standards-based Remote Playback prompt;
-  AirPlay uses WebKit's native playback-target picker. Each action is enabled
-  only when its browser API exists, and neither action introduces provider or
-  presentation coupling. None of those controls
-  participates in an overlay timer. The row remains in normal document flow so
+  browser fullscreen, then a More menu containing Picture-in-Picture, Cast, and
+  AirPlay in that order. Cast uses the standards-based Remote Playback prompt
+  outside iOS; iOS Remote Playback is not presented as Cast because its native
+  route picker is AirPlay-oriented. AirPlay uses WebKit's native playback-target
+  picker. A future Google Cast integration on iOS requires an explicit native
+  bridge. Each action is enabled only when its correct browser API exists, and
+  none introduces provider or presentation coupling. Picture-in-Picture is
+  gated by the callable API exposed by the current browser surface rather than
+  by operating-system family, so Android Chrome can enable it while an Android
+  Companion WebView without that API disables it. AirPlay additionally requires
+  an active native/direct media URL: on WebKit ManagedMediaSource clients,
+  CameraOptics keeps hls.js playback local and appends the signed direct MP4
+  source as the receiver-loadable alternative required for AirPlay video.
+  This preserves managed local HLS without asking the receiver to reproduce
+  JavaScript-owned HLS segment signing. Direct file sources already provide
+  their own receiver-loadable URL. The persistent row does not
+  participate in an overlay timer. The row remains in normal document flow so
   the resize handle, recording scrubber, metadata, and other content move below
   it rather than being covered by it. A future non-native rotated fullscreen
   presentation may explicitly present this same shared transport as an overlay,
@@ -132,7 +143,11 @@ viewing. Recording discovery and grouping are governed by
   Unmuting opens it, muting closes it, fine-pointer hover or focus reveals it
   while audio is unmuted, and a touch long press reveals it without changing
   mute state. The connected hit area lets a pointer travel from the button onto
-  the range without dismissing it. Every layout uses 24 CSS-pixel icons inside
+  the range without dismissing it. The volume popover and More menu each close
+  after 2500 milliseconds without interaction. They share one owned inactivity
+  timer because the two surfaces are mutually exclusive; active volume dragging
+  suspends dismissal and subsequent interaction restarts the interval. Every
+  layout uses 24 CSS-pixel icons inside
   44 CSS-pixel minimum control targets; narrow layouts never shrink controls
   intended for touch. The shared transport uses no vertical bar padding, so its
   overall height remains 44 CSS pixels at every width, and uses equal inline
@@ -140,7 +155,10 @@ viewing. Recording discovery and grouping are governed by
   touch adjustment has sufficient travel. Browsers such as iOS that do not
   permit script-owned per-element volume omit the custom range rather than
   presenting a control that cannot change playback; mute remains available and
-  device volume remains owned by the operating system.
+  device volume remains owned by the operating system. This policy uses the
+  centralized physical-client profile because an iOS WebView may temporarily
+  echo a scripted volume assignment before playback restores the system-owned
+  value.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby
