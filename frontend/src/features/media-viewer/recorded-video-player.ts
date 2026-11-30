@@ -178,6 +178,7 @@ export class RecordedVideoPlayer extends LitElement {
 
   public constructor() {
     super();
+    this._overlay.setInteractionEnabled(false);
     this._holdControlsForPlaybackStartup();
   }
 
@@ -456,6 +457,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _holdControlsForPlaybackStartup(): void {
+    this._overlay.setInteractionEnabled(false);
     this._startupControlsRelease?.();
     this._startupControlsRelease = this._overlay.hold();
   }
@@ -464,6 +466,7 @@ export class RecordedVideoPlayer extends LitElement {
     const release = this._startupControlsRelease;
     if (!release) return;
     this._startupControlsRelease = undefined;
+    this._overlay.setInteractionEnabled(true);
     release();
     this._syncControlState();
   };

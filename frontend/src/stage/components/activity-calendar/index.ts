@@ -14,14 +14,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const componentDefinition: ComponentDefinition<
   ActivityCalendarControlConfig,
-  "cameraSelection" | "mediaDate" | "moduleStackNavigation" | "ptzPresentation"
+  "cameraSelection" | "mediaDate" | "moduleStackNavigation"
 > = {
-  contextKeys: [
-    "cameraSelection",
-    "mediaDate",
-    "moduleStackNavigation",
-    "ptzPresentation",
-  ],
+  contextKeys: ["cameraSelection", "mediaDate", "moduleStackNavigation"],
   type: ACTIVITY_CALENDAR_COMPONENT_TYPE,
   createElement: () => document.createElement(ACTIVITY_CALENDAR_COMPONENT_TAG),
   define: () =>
@@ -36,7 +31,6 @@ export const componentDefinition: ComponentDefinition<
     calendar.locale = context.hass?.locale;
     calendar.localize = context.localize ?? englishLocalize;
     calendar.navigationContext = context.moduleStackNavigation;
-    calendar.presentationContext = context.ptzPresentation;
     calendar.targetStackId = config.targetStackId;
   },
   validateConfig(value) {

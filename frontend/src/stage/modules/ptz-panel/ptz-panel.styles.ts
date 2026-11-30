@@ -7,8 +7,7 @@ export const ptzPanelStyles = css`
     inline-size: 100%;
     block-size: 100%;
     min-block-size: var(--wzc-ptz-panel-module-min-block-size);
-    background: var(--wzc-ptz-panel-module-background);
-    border-radius: var(--wzc-ptz-panel-module-radius);
+    background: transparent;
   }
 
   :host([available][open]) {
@@ -35,6 +34,9 @@ export const ptzPanelStyles = css`
     inline-size: 100%;
     block-size: 100%;
     min-block-size: 0;
+    overflow: hidden;
+    background: var(--wzc-ptz-panel-module-background);
+    border-radius: var(--wzc-ptz-panel-module-radius);
   }
 
   ::slotted(*) {

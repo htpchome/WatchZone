@@ -52,12 +52,12 @@ export const toolbarStyles = css`
     pointer-events: none;
   }
 
-  slot[name="center"]::slotted([data-component-type="light_control"]) {
+  slot[name="center"]::slotted([data-slot-index="0"]) {
     grid-column: 1;
     justify-self: end;
   }
 
-  slot[name="center"]::slotted([data-component-type="two_way_talk"]) {
+  slot[name="center"]::slotted([data-slot-index="1"]) {
     grid-column: 2;
     grid-row: 1;
     justify-self: center;

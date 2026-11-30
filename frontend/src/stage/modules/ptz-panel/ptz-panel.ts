@@ -11,9 +11,9 @@ import type {
 } from "../../camera-selection-context";
 import { ptzPanelStyles } from "./ptz-panel.styles";
 import type {
-  PtzPresentationContext,
-  PtzPresentationState,
-} from "../../ptz-presentation-context";
+  AuxiliaryPresentationContext,
+  AuxiliaryPresentationState,
+} from "../../auxiliary-presentation-context";
 
 const EMPTY_SELECTION: CameraSelectionState = { items: [] };
 
@@ -35,13 +35,13 @@ export class PtzPanelModule extends LitElement {
   public cameraSelection?: CameraSelectionContext;
   public localize: LocalizeFunction = englishLocalize;
   public open = false;
-  public presentationContext?: PtzPresentationContext;
+  public presentationContext?: AuxiliaryPresentationContext;
   public presentationId = "";
   public targetModuleId = "";
 
   private _selection = EMPTY_SELECTION;
   private _unsubscribe?: () => void;
-  private _publishedContext?: PtzPresentationContext;
+  private _publishedContext?: AuxiliaryPresentationContext;
   private _publishedId = "";
 
   public connectedCallback(): void {
@@ -126,7 +126,7 @@ export class PtzPanelModule extends LitElement {
   }
 
   private readonly _handlePresentationState = (
-    state: PtzPresentationState,
+    state: AuxiliaryPresentationState,
   ): void => {
     const open = state.available && state.open;
     this.open = open;

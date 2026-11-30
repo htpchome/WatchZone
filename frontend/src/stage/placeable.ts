@@ -6,7 +6,7 @@ import type { LocalizeFunction } from "../core/localization";
 import type { TranslationKey } from "../core/localization";
 import type { MediaDateContext } from "./media-date-context";
 import type { ExportFilterContext } from "./export-filter-context";
-import type { PtzPresentationContext } from "./ptz-presentation-context";
+import type { AuxiliaryPresentationContext } from "./auxiliary-presentation-context";
 import type {
   ModuleStackNavigationContext,
   StageStackAccessoryConfiguration,
@@ -26,12 +26,12 @@ export interface PlaceableBaseRuntimeContext {
 
 export interface PlaceableContextBindings {
   readonly activityFilter: ActivityFilterContext;
+  readonly auxiliaryPresentation: AuxiliaryPresentationContext;
   readonly cameraSelection: CameraSelectionContext;
   readonly cameraSession: CameraSessionContext;
   readonly exportFilter: ExportFilterContext;
   readonly mediaDate: MediaDateContext;
   readonly moduleStackNavigation: ModuleStackNavigationContext;
-  readonly ptzPresentation: PtzPresentationContext;
 }
 
 export type PlaceableContextKey = keyof PlaceableContextBindings;

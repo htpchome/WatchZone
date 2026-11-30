@@ -7267,6 +7267,12 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
 
   await exports.locator(".tile-player").first().click();
   await expect(page.locator("wzc-export-media-dialog dialog")).toBeVisible();
+  await expect(hoverPreview).toHaveCount(0);
+  await expect(
+    page.locator(
+      "wzc-export-media-dialog wzc-recorded-video-player wzc-recorded-video-transport",
+    ),
+  ).toBeVisible();
 });
 
 test("lets the camera navigation shadow paint into the card padding", async ({
@@ -9593,7 +9599,7 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   const reviewsNavigation = page.locator(
     "wzc-activity-stack-navigation button[title='Reviews']",
   );
-  const ptzToggle = page.locator("wzc-ptz-presentation-toggle button");
+  const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
   await expect(ptzToggle).toBeVisible();
   await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
@@ -9741,7 +9747,7 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   const reviewsNavigation = page.locator(
     "wzc-activity-stack-navigation button[title='Reviews']",
   );
-  const ptzToggle = page.locator("wzc-ptz-presentation-toggle button");
+  const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
   const panelModule = page.locator("wzc-ptz-panel");
   const filterButton = page.locator(
     "wzc-activity-filter button.filter-trigger",
@@ -9752,6 +9758,9 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
 
   await ptzToggle.click();
   await expect(panelModule.getByRole("heading", { name: "PTZ" })).toBeVisible();
+  await expect(
+    page.locator('[data-layout-node$="default-activity-stack"]'),
+  ).toHaveAttribute("aria-hidden", "true");
   await expect(filterButton).toBeDisabled();
   await expect(calendarButton).toBeDisabled();
 
@@ -9770,6 +9779,9 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   await reviewsNavigation.click();
   await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
   await expect(panelModule).not.toHaveAttribute("open", "");
+  await expect(
+    page.locator('[data-layout-node$="default-activity-stack"]'),
+  ).not.toHaveAttribute("aria-hidden", "true");
   await expect(filterButton).toBeEnabled();
   await expect(calendarButton).toBeEnabled();
 });
@@ -10732,7 +10744,7 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   const activityToolbarPlacement = card.locator(
     '[data-module-type="toolbar"][data-layout-node$="default-activity-toolbar-module"]',
   );
-  const activityActions = card.locator("wzc-activity-actions");
+  const activitySlideshow = card.locator("wzc-activity-slideshow-toggle");
   const talk = card.locator("wzc-two-way-talk");
   const light = card.locator("wzc-light-control");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
@@ -10747,7 +10759,7 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(
     activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
-  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
+  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const initialVariants = await page.evaluate(
     () =>
@@ -10792,10 +10804,8 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(
     activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
-  await expect(
-    activityActions.locator("wzc-activity-slideshow-toggle"),
-  ).toHaveCount(0);
-  await expect(activityActions).toHaveJSProperty("hideSlideshow", true);
+  await expect(activitySlideshow).toHaveAttribute("hidden", "");
+  await expect(activitySlideshow).toBeHidden();
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const grouping = await stage.evaluate((element) => {
     const camera = element.querySelector<HTMLElement>(
@@ -11089,13 +11099,13 @@ test("keeps a phone browser on the compact Stage in landscape", async ({
   const stage = card.locator(".stage-grid");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  const activityActions = card.locator("wzc-activity-actions");
-  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
+  const activitySlideshow = card.locator("wzc-activity-slideshow-toggle");
+  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  await expect(activityActions).toHaveJSProperty("hideSlideshow", false);
+  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   const surfaces = await stage.evaluate((element) => {
     const camera = element.querySelector<HTMLElement>(

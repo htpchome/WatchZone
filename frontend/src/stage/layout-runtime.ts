@@ -10,10 +10,10 @@ import { repeat } from "lit/directives/repeat.js";
 import { CameraSessionContext } from "./camera-session-context";
 import { CameraSelectionContext } from "./camera-selection-context";
 import { ActivityFilterContext } from "./activity/activity-filter-context";
+import { AuxiliaryPresentationContext } from "./auxiliary-presentation-context";
 import { ExportFilterContext } from "./export-filter-context";
 import { MediaDateContext } from "./media-date-context";
 import { ModuleStackNavigationContext } from "./module-stack-navigation-context";
-import { PtzPresentationContext } from "./ptz-presentation-context";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -65,6 +65,9 @@ interface PlaceableRecord {
 /** Owns validated stage rendering, lazy placeable loading, and local failures. */
 export class LayoutRuntime implements ReactiveController {
   private readonly _activityFilter = new ActivityFilterContext();
+  private readonly _auxiliaryPresentation = new AuxiliaryPresentationContext(
+    () => this._publishActiveModuleStacks(),
+  );
   private _connected = false;
   private readonly _cameraSelection = new CameraSelectionContext();
   private readonly _cameraSession = new CameraSessionContext();
@@ -73,7 +76,6 @@ export class LayoutRuntime implements ReactiveController {
   private readonly _moduleStackNavigation = new ModuleStackNavigationContext(
     (stackId, moduleId) => this._showStackModule(stackId, moduleId),
   );
-  private readonly _ptzPresentation = new PtzPresentationContext();
   private _context: Omit<PlaceableRuntimeContext<never>, "placeableId"> = {};
   private readonly _activeStageIds: Partial<Record<StageVariantName, string>> =
     {};
@@ -332,8 +334,12 @@ export class LayoutRuntime implements ReactiveController {
       this._activeStackModules.get(node.id) ?? node.children[0]?.id;
     const active = node.children.find(({ id }) => id === activeId);
     return html`<div
-      class="stage-placement stage-stack"
+      class=${`stage-placement stage-stack${
+        this._auxiliaryPresentation.anyOpen ? " auxiliary-covered" : ""
+      }`}
       data-layout-node=${node.id}
+      aria-hidden=${this._auxiliaryPresentation.anyOpen ? "true" : nothing}
+      ?inert=${this._auxiliaryPresentation.anyOpen}
       style=${placementStyle}
     >
       <div class="stage-stack-content">
@@ -353,12 +359,19 @@ export class LayoutRuntime implements ReactiveController {
     if (!node || node.kind !== "stack") return;
     if (!node.children.some(({ id }) => id === moduleId)) return;
     if (this._activeStackModules.get(node.id) === moduleId) {
-      this._ptzPresentation.closeAll();
+      this._auxiliaryPresentation.closeAll();
       return;
     }
     this._activeStackModules.set(node.id, moduleId);
     this._syncActiveVariant();
-    this._ptzPresentation.closeAll();
+    this._auxiliaryPresentation.closeAll();
+  }
+
+  private _publishActiveModuleStacks(): void {
+    const variant = this._activeVariant();
+    if (!variant) return;
+    this._publishModuleStacks(variant.root.children);
+    this._host.requestUpdate();
   }
 
   private _publishModuleStacks(placements: readonly StagePlacement[]): void {
@@ -368,6 +381,7 @@ export class LayoutRuntime implements ReactiveController {
       const activeId =
         this._activeStackModules.get(node.id) ?? node.children[0]?.id;
       this._moduleStackNavigation.publish(node.id, {
+        accessoriesDisabled: this._auxiliaryPresentation.anyOpen,
         activeId,
         items: node.children.map((child) => {
           const registration = this._moduleLoader.getRegistration(
@@ -437,7 +451,7 @@ export class LayoutRuntime implements ReactiveController {
       for (const [slotName, components] of Object.entries(
         module.slots ?? {},
       ) as Array<[StageSlotName, readonly StageComponentNode[]]>) {
-        for (const component of components ?? []) {
+        for (const [slotIndex, component] of (components ?? []).entries()) {
           const record = this._records.get(component.id);
           const element = record?.element;
           if (!element || !record?.visible || record.status !== "ready")
@@ -446,6 +460,7 @@ export class LayoutRuntime implements ReactiveController {
           element.classList.add("component-node", "placeable-ready");
           element.dataset.layoutNode = component.id;
           element.dataset.componentType = component.componentType;
+          element.dataset.slotIndex = String(slotIndex);
           if (component.controlRegion) {
             element.dataset.controlRegion = component.controlRegion;
           } else delete element.dataset.controlRegion;
@@ -621,12 +636,12 @@ export class LayoutRuntime implements ReactiveController {
   private _runtimeContext(record: PlaceableRecord): PlaceableRuntimeContext {
     const bindings: PlaceableContextBindings = {
       activityFilter: this._activityFilter,
+      auxiliaryPresentation: this._auxiliaryPresentation,
       cameraSelection: this._cameraSelection,
       cameraSession: this._cameraSession,
       exportFilter: this._exportFilter,
       mediaDate: this._mediaDate,
       moduleStackNavigation: this._moduleStackNavigation,
-      ptzPresentation: this._ptzPresentation,
     };
     const selected = Object.fromEntries(
       (record.definition?.contextKeys ?? []).map((key) => [key, bindings[key]]),

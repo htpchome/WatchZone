@@ -57,15 +57,39 @@ describe("recorded media player", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "hidePopover");
   });
 
-  it("keeps event, review, and recording modal implementations distinct", async () => {
-    const definitions = (["event", "review", "recording"] as const).map(
-      (presentation) => mediaViewerPresentation(presentation),
-    );
+  it("keeps every recorded-media modal distinct while sharing one video player", async () => {
+    const definitions = (
+      ["event", "export", "review", "recording"] as const
+    ).map((presentation) => mediaViewerPresentation(presentation));
 
-    expect(new Set(definitions.map(({ tagName }) => tagName)).size).toBe(3);
+    expect(new Set(definitions.map(({ tagName }) => tagName)).size).toBe(4);
     await Promise.all(definitions.map(({ load }) => load()));
     for (const { tagName } of definitions) {
       expect(customElements.get(tagName)).toBeDefined();
+
+      const viewer = document.createElement(
+        "wzc-recorded-video-viewer",
+      ) as RecordedVideoViewer;
+      viewer.request = {
+        ...request,
+        id: `${request.id}:${tagName}`,
+        presentation: tagName.includes("export")
+          ? "export"
+          : tagName.includes("recording")
+            ? "recording"
+            : tagName.includes("event")
+              ? "event"
+              : "review",
+      };
+      document.body.append(viewer);
+      await vi.waitFor(() =>
+        expect(
+          viewer.shadowRoot
+            ?.querySelector(tagName)
+            ?.shadowRoot?.querySelector("wzc-recorded-video-player"),
+        ).not.toBeNull(),
+      );
+      viewer.remove();
     }
   });
 
@@ -186,6 +210,13 @@ describe("recorded media player", () => {
     await transport.updateComplete;
 
     expect(transport.visible).toBe(true);
+    const viewport = player.shadowRoot?.querySelector(".viewport");
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }),
+    );
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerleave", { bubbles: true, pointerType: "mouse" }),
+    );
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
     await player.updateComplete;
     expect(transport.visible).toBe(true);

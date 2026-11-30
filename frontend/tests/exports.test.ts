@@ -228,6 +228,71 @@ describe("exports module", () => {
     module.remove();
   });
 
+  it("stops the export hover preview before opening the media viewer", async () => {
+    const callWS = vi.fn(async (message: { type: string }) =>
+      message.type === "camera_optics/exports/list"
+        ? { items: [readyExport] }
+        : { path: "/signed/front-1.mp4" },
+    );
+    const api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => `https://ha.local${path}`,
+    } as unknown as HomeAssistantApi;
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = api;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      { items: [{ entityId: "camera.front", label: "Front" }] },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector(".tile")).not.toBeNull(),
+    );
+    const tile = module.shadowRoot?.querySelector<HTMLElement>(".tile");
+    const thumbnail = tile?.querySelector<HTMLElement>(".thumbnail");
+    if (!tile || !thumbnail) throw new Error("Expected export tile.");
+    vi.spyOn(thumbnail, "getBoundingClientRect").mockReturnValue({
+      bottom: 100,
+      height: 100,
+      left: 0,
+      right: 100,
+      top: 0,
+      width: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    tile.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 20,
+        clientY: 20,
+        pointerType: "mouse",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        module.shadowRoot?.querySelector("video.hover-preview"),
+      ).not.toBeNull(),
+    );
+
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".tile-player")
+      ?.click();
+    await module.updateComplete;
+
+    expect(module.shadowRoot?.querySelector("video.hover-preview")).toBeNull();
+    module.remove();
+  });
+
   it("keeps Add to Case visible and disabled", async () => {
     const api = {
       callWS: vi.fn(async () => ({ items: [readyExport] })),

@@ -18,10 +18,11 @@ import {
   TALK_COMPONENT_TYPE,
   TOOLBAR_MODULE_TYPE,
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
-  ACTIVITY_ACTIONS_COMPONENT_TYPE,
+  ACTIVITY_ALERTS_COMPONENT_TYPE,
+  ACTIVITY_SLIDESHOW_COMPONENT_TYPE,
   ACTIVITY_FILTER_COMPONENT_TYPE,
   ACTIVITY_CALENDAR_COMPONENT_TYPE,
-  PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE,
+  PTZ_PANEL_TOGGLE_COMPONENT_TYPE,
 } from "../../core/constants";
 import {
   validateStageDesign,
@@ -386,7 +387,8 @@ function namespaceComponentConfig(node: StageComponentNode): unknown {
   if (
     node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE ||
     node.componentType === SLIDESHOW_COMPONENT_TYPE ||
-    node.componentType === ACTIVITY_ACTIONS_COMPONENT_TYPE
+    node.componentType === ACTIVITY_SLIDESHOW_COMPONENT_TYPE ||
+    node.componentType === ACTIVITY_ALERTS_COMPONENT_TYPE
   ) {
     return typeof source.targetModuleId === "string"
       ? {
@@ -404,7 +406,7 @@ function namespaceComponentConfig(node: StageComponentNode): unknown {
       ? { ...node.config, targetStackId: namespacedId(source.targetStackId) }
       : node.config;
   }
-  if (node.componentType === PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE) {
+  if (node.componentType === PTZ_PANEL_TOGGLE_COMPONENT_TYPE) {
     return typeof source.targetPresentationId === "string"
       ? {
           ...node.config,
@@ -419,7 +421,7 @@ function hydrateCameraComponent(
   node: StageComponentNode,
   config: CardConfig,
 ): StageComponentNode | undefined {
-  if (node.componentType === PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE) {
+  if (node.componentType === PTZ_PANEL_TOGGLE_COMPONENT_TYPE) {
     return configuredPtzCameras(config).length > 0 ? node : undefined;
   }
   if (node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE) {

@@ -138,19 +138,27 @@
                       ],
                       "trailing": [
                         {
-                          "componentType": "ptz_presentation_toggle",
+                          "componentType": "ptz_panel_toggle",
                           "config": {
                             "targetPresentationId": "default-ptz-panel-module"
                           },
-                          "id": "default-ptz-presentation-toggle-component",
+                          "id": "default-ptz-panel-toggle-component",
                           "kind": "component"
                         },
                         {
-                          "componentType": "activity_actions",
+                          "componentType": "activity_slideshow",
                           "config": {
                             "targetModuleId": "default-camera-module"
                           },
-                          "id": "default-activity-actions-component",
+                          "id": "default-activity-slideshow-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-alerts-component",
                           "kind": "component"
                         },
                         {
@@ -386,19 +394,27 @@
                       ],
                       "trailing": [
                         {
-                          "componentType": "ptz_presentation_toggle",
+                          "componentType": "ptz_panel_toggle",
                           "config": {
                             "targetPresentationId": "default-ptz-panel-module"
                           },
-                          "id": "default-ptz-presentation-toggle-component",
+                          "id": "default-ptz-panel-toggle-component",
                           "kind": "component"
                         },
                         {
-                          "componentType": "activity_actions",
+                          "componentType": "activity_slideshow",
                           "config": {
                             "targetModuleId": "default-camera-module"
                           },
-                          "id": "default-activity-actions-component",
+                          "id": "default-activity-slideshow-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-alerts-component",
                           "kind": "component"
                         },
                         {

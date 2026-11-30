@@ -20,6 +20,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   private _hideTimer?: ReturnType<typeof setTimeout>;
   private _hovered = false;
   private _interactionRoot?: HTMLElement;
+  private _interactionEnabled = true;
   private _pointerFocusPending = false;
   private _pointerLeaveGeneration = 0;
   private _outsidePointerTimer?: ReturnType<typeof setTimeout>;
@@ -66,6 +67,13 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     if (!active) this.hide();
   }
 
+  /** Ignores presentation input until its owner declares interaction ready. */
+  public setInteractionEnabled(enabled: boolean): void {
+    if (this._interactionEnabled === enabled) return;
+    this._interactionEnabled = enabled;
+    this._resetInteraction(false);
+  }
+
   public revealSource(): void {
     if (!this._active) return;
     this._clearHideTimer();
@@ -81,6 +89,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
 
   /** Touch must use its timer even after a browser leaves stale hover/focus. */
   public revealFromTouch(): void {
+    if (!this._interactionEnabled) return;
     this._hovered = false;
     this._focused = false;
     this.reveal();
@@ -107,6 +116,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   }
 
   public readonly handlePointerEnter = (event: PointerEvent): void => {
+    if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
     this._interactionRoot = event.currentTarget as HTMLElement;
     this._hovered = true;
@@ -115,6 +125,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   };
 
   public readonly handlePointerLeave = (event: PointerEvent): void => {
+    if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
     this._hovered = false;
     this._clearHideTimer();
@@ -132,6 +143,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   };
 
   public readonly handlePointerMove = (event: PointerEvent): void => {
+    if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
     this._interactionRoot = event.currentTarget as HTMLElement;
     this._hovered = true;
@@ -140,6 +152,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   };
 
   public readonly handlePointerDown = (event: PointerEvent): void => {
+    if (!this._interactionEnabled) return;
     // Touch interpretation is centralized by the Zoom feature when present.
     // This controller owns visibility policy and its timer, not gestures.
     if (event.pointerType === "touch") return;
@@ -154,10 +167,12 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   };
 
   public readonly handlePointerEnd = (event: PointerEvent): void => {
+    if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
   };
 
   public readonly handleFocusIn = (event: FocusEvent): void => {
+    if (!this._interactionEnabled) return;
     if (this._pointerFocusPending) return;
     const target = event.target;
     // Only keyboard-visible focus may hold an overlay. Pointer-created focus
@@ -170,6 +185,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   };
 
   public readonly handleFocusOut = (event: FocusEvent): void => {
+    if (!this._interactionEnabled) return;
     const container = event.currentTarget as Node | null;
     if (container?.contains(event.relatedTarget as Node | null)) return;
     this._focused = false;
@@ -217,12 +233,12 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._hideTimer = undefined;
   }
 
-  private _resetInteraction(): void {
+  private _resetInteraction(clearHolds = true): void {
     this._pointerLeaveGeneration += 1;
     this._clearHideTimer();
     this._focused = false;
     this._hovered = false;
-    this._holds.clear();
+    if (clearHolds) this._holds.clear();
     this._interactionRoot = undefined;
     this._pointerFocusPending = false;
   }

@@ -1,21 +1,21 @@
 import { html, LitElement, type PropertyValues } from "lit";
 
-import { PTZ_PRESENTATION_TOGGLE_TAG } from "../../../core/constants";
+import { PTZ_PANEL_TOGGLE_TAG } from "../../../core/constants";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
 import { renderIcon } from "../../../ui/icons";
 import type {
-  PtzPresentationContext,
-  PtzPresentationState,
-} from "../../ptz-presentation-context";
-import { ptzPresentationToggleStyles } from "./ptz-presentation-toggle.styles";
+  AuxiliaryPresentationContext,
+  AuxiliaryPresentationState,
+} from "../../auxiliary-presentation-context";
+import { ptzPanelToggleStyles } from "./ptz-panel-toggle.styles";
 
-const CLOSED: PtzPresentationState = { available: false, open: false };
+const CLOSED: AuxiliaryPresentationState = { available: false, open: false };
 
-/** Toggles a configured PTZ presentation without knowing its host surface. */
-export class PtzPresentationToggleComponent extends LitElement {
+/** Emits toggle intent for a configured PTZ auxiliary presentation. */
+export class PtzPanelToggleComponent extends LitElement {
   public static properties = {
     available: { reflect: true, type: Boolean },
     localize: { attribute: false },
@@ -25,7 +25,7 @@ export class PtzPresentationToggleComponent extends LitElement {
 
   public available = false;
   public localize: LocalizeFunction = englishLocalize;
-  public presentationContext?: PtzPresentationContext;
+  public presentationContext?: AuxiliaryPresentationContext;
   public targetPresentationId = "";
 
   private _state = CLOSED;
@@ -85,18 +85,15 @@ export class PtzPresentationToggleComponent extends LitElement {
     this.presentationContext?.toggle(this.targetPresentationId);
   };
 
-  static styles = ptzPresentationToggleStyles;
+  static styles = ptzPanelToggleStyles;
 }
 
-if (!customElements.get(PTZ_PRESENTATION_TOGGLE_TAG)) {
-  customElements.define(
-    PTZ_PRESENTATION_TOGGLE_TAG,
-    PtzPresentationToggleComponent,
-  );
+if (!customElements.get(PTZ_PANEL_TOGGLE_TAG)) {
+  customElements.define(PTZ_PANEL_TOGGLE_TAG, PtzPanelToggleComponent);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [PTZ_PRESENTATION_TOGGLE_TAG]: PtzPresentationToggleComponent;
+    [PTZ_PANEL_TOGGLE_TAG]: PtzPanelToggleComponent;
   }
 }

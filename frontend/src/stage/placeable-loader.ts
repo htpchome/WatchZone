@@ -15,10 +15,11 @@ import {
   TALK_COMPONENT_TYPE,
   TOOLBAR_MODULE_TYPE,
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
-  ACTIVITY_ACTIONS_COMPONENT_TYPE,
+  ACTIVITY_ALERTS_COMPONENT_TYPE,
+  ACTIVITY_SLIDESHOW_COMPONENT_TYPE,
   ACTIVITY_FILTER_COMPONENT_TYPE,
   ACTIVITY_CALENDAR_COMPONENT_TYPE,
-  PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE,
+  PTZ_PANEL_TOGGLE_COMPONENT_TYPE,
 } from "../core/constants";
 import type {
   PlaceableDefinition,
@@ -158,9 +159,16 @@ const componentLoaders = {
       ),
     placeholder: "control",
   },
-  [ACTIVITY_ACTIONS_COMPONENT_TYPE]: {
+  [ACTIVITY_SLIDESHOW_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/activity-actions").then(
+      import("./components/activity-slideshow").then(
+        ({ componentDefinition }) => componentDefinition,
+      ),
+    placeholder: "control",
+  },
+  [ACTIVITY_ALERTS_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/activity-alerts").then(
         ({ componentDefinition }) => componentDefinition,
       ),
     placeholder: "control",
@@ -179,9 +187,9 @@ const componentLoaders = {
       ),
     placeholder: "control",
   },
-  [PTZ_PRESENTATION_TOGGLE_COMPONENT_TYPE]: {
+  [PTZ_PANEL_TOGGLE_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/ptz-presentation-toggle").then(
+      import("./components/ptz-panel-toggle").then(
         ({ componentDefinition }) => componentDefinition,
       ),
     placeholder: "control",

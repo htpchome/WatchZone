@@ -21,7 +21,7 @@ ownership. It supplements `architecture.md`, which remains authoritative.
   identity. Its `content` slot composes the PTZ component through the Stage
   renderer; the module and component never import one another. The module owns
   only its panel surface and active-camera availability.
-- `ptz-presentation-toggle` is an independently placed Toolbar component. It
+- `ptz-panel-toggle` is an independently placed Toolbar component. It
   toggles a configured presentation target through narrow Stage context; it
   does not select an activity-stack module or assume that the target is always
   a panel. The current built-in target is a backsheet-like `ptz-panel` surface

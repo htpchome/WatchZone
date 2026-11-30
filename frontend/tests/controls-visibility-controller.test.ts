@@ -88,6 +88,26 @@ describe("media overlay visibility controller", () => {
     expect(controller.visible).toBe(false);
   });
 
+  it("ignores incidental pointer input while interaction is disabled", async () => {
+    vi.useFakeTimers();
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      hideAfterDelayWhileHovered: true,
+    });
+    controller.setInteractionEnabled(false);
+    const release = controller.hold();
+
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    controller.handlePointerLeave(pointerEvent("mouse"));
+    await Promise.resolve();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
+    expect(controller.visible).toBe(true);
+
+    controller.setInteractionEnabled(true);
+    release();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
+    expect(controller.visible).toBe(false);
+  });
+
   it("hides a revealed overlay from the timer without an outside action", () => {
     vi.useFakeTimers();
     const host = new TestHost();

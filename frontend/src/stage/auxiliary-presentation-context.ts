@@ -1,10 +1,9 @@
-export interface PtzPresentationState {
+export interface AuxiliaryPresentationState {
   readonly available: boolean;
   readonly open: boolean;
 }
 
-type Listener = (state: PtzPresentationState) => void;
-type OpenListener = (open: boolean) => void;
+type Listener = (state: AuxiliaryPresentationState) => void;
 
 interface Channel {
   available: boolean;
@@ -14,13 +13,18 @@ interface Channel {
   ownerListener?: Listener;
 }
 
-const CLOSED: PtzPresentationState = { available: false, open: false };
+const CLOSED: AuxiliaryPresentationState = { available: false, open: false };
 
-/** Owns visibility for a PTZ presentation without coupling its toggle to its host. */
-export class PtzPresentationContext {
+/** Stage-owned visibility for auxiliary presentation surfaces. */
+export class AuxiliaryPresentationContext {
   private readonly _channels = new Map<string, Channel>();
-  private readonly _openListeners = new Set<OpenListener>();
   private _open = false;
+
+  public constructor(private readonly _openChanged?: (open: boolean) => void) {}
+
+  public get anyOpen(): boolean {
+    return this._open;
+  }
 
   public publish(
     id: string,
@@ -66,12 +70,6 @@ export class PtzPresentationContext {
     this._notifyOpen();
   }
 
-  public subscribeAnyOpen(listener: OpenListener): () => void {
-    this._openListeners.add(listener);
-    listener(this._open);
-    return () => this._openListeners.delete(listener);
-  }
-
   public subscribe(id: string, listener: Listener): () => void {
     const channel = this._channel(id);
     channel.listeners.add(listener);
@@ -108,10 +106,10 @@ export class PtzPresentationContext {
     );
     if (open === this._open) return;
     this._open = open;
-    for (const listener of this._openListeners) listener(open);
+    this._openChanged?.(open);
   }
 
-  private _state(channel: Channel): PtzPresentationState {
+  private _state(channel: Channel): AuxiliaryPresentationState {
     return channel.available ? { available: true, open: channel.open } : CLOSED;
   }
 }

@@ -7,20 +7,31 @@ precedence.
 ## Current state
 
 - Branch: `main`.
-- HEAD before the current uncommitted change: `ebf5c71`
-  (`v0.0.5-dev.71`).
-- Application version: `0.0.5-dev.72`.
+- HEAD before the current uncommitted change: `2d7d3ca`
+  (`v0.0.5-dev.72`).
+- Application version: `0.0.5-dev.73`.
 - Home Assistant config-entry schema: **2**.
-- The current uncommitted change replaces the former Activity Navigation module
-  with a layout-only Toolbar module whose real native `leading`, `center`, and
-  `trailing` slots own independently loaded components.
-- Activity Stack Navigation, activity actions, filter, calendar, and PTZ
-  presentation toggle are separate Toolbar components. The removed legacy
-  Activity Navigation module is not retained as a parallel architecture.
+- The layout-only Toolbar module has real native `leading`, `center`, and
+  `trailing` slots. Activity Stack Navigation, slideshow, alerts/takeover,
+  filter, calendar, and `ptz-panel-toggle` are independently loaded components;
+  there is no combined activity-actions placeable.
 - Reviews, Recordings, and Exports remain the only activity-stack modules. The
   PTZ Panel is now an independent auxiliary/backsheet surface in the activity
   content region. Its toggle does not change the selected activity module, and
   closing it reveals that still-selected module.
+- PTZ Panel and its toggle communicate only through the Stage-owned generic
+  auxiliary-presentation context. Filter and calendar do not import or
+  subscribe to that context; they consume the active stack's neutral
+  `accessoriesDisabled` state. Selecting any activity destination closes the
+  auxiliary surface.
+- The PTZ Panel owns a separate transparent media-style header row and an
+  opaque rounded content surface. While open, the underlying activity stack is
+  inert and does not paint through the panel.
+- Every recorded-video presentation uses the same startup-control policy:
+  controls remain visible and ignore incidental opening-pointer interaction
+  until `playing`; failures retain controls; confirmed playback starts the
+  shared 2.5-second inactivity timer. Opening an Export viewer also clears its
+  hover-preview video before dispatching the viewer request.
 - Stage components are mounted as stable light-DOM children of their configured
   module and assigned native named slots. Only an explicit Camera `overlay`
   slot grants overlay geometry; capability components are no longer painted in
@@ -40,6 +51,11 @@ precedence.
 - Mobile Stage lineup selection and compact/wide variant selection now consume
   the same client-mode policy; they cannot disagree about whether the active
   card is using the mobile Stage.
+- Validation for the current uncommitted repair: frontend format, lint,
+  typecheck, version check, 599 unit tests, production build, and the complete
+  192-test Chromium/Firefox/WebKit browser matrix pass. Backend Ruff and strict
+  mypy pass. Backend pytest collects 128 tests but stalls on the first existing
+  activity-update test in this environment and is not reported as passing.
 
 ## Restored live baseline
 

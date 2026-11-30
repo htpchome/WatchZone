@@ -156,8 +156,9 @@ root grid
     │   │   └── activity-stack-navigation component
     │   ├── center slot
     │   └── trailing slot
-    │       ├── PTZ-presentation-toggle component (when PTZ is configured)
-    │       ├── slideshow/takeover actions component
+    │       ├── PTZ-panel-toggle component (when PTZ is configured)
+    │       ├── slideshow component
+    │       ├── alerts/takeover component
     │       ├── active-stack filter component
     │       └── active-stack calendar component
     └── activity content region
@@ -253,8 +254,9 @@ pressed state, and keyboard focus.
 
 The PTZ panel is a dedicated auxiliary module outside the activity module
 stack. Its content slot contains the independently loaded PTZ component. The
-PTZ-presentation-toggle component targets this presentation through narrow
-Stage context and toggles it without changing activity-stack selection. The
+PTZ-panel-toggle component targets this presentation through narrow,
+feature-neutral Stage context and toggles it without changing activity-stack
+selection. The
 module publishes availability for the active physical camera and owns the
 current backsheet surface; the toggle does not know whether a future Stage
 Design presents the same target as a backsheet, modal, or drawer. Closing the
@@ -262,9 +264,10 @@ surface reveals the still-selected activity module. Selecting an activity-stack
 destination closes the PTZ surface even when that destination is already
 selected. The PTZ panel owns its localized header and content rows; underlying
 activity headings cannot paint through it. Activity filter and calendar
-components remain visible but disabled while this auxiliary surface covers the
-selected activity module. The PTZ panel and toolbar never derive their geometry
-from one another.
+components remain visible but receive only neutral disabled state from the
+module-stack context while an auxiliary surface covers the selected activity
+module. They do not import or subscribe to PTZ presentation state. The PTZ
+panel and toolbar never derive their geometry from one another.
 
 The media-list stack's trailing calendar is module-aware. Reviews and Events use
 review/event availability and their shared activity filters. Recordings uses

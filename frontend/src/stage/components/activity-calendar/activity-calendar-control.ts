@@ -13,7 +13,6 @@ import type {
   ModuleStackNavigationContext,
   ModuleStackNavigationState,
 } from "../../module-stack-navigation-context";
-import type { PtzPresentationContext } from "../../ptz-presentation-context";
 
 const EMPTY_STATE: ModuleStackNavigationState = { items: [] };
 
@@ -25,7 +24,6 @@ export class ActivityCalendarControlComponent extends LitElement {
     locale: { attribute: false },
     localize: { attribute: false },
     navigationContext: { attribute: false },
-    presentationContext: { attribute: false },
     targetStackId: { attribute: false },
   };
 
@@ -34,25 +32,19 @@ export class ActivityCalendarControlComponent extends LitElement {
   public locale?: HomeAssistantLocale;
   public localize: LocalizeFunction = englishLocalize;
   public navigationContext?: ModuleStackNavigationContext;
-  public presentationContext?: PtzPresentationContext;
   public targetStackId = "";
 
-  private _presentationOpen = false;
   private _state = EMPTY_STATE;
-  private _unsubscribePresentation?: () => void;
   private _unsubscribe?: () => void;
 
   public connectedCallback(): void {
     super.connectedCallback();
     this._subscribe();
-    this._subscribePresentation();
   }
 
   public disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
     super.disconnectedCallback();
   }
 
@@ -60,7 +52,6 @@ export class ActivityCalendarControlComponent extends LitElement {
     if (changed.has("navigationContext") || changed.has("targetStackId")) {
       this._subscribe();
     }
-    if (changed.has("presentationContext")) this._subscribePresentation();
   }
 
   protected render() {
@@ -72,7 +63,10 @@ export class ActivityCalendarControlComponent extends LitElement {
     return html`<wzc-activity-calendar
       .cameraSelection=${this.cameraSelection}
       .dateContext=${this.dateContext}
-      .disabled=${this._presentationOpen || accessories.calendar === "disabled"}
+      .disabled=${
+        this._state.accessoriesDisabled === true ||
+        accessories.calendar === "disabled"
+      }
       .disabledLabel=${
         accessories.calendar === "disabled"
           ? this.localize("exports.calendar_unavailable")
@@ -95,19 +89,6 @@ export class ActivityCalendarControlComponent extends LitElement {
       this.targetStackId,
       (state) => {
         this._state = state;
-        this.requestUpdate();
-      },
-    );
-  }
-
-  private _subscribePresentation(): void {
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
-    this._presentationOpen = false;
-    if (!this.presentationContext) return;
-    this._unsubscribePresentation = this.presentationContext.subscribeAnyOpen(
-      (open) => {
-        this._presentationOpen = open;
         this.requestUpdate();
       },
     );

@@ -501,6 +501,7 @@ export class ExportsModule extends LitElement {
   }
 
   private _open(item: ExportItem): void {
+    this._clearHoverPreview();
     openRecordedMedia(this, {
       id: `${item.entity_id}:${item.id}`,
       kind: "video",
@@ -614,8 +615,10 @@ export class ExportsModule extends LitElement {
     }
   }
 
-  private _clearHoverPreview(itemId: string): void {
-    if (this._hoveredPreviewId !== itemId) return;
+  private _clearHoverPreview(itemId?: string): void {
+    if (itemId !== undefined && this._hoveredPreviewId !== itemId) return;
+    if (this._hoveredPreviewId === undefined && !this._hoveredPreviewUrl)
+      return;
     this._hoverPreviewGeneration += 1;
     this._hoveredPreviewId = undefined;
     this._hoveredPreviewUrl = undefined;

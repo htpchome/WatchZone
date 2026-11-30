@@ -14,7 +14,6 @@ import type {
   ModuleStackNavigationContext,
   ModuleStackNavigationState,
 } from "../../module-stack-navigation-context";
-import type { PtzPresentationContext } from "../../ptz-presentation-context";
 
 const EMPTY_STATE: ModuleStackNavigationState = { items: [] };
 let exportFilterDefinition: Promise<unknown> | undefined;
@@ -28,7 +27,6 @@ export class ActivityFilterControlComponent extends LitElement {
     locale: { attribute: false },
     localize: { attribute: false },
     navigationContext: { attribute: false },
-    presentationContext: { attribute: false },
     targetStackId: { attribute: false },
   };
 
@@ -38,25 +36,19 @@ export class ActivityFilterControlComponent extends LitElement {
   public locale?: HomeAssistantLocale;
   public localize: LocalizeFunction = englishLocalize;
   public navigationContext?: ModuleStackNavigationContext;
-  public presentationContext?: PtzPresentationContext;
   public targetStackId = "";
 
-  private _presentationOpen = false;
   private _state = EMPTY_STATE;
-  private _unsubscribePresentation?: () => void;
   private _unsubscribe?: () => void;
 
   public connectedCallback(): void {
     super.connectedCallback();
     this._subscribe();
-    this._subscribePresentation();
   }
 
   public disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
     super.disconnectedCallback();
   }
 
@@ -64,7 +56,6 @@ export class ActivityFilterControlComponent extends LitElement {
     if (changed.has("navigationContext") || changed.has("targetStackId")) {
       this._subscribe();
     }
-    if (changed.has("presentationContext")) this._subscribePresentation();
   }
 
   protected render() {
@@ -77,7 +68,7 @@ export class ActivityFilterControlComponent extends LitElement {
     if (accessories.filter === "exports") {
       exportFilterDefinition ??= import("../../export-filter");
       return html`<wzc-export-filter
-        .disabled=${this._presentationOpen}
+        .disabled=${this._state.accessoriesDisabled === true}
         .filterContext=${this.exportFilter}
         .localize=${this.localize}
         .scopeId=${active.id}
@@ -85,7 +76,10 @@ export class ActivityFilterControlComponent extends LitElement {
     }
     return html`<wzc-activity-filter
       .cameraSelection=${this.cameraSelection}
-      .disabled=${this._presentationOpen || accessories.filter === "disabled"}
+      .disabled=${
+        this._state.accessoriesDisabled === true ||
+        accessories.filter === "disabled"
+      }
       .filterContext=${this.activityFilter}
       .locale=${this.locale}
       .localize=${this.localize}
@@ -102,19 +96,6 @@ export class ActivityFilterControlComponent extends LitElement {
       this.targetStackId,
       (state) => {
         this._state = state;
-        this.requestUpdate();
-      },
-    );
-  }
-
-  private _subscribePresentation(): void {
-    this._unsubscribePresentation?.();
-    this._unsubscribePresentation = undefined;
-    this._presentationOpen = false;
-    if (!this.presentationContext) return;
-    this._unsubscribePresentation = this.presentationContext.subscribeAnyOpen(
-      (open) => {
-        this._presentationOpen = open;
         this.requestUpdate();
       },
     );

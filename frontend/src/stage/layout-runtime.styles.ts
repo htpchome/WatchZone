@@ -63,6 +63,11 @@ export const stageRuntimeStyles = css`
     min-block-size: var(--wzc-stage-flex-stack-min, 0);
   }
 
+  .stage-stack.auxiliary-covered {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .stage-stack-content,
   .stage-stack-content > .module-slot,
   .stage-stack-content > .module-slot.placeable-ready > * {

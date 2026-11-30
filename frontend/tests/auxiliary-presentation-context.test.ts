@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PtzPresentationContext } from "../src/stage/ptz-presentation-context";
+import { AuxiliaryPresentationContext } from "../src/stage/auxiliary-presentation-context";
 
-describe("PTZ presentation context", () => {
+describe("auxiliary presentation context", () => {
   it("toggles an available presentation independently from activity state", () => {
-    const context = new PtzPresentationContext();
+    const context = new AuxiliaryPresentationContext();
     const owner = {};
     const listener = vi.fn();
     const unsubscribe = context.subscribe("ptz-backsheet", listener);
@@ -23,7 +23,7 @@ describe("PTZ presentation context", () => {
   });
 
   it("updates the published presentation owner directly", () => {
-    const context = new PtzPresentationContext();
+    const context = new AuxiliaryPresentationContext();
     const owner = {};
     const ownerListener = vi.fn();
     context.publish("ptz-backsheet", owner, true, ownerListener);
@@ -42,7 +42,7 @@ describe("PTZ presentation context", () => {
   });
 
   it("closes an open presentation when its owner becomes unavailable", () => {
-    const context = new PtzPresentationContext();
+    const context = new AuxiliaryPresentationContext();
     const owner = {};
     const listener = vi.fn();
     context.subscribe("ptz-backsheet", listener);
@@ -62,19 +62,19 @@ describe("PTZ presentation context", () => {
     });
   });
 
-  it("closes every open presentation when activity navigation takes over", () => {
-    const context = new PtzPresentationContext();
+  it("reports aggregate open state to the owning runtime", () => {
+    const openChanged = vi.fn();
+    const context = new AuxiliaryPresentationContext(openChanged);
     const firstListener = vi.fn();
     const secondListener = vi.fn();
-    const openListener = vi.fn();
-    context.subscribeAnyOpen(openListener);
     context.subscribe("first", firstListener);
     context.subscribe("second", secondListener);
     context.publish("first", {}, true);
     context.publish("second", {}, true);
     context.toggle("first");
     context.toggle("second");
-    expect(openListener).toHaveBeenLastCalledWith(true);
+    expect(context.anyOpen).toBe(true);
+    expect(openChanged).toHaveBeenLastCalledWith(true);
 
     context.closeAll();
 
@@ -86,6 +86,7 @@ describe("PTZ presentation context", () => {
       available: true,
       open: false,
     });
-    expect(openListener).toHaveBeenLastCalledWith(false);
+    expect(context.anyOpen).toBe(false);
+    expect(openChanged).toHaveBeenLastCalledWith(false);
   });
 });

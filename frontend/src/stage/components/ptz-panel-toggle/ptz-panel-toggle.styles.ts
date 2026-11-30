@@ -2,7 +2,7 @@ import { css } from "lit";
 
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
-export const ptzPresentationToggleStyles = [
+export const ptzPanelToggleStyles = [
   toolbarIconButtonStyles,
   css`
     :host {

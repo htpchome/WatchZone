@@ -14,5 +14,9 @@ export const activitySlideshowToggleStyles = [
       --wzc-toolbar-icon-button-size: var(--wzc-stage-stack-button-size);
       display: block;
     }
+
+    :host([hidden]) {
+      display: none;
+    }
   `,
 ];
