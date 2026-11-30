@@ -784,7 +784,17 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     const transport = document.createElement("wzc-recorded-video-transport") as
       (HTMLElement & { muted: boolean; volume: number }) | undefined;
     if (!transport) throw new Error("Recorded transport was not defined");
-    transport.style.inlineSize = "390px";
+    transport.style.cssText = `
+      inline-size: 390px;
+      --wzc-recorded-transport-background: #111;
+      --wzc-recorded-transport-color: #fff;
+      --wzc-recorded-transport-control-size: 44px;
+      --wzc-recorded-transport-icon-size: 24px;
+      --wzc-recorded-transport-gap: 0.4rem;
+      --wzc-recorded-transport-padding: 0.25rem 1rem 0.25rem 0.35rem;
+      --wzc-recorded-transport-accent: #03a9d9;
+      --wzc-recorded-transport-track: #777;
+    `;
     transport.muted = true;
     transport.volume = 1;
     transport.addEventListener("wzc-recorded-video-transport", (event) => {
@@ -800,6 +810,21 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const volume = transport.locator("input.volume");
   const unmute = transport.locator('[data-control="toggle_mute"]');
   await expect(transport).toBeVisible();
+  const narrowButtons = transport.locator(".transport-button");
+  await expect(narrowButtons).toHaveCount(4);
+  for (const button of await narrowButtons.all()) {
+    const box = await button.boundingBox();
+    const iconBox = await button.locator("svg").boundingBox();
+    expect(box?.width).toBeCloseTo(44, 0);
+    expect(box?.height).toBeCloseTo(44, 0);
+    expect(iconBox?.width).toBeCloseTo(24, 0);
+    expect(iconBox?.height).toBeCloseTo(24, 0);
+  }
+  expect(
+    await transport.evaluate((element) => element.scrollWidth),
+  ).toBeLessThanOrEqual(
+    await transport.evaluate((element) => element.clientWidth),
+  );
   await expect(volume).toHaveValue("0");
   await expect(popover).toBeHidden();
 
@@ -810,8 +835,15 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await expect(popover).toBeVisible();
   const muteBox = await mute.boundingBox();
   const popoverBox = await popover.boundingBox();
-  expect((popoverBox?.y ?? 0) + (popoverBox?.height ?? 0)).toBeLessThanOrEqual(
-    (muteBox?.y ?? 0) + 1,
+  expect(popoverBox?.height ?? 0).toBeGreaterThan(popoverBox?.width ?? 0);
+  expect(
+    Math.abs(
+      (popoverBox?.y ?? 0) + (popoverBox?.height ?? 0) - (muteBox?.y ?? 0),
+    ),
+  ).toBeLessThanOrEqual(1.1);
+  expect((popoverBox?.x ?? 0) + (popoverBox?.width ?? 0) / 2).toBeCloseTo(
+    (muteBox?.x ?? 0) + (muteBox?.width ?? 0) / 2,
+    1,
   );
 
   await mute.click();
@@ -821,6 +853,8 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await page.mouse.click(1, 1);
   await expect(popover).toBeHidden();
   await mute.hover();
+  await expect(popover).toBeVisible();
+  await volume.hover();
   await expect(popover).toBeVisible();
   await page.mouse.move(1, 1);
   await expect(popover).toBeHidden();
@@ -5804,9 +5838,19 @@ test("keeps activity content in an independently scrolling viewport", async ({
     name: "Mute recorded video",
   });
   const recordedMuteBox = await recordedMute.boundingBox();
+  const recordedVolumeWrapper = page.locator(
+    "wzc-recorded-video-player wzc-recorded-video-transport .volume-popover",
+  );
+  const recordedVolumeWrapperBox = await recordedVolumeWrapper.boundingBox();
   expect(recordedMuteBox?.width).toBeGreaterThanOrEqual(30);
   expect(recordedMuteBox?.width).toBeLessThanOrEqual(44);
   expect(recordedMuteBox?.height).toBeCloseTo(recordedMuteBox?.width ?? 0, 3);
+  expect(recordedVolumeWrapperBox?.height).toBeCloseTo(
+    recordedMuteBox?.height ?? 0,
+    1,
+  );
+  await expect(recordedVolumeWrapper).toHaveCSS("display", "flex");
+  await expect(recordedVolumeWrapper).toHaveCSS("align-items", "center");
   await expect(recordedMute).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(recordedMute).toHaveCSS("color", "rgb(229, 229, 229)");
   await recordedMute.hover();
@@ -5825,10 +5869,13 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
   expect(fullscreenBox?.x).toBeLessThan(pipBox?.x ?? 0);
   expect(
+    (fullscreenBox?.x ?? 0) - ((volumeBox?.x ?? 0) + (volumeBox?.width ?? 0)),
+  ).toBeGreaterThanOrEqual(12);
+  expect(
     (transportBox?.x ?? 0) +
       (transportBox?.width ?? 0) -
       ((pipBox?.x ?? 0) + (pipBox?.width ?? 0)),
-  ).toBeGreaterThanOrEqual(8);
+  ).toBeGreaterThanOrEqual(15);
   const currentPlayerBox = await page
     .locator("wzc-recorded-video-player .viewport")
     .boundingBox();
@@ -11451,6 +11498,7 @@ test("restores the active Swiper video after WebKit native fullscreen exits", as
     ).nativeFullscreenTest = { state, video };
     state.fullscreen = true;
     video.dispatchEvent(new Event("webkitbeginfullscreen"));
+    await presentation.updateComplete;
     return state.playCount;
   });
 

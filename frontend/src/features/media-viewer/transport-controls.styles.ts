@@ -51,6 +51,7 @@ export const recordedVideoTransportStyles = css`
     border: 0;
     border-radius: var(--wzc-radius-small);
     cursor: pointer;
+    flex: none;
     touch-action: manipulation;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -78,13 +79,16 @@ export const recordedVideoTransportStyles = css`
     align-items: center;
     display: flex;
     gap: var(--wzc-recorded-transport-gap);
+    margin-inline-end: 0.5rem;
     margin-inline-start: 0.35rem;
     min-inline-size: 0;
     position: relative;
   }
 
   .volume-popover {
-    display: block;
+    align-items: center;
+    block-size: var(--wzc-recorded-transport-control-size);
+    display: flex;
     inline-size: clamp(3.25rem, 8vw, 6rem);
   }
 
@@ -162,12 +166,10 @@ export const recordedVideoTransportStyles = css`
 
   @container recorded-transport (max-width: ${responsiveWidths.narrow}) {
     .transport {
-      --wzc-recorded-transport-control-size: 1.75rem;
-      --wzc-recorded-transport-icon-size: 1.1rem;
       --wzc-recorded-transport-gap: 0.25rem;
       grid-template-columns:
         var(--wzc-recorded-transport-control-size) minmax(1.5rem, 1fr)
-        max-content var(--wzc-recorded-transport-control-size)
+        max-content max-content
         var(--wzc-recorded-transport-control-size)
         var(--wzc-recorded-transport-control-size);
     }
@@ -187,16 +189,24 @@ export const recordedVideoTransportStyles = css`
       box-shadow: var(--wzc-media-overlay-shadow);
       box-sizing: border-box;
       display: flex;
-      inline-size: 6rem;
-      inset-block-end: calc(100% + var(--wzc-recorded-transport-gap));
-      inset-inline-end: 0;
-      min-block-size: var(--wzc-recorded-transport-control-size);
+      block-size: 6rem;
+      inline-size: var(--wzc-recorded-transport-control-size);
+      inset-block-end: calc(100% - 1px);
+      inset-inline-start: 50%;
       opacity: 0;
-      padding-inline: 0.45rem;
+      padding: 0;
       pointer-events: none;
       position: absolute;
+      transform: translateX(-50%);
       visibility: hidden;
       z-index: 4;
+    }
+
+    .volume-popover .volume {
+      block-size: var(--wzc-recorded-transport-control-size);
+      flex: none;
+      inline-size: 5rem;
+      transform: rotate(-90deg);
     }
 
     .audio-control:not(.muted).volume-expanded .volume-popover {

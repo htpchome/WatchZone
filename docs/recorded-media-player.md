@@ -120,9 +120,13 @@ viewing. Recording discovery and grouping are governed by
   full volume when no prior audible value exists. While muted, the range shows
   zero rather than an inaudible stale value.
 - At the canonical narrow hard stop (600 CSS pixels), the volume range becomes
-  a popover above the mute control. Unmuting opens it, muting closes it, fine
-  pointer hover or focus reveals it while audio is unmuted, and a touch long
-  press reveals it without changing mute state.
+  a vertical, bottom-to-top popover connected directly above the mute control.
+  Unmuting opens it, muting closes it, fine-pointer hover or focus reveals it
+  while audio is unmuted, and a touch long press reveals it without changing
+  mute state. The connected hit area lets a pointer travel from the button onto
+  the range without dismissing it. Every layout uses 24 CSS-pixel icons inside
+  44 CSS-pixel minimum control targets; narrow layouts never shrink controls
+  intended for touch.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby
