@@ -280,6 +280,7 @@ export class RecordedVideoPlayer extends LitElement {
             @play=${this._syncControlState}
             @playing=${this._handlePlaying}
             @pause=${this._syncControlState}
+            @seeking=${this._handleSeeking}
             @ended=${this._handleSegmentPreviewEnded}
             @volumechange=${this._syncControlState}
             @enterpictureinpicture=${this._syncControlState}
@@ -640,6 +641,11 @@ export class RecordedVideoPlayer extends LitElement {
     if (!video) return;
     setMediaElementMuted(video, !video.muted);
     if (!video.muted) void playMediaElement(video);
+    this._syncControlState();
+  };
+
+  private readonly _handleSeeking = (): void => {
+    this._playback.resumeAfterSeek();
     this._syncControlState();
   };
 

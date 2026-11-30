@@ -740,32 +740,13 @@ export const themeTokens = css`
     --wzc-badge-yellow-background: var(--ha-color-yellow-60, #eab308);
     --wzc-badge-yellow-color: var(--ha-color-neutral-05, #111111);
 
-    --wzc-toast-opacity: 78%;
-    --wzc-toast-highlight-color: color-mix(
-      in srgb,
-      var(--wzc-color-background) 34%,
-      transparent
-    );
-    --wzc-toast-error-color: var(--wzc-color-on-error);
-    --wzc-toast-error-background: color-mix(
-      in srgb,
-      var(--wzc-color-fill-error) var(--wzc-toast-opacity),
-      transparent
-    );
-    --wzc-toast-warning-color: var(--wzc-color-on-warning);
-    --wzc-toast-warning-background: color-mix(
-      in srgb,
-      var(--wzc-color-fill-warning) var(--wzc-toast-opacity),
-      transparent
-    );
-    --wzc-toast-success-color: var(--wzc-color-on-success);
-    --wzc-toast-success-background: color-mix(
-      in srgb,
-      var(--wzc-color-fill-success) var(--wzc-toast-opacity),
-      transparent
-    );
-    --wzc-toast-radius: var(--wzc-radius-pill);
-    --wzc-toast-shadow: var(--wzc-shadow-small);
+    --wzc-toast-error-color: var(--wzc-color-error);
+    --wzc-toast-error-background: var(--wzc-color-fill-error-quiet);
+    --wzc-toast-warning-color: var(--wzc-color-warning);
+    --wzc-toast-warning-background: var(--wzc-color-fill-warning-quiet);
+    --wzc-toast-success-color: var(--wzc-color-success);
+    --wzc-toast-success-background: var(--wzc-color-fill-success-quiet);
+    --wzc-toast-radius: var(--wzc-radius-large);
   }
 
   :host([data-theme-mode="dark"]) {

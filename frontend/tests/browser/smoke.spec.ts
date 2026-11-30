@@ -5516,6 +5516,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
     ":is(wzc-event-media-dialog, wzc-review-media-dialog, wzc-recording-media-dialog) wzc-toast-region .toast",
   );
   await expect(mediaErrorToast).toContainText("Unable to play this recording.");
+  await expect(mediaErrorToast).toHaveCSS("border-top-style", "solid");
+  await expect(mediaErrorToast).toHaveCSS("border-top-width", "1px");
+  await expect(mediaErrorToast).toHaveCSS("border-radius", "8px");
+  await expect(mediaErrorToast).toHaveCSS("box-shadow", "none");
   const mediaErrorBox = await mediaErrorToast.boundingBox();
   expect(mediaErrorBox?.height).toBeLessThan(80);
   expect(mediaErrorBox?.width).toBeLessThan(600);
@@ -7042,7 +7046,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   expect(gridGeometry[1]?.tileLeft).toBeGreaterThan(
     gridGeometry[0]?.tileLeft ?? Number.POSITIVE_INFINITY,
   );
-  await listToggle.click();
+  await exports.locator(".layout-toggle").click();
   await expect(collection).toHaveClass(/\blist\b/);
   const exportCalendar = page.locator(
     "wzc-activity-calendar-control wzc-activity-calendar",
@@ -7264,7 +7268,14 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     .toBe(0);
   await expect(exportTop).toBeHidden();
 
-  await exports.locator(".tile-player").first().click();
+  const listDetails = exports
+    .locator(".tile:has(.tile-player) .details")
+    .first();
+  await listDetails.evaluate((details) =>
+    details.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true }),
+    ),
+  );
   await expect(page.locator("wzc-export-media-dialog dialog")).toBeVisible();
   await expect(hoverPreview).toHaveCount(0);
   await expect(
@@ -7272,6 +7283,18 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       "wzc-export-media-dialog wzc-recorded-video-player wzc-recorded-video-transport",
     ),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Close video player" }).click();
+  await exports.locator(".layout-toggle").click();
+  await expect(collection).toHaveClass(/\bgrid\b/);
+  const gridDetails = exports
+    .locator(".tile:has(.tile-player) .details")
+    .first();
+  await gridDetails.evaluate((details) =>
+    details.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true }),
+    ),
+  );
+  await expect(page.locator("wzc-export-media-dialog dialog")).toBeVisible();
 });
 
 test("uses one dark loading presentation for recorded video", async ({
@@ -11950,6 +11973,10 @@ test("editor uses exclusive accordions and shared draft status", async ({
   );
   await expect(status).toContainText("No pending changes.");
   await expect(status).toHaveCSS("backdrop-filter", "none");
+  await expect(status).toHaveCSS("border-top-style", "solid");
+  await expect(status).toHaveCSS("border-top-width", "1px");
+  await expect(status).toHaveCSS("border-radius", "8px");
+  await expect(status).toHaveCSS("box-shadow", "none");
   const statusRegion = editor.locator("wzc-toast-region.editor-status");
   await expect(statusRegion).toHaveCSS("position", "sticky");
   await expect(statusRegion).toHaveCSS("top", "0px");

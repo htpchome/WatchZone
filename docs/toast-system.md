@@ -9,11 +9,12 @@ centralized timer. A persistent notice is allowed for current application
 state, such as the editor's clean/unsaved indicator, and must still use a keyed
 notice so state changes replace rather than stack messages.
 
-All toast surfaces consume the same semantic `--wzc-toast-*` tokens. The
-glass-like appearance uses translucent severity fills, a border, shadow, and
-an inset highlight. It must not use `backdrop-filter`, blur, or a separate
-feature-specific toast style. Inline regions stretch to their container;
-overlay regions remain width-bounded and use local surface-relative insets.
+All toast surfaces consume the same semantic `--wzc-toast-*` tokens. Their
+quiet severity surface uses a pale tint, severity-colored text and icon, and a
+thin severity-colored border. It must not use `backdrop-filter`, blur, shadow,
+or a separate feature-specific toast style. Inline regions stretch to their
+container; overlay regions remain width-bounded and use local surface-relative
+insets.
 Card-contained toast regions do not consume viewport safe-area values. A future
 toast surface attached to a physical viewport edge owns that clearance itself.
 

@@ -26,18 +26,14 @@ export const toastRegionStyles = css`
     box-sizing: border-box;
     max-inline-size: min(32rem, 100%);
     padding: 0.45rem 0.75rem;
-    border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 58%, transparent);
     border-radius: var(--wzc-toast-radius);
-    box-shadow: var(--wzc-toast-shadow);
     font-size: var(--wzc-font-size-small);
     font-weight: var(--wzc-font-weight-medium);
     line-height: var(--wzc-line-height-condensed);
     text-align: center;
     overflow-wrap: anywhere;
     opacity: 1;
-    box-shadow:
-      inset 0 1px 0 var(--wzc-toast-highlight-color),
-      var(--wzc-toast-shadow);
   }
 
   .toast-icon {

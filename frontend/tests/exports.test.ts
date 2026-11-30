@@ -225,6 +225,46 @@ describe("exports module", () => {
       presentation: "export",
       title: "Front visitor",
     });
+    opened = undefined;
+    const listTile = module.shadowRoot?.querySelector<HTMLElement>(".tile");
+    listTile?.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType: "touch",
+      }),
+    );
+    listTile?.dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType: "touch",
+      }),
+    );
+    listTile?.click();
+    expect(opened).toMatchObject({
+      id: "camera.front:front-1",
+      presentation: "export",
+      title: "Front visitor",
+    });
+
+    layoutToggle?.click();
+    await module.updateComplete;
+    opened = undefined;
+    module.shadowRoot?.querySelector<HTMLElement>(".tile")?.click();
+    expect(opened).toMatchObject({
+      id: "camera.front:front-1",
+      presentation: "export",
+      title: "Front visitor",
+    });
+
+    opened = undefined;
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".actions .action")
+      ?.click();
+    expect(opened).toBeUndefined();
     module.remove();
   });
 

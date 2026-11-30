@@ -54,7 +54,10 @@ but the Stage module and frontend transport remain provider-neutral.
   smoothly returns that internal viewport to its beginning. It remains
   hidden when the collection cannot scroll. Its visibility uses the same
   reconnect synchronization as Reviews, Events, and Recordings.
-- Selecting a ready tile outside its controls opens the export media dialog.
+- Selecting a ready tile anywhere outside its controls opens the export media
+  dialog. The tile container owns activation delegation so transparent gaps
+  remain part of the touch target; its full-size semantic button remains the
+  keyboard and accessibility target.
 - Rename is inline module workflow. Remove requires confirmation. Add to Case is
   visible but disabled with a localized coming-soon explanation.
 - A successful rename updates the active library collection immediately, so

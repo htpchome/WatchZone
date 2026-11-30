@@ -1,6 +1,9 @@
 import type HlsType from "hls.js";
 
-import { detectClientProfile } from "../../core/client-profile";
+import {
+  detectClientProfile,
+  type ClientProfile,
+} from "../../core/client-profile";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import {
   playMediaElement,
@@ -16,9 +19,24 @@ import type {
 } from "../../core/recorded-media";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
+const HLS_MAX_BUFFER_LENGTH_SECONDS = 10;
+const HLS_MAX_BUFFER_SIZE_BYTES = 20_000_000;
 const SOURCE_READY_TIMEOUT_MS = 12_000;
 let hlsModuleLoad:
   Promise<typeof import("hls.js/dist/hls.light.mjs")> | undefined;
+
+export type RecordedHlsEngine = "hls_js" | "native";
+
+/** Keeps Catalyst native-only while preferring managed HLS elsewhere. */
+export function selectRecordedHlsEngine(
+  profile: Pick<ClientProfile, "isCatalyst">,
+  hlsJsSupported: boolean,
+  nativeSupported: boolean,
+): RecordedHlsEngine | undefined {
+  if (profile.isCatalyst) return nativeSupported ? "native" : undefined;
+  if (hlsJsSupported) return "hls_js";
+  return nativeSupported ? "native" : undefined;
+}
 
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
@@ -63,44 +81,105 @@ export class RecordedMediaPlaybackController {
     else this._destroyHls();
   }
 
+  /** Ensures managed HLS resumes fragment loading for an unbuffered seek. */
+  public resumeAfterSeek(): void {
+    this._hls?.resumeBuffering();
+  }
+
   private async _trySource(
     video: HTMLVideoElement,
     source: RecordedMediaSource,
     generation: number,
   ): Promise<void> {
-    if (
-      source.transport === "file" ||
-      video.canPlayType(source.content_type || HLS_CONTENT_TYPE)
-    ) {
+    if (source.transport === "file") {
       const url = await this._resolveSourceUrl(source.url);
-      if (generation !== this._generation) {
-        throw new DOMException("Playback superseded", "AbortError");
+      return this._loadNativeSource(video, url, generation);
+    }
+
+    const profile = detectClientProfile();
+    const nativeSupported = Boolean(
+      video.canPlayType(source.content_type || HLS_CONTENT_TYPE),
+    );
+    const url = await this._resolveSourceUrl(source.url);
+    if (profile.isCatalyst) {
+      if (!nativeSupported) {
+        throw new Error("Native HLS playback is unavailable");
       }
-      video.src = url;
-      video.load();
-      return waitForMediaReady(video, generation, () => this._generation);
+      return this._loadNativeSource(video, url, generation);
     }
-    if (detectClientProfile().isCatalyst) {
-      throw new Error("Native HLS playback is unavailable");
+
+    let Hls: typeof HlsType;
+    try {
+      ({ default: Hls } = await loadHlsModule());
+    } catch (error) {
+      if (nativeSupported) {
+        return this._loadNativeSource(video, url, generation);
+      }
+      throw error;
     }
-    const [{ default: Hls }, url] = await Promise.all([
-      loadHlsModule(),
-      this._resolveSourceUrl(source.url),
-    ]);
-    if (!Hls.isSupported() || generation !== this._generation) {
+    const engine = selectRecordedHlsEngine(
+      profile,
+      Hls.isSupported(),
+      nativeSupported,
+    );
+    if (engine === "native") {
+      return this._loadNativeSource(video, url, generation);
+    }
+    if (engine !== "hls_js" || generation !== this._generation) {
       throw new Error("HLS playback is unavailable");
     }
-    const hls = new Hls();
+
+    try {
+      await this._loadManagedHls(video, url, generation, Hls);
+      return;
+    } catch (error) {
+      this._destroyHls();
+      if (generation === this._generation && nativeSupported) {
+        return this._loadNativeSource(video, url, generation);
+      }
+      throw error;
+    }
+  }
+
+  private async _loadManagedHls(
+    video: HTMLVideoElement,
+    url: string,
+    generation: number,
+    Hls: typeof HlsType,
+  ): Promise<void> {
+    const hls = new Hls({
+      maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
+      maxBufferSize: HLS_MAX_BUFFER_SIZE_BYTES,
+    });
     this._hls = hls;
     const ready = waitForMediaReady(video, generation, () => this._generation);
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {
+      let mediaRecoveries = 1;
+      let networkRecoveries = 1;
       const startupError = (
         _event: string,
-        data: { readonly error?: Error; readonly fatal: boolean },
+        data: {
+          readonly error?: Error;
+          readonly fatal: boolean;
+          readonly type?: string;
+        },
       ): void => {
         if (!data.fatal) return;
+        if (
+          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          networkRecoveries > 0
+        ) {
+          networkRecoveries -= 1;
+          hls.startLoad();
+          return;
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries > 0) {
+          mediaRecoveries -= 1;
+          hls.recoverMediaError();
+          return;
+        }
         hls.off(Hls.Events.ERROR, startupError);
         reject(data.error ?? new Error("HLS playback failed"));
       };
@@ -119,6 +198,19 @@ export class RecordedMediaPlaybackController {
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (data.fatal && this._hls === hls) this._onError();
     });
+  }
+
+  private _loadNativeSource(
+    video: HTMLVideoElement,
+    url: string,
+    generation: number,
+  ): Promise<void> {
+    if (generation !== this._generation) {
+      throw new DOMException("Playback superseded", "AbortError");
+    }
+    video.src = url;
+    video.load();
+    return waitForMediaReady(video, generation, () => this._generation);
   }
 
   private async _resolveSourceUrl(path: string): Promise<string> {
@@ -156,13 +248,7 @@ export async function preloadRecordedMediaPlayback(
   if (
     request.kind !== "video" ||
     detectClientProfile().isCatalyst ||
-    !request.sources.some(
-      ({ content_type, transport }) =>
-        transport === "hls" &&
-        !document
-          .createElement("video")
-          .canPlayType(content_type || HLS_CONTENT_TYPE),
-    )
+    !request.sources.some(({ transport }) => transport === "hls")
   ) {
     return;
   }

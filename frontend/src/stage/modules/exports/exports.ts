@@ -185,6 +185,7 @@ export class ExportsModule extends LitElement {
     const title = this.localize("exports.open", { title: item.name });
     return html`<article
       class="tile"
+      @click=${(event: MouseEvent) => this._activateTile(event, item)}
       @pointermove=${(event: PointerEvent) =>
         this._handlePreviewPointerMove(event, item)}
       @pointerdown=${(event: PointerEvent) =>
@@ -205,10 +206,6 @@ export class ExportsModule extends LitElement {
               type="button"
               title=${title}
               aria-label=${title}
-              @click=${() => {
-                if (this._touchPreview.consumeClick(item.id)) return;
-                this._open(item);
-              }}
             ></button>`
       }
       <div class="thumbnail">
@@ -518,6 +515,22 @@ export class ExportsModule extends LitElement {
       ],
       title: item.name,
     });
+  }
+
+  private _activateTile(event: MouseEvent, item: ExportItem): void {
+    if (
+      item.in_progress ||
+      event
+        .composedPath()
+        .some(
+          (target) =>
+            target instanceof Element && target.classList.contains("actions"),
+        ) ||
+      this._touchPreview.consumeClick(item.id)
+    ) {
+      return;
+    }
+    this._open(item);
   }
 
   private _updateHoverPreview(event: PointerEvent, item: ExportItem): void {

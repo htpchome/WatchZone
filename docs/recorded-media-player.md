@@ -46,8 +46,19 @@ viewing. Recording discovery and grouping are governed by
   are attempted first while retaining provider order within each group.
 - Each candidate is attempted sequentially. CameraOptics never races multiple
   recorded transports.
-- Native HLS is used when the video element reports support. HLS.js is loaded
-  lazily only when native HLS is unavailable.
+- Outside Home Assistant Catalyst, HLS.js is preferred when the browser's
+  managed media path supports it; native HLS is the fallback when it does not.
+  This keeps adaptive playback observable and recoverable on constrained
+  connections without replacing provider-selected HLS with a file transport.
+- Managed HLS startup uses a bounded buffer and one network and one media
+  recovery within the existing readiness window. If managed startup still
+  fails and the browser supports native HLS, the same signed source receives
+  one native attempt before source selection advances. Recovery never races
+  engines or sources.
+- Seeking may jump directly to unbuffered media. Managed HLS resumes fragment
+  loading when the media element begins that seek so iOS does not leave the
+  requested target suspended; the browser requests the target segment rather
+  than downloading the intervening range.
 - Home Assistant-proxied Frigate ranges use a signed media manifest rather
   than a signed multivariant master so native HLS and HLS.js can carry the
   path-scoped signature to media segments without exposing credentials.
