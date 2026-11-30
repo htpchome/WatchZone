@@ -794,6 +794,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
       --wzc-recorded-transport-padding: 0.25rem 1rem 0.25rem 0.35rem;
       --wzc-recorded-transport-accent: #03a9d9;
       --wzc-recorded-transport-track: #777;
+      --wzc-radius-small: 4px;
     `;
     transport.muted = true;
     transport.volume = 1;
@@ -820,6 +821,21 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     expect(iconBox?.width).toBeCloseTo(24, 0);
     expect(iconBox?.height).toBeCloseTo(24, 0);
   }
+  const narrowTimeBox = await transport.locator(".time").boundingBox();
+  const narrowAudioBox = await transport
+    .locator(".audio-control")
+    .boundingBox();
+  const narrowFullscreenBox = await transport
+    .locator('[data-control="fullscreen"]')
+    .boundingBox();
+  expect(
+    (narrowAudioBox?.x ?? 0) -
+      ((narrowTimeBox?.x ?? 0) + (narrowTimeBox?.width ?? 0)),
+  ).toBeCloseTo(4, 1);
+  expect(
+    (narrowFullscreenBox?.x ?? 0) -
+      ((narrowAudioBox?.x ?? 0) + (narrowAudioBox?.width ?? 0)),
+  ).toBeCloseTo(4, 1);
   expect(
     await transport.evaluate((element) => element.scrollWidth),
   ).toBeLessThanOrEqual(
@@ -835,6 +851,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await expect(popover).toBeVisible();
   const muteBox = await mute.boundingBox();
   const popoverBox = await popover.boundingBox();
+  const volumeBox = await volume.boundingBox();
   expect(popoverBox?.height ?? 0).toBeGreaterThan(popoverBox?.width ?? 0);
   expect(
     Math.abs(
@@ -845,6 +862,14 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     (muteBox?.x ?? 0) + (muteBox?.width ?? 0) / 2,
     1,
   );
+  expect((volumeBox?.x ?? 0) + (volumeBox?.width ?? 0) / 2).toBeCloseTo(
+    (muteBox?.x ?? 0) + (muteBox?.width ?? 0) / 2,
+    1,
+  );
+  await expect(popover).toHaveCSS("border-top-left-radius", "4px");
+  await expect(popover).toHaveCSS("border-top-right-radius", "4px");
+  await expect(popover).toHaveCSS("border-bottom-left-radius", "0px");
+  await expect(popover).toHaveCSS("border-bottom-right-radius", "0px");
 
   await mute.click();
   await expect(popover).toBeHidden();
@@ -2853,6 +2878,7 @@ test("advances the authoritative camera selection through slideshow controls", a
   await frontHandle.press("End");
   await expect(frontHandle).toHaveAttribute("aria-valuenow", "100");
   await expect(toolbarToggle).toHaveAttribute("aria-pressed", "false");
+  await page.clock.install();
   await toolbarToggle.click();
   await expect(toolbarToggle).toHaveAttribute("aria-pressed", "true");
   await expect(overlayToggle).toHaveAttribute("aria-pressed", "true");
@@ -2862,18 +2888,16 @@ test("advances the authoritative camera selection through slideshow controls", a
   expect(tenSecondSlideshowBox?.width).toBeGreaterThan(
     idleSlideshowBox?.width ?? 0,
   );
-  await expect(overlayToggle.locator(".status")).toHaveText(/^[1-9]s$/, {
-    timeout: 2_000,
-  });
+  await page.clock.fastForward(1_001);
+  await expect(overlayToggle.locator(".status")).toHaveText(/^[1-9]s$/);
   const singleDigitSlideshowBox = await overlayToggle.boundingBox();
   expect(singleDigitSlideshowBox?.width).toBeCloseTo(
     tenSecondSlideshowBox?.width ?? 0,
     1,
   );
 
-  await expect(navigation.nth(1)).toHaveAttribute("aria-selected", "true", {
-    timeout: 12_000,
-  });
+  await page.clock.fastForward(9_000);
+  await expect(navigation.nth(1)).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("wzc-camera-switcher .trigger span")).toHaveText(
     "Back",
   );
@@ -5857,6 +5881,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(recordedMute).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(recordedMute).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const transportBox = await transport.boundingBox();
+  const timeBox = await transport.locator(".time").boundingBox();
+  const audioBox = await transport.locator(".audio-control").boundingBox();
   const volumeBox = await page
     .getByRole("slider", { name: "Recorded video volume" })
     .boundingBox();
@@ -5869,8 +5895,11 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
   expect(fullscreenBox?.x).toBeLessThan(pipBox?.x ?? 0);
   expect(
+    (audioBox?.x ?? 0) - ((timeBox?.x ?? 0) + (timeBox?.width ?? 0)),
+  ).toBeCloseTo(6.4, 1);
+  expect(
     (fullscreenBox?.x ?? 0) - ((volumeBox?.x ?? 0) + (volumeBox?.width ?? 0)),
-  ).toBeGreaterThanOrEqual(12);
+  ).toBeCloseTo(6.4, 1);
   expect(
     (transportBox?.x ?? 0) +
       (transportBox?.width ?? 0) -
@@ -11499,21 +11528,12 @@ test("restores the active Swiper video after WebKit native fullscreen exits", as
     state.fullscreen = true;
     video.dispatchEvent(new Event("webkitbeginfullscreen"));
     await presentation.updateComplete;
-    return state.playCount;
-  });
-
-  await live.evaluate(() => {
-    const test = (
-      window as unknown as {
-        nativeFullscreenTest?: {
-          state: { fullscreen: boolean; playCount: number };
-          video: HTMLVideoElement;
-        };
-      }
-    ).nativeFullscreenTest;
-    if (!test) throw new Error("Native fullscreen test state was not created");
-    test.state.fullscreen = false;
-    test.video.dispatchEvent(new Event("webkitendfullscreen"));
+    const playCountBeforeExit = state.playCount;
+    video.remove();
+    if (video.isConnected) throw new Error("Fullscreen video did not detach");
+    state.fullscreen = false;
+    video.dispatchEvent(new Event("webkitendfullscreen"));
+    return playCountBeforeExit;
   });
   await expect
     .poll(() =>

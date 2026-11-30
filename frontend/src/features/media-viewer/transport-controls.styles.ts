@@ -79,8 +79,6 @@ export const recordedVideoTransportStyles = css`
     align-items: center;
     display: flex;
     gap: var(--wzc-recorded-transport-gap);
-    margin-inline-end: 0.5rem;
-    margin-inline-start: 0.35rem;
     min-inline-size: 0;
     position: relative;
   }
@@ -179,13 +177,10 @@ export const recordedVideoTransportStyles = css`
       font-size: 0.6875rem;
     }
 
-    .audio-control {
-      margin-inline-start: 0;
-    }
-
     .volume-popover {
       align-items: center;
       background: var(--wzc-recorded-transport-background);
+      border-radius: var(--wzc-radius-small) var(--wzc-radius-small) 0 0;
       box-shadow: var(--wzc-media-overlay-shadow);
       box-sizing: border-box;
       display: flex;
@@ -193,6 +188,7 @@ export const recordedVideoTransportStyles = css`
       inline-size: var(--wzc-recorded-transport-control-size);
       inset-block-end: calc(100% - 1px);
       inset-inline-start: 50%;
+      justify-content: center;
       opacity: 0;
       padding: 0;
       pointer-events: none;

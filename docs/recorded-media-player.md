@@ -116,11 +116,15 @@ viewing. Recording discovery and grouping are governed by
   it rather than being covered by it. A future non-native rotated fullscreen
   presentation may explicitly present this same shared transport as an overlay,
   but that unimplemented presentation does not alter the default contract.
+  The transport grid owns the spacing between neighboring control groups;
+  individual groups do not add compensating inline margins.
 - Muting preserves the last nonzero volume. Unmuting restores that value, or
   full volume when no prior audible value exists. While muted, the range shows
   zero rather than an inaudible stale value.
 - At the canonical narrow hard stop (600 CSS pixels), the volume range becomes
   a vertical, bottom-to-top popover connected directly above the mute control.
+  The range is centered over the mute control, and the popover rounds only its
+  exposed top corners while its lower edge remains flush with the control.
   Unmuting opens it, muting closes it, fine-pointer hover or focus reveals it
   while audio is unmuted, and a touch long press reveals it without changing
   mute state. The connected hit area lets a pointer travel from the button onto
