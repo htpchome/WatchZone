@@ -2,9 +2,6 @@ import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
-  MEDIA_CONTROL_EVENT,
-  MEDIA_CONTROLS_TAG,
-  MEDIA_OVERLAY_INTERACTION_EVENT,
   RECORDED_MEDIA_DIMENSIONS_EVENT,
   RECORDED_VIDEO_TRANSPORT_EVENT,
   RECORDED_VIDEO_TRANSPORT_TAG,
@@ -44,16 +41,7 @@ import type {
   RecordingTimeline,
 } from "../../core/recorded-media";
 import { ZoomController } from "../../ui/zoom";
-import {
-  MEDIA_OVERLAY_HIDE_DELAY_MS,
-  MediaOverlayVisibilityController,
-} from "../../ui/media-overlay/visibility.controller";
-import type {
-  MediaControlDescriptor,
-  MediaControlEventDetail,
-} from "../../ui/media-overlay/controls";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
-import "../../ui/media-overlay/controls";
 import { OwnedMotion, reducedMotionRequested } from "../../ui/motion";
 import { RecordedMediaPlaybackController } from "./recorded-media-playback.controller";
 import { recordedVideoPlayerStyles } from "./recorded-video-player.styles";
@@ -68,11 +56,6 @@ import "./transport-controls";
 import type { RecordingScrubberEventDetail } from "./recording-scrubber";
 import "./recording-scrubber";
 
-const mediaControlsTag = unsafeStatic(MEDIA_CONTROLS_TAG);
-const mediaControlEvent = unsafeStatic(MEDIA_CONTROL_EVENT);
-const mediaOverlayInteractionEvent = unsafeStatic(
-  MEDIA_OVERLAY_INTERACTION_EVENT,
-);
 const transportTag = unsafeStatic(RECORDED_VIDEO_TRANSPORT_TAG);
 const transportEvent = unsafeStatic(RECORDED_VIDEO_TRANSPORT_EVENT);
 const recordingScrubberTag = unsafeStatic(RECORDING_SCRUBBER_TAG);
@@ -81,7 +64,6 @@ const recordingSegmentManagerTag = unsafeStatic(RECORDING_SEGMENT_MANAGER_TAG);
 const recordingSegmentManagerEvent = unsafeStatic(
   RECORDING_SEGMENT_MANAGER_EVENT,
 );
-type RecordedVideoControlAction = "fullscreen" | "picture_in_picture";
 const PLAYBACK_RATES = [0.25, 0.5, 1, 2, 5, 10, 25] as const;
 /** Ephemeral recorded-media playback engine. */
 export class RecordedVideoPlayer extends LitElement {
@@ -142,25 +124,11 @@ export class RecordedVideoPlayer extends LitElement {
   private _segmentPreviewTimeline?: RecordingTimeline;
   private _rateAccelerationFrame?: number;
   private _rateAccelerationTimestamp?: number;
-  private _startupControlsInteraction = false;
-  private _startupControlsPhase: "grace" | "loading" | "ready" = "loading";
+  private _lastAudibleVolume?: number;
   private _volume = 1;
-  private readonly _overlay = new MediaOverlayVisibilityController(this, {
-    hideAfterDelayWhileHovered: true,
-  });
   private readonly _loadingSpinnerMotion = new OwnedMotion();
   private _loadingSpinnerElement?: HTMLElement;
-  private _startupControlsRelease?: (options?: {
-    readonly scheduleHide?: boolean;
-  }) => void;
-  private _startupControlsTimer?: ReturnType<typeof setTimeout>;
-  private readonly _zoom = new ZoomController(this, {
-    onActivation: (input) =>
-      input === "touch"
-        ? this._overlay.revealFromTouch()
-        : this._overlay.reveal(),
-    onTouchInteraction: () => this._overlay.revealFromTouch(),
-  });
+  private readonly _zoom = new ZoomController(this);
   private readonly _playback = new RecordedMediaPlaybackController(
     () => this.api,
     () => this._reportError(),
@@ -182,12 +150,6 @@ export class RecordedVideoPlayer extends LitElement {
     (intent) => this._dispatchExport(intent),
   );
 
-  public constructor() {
-    super();
-    this._overlay.setInteractionEnabled(false);
-    this._holdControlsForPlaybackStartup();
-  }
-
   public connectedCallback(): void {
     super.connectedCallback();
     document.addEventListener("fullscreenchange", this._syncControlState);
@@ -200,9 +162,6 @@ export class RecordedVideoPlayer extends LitElement {
       "webkitfullscreenchange",
       this._syncControlState,
     );
-    this._clearStartupControlsTimer();
-    this._startupControlsRelease?.({ scheduleHide: false });
-    this._startupControlsRelease = undefined;
     this._loadingSpinnerMotion.cancel();
     this._loadingSpinnerElement = undefined;
     this._stopRateAcceleration();
@@ -218,31 +177,6 @@ export class RecordedVideoPlayer extends LitElement {
       video,
     );
     const pictureInPictureSupported = Boolean(pictureInPictureMethod(video));
-    const controls: readonly MediaControlDescriptor<RecordedVideoControlAction>[] =
-      [
-        {
-          action: "picture_in_picture",
-          active: this._pictureInPictureActive,
-          disabled: !pictureInPictureSupported,
-          icon: "pipPopOut",
-          label: this.localize(
-            this._pictureInPictureActive
-              ? "media_player.exit_pip"
-              : "media_player.enter_pip",
-          ),
-        },
-        {
-          action: "fullscreen",
-          active: this._fullscreenActive,
-          disabled: !fullscreenSupported,
-          icon: this._fullscreenActive ? "fullscreenExit" : "fullscreen",
-          label: this.localize(
-            this._fullscreenActive
-              ? "media_player.exit_fullscreen"
-              : "media_player.enter_fullscreen",
-          ),
-        },
-      ];
     return staticHtml`<div class="player-frame">
       <div
         class="viewport"
@@ -250,14 +184,6 @@ export class RecordedVideoPlayer extends LitElement {
         aria-label=${this.localize("media_player.zoom_view", {
           percent: Math.round(this._zoom.scale * 100),
         })}
-        @pointerenter=${this._handleViewportPointerEnter}
-        @pointerleave=${this._handleViewportPointerLeave}
-        @pointerdown=${this._handleViewportPointerDown}
-        @pointermove=${this._handleViewportPointerMove}
-        @pointerup=${this._handleViewportPointerEnd}
-        @pointercancel=${this._handleViewportPointerEnd}
-        @focusin=${this._overlay.handleFocusIn}
-        @focusout=${this._overlay.handleFocusOut}
       >
         <div class="media-surface">
         <div class="media-host">
@@ -272,7 +198,7 @@ export class RecordedVideoPlayer extends LitElement {
             @durationchange=${this._syncControlState}
             @timeupdate=${this._syncControlState}
             @play=${this._syncControlState}
-            @playing=${this._handlePlaying}
+            @playing=${this._syncControlState}
             @pause=${this._syncControlState}
             @seeking=${this._handleSeeking}
             @ended=${this._handleSegmentPreviewEnded}
@@ -295,23 +221,18 @@ export class RecordedVideoPlayer extends LitElement {
           }
         </div>
         </div>
-        <${mediaControlsTag}
-          class="player-tools"
-          .controls=${controls}
-          .label=${this.localize("media_player.controls")}
-          .visible=${this._overlay.visible}
-          .viewportEdge=${this._fullscreenActive}
-          @${mediaControlEvent}=${this._handleControl}
-          @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
-        ></${mediaControlsTag}>
       </div>
       <${transportTag}
         class="transport-row"
         .currentTime=${this._currentTime}
         .duration=${this._duration}
+        .fullscreenActive=${this._fullscreenActive}
+        .fullscreenSupported=${fullscreenSupported}
         .localize=${this.localize}
         .muted=${this._muted}
         .paused=${this._paused}
+        .pictureInPictureActive=${this._pictureInPictureActive}
+        .pictureInPictureSupported=${pictureInPictureSupported}
         .viewportEdge=${this._fullscreenActive}
         .volume=${this._volume}
         @${transportEvent}=${this._handleTransport}
@@ -418,9 +339,6 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("request")) {
-      if (changed.get("request") !== undefined) {
-        this._holdControlsForPlaybackStartup();
-      }
       this._playbackLoading = true;
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
@@ -509,82 +427,6 @@ export class RecordedVideoPlayer extends LitElement {
     }
   }
 
-  private _holdControlsForPlaybackStartup(): void {
-    this._clearStartupControlsTimer();
-    this._startupControlsInteraction = false;
-    this._startupControlsPhase = "loading";
-    this._overlay.setInteractionEnabled(false);
-    this._startupControlsRelease?.({ scheduleHide: false });
-    this._startupControlsRelease = this._overlay.hold();
-  }
-
-  private readonly _handlePlaying = (): void => {
-    if (!this._startupControlsRelease) return;
-    this._startupControlsPhase = "grace";
-    this._clearStartupControlsTimer();
-    this._startupControlsTimer = setTimeout(() => {
-      this._startupControlsTimer = undefined;
-      const interacted = this._startupControlsInteraction;
-      this._startupControlsPhase = "ready";
-      this._overlay.setInteractionEnabled(true);
-      this._startupControlsRelease?.({ scheduleHide: false });
-      this._startupControlsRelease = undefined;
-      if (!interacted) this._overlay.hide();
-    }, MEDIA_OVERLAY_HIDE_DELAY_MS);
-    this._syncControlState();
-  };
-
-  private _clearStartupControlsTimer(): void {
-    if (this._startupControlsTimer === undefined) return;
-    clearTimeout(this._startupControlsTimer);
-    this._startupControlsTimer = undefined;
-  }
-
-  private _protectStartupControls(event: PointerEvent): boolean {
-    if (
-      this._startupControlsPhase === "ready" ||
-      event.pointerType === "touch"
-    ) {
-      return false;
-    }
-    this._startupControlsInteraction = true;
-    return true;
-  }
-
-  private readonly _handleViewportPointerEnter = (
-    event: PointerEvent,
-  ): void => {
-    if (!this._protectStartupControls(event)) {
-      this._overlay.handlePointerEnter(event);
-    }
-  };
-
-  private readonly _handleViewportPointerLeave = (
-    event: PointerEvent,
-  ): void => {
-    if (!this._protectStartupControls(event)) {
-      this._overlay.handlePointerLeave(event);
-    }
-  };
-
-  private readonly _handleViewportPointerDown = (event: PointerEvent): void => {
-    if (!this._protectStartupControls(event)) {
-      this._overlay.handlePointerDown(event);
-    }
-  };
-
-  private readonly _handleViewportPointerMove = (event: PointerEvent): void => {
-    if (!this._protectStartupControls(event)) {
-      this._overlay.handlePointerMove(event);
-    }
-  };
-
-  private readonly _handleViewportPointerEnd = (event: PointerEvent): void => {
-    if (!this._protectStartupControls(event)) {
-      this._overlay.handlePointerEnd(event);
-    }
-  };
-
   private _syncMediaDimensions(): void {
     const video = this._video();
     const width = video?.videoWidth ?? 0;
@@ -630,6 +472,7 @@ export class RecordedVideoPlayer extends LitElement {
     this._currentTime = currentTime;
     this._duration = duration;
     this._volume = volume;
+    if (!muted && volume > 0) this._lastAudibleVolume = volume;
     this._fullscreenActive = fullscreenActive;
     this._pictureInPictureActive = pictureInPictureActive;
     if (pausedChanged) this._syncRateAcceleration();
@@ -639,7 +482,14 @@ export class RecordedVideoPlayer extends LitElement {
   private readonly _toggleMute = (): void => {
     const video = this._video();
     if (!video) return;
-    setMediaElementMuted(video, !video.muted);
+    if (video.muted) {
+      const restoredVolume = this._lastAudibleVolume ?? 1;
+      setMediaElementMuted(video, false);
+      video.volume = restoredVolume;
+    } else {
+      if (video.volume > 0) this._lastAudibleVolume = video.volume;
+      setMediaElementMuted(video, true);
+    }
     if (!video.muted) void playMediaElement(video);
     this._syncControlState();
   };
@@ -676,8 +526,18 @@ export class RecordedVideoPlayer extends LitElement {
     const video = this._video();
     if (!video || !Number.isFinite(value)) return;
     const volume = finiteVolume(value);
-    setMediaElementMuted(video, volume === 0);
-    video.volume = volume;
+    if (volume === 0 && !video.muted && video.volume > 0) {
+      this._lastAudibleVolume = video.volume;
+    } else if (volume > 0) {
+      this._lastAudibleVolume = volume;
+    }
+    if (volume === 0) {
+      video.volume = 0;
+      setMediaElementMuted(video, true);
+    } else {
+      setMediaElementMuted(video, false);
+      video.volume = volume;
+    }
     this._syncControlState();
   }
 
@@ -809,21 +669,6 @@ export class RecordedVideoPlayer extends LitElement {
     this._syncControlState();
   };
 
-  private readonly _handleControl = (
-    event: CustomEvent<MediaControlEventDetail<RecordedVideoControlAction>>,
-  ): void => {
-    event.stopPropagation();
-    if (event.detail.action === "fullscreen") {
-      void this._toggleFullscreen();
-    } else {
-      void this._togglePictureInPicture();
-    }
-  };
-
-  private readonly _handleOverlayControlInteraction = (): void => {
-    this._overlay.reveal();
-  };
-
   private readonly _handleTransport = (
     event: CustomEvent<RecordedVideoTransportEventDetail>,
   ): void => {
@@ -831,7 +676,10 @@ export class RecordedVideoPlayer extends LitElement {
     const { action, value } = event.detail;
     if (action === "toggle_play") void this._togglePlayback();
     else if (action === "toggle_mute") this._toggleMute();
-    else if (action === "seek" && value !== undefined) this._seek(value);
+    else if (action === "fullscreen") void this._toggleFullscreen();
+    else if (action === "picture_in_picture") {
+      void this._togglePictureInPicture();
+    } else if (action === "seek" && value !== undefined) this._seek(value);
     else if (action === "volume" && value !== undefined) this._setVolume(value);
   };
 

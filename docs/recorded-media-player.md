@@ -104,20 +104,25 @@ viewing. Recording discovery and grouping are governed by
   background. Once sources arrive, later activation uses recorded video.
   Failure to obtain a source produces a warning toast rather than a dead
   interaction.
-- The recorded video opens with native controls, autoplay requested,
-  `playsinline`, and muted audio.
+- The recorded video opens with autoplay requested, `playsinline`, muted audio,
+  and the shared CameraOptics transport. Browser-native video controls remain
+  disabled so every recorded presentation has the same interaction contract.
 - The shared recorded-video player renders one persistent transport row
   directly below the video for Reviews, Recordings, and Exports in both viewer
-  presentations. Play/pause, seek, time, mute, and volume never participate in
-  an overlay timer. The row remains in normal document flow so the resize
-  handle, recording scrubber, metadata, and other content move below it rather
-  than being covered by it.
-- Picture-in-Picture and fullscreen remain video-overlay tools. They are
-  visible while a new viewer waits for playback, then use the protected startup
-  grace period and shared overlay visibility timer. A future non-native rotated
-  fullscreen presentation may explicitly present the shared transport as an
-  overlay, but that unimplemented presentation does not alter the default
-  transport contract.
+  presentations. Its order is play/pause, seek, time, mute with volume,
+  browser fullscreen, then Picture-in-Picture. None of those controls
+  participates in an overlay timer. The row remains in normal document flow so
+  the resize handle, recording scrubber, metadata, and other content move below
+  it rather than being covered by it. A future non-native rotated fullscreen
+  presentation may explicitly present this same shared transport as an overlay,
+  but that unimplemented presentation does not alter the default contract.
+- Muting preserves the last nonzero volume. Unmuting restores that value, or
+  full volume when no prior audible value exists. While muted, the range shows
+  zero rather than an inaudible stale value.
+- At the canonical narrow hard stop (600 CSS pixels), the volume range becomes
+  a popover above the mute control. Unmuting opens it, muting closes it, fine
+  pointer hover or focus reveals it while audio is unmuted, and a touch long
+  press reveals it without changing mute state.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby
@@ -139,16 +144,11 @@ viewing. Recording discovery and grouping are governed by
   and playback-speed row. The scrubber remains transparent so translucent
   theme colors are painted once rather than producing a darker stacked band.
 - Recorded media uses the shared bounded display-zoom controller and shared
-  browser fullscreen and Picture-in-Picture capability boundaries. Mute,
-  fullscreen, and Picture-in-Picture remain fixed overlay controls outside the
-  transformed media surface. The PiP path retains the Firefox native-control
-  suppression refresh used by live video.
-- Recorded media uses the same `MediaPresentationController` interaction
-  contract as live video for its video-overlay tools. A touch shows those tools
-  and starts their timer, a second touch hides them, and zoom or pan hides them.
-  The transport row remains visible throughout. Double-click and
-  double-tap perform CameraOptics display zoom; the captured double-click default
-  prevents the native video element from replacing that action with fullscreen.
+  browser fullscreen and Picture-in-Picture capability boundaries. The PiP
+  path retains the Firefox native-control suppression refresh used by live
+  video. Double-click and double-tap perform CameraOptics display zoom; the
+  captured double-click default prevents the native video element from
+  replacing that action with fullscreen.
 - While a recorded-video viewer is open, live CameraOptics video in the same
   document is temporarily forced muted through the media-session manager.
 - This forced state never changes a camera's explicit mute preference. When the
@@ -223,14 +223,9 @@ viewing. Recording discovery and grouping are governed by
   handle changes its dimensions, and width and height remain locked to that
   ratio. The header sits directly above the player; the container owns side and
   bottom padding, while the player owns no viewer spacing.
-- Recorded and live video render one shared media-control overlay. The
-  recorded dialog supplies Picture-in-Picture, fullscreen, and mute in the
-  same vertical geometry and sizing as live video; from bottom to top their
-  order is mute, fullscreen, Picture-in-Picture.
-- Overlay controls use pointer events, shared responsive sizing, touch-focus
-  release, and local surface-relative insets. Safe-area insets apply only when
-  a presentation actually reaches the physical viewport edge, such as native
-  fullscreen.
+- The recorded transport uses pointer events, shared responsive sizing, and
+  touch-focus release. Safe-area insets apply only when a presentation actually
+  reaches the physical viewport edge, such as native fullscreen.
 
 ## Bottom-drawer viewer
 

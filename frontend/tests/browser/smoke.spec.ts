@@ -773,6 +773,89 @@ test("presents recorded media in the configured card-width bottom drawer", async
   await expect(drawer).toHaveCount(0);
 });
 
+test("uses the narrow recorded-volume popover without changing mute on long press", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 390 });
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const modulePath = "/src/features/media-viewer/transport-controls.ts";
+    await import(modulePath);
+    const transport = document.createElement("wzc-recorded-video-transport") as
+      (HTMLElement & { muted: boolean; volume: number }) | undefined;
+    if (!transport) throw new Error("Recorded transport was not defined");
+    transport.style.inlineSize = "390px";
+    transport.muted = true;
+    transport.volume = 1;
+    transport.addEventListener("wzc-recorded-video-transport", (event) => {
+      const detail = (event as CustomEvent<{ action: string }>).detail;
+      if (detail.action !== "toggle_mute") return;
+      transport.muted = !transport.muted;
+    });
+    document.body.replaceChildren(transport);
+  });
+
+  const transport = page.locator("wzc-recorded-video-transport");
+  const popover = transport.locator(".volume-popover");
+  const volume = transport.locator("input.volume");
+  const unmute = transport.locator('[data-control="toggle_mute"]');
+  await expect(transport).toBeVisible();
+  await expect(volume).toHaveValue("0");
+  await expect(popover).toBeHidden();
+
+  await unmute.click();
+  const mute = transport.locator('[data-control="toggle_mute"]');
+  await expect(mute).toBeVisible();
+  await expect(volume).toHaveValue("1");
+  await expect(popover).toBeVisible();
+  const muteBox = await mute.boundingBox();
+  const popoverBox = await popover.boundingBox();
+  expect((popoverBox?.y ?? 0) + (popoverBox?.height ?? 0)).toBeLessThanOrEqual(
+    (muteBox?.y ?? 0) + 1,
+  );
+
+  await mute.click();
+  await expect(popover).toBeHidden();
+  await expect(volume).toHaveValue("0");
+  await transport.locator('[data-control="toggle_mute"]').click();
+  await page.mouse.click(1, 1);
+  await expect(popover).toBeHidden();
+  await mute.hover();
+  await expect(popover).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(popover).toBeHidden();
+
+  await mute.evaluate((element) => {
+    const button = element as HTMLButtonElement;
+    button.setPointerCapture = () => undefined;
+    button.hasPointerCapture = () => false;
+    button.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 41,
+        pointerType: "touch",
+      }),
+    );
+  });
+  await expect(popover).toBeVisible({ timeout: 1_000 });
+  await mute.evaluate((element) => {
+    const button = element as HTMLButtonElement;
+    button.dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 41,
+        pointerType: "touch",
+      }),
+    );
+    button.click();
+  });
+  await expect(mute).toBeVisible();
+});
+
 test("renders the fixed zero-network community card picker preview", async ({
   page,
 }) => {
@@ -5668,11 +5751,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await recordedVideo.evaluate((video) =>
     video.dispatchEvent(new Event("playing")),
   );
-  await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 250);
   await expect(transport).toBeVisible();
-  await page
-    .locator("wzc-recorded-video-player .viewport")
-    .hover({ force: true });
   await expect(
     page.getByRole("button", { name: "Mute recorded video" }),
   ).toBeVisible();
@@ -5686,11 +5765,11 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(transport).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Enter fullscreen" }),
-  ).toBeHidden({ timeout: 500 });
+  ).toBeVisible();
   const recordedControls = page.locator(
-    "wzc-recorded-video-player wzc-media-controls .control-button",
+    "wzc-recorded-video-player wzc-recorded-video-transport .transport-button",
   );
-  await expect(recordedControls).toHaveCount(2);
+  await expect(recordedControls).toHaveCount(4);
   await expect(recordedControls.first()).toHaveCSS("border-radius", "4px");
   await expect(mediaDialog.locator(".footer-actions")).toHaveCSS("gap", "8px");
   expect(
@@ -5707,10 +5786,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
     await recordedControls.evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute("data-control")),
     ),
-  ).toEqual(["picture_in_picture", "fullscreen"]);
-  await page
-    .locator("wzc-recorded-video-player .viewport")
-    .hover({ force: true });
+  ).toEqual(["toggle_play", "toggle_mute", "fullscreen", "picture_in_picture"]);
+  await expect(
+    page.locator("wzc-recorded-video-player wzc-media-controls"),
+  ).toHaveCount(0);
   await expect(transport).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Play recorded video" }),
@@ -5734,6 +5813,22 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(recordedMute).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(recordedMute).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const transportBox = await transport.boundingBox();
+  const volumeBox = await page
+    .getByRole("slider", { name: "Recorded video volume" })
+    .boundingBox();
+  const fullscreenBox = await page
+    .getByRole("button", { name: "Enter fullscreen" })
+    .boundingBox();
+  const pipBox = await page
+    .getByRole("button", { name: "Enter Picture-in-Picture" })
+    .boundingBox();
+  expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
+  expect(fullscreenBox?.x).toBeLessThan(pipBox?.x ?? 0);
+  expect(
+    (transportBox?.x ?? 0) +
+      (transportBox?.width ?? 0) -
+      ((pipBox?.x ?? 0) + (pipBox?.width ?? 0)),
+  ).toBeGreaterThanOrEqual(8);
   const currentPlayerBox = await page
     .locator("wzc-recorded-video-player .viewport")
     .boundingBox();

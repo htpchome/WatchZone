@@ -6,6 +6,8 @@ export const recordedVideoTransportStyles = css`
   :host {
     display: block;
     box-sizing: border-box;
+    container-name: recorded-transport;
+    container-type: inline-size;
     inline-size: 100%;
     color: var(--wzc-recorded-transport-color);
   }
@@ -21,8 +23,8 @@ export const recordedVideoTransportStyles = css`
     display: grid;
     grid-template-columns:
       var(--wzc-recorded-transport-control-size) minmax(2rem, 1fr)
-      max-content var(--wzc-recorded-transport-control-size)
-      minmax(3.25rem, 6rem);
+      max-content max-content var(--wzc-recorded-transport-control-size)
+      var(--wzc-recorded-transport-control-size);
     align-items: center;
     box-sizing: border-box;
     gap: var(--wzc-recorded-transport-gap);
@@ -70,6 +72,20 @@ export const recordedVideoTransportStyles = css`
   .transport-button:disabled {
     cursor: default;
     opacity: 0.7;
+  }
+
+  .audio-control {
+    align-items: center;
+    display: flex;
+    gap: var(--wzc-recorded-transport-gap);
+    margin-inline-start: 0.35rem;
+    min-inline-size: 0;
+    position: relative;
+  }
+
+  .volume-popover {
+    display: block;
+    inline-size: clamp(3.25rem, 8vw, 6rem);
   }
 
   .time {
@@ -144,23 +160,60 @@ export const recordedVideoTransportStyles = css`
     }
   }
 
-  @media (max-width: ${responsiveWidths.narrow}), (max-height: 500px) {
-    :host {
+  @container recorded-transport (max-width: ${responsiveWidths.narrow}) {
+    .transport {
       --wzc-recorded-transport-control-size: 1.75rem;
       --wzc-recorded-transport-icon-size: 1.1rem;
       --wzc-recorded-transport-gap: 0.25rem;
-    }
-
-    .transport {
       grid-template-columns:
         var(--wzc-recorded-transport-control-size) minmax(1.5rem, 1fr)
         max-content var(--wzc-recorded-transport-control-size)
-        minmax(2.5rem, 4rem);
+        var(--wzc-recorded-transport-control-size)
+        var(--wzc-recorded-transport-control-size);
     }
 
     .time {
       min-inline-size: 4rem;
       font-size: 0.6875rem;
+    }
+
+    .audio-control {
+      margin-inline-start: 0;
+    }
+
+    .volume-popover {
+      align-items: center;
+      background: var(--wzc-recorded-transport-background);
+      box-shadow: var(--wzc-media-overlay-shadow);
+      box-sizing: border-box;
+      display: flex;
+      inline-size: 6rem;
+      inset-block-end: calc(100% + var(--wzc-recorded-transport-gap));
+      inset-inline-end: 0;
+      min-block-size: var(--wzc-recorded-transport-control-size);
+      opacity: 0;
+      padding-inline: 0.45rem;
+      pointer-events: none;
+      position: absolute;
+      visibility: hidden;
+      z-index: 4;
+    }
+
+    .audio-control:not(.muted).volume-expanded .volume-popover {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+    }
+  }
+
+  @container recorded-transport (max-width: ${responsiveWidths.narrow}) {
+    @media (hover: hover) and (pointer: fine) {
+      .audio-control:not(.muted):hover .volume-popover,
+      .audio-control:not(.muted):focus-within .volume-popover {
+        opacity: 1;
+        pointer-events: auto;
+        visibility: visible;
+      }
     }
   }
 `;

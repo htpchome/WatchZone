@@ -516,7 +516,7 @@ export const themeTokens = css`
     --wzc-recorded-transport-icon-color: #e5e5e5;
     --wzc-recorded-transport-icon-hover-color: #ffffff;
     --wzc-recorded-transport-gap: 0.4rem;
-    --wzc-recorded-transport-padding: 0.25rem 0.35rem;
+    --wzc-recorded-transport-padding: 0.25rem 0.75rem 0.25rem 0.35rem;
     --wzc-recorded-transport-control-size: 2rem;
     --wzc-recorded-transport-icon-size: 1.35rem;
     --wzc-recorded-rate-background: var(--wzc-color-surface);
