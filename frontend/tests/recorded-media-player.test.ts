@@ -191,11 +191,11 @@ describe("recorded media player", () => {
     const loadCalls = vi.mocked(video!.load).mock.calls.length;
     player.remove();
     expect(video!.pause).toHaveBeenCalled();
-    expect(video!.src).toBe("https://ha.local/signed/clip.mp4?authSig=test");
-    expect(video!.load).toHaveBeenCalledTimes(loadCalls);
+    expect(video!.getAttribute("src")).toBeNull();
+    expect(video!.load).toHaveBeenCalledTimes(loadCalls + 1);
   });
 
-  it("holds controls visible until playback starts, then uses the shared hide timer", async () => {
+  it("holds controls while loading and hides 2500ms after playback starts", async () => {
     vi.useFakeTimers();
     const player = document.createElement(
       "wzc-recorded-video-player",
@@ -210,13 +210,6 @@ describe("recorded media player", () => {
     await transport.updateComplete;
 
     expect(transport.visible).toBe(true);
-    const viewport = player.shadowRoot?.querySelector(".viewport");
-    viewport?.dispatchEvent(
-      new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }),
-    );
-    viewport?.dispatchEvent(
-      new PointerEvent("pointerleave", { bubbles: true, pointerType: "mouse" }),
-    );
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
     await player.updateComplete;
     expect(transport.visible).toBe(true);
@@ -233,6 +226,60 @@ describe("recorded media player", () => {
     await player.updateComplete;
     await transport.updateComplete;
     expect(transport.visible).toBe(false);
+  });
+
+  it("does not hide when the pointer enters or leaves during loading", async () => {
+    vi.useFakeTimers();
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.request = request;
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot?.querySelector("video");
+    const transport = player.shadowRoot?.querySelector(
+      "wzc-recorded-video-transport",
+    ) as RecordedVideoTransport;
+    const viewport = player.shadowRoot?.querySelector(".viewport");
+
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }),
+    );
+    viewport?.dispatchEvent(
+      new PointerEvent("pointerleave", { bubbles: true, pointerType: "mouse" }),
+    );
+    video?.dispatchEvent(new Event("playing"));
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
+    await player.updateComplete;
+    await transport.updateComplete;
+
+    expect(transport.visible).toBe(true);
+  });
+
+  it("does not hide when the pointer moves during the post-load grace period", async () => {
+    vi.useFakeTimers();
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.request = request;
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot?.querySelector("video");
+    const transport = player.shadowRoot?.querySelector(
+      "wzc-recorded-video-transport",
+    ) as RecordedVideoTransport;
+    const viewport = player.shadowRoot?.querySelector(".viewport");
+
+    video?.dispatchEvent(new Event("playing"));
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
+    viewport?.dispatchEvent(
+      new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }),
+    );
+    vi.advanceTimersByTime(1);
+    await player.updateComplete;
+    await transport.updateComplete;
+
+    expect(transport.visible).toBe(true);
   });
 
   it("uses a signed native HLS source for alert recording ranges", async () => {
@@ -330,8 +377,15 @@ describe("recorded media player", () => {
     expect(timeline?.max).toBe("120");
     expect(timeline?.value).toBe("30");
     if (timeline) {
+      timeline.value = "45";
+      timeline.dispatchEvent(new Event("input", { bubbles: true }));
+      timeline.value = "60";
+      timeline.dispatchEvent(new Event("input", { bubbles: true }));
       timeline.value = "75";
       timeline.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(video.currentTime).toBe(30);
+      timeline.value = "75";
+      timeline.dispatchEvent(new Event("change", { bubbles: true }));
     }
     expect(video.currentTime).toBe(75);
 

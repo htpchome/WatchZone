@@ -70,6 +70,7 @@ export class ExportsModule extends LitElement {
   private _hoverPreviewGeneration = 0;
   private _hoveredPreviewId?: string;
   private _hoveredPreviewUrl?: string;
+  private _lastMousePreviewPoint?: { readonly x: number; readonly y: number };
   private _layout: "grid" | "list" = "list";
   private _mutating = false;
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
@@ -560,6 +561,11 @@ export class ExportsModule extends LitElement {
     item: ExportItem,
   ): void {
     this._touchPreview.move(event);
+    if (event.pointerType === "mouse") {
+      const previous = this._lastMousePreviewPoint;
+      this._lastMousePreviewPoint = { x: event.clientX, y: event.clientY };
+      if (previous?.x === event.clientX && previous.y === event.clientY) return;
+    }
     this._updateHoverPreview(event, item);
   }
 

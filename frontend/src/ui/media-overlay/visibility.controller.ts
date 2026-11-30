@@ -104,14 +104,14 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._host.requestUpdate();
   }
 
-  public hold(): () => void {
+  public hold(): (options?: { readonly scheduleHide?: boolean }) => void {
     if (!this._active) return () => undefined;
     const hold = Symbol("media-overlay-hold");
     this._holds.add(hold);
     this._show();
-    return () => {
+    return (options) => {
       if (!this._holds.delete(hold)) return;
-      this._scheduleHide();
+      if (options?.scheduleHide !== false) this._scheduleHide();
     };
   }
 

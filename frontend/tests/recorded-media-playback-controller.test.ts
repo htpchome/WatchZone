@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RecordedMediaPlaybackController } from "../src/features/media-viewer/recorded-media-playback.controller";
 
 describe("RecordedMediaPlaybackController", () => {
-  it("stops a disconnecting file player without reloading its signed source", () => {
+  it("detaches a disconnecting file player from its signed source", () => {
     const controller = new RecordedMediaPlaybackController(
       () => undefined,
       vi.fn(),
@@ -17,7 +17,7 @@ describe("RecordedMediaPlaybackController", () => {
     controller.stop(video);
 
     expect(pause).toHaveBeenCalledOnce();
-    expect(load).not.toHaveBeenCalled();
-    expect(video.src).toBe("https://example.test/signed-export.mp4");
+    expect(load).toHaveBeenCalledOnce();
+    expect(video.getAttribute("src")).toBeNull();
   });
 });

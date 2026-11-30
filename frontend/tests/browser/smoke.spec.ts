@@ -5611,9 +5611,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await recordedVideo.evaluate((video) =>
     video.dispatchEvent(new Event("playing")),
   );
-  await expect(transport).toBeHidden({
-    timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
-  });
+  await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 250);
+  await expect(transport).toBeVisible();
   await page
     .locator("wzc-recorded-video-player .viewport")
     .hover({ force: true });

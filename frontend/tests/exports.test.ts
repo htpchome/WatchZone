@@ -290,6 +290,33 @@ describe("exports module", () => {
     await module.updateComplete;
 
     expect(module.shadowRoot?.querySelector("video.hover-preview")).toBeNull();
+
+    const requestsAfterOpen = callWS.mock.calls.length;
+    tile.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 20,
+        clientY: 20,
+        pointerType: "mouse",
+      }),
+    );
+    await module.updateComplete;
+    expect(callWS).toHaveBeenCalledTimes(requestsAfterOpen);
+    expect(module.shadowRoot?.querySelector("video.hover-preview")).toBeNull();
+
+    tile.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 21,
+        clientY: 20,
+        pointerType: "mouse",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        module.shadowRoot?.querySelector("video.hover-preview"),
+      ).not.toBeNull(),
+    );
     module.remove();
   });
 

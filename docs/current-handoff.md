@@ -7,9 +7,9 @@ precedence.
 ## Current state
 
 - Branch: `main`.
-- HEAD before the current uncommitted change: `2d7d3ca`
-  (`v0.0.5-dev.72`).
-- Application version: `0.0.5-dev.73`.
+- HEAD before the current uncommitted change: `510f939`
+  (`v0.0.5-dev.73`).
+- Application version: `0.0.5-dev.74`.
 - Home Assistant config-entry schema: **2**.
 - The layout-only Toolbar module has real native `leading`, `center`, and
   `trailing` slots. Activity Stack Navigation, slideshow, alerts/takeover,
@@ -28,10 +28,14 @@ precedence.
   opaque rounded content surface. While open, the underlying activity stack is
   inert and does not paint through the panel.
 - Every recorded-video presentation uses the same startup-control policy:
-  controls remain visible and ignore incidental opening-pointer interaction
-  until `playing`; failures retain controls; confirmed playback starts the
-  shared 2.5-second inactivity timer. Opening an Export viewer also clears its
-  hover-preview video before dispatching the viewer request.
+  controls remain visible while loading and for 2.5 seconds after `playing`.
+  Pointer interaction during either protected phase cancels that initial hide;
+  failures retain controls. Export viewer teardown detaches its signed source,
+  and a cleared hover preview cannot restart from a synthetic stationary
+  pointer move.
+- The shared recorded-media timeline previews intermediate drag positions
+  locally and commits one media seek on release. It no longer churns MP4 byte
+  ranges or HLS segments by assigning `currentTime` for every pointer input.
 - Stage components are mounted as stable light-DOM children of their configured
   module and assigned native named slots. Only an explicit Camera `overlay`
   slot grants overlay geometry; capability components are no longer painted in
@@ -52,10 +56,11 @@ precedence.
   the same client-mode policy; they cannot disagree about whether the active
   card is using the mobile Stage.
 - Validation for the current uncommitted repair: frontend format, lint,
-  typecheck, version check, 599 unit tests, production build, and the complete
+  typecheck, version check, 601 unit tests, production build, and the complete
   192-test Chromium/Firefox/WebKit browser matrix pass. Backend Ruff and strict
-  mypy pass. Backend pytest collects 128 tests but stalls on the first existing
-  activity-update test in this environment and is not reported as passing.
+  mypy pass. The real Home Assistant Firefox ServiceWorker path still requires
+  physical confirmation because the repository browser harness does not run
+  Home Assistant's ServiceWorker.
 
 ## Restored live baseline
 

@@ -89,11 +89,18 @@ viewing. Recording discovery and grouping are governed by
 - The recorded video opens with native controls, autoplay requested,
   `playsinline`, and muted audio.
 - The recorded control overlay is visible while a new viewer is waiting for
-  playback. Only the media element's confirmed `playing` event releases that
-  startup hold and begins the shared 2.5-second inactivity timeout. A startup
-  failure therefore leaves the controls visible. After playback begins,
-  pointer hover or movement and touch reveal the controls and restart that
-  same timeout; recorded playback does not create a second feature timer.
+  playback. The media element's confirmed `playing` event begins one protected
+  2.5-second startup grace period. If no pointer interaction occurred during
+  loading or that grace period, the controls hide when it expires. Pointer
+  entry, exit, or movement during either protected phase cancels that initial
+  hide so the pointer left under a newly opened viewer cannot immediately
+  dismiss its controls. A startup failure leaves the controls visible. After
+  the protected startup phase, pointer hover or movement and touch use the
+  shared overlay visibility timer.
+- The transport timeline previews its value locally while the pointer is
+  dragging and commits one media seek when the range control changes. It does
+  not assign `currentTime` for every intermediate pointer position and thereby
+  churn provider byte-range requests.
 - Recording-hour video exposes one persistent stepped playback-speed control
   in a labeled lower-right footer row beneath the scrubber, with slower and
   faster actions around a compact `ha-dropdown` rate trigger. Its direct-rate

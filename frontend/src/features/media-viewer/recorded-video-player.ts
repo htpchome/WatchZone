@@ -45,7 +45,10 @@ import type {
   RecordingTimeline,
 } from "../../core/recorded-media";
 import { ZoomController } from "../../ui/zoom";
-import { MediaOverlayVisibilityController } from "../../ui/media-overlay/visibility.controller";
+import {
+  MEDIA_OVERLAY_HIDE_DELAY_MS,
+  MediaOverlayVisibilityController,
+} from "../../ui/media-overlay/visibility.controller";
 import type {
   MediaControlDescriptor,
   MediaControlEventDetail,
@@ -142,12 +145,17 @@ export class RecordedVideoPlayer extends LitElement {
   private _segmentPreviewTimeline?: RecordingTimeline;
   private _rateAccelerationFrame?: number;
   private _rateAccelerationTimestamp?: number;
+  private _startupControlsInteraction = false;
+  private _startupControlsPhase: "grace" | "loading" | "ready" = "loading";
   private _transportHoldRelease?: () => void;
   private _volume = 1;
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     hideAfterDelayWhileHovered: true,
   });
-  private _startupControlsRelease?: () => void;
+  private _startupControlsRelease?: (options?: {
+    readonly scheduleHide?: boolean;
+  }) => void;
+  private _startupControlsTimer?: ReturnType<typeof setTimeout>;
   private readonly _zoom = new ZoomController(this, {
     onActivation: (input) =>
       input === "touch"
@@ -195,7 +203,8 @@ export class RecordedVideoPlayer extends LitElement {
       this._syncControlState,
     );
     this._releaseTransportHold();
-    this._startupControlsRelease?.();
+    this._clearStartupControlsTimer();
+    this._startupControlsRelease?.({ scheduleHide: false });
     this._startupControlsRelease = undefined;
     this._stopRateAcceleration();
     this._playback.stop(this._video());
@@ -241,12 +250,12 @@ export class RecordedVideoPlayer extends LitElement {
       aria-label=${this.localize("media_player.zoom_view", {
         percent: Math.round(this._zoom.scale * 100),
       })}
-      @pointerenter=${this._overlay.handlePointerEnter}
-      @pointerleave=${this._overlay.handlePointerLeave}
-      @pointerdown=${this._overlay.handlePointerDown}
-      @pointermove=${this._overlay.handlePointerMove}
-      @pointerup=${this._overlay.handlePointerEnd}
-      @pointercancel=${this._overlay.handlePointerEnd}
+      @pointerenter=${this._handleViewportPointerEnter}
+      @pointerleave=${this._handleViewportPointerLeave}
+      @pointerdown=${this._handleViewportPointerDown}
+      @pointermove=${this._handleViewportPointerMove}
+      @pointerup=${this._handleViewportPointerEnd}
+      @pointercancel=${this._handleViewportPointerEnd}
       @focusin=${this._overlay.handleFocusIn}
       @focusout=${this._overlay.handleFocusOut}
     >
@@ -457,18 +466,79 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _holdControlsForPlaybackStartup(): void {
+    this._clearStartupControlsTimer();
+    this._startupControlsInteraction = false;
+    this._startupControlsPhase = "loading";
     this._overlay.setInteractionEnabled(false);
-    this._startupControlsRelease?.();
+    this._startupControlsRelease?.({ scheduleHide: false });
     this._startupControlsRelease = this._overlay.hold();
   }
 
   private readonly _handlePlaying = (): void => {
-    const release = this._startupControlsRelease;
-    if (!release) return;
-    this._startupControlsRelease = undefined;
-    this._overlay.setInteractionEnabled(true);
-    release();
+    if (!this._startupControlsRelease) return;
+    this._startupControlsPhase = "grace";
+    this._clearStartupControlsTimer();
+    this._startupControlsTimer = setTimeout(() => {
+      this._startupControlsTimer = undefined;
+      const interacted = this._startupControlsInteraction;
+      this._startupControlsPhase = "ready";
+      this._overlay.setInteractionEnabled(true);
+      this._startupControlsRelease?.({ scheduleHide: false });
+      this._startupControlsRelease = undefined;
+      if (!interacted) this._overlay.hide();
+    }, MEDIA_OVERLAY_HIDE_DELAY_MS);
     this._syncControlState();
+  };
+
+  private _clearStartupControlsTimer(): void {
+    if (this._startupControlsTimer === undefined) return;
+    clearTimeout(this._startupControlsTimer);
+    this._startupControlsTimer = undefined;
+  }
+
+  private _protectStartupControls(event: PointerEvent): boolean {
+    if (
+      this._startupControlsPhase === "ready" ||
+      event.pointerType === "touch"
+    ) {
+      return false;
+    }
+    this._startupControlsInteraction = true;
+    return true;
+  }
+
+  private readonly _handleViewportPointerEnter = (
+    event: PointerEvent,
+  ): void => {
+    if (!this._protectStartupControls(event)) {
+      this._overlay.handlePointerEnter(event);
+    }
+  };
+
+  private readonly _handleViewportPointerLeave = (
+    event: PointerEvent,
+  ): void => {
+    if (!this._protectStartupControls(event)) {
+      this._overlay.handlePointerLeave(event);
+    }
+  };
+
+  private readonly _handleViewportPointerDown = (event: PointerEvent): void => {
+    if (!this._protectStartupControls(event)) {
+      this._overlay.handlePointerDown(event);
+    }
+  };
+
+  private readonly _handleViewportPointerMove = (event: PointerEvent): void => {
+    if (!this._protectStartupControls(event)) {
+      this._overlay.handlePointerMove(event);
+    }
+  };
+
+  private readonly _handleViewportPointerEnd = (event: PointerEvent): void => {
+    if (!this._protectStartupControls(event)) {
+      this._overlay.handlePointerEnd(event);
+    }
   };
 
   private _syncMediaDimensions(): void {

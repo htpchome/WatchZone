@@ -51,11 +51,15 @@ export class RecordedVideoTransport extends LitElement {
   public viewportEdge = false;
   public visible = false;
   public volume = 1;
+  private _pendingSeek?: number;
   private readonly _visibilityMotion = new VisibilityMotion();
 
   protected render() {
     const duration = finiteMediaValue(this.duration);
-    const currentTime = Math.min(finiteMediaValue(this.currentTime), duration);
+    const currentTime = Math.min(
+      finiteMediaValue(this._pendingSeek ?? this.currentTime),
+      duration,
+    );
     const timeLabel = `${formatMediaTime(currentTime)}/${formatMediaTime(duration)}`;
     const timelineProgress = duration > 0 ? (currentTime / duration) * 100 : 0;
     const volumeProgress = Math.max(0, Math.min(1, this.volume)) * 100;
@@ -96,7 +100,8 @@ export class RecordedVideoTransport extends LitElement {
         style=${rangeProgressStyle(timelineProgress)}
         aria-label=${this.localize("media_player.seek")}
         aria-valuetext=${timeLabel}
-        @input=${this._seek}
+        @input=${this._previewSeek}
+        @change=${this._commitSeek}
       />
       <output class="time" aria-hidden="true">${timeLabel}</output>
       <button
@@ -137,11 +142,16 @@ export class RecordedVideoTransport extends LitElement {
     super.disconnectedCallback();
   }
 
-  private readonly _seek = (event: Event): void => {
-    this._dispatch(
-      "seek",
-      Number((event.currentTarget as HTMLInputElement).value),
-    );
+  private readonly _previewSeek = (event: Event): void => {
+    this._pendingSeek = Number((event.currentTarget as HTMLInputElement).value);
+    this.requestUpdate();
+  };
+
+  private readonly _commitSeek = (event: Event): void => {
+    const value = Number((event.currentTarget as HTMLInputElement).value);
+    this._pendingSeek = undefined;
+    this._dispatch("seek", value);
+    this.requestUpdate();
   };
 
   private readonly _changeVolume = (event: Event): void => {
