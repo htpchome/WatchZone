@@ -7,7 +7,6 @@ import {
   MEDIA_OVERLAY_INTERACTION_EVENT,
   RECORDED_MEDIA_DIMENSIONS_EVENT,
   RECORDED_VIDEO_TRANSPORT_EVENT,
-  RECORDED_VIDEO_TRANSPORT_HOLD_EVENT,
   RECORDED_VIDEO_TRANSPORT_TAG,
   RECORDED_VIDEO_PLAYER_TAG,
   RECORDED_MEDIA_ERROR_EVENT,
@@ -64,10 +63,7 @@ import {
 } from "./recording-segment.controller";
 import type { RecordingSegmentManagerAction } from "./recording-segment-manager";
 import "./recording-segment-manager";
-import type {
-  RecordedVideoTransportEventDetail,
-  RecordedVideoTransportHoldDetail,
-} from "./transport-controls";
+import type { RecordedVideoTransportEventDetail } from "./transport-controls";
 import "./transport-controls";
 import type { RecordingScrubberEventDetail } from "./recording-scrubber";
 import "./recording-scrubber";
@@ -79,7 +75,6 @@ const mediaOverlayInteractionEvent = unsafeStatic(
 );
 const transportTag = unsafeStatic(RECORDED_VIDEO_TRANSPORT_TAG);
 const transportEvent = unsafeStatic(RECORDED_VIDEO_TRANSPORT_EVENT);
-const transportHoldEvent = unsafeStatic(RECORDED_VIDEO_TRANSPORT_HOLD_EVENT);
 const recordingScrubberTag = unsafeStatic(RECORDING_SCRUBBER_TAG);
 const recordingScrubberEvent = unsafeStatic(RECORDING_SCRUBBER_EVENT);
 const recordingSegmentManagerTag = unsafeStatic(RECORDING_SEGMENT_MANAGER_TAG);
@@ -149,7 +144,6 @@ export class RecordedVideoPlayer extends LitElement {
   private _rateAccelerationTimestamp?: number;
   private _startupControlsInteraction = false;
   private _startupControlsPhase: "grace" | "loading" | "ready" = "loading";
-  private _transportHoldRelease?: () => void;
   private _volume = 1;
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     hideAfterDelayWhileHovered: true,
@@ -206,7 +200,6 @@ export class RecordedVideoPlayer extends LitElement {
       "webkitfullscreenchange",
       this._syncControlState,
     );
-    this._releaseTransportHold();
     this._clearStartupControlsTimer();
     this._startupControlsRelease?.({ scheduleHide: false });
     this._startupControlsRelease = undefined;
@@ -221,7 +214,7 @@ export class RecordedVideoPlayer extends LitElement {
     const video = this._video();
     const timeline = this.request?.timeline;
     const fullscreenSupported = mediaFullscreenSupported(
-      this._viewport(),
+      this._playerFrame(),
       video,
     );
     const pictureInPictureSupported = Boolean(pictureInPictureMethod(video));
@@ -250,22 +243,23 @@ export class RecordedVideoPlayer extends LitElement {
           ),
         },
       ];
-    return staticHtml`<div
-      class="viewport"
-      tabindex="0"
-      aria-label=${this.localize("media_player.zoom_view", {
-        percent: Math.round(this._zoom.scale * 100),
-      })}
-      @pointerenter=${this._handleViewportPointerEnter}
-      @pointerleave=${this._handleViewportPointerLeave}
-      @pointerdown=${this._handleViewportPointerDown}
-      @pointermove=${this._handleViewportPointerMove}
-      @pointerup=${this._handleViewportPointerEnd}
-      @pointercancel=${this._handleViewportPointerEnd}
-      @focusin=${this._overlay.handleFocusIn}
-      @focusout=${this._overlay.handleFocusOut}
-    >
-      <div class="media-surface">
+    return staticHtml`<div class="player-frame">
+      <div
+        class="viewport"
+        tabindex="0"
+        aria-label=${this.localize("media_player.zoom_view", {
+          percent: Math.round(this._zoom.scale * 100),
+        })}
+        @pointerenter=${this._handleViewportPointerEnter}
+        @pointerleave=${this._handleViewportPointerLeave}
+        @pointerdown=${this._handleViewportPointerDown}
+        @pointermove=${this._handleViewportPointerMove}
+        @pointerup=${this._handleViewportPointerEnd}
+        @pointercancel=${this._handleViewportPointerEnd}
+        @focusin=${this._overlay.handleFocusIn}
+        @focusout=${this._overlay.handleFocusOut}
+      >
+        <div class="media-surface">
         <div class="media-host">
           <video
             autoplay
@@ -300,27 +294,27 @@ export class RecordedVideoPlayer extends LitElement {
               : null
           }
         </div>
+        </div>
+        <${mediaControlsTag}
+          class="player-tools"
+          .controls=${controls}
+          .label=${this.localize("media_player.controls")}
+          .visible=${this._overlay.visible}
+          .viewportEdge=${this._fullscreenActive}
+          @${mediaControlEvent}=${this._handleControl}
+          @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
+        ></${mediaControlsTag}>
       </div>
-      <${mediaControlsTag}
-        class="player-tools"
-        .controls=${controls}
-        .label=${this.localize("media_player.controls")}
-        .visible=${this._overlay.visible}
-        .viewportEdge=${this._fullscreenActive}
-        @${mediaControlEvent}=${this._handleControl}
-        @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
-      ></${mediaControlsTag}>
       <${transportTag}
+        class="transport-row"
         .currentTime=${this._currentTime}
         .duration=${this._duration}
         .localize=${this.localize}
         .muted=${this._muted}
         .paused=${this._paused}
-        .visible=${this._overlay.visible}
         .viewportEdge=${this._fullscreenActive}
         .volume=${this._volume}
         @${transportEvent}=${this._handleTransport}
-        @${transportHoldEvent}=${this._handleTransportHold}
       ></${transportTag}>
     </div>
     <slot name="media-resize-handle"></slot>
@@ -469,6 +463,12 @@ export class RecordedVideoPlayer extends LitElement {
 
   private _viewport(): HTMLElement | undefined {
     return this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined;
+  }
+
+  private _playerFrame(): HTMLElement | undefined {
+    return (
+      this.renderRoot.querySelector<HTMLElement>(".player-frame") ?? undefined
+    );
   }
 
   private _observeMediaPresentation(): void {
@@ -783,15 +783,15 @@ export class RecordedVideoPlayer extends LitElement {
 
   private readonly _toggleFullscreen = async (): Promise<void> => {
     const video = this._video();
-    const viewport = this._viewport();
-    if (!mediaFullscreenSupported(viewport, video)) {
+    const playerFrame = this._playerFrame();
+    if (!mediaFullscreenSupported(playerFrame, video)) {
       this._reportControlError(
         this.localize("media_player.fullscreen_unsupported"),
       );
       return;
     }
     try {
-      await toggleMediaFullscreen(viewport, video);
+      await toggleMediaFullscreen(playerFrame, video);
     } catch {
       this._reportControlError(this.localize("media_player.fullscreen_failed"));
     }
@@ -833,15 +833,6 @@ export class RecordedVideoPlayer extends LitElement {
     else if (action === "toggle_mute") this._toggleMute();
     else if (action === "seek" && value !== undefined) this._seek(value);
     else if (action === "volume" && value !== undefined) this._setVolume(value);
-  };
-
-  private readonly _handleTransportHold = (
-    event: CustomEvent<RecordedVideoTransportHoldDetail>,
-  ): void => {
-    event.stopPropagation();
-    if (event.detail.active) {
-      this._transportHoldRelease ??= this._overlay.hold();
-    } else this._releaseTransportHold();
   };
 
   private readonly _handleRecordingScrubber = async (
@@ -980,11 +971,6 @@ export class RecordedVideoPlayer extends LitElement {
       this._duration,
       timeline,
     );
-  }
-
-  private _releaseTransportHold(): void {
-    this._transportHoldRelease?.();
-    this._transportHoldRelease = undefined;
   }
 
   private _reportError(): void {

@@ -2,7 +2,6 @@ import { html, LitElement } from "lit";
 
 import {
   RECORDED_VIDEO_TRANSPORT_EVENT,
-  RECORDED_VIDEO_TRANSPORT_HOLD_EVENT,
   RECORDED_VIDEO_TRANSPORT_TAG,
 } from "../../core/constants";
 import {
@@ -11,7 +10,6 @@ import {
 } from "../../core/localization";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import { renderIcon } from "../../ui/icons";
-import { VisibilityMotion } from "../../ui/motion";
 import { recordedVideoTransportStyles } from "./transport-controls.styles";
 
 export type RecordedVideoTransportAction =
@@ -20,10 +18,6 @@ export type RecordedVideoTransportAction =
 export interface RecordedVideoTransportEventDetail {
   readonly action: RecordedVideoTransportAction;
   readonly value?: number;
-}
-
-export interface RecordedVideoTransportHoldDetail {
-  readonly active: boolean;
 }
 
 /** Recorded-media transport surface driven by its owning video player. */
@@ -39,7 +33,6 @@ export class RecordedVideoTransport extends LitElement {
       reflect: true,
       type: Boolean,
     },
-    visible: { reflect: true, type: Boolean },
     volume: { attribute: false, type: Number },
   };
 
@@ -49,10 +42,8 @@ export class RecordedVideoTransport extends LitElement {
   public muted = true;
   public paused = true;
   public viewportEdge = false;
-  public visible = false;
   public volume = 1;
   private _pendingSeek?: number;
-  private readonly _visibilityMotion = new VisibilityMotion();
 
   protected render() {
     const duration = finiteMediaValue(this.duration);
@@ -67,8 +58,6 @@ export class RecordedVideoTransport extends LitElement {
       class="transport"
       role="toolbar"
       aria-label=${this.localize("media_player.controls")}
-      aria-hidden=${this.visible ? "false" : "true"}
-      ?inert=${!this.visible}
       @click=${stopPropagation}
       @keydown=${stopPropagation}
       @pointerdown=${this._beginPointerInteraction}
@@ -133,15 +122,6 @@ export class RecordedVideoTransport extends LitElement {
     </div>`;
   }
 
-  protected updated(): void {
-    this._visibilityMotion.update(this, this.visible);
-  }
-
-  public disconnectedCallback(): void {
-    this._visibilityMotion.disconnect();
-    super.disconnectedCallback();
-  }
-
   private readonly _previewSeek = (event: Event): void => {
     this._pendingSeek = Number((event.currentTarget as HTMLInputElement).value);
     this.requestUpdate();
@@ -163,13 +143,11 @@ export class RecordedVideoTransport extends LitElement {
 
   private readonly _beginPointerInteraction = (event: PointerEvent): void => {
     event.stopPropagation();
-    this._dispatchHold(true);
   };
 
   private readonly _endPointerInteraction = (event: PointerEvent): void => {
     event.stopPropagation();
     releaseTouchFocus(event);
-    this._dispatchHold(false);
   };
 
   private _dispatch(
@@ -183,19 +161,6 @@ export class RecordedVideoTransport extends LitElement {
           bubbles: true,
           composed: true,
           detail: { action, value },
-        },
-      ),
-    );
-  }
-
-  private _dispatchHold(active: boolean): void {
-    this.dispatchEvent(
-      new CustomEvent<RecordedVideoTransportHoldDetail>(
-        RECORDED_VIDEO_TRANSPORT_HOLD_EVENT,
-        {
-          bubbles: true,
-          composed: true,
-          detail: { active },
         },
       ),
     );

@@ -113,7 +113,6 @@ export const RECORDED_SNAPSHOT_PLAYER_TAG = `${APP_ID}-recorded-snapshot-player`
 export const RECORDED_VIDEO_PLAYER_TAG = `${APP_ID}-recorded-video-player`;
 export const RECORDED_VIDEO_TRANSPORT_TAG = `${APP_ID}-recorded-video-transport`;
 export const RECORDED_VIDEO_TRANSPORT_EVENT = `${APP_ID}-recorded-video-transport`;
-export const RECORDED_VIDEO_TRANSPORT_HOLD_EVENT = `${APP_ID}-recorded-video-transport-hold`;
 export const RECORDING_SCRUBBER_TAG = `${APP_ID}-recording-scrubber`;
 export const RECORDING_SCRUBBER_EVENT = `${APP_ID}-recording-scrubber-action`;
 export const RECORDING_SEGMENT_MANAGER_TAG = `${APP_ID}-recording-segment-manager`;

@@ -80,6 +80,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
   private _dragFrame?: number;
   private _expanded = false;
   private _gesture?: DrawerGesture;
+  private _mediaResizeBoundary?: number;
+  private _mediaResizeChromeHeight?: number;
   private readonly _mediaResize = new MediaStageResizeController(this, {
     maximumHeightRatio: (context) => this._maximumMediaHeightRatio(context),
     onInteraction: (interaction) =>
@@ -156,6 +158,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
       this._content.reset();
       this._mediaResize.configure(this.request.id);
       this._mediaResize.reset();
+      this._mediaResizeBoundary = undefined;
+      this._mediaResizeChromeHeight = undefined;
     }
   }
 
@@ -188,6 +192,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       this._presentation = "dialog";
     }
     dialog.focus({ preventScroll: true });
+    this._captureMediaResizeBoundary();
     this._addViewportListeners();
     const height = dialog.getBoundingClientRect().height;
     const generation = ++this._transitionGeneration;
@@ -204,6 +209,9 @@ export class RecordedMediaBottomDrawer extends LitElement {
             return;
           this._motion.cancel();
           dialog.style.transform = "translateY(0px)";
+          this._mediaResizeBoundary = undefined;
+          this._mediaResizeChromeHeight = undefined;
+          this._captureMediaResizeBoundary();
         },
       },
     );
@@ -283,6 +291,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
     }
     const dialog = this._dialog();
     if (!dialog) return;
+    this._mediaResizeBoundary = undefined;
+    this._mediaResizeChromeHeight = undefined;
     const threshold = Math.min(
       MAX_CLOSE_DISTANCE_PX,
       Math.max(
@@ -381,6 +391,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       "--wzc-recorded-media-drawer-open-height",
       `${viewportHeight * 0.82}px`,
     );
+    if (this._presentation) this._captureMediaResizeBoundary();
   };
 
   private _ownerCard(): HTMLElement | undefined {
@@ -440,7 +451,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       aria-valuetext=${this.localize("camera.stage_height_value", {
         percent: this._mediaResize.heightPercentage,
       })}
-      @pointerdown=${this._mediaResize.handlePointerDown}
+      @pointerdown=${this._handleMediaResizePointerDown}
       @pointermove=${this._mediaResize.handlePointerMove}
       @pointerup=${this._mediaResize.handlePointerUp}
       @pointercancel=${this._mediaResize.handlePointerCancel}
@@ -468,6 +479,54 @@ export class RecordedMediaBottomDrawer extends LitElement {
     );
   };
 
+  private readonly _handleMediaResizePointerDown = (
+    event: PointerEvent,
+  ): void => {
+    this._captureMediaResizeBoundary();
+    this._mediaResize.handlePointerDown(event);
+  };
+
+  private _captureMediaResizeBoundary(): void {
+    if (
+      this._mediaResizeBoundary !== undefined &&
+      this._mediaResizeChromeHeight !== undefined
+    ) {
+      return;
+    }
+    const dialog = this._dialog();
+    const footer =
+      this.renderRoot.querySelector<HTMLElement>(".footer-actions");
+    if (!dialog || !footer) return;
+    const dialogRect = dialog.getBoundingClientRect();
+    const footerRect = footer.getBoundingClientRect();
+    const dialogStyle = getComputedStyle(dialog);
+    const footerStyle = getComputedStyle(footer);
+    const footerHeight = Math.max(
+      footerRect.height,
+      Number.parseFloat(footerStyle.minBlockSize) || 0,
+    );
+    const boundary = Math.min(
+      footerRect.top,
+      dialogRect.bottom -
+        (Number.parseFloat(dialogStyle.paddingBlockEnd) || 0) -
+        footerHeight,
+    );
+    if (boundary !== undefined && boundary > 0) {
+      this._mediaResizeBoundary = boundary;
+    }
+    const stageRect =
+      this._content.mediaPresentationSurface?.getBoundingClientRect();
+    const handleRect = this.renderRoot
+      .querySelector<HTMLElement>(".media-resize-handle")
+      ?.getBoundingClientRect();
+    if (stageRect && handleRect) {
+      this._mediaResizeChromeHeight = Math.max(
+        0,
+        handleRect.bottom - stageRect.bottom,
+      );
+    }
+  }
+
   private _mediaStageTarget(): RecordedMediaStageTarget | undefined {
     const target = this._content.mediaSurface;
     if (
@@ -493,7 +552,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
   }
 
   private _maximumMediaHeightRatio(context: MediaStageResizeContext): number {
-    const stageRect = context.stage?.getBoundingClientRect();
+    const stage = context.stage;
+    const stageRect = stage?.getBoundingClientRect();
     const handle = context.handle;
     const handleRect = handle?.getBoundingClientRect();
     const footerRect = this.renderRoot
@@ -501,6 +561,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       ?.getBoundingClientRect();
     if (
       !stageRect ||
+      !stage ||
       !handle ||
       !handleRect ||
       !footerRect ||
@@ -512,9 +573,24 @@ export class RecordedMediaBottomDrawer extends LitElement {
       handleRect.height,
       Number.parseFloat(getComputedStyle(handle).blockSize) || 0,
     );
+    const presentationFrameRect = stage.parentElement?.getBoundingClientRect();
+    const interstitialHeight = Math.max(
+      0,
+      handleRect.top - stageRect.bottom,
+      (presentationFrameRect?.bottom ?? stageRect.bottom) - stageRect.bottom,
+    );
+    const followingChromeHeight = Math.max(
+      interstitialHeight + handleHeight,
+      this._mediaResizeChromeHeight ?? 0,
+    );
+    const footerBoundary = Math.min(
+      this._mediaResizeBoundary ?? footerRect.top,
+      footerRect.top,
+    );
     return Math.max(
       context.currentHeightRatio,
-      (footerRect.top - stageRect.top - handleHeight) / stageRect.width,
+      (footerBoundary - stageRect.top - followingChromeHeight) /
+        stageRect.width,
     );
   }
 

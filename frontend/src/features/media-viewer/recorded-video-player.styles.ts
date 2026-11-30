@@ -15,6 +15,31 @@ export const recordedVideoPlayerStyles = css`
     background: var(--wzc-recording-scrubber-surface);
   }
 
+  .player-frame {
+    background: var(--wzc-recorded-media-background);
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .player-frame:fullscreen,
+  .player-frame:-webkit-full-screen {
+    block-size: 100%;
+    inline-size: 100%;
+  }
+
+  .player-frame:fullscreen .viewport,
+  .player-frame:-webkit-full-screen .viewport {
+    aspect-ratio: auto;
+    flex: 1 1 auto;
+  }
+
+  .transport-row {
+    flex: none;
+  }
+
   .viewport {
     background: var(--wzc-recorded-media-background);
     aspect-ratio: var(--wzc-recorded-media-presentation-aspect-ratio, 16 / 9);
@@ -32,12 +57,6 @@ export const recordedVideoPlayerStyles = css`
 
   .viewport.pannable {
     touch-action: none;
-  }
-
-  .viewport:fullscreen,
-  .viewport:-webkit-full-screen {
-    block-size: 100%;
-    inline-size: 100%;
   }
 
   .viewport:focus-visible {

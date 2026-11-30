@@ -329,17 +329,25 @@ test("presents recorded media in the configured card-width bottom drawer", async
   );
   await expect(mediaPlayerHost).toHaveCSS("aspect-ratio", "auto");
   const recordedVideoSurface = mediaPlayerHost.locator("video");
+  const mediaTransport = mediaPlayerHost.locator(
+    "wzc-recorded-video-transport",
+  );
   const mediaResizeHandle = page.locator(
     "wzc-recorded-media-bottom-drawer .media-resize-handle",
   );
   const initialMediaBox = await mediaPlayer.boundingBox();
+  const initialTransportBox = await mediaTransport.boundingBox();
   const mediaResizeBox = await mediaResizeHandle.boundingBox();
-  if (!initialMediaBox || !mediaResizeBox) {
-    throw new Error("Recorded media resize handle was not rendered");
+  if (!initialMediaBox || !initialTransportBox || !mediaResizeBox) {
+    throw new Error("Recorded media transport geometry was not rendered");
   }
   expect(initialMediaBox.height / initialMediaBox.width).toBeCloseTo(9 / 16, 2);
-  expect(mediaResizeBox.y).toBeCloseTo(
+  expect(initialTransportBox.y).toBeCloseTo(
     initialMediaBox.y + initialMediaBox.height,
+    0,
+  );
+  expect(mediaResizeBox.y).toBeCloseTo(
+    initialTransportBox.y + initialTransportBox.height,
     0,
   );
   const mediaResizeX = mediaResizeBox.x + mediaResizeBox.width / 2;
@@ -352,9 +360,14 @@ test("presents recorded media in the configured card-width bottom drawer", async
     .poll(async () => (await mediaPlayer.boundingBox())?.height ?? 0)
     .toBeGreaterThan(initialMediaBox.height);
   const resizedMediaBox = await mediaPlayer.boundingBox();
+  const resizedTransportBox = await mediaTransport.boundingBox();
   const resizedHandleBox = await mediaResizeHandle.boundingBox();
-  expect(resizedHandleBox?.y).toBeCloseTo(
+  expect(resizedTransportBox?.y).toBeCloseTo(
     (resizedMediaBox?.y ?? 0) + (resizedMediaBox?.height ?? 0),
+    0,
+  );
+  expect(resizedHandleBox?.y).toBeCloseTo(
+    (resizedTransportBox?.y ?? 0) + (resizedTransportBox?.height ?? 0),
     0,
   );
 
@@ -689,17 +702,30 @@ test("presents recorded media in the configured card-width bottom drawer", async
   const recordingResizeHandle = page.locator(
     "wzc-recorded-media-bottom-drawer .media-resize-handle",
   );
+  const recordingTransport = page.locator(
+    "wzc-recorded-media-bottom-drawer wzc-recorded-video-transport",
+  );
   const recordingScrubber = page.locator(
     "wzc-recorded-media-bottom-drawer wzc-recording-scrubber",
   );
   const recordingViewportBox = await recordingViewport.boundingBox();
+  const recordingTransportBox = await recordingTransport.boundingBox();
   const recordingHandleBox = await recordingResizeHandle.boundingBox();
   const recordingScrubberBox = await recordingScrubber.boundingBox();
-  if (!recordingViewportBox || !recordingHandleBox || !recordingScrubberBox) {
+  if (
+    !recordingViewportBox ||
+    !recordingTransportBox ||
+    !recordingHandleBox ||
+    !recordingScrubberBox
+  ) {
     throw new Error("Recording drawer geometry was not rendered");
   }
-  expect(recordingHandleBox.y).toBeCloseTo(
+  expect(recordingTransportBox.y).toBeCloseTo(
     recordingViewportBox.y + recordingViewportBox.height,
+    0,
+  );
+  expect(recordingHandleBox.y).toBeCloseTo(
+    recordingTransportBox.y + recordingTransportBox.height,
     0,
   );
   expect(recordingScrubberBox.y).toBeGreaterThanOrEqual(
@@ -5657,7 +5683,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
     page.getByRole("button", { name: "Enter Picture-in-Picture" }),
   ).toBeVisible();
   await page.mouse.move(0, 0);
-  await expect(transport).toBeHidden({ timeout: 500 });
+  await expect(transport).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enter fullscreen" }),
+  ).toBeHidden({ timeout: 500 });
   const recordedControls = page.locator(
     "wzc-recorded-video-player wzc-media-controls .control-button",
   );
@@ -5710,7 +5739,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     .boundingBox();
   expect(transportBox?.x).toBeCloseTo(currentPlayerBox?.x ?? 0, 1);
   expect(transportBox?.width).toBeCloseTo(currentPlayerBox?.width ?? 0, 1);
-  expect((transportBox?.y ?? 0) + (transportBox?.height ?? 0)).toBeCloseTo(
+  expect(transportBox?.y).toBeCloseTo(
     (currentPlayerBox?.y ?? 0) + (currentPlayerBox?.height ?? 0),
     1,
   );

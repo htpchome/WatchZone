@@ -106,15 +106,18 @@ viewing. Recording discovery and grouping are governed by
   interaction.
 - The recorded video opens with native controls, autoplay requested,
   `playsinline`, and muted audio.
-- The recorded control overlay is visible while a new viewer is waiting for
-  playback. The media element's confirmed `playing` event begins one protected
-  2.5-second startup grace period. If no pointer interaction occurred during
-  loading or that grace period, the controls hide when it expires. Pointer
-  entry, exit, or movement during either protected phase cancels that initial
-  hide so the pointer left under a newly opened viewer cannot immediately
-  dismiss its controls. A startup failure leaves the controls visible. After
-  the protected startup phase, pointer hover or movement and touch use the
-  shared overlay visibility timer.
+- The shared recorded-video player renders one persistent transport row
+  directly below the video for Reviews, Recordings, and Exports in both viewer
+  presentations. Play/pause, seek, time, mute, and volume never participate in
+  an overlay timer. The row remains in normal document flow so the resize
+  handle, recording scrubber, metadata, and other content move below it rather
+  than being covered by it.
+- Picture-in-Picture and fullscreen remain video-overlay tools. They are
+  visible while a new viewer waits for playback, then use the protected startup
+  grace period and shared overlay visibility timer. A future non-native rotated
+  fullscreen presentation may explicitly present the shared transport as an
+  overlay, but that unimplemented presentation does not alter the default
+  transport contract.
 - The transport timeline previews its value locally while the pointer is
   dragging and commits one media seek when the range control changes. It does
   not assign `currentTime` for every intermediate pointer position and thereby
@@ -141,8 +144,9 @@ viewing. Recording discovery and grouping are governed by
   transformed media surface. The PiP path retains the Firefox native-control
   suppression refresh used by live video.
 - Recorded media uses the same `MediaPresentationController` interaction
-  contract as live video. A touch shows controls and starts their timer, a
-  second touch hides them, and zoom or pan hides them. Double-click and
+  contract as live video for its video-overlay tools. A touch shows those tools
+  and starts their timer, a second touch hides them, and zoom or pan hides them.
+  The transport row remains visible throughout. Double-click and
   double-tap perform CameraOptics display zoom; the captured double-click default
   prevents the native video element from replacing that action with fullscreen.
 - While a recorded-video viewer is open, live CameraOptics video in the same

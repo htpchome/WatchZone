@@ -204,7 +204,7 @@ describe("recorded media player", () => {
     expect(video!.load).toHaveBeenCalledTimes(loadCalls + 1);
   });
 
-  it("holds controls while loading and hides 2500ms after playback starts", async () => {
+  it("keeps transport below the video while timed overlay tools hide", async () => {
     vi.useFakeTimers();
     const player = document.createElement(
       "wzc-recorded-video-player",
@@ -216,12 +216,20 @@ describe("recorded media player", () => {
     const transport = player.shadowRoot?.querySelector(
       "wzc-recorded-video-transport",
     ) as RecordedVideoTransport;
+    const overlayTools = player.shadowRoot?.querySelector(
+      "wzc-media-controls",
+    ) as (HTMLElement & { visible: boolean }) | null;
+    const viewport = player.shadowRoot?.querySelector(".viewport");
     await transport.updateComplete;
 
-    expect(transport.visible).toBe(true);
+    expect(transport.parentElement?.classList.contains("player-frame")).toBe(
+      true,
+    );
+    expect(viewport?.nextElementSibling).toBe(transport);
+    expect(overlayTools?.visible).toBe(true);
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
     await player.updateComplete;
-    expect(transport.visible).toBe(true);
+    expect(overlayTools?.visible).toBe(true);
 
     video?.dispatchEvent(new Event("loadeddata"));
     await Promise.resolve();
@@ -229,12 +237,13 @@ describe("recorded media player", () => {
     await player.updateComplete;
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
     await player.updateComplete;
-    expect(transport.visible).toBe(true);
+    expect(overlayTools?.visible).toBe(true);
 
     vi.advanceTimersByTime(1);
     await player.updateComplete;
     await transport.updateComplete;
-    expect(transport.visible).toBe(false);
+    expect(overlayTools?.visible).toBe(false);
+    expect(transport.shadowRoot?.querySelector(".transport")).not.toBeNull();
   });
 
   it("does not hide when the pointer enters or leaves during loading", async () => {
@@ -246,9 +255,9 @@ describe("recorded media player", () => {
     document.body.append(player);
     await player.updateComplete;
     const video = player.shadowRoot?.querySelector("video");
-    const transport = player.shadowRoot?.querySelector(
-      "wzc-recorded-video-transport",
-    ) as RecordedVideoTransport;
+    const overlayTools = player.shadowRoot?.querySelector(
+      "wzc-media-controls",
+    ) as (HTMLElement & { visible: boolean }) | null;
     const viewport = player.shadowRoot?.querySelector(".viewport");
 
     viewport?.dispatchEvent(
@@ -260,9 +269,7 @@ describe("recorded media player", () => {
     video?.dispatchEvent(new Event("playing"));
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
     await player.updateComplete;
-    await transport.updateComplete;
-
-    expect(transport.visible).toBe(true);
+    expect(overlayTools?.visible).toBe(true);
   });
 
   it("does not hide when the pointer moves during the post-load grace period", async () => {
@@ -274,9 +281,9 @@ describe("recorded media player", () => {
     document.body.append(player);
     await player.updateComplete;
     const video = player.shadowRoot?.querySelector("video");
-    const transport = player.shadowRoot?.querySelector(
-      "wzc-recorded-video-transport",
-    ) as RecordedVideoTransport;
+    const overlayTools = player.shadowRoot?.querySelector(
+      "wzc-media-controls",
+    ) as (HTMLElement & { visible: boolean }) | null;
     const viewport = player.shadowRoot?.querySelector(".viewport");
 
     video?.dispatchEvent(new Event("playing"));
@@ -286,9 +293,7 @@ describe("recorded media player", () => {
     );
     vi.advanceTimersByTime(1);
     await player.updateComplete;
-    await transport.updateComplete;
-
-    expect(transport.visible).toBe(true);
+    expect(overlayTools?.visible).toBe(true);
   });
 
   it("uses a signed native HLS source for alert recording ranges", async () => {

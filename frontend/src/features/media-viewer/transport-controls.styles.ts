@@ -4,27 +4,17 @@ import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const recordedVideoTransportStyles = css`
   :host {
-    position: absolute;
-    z-index: 3;
-    inset-block-end: 0;
-    inset-inline: 0;
     display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
     color: var(--wzc-recorded-transport-color);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  :host([visible]) {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
   }
 
   :host([viewport-edge]) {
-    inset-block-end: env(safe-area-inset-bottom, 0px);
-    inset-inline-start: env(safe-area-inset-left, 0px);
-    inset-inline-end: env(safe-area-inset-right, 0px);
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+    padding-inline-start: env(safe-area-inset-left, 0px);
+    padding-inline-end: env(safe-area-inset-right, 0px);
+    background: var(--wzc-recorded-transport-background);
   }
 
   .transport {
