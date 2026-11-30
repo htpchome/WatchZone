@@ -38,6 +38,10 @@ viewing. Recording discovery and grouping are governed by
 - Snapshot actions reuse the configured viewer shell and render the
   authenticated still image directly. They do not create a video player or
   acquire a temporary live-audio mute lease.
+- After the card connects, it warms the lightweight viewer and configured
+  presentation shells without mounting them or loading a media engine. The
+  first activation therefore retains its open intent and can present the
+  loading surface immediately; video transport remains demand-loaded.
 
 ## Playback selection
 
@@ -50,18 +54,18 @@ viewing. Recording discovery and grouping are governed by
   managed media path supports it; native HLS is the fallback when it does not.
   This keeps adaptive playback observable and recoverable on constrained
   connections without replacing provider-selected HLS with a file transport.
-- Managed HLS startup uses a bounded buffer and one network and one media
-  recovery within the existing readiness window. If managed startup still
-  fails and the browser supports native HLS, the same signed source receives
-  one native attempt before source selection advances. Recovery never races
-  engines or sources.
+- Managed HLS startup uses a bounded buffer. Fatal startup failure advances to
+  the next provider source without adding transport-owned recovery attempts or
+  retrying the same source through native playback.
 - Seeking may jump directly to unbuffered media. Managed HLS resumes fragment
   loading when the media element begins that seek so iOS does not leave the
   requested target suspended; the browser requests the target segment rather
   than downloading the intervening range.
-- Home Assistant-proxied Frigate ranges use a signed media manifest rather
-  than a signed multivariant master so native HLS and HLS.js can carry the
-  path-scoped signature to media segments without exposing credentials.
+- Managed Home Assistant-proxied Frigate playback removes inherited manifest
+  signatures and obtains a short-lived Home Assistant signature for each exact
+  playlist, init-file, and segment request. Repeated requests reuse the exact
+  signed URL within a bounded player-owned cache. Provider credentials remain
+  outside browser URLs.
 - Home Assistant Catalyst may use HLS sources through native playback only. It
   must not load HLS.js or fall back to a direct file source.
 - A bounded readiness timeout advances to the next candidate. Final failure is

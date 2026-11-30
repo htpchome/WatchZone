@@ -21,6 +21,7 @@ import type {
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
 const HLS_MAX_BUFFER_LENGTH_SECONDS = 10;
 const HLS_MAX_BUFFER_SIZE_BYTES = 20_000_000;
+const SIGNED_FRIGATE_URL_CACHE_LIMIT = 256;
 const SOURCE_READY_TIMEOUT_MS = 12_000;
 let hlsModuleLoad:
   Promise<typeof import("hls.js/dist/hls.light.mjs")> | undefined;
@@ -38,10 +39,28 @@ export function selectRecordedHlsEngine(
   return nativeSupported ? "native" : undefined;
 }
 
+/** Returns an exact signable HA Frigate path without an inherited signature. */
+export function resolveUnsignedFrigatePath(
+  url: string,
+  origin: string,
+): string | undefined {
+  try {
+    const resolvedOrigin = new URL(origin);
+    const resolvedUrl = new URL(url, resolvedOrigin);
+    if (resolvedUrl.origin !== resolvedOrigin.origin) return undefined;
+    if (!resolvedUrl.pathname.startsWith("/api/frigate/")) return undefined;
+    resolvedUrl.searchParams.delete("authSig");
+    return `${resolvedUrl.pathname}${resolvedUrl.search}`;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
   private _generation = 0;
   private _hls?: HlsType;
+  private readonly _signedFrigateUrls = new Map<string, string>();
 
   public constructor(
     private readonly _api: () => HomeAssistantApi | undefined,
@@ -134,9 +153,6 @@ export class RecordedMediaPlaybackController {
       return;
     } catch (error) {
       this._destroyHls();
-      if (generation === this._generation && nativeSupported) {
-        return this._loadNativeSource(video, url, generation);
-      }
       throw error;
     }
   }
@@ -150,36 +166,24 @@ export class RecordedMediaPlaybackController {
     const hls = new Hls({
       maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
       maxBufferSize: HLS_MAX_BUFFER_SIZE_BYTES,
+      xhrSetup: async (xhr, requestUrl) => {
+        const signedUrl = await this._signedFrigateRequestUrl(requestUrl);
+        xhr.open("GET", signedUrl ?? requestUrl, true);
+      },
     });
     this._hls = hls;
     const ready = waitForMediaReady(video, generation, () => this._generation);
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {
-      let mediaRecoveries = 1;
-      let networkRecoveries = 1;
       const startupError = (
         _event: string,
         data: {
           readonly error?: Error;
           readonly fatal: boolean;
-          readonly type?: string;
         },
       ): void => {
         if (!data.fatal) return;
-        if (
-          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
-          networkRecoveries > 0
-        ) {
-          networkRecoveries -= 1;
-          hls.startLoad();
-          return;
-        }
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries > 0) {
-          mediaRecoveries -= 1;
-          hls.recoverMediaError();
-          return;
-        }
         hls.off(Hls.Events.ERROR, startupError);
         reject(data.error ?? new Error("HLS playback failed"));
       };
@@ -216,6 +220,10 @@ export class RecordedMediaPlaybackController {
   private async _resolveSourceUrl(path: string): Promise<string> {
     const api = this._api();
     if (!api) return path;
+    const frigateUrl = await this._signedFrigateRequestUrl(
+      api.resolveUrl(path),
+    );
+    if (frigateUrl) return frigateUrl;
     try {
       const signed = await api.callWS<{ readonly path?: string }>({
         type: "auth/sign_path",
@@ -225,6 +233,35 @@ export class RecordedMediaPlaybackController {
       return api.resolveUrl(signed.path ?? path);
     } catch {
       return api.resolveUrl(path);
+    }
+  }
+
+  private async _signedFrigateRequestUrl(
+    requestUrl: string,
+  ): Promise<string | undefined> {
+    const api = this._api();
+    if (!api) return undefined;
+    const origin = new URL(api.resolveUrl("/"), window.location.href).origin;
+    const path = resolveUnsignedFrigatePath(requestUrl, origin);
+    if (!path) return undefined;
+
+    const cached = this._signedFrigateUrls.get(path);
+    if (cached) return cached;
+    try {
+      const signed = await api.callWS<{ readonly path?: string }>({
+        type: "auth/sign_path",
+        path,
+        expires: 3600,
+      });
+      const url = api.resolveUrl(signed.path ?? path);
+      if (this._signedFrigateUrls.size >= SIGNED_FRIGATE_URL_CACHE_LIMIT) {
+        const oldest = this._signedFrigateUrls.keys().next().value;
+        if (oldest !== undefined) this._signedFrigateUrls.delete(oldest);
+      }
+      this._signedFrigateUrls.set(path, url);
+      return url;
+    } catch {
+      return undefined;
     }
   }
 

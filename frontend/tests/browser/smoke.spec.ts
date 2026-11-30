@@ -121,6 +121,33 @@ test("loads the responsive CameraOptics card shell", async ({ page }) => {
   ).toBe("function");
 });
 
+test("warms recorded viewer shells without loading the media engine", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [
+          "wzc-recorded-video-viewer",
+          "wzc-event-media-dialog",
+          "wzc-export-media-dialog",
+          "wzc-recording-media-dialog",
+          "wzc-review-media-dialog",
+        ].every((tag) => customElements.get(tag) !== undefined),
+      ),
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((entry) => entry.name.includes("hls.light")),
+    ),
+  ).toBe(false);
+});
+
 test("does not infer missing setup from a transient components list", async ({
   page,
 }) => {

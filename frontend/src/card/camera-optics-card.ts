@@ -215,6 +215,7 @@ export class DashboardCard extends LitElement {
       RECORDED_VIDEO_CLOSE_EVENT,
       this._handleRecordedMediaClose,
     );
+    void this._ensureRecordedVideoViewer();
     this._syncLayout(config);
     if (this._hass) this._observeConnection(this._hass.connection);
     this._syncRuntime();
@@ -529,19 +530,34 @@ export class DashboardCard extends LitElement {
       this.requestUpdate();
       return;
     }
+    void this._ensureRecordedVideoViewer();
+  }
+
+  private _ensureRecordedVideoViewer(): Promise<void> {
     this._recordedVideoViewerLoad ??= import("../features/media-viewer")
-      .then(() => {
-        if (!this.isConnected) return;
+      .then(async ({ preloadRecordedMediaPresentationShells }) => {
+        if (!this.isConnected) {
+          this._recordedVideoViewerLoad = undefined;
+          return;
+        }
         this._recordedVideoViewerReady = true;
         this.requestUpdate();
+        await preloadRecordedMediaPresentationShells(
+          activeRecordedMediaPlayerType(
+            this._previewConfig ?? this._config,
+            CLIENT_PROFILE.isPhone,
+          ),
+        );
       })
       .catch(() => {
         this._recordedVideoViewerLoad = undefined;
+        if (!this._mediaRequest) return;
         this._toasts.error(
           this._localization.localize("media_player.load_failed"),
           { key: "recorded-video-viewer-load-failed" },
         );
       });
+    return this._recordedVideoViewerLoad;
   }
 
   private _activeCameraStageSize(): RecordedMediaInitialGeometry | undefined {

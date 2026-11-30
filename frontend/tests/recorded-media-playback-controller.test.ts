@@ -2,8 +2,58 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   RecordedMediaPlaybackController,
+  resolveUnsignedFrigatePath,
   selectRecordedHlsEngine,
 } from "../src/features/media-viewer/recorded-media-playback.controller";
+
+const hlsTestState = vi.hoisted(() => ({
+  openedUrls: [] as string[],
+}));
+
+vi.mock("hls.js/dist/hls.light.mjs", () => ({
+  default: class FakeHls {
+    public static readonly Events = { ERROR: "error" };
+
+    public static isSupported(): boolean {
+      return true;
+    }
+
+    private video?: HTMLVideoElement;
+
+    public constructor(
+      private readonly config: {
+        readonly xhrSetup: (
+          xhr: Pick<XMLHttpRequest, "open">,
+          url: string,
+        ) => Promise<void>;
+      },
+    ) {}
+
+    public attachMedia(video: HTMLVideoElement): void {
+      this.video = video;
+    }
+
+    public loadSource(url: string): void {
+      const xhr = {
+        open: (_method: string, openedUrl: string) => {
+          hlsTestState.openedUrls.push(openedUrl);
+        },
+      };
+      void Promise.all([
+        this.config.xhrSetup(xhr, url),
+        this.config.xhrSetup(
+          xhr,
+          "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=parent",
+        ),
+      ]).then(() => this.video?.dispatchEvent(new Event("loadeddata")));
+    }
+
+    public on(): void {}
+    public off(): void {}
+    public destroy(): void {}
+    public resumeBuffering(): void {}
+  },
+}));
 
 describe("RecordedMediaPlaybackController", () => {
   it("prefers managed HLS when both engines are available", () => {
@@ -25,6 +75,80 @@ describe("RecordedMediaPlaybackController", () => {
     expect(
       selectRecordedHlsEngine({ isCatalyst: true }, true, false),
     ).toBeUndefined();
+  });
+
+  it("removes inherited authentication before signing an exact Frigate request", () => {
+    expect(
+      resolveUnsignedFrigatePath(
+        "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=parent",
+        "https://ha.example",
+      ),
+    ).toBe("/api/frigate/main/vod/front/index.m3u8?v=one");
+  });
+
+  it("does not sign cross-origin or non-Frigate media requests", () => {
+    expect(
+      resolveUnsignedFrigatePath(
+        "https://frigate.example/api/frigate/main/vod/front/index.m3u8",
+        "https://ha.example",
+      ),
+    ).toBeUndefined();
+    expect(
+      resolveUnsignedFrigatePath(
+        "https://ha.example/local/recording.m3u8",
+        "https://ha.example",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("reuses the initial signature and signs each exact HLS child request", async () => {
+    hlsTestState.openedUrls.length = 0;
+    const signedPaths: string[] = [];
+    const api = {
+      callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => {
+        const path = String(message.path);
+        signedPaths.push(path);
+        return {
+          path: `${path}${path.includes("?") ? "&" : "?"}authSig=exact`,
+        };
+      }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+    };
+    const ready = vi.fn();
+    const controller = new RecordedMediaPlaybackController(
+      () => api as never,
+      vi.fn(),
+      ready,
+    );
+    const video = document.createElement("video");
+    vi.spyOn(video, "load").mockImplementation(() => undefined);
+    vi.spyOn(video, "pause").mockImplementation(() => undefined);
+    vi.spyOn(video, "play").mockResolvedValue(undefined);
+
+    await controller.load(video, {
+      id: "recording-1",
+      kind: "video",
+      preferredTransport: "hls",
+      presentation: "event",
+      sources: [
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls",
+          url: "/api/frigate/main/vod/front/index.m3u8?v=one",
+        },
+      ],
+      title: "Recording",
+    });
+
+    expect(signedPaths).toEqual([
+      "/api/frigate/main/vod/front/index.m3u8?v=one",
+      "/api/frigate/main/vod/front/init-v1.mp4",
+    ]);
+    expect(hlsTestState.openedUrls).toEqual([
+      "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=exact",
+      "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
+    ]);
+    expect(ready).toHaveBeenCalledOnce();
   });
 
   it("detaches a disconnecting file player from its signed source", () => {
