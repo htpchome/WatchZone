@@ -5,11 +5,11 @@ from __future__ import annotations
 import math
 import re
 from datetime import timedelta
-from urllib.parse import parse_qsl, quote, urlencode, urlsplit
+from urllib.parse import quote
 
 from aiohttp import web
 from homeassistant.auth.permissions.const import POLICY_READ
-from homeassistant.components.http.auth import SIGN_QUERY_PARAM, async_sign_path
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -24,19 +24,14 @@ _HLS_URI = re.compile(r'URI="([^"]+)"')
 
 
 def recorded_media_path(
-    entity_id: str,
-    start_time: float,
-    end_time: float,
-    asset: str,
-    query: tuple[tuple[str, str], ...] = (),
+    entity_id: str, start_time: float, end_time: float, asset: str
 ) -> str:
     """Return the frontend-signable path for one recorded range."""
-    path = (
+    return (
         "/api/camera_optics/recorded-media/"
         f"{quote(entity_id, safe='')}/{_timestamp(start_time)}/"
         f"{_timestamp(end_time)}/{asset}"
     )
-    return f"{path}?{urlencode(query)}" if query else path
 
 
 def add_remote_playback_source(
@@ -56,7 +51,7 @@ def add_remote_playback_source(
                 "remote_playback_only": True,
                 "transport": "hls",
                 "url": recorded_media_path(
-                    entity_id, start_time, end_time, "index.m3u8"
+                    entity_id, start_time, end_time, "master.m3u8"
                 ),
             },
             {
@@ -99,15 +94,10 @@ class RecordedMediaView(HomeAssistantView):
             raise web.HTTPBadRequest() from err
         if not _valid_range(start, end) or not _valid_asset(asset):
             raise web.HTTPBadRequest()
-        provider_query = tuple(
-            (key, value)
-            for key, value in request.query.items()
-            if key != SIGN_QUERY_PARAM
-        )
         try:
             resource = await runtime_from_hass(
                 request.app[KEY_HASS]
-            ).recorded_media.async_resolve(entity_id, start, end, asset, provider_query)
+            ).recorded_media.async_resolve(entity_id, start, end, asset)
         except HomeAssistantError as err:
             raise web.HTTPBadGateway() from err
         if asset.endswith(".m3u8"):
@@ -158,18 +148,12 @@ def _rewrite_manifest(
     """Sign every receiver request named by one provider HLS manifest."""
 
     def signed_uri(uri: str) -> str:
-        parsed = urlsplit(uri)
-        asset = parsed.path.rsplit("/", 1)[-1]
+        asset = uri.split("?", 1)[0].rsplit("/", 1)[-1]
         if not _valid_asset(asset):
             raise web.HTTPBadGateway()
-        query = tuple(
-            (key, value)
-            for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-            if key != SIGN_QUERY_PARAM
-        )
         return async_sign_path(
             hass,
-            recorded_media_path(entity_id, start_time, end_time, asset, query),
+            recorded_media_path(entity_id, start_time, end_time, asset),
             timedelta(hours=1),
         )
 

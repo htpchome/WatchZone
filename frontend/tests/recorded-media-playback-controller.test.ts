@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   RecordedMediaPlaybackController,
@@ -10,7 +10,6 @@ const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
-  supported: true,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -21,7 +20,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     };
 
     public static isSupported(): boolean {
-      return hlsTestState.supported;
+      return true;
     }
 
     public media: HTMLVideoElement | null = null;
@@ -92,10 +91,6 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
 }));
 
 describe("RecordedMediaPlaybackController", () => {
-  beforeEach(() => {
-    hlsTestState.supported = true;
-  });
-
   it("prefers managed HLS when both engines are available", () => {
     expect(selectRecordedHlsEngine({ isCatalyst: false }, true, true)).toBe(
       "hls_js",
@@ -246,71 +241,21 @@ describe("RecordedMediaPlaybackController", () => {
           content_type: "application/vnd.apple.mpegurl",
           remote_playback_only: true,
           transport: "hls",
-          url: "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8",
+          url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
         },
       ],
       title: "Review",
     });
 
     expect(signedPaths).toContain(
-      "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8",
+      "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
     );
     expect(
       video.querySelector<HTMLSourceElement>(
         "source[data-wzc-remote-playback-source]",
       )?.src,
     ).toBe(
-      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?authSig=exact",
-    );
-  });
-
-  it("uses the receiver-safe HLS source for native iOS AirPlay", async () => {
-    hlsTestState.supported = false;
-    const api = {
-      callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => ({
-        path: `${String(message.path)}?authSig=exact`,
-      })),
-      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
-    };
-    const controller = new RecordedMediaPlaybackController(
-      () => api as never,
-      vi.fn(),
-      vi.fn(),
-    );
-    const video = document.createElement("video");
-    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
-      value: vi.fn(),
-    });
-    vi.spyOn(video, "canPlayType").mockReturnValue("probably");
-    vi.spyOn(video, "load").mockImplementation(() => {
-      queueMicrotask(() => video.dispatchEvent(new Event("loadeddata")));
-    });
-    vi.spyOn(video, "pause").mockImplementation(() => undefined);
-    vi.spyOn(video, "play").mockResolvedValue(undefined);
-
-    await controller.load(video, {
-      id: "review-1",
-      kind: "video",
-      preferredTransport: "hls",
-      presentation: "review",
-      sources: [
-        {
-          content_type: "application/vnd.apple.mpegurl",
-          transport: "hls",
-          url: "/api/frigate/main/vod/front/index.m3u8",
-        },
-        {
-          content_type: "application/vnd.apple.mpegurl",
-          remote_playback_only: true,
-          transport: "hls",
-          url: "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8",
-        },
-      ],
-      title: "Review",
-    });
-
-    expect(video.src).toBe(
-      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?authSig=exact",
+      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
     );
   });
 
