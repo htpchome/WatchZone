@@ -212,7 +212,7 @@ describe("RecordedMediaPlaybackController", () => {
     expect(hlsTestState.attachCount).toBe(1);
   });
 
-  it("uses only the receiver-safe source for managed AirPlay", async () => {
+  it("uses only the receiver-safe MP4 source for managed AirPlay", async () => {
     hlsTestState.supported = true;
     const signedPaths: string[] = [];
     const api = {
@@ -245,29 +245,29 @@ describe("RecordedMediaPlaybackController", () => {
           url: "/api/frigate/main/vod/front/index.m3u8",
         },
         {
-          content_type: "application/vnd.apple.mpegurl",
+          content_type: "video/mp4",
           remote_playback_only: true,
-          transport: "hls",
-          url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+          transport: "file",
+          url: "/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4",
         },
       ],
       title: "Review",
     });
 
     expect(signedPaths).toContain(
-      "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+      "/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4",
     );
     expect(
       video.querySelector<HTMLSourceElement>(
         "source[data-wzc-remote-playback-source]",
       )?.src,
     ).toBe(
-      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
+      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4?authSig=exact",
     );
     expect(video.disableRemotePlayback).toBe(false);
   });
 
-  it("uses receiver-safe HLS for native WebKit playback", async () => {
+  it("keeps native HLS local and exposes receiver-safe MP4 to AirPlay", async () => {
     hlsTestState.supported = false;
     const api = {
       callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => ({
@@ -304,17 +304,24 @@ describe("RecordedMediaPlaybackController", () => {
           url: "/api/frigate/main/vod/front/index.m3u8",
         },
         {
-          content_type: "application/vnd.apple.mpegurl",
+          content_type: "video/mp4",
           remote_playback_only: true,
-          transport: "hls",
-          url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+          transport: "file",
+          url: "/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4",
         },
       ],
       title: "Review",
     });
 
     expect(video.src).toBe(
-      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
+      "https://ha.example/api/frigate/main/vod/front/index.m3u8?authSig=exact",
+    );
+    expect(
+      video.querySelector<HTMLSourceElement>(
+        "source[data-wzc-remote-playback-source]",
+      )?.src,
+    ).toBe(
+      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4?authSig=exact",
     );
     hlsTestState.supported = true;
   });

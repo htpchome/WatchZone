@@ -91,7 +91,8 @@ export class RecordedMediaPlaybackController {
       ({ remote_playback_only }) => !remote_playback_only,
     );
     const receiverOnly = request.sources.filter(
-      ({ remote_playback_only }) => remote_playback_only,
+      ({ remote_playback_only, transport }) =>
+        remote_playback_only && transport === "file",
     );
     const remoteSources =
       receiverOnly.length > 0
@@ -156,34 +157,23 @@ export class RecordedMediaPlaybackController {
     );
     const url = await this._resolveSourceUrl(source.url);
     let remoteSourceResolution:
-      | Promise<
-          readonly (RemotePlaybackSourceAlternative & {
-            readonly transport: RecordedMediaSource["transport"];
-          })[]
-        >
-      | undefined;
+      Promise<readonly RemotePlaybackSourceAlternative[]> | undefined;
     const resolveRemoteSources = () =>
       (remoteSourceResolution ??= Promise.all(
         remoteSources.map(async (remoteSource) => ({
           contentType: remoteSource.content_type,
-          transport: remoteSource.transport,
           url: await this._resolveSourceUrl(remoteSource.url),
         })),
       ));
-    const nativeAirPlayUrl = async (): Promise<string | undefined> =>
-      airPlayPickerSupported(video)
-        ? (await resolveRemoteSources()).find(
-            ({ transport }) => transport === "hls",
-          )?.url
-        : undefined;
     if (profile.isCatalyst) {
       if (!nativeSupported) {
         throw new Error("Native HLS playback is unavailable");
       }
       return this._loadNativeSource(
         video,
-        (await nativeAirPlayUrl()) ?? url,
+        url,
         generation,
+        await resolveRemoteSources(),
       );
     }
 
@@ -194,8 +184,9 @@ export class RecordedMediaPlaybackController {
       if (nativeSupported) {
         return this._loadNativeSource(
           video,
-          (await nativeAirPlayUrl()) ?? url,
+          url,
           generation,
+          await resolveRemoteSources(),
         );
       }
       throw error;
@@ -208,8 +199,9 @@ export class RecordedMediaPlaybackController {
     if (engine === "native") {
       return this._loadNativeSource(
         video,
-        (await nativeAirPlayUrl()) ?? url,
+        url,
         generation,
+        await resolveRemoteSources(),
       );
     }
     if (engine !== "hls_js" || generation !== this._generation) {
@@ -223,10 +215,7 @@ export class RecordedMediaPlaybackController {
         url,
         generation,
         Hls,
-        resolvedRemoteSources.map(({ contentType, url: remoteUrl }) => ({
-          contentType,
-          url: remoteUrl,
-        })),
+        resolvedRemoteSources,
       );
       return;
     } catch (error) {
@@ -295,6 +284,7 @@ export class RecordedMediaPlaybackController {
     video: HTMLVideoElement,
     url: string,
     generation: number,
+    remoteSources: readonly RemotePlaybackSourceAlternative[] = [],
   ): Promise<void> {
     if (generation !== this._generation) {
       throw new DOMException("Playback superseded", "AbortError");
@@ -302,6 +292,9 @@ export class RecordedMediaPlaybackController {
     if (airPlayPickerSupported(video)) suspendAirPlay(video);
     else video.disableRemotePlayback = false;
     video.src = url;
+    if (remoteSources.length > 0) {
+      setRemotePlaybackSourceAlternatives(video, remoteSources);
+    }
     this._onRemotePlaybackAvailabilityChanged(true);
     video.load();
     return waitForMediaReady(video, generation, () => this._generation);

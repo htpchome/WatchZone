@@ -8,7 +8,6 @@ from typing import Literal, Protocol
 from homeassistant.core import HomeAssistant
 
 PlaybackTransport = Literal["file", "hls"]
-RecordedMediaQuery = tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +39,5 @@ class RecordedMediaProvider(Protocol):
         entity_id: str,
         start_time: float,
         end_time: float,
-        asset: str,
-        query: RecordedMediaQuery = (),
     ) -> RecordedMediaResource:
         """Resolve one bounded recording range for backend proxying."""
