@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { BackendAvailabilityManager } from "../src/card/backend-availability";
+import { BackendAvailabilityManager } from "../src/features/backend-recovery";
 import type {
   HomeAssistantApi,
   HomeAssistantMessage,
@@ -43,7 +43,7 @@ describe("backend availability", () => {
           return {
             backend_version: "0.0.5-dev.16",
             saved_settings_version: ready ? 2 : null,
-            state: ready ? "ready" : "not_configured",
+            state: ready ? "ready" : "unavailable",
             supported_settings_version: 2,
           } as T;
         }
@@ -66,7 +66,7 @@ describe("backend availability", () => {
       () =>
         expect(manager.snapshot(api)).toMatchObject({
           checking: false,
-          kind: "setup_required",
+          kind: "load_failed",
         }),
       { timeout: 5_000 },
     );

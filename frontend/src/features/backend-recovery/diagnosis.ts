@@ -1,9 +1,6 @@
-import { getBackendBootstrapStatus } from "../api/bootstrap-status";
-import type { HomeAssistantApi } from "../core/home-assistant";
-import type {
-  BackendAvailabilityIncident,
-  BackendRecoveryKind,
-} from "./backend-availability";
+import { getBackendBootstrapStatus } from "../../api/bootstrap-status";
+import type { HomeAssistantApi } from "../../core/home-assistant";
+import type { BackendAvailabilityIncident, BackendRecoveryKind } from "./index";
 
 /** Load and translate backend status only after a failure or explicit retry. */
 export async function diagnoseBackend(
@@ -14,9 +11,7 @@ export async function diagnoseBackend(
   const kind: BackendRecoveryKind =
     status.state === "incompatible_settings"
       ? "incompatible_settings"
-      : status.state === "not_configured"
-        ? "setup_required"
-        : "load_failed";
+      : "load_failed";
   return {
     backendVersion: status.backend_version,
     checking: false,

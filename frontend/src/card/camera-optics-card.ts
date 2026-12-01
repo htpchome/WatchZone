@@ -57,9 +57,10 @@ import { LayoutRuntime } from "../stage/layout-runtime";
 import { cardStyles } from "./camera-optics-card.styles";
 import {
   backendAvailability,
+  loadBackendRecovery,
   type BackendAvailabilityIncident,
-} from "./backend-availability";
-import type { renderBackendRecovery } from "./backend-recovery";
+  type BackendRecoveryRenderer,
+} from "../features/backend-recovery";
 import {
   createCardPickerStubConfig,
   isHomeAssistantCardPickerPreview,
@@ -94,7 +95,7 @@ export class DashboardCard extends LitElement {
   private _haApi?: HomeAssistantApi;
   private _backendAvailabilityUnsubscribe?: () => void;
   private _backendIncident?: BackendAvailabilityIncident;
-  private _backendRecoveryRenderer?: typeof renderBackendRecovery;
+  private _backendRecoveryRenderer?: BackendRecoveryRenderer;
   private _backendRecoveryLoad?: Promise<void>;
   private _previewConfig?: CardConfig;
   private _observedConnection?: HomeAssistantConnection;
@@ -319,7 +320,7 @@ export class DashboardCard extends LitElement {
               this._localization.localize,
               this._openIntegrations,
               this._retryBackend,
-            ) ?? this._renderBackendRecoveryFallback(this._backendIncident))
+            ) ?? this._renderBackendRecoveryFallback())
           : null
       }
       ${
@@ -361,10 +362,7 @@ export class DashboardCard extends LitElement {
     </div>`;
   }
 
-  private _renderBackendRecoveryFallback(
-    incident: BackendAvailabilityIncident,
-  ) {
-    const setup = incident.kind === "setup_required";
+  private _renderBackendRecoveryFallback() {
     return staticHtml`<section
       class="backend-recovery"
       role="alert"
@@ -372,16 +370,10 @@ export class DashboardCard extends LitElement {
     >
       <div class="backend-recovery-content">
         <h2>
-          ${this._localization.localize(
-            setup ? "recovery.setup_title" : "recovery.start_failed_title",
-          )}
+          ${this._localization.localize("recovery.start_failed_title")}
         </h2>
         <p>
-          ${this._localization.localize(
-            setup
-              ? "recovery.setup_introduction"
-              : "recovery.load_failed_introduction",
-          )}
+          ${this._localization.localize("recovery.load_failed_introduction")}
         </p>
       </div>
     </section>`;
@@ -389,8 +381,8 @@ export class DashboardCard extends LitElement {
 
   private _loadBackendRecovery(): void {
     if (this._backendRecoveryRenderer) return;
-    this._backendRecoveryLoad ??= import("./backend-recovery")
-      .then(({ renderBackendRecovery: renderer }) => {
+    this._backendRecoveryLoad ??= loadBackendRecovery()
+      .then((renderer) => {
         this._backendRecoveryRenderer = renderer;
         if (this.isConnected) this.requestUpdate();
       })

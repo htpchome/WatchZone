@@ -1,14 +1,13 @@
-import { APP_NAME, INTEGRATION_ID } from "../core/constants";
+import { APP_NAME, INTEGRATION_ID } from "../../core/constants";
 import type {
   HomeAssistantApi,
   HomeAssistantConnection,
   HomeAssistantMessage,
   HomeAssistantSubscriptionOptions,
   HomeAssistantUnsubscribe,
-} from "../core/home-assistant";
+} from "../../core/home-assistant";
 
-export type BackendRecoveryKind =
-  "incompatible_settings" | "load_failed" | "setup_required";
+export type BackendRecoveryKind = "incompatible_settings" | "load_failed";
 
 export interface BackendAvailabilityIncident {
   readonly backendVersion?: string;
@@ -87,16 +86,16 @@ export class BackendAvailabilityManager {
   public async retry(api: HomeAssistantApi): Promise<void> {
     const current = this._availability(api.identity).incident;
     this._setIncident(api.identity, {
-      ...(current ?? { kind: "setup_required" as const }),
+      ...(current ?? { kind: "load_failed" as const }),
       checking: true,
     });
     try {
-      const { diagnoseBackend } = await import("./backend-diagnosis");
+      const { diagnoseBackend } = await import("./diagnosis");
       this._setIncident(api.identity, await diagnoseBackend(api));
     } catch {
       this._setIncident(api.identity, {
         checking: false,
-        kind: "setup_required",
+        kind: "load_failed",
       });
     }
   }
@@ -133,9 +132,9 @@ export class BackendAvailabilityManager {
     if (availability.incident) return;
     this._setIncident(api.identity, {
       checking: true,
-      kind: "setup_required",
+      kind: "load_failed",
     });
-    void import("./backend-diagnosis")
+    void import("./diagnosis")
       .then(({ diagnoseBackend }) => diagnoseBackend(api))
       .then((incident) => {
         this._setIncident(api.identity, incident);
@@ -143,7 +142,7 @@ export class BackendAvailabilityManager {
       .catch(() => {
         this._setIncident(api.identity, {
           checking: false,
-          kind: "setup_required",
+          kind: "load_failed",
         });
       });
   }
@@ -163,3 +162,11 @@ export class BackendAvailabilityManager {
 }
 
 export const backendAvailability = new BackendAvailabilityManager();
+
+export type BackendRecoveryRenderer =
+  typeof import("./recovery").renderBackendRecovery;
+
+export async function loadBackendRecovery(): Promise<BackendRecoveryRenderer> {
+  const { renderBackendRecovery } = await import("./recovery");
+  return renderBackendRecovery;
+}

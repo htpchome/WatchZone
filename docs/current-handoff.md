@@ -1,115 +1,82 @@
 # Current Development Handoff
 
-This is a replaceable working snapshot, not an architectural contract.
-`AGENTS.md`, `architecture.md`, `ROADMAP.md`, and governing documents take
-precedence.
+This is a replaceable working snapshot. `AGENTS.md`, `architecture.md`,
+`ROADMAP.md`, and the governing feature contracts take precedence.
 
-## Current state
+## Repository state
 
 - Branch: `main`.
-- HEAD before the current uncommitted change: `510f939`
-  (`v0.0.5-dev.73`).
-- Application version: `0.0.5-dev.74`.
-- Home Assistant config-entry schema: **2**.
-- The layout-only Toolbar module has real native `leading`, `center`, and
-  `trailing` slots. Activity Stack Navigation, slideshow, alerts/takeover,
-  filter, calendar, and `ptz-panel-toggle` are independently loaded components;
-  there is no combined activity-actions placeable.
-- Reviews, Recordings, and Exports remain the only activity-stack modules. The
-  PTZ Panel is now an independent auxiliary/backsheet surface in the activity
-  content region. Its toggle does not change the selected activity module, and
-  closing it reveals that still-selected module.
-- PTZ Panel and its toggle communicate only through the Stage-owned generic
-  auxiliary-presentation context. Filter and calendar do not import or
-  subscribe to that context; they consume the active stack's neutral
-  `accessoriesDisabled` state. Selecting any activity destination closes the
-  auxiliary surface.
-- The PTZ Panel owns a separate transparent media-style header row and an
-  opaque rounded content surface. While open, the underlying activity stack is
-  inert and does not paint through the panel.
-- Every recorded-video presentation uses the same startup-control policy:
-  controls remain visible while loading and for 2.5 seconds after `playing`.
-  Pointer interaction during either protected phase cancels that initial hide;
-  failures retain controls. Export viewer teardown detaches its signed source,
-  and a cleared hover preview cannot restart from a synthetic stationary
-  pointer move.
-- The shared recorded-media timeline previews intermediate drag positions
-  locally and commits one media seek on release. It no longer churns MP4 byte
-  ranges or HLS segments by assigning `currentTime` for every pointer input.
-- Stage components are mounted as stable light-DOM children of their configured
-  module and assigned native named slots. Only an explicit Camera `overlay`
-  slot grants overlay geometry; capability components are no longer painted in
-  an external renderer-owned layer over a module.
-- Camera Navigation remains an independent sibling module. It is not a Camera
-  footer or component.
-- An unmeasured Stage still mounts no responsive variant. The card measures its
-  shell on the first scheduled layout measurement, then mounts the correct
-  compact or wide variant once.
-- Phone browsers and PWAs now retain the compact, single-column Stage in both
-  orientations. Companion App phones and tablets use the compact Stage in
-  portrait and the wide-short Stage in landscape. Tablet and desktop browsers
-  remain container-responsive; no path enters native fullscreen.
-- Phone-browser Stage selection also recognizes a touch display with a physical
-  CSS short edge below `600px`, covering mobile browsers that present a desktop
-  user agent.
-- Mobile Stage lineup selection and compact/wide variant selection now consume
-  the same client-mode policy; they cannot disagree about whether the active
-  card is using the mobile Stage.
-- Validation for the current uncommitted repair: frontend format, lint,
-  typecheck, version check, 601 unit tests, production build, and the complete
-  192-test Chromium/Firefox/WebKit browser matrix pass. Backend Ruff and strict
-  mypy pass. The real Home Assistant Firefox ServiceWorker path still requires
-  physical confirmation because the repository browser harness does not run
-  Home Assistant's ServiceWorker.
+- HEAD: `ae324a8` (`v0.0.5-dev.95 - revert(media): restore
+v0.0.5-dev.92 baseline`).
+- Current uncommitted application version: `0.0.5-dev.96`.
+- Home Assistant config-entry schema: **2**. Application SemVer and config-entry
+  schema are independent; never raise the schema as a development marker.
+- The user owns staging and commits. Nothing is staged or committed by agents.
 
-## Restored live baseline
+## Current uncommitted change
 
-`dev.37` preserves the `dev.29` winner-takes-all policy: WebRTC may be retained,
-losing MSE/HLS fallbacks are closed, and a foreground hedge can reacquire the
-configured fallback. No `dev.31` through `dev.35` recovery change remains.
-After `dev.36` failed on GitHub at 61,441 bytes, `dev.37` reapplies only compact
-state predicates and messages from the build-focused `dev.30` change. It does
-not restore a discarded recovery hypothesis.
+The invalid “frontend installed without the backend” recovery experiment is
+being removed. CameraOptics is one packaged integration: its frontend is served
+and registered by its backend, so `setup_required`, `not_configured` bootstrap
+recovery, and “Finish setting up CameraOptics” were not valid runtime states.
 
-The rebuilt `dev.37` package validates locally with a 61,377-byte eager graph,
-63 bytes below the repository's 61,440-byte validation limit and 64 bytes below
-the failing `dev.36` runner artifact.
+Real integration recovery remains for:
 
-## Browser-compatibility rollback
+- config-entry setup, retry, or migration failure;
+- backend commands becoming unavailable after the frontend has loaded;
+- saved settings from an unsupported newer config-entry schema.
 
-The `dev.23` through `dev.25` attempt to support Chromium/WebView 67 and the
-physical Android WebView 86 installation was unsuccessful and destabilized
-layout, controls, live video, and recorded-media behavior. That complete
-compatibility series has been removed rather than selectively retained.
+Recovery now lives in `frontend/src/features/backend-recovery/`. The card
+consumes only that feature's public entry point. `frontend/src/card/` contains
+exactly:
 
-The restored Vite configuration again uses Vite 8.3.5's implicit
-`baseline-widely-available` production target: Chrome 111+, Edge 111+,
-Firefox 114+, and Safari 16.4+. This is a syntax-transformation floor, not a
-runtime polyfill guarantee. CameraOptics does not claim support for Android
-WebView 86 or 108 in this restored state.
+- `camera-optics-card.ts`
+- `camera-optics-card.styles.ts`
 
-## Earlier backend schema failure
+Do not add helpers, services, diagnostics, or feature implementations to the
+`card/` directory.
 
-The agent explicitly raised the Home Assistant config-entry schema from 2 to 3
-for experimental subentries and later from 3 to 4 for cleanup. Neither change
-was justified by a real persisted-data transformation. Returning to schema-2
-code then left Home Assistant unable to load the higher-schema entry. The agent
-initially blamed Home Assistant rather than acknowledging that CameraOptics had
-declared both schema changes. The user ultimately removed and reinstalled the
-integration.
+## Relevant retained baseline
 
-Keep `CameraOpticsConfigFlow.VERSION` at **2**. Application SemVer and Home
-Assistant config-entry schema are independent. Never use a major schema bump as
-a development marker or cleanup mechanism.
+- Source was restored to the `v0.0.5-dev.92` baseline before this change.
+- Modules and components remain independent Stage placeables. Components mount
+  as stable light-DOM children in compatible module slots; only an explicit
+  `overlay` slot grants overlay geometry.
+- Camera Navigation is an independent module, not a Camera footer or component.
+- Reviews, Recordings, and Exports are the activity-stack modules. PTZ Panel is
+  an independent auxiliary/backsheet surface and does not replace the selected
+  activity module.
+- Phone browsers use the compact single-column Stage. Companion phones and
+  tablets use compact portrait and wide-short landscape variants. Other Stage
+  layout remains container-responsive.
+- The restored Vite target is `baseline-widely-available` (Chrome/Edge 111+,
+  Firefox 114+, Safari 16.4+). Android WebView 86 or 108 is not supported.
 
-## Mandatory handoff rules
+## Validation
 
-- Follow the user's literal request; do not redesign adjacent systems.
-- A question is not authorization to edit, remove, restore, stage, or commit.
-- Never stage or commit. The user owns commits.
-- Inspect the complete working tree before giving a commit subject.
-- Always run a fresh frontend build before package validation.
-- Never hand back test, build, eager-graph, or packaging failures.
-- Report exactly what was and was not validated.
-- Physical behavior, recordings, screenshots, and user timing outrank mocked
-  test success.
+For the current uncommitted change:
+
+- frontend format, lint, typecheck, version consistency, all 616 unit tests,
+  and production build pass;
+- the complete Chromium/Firefox/WebKit matrix completed with 195 passes and 6
+  failures. The same two activity-scroll assertions failed in every engine:
+  recordings did not overflow its synthetic viewport, and the exports
+  scroll-to-top control therefore remained hidden. Neither test exercises
+  backend recovery, and the failures were also present before the recovery
+  files moved;
+- backend pytest could not collect because Home Assistant is not installed in
+  this container;
+- Ruff is unavailable in this container.
+
+Always report physical testing separately. Automated browser tests do not
+prove Home Assistant ServiceWorker, Companion, Safari hardware-media, or
+Catalyst behavior.
+
+## Handoff discipline
+
+- Follow the literal request and do not redesign adjacent systems.
+- A question is not authorization to edit.
+- Preserve unrelated user changes.
+- Inspect the complete working tree before proposing a commit subject.
+- Run a fresh build before package validation.
+- Never claim completion from mocked tests when physical evidence disagrees.

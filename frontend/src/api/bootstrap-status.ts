@@ -2,11 +2,7 @@ import { INTEGRATION_ID } from "../core/constants";
 import type { HomeAssistantApi } from "../core/home-assistant";
 
 export type BackendBootstrapState =
-  | "incompatible_settings"
-  | "load_failed"
-  | "not_configured"
-  | "ready"
-  | "unavailable";
+  "incompatible_settings" | "load_failed" | "ready" | "unavailable";
 
 export interface BackendBootstrapStatus {
   readonly backend_version: string;

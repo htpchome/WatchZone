@@ -19,7 +19,7 @@ def _hass_with_entries(*entries: object) -> MagicMock:
 def test_status_guides_unconfigured_installations() -> None:
     status = bootstrap_status(_hass_with_entries())
 
-    assert status.state == "not_configured"
+    assert status.state == "unavailable"
     assert status.backend_version == VERSION
     assert status.saved_settings_version is None
     assert status.supported_settings_version == CONFIG_ENTRY_VERSION

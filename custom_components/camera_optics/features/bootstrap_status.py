@@ -14,7 +14,6 @@ from ..runtime import CameraOpticsRuntime
 type BootstrapState = Literal[
     "incompatible_settings",
     "load_failed",
-    "not_configured",
     "ready",
     "unavailable",
 ]
@@ -37,7 +36,7 @@ def bootstrap_status(hass: HomeAssistant) -> BootstrapStatus:
         return BootstrapStatus(
             backend_version=VERSION,
             saved_settings_version=None,
-            state="not_configured",
+            state="unavailable",
             supported_settings_version=CONFIG_ENTRY_VERSION,
         )
 

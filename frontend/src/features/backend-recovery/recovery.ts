@@ -1,8 +1,8 @@
 import { html } from "lit";
 
-import { APP_VERSION } from "../core/constants";
-import type { LocalizeFunction } from "../core/localization";
-import type { BackendAvailabilityIncident } from "./backend-availability";
+import { APP_VERSION } from "../../core/constants";
+import type { LocalizeFunction } from "../../core/localization";
+import type { BackendAvailabilityIncident } from "./index";
 
 export function renderBackendRecovery(
   incident: BackendAvailabilityIncident,
@@ -10,7 +10,6 @@ export function renderBackendRecovery(
   openIntegrations: () => void,
   retry: () => void,
 ) {
-  const setup = incident.kind === "setup_required";
   const incompatible = incident.kind === "incompatible_settings";
   return html`<section
     class="backend-recovery"
@@ -18,40 +17,26 @@ export function renderBackendRecovery(
     aria-live="assertive"
   >
     <div class="backend-recovery-content">
-      <h2>
-        ${localize(
-          setup ? "recovery.setup_title" : "recovery.start_failed_title",
-        )}
-      </h2>
+      <h2>${localize("recovery.start_failed_title")}</h2>
       <p>
         ${localize(
-          setup
-            ? "recovery.setup_introduction"
-            : incompatible
-              ? "recovery.incompatible_introduction"
-              : "recovery.load_failed_introduction",
+          incompatible
+            ? "recovery.incompatible_introduction"
+            : "recovery.load_failed_introduction",
         )}
       </p>
       <h3>${localize("recovery.steps_title")}</h3>
       <ol>
-        ${
-          setup
-            ? html`<li>${localize("recovery.setup_step_settings")}</li>
-                <li>${localize("recovery.setup_step_devices")}</li>
-                <li>${localize("recovery.setup_step_add")}</li>
-                <li>${localize("recovery.setup_step_search")}</li>
-                <li>${localize("recovery.setup_step_return")}</li>`
-            : html`<li>${localize("recovery.failure_step_devices")}</li>
-                <li>${localize("recovery.failure_step_reload")}</li>
-                <li>
-                  ${localize(
-                    incompatible
-                      ? "recovery.failure_step_update"
-                      : "recovery.failure_step_logs",
-                  )}
-                </li>
-                <li>${localize("recovery.setup_step_return")}</li>`
-        }
+        ${html`<li>${localize("recovery.failure_step_devices")}</li>
+          <li>${localize("recovery.failure_step_reload")}</li>
+          <li>
+            ${localize(
+              incompatible
+                ? "recovery.failure_step_update"
+                : "recovery.failure_step_logs",
+            )}
+          </li>
+          <li>${localize("recovery.failure_step_return")}</li>`}
       </ol>
       ${
         incompatible
