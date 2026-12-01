@@ -144,11 +144,36 @@ export class RecordedMediaPlaybackController {
       video.canPlayType(source.content_type || HLS_CONTENT_TYPE),
     );
     const url = await this._resolveSourceUrl(source.url);
+    let remoteSourceResolution:
+      | Promise<
+          readonly (RemotePlaybackSourceAlternative & {
+            readonly transport: RecordedMediaSource["transport"];
+          })[]
+        >
+      | undefined;
+    const resolveRemoteSources = () =>
+      (remoteSourceResolution ??= Promise.all(
+        remoteSources.map(async (remoteSource) => ({
+          contentType: remoteSource.content_type,
+          transport: remoteSource.transport,
+          url: await this._resolveSourceUrl(remoteSource.url),
+        })),
+      ));
+    const nativeAirPlayUrl = async (): Promise<string | undefined> =>
+      airPlayPickerSupported(video)
+        ? (await resolveRemoteSources()).find(
+            ({ transport }) => transport === "hls",
+          )?.url
+        : undefined;
     if (profile.isCatalyst) {
       if (!nativeSupported) {
         throw new Error("Native HLS playback is unavailable");
       }
-      return this._loadNativeSource(video, url, generation);
+      return this._loadNativeSource(
+        video,
+        (await nativeAirPlayUrl()) ?? url,
+        generation,
+      );
     }
 
     let Hls: typeof HlsType;
@@ -156,7 +181,11 @@ export class RecordedMediaPlaybackController {
       ({ default: Hls } = await loadHlsModule());
     } catch (error) {
       if (nativeSupported) {
-        return this._loadNativeSource(video, url, generation);
+        return this._loadNativeSource(
+          video,
+          (await nativeAirPlayUrl()) ?? url,
+          generation,
+        );
       }
       throw error;
     }
@@ -166,25 +195,27 @@ export class RecordedMediaPlaybackController {
       nativeSupported,
     );
     if (engine === "native") {
-      return this._loadNativeSource(video, url, generation);
+      return this._loadNativeSource(
+        video,
+        (await nativeAirPlayUrl()) ?? url,
+        generation,
+      );
     }
     if (engine !== "hls_js" || generation !== this._generation) {
       throw new Error("HLS playback is unavailable");
     }
 
     try {
-      const resolvedRemoteSources = await Promise.all(
-        remoteSources.map(async (remoteSource) => ({
-          contentType: remoteSource.content_type,
-          url: await this._resolveSourceUrl(remoteSource.url),
-        })),
-      );
+      const resolvedRemoteSources = await resolveRemoteSources();
       await this._loadManagedHls(
         video,
         url,
         generation,
         Hls,
-        resolvedRemoteSources,
+        resolvedRemoteSources.map(({ contentType, url: remoteUrl }) => ({
+          contentType,
+          url: remoteUrl,
+        })),
       );
       return;
     } catch (error) {
