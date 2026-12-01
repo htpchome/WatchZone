@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 
@@ -12702,6 +12702,193 @@ test("assigns native information and solid task dialog surfaces", async ({
   );
   await expect(suspendDialog).toHaveCSS("backdrop-filter", "none");
   await expect(suspendDialog).toHaveCSS("border-radius", "28px");
+});
+
+test("presents phone task and information overlays as dismissible bottom sheets", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+    });
+    Object.defineProperty(navigator, "maxTouchPoints", {
+      configurable: true,
+      value: 5,
+    });
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.evaluate(async () => {
+    const constants = await import("../../src/core/constants");
+    await Promise.all([
+      import("../../src/stage/activity"),
+      import("../../src/stage/camera-presentation/suspend-dialog"),
+      import("../../src/stage/modules/reviews/review-analysis-dialog"),
+      import("../../src/stage/modules/reviews/review-tracking-dialog"),
+    ]);
+    document.documentElement.style.setProperty(
+      "--wzc-safe-area-inset-bottom",
+      "0px",
+    );
+    document.documentElement.style.setProperty(
+      "--wzc-safe-area-inset-top",
+      "0px",
+    );
+    document.documentElement.style.setProperty(
+      "--wzc-stage-stack-button-size",
+      "2.75rem",
+    );
+    document.documentElement.style.setProperty(
+      "--wzc-stage-stack-icon-size",
+      "1.5rem",
+    );
+
+    const calendar = document.createElement(constants.ACTIVITY_CALENDAR_TAG);
+    calendar.id = "phone-calendar";
+    const filter = document.createElement(constants.ACTIVITY_FILTER_TAG);
+    filter.id = "phone-filter";
+    const suspend = document.createElement(constants.CAMERA_SUSPEND_DIALOG_TAG);
+    suspend.id = "phone-suspend";
+    suspend.addEventListener("camera-suspend-cancel", () => {
+      suspend.active = false;
+    });
+    const analysis = document.createElement(
+      constants.REVIEW_ANALYSIS_DIALOG_TAG,
+    );
+    analysis.id = "phone-analysis";
+    analysis.addEventListener(constants.REVIEW_ANALYSIS_CLOSE_EVENT, () => {
+      analysis.analysis = undefined;
+    });
+    const tracking = document.createElement(
+      constants.REVIEW_TRACKING_DIALOG_TAG,
+    );
+    tracking.id = "phone-tracking";
+    tracking.addEventListener(constants.REVIEW_TRACKING_CLOSE_EVENT, () => {
+      tracking.model = undefined;
+    });
+    document.body.append(calendar, filter, suspend, analysis, tracking);
+  });
+
+  const expectSheetGeometry = async (dialog: Locator): Promise<void> => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveClass(/wzc-phone-bottom-sheet/);
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0);
+      })
+      .toBeCloseTo(844, 0);
+    expect((await dialog.boundingBox())?.width).toBeCloseTo(390, 0);
+    await expect(dialog.locator(".wzc-bottom-sheet-handle")).toBeVisible();
+  };
+
+  const calendar = page.locator("#phone-calendar");
+  await calendar
+    .locator(".calendar-trigger")
+    .evaluate((button) => (button as HTMLButtonElement).click());
+  const calendarDialog = calendar.locator("dialog.popover");
+  await expectSheetGeometry(calendarDialog);
+  await calendarDialog.getByRole("button", { name: "Close" }).click();
+  await expect(calendarDialog).toBeHidden();
+
+  const filter = page.locator("#phone-filter");
+  await filter
+    .locator(".filter-trigger")
+    .evaluate((button) => (button as HTMLButtonElement).click());
+  const filterDialog = filter.locator("dialog.popover");
+  await expectSheetGeometry(filterDialog);
+  await filterDialog.getByRole("button", { name: "Close" }).click();
+  await expect(filterDialog).toBeHidden();
+
+  const suspend = page.locator("#phone-suspend");
+  await suspend.evaluate((element) => {
+    (element as HTMLElement & { active: boolean }).active = true;
+  });
+  const suspendDialog = suspend.locator("dialog");
+  await expectSheetGeometry(suspendDialog);
+  await suspendDialog.getByRole("button", { name: "Close" }).click();
+  await expect(suspendDialog).toBeHidden();
+
+  const analysis = page.locator("#phone-analysis");
+  await analysis.evaluate((element) => {
+    (
+      element as HTMLElement & {
+        analysis: {
+          concerns: string[];
+          description: string;
+          title: string;
+        };
+      }
+    ).analysis = {
+      concerns: [],
+      description: "A person entered the driveway.",
+      title: "Driveway activity",
+    };
+  });
+  const analysisDialog = analysis.locator("dialog");
+  await expectSheetGeometry(analysisDialog);
+  await analysisDialog
+    .locator(".wzc-bottom-sheet-handle")
+    .evaluate((handle) => {
+      const target = handle as HTMLElement;
+      target.setPointerCapture = () => undefined;
+      target.hasPointerCapture = () => false;
+      target.releasePointerCapture = () => undefined;
+      for (const [type, clientY] of [
+        ["pointerdown", 40],
+        ["pointermove", 240],
+        ["pointerup", 240],
+      ] as const) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            cancelable: true,
+            clientY,
+            composed: true,
+            pointerId: 71,
+            pointerType: "touch",
+          }),
+        );
+      }
+    });
+  await expect(analysisDialog).toBeHidden();
+
+  const tracking = page.locator("#phone-tracking");
+  await tracking.evaluate((element) => {
+    (
+      element as HTMLElement & {
+        model: {
+          cameraBadgeLabel: string;
+          classification: "alert";
+          endTime: number;
+          failed: boolean;
+          loading: boolean;
+          objectLabels: string[];
+          startTime: number;
+          typeBadge: undefined;
+        };
+      }
+    ).model = {
+      cameraBadgeLabel: "Front",
+      classification: "alert",
+      endTime: 20,
+      failed: false,
+      loading: false,
+      objectLabels: ["person"],
+      startTime: 10,
+      typeBadge: undefined,
+    };
+  });
+  const trackingDialog = tracking.locator("dialog");
+  await expectSheetGeometry(trackingDialog);
+  await trackingDialog
+    .getByRole("button", { name: "Close tracking details" })
+    .click();
+  await expect(trackingDialog).toBeHidden();
 });
 
 test("camera editor configures lights and confirms accessible removal", async ({

@@ -40,6 +40,41 @@ const filterPopoverPrivateStyles = css`
     position: fixed;
     z-index: 11;
   }
+  .popover.wzc-phone-bottom-sheet {
+    --wzc-bottom-sheet-edge-padding: 0.75rem;
+    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
+    max-block-size: calc(
+      100dvh - max(var(--wzc-safe-area-inset-top, 0px), 0.5rem)
+    );
+  }
+  .title-row {
+    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-block-size: 2.75rem;
+  }
+  .title-row .title {
+    margin-block-end: 0;
+  }
+  .sheet-close {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-pill);
+    block-size: 2.75rem;
+    display: inline-flex;
+    inline-size: 2.75rem;
+    justify-content: center;
+    padding: 0;
+  }
+  .sheet-close svg {
+    block-size: 1.5rem;
+    inline-size: 1.5rem;
+  }
+  .sheet-close:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: -2px;
+  }
   .title {
     font-size: 1rem;
     font-weight: var(--wzc-font-weight-semibold);

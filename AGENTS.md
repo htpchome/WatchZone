@@ -34,6 +34,9 @@ For any frontend, media, interaction, layout, or styling change, also read
 For animation, transition, gesture settlement, animated scrolling, or visual
 state interpolation, also read `docs/animation-system.md` in full.
 
+For phone bottom sheets, modal overlay conversion, or swipe-to-dismiss
+behavior, also read `docs/bottom-sheet.md` in full.
+
 For camera display zoom, pan, or gesture changes, also read
 `docs/camera-display-zoom.md` in full.
 

@@ -1,8 +1,14 @@
 import { html, LitElement, nothing } from "lit";
 
 import { EXPORT_FILTER_TAG } from "../core/constants";
+import { CLIENT_PROFILE } from "../core/client-profile";
 import { englishLocalize, type LocalizeFunction } from "../core/localization";
 import { renderIcon } from "../ui/icons";
+import {
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../ui/bottom-sheet";
 import { PopoverInteractionController } from "../ui/popover/interaction.controller";
 import { exportFilterStyles } from "./export-filter.styles";
 import { ActivityPopoverController } from "./activity";
@@ -42,6 +48,8 @@ export class ExportFilter extends LitElement {
     this,
     () => this._open,
     ".filter-trigger",
+    ".popover",
+    () => !CLIENT_PROFILE.isPhone,
   );
   private readonly _popoverInteraction = new PopoverInteractionController(
     this,
@@ -50,6 +58,13 @@ export class ExportFilter extends LitElement {
       this._open = open;
     },
     ".filter-trigger",
+    () => !CLIENT_PROFILE.isPhone,
+  );
+  private _restoreTriggerAfterClose = false;
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector<HTMLElement>(".popover"),
+    () => this._finishClose(),
   );
 
   public connectedCallback(): void {
@@ -59,6 +74,7 @@ export class ExportFilter extends LitElement {
   public disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
+    this._bottomSheet.disconnect();
     super.disconnectedCallback();
   }
 
@@ -85,8 +101,14 @@ export class ExportFilter extends LitElement {
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("disabled") && this.disabled && this._open) {
-      this._open = false;
+      this._requestClose(false);
     }
+    if (!CLIENT_PROFILE.isPhone) return;
+    const dialog =
+      this.renderRoot.querySelector<HTMLDialogElement>("dialog.popover");
+    if (!this._open || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    this._bottomSheet.open();
   }
 
   protected render() {
@@ -99,9 +121,7 @@ export class ExportFilter extends LitElement {
         aria-haspopup="dialog"
         aria-label=${this.localize("exports.filter_open")}
         title=${this.localize("exports.filter_open")}
-        @click=${() => {
-          this._open = !this._open;
-        }}
+        @click=${this._toggle}
       >
         ${renderIcon("filter")}
       </button>
@@ -110,13 +130,29 @@ export class ExportFilter extends LitElement {
 
   private _renderPopover() {
     const selected = this._hasActiveFilter();
-    return html`<section
-      class="popover"
-      popover="manual"
-      role="dialog"
-      aria-label=${this.localize("exports.filter_title")}
-    >
-      <h3 class="title">${this.localize("exports.filter_title")}</h3>
+    const title = this.localize("exports.filter_title");
+    const content = html`
+      ${
+        CLIENT_PROFILE.isPhone
+          ? renderBottomSheetHandle(this._bottomSheet)
+          : nothing
+      }
+      <div class=${CLIENT_PROFILE.isPhone ? "title-row" : ""}>
+        <h3 class="title">${title}</h3>
+        ${
+          CLIENT_PROFILE.isPhone
+            ? html`<button
+                class="sheet-close"
+                type="button"
+                title=${this.localize("common.close")}
+                aria-label=${this.localize("common.close")}
+                @click=${this._closeFromControl}
+              >
+                ${renderIcon("close")}
+              </button>`
+            : nothing
+        }
+      </div>
       <fieldset>
         <legend>${this.localize("exports.filter_cameras")}</legend>
         <div class="options">
@@ -170,7 +206,24 @@ export class ExportFilter extends LitElement {
           ${this.localize("filter.reset")}
         </button>
       </footer>
-    </section>`;
+    `;
+    return CLIENT_PROFILE.isPhone
+      ? html`<dialog
+          class="popover wzc-phone-bottom-sheet"
+          aria-label=${title}
+          @cancel=${this._closeFromControl}
+          @click=${this._backdropClick}
+        >
+          ${content}
+        </dialog>`
+      : html`<section
+          class="popover"
+          popover="manual"
+          role="dialog"
+          aria-label=${title}
+        >
+          ${content}
+        </section>`;
   }
 
   private _sortOption(
@@ -196,7 +249,44 @@ export class ExportFilter extends LitElement {
     );
   }
 
-  static styles = exportFilterStyles;
+  private readonly _toggle = (): void => {
+    if (this._open) this._requestClose(false);
+    else this._open = true;
+  };
+
+  private readonly _backdropClick = (event: MouseEvent): void => {
+    if (event.target === event.currentTarget) this._requestClose(true);
+  };
+
+  private readonly _closeFromControl = (event: Event): void => {
+    event.preventDefault();
+    this._requestClose(true);
+  };
+
+  private _requestClose(restoreTrigger: boolean): void {
+    if (!this._open) return;
+    if (!CLIENT_PROFILE.isPhone) {
+      this._open = false;
+      if (restoreTrigger) this._focusTrigger();
+      return;
+    }
+    this._restoreTriggerAfterClose ||= restoreTrigger;
+    this._bottomSheet.requestClose();
+  }
+
+  private _finishClose(): void {
+    this._open = false;
+    const restoreTrigger = this._restoreTriggerAfterClose;
+    this._restoreTriggerAfterClose = false;
+    if (restoreTrigger)
+      void this.updateComplete.then(() => this._focusTrigger());
+  }
+
+  private _focusTrigger(): void {
+    this.renderRoot.querySelector<HTMLElement>(".filter-trigger")?.focus();
+  }
+
+  static styles = [...exportFilterStyles, bottomSheetStyles];
 }
 
 if (!customElements.get(EXPORT_FILTER_TAG)) {

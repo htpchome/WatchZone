@@ -234,6 +234,10 @@ export const themeTokens = css`
       --safe-area-inset-right,
       env(safe-area-inset-right, 0px)
     );
+    --wzc-safe-area-inset-top: var(
+      --safe-area-inset-top,
+      env(safe-area-inset-top, 0px)
+    );
     --wzc-immersive-safe-bottom: 0px;
     --wzc-immersive-safe-left: 0px;
     --wzc-immersive-safe-right: 0px;

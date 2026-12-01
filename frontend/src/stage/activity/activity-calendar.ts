@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from "lit";
 
 import { ACTIVITY_CALENDAR_TAG } from "../../core/constants";
+import { CLIENT_PROFILE } from "../../core/client-profile";
 import { homeAssistantDateKey } from "../../core/date-time";
 import type { HomeAssistantLocale } from "../../core/home-assistant";
 import {
@@ -8,6 +9,11 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import { renderIcon } from "../../ui/icons";
+import {
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../../ui/bottom-sheet";
 import type { CameraSelectionContext } from "../camera-selection-context";
 import type { MediaDateContext } from "../media-date-context";
 import { activityCalendarStyles } from "./activity-calendar.styles";
@@ -64,6 +70,14 @@ export class ActivityCalendar extends LitElement {
     this,
     () => this._open,
     ".calendar-trigger",
+    ".popover",
+    () => !CLIENT_PROFILE.isPhone,
+  );
+  private _restoreTriggerAfterClose = false;
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector(".popover"),
+    () => this._finishClose(),
   );
 
   public connectedCallback(): void {
@@ -81,6 +95,7 @@ export class ActivityCalendar extends LitElement {
     this._unsubscribeDate?.();
     this._unsubscribeAvailability?.();
     this._unsubscribeCameraSelection?.();
+    this._bottomSheet.disconnect();
     this._subscribedDateContext = undefined;
     this._subscribedCameraSelection = undefined;
     this._subscribedTargetModuleId = "";
@@ -157,6 +172,15 @@ export class ActivityCalendar extends LitElement {
     `;
   }
 
+  protected updated(): void {
+    if (!CLIENT_PROFILE.isPhone) return;
+    const dialog =
+      this.renderRoot.querySelector<HTMLDialogElement>("dialog.popover");
+    if (!this._open || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    this._bottomSheet.open();
+  }
+
   private _renderPopover(markedDates: ReadonlySet<string>) {
     const cells = calendarCells(this._visibleMonth, this._firstWeekday());
     const todayKey = this._todayKey();
@@ -170,16 +194,29 @@ export class ActivityCalendar extends LitElement {
             Date.now() / 1000 - this.historyDays * 24 * 60 * 60,
             this.locale,
           );
-    return html`<section
-      class="popover"
-      popover="manual"
-      role="dialog"
-      aria-label=${this.localize(
-        this.mode === "recordings"
-          ? "recordings.calendar_title"
-          : "calendar.title",
-      )}
-    >
+    const title = this.localize(
+      this.mode === "recordings"
+        ? "recordings.calendar_title"
+        : "calendar.title",
+    );
+    const content = html`
+      ${
+        CLIENT_PROFILE.isPhone
+          ? html`${renderBottomSheetHandle(this._bottomSheet)}
+              <div class="sheet-heading">
+                <h3>${title}</h3>
+                <button
+                  class="sheet-close"
+                  type="button"
+                  title=${this.localize("common.close")}
+                  aria-label=${this.localize("common.close")}
+                  @click=${this._closeFromControl}
+                >
+                  ${renderIcon("close")}
+                </button>
+              </div>`
+          : nothing
+      }
       <header class="header">
         <button
           class="month-button"
@@ -238,12 +275,31 @@ export class ActivityCalendar extends LitElement {
           ${this.localize("calendar.reset")}
         </button>
       </footer>
-    </section>`;
+    `;
+    return CLIENT_PROFILE.isPhone
+      ? html`<dialog
+          class="popover wzc-phone-bottom-sheet"
+          aria-label=${title}
+          @cancel=${this._closeFromControl}
+          @click=${this._backdropClick}
+        >
+          ${content}
+        </dialog>`
+      : html`<section
+          class="popover"
+          popover="manual"
+          role="dialog"
+          aria-label=${title}
+        >
+          ${content}
+        </section>`;
   }
 
   private readonly _toggle = (): void => {
-    this._open = !this._open;
     if (this._open) {
+      this._requestClose(false);
+    } else {
+      this._open = true;
       this._visibleMonth = monthFromKey(this._selectedDate ?? this._todayKey());
     }
   };
@@ -251,13 +307,13 @@ export class ActivityCalendar extends LitElement {
   private _select(key: string): void {
     const entityId = this._activeEntityId;
     if (entityId) this.dateContext?.select(entityId, key);
-    this._open = false;
+    this._requestClose(false);
   }
 
   private readonly _reset = (): void => {
     const entityId = this._activeEntityId;
     if (entityId) this.dateContext?.reset(entityId);
-    this._open = false;
+    this._requestClose(false);
   };
 
   private _moveMonth(offset: number): void {
@@ -360,19 +416,58 @@ export class ActivityCalendar extends LitElement {
   }
 
   private readonly _handleDocumentPointerDown = (event: PointerEvent): void => {
-    if (!this._open || event.composedPath().includes(this)) return;
+    if (
+      CLIENT_PROFILE.isPhone ||
+      !this._open ||
+      event.composedPath().includes(this)
+    )
+      return;
     this._open = false;
   };
 
   private readonly _handleDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this._open || event.key !== "Escape") return;
+    if (CLIENT_PROFILE.isPhone || !this._open || event.key !== "Escape") return;
     this._open = false;
     this.shadowRoot
       ?.querySelector<HTMLButtonElement>(".calendar-trigger")
       ?.focus();
   };
 
-  static styles = activityCalendarStyles;
+  private readonly _backdropClick = (event: MouseEvent): void => {
+    if (event.target === event.currentTarget) this._requestClose(true);
+  };
+
+  private readonly _closeFromControl = (event: Event): void => {
+    event.preventDefault();
+    this._requestClose(true);
+  };
+
+  private _requestClose(restoreTrigger: boolean): void {
+    if (!this._open) return;
+    if (!CLIENT_PROFILE.isPhone) {
+      this._open = false;
+      if (restoreTrigger) this._focusTrigger();
+      return;
+    }
+    this._restoreTriggerAfterClose ||= restoreTrigger;
+    this._bottomSheet.requestClose();
+  }
+
+  private _finishClose(): void {
+    this._open = false;
+    const restoreTrigger = this._restoreTriggerAfterClose;
+    this._restoreTriggerAfterClose = false;
+    if (restoreTrigger)
+      void this.updateComplete.then(() => this._focusTrigger());
+  }
+
+  private _focusTrigger(): void {
+    this.renderRoot
+      .querySelector<HTMLButtonElement>(".calendar-trigger")
+      ?.focus();
+  }
+
+  static styles = [...activityCalendarStyles, bottomSheetStyles];
 }
 
 function abstractDateFormatter(

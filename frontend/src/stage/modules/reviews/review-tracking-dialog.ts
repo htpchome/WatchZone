@@ -11,6 +11,7 @@ import {
   REVIEW_TRACKING_DIALOG_TAG,
   REVIEW_TRACKING_RETRY_EVENT,
 } from "../../../core/constants";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import {
   formatHomeAssistantEventDate,
   formatHomeAssistantTime,
@@ -22,6 +23,11 @@ import {
   type TranslationKey,
 } from "../../../core/localization";
 import { homeAssistantNumberFormat } from "../../../core/number-format";
+import {
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../../../ui/bottom-sheet";
 import { centerDialogOnCard } from "../../../ui/popover/dialog-position";
 import { activityBadgePresentations } from "../../../ui/activity-list/badge-presentations";
 import type { ActivityTypeBadge } from "../../../ui/activity-list";
@@ -57,17 +63,28 @@ export class ReviewTrackingDialog extends LitElement {
 
   private _activeEventId?: string;
   private _activeEventPlacement: "above" | "below" = "below";
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector("dialog"),
+    () => this._dispatchClose(),
+  );
 
   protected render() {
     const model = this.model;
     return html`<dialog
+      class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
       aria-labelledby="tracking-heading"
       @cancel=${this._close}
       @click=${this._backdropClick}
     >
       ${
         model
-          ? html`<header>
+          ? html`${
+                CLIENT_PROFILE.isPhone
+                  ? renderBottomSheetHandle(this._bottomSheet)
+                  : nothing
+              }
+              <header>
                 <button
                   class="close"
                   type="button"
@@ -99,8 +116,17 @@ export class ReviewTrackingDialog extends LitElement {
     if (!dialog) return;
     if (this.model && !dialog.open) {
       dialog.showModal();
-      centerDialogOnCard(this, dialog);
-    } else if (!this.model && dialog.open) dialog.close();
+      if (!CLIENT_PROFILE.isPhone) centerDialogOnCard(this, dialog);
+      this._bottomSheet.open();
+    } else if (!this.model) {
+      this._bottomSheet.deactivate();
+      if (dialog.open) dialog.close();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    this._bottomSheet.disconnect();
+    super.disconnectedCallback();
   }
 
   private _renderBadges(model: ReviewTrackingDialogModel) {
@@ -381,13 +407,17 @@ export class ReviewTrackingDialog extends LitElement {
 
   private readonly _close = (event: Event): void => {
     event.preventDefault();
+    this._bottomSheet.requestClose();
+  };
+
+  private _dispatchClose(): void {
     this.dispatchEvent(
       new CustomEvent(REVIEW_TRACKING_CLOSE_EVENT, {
         bubbles: true,
         composed: true,
       }),
     );
-  };
+  }
 
   private readonly _retry = (): void => {
     this.dispatchEvent(
@@ -398,7 +428,11 @@ export class ReviewTrackingDialog extends LitElement {
     );
   };
 
-  static styles = [reviewDialogBaseStyles, reviewTrackingDialogStyles];
+  static styles = [
+    reviewDialogBaseStyles,
+    reviewTrackingDialogStyles,
+    bottomSheetStyles,
+  ];
 }
 
 function displayLabel(object: ReviewTrackedObject): string {

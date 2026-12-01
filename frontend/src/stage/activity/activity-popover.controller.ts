@@ -39,11 +39,16 @@ export class ActivityPopoverController implements ReactiveController {
     private readonly _open: () => boolean,
     private readonly _triggerSelector: string,
     private readonly _popoverSelector = ".popover",
+    private readonly _positioned: () => boolean = () => true,
   ) {
     _host.addController(this);
   }
 
   public hostUpdated(): void {
+    if (!this._positioned()) {
+      this._stopPositioning();
+      return;
+    }
     const popover = this._host.shadowRoot?.querySelector<HTMLElement>(
       this._popoverSelector,
     );

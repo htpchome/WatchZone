@@ -1,11 +1,17 @@
 import { html, LitElement, nothing } from "lit";
 
 import { APP_NAME, CAMERA_SUSPEND_DIALOG_TAG } from "../../core/constants";
+import { CLIENT_PROFILE } from "../../core/client-profile";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
 import { renderIcon } from "../../ui/icons";
+import {
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../../ui/bottom-sheet";
 import { motionDurations, motionEasings, OwnedMotion } from "../../ui/motion";
 import { cameraSuspendDialogStyles } from "./suspend-dialog.styles";
 
@@ -32,12 +38,27 @@ export class CameraSuspendDialog extends LitElement {
   private _timerEnabled = false;
   private readonly _switchMotion = new OwnedMotion();
   private readonly _knobMotion = new OwnedMotion();
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector("dialog"),
+    () => this._finishSheetAction(),
+  );
+  private _sheetAction?: () => void;
   private _renderedTimerEnabled?: boolean;
 
   protected render() {
     const suspending = !this.currentSuspended;
     const durationSeconds = this._durationSeconds();
-    return html`<dialog @cancel=${this._cancel} @close=${this._closed}>
+    return html`<dialog
+      class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
+      @cancel=${this._cancel}
+      @close=${this._closed}
+    >
+      ${
+        CLIENT_PROFILE.isPhone
+          ? renderBottomSheetHandle(this._bottomSheet)
+          : nothing
+      }
       <form @submit=${this._confirm}>
         <header>
           <span
@@ -61,6 +82,20 @@ export class CameraSuspendDialog extends LitElement {
               }
             </p>
           </div>
+          ${
+            CLIENT_PROFILE.isPhone
+              ? html`<button
+                  class="sheet-close"
+                  type="button"
+                  title=${this.localize("common.close")}
+                  aria-label=${this.localize("common.close")}
+                  ?disabled=${this.pending}
+                  @click=${this._cancel}
+                >
+                  ${renderIcon("close")}
+                </button>`
+              : nothing
+          }
         </header>
         ${
           suspending
@@ -182,14 +217,20 @@ export class CameraSuspendDialog extends LitElement {
     if (changed.has("active")) {
       const dialog = this.renderRoot.querySelector("dialog");
       if (!dialog) return;
-      if (this.active && !dialog.open) dialog.showModal();
-      else if (!this.active && dialog.open) dialog.close();
+      if (this.active && !dialog.open) {
+        dialog.showModal();
+        this._bottomSheet.open();
+      } else if (!this.active) {
+        this._bottomSheet.deactivate();
+        if (dialog.open) dialog.close();
+      }
     }
   }
 
   public disconnectedCallback(): void {
     this._switchMotion.cancel();
     this._knobMotion.cancel();
+    this._bottomSheet.disconnect();
     super.disconnectedCallback();
   }
 
@@ -215,42 +256,59 @@ export class CameraSuspendDialog extends LitElement {
   private readonly _confirm = (event: SubmitEvent): void => {
     event.preventDefault();
     const suspended = !this.currentSuspended;
-    this.dispatchEvent(
-      new CustomEvent<CameraSuspendConfirmDetail>("camera-suspend-confirm", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          suspended,
-          ...(suspended && this._timerEnabled
-            ? { resumeAfterSeconds: this._durationSeconds() }
-            : {}),
-        },
-      }),
-    );
+    const detail: CameraSuspendConfirmDetail = {
+      suspended,
+      ...(suspended && this._timerEnabled
+        ? { resumeAfterSeconds: this._durationSeconds() }
+        : {}),
+    };
+    this._requestSheetAction(() => {
+      this.dispatchEvent(
+        new CustomEvent<CameraSuspendConfirmDetail>("camera-suspend-confirm", {
+          bubbles: true,
+          composed: true,
+          detail,
+        }),
+      );
+    });
   };
 
   private readonly _cancel = (event: Event): void => {
     event.preventDefault();
     if (this.pending) return;
-    this.dispatchEvent(
-      new CustomEvent("camera-suspend-cancel", {
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this._requestSheetAction(() => this._dispatchCancel());
   };
 
   private readonly _closed = (): void => {
     if (!this.active) return;
+    this._dispatchCancel();
+  };
+
+  private _dispatchCancel(): void {
     this.dispatchEvent(
       new CustomEvent("camera-suspend-cancel", {
         bubbles: true,
         composed: true,
       }),
     );
-  };
+  }
 
-  static styles = cameraSuspendDialogStyles;
+  private _requestSheetAction(action: () => void): void {
+    if (!CLIENT_PROFILE.isPhone) {
+      action();
+      return;
+    }
+    this._sheetAction = action;
+    this._bottomSheet.requestClose();
+  }
+
+  private _finishSheetAction(): void {
+    const action = this._sheetAction;
+    this._sheetAction = undefined;
+    action?.();
+  }
+
+  static styles = [cameraSuspendDialogStyles, bottomSheetStyles];
 }
 
 function clampNumber(event: Event, minimum: number, maximum: number): number {

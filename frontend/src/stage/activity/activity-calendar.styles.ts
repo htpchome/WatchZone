@@ -51,6 +51,43 @@ const activityCalendarPrivateStyles = css`
     z-index: 10;
   }
 
+  .popover.wzc-phone-bottom-sheet {
+    --wzc-bottom-sheet-edge-padding: 0.75rem;
+    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
+    max-block-size: calc(
+      100dvh - max(var(--wzc-safe-area-inset-top, 0px), 0.5rem)
+    );
+  }
+
+  .sheet-heading {
+    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-block-size: 2.75rem;
+  }
+
+  .sheet-heading h3 {
+    font-size: 1rem;
+    margin: 0;
+  }
+
+  .sheet-close {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-pill);
+    block-size: 2.75rem;
+    display: inline-flex;
+    inline-size: 2.75rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sheet-close svg {
+    block-size: 1.5rem;
+    inline-size: 1.5rem;
+  }
+
   .header {
     align-items: center;
     display: grid;

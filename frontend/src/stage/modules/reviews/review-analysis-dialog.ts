@@ -4,12 +4,18 @@ import {
   REVIEW_ANALYSIS_CLOSE_EVENT,
   REVIEW_ANALYSIS_DIALOG_TAG,
 } from "../../../core/constants";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
 import type { HomeAssistantLocale } from "../../../core/home-assistant";
 import { homeAssistantNumberFormat } from "../../../core/number-format";
+import {
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../../../ui/bottom-sheet";
 import { centerDialogOnCard } from "../../../ui/popover/dialog-position";
 import { reviewAnalysisDialogStyles } from "./review-analysis-dialog.styles";
 import { reviewDialogBaseStyles } from "./review-dialog.styles";
@@ -33,16 +39,28 @@ export class ReviewAnalysisDialog extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public locale?: HomeAssistantLocale;
 
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector("dialog"),
+    () => this._dispatchClose(),
+  );
+
   protected render() {
     const analysis = this.analysis;
     return html`<dialog
+      class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
       aria-labelledby="analysis-heading"
       @cancel=${this._close}
       @click=${this._backdropClick}
     >
       ${
         analysis
-          ? html`<header>
+          ? html`${
+                CLIENT_PROFILE.isPhone
+                  ? renderBottomSheetHandle(this._bottomSheet)
+                  : nothing
+              }
+              <header>
                 <button
                   class="close"
                   type="button"
@@ -100,8 +118,17 @@ export class ReviewAnalysisDialog extends LitElement {
     if (!dialog) return;
     if (this.analysis && !dialog.open) {
       dialog.showModal();
-      centerDialogOnCard(this, dialog);
-    } else if (!this.analysis && dialog.open) dialog.close();
+      if (!CLIENT_PROFILE.isPhone) centerDialogOnCard(this, dialog);
+      this._bottomSheet.open();
+    } else if (!this.analysis) {
+      this._bottomSheet.deactivate();
+      if (dialog.open) dialog.close();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    this._bottomSheet.disconnect();
+    super.disconnectedCallback();
   }
 
   private readonly _backdropClick = (event: MouseEvent): void => {
@@ -110,15 +137,23 @@ export class ReviewAnalysisDialog extends LitElement {
 
   private readonly _close = (event: Event): void => {
     event.preventDefault();
+    this._bottomSheet.requestClose();
+  };
+
+  private _dispatchClose(): void {
     this.dispatchEvent(
       new CustomEvent(REVIEW_ANALYSIS_CLOSE_EVENT, {
         bubbles: true,
         composed: true,
       }),
     );
-  };
+  }
 
-  static styles = [reviewDialogBaseStyles, reviewAnalysisDialogStyles];
+  static styles = [
+    reviewDialogBaseStyles,
+    reviewAnalysisDialogStyles,
+    bottomSheetStyles,
+  ];
 }
 
 if (!customElements.get(REVIEW_ANALYSIS_DIALOG_TAG)) {

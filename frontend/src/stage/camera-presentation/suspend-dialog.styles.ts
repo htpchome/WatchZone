@@ -44,6 +44,38 @@ export const cameraSuspendDialogStyles = css`
     gap: 0.75rem;
   }
 
+  dialog.wzc-phone-bottom-sheet {
+    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
+  }
+
+  dialog.wzc-phone-bottom-sheet header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .sheet-close {
+    align-items: center;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-pill);
+    block-size: 2.75rem;
+    color: var(--wzc-color-text-1);
+    display: inline-flex;
+    inline-size: 2.75rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sheet-close svg {
+    block-size: 1.5rem;
+    inline-size: 1.5rem;
+  }
+
+  .sheet-close:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: -2px;
+  }
+
   .heading-copy {
     display: grid;
     gap: 0.35rem;

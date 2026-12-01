@@ -143,6 +143,15 @@ phone-specific startup audio. Outside the mobile Stage policy below, it does
 not select responsive layout, control geometry, or input behavior. Those remain
 owned by the container-responsive and input-capability profile above.
 
+The user-approved phone bottom-sheet policy is a narrow additional physical-
+client presentation choice. Suspend Camera, AI Analysis, Tracking Details,
+Calendar, and activity/export Filter overlays become modal bottom sheets on a
+physical phone while tablets and desktops retain their existing dialog or
+popover geometry. This choice remains independent of container width and input
+capability; its gesture still uses Pointer Events and its viewport-edge surface
+owns safe-area clearance. The detailed contract is defined in
+`docs/bottom-sheet.md`.
+
 Companion's fixed-window height sizing and mobile Stage apply to both phones
 and tablets. A Companion mobile client selects the compact variant when its
 app window is portrait or square, and the wide-short variant when it is
