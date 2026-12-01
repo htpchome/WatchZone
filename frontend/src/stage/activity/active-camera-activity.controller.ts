@@ -36,7 +36,9 @@ interface ActiveCameraActivityContext {
   readonly api?: HomeAssistantApi;
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
+  readonly selectedDate?: string;
   readonly targetModuleId: string;
+  readonly timezone?: string;
 }
 
 const INACTIVE_CAMERA_RECENT_ITEMS = 10;
@@ -91,6 +93,8 @@ export class ActiveCameraActivityController<
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
+  private _lastSelectedDate?: string;
+  private _lastTimezone?: string;
   private readonly _updateReconcileTimers = new Set<number>();
   private readonly _updateSubscribeRetryTimers = new Map<string, number>();
   private _updatesGeneration = 0;
@@ -227,9 +231,14 @@ export class ActiveCameraActivityController<
     }
     const apiChanged = context.api?.identity !== this._lastApiIdentity;
     const queryChanged =
-      apiChanged || context.historyDays !== this._lastHistoryDays;
+      apiChanged ||
+      context.historyDays !== this._lastHistoryDays ||
+      context.selectedDate !== this._lastSelectedDate ||
+      context.timezone !== this._lastTimezone;
     this._lastApiIdentity = context.api?.identity;
     this._lastHistoryDays = context.historyDays;
+    this._lastSelectedDate = context.selectedDate;
+    this._lastTimezone = context.timezone;
     if (apiChanged) this._recentItemsByScope.clear();
     if (!selectionChanged && queryChanged && this._activeEntityIds.length > 0) {
       this._generation += 1;
@@ -311,10 +320,9 @@ export class ActiveCameraActivityController<
     void this._refresh(true, true);
     const api = this._context().api;
     if (api) this._subscribeUpdates(api, activeEntityIds);
-    this._refreshTimer = window.setInterval(
-      () => void this._refresh(true, false),
-      ACTIVITY_FALLBACK_RECONCILE_INTERVAL_MS,
-    );
+    this._refreshTimer = window.setInterval(() => {
+      if (!this._context().selectedDate) void this._refresh(true, false);
+    }, ACTIVITY_FALLBACK_RECONCILE_INTERVAL_MS);
   }
 
   private async _refresh(
@@ -344,6 +352,12 @@ export class ActiveCameraActivityController<
             bypassCache,
             historyDays: context.historyDays,
             limit: ACTIVITY_INITIAL_PAGE_SIZE,
+            ...(context.selectedDate && context.timezone
+              ? {
+                  selectedDate: context.selectedDate,
+                  timezone: context.timezone,
+                }
+              : {}),
           }),
         ),
       );
@@ -380,7 +394,12 @@ export class ActiveCameraActivityController<
         this._stopEmptyConfirmation();
         this._setItems(
           scopeKey,
-          mergeActivityItems(this.items, items, context.historyDays),
+          mergeActivityItems(
+            this.items,
+            items,
+            context.historyDays,
+            context.selectedDate !== undefined,
+          ),
         );
         return;
       }
@@ -397,7 +416,12 @@ export class ActiveCameraActivityController<
       this._stopEmptyConfirmation();
       this._setItems(
         scopeKey,
-        mergeActivityItems(this.items, items, context.historyDays),
+        mergeActivityItems(
+          this.items,
+          items,
+          context.historyDays,
+          context.selectedDate !== undefined,
+        ),
       );
     } catch {
       if (generation === this._generation) this._onError();
@@ -436,6 +460,12 @@ export class ActiveCameraActivityController<
             bypassCache: false,
             historyDays: context.historyDays,
             limit: ACTIVITY_OLDER_PAGE_SIZE,
+            ...(context.selectedDate && context.timezone
+              ? {
+                  selectedDate: context.selectedDate,
+                  timezone: context.timezone,
+                }
+              : {}),
           }),
         ),
       );
@@ -464,7 +494,12 @@ export class ActiveCameraActivityController<
       });
       this._setItems(
         scopeKey,
-        mergeActivityItems(this.items, incoming, context.historyDays),
+        mergeActivityItems(
+          this.items,
+          incoming,
+          context.historyDays,
+          context.selectedDate !== undefined,
+        ),
       );
     } catch {
       if (generation === this._generation) this._onError();
@@ -539,6 +574,7 @@ export class ActiveCameraActivityController<
                 this.items,
                 [update],
                 this._context().historyDays,
+                this._context().selectedDate !== undefined,
               ),
             );
             this._host.requestUpdate();
@@ -609,10 +645,12 @@ export class ActiveCameraActivityController<
     // complete history for every visited camera multiplies the largest data
     // structure in the card; the full active-camera window is rehydrated in
     // the background after the cached first paint.
-    this._recentItemsByScope.set(
-      scopeKey,
-      items.slice(0, INACTIVE_CAMERA_RECENT_ITEMS),
-    );
+    if (!this._context().selectedDate) {
+      this._recentItemsByScope.set(
+        scopeKey,
+        items.slice(0, INACTIVE_CAMERA_RECENT_ITEMS),
+      );
+    }
     this._pruneItemSources();
   }
 
@@ -633,7 +671,12 @@ export class ActiveCameraActivityController<
     }
     this._setItems(
       scopeKey,
-      mergeActivityItems(this.items, incoming, this._context().historyDays),
+      mergeActivityItems(
+        this.items,
+        incoming,
+        this._context().historyDays,
+        this._context().selectedDate !== undefined,
+      ),
     );
     return true;
   }
@@ -686,11 +729,12 @@ function mergeActivityItems<T extends ActiveCameraActivityItem>(
   current: readonly T[],
   incoming: readonly T[],
   historyDays: number,
+  preserveHistorical = false,
 ): readonly T[] {
   const after = Date.now() / 1000 - historyDays * 24 * 60 * 60;
   const merged = new Map(
     current
-      .filter(({ start_time }) => start_time >= after)
+      .filter(({ start_time }) => preserveHistorical || start_time >= after)
       .map((item) => [item.id, item]),
   );
   for (const item of incoming) merged.set(item.id, item);

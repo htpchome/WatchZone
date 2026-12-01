@@ -6,7 +6,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.camera_optics.api.reviews import _review_summary
+from custom_components.camera_optics.api.reviews import (
+    _review_day_bounds,
+    _review_summary,
+)
 from custom_components.camera_optics.providers.frigate.reviews import (
     FrigateReviewsProvider,
     _capture_window,
@@ -243,6 +246,86 @@ def test_capture_window_uses_camera_override_then_global_defaults() -> None:
     assert _capture_window(config, "front", "alert") == (4, 12)
     assert _capture_window(config, "front", "detection") == (8, 10)
     assert _capture_window({}, "front", "alert") == (5, 5)
+
+
+def test_review_day_bounds_follow_civil_time_across_dst() -> None:
+    """A selected review day uses its real local duration."""
+    spring_start, spring_end = _review_day_bounds(
+        "2026-03-08", "America/Chicago"
+    )
+    fall_start, fall_end = _review_day_bounds("2026-11-01", "America/Chicago")
+
+    assert spring_end - spring_start == 23 * 60 * 60
+    assert fall_end - fall_start == 25 * 60 * 60
+
+
+async def test_review_provider_uses_compact_summary_dates_and_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Calendar availability is one bounded aggregate rather than review rows."""
+
+    async def get_auth_headers() -> dict[str, str]:
+        return {"Authorization": "Bearer token"}
+
+    source = cast(
+        FrigateSource,
+        SimpleNamespace(
+            base_url="http://frigate.local",
+            camera_name="front",
+            client=SimpleNamespace(
+                get_auth_headers=get_auth_headers,
+                validate_ssl=True,
+            ),
+            frigate_instance_id="frigate_workshop",
+        ),
+    )
+    requests: list[tuple[str, dict[str, str | int | float]]] = []
+
+    async def resolve_source(hass: Any, entity_id: str) -> FrigateSource:
+        del hass, entity_id
+        return source
+
+    async def get_json(
+        hass: Any,
+        resolved_source: FrigateSource,
+        path: str,
+        params: dict[str, str | int | float],
+        headers: dict[str, str],
+    ) -> object:
+        del hass, resolved_source, headers
+        requests.append((path, params))
+        return {
+            "last24Hours": {"total_alert": 1},
+            "2026-11-28": {"total_alert": 0, "total_detection": 2},
+            "2026-11-29": {"total_alert": 1, "total_detection": 0},
+            "2026-11-30": {"total_alert": 0, "total_detection": 0},
+        }
+
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.reviews.async_resolve_source",
+        resolve_source,
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.reviews._get_json",
+        get_json,
+    )
+    provider = FrigateReviewsProvider()
+
+    first = await provider.async_list_review_dates(
+        cast(Any, SimpleNamespace()), "camera.front", "America/Chicago"
+    )
+    second = await provider.async_list_review_dates(
+        cast(Any, SimpleNamespace()), "camera.front", "America/Chicago"
+    )
+
+    assert first == ("2026-11-28", "2026-11-29")
+    assert second == first
+    assert requests == [
+        (
+            "api/review/summary",
+            {"cameras": "front", "timezone": "America/Chicago"},
+        )
+    ]
 
 
 async def test_review_provider_filters_motion_before_frigate_limit(

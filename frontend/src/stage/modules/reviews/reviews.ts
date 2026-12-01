@@ -28,7 +28,10 @@ import {
   activityPreviewMediaRequest,
   activityRecordedMediaRequest,
 } from "../../../core/activity-media";
-import { homeAssistantDateKey } from "../../../core/date-time";
+import {
+  homeAssistantDateKey,
+  resolvedHomeAssistantTimeZone,
+} from "../../../core/date-time";
 import {
   activityClassificationModeIncludes,
   type ActivityClassificationMode,
@@ -129,7 +132,9 @@ export class ReviewsModule extends LitElement {
       api: this.api,
       cameraSelection: this.cameraSelection,
       historyDays: this.historyDays,
+      selectedDate: this._filter.selectedDate(),
       targetModuleId: this.targetModuleId,
+      timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
     }),
     listReviews,
     () =>
@@ -237,7 +242,12 @@ export class ReviewsModule extends LitElement {
     context.publishAvailableDates(
       entityId,
       this,
-      activityDates(this._reviewIndex(), this.api?.locale),
+      [
+        ...new Set([
+          ...this._index.availableDates,
+          ...activityDates(this._reviewIndex(), this.api?.locale),
+        ]),
+      ].sort(),
     );
   }
 

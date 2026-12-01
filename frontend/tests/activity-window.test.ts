@@ -5,6 +5,7 @@ import {
   ACTIVITY_OLDER_PAGE_SIZE,
   listActivityWindow,
 } from "../src/api/activity-window";
+import { listReviewDates, listReviews } from "../src/api/reviews";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 
 describe("activity window pagination", () => {
@@ -75,5 +76,47 @@ describe("activity window pagination", () => {
         historyDays: 1,
       }),
     ).resolves.toEqual({ hasMore: false, items: [item] });
+  });
+
+  it("requests one exact review day independently of history days", async () => {
+    const items = Array.from(
+      { length: ACTIVITY_INITIAL_PAGE_SIZE },
+      (_, index) => ({ id: `review-${index}`, start_time: 100 - index }),
+    );
+    const callWS = vi.fn().mockResolvedValue({ items });
+    const api = { callWS } as unknown as HomeAssistantApi;
+
+    const page = await listReviews(api, "camera.front", {
+      historyDays: 5,
+      selectedDate: "2026-09-01",
+      timezone: "America/Chicago",
+    });
+
+    expect(page.hasMore).toBe(true);
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/reviews/list",
+      entity_id: "camera.front",
+      selected_date: "2026-09-01",
+      timezone: "America/Chicago",
+      limit: ACTIVITY_INITIAL_PAGE_SIZE,
+      bypass_cache: false,
+      summary_only: false,
+    });
+  });
+
+  it("retrieves compact review-date availability separately from review rows", async () => {
+    const callWS = vi.fn().mockResolvedValue({
+      dates: ["2026-09-01", "2026-11-09"],
+    });
+    const api = { callWS } as unknown as HomeAssistantApi;
+
+    await expect(
+      listReviewDates(api, "camera.front", "America/Chicago"),
+    ).resolves.toEqual(["2026-09-01", "2026-11-09"]);
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/reviews/dates",
+      entity_id: "camera.front",
+      timezone: "America/Chicago",
+    });
   });
 });

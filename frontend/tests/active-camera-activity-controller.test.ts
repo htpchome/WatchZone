@@ -606,6 +606,71 @@ describe("active camera activity controller", () => {
     );
     controller.hostDisconnected();
   });
+
+  it("loads and retains exact historical-date pages outside the default window", async () => {
+    const query: { selectedDate?: string } = {};
+    const historical = Array.from({ length: 10 }, (_, index) =>
+      review({
+        id: `historical-${index}`,
+        revision: `historical-${index}`,
+        start_time: 100 - index,
+      }),
+    );
+    const oldest = review({
+      id: "historical-oldest",
+      revision: "historical-oldest",
+      start_time: 80,
+    });
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(page([]))
+      .mockResolvedValueOnce(page(historical, true, 91))
+      .mockResolvedValueOnce(page([oldest]));
+    const selection = new CameraSelectionContext();
+    const controller = new ActiveCameraActivityController(
+      new TestHost(),
+      () => ({
+        api: {} as HomeAssistantApi,
+        cameraSelection: selection,
+        historyDays: 5,
+        selectedDate: query.selectedDate,
+        targetModuleId: "camera-module",
+        timezone: "America/Chicago",
+      }),
+      fetch,
+      vi.fn(),
+      "reviews",
+    );
+    controller.hostConnected();
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+    query.selectedDate = "1970-01-01";
+    controller.hostUpdate();
+    await vi.waitFor(() => expect(controller.items).toHaveLength(10));
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "camera.front",
+      expect.objectContaining({
+        selectedDate: "1970-01-01",
+        timezone: "America/Chicago",
+      }),
+    );
+
+    await controller.loadMore();
+
+    expect(controller.items).toHaveLength(11);
+    expect(controller.items.at(-1)?.id).toBe("historical-oldest");
+    controller.hostDisconnected();
+  });
 });
 
 function page<T>(items: readonly T[], hasMore = false, nextBefore?: number) {

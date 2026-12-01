@@ -161,7 +161,7 @@ export class ActivityCalendar extends LitElement {
     const cells = calendarCells(this._visibleMonth, this._firstWeekday());
     const todayKey = this._todayKey();
     const oldestKey =
-      this.mode === "recordings"
+      this.mode === "recordings" || this._availableDays.length > 0
         ? this._availableDays.reduce(
             (oldest, key) => (key < oldest ? key : oldest),
             todayKey,

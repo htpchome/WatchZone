@@ -99,12 +99,56 @@ export async function listReviews(
   entityId: string,
   options: ActivityWindowOptions,
 ): Promise<ActivityWindowPage<ReviewItem>> {
+  if (options.selectedDate && options.timezone) {
+    const limit = options.limit ?? 10;
+    const response = await api.callWS<{
+      readonly items: readonly ReviewItem[];
+    }>({
+      type: "camera_optics/reviews/list",
+      entity_id: entityId,
+      selected_date: options.selectedDate,
+      timezone: options.timezone,
+      ...(options.before !== undefined ? { before: options.before } : {}),
+      limit,
+      bypass_cache: options.bypassCache ?? false,
+      summary_only: false,
+    });
+    const items = [...response.items].sort(
+      (left, right) =>
+        right.start_time - left.start_time || left.id.localeCompare(right.id),
+    );
+    const nextBefore = items.at(-1)?.start_time;
+    const hasMore =
+      items.length === limit &&
+      nextBefore !== undefined &&
+      Number.isFinite(nextBefore) &&
+      nextBefore < (options.before ?? Number.POSITIVE_INFINITY);
+    return {
+      hasMore,
+      items,
+      ...(hasMore ? { nextBefore } : {}),
+    };
+  }
   return listActivityWindow<ReviewItem>(
     api,
     entityId,
     "camera_optics/reviews/list",
     options,
   );
+}
+
+/** Retrieve only civil dates containing reviews across provider retention. */
+export async function listReviewDates(
+  api: HomeAssistantApi,
+  entityId: string,
+  timezone: string,
+): Promise<readonly string[]> {
+  const response = await api.callWS<{ readonly dates?: readonly string[] }>({
+    type: "camera_optics/reviews/dates",
+    entity_id: entityId,
+    timezone,
+  });
+  return response.dates ?? [];
 }
 
 /** Retrieve lightweight metadata for the complete configured review window. */

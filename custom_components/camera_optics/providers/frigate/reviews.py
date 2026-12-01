@@ -7,7 +7,7 @@ import hashlib
 import json
 from collections import OrderedDict
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
 from time import monotonic, time
 from typing import Any
 from urllib.parse import quote
@@ -33,6 +33,8 @@ from .source import FrigateSource, async_resolve_source
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
 _CONFIG_CACHE_TTL_SECONDS = 300
 _CONFIG_CACHE_MAX_ENTRIES = 16
+_DATE_CACHE_TTL_SECONDS = 300
+_DATE_CACHE_MAX_ENTRIES = 64
 _EVENT_ID_BATCH_SIZE = 50
 _EVENT_LOOKUP_CONCURRENCY = 4
 _TRACKING_TIMELINE_LIMIT = 500
@@ -54,6 +56,52 @@ class FrigateReviewsProvider:
         self._config_cache: OrderedDict[str, tuple[float, Mapping[str, Any]]] = (
             OrderedDict()
         )
+        self._date_cache: OrderedDict[str, tuple[float, tuple[str, ...]]] = (
+            OrderedDict()
+        )
+
+    async def async_list_review_dates(
+        self, hass: HomeAssistant, entity_id: str, timezone: str
+    ) -> tuple[str, ...]:
+        """Return Frigate's compact, server-aggregated review dates."""
+        source = await async_resolve_source(hass, entity_id)
+        key = (
+            f"{source.base_url}:{source.frigate_instance_id}:"
+            f"{source.camera_name}:{timezone}"
+        )
+        cached = self._date_cache.get(key)
+        if cached is not None and monotonic() - cached[0] < _DATE_CACHE_TTL_SECONDS:
+            self._date_cache.move_to_end(key)
+            return cached[1]
+
+        headers = await source.client.get_auth_headers()
+        try:
+            payload = await _get_json(
+                hass,
+                source,
+                "api/review/summary",
+                {"cameras": source.camera_name, "timezone": timezone},
+                headers,
+            )
+        except (ClientError, TimeoutError, ValueError) as err:
+            if cached is not None:
+                return cached[1]
+            raise HomeAssistantError("Unable to retrieve camera review dates") from err
+        if not isinstance(payload, Mapping):
+            raise HomeAssistantError("Frigate returned invalid review dates")
+
+        dates = tuple(
+            sorted(
+                value
+                for value, summary in payload.items()
+                if _review_date(value) and _summary_has_reviews(summary)
+            )
+        )
+        self._date_cache[key] = (monotonic(), dates)
+        self._date_cache.move_to_end(key)
+        while len(self._date_cache) > _DATE_CACHE_MAX_ENTRIES:
+            self._date_cache.popitem(last=False)
+        return dates
 
     async def async_get_review(
         self, hass: HomeAssistant, entity_id: str, review_id: str
@@ -338,6 +386,26 @@ def _merge_review_payloads(*payloads: list[object]) -> list[dict[str, Any]]:
                 continue
             reviews[review_id] = raw
     return [*reviews.values(), *unidentified]
+
+
+def _review_date(value: object) -> bool:
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.isoformat() == value
+
+
+def _summary_has_reviews(value: object) -> bool:
+    if not isinstance(value, Mapping):
+        return False
+    return any(
+        isinstance(count, int) and not isinstance(count, bool) and count > 0
+        for key, count in value.items()
+        if key in ("total_alert", "total_detection")
+    )
 
 
 def _normalize_review(

@@ -93,6 +93,11 @@ class ReviewItem:
 class ReviewsProvider(Protocol):
     """Optional provider capability for authoritative review windows."""
 
+    async def async_list_review_dates(
+        self, hass: HomeAssistant, entity_id: str, timezone: str
+    ) -> tuple[str, ...]:
+        """Return civil dates containing provider-owned reviews."""
+
     async def async_get_review(
         self, hass: HomeAssistant, entity_id: str, review_id: str
     ) -> ReviewItem | None:

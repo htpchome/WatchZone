@@ -6497,6 +6497,9 @@ test("switches activity and recordings through the shared media calendar", async
         if (message.type === "camera_optics/live/camera/ready") {
           return { ready: false };
         }
+        if (message.type === "camera_optics/reviews/dates") {
+          return { dates: ["2026-11-08", "2026-11-09"] };
+        }
         if (message.type === "camera_optics/reviews/list") {
           return {
             items: activity.map((item) => ({
@@ -7246,6 +7249,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       callWS: async (message: { type: string }) => {
         if (message.type === "camera_optics/live/camera/ready") {
           return { ready: false };
+        }
+        if (message.type === "camera_optics/reviews/dates") {
+          return { dates: [] };
         }
         if (
           message.type === "camera_optics/reviews/list" ||

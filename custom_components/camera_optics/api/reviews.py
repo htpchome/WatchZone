@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date, datetime, timedelta
+from datetime import time as datetime_time
 from time import time
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
@@ -22,6 +25,43 @@ from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
 from . import runtime_from_hass
 from .recorded_media import add_remote_playback_source
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/reviews/dates",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("timezone"): cv.string,
+    }
+)
+@async_response
+async def ws_reviews_dates(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return compact review availability for one camera."""
+    entity_id = msg["entity_id"]
+    if connection.user is None or not connection.user.permissions.check_entity(
+        entity_id, POLICY_READ
+    ):
+        connection.send_error(
+            msg["id"], "reviews_forbidden", "Camera access is not permitted"
+        )
+        return
+    try:
+        ZoneInfo(msg["timezone"])
+    except ZoneInfoNotFoundError:
+        connection.send_error(
+            msg["id"], "reviews_invalid_query", "Invalid review timezone"
+        )
+        return
+    try:
+        dates = await runtime_from_hass(hass).reviews.async_list_dates(
+            entity_id, msg["timezone"]
+        )
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "review_dates_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"dates": dates})
 
 
 @websocket_command(
@@ -76,6 +116,8 @@ async def ws_reviews_get(
         ),
         vol.Optional("bypass_cache", default=False): cv.boolean,
         vol.Optional("summary_only", default=False): cv.boolean,
+        vol.Optional("selected_date"): cv.string,
+        vol.Optional("timezone"): cv.string,
     }
 )
 @async_response
@@ -91,8 +133,24 @@ async def ws_reviews_list(
             msg["id"], "reviews_forbidden", "Camera access is not permitted"
         )
         return
-    before = msg.get("before", time())
-    after = msg.get("after", before - 5 * 24 * 60 * 60)
+    selected_date = msg.get("selected_date")
+    timezone = msg.get("timezone")
+    if selected_date is not None or timezone is not None:
+        try:
+            if not isinstance(selected_date, str) or not isinstance(timezone, str):
+                raise ValueError
+            after, day_end = _review_day_bounds(selected_date, timezone)
+        except (ValueError, ZoneInfoNotFoundError):
+            connection.send_error(
+                msg["id"],
+                "reviews_invalid_query",
+                "Invalid review date or timezone",
+            )
+            return
+        before = min(msg.get("before", day_end), day_end)
+    else:
+        before = msg.get("before", time())
+        after = msg.get("after", before - 5 * 24 * 60 * 60)
     try:
         items = await runtime_from_hass(hass).reviews.async_list(
             entity_id,
@@ -140,6 +198,20 @@ def _review_summary(item: ReviewItem) -> dict[str, object]:
         "sub_labels": item.sub_labels,
         "zones": item.zones,
     }
+
+
+def _review_day_bounds(value: str, timezone: str) -> tuple[float, float]:
+    """Return DST-safe bounds for one civil review day."""
+    selected = date.fromisoformat(value)
+    if selected.isoformat() != value:
+        raise ValueError
+    zone = ZoneInfo(timezone)
+    return (
+        datetime.combine(selected, datetime_time.min, zone).timestamp(),
+        datetime.combine(
+            selected + timedelta(days=1), datetime_time.min, zone
+        ).timestamp(),
+    )
 
 
 @websocket_command(
@@ -205,6 +277,7 @@ async def ws_reviews_tracking_details(
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
+    async_register_command(hass, ws_reviews_dates)
     async_register_command(hass, ws_reviews_get)
     async_register_command(hass, ws_reviews_list)
     async_register_command(hass, ws_reviews_set_reviewed)

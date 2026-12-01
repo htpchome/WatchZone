@@ -138,4 +138,57 @@ describe("activity calendar", () => {
         ?.getAttribute("aria-label"),
     ).toContain("has recordings");
   });
+
+  it("allows review navigation back to the oldest available server date", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 10, 9, 12));
+    const cameraSelection = new CameraSelectionContext();
+    const dateContext = new MediaDateContext();
+    const calendar = document.createElement(
+      ACTIVITY_CALENDAR_TAG,
+    ) as ActivityCalendar;
+    calendar.locale = { language: "en", time_zone: "UTC" };
+    calendar.cameraSelection = cameraSelection;
+    calendar.dateContext = dateContext;
+    calendar.historyDays = 5;
+    calendar.targetModuleId = "camera-module";
+    document.body.append(calendar);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    dateContext.publishAvailableDates("camera.front", calendar, [
+      "2026-09-01",
+      "2026-11-09",
+    ]);
+
+    await calendar.updateComplete;
+    calendar.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".calendar-trigger")
+      ?.click();
+    await calendar.updateComplete;
+    calendar.shadowRoot
+      ?.querySelector<HTMLButtonElement>(
+        '.month-button[aria-label="Previous month"]',
+      )
+      ?.click();
+    await calendar.updateComplete;
+    calendar.shadowRoot
+      ?.querySelector<HTMLButtonElement>(
+        '.month-button[aria-label="Previous month"]',
+      )
+      ?.click();
+    await calendar.updateComplete;
+
+    const historical = calendar.shadowRoot?.querySelector<HTMLButtonElement>(
+      '.day[aria-label^="September 1, 2026"]',
+    );
+    expect(historical?.disabled).toBe(false);
+    historical?.click();
+    expect(dateContext.selectedDate("camera.front")).toBe("2026-09-01");
+  });
 });

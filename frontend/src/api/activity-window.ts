@@ -23,6 +23,8 @@ export interface ActivityWindowOptions {
   readonly bypassCache?: boolean;
   readonly historyDays: number;
   readonly limit?: number;
+  readonly selectedDate?: string;
+  readonly timezone?: string;
 }
 
 /** Retrieve one newest-first activity page within the configured history. */

@@ -1,6 +1,11 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import { listReviewIndex, type ReviewIndexItem } from "../../api/reviews";
+import {
+  listReviewDates,
+  listReviewIndex,
+  type ReviewIndexItem,
+} from "../../api/reviews";
+import { resolvedHomeAssistantTimeZone } from "../../core/date-time";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type {
   CameraSelectionContext,
@@ -16,6 +21,7 @@ interface ActiveCameraReviewIndexContext {
 
 /** Loads lightweight filter and calendar metadata independently of review tiles. */
 export class ActiveCameraReviewIndexController implements ReactiveController {
+  public availableDates: readonly string[] = [];
   public items: readonly ReviewIndexItem[] = [];
   public loading = false;
 
@@ -24,6 +30,7 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
   private _generation = 0;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
+  private _lastTimezone?: string;
   private _subscribedSelection?: CameraSelectionContext;
   private _subscribedTarget = "";
   private _unsubscribe?: () => void;
@@ -64,6 +71,7 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
       this._subscribedSelection = context.cameraSelection;
       this._subscribedTarget = context.targetModuleId;
       this._activeScopeKey = "";
+      this.availableDates = [];
       this.items = [];
       this._generation += 1;
       if (context.cameraSelection && context.targetModuleId) {
@@ -75,9 +83,11 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
     }
     const queryChanged =
       context.api?.identity !== this._lastApiIdentity ||
-      context.historyDays !== this._lastHistoryDays;
+      context.historyDays !== this._lastHistoryDays ||
+      resolvedHomeAssistantTimeZone(context.api?.locale) !== this._lastTimezone;
     this._lastApiIdentity = context.api?.identity;
     this._lastHistoryDays = context.historyDays;
+    this._lastTimezone = resolvedHomeAssistantTimeZone(context.api?.locale);
     if (!selectionChanged && queryChanged && this._activeScopeKey) {
       void this._load(this._activeScopeKey.split("\u0000"));
     }
@@ -98,6 +108,7 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
     const scopeKey = entityIds.join("\u0000");
     if (scopeKey === this._activeScopeKey) return;
     this._activeScopeKey = scopeKey;
+    this.availableDates = [];
     this.items = [];
     this._host.requestUpdate();
     if (entityIds.length > 0) void this._load(entityIds);
@@ -109,22 +120,28 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
     const scopeKey = entityIds.join("\u0000");
     if (!api || !scopeKey) return;
     const generation = ++this._generation;
+    const timezone = resolvedHomeAssistantTimeZone(api.locale);
     this.loading = true;
     this._host.requestUpdate();
     try {
-      const results = await Promise.allSettled(
-        entityIds.map((entityId) =>
-          listReviewIndex(api, entityId, context.historyDays),
+      const [indexResults, dateResults] = await Promise.all([
+        Promise.allSettled(
+          entityIds.map((entityId) =>
+            listReviewIndex(api, entityId, context.historyDays),
+          ),
         ),
-      );
-      if (results.every(({ status }) => status === "rejected")) {
+        Promise.allSettled(
+          entityIds.map((entityId) => listReviewDates(api, entityId, timezone)),
+        ),
+      ]);
+      if (indexResults.every(({ status }) => status === "rejected")) {
         this._onError();
         return;
       }
       if (generation !== this._generation || scopeKey !== this._activeScopeKey)
         return;
       const items = new Map<string, ReviewIndexItem>();
-      for (const result of results) {
+      for (const result of indexResults) {
         if (result.status !== "fulfilled") continue;
         for (const item of result.value) items.set(item.id, item);
       }
@@ -132,6 +149,13 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
         (left, right) =>
           right.start_time - left.start_time || left.id.localeCompare(right.id),
       );
+      this.availableDates = [
+        ...new Set(
+          dateResults.flatMap((result) =>
+            result.status === "fulfilled" ? result.value : [],
+          ),
+        ),
+      ].sort();
     } finally {
       if (generation === this._generation) {
         this.loading = false;
