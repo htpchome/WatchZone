@@ -64,3 +64,28 @@ async def proxy_media_resource(
         upstream.release()
     await response.write_eof()
     return response
+
+
+async def fetch_media_text(
+    request: web.Request,
+    *,
+    url: str,
+    headers: dict[str, str],
+    verify_ssl: bool,
+) -> str:
+    """Fetch one small authenticated text resource from its provider."""
+    upstream = None
+    try:
+        upstream = await async_get_clientsession(request.app[KEY_HASS]).get(
+            url,
+            headers=headers,
+            ssl=verify_ssl,
+            timeout=_MEDIA_TIMEOUT,
+        )
+        upstream.raise_for_status()
+        return await upstream.text()
+    except (ClientError, TimeoutError, UnicodeError) as err:
+        raise web.HTTPBadGateway() from err
+    finally:
+        if upstream is not None:
+            upstream.release()

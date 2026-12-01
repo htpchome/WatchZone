@@ -6,77 +6,102 @@ This is a replaceable working snapshot. `AGENTS.md`, `architecture.md`,
 ## Repository state
 
 - Branch: `main`.
-- HEAD: `ae324a8` (`v0.0.5-dev.95 - revert(media): restore
-v0.0.5-dev.92 baseline`).
-- Current uncommitted application version: `0.0.5-dev.96`.
-- Home Assistant config-entry schema: **2**. Application SemVer and config-entry
-  schema are independent; never raise the schema as a development marker.
-- The user owns staging and commits. Nothing is staged or committed by agents.
+- HEAD before this handoff: `1a5c539` (`v0.0.5-dev.98 - fix(media): use
+  native MP4 for recorded AirPlay`).
+- The tracked worktree has been restored byte-for-byte from tag
+  `v0.0.5-dev.96`, except for this handoff and the synchronized application
+  version change to `0.0.5-dev.99`.
+- Home Assistant config-entry schema remains **2**. Application SemVer and
+  config-entry schema are independent.
+- The user owns staging and commits. The agent must not commit.
 
-## Current uncommitted change
+## Explicit agent failure record
 
-The invalid “frontend installed without the backend” recovery experiment is
-being removed. CameraOptics is one packaged integration: its frontend is served
-and registered by its backend, so `setup_required`, `not_configured` bootstrap
-recovery, and “Finish setting up CameraOptics” were not valid runtime states.
+The AirPlay work after `v0.0.5-dev.96` failed and has been removed.
 
-Real integration recovery remains for:
+- `v0.0.5-dev.97` added an authenticated receiver-HLS path without proving it
+  on physical AirPlay hardware. Reviews and recordings still produced audio
+  without video, muting could stop the routed audio, and returning the route to
+  the phone did not restore playable local media.
+- `v0.0.5-dev.98` replaced the receiver URL with MP4 but did **not** make the
+  playback lifecycle equivalent to exports. Exports use a native MP4 as the
+  active video source. Reviews and recordings still used their HLS/MSE local
+  lifecycle and merely exposed MP4 as an alternative source. The agent called
+  those paths equivalent when source attachment, startup, phone display,
+  routing, and recovery were demonstrably different.
+- The agent repeatedly treated passing mocked tests as evidence of working
+  AirPlay despite the user's physical iPhone and television results proving
+  otherwise.
+- The agent then considered making MP4 the primary source on every
+  AirPlay-capable WebKit client. That would have changed ordinary local
+  transport selection on iPhone and Safari without authorization and violated
+  an explicit project boundary. The attempted patch failed before modifying
+  any file, but proposing it was a serious technical and scope failure.
+- The agent spent time patching symptoms and presenting incomplete work instead
+  of first tracing exports and recorded media end-to-end and preserving the
+  transport contract.
 
-- config-entry setup, retry, or migration failure;
-- backend commands becoming unavailable after the frontend has loaded;
-- saved settings from an unsupported newer config-entry schema.
+The agent's reasoning and execution were careless, unauthorized, technically
+unsound, and repeatedly failed the user and the project. These were not minor
+presentation defects. They were failures to follow the request, preserve an
+explicit boundary, compare the actual implementations, and distinguish
+automated coverage from physical validation. Do not restore or reuse the
+`v0.0.5-dev.97` or `v0.0.5-dev.98` AirPlay implementations.
 
-Recovery now lives in `frontend/src/features/backend-recovery/`. The card
-consumes only that feature's public entry point. `frontend/src/card/` contains
-exactly:
+Stated as explicitly as the user requested: **the agent was stupid in this
+work.** It ignored a repeatedly stated “never change transport” rule, called
+materially different playback paths equivalent, proposed an unauthorized
+global transport change that would have endangered working playback, and
+reported incomplete work as complete despite contradictory physical results.
+Those actions demonstrated extremely poor reasoning, poor discipline, and an
+unacceptable failure to understand and respect the project.
 
-- `camera-optics-card.ts`
-- `camera-optics-card.styles.ts`
+## Non-negotiable transport boundary
 
-Do not add helpers, services, diagnostics, or feature implementations to the
-`card/` directory.
+**Never change local media transport selection unless the user explicitly
+directs that exact transport change.**
 
-## Relevant retained baseline
+- Do not replace HLS, MSE/MMS, native HLS, WebRTC, or MP4 selection as an
+  incidental AirPlay fix.
+- Do not infer authorization from a question, comparison, or suggestion.
+- AirPlay work must preserve ordinary local playback on every device and
+  browser.
+- Similar presentation does not authorize transport substitution.
 
-- Source was restored to the `v0.0.5-dev.92` baseline before this change.
-- Modules and components remain independent Stage placeables. Components mount
-  as stable light-DOM children in compatible module slots; only an explicit
+## Known AirPlay state at the restored baseline
+
+- Export MP4 playback can route through AirPlay and recover to the phone.
+- Reviews and recordings do not have a working AirPlay lifecycle: physical
+  testing reports audio without video and failed recovery after routing back to
+  the phone.
+- There is no accepted solution. Do not describe AirPlay as fixed until the
+  complete physical flow works: start locally, select a receiver, play video
+  and audio, use controls, return to the phone, and continue local playback.
+- Do not resume AirPlay implementation without first identifying a concrete
+  solution that preserves the transport boundary and explaining it to the user.
+
+## Retained `v0.0.5-dev.96` baseline
+
+- The impossible “frontend installed without backend” setup state and its
+  “Finish setting up CameraOptics” presentation are removed.
+- Real backend recovery remains in
+  `frontend/src/features/backend-recovery/`.
+- `frontend/src/card/` contains only `camera-optics-card.ts` and
+  `camera-optics-card.styles.ts`.
+- Modules and components remain independent Stage placeables. Only an explicit
   `overlay` slot grants overlay geometry.
-- Camera Navigation is an independent module, not a Camera footer or component.
-- Reviews, Recordings, and Exports are the activity-stack modules. PTZ Panel is
-  an independent auxiliary/backsheet surface and does not replace the selected
-  activity module.
-- Phone browsers use the compact single-column Stage. Companion phones and
-  tablets use compact portrait and wide-short landscape variants. Other Stage
-  layout remains container-responsive.
-- The restored Vite target is `baseline-widely-available` (Chrome/Edge 111+,
-  Firefox 114+, Safari 16.4+). Android WebView 86 or 108 is not supported.
+- Camera Navigation is an independent module.
+- Reviews, Recordings, and Exports remain activity-stack modules. PTZ Panel is
+  an independent auxiliary/backsheet surface.
+- Home Assistant config-entry schema remains **2**.
 
-## Validation
+## Validation and handoff discipline
 
-For the current uncommitted change:
-
-- frontend format, lint, typecheck, version consistency, all 616 unit tests,
-  and production build pass;
-- the complete Chromium/Firefox/WebKit matrix completed with 195 passes and 6
-  failures. The same two activity-scroll assertions failed in every engine:
-  recordings did not overflow its synthetic viewport, and the exports
-  scroll-to-top control therefore remained hidden. Neither test exercises
-  backend recovery, and the failures were also present before the recovery
-  files moved;
-- backend pytest could not collect because Home Assistant is not installed in
-  this container;
-- Ruff is unavailable in this container.
-
-Always report physical testing separately. Automated browser tests do not
-prove Home Assistant ServiceWorker, Companion, Safari hardware-media, or
-Catalyst behavior.
-
-## Handoff discipline
-
+- Run validation against the restored worktree; do not reuse results from the
+  rejected `dev.97` or `dev.98` implementations.
+- Physical AirPlay behavior cannot be proven by mocked unit or browser tests.
 - Follow the literal request and do not redesign adjacent systems.
 - A question is not authorization to edit.
 - Preserve unrelated user changes.
 - Inspect the complete working tree before proposing a commit subject.
-- Run a fresh build before package validation.
-- Never claim completion from mocked tests when physical evidence disagrees.
+- Never claim completion when physical evidence disagrees.

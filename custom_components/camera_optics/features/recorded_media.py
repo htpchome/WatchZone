@@ -18,10 +18,7 @@ class RecordedMediaService:
         self._providers = providers
 
     async def async_resolve(
-        self,
-        entity_id: str,
-        start_time: float,
-        end_time: float,
+        self, entity_id: str, start_time: float, end_time: float, asset: str
     ) -> RecordedMediaResource:
         """Resolve a bounded recording range through the camera owner."""
         entry = er.async_get(self._hass).async_get(entity_id)
@@ -29,7 +26,7 @@ class RecordedMediaService:
         if provider is None:
             raise HomeAssistantError("Recorded media is unavailable for this camera")
         return await provider.async_resolve_recorded_media(
-            self._hass, entity_id, start_time, end_time
+            self._hass, entity_id, start_time, end_time, asset
         )
 
     async def async_close(self) -> None:

@@ -39,5 +39,6 @@ class RecordedMediaProvider(Protocol):
         entity_id: str,
         start_time: float,
         end_time: float,
+        asset: str,
     ) -> RecordedMediaResource:
         """Resolve one bounded recording range for backend proxying."""

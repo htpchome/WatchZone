@@ -40,6 +40,7 @@ import {
   promptRemotePlayback,
   remotePlaybackSupported,
   showAirPlayPicker,
+  suspendAirPlay,
 } from "../../core/remote-playback";
 import type {
   RecordedMediaDimensions,
@@ -735,8 +736,8 @@ export class RecordedVideoPlayer extends LitElement {
     if (video.webkitCurrentPlaybackTargetIsWireless === false) {
       queueMicrotask(() => {
         if (this.isConnected && this._video() === video) {
-          this._playback.resumeLocalPlayback(video);
           void playMediaElement(video);
+          suspendAirPlay(video);
           this._syncControlState();
         }
       });

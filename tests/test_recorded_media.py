@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from custom_components.camera_optics.api.recorded_media import (
+    _rewrite_manifest,
     add_remote_playback_source,
     recorded_media_path,
 )
@@ -20,11 +21,51 @@ def test_remote_playback_source_is_explicit_and_frontend_signable() -> None:
 
     assert payload["playback_sources"] == [
         {
+            "content_type": "application/x-mpegURL",
+            "remote_playback_only": True,
+            "transport": "hls",
+            "url": recorded_media_path("camera.front", 100.25, 110.5, "master.m3u8"),
+        },
+        {
             "content_type": "video/mp4",
             "remote_playback_only": True,
             "transport": "file",
-            "url": recorded_media_path("camera.front", 100.25, 110.5),
+            "url": recorded_media_path("camera.front", 100.25, 110.5, "recording.mp4"),
         },
+    ]
+
+
+def test_hls_manifest_rewrites_every_receiver_request(monkeypatch) -> None:
+    """Child playlists, init files, and segments receive independent signatures."""
+    signed_paths: list[str] = []
+
+    def sign_path(_hass, path: str, _expiration) -> str:
+        signed_paths.append(path)
+        return f"{path}?authSig=test-{len(signed_paths)}"
+
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.recorded_media.async_sign_path",
+        sign_path,
+    )
+
+    rewritten = _rewrite_manifest(
+        SimpleNamespace(),
+        '#EXTM3U\nindex.m3u8\n#EXT-X-MAP:URI="init-v1.mp4"\nseg-1.m4s\n',
+        "camera.front",
+        100,
+        110,
+    )
+
+    assert (
+        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?authSig=test-1"
+    ) in rewritten
+    assert 'URI="/api/camera_optics/recorded-media/camera.front/100/110/' in rewritten
+    assert "init-v1.mp4?authSig=test-2" in rewritten
+    assert "seg-1.m4s?authSig=test-3" in rewritten
+    assert signed_paths == [
+        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8",
+        "/api/camera_optics/recorded-media/camera.front/100/110/init-v1.mp4",
+        "/api/camera_optics/recorded-media/camera.front/100/110/seg-1.m4s",
     ]
 
 
@@ -44,15 +85,12 @@ async def test_frigate_recorded_media_preserves_provider_auth(monkeypatch) -> No
     )
 
     resource = await FrigateRecordedMediaProvider().async_resolve_recorded_media(
-        SimpleNamespace(),
-        "camera.front",
-        100.25,
-        110.5,
+        SimpleNamespace(), "camera.front", 100.25, 110.5, "master.m3u8"
     )
 
     assert resource.url == (
-        "https://frigate.local/api/front%20door/start/100.25/end/110.5/clip.mp4"
+        "https://frigate.local/vod/front%20door/start/100.25/end/110.5/master.m3u8"
     )
     assert resource.headers == {"Authorization": "Bearer test"}
-    assert resource.content_type == "video/mp4"
+    assert resource.content_type == "application/vnd.apple.mpegurl"
     assert resource.verify_ssl is False

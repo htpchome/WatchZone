@@ -78,10 +78,10 @@ describe("recorded-media route pickers", () => {
         url: "https://example.test/recording.mp4",
       },
     ]);
-    expect(remotePlaybackSourceAvailable(video)).toBe(true);
+    expect(remotePlaybackSourceAvailable(video)).toBe(false);
     expect(airPlaySupported(video, true)).toBe(true);
-    expect(video.disableRemotePlayback).toBe(false);
-    expect(video.getAttribute("x-webkit-airplay")).toBe("allow");
+    expect(video.disableRemotePlayback).toBe(true);
+    expect(video.getAttribute("x-webkit-airplay")).toBe("deny");
     showAirPlayPicker(video);
     expect(video.disableRemotePlayback).toBe(false);
     expect(video.getAttribute("x-webkit-airplay")).toBe("allow");

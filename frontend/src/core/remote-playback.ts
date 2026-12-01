@@ -75,6 +75,8 @@ export function setRemotePlaybackSourceAlternatives(
   video: HTMLVideoElement,
   alternatives: readonly RemotePlaybackSourceAlternative[],
 ): void {
+  if (airPlayPickerSupported(video)) suspendAirPlay(video);
+  else video.disableRemotePlayback = false;
   clearRemotePlaybackSourceAlternative(video);
   alternatives.forEach(({ contentType, url }) => {
     const source = document.createElement("source");
@@ -83,10 +85,6 @@ export function setRemotePlaybackSourceAlternatives(
     source.type = contentType;
     video.append(source);
   });
-  video.disableRemotePlayback = false;
-  if (airPlayPickerSupported(video)) {
-    video.setAttribute("x-webkit-airplay", "allow");
-  }
 }
 
 export function clearRemotePlaybackSourceAlternative(
