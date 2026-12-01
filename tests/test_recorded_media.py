@@ -50,22 +50,22 @@ def test_hls_manifest_rewrites_every_receiver_request(monkeypatch) -> None:
 
     rewritten = _rewrite_manifest(
         SimpleNamespace(),
-        '#EXTM3U\nindex.m3u8\n#EXT-X-MAP:URI="init-v1.mp4"\nseg-1.m4s\n',
+        '#EXTM3U\nindex.m3u8?v=one\n#EXT-X-MAP:URI="init-v1.mp4?v=one"\nseg-1.m4s?v=one\n',
         "camera.front",
         100,
         110,
     )
 
     assert (
-        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?authSig=test-1"
+        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?v=one&authSig=test-1"
     ) in rewritten
     assert 'URI="/api/camera_optics/recorded-media/camera.front/100/110/' in rewritten
-    assert "init-v1.mp4?authSig=test-2" in rewritten
-    assert "seg-1.m4s?authSig=test-3" in rewritten
+    assert "init-v1.mp4?v=one&authSig=test-2" in rewritten
+    assert "seg-1.m4s?v=one&authSig=test-3" in rewritten
     assert signed_paths == [
-        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8",
-        "/api/camera_optics/recorded-media/camera.front/100/110/init-v1.mp4",
-        "/api/camera_optics/recorded-media/camera.front/100/110/seg-1.m4s",
+        "/api/camera_optics/recorded-media/camera.front/100/110/index.m3u8?v=one",
+        "/api/camera_optics/recorded-media/camera.front/100/110/init-v1.mp4?v=one",
+        "/api/camera_optics/recorded-media/camera.front/100/110/seg-1.m4s?v=one",
     ]
 
 
@@ -85,11 +85,16 @@ async def test_frigate_recorded_media_preserves_provider_auth(monkeypatch) -> No
     )
 
     resource = await FrigateRecordedMediaProvider().async_resolve_recorded_media(
-        SimpleNamespace(), "camera.front", 100.25, 110.5, "master.m3u8"
+        SimpleNamespace(),
+        "camera.front",
+        100.25,
+        110.5,
+        "master.m3u8",
+        (("v", "one"),),
     )
 
     assert resource.url == (
-        "https://frigate.local/vod/front%20door/start/100.25/end/110.5/master.m3u8"
+        "https://frigate.local/vod/front%20door/start/100.25/end/110.5/master.m3u8?v=one"
     )
     assert resource.headers == {"Authorization": "Bearer test"}
     assert resource.content_type == "application/vnd.apple.mpegurl"

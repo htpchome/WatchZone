@@ -10,6 +10,8 @@ const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
+  startPositions: [] as number[],
+  supported: true,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -20,7 +22,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     };
 
     public static isSupported(): boolean {
-      return true;
+      return hlsTestState.supported;
     }
 
     public media: HTMLVideoElement | null = null;
@@ -87,6 +89,9 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       this.media = null;
     }
     public resumeBuffering(): void {}
+    public startLoad(startPosition = -1): void {
+      hlsTestState.startPositions.push(startPosition);
+    }
   },
 }));
 
@@ -137,6 +142,7 @@ describe("RecordedMediaPlaybackController", () => {
   });
 
   it("reuses the initial signature and signs each exact HLS child request", async () => {
+    hlsTestState.supported = true;
     hlsTestState.attachCount = 0;
     hlsTestState.openedUrls.length = 0;
     const signedPaths: string[] = [];
@@ -207,6 +213,7 @@ describe("RecordedMediaPlaybackController", () => {
   });
 
   it("uses only the receiver-safe source for managed AirPlay", async () => {
+    hlsTestState.supported = true;
     const signedPaths: string[] = [];
     const api = {
       callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => {
@@ -257,6 +264,101 @@ describe("RecordedMediaPlaybackController", () => {
     ).toBe(
       "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
     );
+    expect(video.disableRemotePlayback).toBe(false);
+  });
+
+  it("uses receiver-safe HLS for native WebKit playback", async () => {
+    hlsTestState.supported = false;
+    const api = {
+      callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => ({
+        path: `${String(message.path)}?authSig=exact`,
+      })),
+      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+    };
+    const controller = new RecordedMediaPlaybackController(
+      () => api as never,
+      vi.fn(),
+      vi.fn(),
+    );
+    const video = document.createElement("video");
+    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.spyOn(video, "canPlayType").mockReturnValue("probably");
+    vi.spyOn(video, "load").mockImplementation(() => {
+      queueMicrotask(() => video.dispatchEvent(new Event("loadeddata")));
+    });
+    vi.spyOn(video, "pause").mockImplementation(() => undefined);
+    vi.spyOn(video, "play").mockResolvedValue(undefined);
+
+    await controller.load(video, {
+      id: "review-1",
+      kind: "video",
+      preferredTransport: "hls",
+      presentation: "review",
+      sources: [
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls",
+          url: "/api/frigate/main/vod/front/index.m3u8",
+        },
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          remote_playback_only: true,
+          transport: "hls",
+          url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+        },
+      ],
+      title: "Review",
+    });
+
+    expect(video.src).toBe(
+      "https://ha.example/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8?authSig=exact",
+    );
+    hlsTestState.supported = true;
+  });
+
+  it("reattaches managed HLS after AirPlay returns locally", async () => {
+    hlsTestState.supported = true;
+    hlsTestState.attachCount = 0;
+    hlsTestState.startPositions.length = 0;
+    const controller = new RecordedMediaPlaybackController(
+      () => undefined,
+      vi.fn(),
+      vi.fn(),
+    );
+    const video = document.createElement("video");
+    vi.spyOn(video, "load").mockImplementation(() => undefined);
+    vi.spyOn(video, "pause").mockImplementation(() => undefined);
+    vi.spyOn(video, "play").mockResolvedValue(undefined);
+
+    await controller.load(video, {
+      id: "review-1",
+      kind: "video",
+      preferredTransport: "hls",
+      presentation: "review",
+      sources: [
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls",
+          url: "https://media.example/review.m3u8",
+        },
+      ],
+      title: "Review",
+    });
+    const hls = (controller as unknown as { _hls?: { detachMedia(): void } })
+      ._hls;
+    hls?.detachMedia();
+    Object.defineProperty(video, "currentTime", {
+      configurable: true,
+      value: 6,
+    });
+
+    controller.resumeLocalPlayback(video);
+
+    expect(hlsTestState.attachCount).toBe(2);
+    expect(hlsTestState.startPositions).toEqual([6]);
   });
 
   it("detaches a disconnecting file player from its signed source", () => {
