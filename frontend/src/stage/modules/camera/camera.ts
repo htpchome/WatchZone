@@ -5,8 +5,6 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_GROUP_VIEW_TAG,
-  CAMERA_LIVE_CONTROL_EVENT,
-  CAMERA_LIVE_CONTROLS_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
   CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
   CAMERA_TAG,
@@ -36,8 +34,6 @@ import type { CameraGestureLockDetail } from "../../camera-presentation/live/pre
 import type { CameraNativeFullscreenChangeDetail } from "../../../core/fullscreen";
 import type { CameraOverlayVisibilityDetail } from "../../camera-presentation/live/presentation";
 import "../../camera-presentation/camera-view";
-import "../../camera-presentation/live-controls";
-import type { CameraLiveControlEventDetail } from "../../camera-presentation/live-controls";
 import "./camera-group-view";
 import type { CameraGroupMode } from "./camera-group-view";
 import { cameraStyles } from "./camera.styles";
@@ -81,7 +77,6 @@ interface CameraPresentationItem {
 
 const cameraViewTag = unsafeStatic(CAMERA_VIEW_TAG);
 const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
-const cameraLiveControlsTag = unsafeStatic(CAMERA_LIVE_CONTROLS_TAG);
 
 /** Camera module root: owns ordered views and carousel selection only. */
 export class CameraModule extends LitElement {
@@ -105,18 +100,15 @@ export class CameraModule extends LitElement {
   };
 
   private _activeIndex = 0;
-  private _activeMuted = true;
-  private _boundCameraSession?: CameraSessionContext;
   private readonly _groupModes = new Map<string, CameraGroupMode>();
   private _deepLinkLoad?: Promise<void>;
   private _deepLink?: DeepLinkController;
   private _navigationVisible = false;
-  private _releaseControlSurfaceOverlayHold?: () => void;
+  private _releaseNavigationOverlayHold?: () => void;
   private _selectionSettled = true;
   private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
   private _takeoverSelectionIndex?: number;
   private _slideshowAdvancing = false;
-  private _unsubscribeCameraSession?: () => void;
   private readonly _carousel = new CameraCarouselController(
     this,
     (index, settled) => this._select(index, settled),
@@ -198,10 +190,6 @@ export class CameraModule extends LitElement {
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
     );
-    this.addEventListener(
-      CAMERA_LIVE_CONTROL_EVENT,
-      this._handleLiveControl as EventListener,
-    );
     this._publishSelection();
     this.requestUpdate();
   }
@@ -262,7 +250,7 @@ export class CameraModule extends LitElement {
   }
 
   public disconnectedCallback(): void {
-    this._handleControlSurfacePointerLeave();
+    this._handleNavigationPointerLeave();
     this._previousNavigationMotion.disconnect();
     this._nextNavigationMotion.disconnect();
     this.removeEventListener(
@@ -277,20 +265,12 @@ export class CameraModule extends LitElement {
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
     );
-    this.removeEventListener(
-      CAMERA_LIVE_CONTROL_EVENT,
-      this._handleLiveControl as EventListener,
-    );
     getMediaSessionManager().clearCameraActivity(this);
-    this._unsubscribeCameraSession?.();
-    this._unsubscribeCameraSession = undefined;
-    this._boundCameraSession = undefined;
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
     super.disconnectedCallback();
   }
 
   protected willUpdate(): void {
-    this._bindCameraSession();
     this._activeIndex = Math.max(
       0,
       Math.min(this._carouselItems.length - 1, this._activeIndex),
@@ -327,8 +307,6 @@ export class CameraModule extends LitElement {
       role="region"
       aria-label=${this.localize("camera.views")}
       aria-roledescription="carousel"
-      @pointerenter=${this._handleControlSurfacePointerEnter}
-      @pointerleave=${this._handleControlSurfacePointerLeave}
     >
       <div class="swiper-wrapper">
         ${repeat(
@@ -389,12 +367,6 @@ export class CameraModule extends LitElement {
           </div>`,
         )}
       </div>
-      <${cameraLiveControlsTag}
-        class="video-controls"
-        .localize=${this.localize}
-        .muted=${this._activeMuted}
-        .visible=${this._navigationVisible}
-      ></${cameraLiveControlsTag}>
       <button
         class=${
           this._navigationVisible
@@ -407,6 +379,8 @@ export class CameraModule extends LitElement {
         ?inert=${!this._navigationVisible}
         tabindex=${this._navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
+        @pointerenter=${this._handleNavigationPointerEnter}
+        @pointerleave=${this._handleNavigationPointerLeave}
         @pointerdown=${this._stopPointerPropagation}
         @pointerup=${releaseTouchFocus}
         @click=${this._previous}
@@ -425,6 +399,8 @@ export class CameraModule extends LitElement {
         ?inert=${!this._navigationVisible}
         tabindex=${this._navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
+        @pointerenter=${this._handleNavigationPointerEnter}
+        @pointerleave=${this._handleNavigationPointerLeave}
         @pointerdown=${this._stopPointerPropagation}
         @pointerup=${releaseTouchFocus}
         @click=${this._next}
@@ -504,44 +480,18 @@ export class CameraModule extends LitElement {
     this._publishSelection();
   }
 
-  private readonly _handleControlSurfacePointerEnter = (
+  private readonly _handleNavigationPointerEnter = (
     event: PointerEvent,
   ): void => {
     if (event.pointerType === "touch") return;
-    this._releaseControlSurfaceOverlayHold ??=
+    this._releaseNavigationOverlayHold ??=
       this.cameraSession?.session?.holdOverlay();
   };
 
-  private readonly _handleControlSurfacePointerLeave = (): void => {
-    this._releaseControlSurfaceOverlayHold?.();
-    this._releaseControlSurfaceOverlayHold = undefined;
+  private readonly _handleNavigationPointerLeave = (): void => {
+    this._releaseNavigationOverlayHold?.();
+    this._releaseNavigationOverlayHold = undefined;
   };
-
-  private readonly _handleLiveControl = (
-    event: CustomEvent<CameraLiveControlEventDetail>,
-  ): void => {
-    if (event.detail.action !== "volume") return;
-    const session = this.cameraSession?.session;
-    session?.setMuted(!session.muted);
-    session?.revealOverlay();
-    this.requestUpdate();
-  };
-
-  private _bindCameraSession(): void {
-    if (this._boundCameraSession === this.cameraSession) return;
-    this._unsubscribeCameraSession?.();
-    this._boundCameraSession = this.cameraSession;
-    let binding = true;
-    this._unsubscribeCameraSession = this.cameraSession?.subscribe(
-      (session) => {
-        const muted = session?.muted ?? true;
-        if (muted === this._activeMuted) return;
-        this._activeMuted = muted;
-        if (!binding) this.requestUpdate();
-      },
-    );
-    binding = false;
-  }
 
   private _selectEntity = (entityId: string): void => {
     if (!CLIENT_PROFILE.isPhone) {

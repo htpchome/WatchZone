@@ -1,11 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const testPort = process.env.WZ_TEST_PORT ?? "5173";
-
 export default defineConfig({
   testDir: "tests/browser",
   use: {
-    baseURL: `http://127.0.0.1:${testPort}`,
+    baseURL: "http://127.0.0.1:5173",
     trace: "retain-on-failure",
   },
   projects: [
@@ -14,8 +12,8 @@ export default defineConfig({
     { name: "webkit", use: devices["Desktop Safari"] },
   ],
   webServer: {
-    command: `corepack yarn dev --host 127.0.0.1 --port ${testPort}`,
-    url: `http://127.0.0.1:${testPort}`,
+    command: "corepack yarn dev",
+    url: "http://127.0.0.1:5173",
     reuseExistingServer: !process.env.CI,
   },
 });

@@ -315,6 +315,8 @@ invent independent retention, audio-preference, retry, or eviction policies.
 CameraOptics tracks these values separately:
 
 - **User preference:** `default`, `muted`, or `unmuted` for a camera.
+- **Audible volume preference:** The last positive volume selected for a
+  camera, defaulting to `1` when absent.
 - **Forced mute reasons:** A set of temporary safety or platform conditions.
 - **Effective mute:** The state applied to the current media session.
 - **Autoplay status:** Whether the browser allowed the desired audible state.
@@ -334,6 +336,7 @@ restored when the final forced reason clears and browser policy permits.
 ### 9.2 Invariants
 
 - Automatic behavior never changes `user_preference`.
+- Automatic behavior never changes the audible volume preference.
 - Automatic behavior never unmutes a camera whose user preference is `muted`.
 - Muting because a session is hidden, parked, backgrounded, or loses audio
   focus adds a forced reason; it does not overwrite preference.
@@ -345,16 +348,21 @@ restored when the final forced reason clears and browser policy permits.
 
 ### 9.3 Scope and lifetime
 
-User mute preference is keyed by stable CameraOptics camera ID and scoped to:
+User mute and audible-volume preferences are keyed by stable CameraOptics
+camera ID and scoped to:
 
 - The current Home Assistant browser document and JavaScript realm.
 - The authenticated user represented by that document.
 
-It is held in memory by the document-scoped media-session manager. It survives
+They are held in memory by the document-scoped media-session manager. They survive
 card replacement, editor transitions, Home Assistant route changes, browser
 tab backgrounding, and window minimization while that document remains alive.
 A hard refresh, discarded tab, new browser tab, or new document clears the
-override and returns the camera to its configured startup default.
+preferences and returns the camera to its configured startup defaults.
+
+Setting user volume to zero records muted intent while preserving the last
+positive value. Unmuting restores that value, or `1` when the camera has no
+positive volume preference in the current document.
 
 The configured default may independently request unmuted startup for phone or
 tablet/desktop presentation classes. Both defaults are muted unless explicitly

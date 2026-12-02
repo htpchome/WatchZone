@@ -634,6 +634,7 @@ export class MediaSessionManager {
     string,
     CameraMutePreference
   >();
+  private readonly _cameraVolumePreferences = new Map<string, number>();
   private readonly _sessions = new Map<string, ManagedMediaSession>();
   private readonly _forcedMuteOwners = new Set<object>();
   private readonly _forcedMuteListeners = new Set<(active: boolean) => void>();
@@ -724,6 +725,15 @@ export class MediaSessionManager {
 
   public setCameraMuted(entityId: string, muted: boolean): void {
     this._cameraMutePreferences.set(entityId, muted ? "muted" : "unmuted");
+  }
+
+  public getCameraVolume(entityId: string): number | undefined {
+    return this._cameraVolumePreferences.get(entityId);
+  }
+
+  public setCameraVolume(entityId: string, volume: number): void {
+    if (!Number.isFinite(volume) || volume <= 0) return;
+    this._cameraVolumePreferences.set(entityId, Math.min(1, volume));
   }
 
   public acquireForcedMute(owner: object): void {

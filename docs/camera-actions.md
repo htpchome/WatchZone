@@ -1,25 +1,34 @@
 # Camera Actions
 
 This document defines ownership and lifecycle rules for camera actions. The
-live Camera surface owns one reusable bottom video-control presentation. Its
-provider-neutral UI primitive owns geometry only; Camera's live adapter maps
-buttons to typed intents. Action execution remains outside live connection
-adapters and follows the capability ownership rules below.
+current live Camera surface is media-only and initiates none of these actions.
+The active-camera session nevertheless exposes a narrow, nonvisual `controls`
+contract so a future presentation can bind working actions without importing a
+live connection adapter or duplicating action policy.
+
+The contract follows the focused physical camera, including within a camera
+group. It publishes capability and pending state with commands for snapshot,
+suspend/resume, volume, Cast, AirPlay, Picture-in-Picture, and fullscreen.
+Light, PTZ, and two-way-talk remain independently owned capability components;
+their presentation must consume the same active-camera session rather than
+copying their behavior into a generic button bar.
 
 ## Snapshot
 
-Live Camera currently exposes no snapshot action or frame-capture helper. A
-future snapshot Stage placeable may consume the active-camera session through a
-narrow typed contract. It must not add a control over video or start, stop, or
-replace a media session.
+The live presentation owns browser frame capture and exposes it through the
+active-camera control contract. Capture uses the active decoded video at its
+native dimensions, encodes one JPEG, and immediately releases the temporary
+canvas and download URL. It does not start, stop, or replace a media session.
+Snapshot availability is false until the active video has current image data.
 
 ## Picture-in-Picture
 
 - `picture-in-picture.ts` owns browser capability detection and native-control
   suppression. Recorded media may invoke its explicit custom PiP action.
-- Live Camera suppresses native video affordances but exposes no custom PiP
-  control. A future Stage action may target the active rendered video through
-  typed session context without putting PiP logic in a connection adapter.
+- Live Camera suppresses native video affordances and exposes PiP capability,
+  active state, and a toggle command through typed session context. It renders
+  no custom PiP control itself and keeps browser API logic out of connection
+  adapters.
 - Every video is suppressed before it is connected or painted. Video elements
   are not pointer hit targets; the parent media surface owns zoom and pan while
   the controls overlay owns action input. This prevents a transient browser
@@ -48,8 +57,22 @@ Suspension is a provider capability, not a live transport capability:
 3. `providers/<provider>/camera.py` translates the normalized operation into the
    provider's public Home Assistant contract. The Frigate provider currently
    uses `camera.turn_off` and `camera.turn_on`.
-4. A future external Stage action may issue normalized commands; live
-   presentation does not import provider code or issue provider commands.
+4. The active-camera control contract may issue normalized commands through
+   `CameraRuntimeController`; live presentation does not import provider code
+   or issue provider commands.
+
+## Audio
+
+Mute intent and the last audible volume are document-scoped, per-camera user
+preferences owned by the media-session manager. Setting volume to zero mutes.
+Unmuting after zero restores the last positive volume for that camera, or full
+volume when no earlier preference exists. Temporary forced mute reasons do not
+overwrite either preference. A future slider may display zero while effectively
+muted without losing the stored audible value.
+
+The future control presentation owns tap, long-press, hover, and dismissal
+timing. Those interaction rules must call the session commands; they must not
+be embedded in the audio or live-connection controllers.
 
 The selected provider is the sole authority for actual suspension state. For a
 Frigate-owned entity, the Frigate integration's reported camera state determines

@@ -3,6 +3,7 @@ import { html as staticHtml } from "lit/static-html.js";
 
 import {
   CAMERA_GESTURE_LOCK_EVENT,
+  CAMERA_LIVE_CONTROL_STATE_CHANGE_EVENT,
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
 } from "../../../core/constants";
@@ -24,6 +25,10 @@ import {
 import { ZoomController } from "../../../ui/zoom";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 import type { PresentedSource } from "./session.controller";
+import {
+  CameraLiveControlController,
+  type CameraLiveMediaControlState,
+} from "./control.controller";
 
 interface MediaDimensions {
   readonly height: number;
@@ -83,6 +88,20 @@ export class CameraLivePresentation extends LitElement {
       if (this.overlayInteractionEnabled) this._overlay.revealFromTouch();
     },
   });
+  private readonly _controls = new CameraLiveControlController(this, {
+    getFullscreenTarget: () =>
+      this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined,
+    getSnapshotKey: () => this.zoomKey,
+    onFullscreenExit: () => this._restoreActiveVideoAfterFullscreen(),
+    onStateChange: () => {
+      this.dispatchEvent(
+        new CustomEvent(CAMERA_LIVE_CONTROL_STATE_CHANGE_EVENT, {
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    },
+  });
   public active = true;
   public fallbackVideo?: HTMLVideoElement;
   public localize: LocalizeFunction = englishLocalize;
@@ -103,6 +122,30 @@ export class CameraLivePresentation extends LitElement {
 
   public get activeVideo(): HTMLVideoElement | undefined {
     return this._activeVideo;
+  }
+
+  public get mediaControlState(): CameraLiveMediaControlState {
+    return this._controls.state;
+  }
+
+  public takeSnapshot(): Promise<void> {
+    return this._controls.takeSnapshot();
+  }
+
+  public promptCast(): Promise<void> {
+    return this._controls.promptCast();
+  }
+
+  public showAirPlayPicker(): void {
+    this._controls.showAirPlayPicker();
+  }
+
+  public toggleFullscreen(): Promise<void> {
+    return this._controls.toggleFullscreen();
+  }
+
+  public togglePictureInPicture(): Promise<void> {
+    return this._controls.togglePictureInPicture();
   }
 
   public revealOverlay(): void {
@@ -421,7 +464,26 @@ export class CameraLivePresentation extends LitElement {
       video?.addEventListener(eventName, this._syncStageMediaDimensions);
     }
     this._activeVideo = video;
+    this._controls.setActiveVideo(video);
     this._syncStageMediaDimensions();
+  }
+
+  private _restoreActiveVideoAfterFullscreen(): void {
+    const video = this._activeVideo;
+    if (!video) return;
+    const host = this.renderRoot.querySelector<HTMLElement>(
+      this.selected === "fallback" ? ".fallback-host" : ".webrtc-host",
+    );
+    if (!host) return;
+    host.append(video);
+    refreshNativePictureInPictureSuppression(video);
+    setMediaElementMuted(video, this.muted);
+    void playMediaElement(video).catch(() => undefined);
+    if (this.selected === "webrtc" && this.webRtcStream) {
+      this._cancelWebRtcAdvanceObserver();
+      this._syncWebRtcVideo();
+    }
+    this._emitMediaAttached(video);
   }
 
   private readonly _handlePosterLoaded = (event: Event): void => {

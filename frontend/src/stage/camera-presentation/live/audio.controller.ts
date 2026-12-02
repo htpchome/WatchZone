@@ -40,6 +40,7 @@ export class CameraAudioController implements ReactiveController {
   private _talkUnmuteOverride = false;
   private _presentationActive = false;
   private _unsubscribeForcedMute?: () => void;
+  private _lastAudibleVolume?: number;
   private _volume = 1;
 
   public constructor(
@@ -144,10 +145,21 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public toggleUserMute(): void {
+    if (!this._muted && this._volume > 0) {
+      this._lastAudibleVolume = this._volume;
+    }
     this.setUserMuted(!this._muted);
   }
 
   public setUserMuted(muted: boolean): void {
+    if (!muted && this._volume === 0) {
+      this._volume =
+        this._lastAudibleVolume ??
+        (this._entityId
+          ? getMediaSessionManager().getCameraVolume(this._entityId)
+          : undefined) ??
+        1;
+    }
     if (this._talkAudioActive) this._talkUnmuteOverride = false;
     this._desiredMuted = muted;
     this._autoplayBlocked = false;
@@ -163,9 +175,20 @@ export class CameraAudioController implements ReactiveController {
   public setUserVolume(volume: number): void {
     if (!Number.isFinite(volume)) return;
     const nextVolume = Math.max(0, Math.min(1, volume));
-    if (nextVolume === this._volume) return;
+    if (nextVolume === 0 && this._volume > 0) {
+      this._lastAudibleVolume = this._volume;
+    } else if (nextVolume > 0) {
+      this._lastAudibleVolume = nextVolume;
+      if (this._entityId) {
+        getMediaSessionManager().setCameraVolume(this._entityId, nextVolume);
+      }
+    }
+    if (nextVolume === this._volume && this._muted === (nextVolume === 0))
+      return;
     this._volume = nextVolume;
     this.syncMediaState();
+    this.setUserMuted(nextVolume === 0);
+    this._host.requestUpdate();
   }
 
   public setTalkAudioActive(active: boolean): void {
@@ -182,7 +205,12 @@ export class CameraAudioController implements ReactiveController {
     this._autoplayBlocked = false;
     if (!this._entityId) {
       this._desiredMuted = true;
+      this._lastAudibleVolume = undefined;
+      this._volume = 1;
     } else {
+      const volume = getMediaSessionManager().getCameraVolume(this._entityId);
+      this._lastAudibleVolume = volume;
+      this._volume = volume ?? 1;
       const startsUnmuted = detectClientProfile().isPhone
         ? this._startUnmutedPhone
         : this._startUnmutedPcTablet;

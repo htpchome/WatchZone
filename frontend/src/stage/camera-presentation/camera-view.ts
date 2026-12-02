@@ -2,11 +2,15 @@ import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
+  CAMERA_LIVE_CONTROL_STATE_CHANGE_EVENT,
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_VIEW_TAG,
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
-import type { CameraSessionContext } from "../camera-session-context";
+import type {
+  ActiveCameraSession,
+  CameraSessionContext,
+} from "../camera-session-context";
 import type {
   FrigateFallbackTransport,
   LiveConnectionType,
@@ -170,7 +174,19 @@ export class CameraView extends LitElement {
     );
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener(
+      CAMERA_LIVE_CONTROL_STATE_CHANGE_EVENT,
+      this._handleControlStateChange,
+    );
+  }
+
   public disconnectedCallback(): void {
+    this.removeEventListener(
+      CAMERA_LIVE_CONTROL_STATE_CHANGE_EVENT,
+      this._handleControlStateChange,
+    );
     this.cameraSession?.clear(this);
     super.disconnectedCallback();
   }
@@ -180,37 +196,59 @@ export class CameraView extends LitElement {
       this.cameraSession?.clear(this);
       return;
     }
-    this.cameraSession?.publish(this, {
-      available:
-        this.available &&
-        this._runtime.snapshot?.available !== false &&
-        this._runtime.snapshot?.suspended !== true,
-      entityId: this.entityId,
-      connection: this.connection,
-      incomingStream: this._session.webRtcStream,
-      label: this.label,
-      muted: this._audio.muted,
-      overlayVisible: this.overlayVisible,
-      overlayOwner: this,
-      holdOverlay: () => this._presentation?.holdOverlay() ?? (() => undefined),
-      retainIncomingAudio: () => this._session.retainIncomingAudio(),
-      revealOverlay: () => this._presentation?.revealOverlay(),
-      setMuted: (muted) => this._audio.setUserMuted(muted),
-      setTalkAudioActive: (active) => this._audio.setTalkAudioActive(active),
-      zoomDisplay: (direction) => this._presentation?.zoomDisplay(direction),
-    });
+    this.cameraSession?.publish(this, this._createSession(this.entityId));
   }
 
-  public getSession():
-    import("../camera-session-context").ActiveCameraSession | undefined {
+  public getSession(): ActiveCameraSession | undefined {
     if (!this.entityId) return undefined;
+    return this._createSession(this.entityId);
+  }
+
+  private _createSession(entityId: string): ActiveCameraSession {
+    const runtime = this._runtime.snapshot;
+    const presentation = this._presentation;
+    const mediaControls = presentation?.mediaControlState;
     return {
       available:
         this.available &&
-        this._runtime.snapshot?.available !== false &&
-        this._runtime.snapshot?.suspended !== true,
-      entityId: this.entityId,
+        runtime?.available !== false &&
+        runtime?.suspended !== true,
+      entityId,
       connection: this.connection,
+      controls: {
+        airPlaySupported: mediaControls?.airPlaySupported ?? false,
+        castSupported: mediaControls?.castSupported ?? false,
+        fullscreenActive: mediaControls?.fullscreenActive ?? false,
+        fullscreenSupported: mediaControls?.fullscreenSupported ?? false,
+        pictureInPictureActive: mediaControls?.pictureInPictureActive ?? false,
+        pictureInPictureSupported:
+          mediaControls?.pictureInPictureSupported ?? false,
+        snapshotAvailable: mediaControls?.snapshotAvailable ?? false,
+        snapshotPending: mediaControls?.snapshotPending ?? false,
+        suspendPending: this._runtime.pending,
+        suspendSupported: runtime?.supported === true,
+        suspended: runtime?.suspended === true,
+        volume: this._audio.muted ? 0 : this._audio.volume,
+        promptCast: () =>
+          presentation?.promptCast() ??
+          Promise.reject(new Error("Cast is not supported.")),
+        setSuspended: (suspended, resumeAfterSeconds) =>
+          this.setSuspended(suspended, resumeAfterSeconds),
+        setVolume: (volume) => this._audio.setUserVolume(volume),
+        showAirPlayPicker: () => {
+          if (!presentation) throw new Error("AirPlay is not supported.");
+          presentation.showAirPlayPicker();
+        },
+        takeSnapshot: () =>
+          presentation?.takeSnapshot() ??
+          Promise.reject(new Error("The live frame is not ready yet.")),
+        toggleFullscreen: () =>
+          presentation?.toggleFullscreen() ??
+          Promise.reject(new Error("Fullscreen is not supported.")),
+        togglePictureInPicture: () =>
+          presentation?.togglePictureInPicture() ??
+          Promise.reject(new Error("Picture-in-Picture is not supported.")),
+      },
       incomingStream: this._session.webRtcStream,
       label: this.label,
       muted: this._audio.muted,
@@ -233,8 +271,26 @@ export class CameraView extends LitElement {
     this._audio.setUserMuted(muted);
   }
 
+  public setVolume(volume: number): void {
+    this._audio.setUserVolume(volume);
+  }
+
+  public async setSuspended(
+    suspended: boolean,
+    resumeAfterSeconds?: number,
+  ): Promise<void> {
+    if (this._runtime.snapshot?.supported !== true) {
+      throw new Error("Camera suspension is not supported.");
+    }
+    await this._runtime.setSuspended(suspended, resumeAfterSeconds);
+  }
+
   private readonly _handleMediaAttached = (): void => {
     this._audio.syncMediaState();
+  };
+
+  private readonly _handleControlStateChange = (): void => {
+    this.requestUpdate();
   };
 
   private readonly _handleWebRtcDecoded = (

@@ -6,19 +6,16 @@ remains authoritative for application-wide boundaries.
 
 ## Live-surface invariant
 
-Every live Camera surface may render the active video, its poster or generic
-media fallback, the Camera carousel's existing previous/next arrows, and one
-bottom video-control bar. The bar spans Camera's complete inline size at the
-bottom edge. Its current 44px presentation has 12px internal inline gutters,
-three fixed leading cells, one flexible center cell, and four fixed trailing
-cells. It must not render status badges, source labels, timestamps, metadata,
-resize handles, or free-form Stage overlays over the video.
+Every live Camera surface is media-only. A Camera or Minimal Camera may render
+the active video, its poster or generic media fallback, and the Camera
+carousel's existing previous/next arrows. It must not render controls, status
+badges, source labels, timestamps, metadata, dialogs, resize handles, or Stage
+components over the video at any width or on any device.
 
 The carousel arrows are Camera-owned navigation, not a general overlay slot.
 Their existing position and input-aware visibility behavior remain stable.
-The bottom bar uses the same input-aware visibility state. Its layout primitive
-is provider-neutral and accepts ordered content through leading, center, and
-trailing regions; Camera's adapter supplies live-specific action intents.
+Light, two-way talk, PTZ, slideshow, camera selection, activity actions, and
+future capabilities are separate Stage placeables outside the live surface.
 
 Minimal Camera is a separate media-only Stage placeable. It owns one physical
 camera presentation, including the primary camera of an A/B pair. It does not
@@ -98,7 +95,6 @@ layer, without remounting Camera or invoking browser media fullscreen.
 
 Browser coverage must verify `16:9` natural sizing, explicit-height
 containment, `4:3` media containment, stable placeholders, retained media
-identity, and the live-surface invariant in Chromium, Firefox, and WebKit.
+identity, and the media-only invariant in Chromium, Firefox, and WebKit.
 Assertions must cover desktop, 481–600px, and 480px-and-below containers and
-must prove exact video-control geometry and preservation of the existing
-carousel arrows.
+must prove that the only live-surface buttons are Camera's carousel arrows.

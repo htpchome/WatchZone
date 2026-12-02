@@ -5,9 +5,33 @@ export interface RetainedCameraAudio {
   release(): void;
 }
 
+export interface ActiveCameraControls {
+  readonly airPlaySupported: boolean;
+  readonly castSupported: boolean;
+  readonly fullscreenActive: boolean;
+  readonly fullscreenSupported: boolean;
+  readonly pictureInPictureActive: boolean;
+  readonly pictureInPictureSupported: boolean;
+  readonly snapshotAvailable: boolean;
+  readonly snapshotPending: boolean;
+  readonly suspendPending: boolean;
+  readonly suspendSupported: boolean;
+  readonly suspended: boolean;
+  /** Effective slider value: zero while muted, otherwise the user volume. */
+  readonly volume: number;
+  promptCast(): Promise<void>;
+  setSuspended(suspended: boolean, resumeAfterSeconds?: number): Promise<void>;
+  setVolume(volume: number): void;
+  showAirPlayPicker(): void;
+  takeSnapshot(): Promise<void>;
+  toggleFullscreen(): Promise<void>;
+  togglePictureInPicture(): Promise<void>;
+}
+
 export interface ActiveCameraSession {
   readonly available: boolean;
   readonly connection: LiveConnectionType;
+  readonly controls?: ActiveCameraControls;
   readonly entityId: string;
   readonly incomingStream?: MediaStream;
   readonly label?: string;

@@ -123,7 +123,7 @@ designer UI so saved layouts are declarative and testable.
   A substream changes live presentation only; events, PTZ, recordings, and
   other camera capabilities continue to use the stable camera identity.
 - Connection/source state remains available to diagnostics without being
-  painted over the live surface.
+  painted over the current media-only live surface.
 - Resource budgets for simultaneous connections, decoders, bandwidth, parked
   sessions, and idle eviction.
 - Platform-specific capability handling isolated inside adapters, including
@@ -156,8 +156,8 @@ designer UI so saved layouts are declarative and testable.
 
 - Provider capability for querying and changing actual camera runtime state;
   this is not merely pausing the browser video.
-- Suspension state remains provider truth; recovery UI must remain outside the
-  media and control-bar surfaces.
+- Suspension state remains provider truth; any future recovery UI must live
+  outside the media-only Camera surface.
 - Confirmation explaining provider-specific consequences for live video,
   detection, and recording.
 - Backend authorization policy such as disabled, administrators only, or
@@ -183,14 +183,11 @@ designer UI so saved layouts are declarative and testable.
   audible.
 - Multi-camera/group audio selection without creating duplicate connections.
 
-### 7. Camera controls
+### 7. Camera controls (future Stage surfaces)
 
-- The live Camera surface owns one reusable bottom video-control bar in
-  addition to media and carousel arrows. A provider-neutral UI primitive owns
-  its geometry; a live-camera adapter supplies typed action intents.
 - Mute, fullscreen, Picture-in-Picture, snapshot capture, suspend/resume, and
-  capability controls compose through that typed bar contract without placing
-  provider behavior in the bar or a live connection adapter.
+  source/status controls may return only as separate Stage surfaces; the live
+  Camera surface remains media plus carousel arrows.
 - Configurable control placement, order, visibility, and device/layout matrix
   supplied by the layout designer. Safe-area policy remains owned by true
   viewport-edge presentations such as fullscreen, not ordinary Stage layout.

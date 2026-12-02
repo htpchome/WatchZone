@@ -1,16 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { CameraView } from "../src/stage/camera-presentation/camera-view";
 import type { CameraLivePresentation } from "../src/stage/camera-presentation/live/presentation";
 import type { CameraModule } from "../src/stage/modules/camera/camera";
-import { CameraSessionContext } from "../src/stage/camera-session-context";
 import "../src/stage/camera-presentation/camera-view";
 import "../src/stage/camera-presentation/live/presentation";
 import "../src/stage/modules/camera/camera";
 
 afterEach(() => document.body.replaceChildren());
 
-describe("camera presentation", () => {
+describe("media-only camera presentation", () => {
   it("keeps a generic fallback when the poster fails", async () => {
     const presentation = document.createElement(
       "wzc-camera-live",
@@ -50,7 +49,32 @@ describe("camera presentation", () => {
     ).toHaveLength(0);
   });
 
-  it("keeps live controls in their own component beside carousel arrows", async () => {
+  it("publishes real media commands without rendering a control surface", async () => {
+    const view = document.createElement("wzc-camera-view") as CameraView;
+    view.active = true;
+    view.available = true;
+    view.entityId = "camera.front";
+    document.body.append(view);
+    await view.updateComplete;
+
+    const session = view.getSession();
+    expect(session?.controls).toBeDefined();
+    expect(session?.controls?.suspendSupported).toBe(false);
+    expect(session?.controls?.snapshotAvailable).toBe(false);
+    expect(session?.controls?.volume).toBe(0);
+
+    session?.setMuted(false);
+    session?.controls?.setVolume(0.4);
+    await view.updateComplete;
+
+    expect(view.getSession()?.muted).toBe(false);
+    expect(view.getSession()?.controls?.volume).toBe(0.4);
+    expect(
+      view.shadowRoot?.querySelectorAll("button, dialog, .controls"),
+    ).toHaveLength(0);
+  });
+
+  it("retains only carousel arrows around camera slides", async () => {
     const camera = document.createElement("wzc-camera") as CameraModule;
     camera.cameras = [cameraItem("camera.zero"), cameraItem("camera.one")];
     document.body.append(camera);
@@ -68,9 +92,6 @@ describe("camera presentation", () => {
         "slot, wzc-camera-controls, wzc-camera-switcher, wzc-slideshow",
       ),
     ).toHaveLength(0);
-    expect(
-      camera.shadowRoot?.querySelectorAll("wzc-camera-live-controls"),
-    ).toHaveLength(1);
 
     const views = [
       ...(camera.shadowRoot?.querySelectorAll<CameraView>("wzc-camera-view") ??
@@ -82,77 +103,6 @@ describe("camera presentation", () => {
       ?.click();
     await camera.updateComplete;
     expect(views.map(({ connect }) => connect)).toEqual([false, true]);
-  });
-
-  it("routes the volume control through the active camera session", async () => {
-    const context = new CameraSessionContext();
-    const setMuted = vi.fn();
-    context.publish(
-      {},
-      {
-        available: true,
-        connection: "home_assistant",
-        entityId: "camera.front",
-        muted: true,
-        overlayVisible: true,
-        holdOverlay: () => () => undefined,
-        revealOverlay: vi.fn(),
-        setMuted,
-        setTalkAudioActive: vi.fn(),
-      },
-    );
-    const camera = document.createElement("wzc-camera") as CameraModule;
-    camera.cameraSession = context;
-    document.body.append(camera);
-    await camera.updateComplete;
-
-    const controls = camera.shadowRoot?.querySelector(
-      "wzc-camera-live-controls",
-    );
-    expect(controls).not.toBeNull();
-    controls!.visible = true;
-    await controls?.updateComplete;
-    const volume = controls?.shadowRoot?.querySelector<HTMLButtonElement>(
-      "[data-action=volume]",
-    );
-    expect(volume).not.toBeNull();
-    volume?.click();
-    expect(setMuted).toHaveBeenCalledWith(false);
-  });
-
-  it("holds overlay visibility across the complete camera control surface", async () => {
-    const context = new CameraSessionContext();
-    const release = vi.fn();
-    const holdOverlay = vi.fn(() => release);
-    context.publish(
-      {},
-      {
-        available: true,
-        connection: "home_assistant",
-        entityId: "camera.front",
-        muted: true,
-        overlayVisible: true,
-        holdOverlay,
-        revealOverlay: vi.fn(),
-        setMuted: vi.fn(),
-        setTalkAudioActive: vi.fn(),
-      },
-    );
-    const camera = document.createElement("wzc-camera") as CameraModule;
-    camera.cameraSession = context;
-    document.body.append(camera);
-    await camera.updateComplete;
-
-    const surface = camera.shadowRoot?.querySelector(".camera-carousel");
-    surface?.dispatchEvent(
-      new PointerEvent("pointerenter", { pointerType: "mouse" }),
-    );
-    expect(holdOverlay).toHaveBeenCalledOnce();
-
-    surface?.dispatchEvent(
-      new PointerEvent("pointerleave", { pointerType: "mouse" }),
-    );
-    expect(release).toHaveBeenCalledOnce();
   });
 });
 
