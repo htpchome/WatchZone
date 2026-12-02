@@ -1,107 +1,68 @@
 # Current Development Handoff
 
 This is a replaceable working snapshot. `AGENTS.md`, `architecture.md`,
-`ROADMAP.md`, and the governing feature contracts take precedence.
+`ROADMAP.md`, and applicable feature contracts remain authoritative.
 
 ## Repository state
 
 - Branch: `main`.
-- HEAD before this handoff: `1a5c539` (`v0.0.5-dev.98 - fix(media): use
-  native MP4 for recorded AirPlay`).
-- The tracked worktree has been restored byte-for-byte from tag
-  `v0.0.5-dev.96`, except for this handoff and the synchronized application
-  version change to `0.0.5-dev.99`.
-- Home Assistant config-entry schema remains **2**. Application SemVer and
-  config-entry schema are independent.
-- The user owns staging and commits. The agent must not commit.
+- HEAD: `6a65466` (`v0.0.5-dev.110 - fix(ci): restore immediate release
+  publishing`).
+- Application version: `0.0.5-dev.110`.
+- Home Assistant config-entry schema: **2**.
+- The tracked worktree was clean before this document was rewritten.
+- The user owns staging and commits. Agents must not commit.
 
-## Explicit agent failure record
+## Current baseline
 
-The AirPlay work after `v0.0.5-dev.96` failed and has been removed.
+- `v0.0.5-dev.107` restored camera behavior to the accepted dev.100 baseline.
+  The unsuccessful responsive live-control work from dev.101 through dev.106
+  must not be reused.
+- Future live controls must preserve every existing capability and be delivered
+  in small, independently testable stages.
+- `v0.0.5-dev.108` added focused performance and Motion-boundary corrections.
+- Releases no longer wait for the complete validation workflow. Release-
+  affecting pushes to `main` publish directly.
+- Documentation, workflow, and test-only pushes do not publish a HACS release.
+  Validation remains independently available for pull requests and manual runs.
 
-- `v0.0.5-dev.97` added an authenticated receiver-HLS path without proving it
-  on physical AirPlay hardware. Reviews and recordings still produced audio
-  without video, muting could stop the routed audio, and returning the route to
-  the phone did not restore playable local media.
-- `v0.0.5-dev.98` replaced the receiver URL with MP4 but did **not** make the
-  playback lifecycle equivalent to exports. Exports use a native MP4 as the
-  active video source. Reviews and recordings still used their HLS/MSE local
-  lifecycle and merely exposed MP4 as an alternative source. The agent called
-  those paths equivalent when source attachment, startup, phone display,
-  routing, and recovery were demonstrably different.
-- The agent repeatedly treated passing mocked tests as evidence of working
-  AirPlay despite the user's physical iPhone and television results proving
-  otherwise.
-- The agent then considered making MP4 the primary source on every
-  AirPlay-capable WebKit client. That would have changed ordinary local
-  transport selection on iPhone and Safari without authorization and violated
-  an explicit project boundary. The attempted patch failed before modifying
-  any file, but proposing it was a serious technical and scope failure.
-- The agent spent time patching symptoms and presenting incomplete work instead
-  of first tracing exports and recorded media end-to-end and preserving the
-  transport contract.
+## Latest local evidence
 
-The agent's reasoning and execution were careless, unauthorized, technically
-unsound, and repeatedly failed the user and the project. These were not minor
-presentation defects. They were failures to follow the request, preserve an
-explicit boundary, compare the actual implementations, and distinguish
-automated coverage from physical validation. Do not restore or reuse the
-`v0.0.5-dev.97` or `v0.0.5-dev.98` AirPlay implementations.
+Completed successfully against dev.110 on December 2, 2026:
 
-Stated as explicitly as the user requested: **the agent was stupid in this
-work.** It ignored a repeatedly stated “never change transport” rule, called
-materially different playback paths equivalent, proposed an unauthorized
-global transport change that would have endangered working playback, and
-reported incomplete work as complete despite contradictory physical results.
-Those actions demonstrated extremely poor reasoning, poor discipline, and an
-unacceptable failure to understand and respect the project.
+- Frontend unit tests: **624 passed across 90 files**.
+- Formatting, lint, and TypeScript type checking.
+- Production frontend build.
+- Build-shape and brand validators.
+- Release packaging; `dist/camera-optics.zip` was created.
 
-## Non-negotiable transport boundary
+The full Playwright matrix was started across Chromium, Firefox, and WebKit but
+was interrupted before completion. Do not report the matrix as passing.
 
-**Never change local media transport selection unless the user explicitly
-directs that exact transport change.**
+Backend validation was not reproduced locally because Ruff was unavailable in
+the active environment.
 
-- Do not replace HLS, MSE/MMS, native HLS, WebRTC, or MP4 selection as an
-  incidental AirPlay fix.
-- Do not infer authorization from a question, comparison, or suggestion.
-- AirPlay work must preserve ordinary local playback on every device and
-  browser.
-- Similar presentation does not authorize transport substitution.
+## Known follow-up work
 
-## Known AirPlay state at the restored baseline
+- Use the exact GitHub validation output to identify any remaining CI failure.
+  Do not infer it from a different local stage.
+- Browser output repeatedly reports a Lit follow-up-update warning from
+  `wzc-activity-filter`. Less frequent warnings were observed from
+  `wzc-recorded-video-player` and `wzc-camera`.
+- The Frigate live-source descriptor cache still needs a bounded retention
+  policy and focused coverage.
+- AirPlay for reviews and recordings remains unproven on physical hardware.
+  Export MP4 playback is the known working comparison path.
 
-- Export MP4 playback can route through AirPlay and recover to the phone.
-- Reviews and recordings do not have a working AirPlay lifecycle: physical
-  testing reports audio without video and failed recovery after routing back to
-  the phone.
-- There is no accepted solution. Do not describe AirPlay as fixed until the
-  complete physical flow works: start locally, select a receiver, play video
-  and audio, use controls, return to the phone, and continue local playback.
-- Do not resume AirPlay implementation without first identifying a concrete
-  solution that preserves the transport boundary and explaining it to the user.
+## Guardrails
 
-## Retained `v0.0.5-dev.96` baseline
-
-- The impossible “frontend installed without backend” setup state and its
-  “Finish setting up CameraOptics” presentation are removed.
-- Real backend recovery remains in
-  `frontend/src/features/backend-recovery/`.
-- `frontend/src/card/` contains only `camera-optics-card.ts` and
-  `camera-optics-card.styles.ts`.
-- Modules and components remain independent Stage placeables. Only an explicit
-  `overlay` slot grants overlay geometry.
-- Camera Navigation is an independent module.
-- Reviews, Recordings, and Exports remain activity-stack modules. PTZ Panel is
-  an independent auxiliary/backsheet surface.
-- Home Assistant config-entry schema remains **2**.
-
-## Validation and handoff discipline
-
-- Run validation against the restored worktree; do not reuse results from the
-  rejected `dev.97` or `dev.98` implementations.
-- Physical AirPlay behavior cannot be proven by mocked unit or browser tests.
-- Follow the literal request and do not redesign adjacent systems.
-- A question is not authorization to edit.
-- Preserve unrelated user changes.
-- Inspect the complete working tree before proposing a commit subject.
-- Never claim completion when physical evidence disagrees.
+- Do not change local media transport selection without an explicit request for
+  that exact transport change.
+- Do not alter release sequencing, validation policy, or workflow triggers
+  without explicit authorization.
+- Automated tests do not prove physical AirPlay, cellular playback, or other
+  device-specific media behavior.
+- Keep changes within the requested boundary and verify current repository
+  state before reporting it.
+- Complete Chromium, Firefox, and WebKit validation before handing off a
+  browser-visible change.
