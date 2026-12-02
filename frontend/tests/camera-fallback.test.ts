@@ -9,7 +9,7 @@ import "../src/stage/modules/camera/camera";
 
 afterEach(() => document.body.replaceChildren());
 
-describe("media-only camera presentation", () => {
+describe("camera presentation boundaries", () => {
   it("keeps a generic fallback when the poster fails", async () => {
     const presentation = document.createElement(
       "wzc-camera-live",
@@ -74,7 +74,7 @@ describe("media-only camera presentation", () => {
     ).toHaveLength(0);
   });
 
-  it("retains only carousel arrows around camera slides", async () => {
+  it("keeps media controls outside the live presentation", async () => {
     const camera = document.createElement("wzc-camera") as CameraModule;
     camera.cameras = [cameraItem("camera.zero"), cameraItem("camera.one")];
     document.body.append(camera);
@@ -88,8 +88,14 @@ describe("media-only camera presentation", () => {
       ),
     ).toBe(true);
     expect(
+      camera.shadowRoot?.querySelector("wzc-camera-live-controls"),
+    ).not.toBeNull();
+    expect(
+      camera.shadowRoot?.querySelectorAll("wzc-camera-live-controls > slot"),
+    ).toHaveLength(3);
+    expect(
       camera.shadowRoot?.querySelectorAll(
-        "slot, wzc-camera-controls, wzc-camera-switcher, wzc-slideshow",
+        "wzc-camera-controls, wzc-camera-switcher, wzc-slideshow",
       ),
     ).toHaveLength(0);
 

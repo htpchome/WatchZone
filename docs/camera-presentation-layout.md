@@ -6,16 +6,36 @@ remains authoritative for application-wide boundaries.
 
 ## Live-surface invariant
 
-Every live Camera surface is media-only. A Camera or Minimal Camera may render
-the active video, its poster or generic media fallback, and the Camera
-carousel's existing previous/next arrows. It must not render controls, status
-badges, source labels, timestamps, metadata, dialogs, resize handles, or Stage
-components over the video at any width or on any device.
+The private single-camera live presentation is media-only: active video,
+poster, or generic media fallback. The surrounding Camera module may overlay
+only its existing previous/next arrows and its provider-neutral video control
+surface. It must not paint status badges, source labels, timestamps, transport
+state, or metadata over the video.
 
-The carousel arrows are Camera-owned navigation, not a general overlay slot.
-Their existing position and input-aware visibility behavior remain stable.
-Light, two-way talk, PTZ, slideshow, camera selection, activity actions, and
-future capabilities are separate Stage placeables outside the live surface.
+The carousel arrows and control adapter are Camera-owned presentation. The
+geometry-only bar under `ui/video-controls` is reusable and knows nothing about
+Camera. Native media actions bind through the active-camera session contract.
+Light, two-way talk, and PTZ retain independent Stage-component ownership and
+are placed into Camera's typed control regions by the renderer; Camera never
+imports those components.
+
+The bar spans the complete Camera video viewport. Its breakpoints use that
+container's inline size, never browser, card, or physical-device width:
+
+- above 600px: 44px controls, 8px gaps, 124px minimum center, 48px center action;
+- 481–600px: the same geometry with compact action placement;
+- 480px and below: 36px controls, 6px gaps, 96px minimum center, 36px center action.
+
+All widths retain 12px internal inline gutters. The center region stays on the
+video centerline while equal flexible side regions align independently. At
+600px and below the leading order is Snapshot, first Light, PTZ; the center is
+two-way talk plus its separate resize handle; the trailing order is second
+Light, Volume, More. More owns Suspend, Picture-in-Picture, and Fullscreen. A
+capability control is absent when the active layout has no configured source
+for it. Above 600px those three native actions occupy direct bar positions.
+
+Fine-pointer hover uses the semantic primary-color surface. Touch and coarse
+pointer input must never acquire or retain hover styling.
 
 Minimal Camera is a separate media-only Stage placeable. It owns one physical
 camera presentation, including the primary camera of an A/B pair. It does not
@@ -28,6 +48,7 @@ presentations. It shares only document-scoped live-session and audio policy.
 - The card shell owns outer padding and the Stage containing the active
   layout's modules.
 - Camera owns its stage clipping radius, shadow, carousel, and arrows.
+- Camera owns video-bar placement, active-session binding, and stage resizing.
 - The live presentation fills Camera's stage and owns media attachment and
   display zoom. It does not derive card dimensions from media metadata.
 - Media elements own only intrinsic content fitting inside the stage.
@@ -95,6 +116,7 @@ layer, without remounting Camera or invoking browser media fullscreen.
 
 Browser coverage must verify `16:9` natural sizing, explicit-height
 containment, `4:3` media containment, stable placeholders, retained media
-identity, and the media-only invariant in Chromium, Firefox, and WebKit.
-Assertions must cover desktop, 481–600px, and 480px-and-below containers and
-must prove that the only live-surface buttons are Camera's carousel arrows.
+identity, and the private presentation boundary in Chromium, Firefox, and
+WebKit. Assertions must cover above 600px, 481–600px, and 480px-and-below video
+containers; exact control geometry and gutters; fine-pointer primary hover;
+touch without hover retention; and working native and capability actions.

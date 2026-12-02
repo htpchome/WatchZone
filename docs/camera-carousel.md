@@ -40,8 +40,10 @@ arrows.
 
 The arrows consume Camera's input-aware visibility signal. Fine-pointer hover
 shows them only while Camera is hovered; touch reveals them for the shared
-timer. They are the only controls allowed on the live surface. Their geometry
-is independent of connection, source, or media state.
+timer. Camera's video bar consumes the same visibility signal and may hold it
+while a popover or direct manipulation is active. The arrows retain their
+existing position and geometry, independent of the bar, connection, source,
+or media state.
 
 Multiple slides form a circular sequence. CameraOptics Motion owns boundary
 transitions while Swiper retains stable slide geometry. Swiper loop and rewind

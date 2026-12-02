@@ -8,7 +8,7 @@ import type { PtzCameraSource } from "./session.controller";
 export interface PtzComponentConfig {
   readonly cameras: readonly PtzCameraSource[];
   readonly initialState: "closed" | "open";
-  readonly presentation: "overlay" | "panel";
+  readonly presentation: "overlay" | "panel" | "video_bar";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -65,7 +65,11 @@ export const componentDefinition: ComponentDefinition<
     return {
       cameras: normalized,
       initialState: sourceConfig.initialState === "closed" ? "closed" : "open",
-      presentation: sourceConfig.presentation === "panel" ? "panel" : "overlay",
+      presentation:
+        sourceConfig.presentation === "panel" ||
+        sourceConfig.presentation === "video_bar"
+          ? sourceConfig.presentation
+          : "overlay",
     };
   },
 };

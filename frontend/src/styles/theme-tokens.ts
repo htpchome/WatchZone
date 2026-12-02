@@ -289,6 +289,19 @@ export const themeTokens = css`
     --wzc-media-action-gap: 0.5rem;
     --wzc-media-overlay-shadow: var(--wzc-shadow-card);
     --wzc-media-volume-accent: var(--wzc-color-primary);
+    --wzc-video-control-bar-color: var(--wzc-media-overlay-color);
+    --wzc-video-control-bar-background: color-mix(
+      in srgb,
+      var(--wzc-media-overlay-surface) 72%,
+      transparent
+    );
+    --wzc-video-control-hover-background: var(--wzc-color-primary);
+    --wzc-video-control-track: color-mix(
+      in srgb,
+      var(--wzc-media-overlay-color) 42%,
+      transparent
+    );
+    --wzc-video-control-accent: var(--wzc-color-primary);
     --wzc-media-volume-track: color-mix(
       in srgb,
       var(--wzc-media-overlay-color) 45%,

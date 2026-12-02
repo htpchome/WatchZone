@@ -17,7 +17,8 @@ export interface CameraLightConfig {
 
 export interface LightControlComponentConfig {
   readonly cameras: readonly CameraLightConfig[];
-  readonly presentation: "overlay" | "standard";
+  readonly lightIndex?: 0 | 1;
+  readonly presentation: "overlay" | "standard" | "video_bar";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -38,6 +39,7 @@ export const componentDefinition: ComponentDefinition<
     control.cameraSession = context.cameraSession;
     control.cameras = config.cameras;
     control.hass = context.hass;
+    control.lightIndex = config.lightIndex;
     control.localize = context.localize ?? englishLocalize;
     control.presentation = config.presentation;
   },
@@ -53,13 +55,22 @@ export const componentDefinition: ComponentDefinition<
     if (
       presentation !== undefined &&
       presentation !== "overlay" &&
-      presentation !== "standard"
+      presentation !== "standard" &&
+      presentation !== "video_bar"
     ) {
       throw new Error("Light control requires a valid presentation.");
     }
+    const lightIndex = (value as Record<string, unknown>).lightIndex;
+    if (lightIndex !== undefined && lightIndex !== 0 && lightIndex !== 1) {
+      throw new Error("Light control requires a valid light index.");
+    }
     return {
       cameras: cameras.map((camera) => validateCameraLights(camera)),
-      presentation: presentation === "overlay" ? "overlay" : "standard",
+      ...(lightIndex === 0 || lightIndex === 1 ? { lightIndex } : {}),
+      presentation:
+        presentation === "overlay" || presentation === "video_bar"
+          ? presentation
+          : "standard",
     };
   },
 };

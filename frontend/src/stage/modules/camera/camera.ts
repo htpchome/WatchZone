@@ -5,8 +5,10 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_GROUP_VIEW_TAG,
+  CAMERA_LIVE_CONTROLS_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
   CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
+  CAMERA_STAGE_SIZE_CHANGE_EVENT,
   CAMERA_TAG,
   CAMERA_VIEW_TAG,
 } from "../../../core/constants";
@@ -43,6 +45,11 @@ import type { ReviewItem } from "../../../api/reviews";
 import { LiveActivityHighlightController } from "./activity-highlight.controller";
 import { CameraSlideshowController } from "./slideshow.controller";
 import { VisibilityMotion } from "../../../ui/motion";
+import "./live-controls";
+import {
+  DEFAULT_MEDIA_STAGE_HEIGHT_RATIO,
+  type MediaStageSize,
+} from "../../../ui/media-overlay/stage-resize.controller";
 
 export type CameraShadowStyle = "medium" | "none" | "small";
 
@@ -77,6 +84,7 @@ interface CameraPresentationItem {
 
 const cameraViewTag = unsafeStatic(CAMERA_VIEW_TAG);
 const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
+const cameraLiveControlsTag = unsafeStatic(CAMERA_LIVE_CONTROLS_TAG);
 
 /** Camera module root: owns ordered views and carousel selection only. */
 export class CameraModule extends LitElement {
@@ -106,6 +114,10 @@ export class CameraModule extends LitElement {
   private _navigationVisible = false;
   private _releaseNavigationOverlayHold?: () => void;
   private _selectionSettled = true;
+  private _stageSize: MediaStageSize = {
+    heightRatio: DEFAULT_MEDIA_STAGE_HEIGHT_RATIO,
+    resized: false,
+  };
   private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
   private _takeoverSelectionIndex?: number;
   private _slideshowAdvancing = false;
@@ -190,6 +202,10 @@ export class CameraModule extends LitElement {
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
     );
+    this.addEventListener(
+      CAMERA_STAGE_SIZE_CHANGE_EVENT,
+      this._handleStageSizeChange as EventListener,
+    );
     this._publishSelection();
     this.requestUpdate();
   }
@@ -264,6 +280,10 @@ export class CameraModule extends LitElement {
     this.removeEventListener(
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
+    );
+    this.removeEventListener(
+      CAMERA_STAGE_SIZE_CHANGE_EVENT,
+      this._handleStageSizeChange as EventListener,
     );
     getMediaSessionManager().clearCameraActivity(this);
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
@@ -367,6 +387,15 @@ export class CameraModule extends LitElement {
           </div>`,
         )}
       </div>
+      <${cameraLiveControlsTag}
+        .cameraSession=${this.cameraSession}
+        .localize=${this.localize}
+        .stageSize=${this._stageSize}
+      >
+        <slot name="controls-leading" slot="controls-leading"></slot>
+        <slot name="controls-center" slot="controls-center"></slot>
+        <slot name="controls-trailing" slot="controls-trailing"></slot>
+      </${cameraLiveControlsTag}>
       <button
         class=${
           this._navigationVisible
@@ -748,6 +777,21 @@ export class CameraModule extends LitElement {
     event: CustomEvent<CameraNativeFullscreenChangeDetail>,
   ): void => {
     this._carousel.setNativeFullscreenActive(event.detail.active);
+  };
+
+  private readonly _handleStageSizeChange = (
+    event: CustomEvent<MediaStageSize>,
+  ): void => {
+    event.stopPropagation();
+    this._stageSize = event.detail;
+    if (event.detail.resized) {
+      this.style.blockSize = "auto";
+      this.style.aspectRatio = String(1 / event.detail.heightRatio);
+    } else {
+      this.style.removeProperty("block-size");
+      this.style.removeProperty("aspect-ratio");
+    }
+    this.requestUpdate();
   };
 
   private readonly _handleOverlayVisibility = (

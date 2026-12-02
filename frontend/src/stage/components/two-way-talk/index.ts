@@ -10,7 +10,7 @@ export interface TwoWayTalkComponentConfig {
     readonly entityId: string;
     readonly label?: string;
   }[];
-  readonly presentation: "overlay" | "standard";
+  readonly presentation: "overlay" | "standard" | "video_bar";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -58,13 +58,17 @@ export const componentDefinition: ComponentDefinition<
     if (
       presentation !== undefined &&
       presentation !== "overlay" &&
-      presentation !== "standard"
+      presentation !== "standard" &&
+      presentation !== "video_bar"
     ) {
       throw new Error("Two-way talk requires a valid presentation.");
     }
     return {
       cameras,
-      presentation: presentation === "overlay" ? "overlay" : "standard",
+      presentation:
+        presentation === "overlay" || presentation === "video_bar"
+          ? presentation
+          : "standard",
     } as TwoWayTalkComponentConfig;
   },
 };

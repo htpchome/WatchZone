@@ -200,7 +200,11 @@ function hydrateModule(
     return {
       ...node,
       slots: hydrateSlots(node, (component) =>
-        hydrateCameraComponent(component, config),
+        component.componentType === LIGHT_COMPONENT_TYPE ||
+        component.componentType === TALK_COMPONENT_TYPE ||
+        component.componentType === PTZ_PANEL_TOGGLE_COMPONENT_TYPE
+          ? undefined
+          : hydrateCameraComponent(component, config),
       ),
     };
   }
@@ -264,27 +268,7 @@ function hydrateModule(
     };
   }
   if (node.moduleType === PTZ_PANEL_MODULE_TYPE) {
-    const cameras = configuredPtzCameras(config);
-    if (cameras.length === 0) return undefined;
-    const moduleConfig =
-      typeof node.config === "object" && node.config !== null
-        ? node.config
-        : {};
-    return {
-      ...node,
-      config: {
-        ...moduleConfig,
-        cameraEntityIds: cameras.map(({ entityId }) => entityId),
-      },
-      slots: hydrateSlots(node, (component) =>
-        component.componentType === PTZ_COMPONENT_TYPE
-          ? {
-              ...component,
-              config: { cameras, initialState: "open", presentation: "panel" },
-            }
-          : component,
-      ),
-    };
+    return undefined;
   }
   if (node.moduleType === MINIMAL_CAMERA_MODULE_TYPE) {
     const first = cameraPresentationItems(config.cameras)[0]?.cameras[0];
@@ -309,8 +293,15 @@ function hydrateModule(
   if (config.cameras.length === 0) return undefined;
   const cameraNode = { ...node };
   delete cameraNode.slots;
-  const slots = hydrateSlots(node, (component) =>
-    hydrateCameraComponent(component, config),
+  const slots = hydrateSlots(
+    {
+      ...node,
+      slots: {
+        ...(node.slots ?? {}),
+        controls: cameraVideoControlComponents(node.id),
+      },
+    },
+    (component) => hydrateCameraComponent(component, config),
   );
   return {
     ...cameraNode,
@@ -434,11 +425,26 @@ function hydrateCameraComponent(
       : undefined;
   }
   if (node.componentType === PTZ_COMPONENT_TYPE) {
-    return undefined;
+    const cameras = configuredPtzCameras(config);
+    return cameras.length
+      ? {
+          ...node,
+          config: {
+            cameras,
+            initialState: "closed",
+            presentation: controlPresentation(node.config),
+          },
+        }
+      : undefined;
   }
   if (node.componentType === LIGHT_COMPONENT_TYPE) {
+    const lightIndex = controlLightIndex(node.config);
     const cameras = config.cameras
-      .filter(({ lights }) => lights.length > 0)
+      .filter(({ lights }) =>
+        lightIndex === undefined
+          ? lights.length > 0
+          : lights[lightIndex] !== undefined,
+      )
       .map(({ entity_id: cameraEntityId, lights }) => ({
         cameraEntityId,
         lights: lights.map(({ entity_id: entityId, icon }) => ({
@@ -449,19 +455,66 @@ function hydrateCameraComponent(
     return cameras.length
       ? {
           ...node,
-          config: { cameras, presentation: controlPresentation(node.config) },
+          config: {
+            cameras,
+            lightIndex,
+            presentation: controlPresentation(node.config),
+          },
         }
       : undefined;
   }
   return node;
 }
 
-function controlPresentation(config: unknown): "overlay" | "standard" {
-  return typeof config === "object" &&
-    config !== null &&
-    (config as Record<string, unknown>).presentation === "overlay"
-    ? "overlay"
+function controlPresentation(
+  config: unknown,
+): "overlay" | "standard" | "video_bar" {
+  if (typeof config !== "object" || config === null) return "standard";
+  const presentation = (config as Record<string, unknown>).presentation;
+  return presentation === "overlay" || presentation === "video_bar"
+    ? presentation
     : "standard";
+}
+
+function controlLightIndex(config: unknown): 0 | 1 | undefined {
+  if (typeof config !== "object" || config === null) return undefined;
+  const index = (config as Record<string, unknown>).lightIndex;
+  return index === 0 || index === 1 ? index : undefined;
+}
+
+function cameraVideoControlComponents(
+  moduleId: string,
+): readonly StageComponentNode[] {
+  return [
+    {
+      componentType: LIGHT_COMPONENT_TYPE,
+      config: { lightIndex: 0, presentation: "video_bar" },
+      controlRegion: "leading",
+      id: `${moduleId}:video-light-leading`,
+      kind: "component",
+    },
+    {
+      componentType: PTZ_COMPONENT_TYPE,
+      config: { initialState: "closed", presentation: "video_bar" },
+      controlRegion: "leading",
+      id: `${moduleId}:video-ptz`,
+      kind: "component",
+    },
+    {
+      componentType: TALK_COMPONENT_TYPE,
+      config: { presentation: "video_bar" },
+      controlRegion: "center",
+      id: `${moduleId}:video-talk`,
+      kind: "component",
+    },
+    {
+      componentType: LIGHT_COMPONENT_TYPE,
+      config: { lightIndex: 1, presentation: "video_bar" },
+      controlRegion: "trailing",
+      id: `${moduleId}:video-light-trailing`,
+      kind: "component",
+    },
+  ];
 }
 
 function configuredPtzCameras(config: CardConfig) {

@@ -1,10 +1,10 @@
 # Camera Actions
 
 This document defines ownership and lifecycle rules for camera actions. The
-current live Camera surface is media-only and initiates none of these actions.
-The active-camera session nevertheless exposes a narrow, nonvisual `controls`
-contract so a future presentation can bind working actions without importing a
-live connection adapter or duplicating action policy.
+private live presentation remains media-only. Camera's surrounding video-bar
+adapter binds working actions through the narrow active-camera `controls`
+contract without importing a live connection adapter or duplicating action
+policy.
 
 The contract follows the focused physical camera, including within a camera
 group. It publishes capability and pending state with commands for snapshot,
@@ -26,9 +26,9 @@ Snapshot availability is false until the active video has current image data.
 - `picture-in-picture.ts` owns browser capability detection and native-control
   suppression. Recorded media may invoke its explicit custom PiP action.
 - Live Camera suppresses native video affordances and exposes PiP capability,
-  active state, and a toggle command through typed session context. It renders
-  no custom PiP control itself and keeps browser API logic out of connection
-  adapters.
+  active state, and a toggle command through typed session context. The Camera
+  video-bar adapter renders the custom action while browser API logic remains
+  outside connection adapters.
 - Every video is suppressed before it is connected or painted. Video elements
   are not pointer hit targets; the parent media surface owns zoom and pan while
   the controls overlay owns action input. This prevents a transient browser
@@ -70,9 +70,12 @@ volume when no earlier preference exists. Temporary forced mute reasons do not
 overwrite either preference. A future slider may display zero while effectively
 muted without losing the stored audible value.
 
-The future control presentation owns tap, long-press, hover, and dismissal
-timing. Those interaction rules must call the session commands; they must not
-be embedded in the audio or live-connection controllers.
+The video-bar adapter owns tap, long-press, hover, and dismissal timing. Tap
+toggles mute and displays the slider. Unmuting restores the last positive user
+volume, or full volume when none exists. Long press displays the slider without
+changing mute. Fine-pointer hover displays it only while hovered; touch uses
+the shared 2.5-second dismissal timer. Those rules call session commands and
+must not enter audio or live-connection controllers.
 
 The selected provider is the sole authority for actual suspension state. For a
 Frigate-owned entity, the Frigate integration's reported camera state determines

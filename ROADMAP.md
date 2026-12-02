@@ -123,7 +123,7 @@ designer UI so saved layouts are declarative and testable.
   A substream changes live presentation only; events, PTZ, recordings, and
   other camera capabilities continue to use the stable camera identity.
 - Connection/source state remains available to diagnostics without being
-  painted over the current media-only live surface.
+  painted over the live video control surface.
 - Resource budgets for simultaneous connections, decoders, bandwidth, parked
   sessions, and idle eviction.
 - Platform-specific capability handling isolated inside adapters, including
@@ -136,8 +136,8 @@ designer UI so saved layouts are declarative and testable.
 - Selectable camera source, companion-camera tiles, user-built camera walls,
   carousels, grids, and focused-camera compositions.
 - Live, snapshot, suspended, unavailable, connecting, fallback, failed, and
-  reconnecting state policy without adding controls or status surfaces over
-  the current live video.
+  reconnecting state policy without adding transport status surfaces over the
+  current live video.
 - Snapshot-only background tiles with configurable refresh and optional
   capability-driven promotion to live video for important activity.
 - Camera selector modules and typed selection state shared only with modules in
@@ -156,8 +156,8 @@ designer UI so saved layouts are declarative and testable.
 
 - Provider capability for querying and changing actual camera runtime state;
   this is not merely pausing the browser video.
-- Suspension state remains provider truth; any future recovery UI must live
-  outside the media-only Camera surface.
+- Suspension state remains provider truth; recovery UI binds through the typed
+  Camera action contract and never infers provider state.
 - Confirmation explaining provider-specific consequences for live video,
   detection, and recording.
 - Backend authorization policy such as disabled, administrators only, or
@@ -183,11 +183,12 @@ designer UI so saved layouts are declarative and testable.
   audible.
 - Multi-camera/group audio selection without creating duplicate connections.
 
-### 7. Camera controls (future Stage surfaces)
+### 7. Camera controls
 
-- Mute, fullscreen, Picture-in-Picture, snapshot capture, suspend/resume, and
-  source/status controls may return only as separate Stage surfaces; the live
-  Camera surface remains media plus carousel arrows.
+- The current reusable video bar binds mute/volume, fullscreen,
+  Picture-in-Picture, snapshot capture, suspend/resume, capability components,
+  and Stage resizing through typed intents. Connection/source status remains
+  outside the bar.
 - Configurable control placement, order, visibility, and device/layout matrix
   supplied by the layout designer. Safe-area policy remains owned by true
   viewport-edge presentations such as fullscreen, not ordinary Stage layout.

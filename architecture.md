@@ -461,17 +461,23 @@ an `overlay` slot may overlay its module's private presentation.
 
 The camera module is a composition boundary, not a monolithic media player. It
 owns active camera selection and an internal single-camera live presentation.
-The live surface contains only media plus Camera-owned previous/next carousel
-arrows. It contains no controls, status badges, dialogs, metadata, or
-placeable overlay slots. Capabilities such as two-way talk, light control, PTZ,
-slideshow, and camera selection are separate Stage placeables. They consume
-only narrow card-owned context and cannot import Camera internals.
+The private live presentation remains media-only. Around that presentation,
+Camera owns its previous/next carousel arrows and one provider-neutral video
+control surface. The control surface is a Camera adapter over reusable UI
+geometry: native media actions bind to the active-camera session contract,
+while Light, PTZ, and two-way talk remain separate Stage components composed
+into typed Camera control regions by the renderer. Camera does not import those
+components, and the reusable control bar contains no camera, provider, or
+connection policy. Status badges, transport state, metadata, and arbitrary
+placeable overlays do not belong on the live surface.
 
 Display zoom belongs to the shared Lit zoom controller used by live and
-recorded presentations. Camera's input-aware visibility controller serves only
-its previous/next carousel arrows: fine-pointer hover is immediate and touch
-reveal uses the named hide timer. Connection and transport state remain in
-session policy and diagnostics; they are not painted over live video.
+recorded presentations. Camera's input-aware visibility state is shared by its
+carousel arrows and video control surface: fine-pointer hover is immediate and
+touch reveal uses the named hide timer. A control may hold that state while a
+popover or direct manipulation is active. Connection and transport state
+remain in session policy and diagnostics; they are not painted over live
+video.
 
 All frontend animation uses Motion through the shared UI animation boundary.
 CSS transitions and keyframes, direct Web Animations API calls, browser smooth

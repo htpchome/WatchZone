@@ -67,6 +67,64 @@ export const twoWayTalkControlsStyles = css`
     border-color: var(--wzc-talk-overlay-panel-border-color);
   }
 
+  :host([presentation="video_bar"]) {
+    inline-size: var(--wzc-two-way-talk-center-width);
+    min-block-size: var(--wzc-video-control-size);
+  }
+
+  :host([presentation="video_bar"]) .talk-controls {
+    grid-template-columns:
+      minmax(0, 1fr) var(--wzc-two-way-talk-center-button-size)
+      minmax(0, 1fr);
+    inline-size: var(--wzc-two-way-talk-center-width);
+    min-block-size: var(--wzc-video-control-size);
+    color: var(--wzc-video-control-bar-color);
+    background: transparent;
+    border: 1px solid var(--wzc-media-overlay-border-color);
+    border-radius: var(--wzc-radius-small);
+  }
+
+  :host([presentation="video_bar"]) .talk-button {
+    --wzc-round-button-size: var(--wzc-video-control-size);
+    --wzc-overlay-control-min-size: var(--wzc-video-control-size);
+    --wzc-round-button-color: var(--wzc-video-control-bar-color);
+    inline-size: calc(
+      (
+          var(--wzc-two-way-talk-center-width) - var(
+              --wzc-two-way-talk-center-button-size
+            )
+        ) /
+        2
+    );
+    min-inline-size: calc(
+      (
+          var(--wzc-two-way-talk-center-width) - var(
+              --wzc-two-way-talk-center-button-size
+            )
+        ) /
+        2
+    );
+    block-size: var(--wzc-video-control-size);
+    min-block-size: var(--wzc-video-control-size);
+  }
+
+  :host([presentation="video_bar"]) .center {
+    inline-size: var(--wzc-two-way-talk-center-button-size);
+    block-size: var(--wzc-two-way-talk-center-button-size);
+    min-inline-size: var(--wzc-two-way-talk-center-button-size);
+    min-block-size: var(--wzc-two-way-talk-center-button-size);
+    transform: none;
+  }
+
+  :host([presentation="video_bar"]) .inactive-button {
+    --wzc-round-button-size: var(--wzc-two-way-talk-center-button-size);
+    --wzc-overlay-control-min-size: var(--wzc-two-way-talk-center-button-size);
+    --wzc-round-button-color: var(--wzc-color-text-reversed);
+    --wzc-round-button-background: var(--wzc-talk-connected-color);
+    --wzc-round-button-border-color: transparent;
+    pointer-events: auto;
+  }
+
   .inactive-button {
     --wzc-round-button-color: var(--wzc-capability-control-color);
     --wzc-round-button-background: var(--wzc-capability-control-background);
@@ -100,6 +158,15 @@ export const twoWayTalkControlsStyles = css`
       );
     }
 
+    :host([presentation="video_bar"]) .inactive-button:hover:not(:disabled),
+    :host([presentation="video_bar"])
+      .talk-controls
+      .talk-button:hover:not(:disabled) {
+      --wzc-round-button-hover-background: var(
+        --wzc-video-control-hover-background
+      );
+    }
+
     :host(:not([presentation="overlay"]))
       .inactive-button:hover:not(:disabled) {
       color: var(--wzc-capability-control-hover-color);
@@ -114,11 +181,11 @@ export const twoWayTalkControlsStyles = css`
       color: var(--wzc-capability-control-hover-color);
     }
 
-    .center:hover {
+    :host(:not([presentation="video_bar"])) .center:hover {
       --wzc-round-button-hover-background: var(--wzc-talk-connected-color);
     }
 
-    .center.muted:hover {
+    :host(:not([presentation="video_bar"])) .center.muted:hover {
       --wzc-round-button-hover-background: var(--wzc-talk-muted-color);
     }
   }
@@ -126,5 +193,12 @@ export const twoWayTalkControlsStyles = css`
   :host(:not([presentation="overlay"])) .inactive-button:active:not(:disabled) {
     color: var(--wzc-capability-control-active-color);
     background: var(--wzc-capability-control-active-background);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    :host([presentation="video_bar"]) .talk-button:hover,
+    :host([presentation="video_bar"]) .talk-button:active {
+      --wzc-round-button-hover-background: transparent;
+    }
   }
 `;

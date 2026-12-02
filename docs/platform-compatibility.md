@@ -61,7 +61,8 @@ new browser API makes another platform easier or faster.
   touch-focus release, keyboard focus, and tap-highlight suppression. Compact
   stages may use smaller visible media controls than desktop stages. Feature
   controls compose that behavior rather than adding device-specific input
-  paths.
+  paths. Hover styling is confined to `(hover: hover) and (pointer: fine)`;
+  touch/coarse input must not retain a synthetic hover surface after tapping.
 - Avoid APIs that require cross-origin isolation or browser flags unless the
   feature has a supported alternative.
 

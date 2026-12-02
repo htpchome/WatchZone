@@ -18,13 +18,61 @@ export const lightControlStyles = css`
     );
   }
 
-  :host([presentation="overlay"]) {
+  :host([presentation="overlay"]),
+  :host([presentation="video_bar"]) {
     --wzc-round-button-color: var(--wzc-media-overlay-color);
     --wzc-round-button-background: var(--wzc-media-overlay-background);
     --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
     --wzc-round-button-hover-background: var(
       --wzc-neutral-control-hover-background
     );
+  }
+
+  :host([presentation="video_bar"]) {
+    block-size: var(--wzc-video-control-size);
+    --wzc-light-control-gap: var(--wzc-video-control-gap);
+    --wzc-round-button-size: var(--wzc-video-control-size);
+    --wzc-overlay-control-min-size: var(--wzc-video-control-size);
+    --wzc-round-button-color: var(--wzc-video-control-bar-color);
+    --wzc-round-button-background: transparent;
+    --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-round-button-hover-background: var(
+      --wzc-video-control-hover-background
+    );
+  }
+
+  :host([presentation="video_bar"]) .round-button {
+    border-radius: 0;
+  }
+
+  :host([presentation="video_bar"]) .dimmer-panel {
+    inset-inline-start: 50%;
+    inset-inline-end: auto;
+    inset-block-end: calc(100% - 1px);
+    grid-template:
+      "slider" minmax(7rem, 1fr)
+      "power" var(--wzc-video-control-size) /
+      1fr;
+    inline-size: calc(2 * var(--wzc-video-control-size));
+    padding: 0.5rem;
+    border-block-end: 0;
+    border-radius: var(--wzc-radius-small) var(--wzc-radius-small) 0 0;
+    transform: translateX(-50%);
+  }
+
+  :host([presentation="video_bar"]) .dimmer-name {
+    display: none;
+  }
+
+  :host([presentation="video_bar"]) ha-control-slider {
+    block-size: 7rem;
+    margin-block: 0.5rem;
+  }
+
+  :host([presentation="video_bar"]) .power-button {
+    align-self: center;
+    margin-block-start: 0;
+    --wzc-round-button-size: calc(var(--wzc-video-control-size) - 0.75rem);
   }
 
   .light-layer {
@@ -153,21 +201,30 @@ export const lightControlStyles = css`
       background-color: var(--wzc-neutral-control-hover-background);
     }
 
-    :host(:not([presentation="overlay"])) button:hover:not(:disabled) {
+    :host([presentation="video_bar"]) button:hover:not(:disabled) {
+      background-color: var(--wzc-video-control-hover-background);
+    }
+
+    :host([presentation="standard"]) button:hover:not(:disabled) {
       color: var(--wzc-capability-control-hover-color);
       background-color: var(--wzc-capability-control-hover-background);
     }
   }
 
-  :host(:not([presentation="overlay"])) button:active:not(:disabled) {
+  :host([presentation="standard"]) button:active:not(:disabled) {
     color: var(--wzc-capability-control-active-color);
     background-color: var(--wzc-capability-control-active-background);
   }
 
-  @media (hover: none) {
+  @media (hover: none), (pointer: coarse) {
     :host([presentation="overlay"]) button:hover,
     :host([presentation="overlay"]) button:active {
       background-color: var(--wzc-media-overlay-background);
+    }
+
+    :host([presentation="video_bar"]) button:hover,
+    :host([presentation="video_bar"]) button:active {
+      background-color: transparent;
     }
   }
 `;

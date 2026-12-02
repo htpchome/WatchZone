@@ -1707,63 +1707,216 @@ test("paints a translucent camera stage on one owning surface", async ({
   }
 });
 
-test("keeps every live surface media-only at every responsive width", async ({
+test("lays out and wires the reusable live video bar at every responsive width", async ({
   page,
 }) => {
+  await installHaIconFixture(page);
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
   const card = page.locator("camera-optics-card");
   await card.evaluate((element) => {
-    (
-      element as HTMLElement & {
-        setConfig(config: unknown): void;
-      }
-    ).setConfig({
+    const card = element as HTMLElement & {
+      hass: unknown;
+      setConfig(config: unknown): void;
+    };
+    card.style.setProperty("--primary-color", "rgb(3, 105, 161)");
+    card.setConfig({
       type: "custom:camera-optics-card",
+      stage_type: "camera_only",
       cameras: [
-        { entity_id: "camera.front", title: "Front" },
-        { entity_id: "camera.back", title: "Back" },
+        {
+          entity_id: "camera.front",
+          lights: [
+            { entity_id: "light.porch" },
+            { entity_id: "light.driveway" },
+          ],
+          ptz_enabled: true,
+          title: "Front",
+          two_way_talk_enabled: true,
+        },
       ],
     });
+    card.hass = {
+      states: {
+        "camera.front": {
+          entity_id: "camera.front",
+          state: "streaming",
+          attributes: { friendly_name: "Front" },
+        },
+        "light.porch": {
+          entity_id: "light.porch",
+          state: "on",
+          attributes: { brightness: 128, friendly_name: "Porch" },
+        },
+        "light.driveway": {
+          entity_id: "light.driveway",
+          state: "off",
+          attributes: { friendly_name: "Driveway" },
+        },
+      },
+      connection: { subscribeMessage: async () => () => undefined },
+      callService: async () => undefined,
+      callWS: async (message: { type: string }) => {
+        if (message.type === "camera_optics/live/camera/ready") {
+          return { ready: false };
+        }
+        if (message.type === "camera_optics/ptz/capability") {
+          return {
+            focus: false,
+            pan: true,
+            presets: [],
+            supported: true,
+            tilt: true,
+            zoom: false,
+          };
+        }
+        if (message.type === "camera_optics/talk/capability") {
+          return { supported: true };
+        }
+        return undefined;
+      },
+      hassUrl: (path: string) => path,
+    };
   });
 
-  for (const width of [1200, 600, 480, 390]) {
+  const controls = card.locator("wzc-camera-live-controls");
+  const bar = controls.locator("wzc-video-control-bar .bar");
+  await expect(controls).toHaveCount(1);
+  await expect.poll(() => card.locator("wzc-ptz .ptz-trigger").count()).toBe(1);
+
+  for (const width of [700, 600, 481, 480, 390]) {
     await card.evaluate((element, inlineSize) => {
       element.style.inlineSize = `${inlineSize}px`;
     }, width);
-    const camera = card.locator("wzc-camera");
-    const buttons = camera.locator("button");
-    await expect(buttons).toHaveCount(2);
-    await expect(buttons.nth(0)).toHaveClass(/carousel-navigation previous/);
-    await expect(buttons.nth(1)).toHaveClass(/carousel-navigation next/);
-    await expect(
-      camera.locator(
-        "slot, dialog, wzc-camera-controls, wzc-camera-switcher, wzc-slideshow, .source-indicator, .stage-resize-handle",
-      ),
-    ).toHaveCount(0);
-    await expect(
-      camera.locator("wzc-camera-live").first().locator("button, dialog, slot"),
-    ).toHaveCount(0);
+    await controls.evaluate((element) => {
+      (
+        element as HTMLElement & {
+          cameraSession?: {
+            session?: { revealOverlay(): void };
+          };
+        }
+      ).cameraSession?.session?.revealOverlay();
+    });
+    await expect(bar).toBeVisible();
+
+    const compact = width <= 600;
+    const small = width <= 480;
+    const metrics = await bar.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        center: style.getPropertyValue("--wzc-video-control-center-min").trim(),
+        centerButton: style
+          .getPropertyValue("--wzc-video-control-center-button-size")
+          .trim(),
+        gap: style.getPropertyValue("--wzc-video-control-gap").trim(),
+        left: rect.left,
+        right: rect.right,
+        size: style.getPropertyValue("--wzc-video-control-size").trim(),
+        width: rect.width,
+      };
+    });
+    const cameraBox = await card
+      .locator("wzc-camera .camera-carousel")
+      .boundingBox();
+    expect(cameraBox).not.toBeNull();
+    expect(metrics.width).toBeCloseTo(cameraBox?.width ?? 0, 0);
+    expect(metrics.left).toBeCloseTo(cameraBox?.x ?? 0, 0);
+    expect(metrics.right).toBeCloseTo(
+      (cameraBox?.x ?? 0) + (cameraBox?.width ?? 0),
+      0,
+    );
+    expect(metrics).toMatchObject(
+      small
+        ? { center: "96px", centerButton: "36px", gap: "6px", size: "36px" }
+        : { center: "124px", centerButton: "48px", gap: "8px", size: "44px" },
+    );
+
+    await expect(controls.locator(".more.compact-only")).toHaveCSS(
+      "display",
+      compact ? "grid" : "none",
+    );
+    const gutter = await bar.evaluate((element) => {
+      const barRect = element.getBoundingClientRect();
+      const leading = element.querySelector<HTMLSlotElement>(
+        "slot[name='leading']",
+      );
+      const first = leading?.assignedElements()[0] as HTMLElement | undefined;
+      return first ? first.getBoundingClientRect().left - barRect.left : -1;
+    });
+    expect(gutter).toBeCloseTo(12, 0);
   }
 
-  await card.evaluate((element) => {
-    (
-      element as HTMLElement & {
+  const more = controls.locator('[data-control="more"]');
+  await more.hover();
+  await expect(more).toHaveCSS("background-color", "rgb(3, 105, 161)");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+
+  const volume = controls.locator('[data-control="volume"]');
+  await volume.click();
+  await expect(volume).toHaveAttribute("aria-expanded", "true");
+  await expect(controls.locator(".volume-panel")).toBeVisible();
+
+  await controls.locator(".stage-resize-handle").press("ArrowDown");
+  await expect(controls.locator(".stage-resize-handle")).toHaveAttribute(
+    "aria-valuetext",
+    /59%/,
+  );
+});
+
+test.describe("touch-only live video controls", () => {
+  test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
+
+  test("does not retain hover styling after a touch", async ({ page }) => {
+    await page.goto("/");
+    await waitForCameraOpticsDefinition(page);
+    const card = page.locator("camera-optics-card");
+    await card.evaluate((element) => {
+      const card = element as HTMLElement & {
+        hass: unknown;
         setConfig(config: unknown): void;
-      }
-    ).setConfig({
-      type: "custom:camera-optics-card",
-      stage_type: "minimal_camera_only",
-      cameras: [{ entity_id: "camera.front", title: "Front" }],
+      };
+      card.setConfig({
+        cameras: [{ entity_id: "camera.front" }],
+        stage_type: "camera_only",
+        type: "custom:camera-optics-card",
+      });
+      card.hass = {
+        states: {
+          "camera.front": {
+            attributes: { friendly_name: "Front" },
+            entity_id: "camera.front",
+            state: "streaming",
+          },
+        },
+        connection: { subscribeMessage: async () => () => undefined },
+        callWS: async () => ({ ready: false }),
+        hassUrl: (path: string) => path,
+      };
     });
+    const controls = card.locator("wzc-camera-live-controls");
+    await controls.evaluate((element) => {
+      (
+        element as HTMLElement & {
+          cameraSession?: { session?: { revealOverlay(): void } };
+        }
+      ).cameraSession?.session?.revealOverlay();
+    });
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(
+      true,
+    );
+
+    const more = controls.locator('[data-control="more"]');
+    await more.tap();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(more).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await more.tap();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(more).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   });
-  const minimal = card.locator("wzc-minimal-camera");
-  await expect(minimal).toHaveCount(1);
-  await expect(
-    minimal.locator(
-      "button, dialog, slot, .controls, .source-indicator, .interaction-surface",
-    ),
-  ).toHaveCount(0);
 });
 
 test("keeps selected PC side-by-side and stacked groups combined", async ({
@@ -4858,6 +5011,12 @@ test("keeps activity content in an independently scrolling viewport", async ({
   ).toBeGreaterThanOrEqual(16);
   expect(compactInformationLayout.metadataColumns).toBe(3);
   expect(compactInformationLayout.metadataRowGap).toBeLessThanOrEqual(4);
+  await expect
+    .poll(async () => {
+      const box = await mediaDialog.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0);
+    })
+    .toBeLessThanOrEqual(568);
   const compactDialogBox = await mediaDialog.boundingBox();
   expect(compactDialogBox?.x).toBeGreaterThanOrEqual(0);
   expect(compactDialogBox?.y).toBeGreaterThanOrEqual(0);
@@ -6579,7 +6738,7 @@ test("pages camera navigation without partial camera labels", async ({
   ).toEqual(pagePosition);
 });
 
-test("toggles the PTZ backsheet without changing the activity selection and recalls a provider preset", async ({
+test("opens the video-bar PTZ pad without changing activity selection", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 390 });
@@ -6606,7 +6765,10 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
         },
       },
       connection: {
-        subscribeMessage: async () => () => undefined,
+        subscribeMessage: async (_callback: unknown, message: unknown) => {
+          presetMessages.push(message);
+          return () => presetMessages.push({ type: "ptz-unsubscribe" });
+        },
       },
       hassUrl: (path: string) => path,
       callWS: async (message: { type: string }) => {
@@ -6633,71 +6795,34 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   const reviewsNavigation = page.locator(
     "wzc-activity-stack-navigation button[title='Reviews']",
   );
-  const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
+  const ptz = page.locator('wzc-ptz[presentation="video_bar"]');
+  const ptzToggle = ptz.locator("button.ptz-trigger");
+  await page.locator("wzc-camera-live-controls").evaluate((element) => {
+    (
+      element as HTMLElement & {
+        cameraSession?: { session?: { revealOverlay(): void } };
+      }
+    ).cameraSession?.session?.revealOverlay();
+  });
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
   await expect(ptzToggle).toBeVisible();
-  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
   await ptzToggle.click();
-  await expect(ptzToggle).toHaveAttribute("aria-pressed", "true");
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
-
-  const panelModule = page.locator("wzc-ptz-panel");
-  const panel = page.locator("wzc-ptz[presentation='panel']");
-  await expect(panel).toBeVisible();
-  const panelHeading = panelModule.getByRole("heading", { name: "PTZ" });
-  await expect(panelHeading).toBeVisible();
-  await expect(
-    page.locator('[data-layout-node$="default-activity-stack"]'),
-  ).toHaveCSS("isolation", "isolate");
-  const [toolbarBox, panelModuleBox] = await Promise.all([
-    page.locator("wzc-toolbar").boundingBox(),
-    panelModule.boundingBox(),
-  ]);
-  expect(toolbarBox).not.toBeNull();
-  expect(panelModuleBox).not.toBeNull();
-  if (toolbarBox && panelModuleBox) {
-    expect(
-      panelModuleBox.y - (toolbarBox.y + toolbarBox.height),
-    ).toBeGreaterThanOrEqual(-1);
-  }
-  await expect(panel.locator("button.wedge")).toHaveCount(4);
-  await expect(panel.locator("button.center-half")).toHaveCount(2);
-  const padSeams = await panel.locator(".circle-pad").evaluate((pad) => {
-    const wedge = pad.querySelector("button.wedge");
-    const hub = pad.querySelector(".center-hub");
-    const half = pad.querySelector("button.center-half");
-    if (!wedge || !hub || !half)
-      throw new Error("PTZ pad surfaces are unavailable");
-    const padStyles = getComputedStyle(pad);
-    const hubStyles = getComputedStyle(hub);
-    return {
-      backing: padStyles.backgroundColor,
-      hubBorder: hubStyles.borderTopWidth,
-      outerBorder: padStyles.borderTopWidth,
-      wedge: getComputedStyle(wedge).backgroundColor,
-      hubBacking: hubStyles.backgroundColor,
-      half: getComputedStyle(half).backgroundColor,
-    };
-  });
-  expect(padSeams.outerBorder).toBe("0px");
-  expect(padSeams.hubBorder).toBe("0px");
-  expect(padSeams.backing).not.toBe(padSeams.wedge);
-  expect(padSeams.hubBacking).not.toBe(padSeams.half);
-  const liveViewport = page.locator("wzc-camera-live .viewport");
-  await expect(liveViewport).toHaveAttribute("aria-label", /100 percent/);
-  await panel.locator("button.center-half").first().click();
-  await expect(liveViewport).toHaveAttribute("aria-label", /125 percent/);
-  const presetButtons = panel.locator("button.ptz-preset");
-  await expect(presetButtons).toHaveCount(6);
-  const presetRows = new Set(
-    await Promise.all(
-      (await presetButtons.all()).map(async (button) =>
-        Math.round((await button.boundingBox())?.y ?? 0),
-      ),
-    ),
+  const pad = ptz.locator(".ptz-control.expanded");
+  await expect(pad).toBeVisible();
+  await expect(pad.locator("button.wedge")).toHaveCount(4);
+  await expect(page.locator("wzc-ptz-panel, wzc-ptz-panel-toggle")).toHaveCount(
+    0,
   );
-  expect(presetRows.size).toBeGreaterThan(1);
-  await presetButtons.first().click();
+
+  const padBox = await pad.boundingBox();
+  expect(padBox).not.toBeNull();
+  await page.mouse.move(
+    (padBox?.x ?? 0) + (padBox?.width ?? 0) / 2,
+    (padBox?.y ?? 0) + 8,
+  );
+  await page.mouse.down();
+  await page.mouse.up();
 
   await expect
     .poll(() =>
@@ -6707,33 +6832,30 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
             presetMessages?: Array<{ type?: string }>;
           }
         ).presetMessages?.filter(
-          ({ type }) => type === "camera_optics/ptz/preset",
+          ({ type }) =>
+            type?.startsWith("camera_optics/ptz/") ||
+            type === "ptz-unsubscribe",
         ),
       ),
     )
-    .toEqual([
-      expect.objectContaining({
-        type: "camera_optics/ptz/preset",
-        entity_id: "camera.front",
-        preset: "One",
-      }),
-    ]);
-  expect(
-    await page.evaluate(() =>
-      (
-        window as typeof window & {
-          presetMessages?: Array<{ type?: string }>;
-        }
-      ).presetMessages?.some(({ type }) => type === "camera_optics/ptz/move"),
-    ),
-  ).toBe(false);
-  await ptzToggle.click();
-  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(panelModule).toBeHidden();
+    .toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          direction: "up",
+          entity_id: "camera.front",
+          type: "camera_optics/ptz/move",
+        }),
+        expect.objectContaining({
+          type: "ptz-unsubscribe",
+        }),
+      ]),
+    );
+  await pad.locator("button.center-toggle").click();
+  await expect(ptzToggle).toBeVisible();
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
 });
 
-test("coordinates the PTZ backsheet with activity toolbar controls", async ({
+test("keeps the video-bar PTZ pad independent from activity controls", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 390 });
@@ -6781,8 +6903,8 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   const reviewsNavigation = page.locator(
     "wzc-activity-stack-navigation button[title='Reviews']",
   );
-  const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
-  const panelModule = page.locator("wzc-ptz-panel");
+  const ptz = page.locator('wzc-ptz[presentation="video_bar"]');
+  const ptzToggle = ptz.locator("button.ptz-trigger");
   const filterButton = page.locator(
     "wzc-activity-filter button.filter-trigger",
   );
@@ -6790,13 +6912,20 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
     "wzc-activity-calendar button.calendar-trigger",
   );
 
+  await page.locator("wzc-camera-live-controls").evaluate((element) => {
+    (
+      element as HTMLElement & {
+        cameraSession?: { session?: { revealOverlay(): void } };
+      }
+    ).cameraSession?.session?.revealOverlay();
+  });
   await ptzToggle.click();
-  await expect(panelModule.getByRole("heading", { name: "PTZ" })).toBeVisible();
+  await expect(ptz.locator(".ptz-control.expanded")).toBeVisible();
   await expect(
     page.locator('[data-layout-node$="default-activity-stack"]'),
-  ).toHaveAttribute("aria-hidden", "true");
-  await expect(filterButton).toBeDisabled();
-  await expect(calendarButton).toBeDisabled();
+  ).not.toHaveAttribute("aria-hidden", "true");
+  await expect(filterButton).toBeEnabled();
+  await expect(calendarButton).toBeEnabled();
 
   const activeBackground = await reviewsNavigation.evaluate(
     (button) => getComputedStyle(button).backgroundColor,
@@ -6810,14 +6939,9 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
     )
     .toBe(activeBackground);
 
-  await reviewsNavigation.click();
-  await expect(ptzToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(panelModule).not.toHaveAttribute("open", "");
-  await expect(
-    page.locator('[data-layout-node$="default-activity-stack"]'),
-  ).not.toHaveAttribute("aria-hidden", "true");
-  await expect(filterButton).toBeEnabled();
-  await expect(calendarButton).toBeEnabled();
+  await filterButton.click();
+  await expect(page.locator("wzc-activity-filter .popover")).toBeVisible();
+  await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
 });
 
 test("fits phone, tablet, and desktop viewports without horizontal overflow", async ({
@@ -7595,10 +7719,10 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   const light = card.locator("wzc-light-control");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  await expect(talk).toHaveCount(0);
-  await expect(light).toHaveCount(0);
-  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(0);
-  await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(0);
+  await expect(talk).toHaveCount(1);
+  await expect(light).toHaveCount(1);
+  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(1);
+  await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(1);
   await expect(
     activityToolbarPlacement.locator("wzc-two-way-talk"),
   ).toHaveCount(0);
@@ -7640,10 +7764,10 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
     left: 0,
     top: 0,
   });
-  await expect(talk).toHaveCount(0);
-  await expect(light).toHaveCount(0);
-  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(0);
-  await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(0);
+  await expect(talk).toHaveCount(1);
+  await expect(light).toHaveCount(1);
+  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(1);
+  await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(1);
   await expect(
     activityToolbarPlacement.locator("wzc-two-way-talk"),
   ).toHaveCount(0);

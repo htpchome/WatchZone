@@ -142,13 +142,10 @@ The built-in `full` composition below the 600px container breakpoint is:
 root grid
 ├── camera surface container
 │   ├── camera module
-│   │   ├── overlay slot
-│   │   │   ├── slideshow component (when enabled and multiple cameras exist)
-│   │   │   └── camera-switcher component (when enabled and multiple cameras exist)
-│   │   └── controls slot (responsive intrinsic-size dock)
-│   │       ├── linked-light component (when configured)
-│   │       ├── two-way-talk component (when enabled)
-│   │       └── PTZ component (when enabled)
+│   │   └── controls slot (video-bar regions)
+│   │       ├── leading: first linked-light and PTZ components when configured
+│   │       ├── center: two-way-talk component when enabled
+│   │       └── trailing: second linked-light component when configured
 │   └── camera-navigation module
 └── activity surface container
     ├── toolbar module (layout only)
@@ -156,7 +153,6 @@ root grid
     │   │   └── activity-stack-navigation component
     │   ├── center slot
     │   └── trailing slot
-    │       ├── PTZ-panel-toggle component (when PTZ is configured)
     │       ├── slideshow component
     │       ├── alerts/takeover component
     │       ├── active-stack filter component
@@ -165,29 +161,22 @@ root grid
         ├── media-list module stack
         ├── reviews module (initially active)
         ├── recordings module
-        ├── exports module
-        └── PTZ panel module (auxiliary backsheet; when PTZ is configured)
-            ├── PTZ header
-            └── content slot
-                └── PTZ component in panel presentation
+        └── exports module
 ```
 
-In the standard built-in Full Stage, containers 600px and wider move the same
-stable linked-light and two-way-talk component nodes declaratively from
-Camera's `controls` slot into the Toolbar module's `center` slot. The mobile
-built-in Full Stage keeps both components in
-Camera's `controls` slot in portrait and landscape, so rotating a physical
-phone never relocates them into the activity toolbar. The activity-toolbar
-placement uses each component's `standard` presentation and is independent
-from Camera's media-overlay visibility timer. PTZ remains in Camera's trailing
-controls region. This responsive relocation is a Stage-variant decision:
-neither component chooses the breakpoint, imports its host module, or
-discovers a sibling. Future Stage Designs may place either component in any
-compatible slot and select its presentation explicitly.
-The Toolbar center slot reserves the complete active-talk width
-on its centerline. The inactive microphone remains centered in that reserved
-width, while linked-light controls align immediately before the active pill
-boundary with the shared gap and do not move when talk expands.
+Every built-in Camera variant keeps capability components in Camera's
+`controls` slot. The reusable bar applies presentation geometry from the Camera
+video viewport, not from physical-client identity or browser width. Components
+select their `video_bar` presentation but do not choose breakpoints, import
+Camera, or discover siblings. Future Stage Designs may place the same
+components in another compatible slot and select another presentation.
+
+The bar's equal flexible side regions preserve the centerline for two-way talk.
+At 600px and below native actions use compact placement and the More menu;
+above 600px the same action intents occupy direct bar positions. The Stage
+layout supplies capability components only; Camera's adapter supplies native
+Snapshot, Volume, Suspend, Picture-in-Picture, Fullscreen, More, and resize
+controls.
 
 The built-in `camera_only` composition contains the same camera module and its
 private overlay and controls slots, but no standalone camera-navigation or
@@ -200,14 +189,12 @@ Spacing between root Stage modules uses `--wzc-stage-module-gap`. It is
 independent from the outer card padding and defaults to half that padding's
 responsive scale.
 
-The controls slot feeds the shared `lower` area and owns shared gaps and
-responsive wrapping for its three internal control groups. Its center group
-remains geometrically centered while the leading and trailing groups flex
-equally. The trailing group aligns to the lower area's edge without entering
-the camera media-control rail. Components in that slot render at their intrinsic control size
-and must not position themselves relative to sibling components or the Stage
-center. Panels and transient notices may paint outside their dock item without
-changing the dock's measured control geometry.
+The controls slot feeds the bar's `leading`, `center`, and `trailing` regions.
+Its center remains geometrically centered while the side regions flex equally.
+Components render at the dimensions supplied by the bar and must not position
+themselves relative to sibling components or the Stage center. Panels and
+transient notices may paint upward outside their dock item without changing
+the bar's measured geometry.
 
 The overlay slot owns the six-area grid and its shared responsive rail
 geometry. The `left` and `right` rails extend from the Stage's top edge through
@@ -252,22 +239,12 @@ by stable node ID and reconnected if selected again. An unvisited hidden child
 is not imported until selected. Navigation controls expose localized labels,
 pressed state, and keyboard focus.
 
-The PTZ panel is a dedicated auxiliary module outside the activity module
-stack. Its content slot contains the independently loaded PTZ component. The
-PTZ-panel-toggle component targets this presentation through narrow,
-feature-neutral Stage context and toggles it without changing activity-stack
-selection. The
-module publishes availability for the active physical camera and owns the
-current backsheet surface; the toggle does not know whether a future Stage
-Design presents the same target as a backsheet, modal, or drawer. Closing the
-surface reveals the still-selected activity module. Selecting an activity-stack
-destination closes the PTZ surface even when that destination is already
-selected. The PTZ panel owns its localized header and content rows; underlying
-activity headings cannot paint through it. Activity filter and calendar
-components remain visible but receive only neutral disabled state from the
-module-stack context while an auxiliary surface covers the selected activity
-module. They do not import or subscribe to PTZ presentation state. The PTZ
-panel and toolbar never derive their geometry from one another.
+Built-in Stages place PTZ directly in Camera's leading video-bar region. The
+component resolves capability for the active physical camera and owns its
+upward directional pad and press/stop lifecycle. It does not replace or disable
+the selected activity module, filter, or calendar. A user-authored Stage may
+still place the portable PTZ component in another compatible presentation;
+provider transport remains unchanged.
 
 The media-list stack's trailing calendar is module-aware. Reviews and Events use
 review/event availability and their shared activity filters. Recordings uses
