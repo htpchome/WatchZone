@@ -184,7 +184,7 @@ class BackendDiagnosticLog(logging.Handler):
 
         sanitized_category = _sanitize_identifier(category, "integration")
         sanitized_code = _sanitize_identifier(code, "event")
-        sanitized_message = _sanitize_message(message)
+        sanitized_message = sanitize_diagnostic_message(message)
         occurred = datetime.now(UTC).isoformat(timespec="milliseconds")
         level_name = logging.getLevelName(level)
         if not isinstance(level_name, str):
@@ -234,7 +234,7 @@ def _sanitize_identifier(value: str, fallback: str) -> str:
     return (normalized or fallback)[:80]
 
 
-def _sanitize_message(value: str) -> str:
+def sanitize_diagnostic_message(value: str) -> str:
     """Remove URLs, common credentials, tokens, and control characters."""
     sanitized = _CONTROL_PATTERN.sub("", str(value)[:_MAX_MESSAGE_SOURCE_CHARS])
     sanitized = _URL_PATTERN.sub("[REDACTED_URL]", sanitized)

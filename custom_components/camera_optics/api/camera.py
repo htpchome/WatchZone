@@ -21,7 +21,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..features.camera_runtime import snapshot_dict
-from . import runtime_from_hass
+from . import ClientVisibleError, runtime_from_hass, send_api_error
 
 _MAX_RESUME_SECONDS = 31 * 24 * 60 * 60
 _LOGGER = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def _require_entity_permission(
     if connection.user is None or not connection.user.permissions.check_entity(
         entity_id, policy
     ):
-        raise HomeAssistantError("Camera access is not permitted")
+        raise ClientVisibleError("Camera access is not permitted")
 
 
 @websocket_command(
@@ -56,7 +56,14 @@ async def ws_camera_runtime_subscribe(
         service = runtime_from_hass(hass).camera_runtime
         initial = await service.async_snapshot(entity_id)
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "camera_runtime_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "camera_runtime_failed",
+            "Unable to load camera state",
+            err,
+            operation="Load camera runtime state",
+        )
         return
 
     def send(snapshot: dict[str, object]) -> None:
@@ -92,7 +99,7 @@ async def ws_camera_runtime_set(
     try:
         _require_entity_permission(connection, entity_id, POLICY_CONTROL)
         if connection.user is None or not connection.user.is_admin:
-            raise HomeAssistantError("Administrator access is required")
+            raise ClientVisibleError("Administrator access is required")
         resume_seconds = msg.get("resume_after_seconds")
         snapshot = await runtime_from_hass(hass).camera_runtime.async_set_suspended(
             entity_id,
@@ -101,7 +108,14 @@ async def ws_camera_runtime_set(
             Context(user_id=connection.user.id),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "camera_runtime_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "camera_runtime_failed",
+            "Unable to change camera state",
+            err,
+            operation="Change camera runtime state",
+        )
         return
     except Exception:
         _LOGGER.exception("Unable to change runtime state for %s", entity_id)

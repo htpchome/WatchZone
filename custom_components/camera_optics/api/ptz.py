@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
-from . import runtime_from_hass
+from . import ClientVisibleError, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 _DIRECTIONS = ("down", "left", "right", "up", "zoom_in", "zoom_out")
@@ -30,7 +30,7 @@ def _require_permission(
     if connection.user is None or not connection.user.permissions.check_entity(
         entity_id, policy
     ):
-        raise HomeAssistantError("Camera access is not permitted")
+        raise ClientVisibleError("Camera access is not permitted")
 
 
 @websocket_command(
@@ -51,7 +51,14 @@ async def ws_ptz_capability(
             msg["provider"], msg["entity_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "ptz_capability_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "ptz_capability_failed",
+            "Unable to load PTZ capabilities",
+            err,
+            operation="Load PTZ capabilities",
+        )
         return
     connection.send_result(
         msg["id"],
@@ -83,7 +90,7 @@ async def ws_ptz_move(
         _require_permission(connection, msg["entity_id"], POLICY_CONTROL)
         user = connection.user
         if user is None:
-            raise HomeAssistantError("Authentication required")
+            raise ClientVisibleError("Authentication required")
         service = runtime_from_hass(hass).ptz
         motion = await service.async_start(
             msg["provider"],
@@ -92,7 +99,14 @@ async def ws_ptz_move(
             Context(user_id=user.id),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "ptz_move_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "ptz_move_failed",
+            "PTZ movement failed",
+            err,
+            operation="Start PTZ movement",
+        )
         return
     except Exception:
         _LOGGER.exception("Unable to start PTZ for %s", msg["entity_id"])
@@ -133,7 +147,7 @@ async def ws_ptz_preset(
         _require_permission(connection, msg["entity_id"], POLICY_CONTROL)
         user = connection.user
         if user is None:
-            raise HomeAssistantError("Authentication required")
+            raise ClientVisibleError("Authentication required")
         await runtime_from_hass(hass).ptz.async_recall_preset(
             msg["provider"],
             msg["entity_id"],
@@ -141,7 +155,14 @@ async def ws_ptz_preset(
             Context(user_id=user.id),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "ptz_preset_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "ptz_preset_failed",
+            "PTZ preset recall failed",
+            err,
+            operation="Recall PTZ preset",
+        )
         return
     except Exception:
         _LOGGER.exception("Unable to recall PTZ preset for %s", msg["entity_id"])

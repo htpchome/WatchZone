@@ -20,7 +20,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.activity_updates import ActivityUpdateNotification
-from . import runtime_from_hass
+from . import runtime_from_hass, send_api_error
 
 
 @websocket_command(
@@ -66,7 +66,14 @@ async def ws_activity_subscribe(
             entity_id, msg["kind"], send
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "activity_subscribe_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "activity_subscribe_failed",
+            "Unable to subscribe to activity updates",
+            err,
+            operation="Subscribe to activity updates",
+        )
         return
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])

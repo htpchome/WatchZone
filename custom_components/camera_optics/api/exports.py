@@ -27,7 +27,7 @@ from ..const import DOMAIN
 from ..features.exports import MAX_EXPORT_TITLE_LENGTH
 from ..plain_text import normalize_plain_text
 from ..providers.exports import ExportMediaKind
-from . import runtime_from_hass
+from . import runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
 
 
@@ -67,7 +67,14 @@ async def ws_exports_list(
     try:
         items = await runtime_from_hass(hass).exports.async_list(entity_ids)
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "exports_list_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_list_failed",
+            "Unable to load exports",
+            err,
+            operation="List exports",
+        )
         return
     result = []
     for item in items:
@@ -100,7 +107,14 @@ async def ws_exports_prepare(
             msg["entity_id"], msg["start_time"], msg["end_time"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "exports_prepare_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_prepare_failed",
+            "Unable to prepare export",
+            err,
+            operation="Prepare export",
+        )
         return
     connection.send_result(msg["id"], {"name": name})
 
@@ -135,7 +149,14 @@ async def ws_exports_create(
             connection.context(msg),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "exports_create_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_create_failed",
+            "Unable to create export",
+            err,
+            operation="Create export",
+        )
         return
     connection.send_result(msg["id"], {"export_id": export_id, "success": True})
 
@@ -167,7 +188,14 @@ async def ws_exports_rename(
             msg["entity_id"], msg["export_id"], msg["name"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "exports_rename_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_rename_failed",
+            "Unable to rename export",
+            err,
+            operation="Rename export",
+        )
         return
     connection.send_result(msg["id"], {"success": True})
 
@@ -194,7 +222,14 @@ async def ws_exports_delete(
             msg["entity_id"], msg["export_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "exports_delete_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_delete_failed",
+            "Unable to delete export",
+            err,
+            operation="Delete export",
+        )
         return
     connection.send_result(msg["id"], {"success": True})
 

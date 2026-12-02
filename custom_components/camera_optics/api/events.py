@@ -20,7 +20,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.events import EventQuery
-from . import runtime_from_hass
+from . import runtime_from_hass, send_api_error
 
 
 @websocket_command(
@@ -48,7 +48,14 @@ async def ws_events_get(
             entity_id, msg["event_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "event_get_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "event_get_failed",
+            "Unable to load event",
+            err,
+            operation="Load event",
+        )
         return
     connection.send_result(msg["id"], {"item": asdict(item) if item else None})
 
@@ -86,7 +93,14 @@ async def ws_events_list(
             EventQuery(after, before, msg["limit"], msg["bypass_cache"]),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "events_list_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "events_list_failed",
+            "Unable to load events",
+            err,
+            operation="List events",
+        )
         return
     connection.send_result(msg["id"], {"items": [asdict(item) for item in items]})
 

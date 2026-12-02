@@ -23,7 +23,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
-from . import runtime_from_hass
+from . import runtime_from_hass, send_api_error
 from .recorded_media import add_remote_playback_source
 
 
@@ -59,7 +59,14 @@ async def ws_reviews_dates(
             entity_id, msg["timezone"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "review_dates_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "review_dates_failed",
+            "Unable to load review dates",
+            err,
+            operation="List review dates",
+        )
         return
     connection.send_result(msg["id"], {"dates": dates})
 
@@ -89,7 +96,14 @@ async def ws_reviews_get(
             entity_id, msg["review_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "review_get_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "review_get_failed",
+            "Unable to load review",
+            err,
+            operation="Load review",
+        )
         return
     connection.send_result(
         msg["id"],
@@ -163,7 +177,14 @@ async def ws_reviews_list(
             ),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "reviews_list_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "reviews_list_failed",
+            "Unable to load reviews",
+            err,
+            operation="List reviews",
+        )
         return
     connection.send_result(
         msg["id"],
@@ -240,7 +261,14 @@ async def ws_reviews_set_reviewed(
             entity_id, msg["review_id"], msg["reviewed"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "reviews_update_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "reviews_update_failed",
+            "Unable to update review",
+            err,
+            operation="Update review",
+        )
         return
     connection.send_result(msg["id"], {"reviewed": msg["reviewed"]})
 
@@ -270,7 +298,14 @@ async def ws_reviews_tracking_details(
             entity_id, msg["review_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "review_tracking_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "review_tracking_failed",
+            "Unable to load review tracking details",
+            err,
+            operation="Load review tracking details",
+        )
         return
     connection.send_result(msg["id"], asdict(details))
 

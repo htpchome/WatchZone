@@ -26,7 +26,7 @@ from webrtc_models import RTCIceCandidateInit
 
 from ..const import DOMAIN
 from ..providers.live import ProviderPreparationError
-from . import runtime_from_hass
+from . import ClientVisibleError, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,13 +36,13 @@ def _parse_candidate(value: Any) -> RTCIceCandidateInit:
     try:
         return RTCIceCandidateInit.from_dict(value)
     except (MissingField, ValueError) as err:
-        raise vol.Invalid(str(err)) from err
+        raise vol.Invalid("Invalid ICE candidate") from err
 
 
 def _owner_id(connection: ActiveConnection) -> str:
     """Return the authenticated user's stable identifier."""
     if connection.user is None:
-        raise HomeAssistantError("Authentication required")
+        raise ClientVisibleError("Authentication required")
     return f"{connection.user.id}:{id(connection)}"
 
 
@@ -51,7 +51,7 @@ def _require_camera_read(connection: ActiveConnection, entity_id: str) -> None:
     if connection.user is None or not connection.user.permissions.check_entity(
         entity_id, POLICY_READ
     ):
-        raise HomeAssistantError("Camera access is not permitted")
+        raise ClientVisibleError("Camera access is not permitted")
 
 
 @websocket_command(
@@ -84,8 +84,13 @@ async def ws_live_availability_subscribe(
             )
         )
     except HomeAssistantError as err:
-        connection.send_error(
-            msg["id"], "live_availability_unavailable", str(err)
+        send_api_error(
+            connection,
+            msg["id"],
+            "live_availability_unavailable",
+            "Unable to subscribe to live availability",
+            err,
+            operation="Subscribe to live availability",
         )
         return
     connection.subscriptions[msg["id"]] = unsubscribe
@@ -124,7 +129,14 @@ async def ws_live_source(
         if source.source_key is not None:
             descriptor["source_key"] = source.source_key
     except (HomeAssistantError, ProviderPreparationError) as err:
-        connection.send_error(msg["id"], "live_source_unavailable", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "live_source_unavailable",
+            "Unable to resolve live source",
+            err,
+            operation="Resolve live source",
+        )
         return
     connection.send_result(msg["id"], descriptor)
 
@@ -149,7 +161,14 @@ async def ws_live_sources(
             msg["connection"], msg["entity_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "live_sources_unavailable", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "live_sources_unavailable",
+            "Unable to list live sources",
+            err,
+            operation="List live sources",
+        )
         return
     connection.send_result(
         msg["id"], [{"key": source.key, "label": source.label} for source in sources]
@@ -177,7 +196,14 @@ async def ws_frigate_hls(
             "frigate_go2rtc", entity_id, msg.get("source_key")
         )
     except (HomeAssistantError, ProviderPreparationError) as err:
-        connection.send_error(msg["id"], "frigate_hls_unavailable", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "frigate_hls_unavailable",
+            "Unable to prepare Frigate HLS source",
+            err,
+            operation="Prepare Frigate HLS source",
+        )
         return
     except TimeoutError:
         connection.send_error(
@@ -205,7 +231,14 @@ async def ws_live_camera_ready(
         _require_camera_read(connection, entity_id)
         ready = await runtime_from_hass(hass).camera_runtime.async_wait_ready(entity_id)
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "camera_ready_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "camera_ready_failed",
+            "Unable to check camera readiness",
+            err,
+            operation="Check camera readiness",
+        )
         return
     connection.send_result(msg["id"], {"ready": ready})
 
@@ -245,7 +278,14 @@ async def ws_live_offer(
             source_key=msg.get("source_key"),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "webrtc_offer_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "webrtc_offer_failed",
+            "Unable to create WebRTC offer",
+            err,
+            operation="Create WebRTC offer",
+        )
         return
 
     connection.subscriptions[msg["id"]] = partial(
@@ -298,7 +338,14 @@ async def ws_live_candidate(
             msg["candidate"],
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "webrtc_candidate_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "webrtc_candidate_failed",
+            "Unable to add WebRTC candidate",
+            err,
+            operation="Add WebRTC candidate",
+        )
         return
     connection.send_message(result_message(msg["id"]))
 

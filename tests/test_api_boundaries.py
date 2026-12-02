@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -207,7 +209,47 @@ async def test_registered_command_enforces_ha_entity_permissions(
 
     assert response["success"] is False
     assert response["error"]["code"] == "events_forbidden"
+    assert response["error"]["message"] == "Camera access is not permitted"
     async_get.assert_not_awaited()
+
+
+async def test_provider_error_details_do_not_cross_the_websocket_boundary(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Provider failures are safely logged without exposing details to clients."""
+    await _async_setup_api(hass, tmp_path)
+    sensitive_detail = "https://provider.test/api?access_token=provider-secret"
+    async_get = AsyncMock(side_effect=HomeAssistantError(sensitive_detail))
+    runtime = SimpleNamespace(events=SimpleNamespace(async_get=async_get))
+
+    with (
+        patch(
+            "custom_components.camera_optics.api.events.runtime_from_hass",
+            return_value=runtime,
+        ),
+        caplog.at_level(logging.WARNING),
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/events/get",
+                "entity_id": "camera.front",
+                "event_id": "event-1",
+            }
+        )
+        response = await client.receive_json()
+
+    assert response["success"] is False
+    assert response["error"] == {
+        "code": "event_get_failed",
+        "message": "Unable to load event",
+    }
+    assert sensitive_detail not in str(response)
+    assert sensitive_detail not in caplog.text
+    assert "[REDACTED_URL]" in caplog.text
 
 
 async def test_recorded_media_route_authenticates_signed_range_requests(

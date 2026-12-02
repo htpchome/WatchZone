@@ -22,7 +22,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.recordings import RecordingQuery, RecordingSegmentRequest
-from . import runtime_from_hass
+from . import runtime_from_hass, send_api_error
 from .recorded_media import add_remote_playback_source
 
 
@@ -64,7 +64,14 @@ async def ws_recordings_list(
             ),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "recordings_list_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "recordings_list_failed",
+            "Unable to load recordings",
+            err,
+            operation="List recordings",
+        )
         return
     payload = asdict(window)
     for item, hour in zip(payload["hours"], window.hours, strict=True):
@@ -115,7 +122,14 @@ async def ws_recordings_segment(
             RecordingSegmentRequest(start_time=start_time, end_time=end_time),
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "recordings_segment_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "recordings_segment_failed",
+            "Unable to resolve recording segment",
+            err,
+            operation="Resolve recording segment",
+        )
         return
     connection.send_result(
         msg["id"],

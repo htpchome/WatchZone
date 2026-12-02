@@ -25,14 +25,14 @@ from mashumaro import MissingField
 from webrtc_models import RTCIceCandidateInit
 
 from ..const import DOMAIN
-from . import runtime_from_hass
+from . import ClientVisibleError, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 
 
 def _owner_id(connection: ActiveConnection) -> str:
     if connection.user is None:
-        raise HomeAssistantError("Authentication required")
+        raise ClientVisibleError("Authentication required")
     return f"{connection.user.id}:{id(connection)}"
 
 
@@ -40,14 +40,14 @@ def _require_camera_read(connection: ActiveConnection, entity_id: str) -> None:
     if connection.user is None or not connection.user.permissions.check_entity(
         entity_id, POLICY_READ
     ):
-        raise HomeAssistantError("Camera access is not permitted")
+        raise ClientVisibleError("Camera access is not permitted")
 
 
 def _parse_candidate(value: Any) -> RTCIceCandidateInit:
     try:
         return RTCIceCandidateInit.from_dict(value)
     except (MissingField, ValueError) as err:
-        raise vol.Invalid(str(err)) from err
+        raise vol.Invalid("Invalid ICE candidate") from err
 
 
 @websocket_command(
@@ -70,7 +70,14 @@ async def ws_talk_capability(
             msg["provider"], msg["entity_id"]
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "talk_capability_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "talk_capability_failed",
+            "Unable to load two-way-talk capability",
+            err,
+            operation="Load two-way-talk capability",
+        )
         return
     connection.send_result(
         msg["id"],
@@ -105,7 +112,7 @@ async def ws_talk_offer(
             msg["provider"], entity_id
         )
         if not supported:
-            raise HomeAssistantError("Camera does not support two-way audio")
+            raise ClientVisibleError("Camera does not support two-way audio")
 
         @callback
         def send_event(event: dict[str, object]) -> None:
@@ -120,7 +127,14 @@ async def ws_talk_offer(
             purpose="talk_probe" if msg["capability_probe"] else "talk",
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "talk_offer_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "talk_offer_failed",
+            "Unable to start two-way talk",
+            err,
+            operation="Create two-way-talk offer",
+        )
         return
 
     connection.subscriptions[msg["id"]] = partial(
@@ -165,7 +179,14 @@ async def ws_talk_candidate(
             msg["candidate"],
         )
     except HomeAssistantError as err:
-        connection.send_error(msg["id"], "talk_candidate_failed", str(err))
+        send_api_error(
+            connection,
+            msg["id"],
+            "talk_candidate_failed",
+            "Unable to add two-way-talk candidate",
+            err,
+            operation="Add two-way-talk candidate",
+        )
         return
     connection.send_message(result_message(msg["id"]))
 
