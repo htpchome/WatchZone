@@ -48,6 +48,11 @@ export class PtzComponent extends LitElement {
     api: { attribute: false },
     cameraSession: { attribute: false },
     cameras: { attribute: false },
+    compactPresentation: {
+      attribute: "compact-presentation",
+      reflect: true,
+      type: Boolean,
+    },
     expanded: { type: Boolean, reflect: true },
     initialState: { attribute: false },
     localize: { attribute: false },
@@ -76,6 +81,7 @@ export class PtzComponent extends LitElement {
   public api?: HomeAssistantApi;
   public cameraSession?: CameraSessionContext;
   public cameras: readonly PtzCameraSource[] = [];
+  public compactPresentation = false;
   public expanded = true;
   public initialState: "closed" | "open" = "open";
   public localize: LocalizeFunction = englishLocalize;
@@ -98,9 +104,13 @@ export class PtzComponent extends LitElement {
     const cameraChanged =
       cameraEntityId !== undefined &&
       cameraEntityId !== this._lastCameraEntityId;
-    if (cameraChanged || changed.has("initialState")) {
+    if (
+      cameraChanged ||
+      changed.has("initialState") ||
+      changed.has("compactPresentation")
+    ) {
       this._userToggled = false;
-      this.expanded = this.initialState === "open";
+      this.expanded = !this.compactPresentation && this.initialState === "open";
     }
     if (cameraEntityId !== undefined) this._lastCameraEntityId = cameraEntityId;
   }

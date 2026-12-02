@@ -27,6 +27,7 @@ export const componentDefinition: ComponentDefinition<
     ptz.api = context.api;
     ptz.cameraSession = context.cameraSession;
     ptz.cameras = config.cameras;
+    ptz.compactPresentation = context.mobileStage === true;
     ptz.initialState = config.initialState;
     ptz.localize = context.localize ?? englishLocalize;
     ptz.presentation = config.presentation;

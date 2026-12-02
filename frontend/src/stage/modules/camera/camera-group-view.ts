@@ -21,6 +21,10 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { pictureInPictureMethod } from "../../../core/picture-in-picture";
+import {
+  airPlaySupported,
+  remotePlaybackSupported,
+} from "../../../core/remote-playback";
 import { renderIcon } from "../../../ui/icons";
 import { releaseTouchFocus } from "../../../ui/controls/control-interaction";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
@@ -185,11 +189,14 @@ export class CameraGroupView extends LitElement {
       </div>
       ${this._renderGroupActions(phone, visibleIndex, visible)}
       <${controlsTag}
+        .airPlaySupported=${airPlaySupported(focus?.activeVideo)}
+        .castSupported=${remotePlaybackSupported(focus?.activeVideo)}
         class="group-controls"
         .visible=${visible}
         .fullscreenActive=${this._fullscreenActive}
         .fullscreenSupported=${this._fullscreenSupported(focus?.activeVideo)}
         .muted=${focus?.getSession()?.muted ?? true}
+        .volume=${focus?.volume ?? 1}
         .localize=${this.localize}
         .pictureInPictureSupported=${Boolean(
           pictureInPictureMethod(focus?.activeVideo),
@@ -573,6 +580,9 @@ export class CameraGroupView extends LitElement {
     if (event.detail.action === "mute") {
       const session = focus?.getSession();
       if (session) focus?.setMuted(!session.muted);
+    } else if (event.detail.action === "volume") {
+      if (event.detail.value !== undefined)
+        focus?.setVolume(event.detail.value);
     } else if (event.detail.action === "snapshot") {
       void this._takeSnapshot();
     } else if (event.detail.action === "suspend") {
@@ -581,7 +591,7 @@ export class CameraGroupView extends LitElement {
     } else if (event.detail.action === "fullscreen") {
       void this._toggleFullscreen(focus?.activeVideo);
     } else {
-      focus?.performControl(event.detail.action);
+      focus?.performControl(event.detail.action, event.detail.value);
     }
   };
 

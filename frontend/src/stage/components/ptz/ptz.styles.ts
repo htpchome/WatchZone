@@ -17,6 +17,11 @@ export const ptzStyles = css`
     pointer-events: auto;
   }
 
+  :host([compact-presentation]:not([presentation="panel"])) {
+    inline-size: var(--wzc-compact-control-inline-size);
+    block-size: var(--wzc-compact-control-block-size);
+  }
+
   .ptz-layer {
     display: grid;
     place-items: center;

@@ -14,6 +14,12 @@ import {
   togglePictureInPicture,
 } from "../../../core/picture-in-picture";
 import type { ToastSeverity } from "../../../ui/toast/manager";
+import {
+  airPlaySupported,
+  promptRemotePlayback,
+  remotePlaybackSupported,
+  showAirPlayPicker,
+} from "../../../core/remote-playback";
 import type { CameraControlAction } from "../controls-overlay";
 import { downloadSnapshot } from "./frame-capture";
 
@@ -23,6 +29,7 @@ interface CameraLiveControlOptions {
   readonly getLocalize: () => LocalizeFunction;
   readonly getSnapshotKey: () => string | undefined;
   readonly onMuteToggle: () => void;
+  readonly onVolumeChange: (volume: number) => void;
   readonly onFullscreenExit?: () => void;
   readonly onSuspendToggle: () => void;
   readonly requestToast: (
@@ -103,9 +110,23 @@ export class CameraLiveControlController implements ReactiveController {
     );
   }
 
-  public perform(action: CameraControlAction): void {
+  public airPlaySupported(video = this._activeVideo): boolean {
+    return airPlaySupported(video);
+  }
+
+  public castSupported(video = this._activeVideo): boolean {
+    return remotePlaybackSupported(video);
+  }
+
+  public perform(action: CameraControlAction, value?: number): void {
     if (action === "mute") {
       this._options.onMuteToggle();
+    } else if (action === "volume" && value !== undefined) {
+      this._options.onVolumeChange(value);
+    } else if (action === "airplay") {
+      this._openAirPlayPicker();
+    } else if (action === "cast") {
+      void this._openCastPicker();
     } else if (action === "picture_in_picture") {
       void this._togglePictureInPicture();
     } else if (action === "fullscreen") {
@@ -114,6 +135,34 @@ export class CameraLiveControlController implements ReactiveController {
       void this._takeSnapshot();
     } else if (action === "suspend") {
       this._options.onSuspendToggle();
+    }
+  }
+
+  private _openAirPlayPicker(): void {
+    try {
+      showAirPlayPicker(this._activeVideo);
+    } catch (error) {
+      this._options.requestToast(
+        "error",
+        error instanceof Error
+          ? error.message
+          : this._options.getLocalize()("media_player.airplay_failed"),
+        "camera-airplay",
+      );
+    }
+  }
+
+  private async _openCastPicker(): Promise<void> {
+    try {
+      await promptRemotePlayback(this._activeVideo);
+    } catch (error) {
+      this._options.requestToast(
+        "error",
+        error instanceof Error
+          ? error.message
+          : this._options.getLocalize()("media_player.cast_failed"),
+        "camera-cast",
+      );
     }
   }
 

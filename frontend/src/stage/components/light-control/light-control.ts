@@ -5,6 +5,7 @@ import {
   LIGHT_ERROR_TOAST_DURATION_MS,
   LIGHT_LONG_PRESS_MS,
   LIGHT_TAG,
+  RECORDED_TRANSPORT_POPOVER_DISMISS_MS,
   TOAST_REGION_TAG,
 } from "../../../core/constants";
 import type {
@@ -51,6 +52,8 @@ export class LightControlComponent extends LitElement {
   private _activeCamera?: ActiveCameraSession;
   private _cameraContext?: CameraSessionContext;
   private _longPressOpened = false;
+  private _dimmerDismissTimer?: ReturnType<typeof setTimeout>;
+  private _hoverOpenedLightId?: string;
   private _openLightId?: string;
   private readonly _optimisticLevels = new Map<string, number>();
   private _panelBrightness = 100;
@@ -125,6 +128,9 @@ export class LightControlComponent extends LitElement {
     const openLight = lights.find(
       ({ entityId }) => entityId === this._openLightId,
     );
+    const openLightIndex = lights.findIndex(
+      ({ entityId }) => entityId === this._openLightId,
+    );
 
     return staticHtml`<div class="light-layer">
       <${toastRegionTag}
@@ -133,9 +139,20 @@ export class LightControlComponent extends LitElement {
         .notices=${this._toasts.notices}
       ></${toastRegionTag}>
       <div
-        class=${visible ? "light-stack visible" : "light-stack"}
+        class=${[
+          "light-stack",
+          visible ? "visible" : "",
+          openLightIndex === 0
+            ? "open-leading"
+            : openLightIndex > 0
+              ? "open-trailing"
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         aria-hidden=${visible ? "false" : "true"}
         ?inert=${!visible}
+        @pointerleave=${this._handleLightButtonsPointerLeave}
       >
         ${
           openLight
@@ -227,6 +244,7 @@ export class LightControlComponent extends LitElement {
       @click=${this._preventClick}
       @contextmenu=${this._preventClick}
       @pointerdown=${this._press.handlePointerDown}
+      @pointerenter=${this._handleLightButtonPointerEnter}
       @pointerup=${this._press.handlePointerUp}
       @pointercancel=${this._press.handlePointerCancel}
       @lostpointercapture=${this._press.handlePointerCancel}
@@ -249,6 +267,9 @@ export class LightControlComponent extends LitElement {
       class="dimmer-panel"
       role="dialog"
       aria-label=${this.localize("light.dimmer", { name })}
+      @pointerdown=${this._clearDimmerDismissTimer}
+      @pointerup=${this._restartDimmerDismissTimer}
+      @pointercancel=${this._restartDimmerDismissTimer}
     >
       <span class="dimmer-name">${name}</span>
       <ha-control-slider
@@ -384,10 +405,13 @@ export class LightControlComponent extends LitElement {
       this._handleOutsidePointerDown,
       true,
     );
+    this._restartDimmerDismissTimer();
     this.requestUpdate();
   }
 
   private readonly _closeDimmer = (): void => {
+    this._clearDimmerDismissTimer();
+    this._hoverOpenedLightId = undefined;
     this._openLightId = undefined;
     document.removeEventListener(
       "pointerdown",
@@ -403,6 +427,7 @@ export class LightControlComponent extends LitElement {
     event: CustomEvent<{ value?: number }>,
   ): void => {
     if (typeof event.detail.value !== "number") return;
+    this._restartDimmerDismissTimer();
     this._panelBrightness = event.detail.value;
     if (this._openLightId) {
       this._optimisticLevels.set(this._openLightId, this._panelBrightness);
@@ -422,6 +447,7 @@ export class LightControlComponent extends LitElement {
   };
 
   private readonly _toggleFromButton = (event: Event): void => {
+    this._restartDimmerDismissTimer();
     const entityId = (event.currentTarget as HTMLElement).dataset.lightId;
     if (entityId) void this._toggle(entityId);
   };
@@ -466,6 +492,38 @@ export class LightControlComponent extends LitElement {
 
   private readonly _preventClick = (event: Event): void =>
     event.preventDefault();
+  private readonly _handleLightButtonPointerEnter = (
+    event: PointerEvent,
+  ): void => {
+    if (event.pointerType !== "mouse") return;
+    const entityId = (event.currentTarget as HTMLElement).dataset.lightId;
+    if (!entityId) return;
+    this._hoverOpenedLightId = entityId;
+    this._openDimmer(entityId);
+    this._clearDimmerDismissTimer();
+  };
+  private readonly _handleLightButtonsPointerLeave = (
+    event: PointerEvent,
+  ): void => {
+    this._overlay.handlePointerLeave();
+    if (event.pointerType === "mouse" && this._hoverOpenedLightId) {
+      this._closeDimmer();
+    }
+  };
+  private readonly _restartDimmerDismissTimer = (): void => {
+    this._clearDimmerDismissTimer();
+    if (!this._openLightId || this._hoverOpenedLightId) return;
+    this._dimmerDismissTimer = setTimeout(
+      this._closeDimmer,
+      RECORDED_TRANSPORT_POPOVER_DISMISS_MS,
+    );
+  };
+  private readonly _clearDimmerDismissTimer = (): void => {
+    if (this._dimmerDismissTimer !== undefined) {
+      clearTimeout(this._dimmerDismissTimer);
+    }
+    this._dimmerDismissTimer = undefined;
+  };
   private readonly _handleOutsidePointerDown = (event: PointerEvent): void => {
     const panel = this.renderRoot.querySelector(".dimmer-panel");
     if (panel && event.composedPath().includes(panel)) return;

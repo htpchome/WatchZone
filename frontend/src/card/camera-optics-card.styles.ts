@@ -301,8 +301,13 @@ export const cardStyles = css`
 
   @container (max-width: ${responsiveWidths.narrow}) {
     .stage-grid {
-      --wzc-camera-control-size: 1.875rem;
-      --wzc-camera-control-icon-size: 1.15rem;
+      --wzc-camera-control-size: 2.5rem;
+      --wzc-camera-control-icon-size: 1.35rem;
+      --wzc-camera-lower-control-size: 2.75rem;
+      --wzc-camera-lower-control-icon-size: 1.5rem;
+      --wzc-compact-control-inline-size: 2.75rem;
+      --wzc-compact-control-block-size: 2.75rem;
+      --wzc-compact-control-gutter: 0.75rem;
       --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
       --wzc-round-button-size: var(--wzc-camera-control-size);
       --wzc-camera-control-inline-inset: 0.25rem;
@@ -316,7 +321,7 @@ export const cardStyles = css`
       );
       --wzc-camera-overlay-metadata-row-size: 1.25rem;
       --wzc-control-dock-gap: 0.25rem;
-      --wzc-camera-switcher-inline-size: 7.125rem;
+      --wzc-camera-switcher-inline-size: clamp(7.125rem, 48cqi, 14rem);
       --wzc-light-panel-inline-size: 4.75rem;
       --wzc-light-panel-inline-start: 50%;
       --wzc-light-panel-inline-end: auto;
@@ -325,9 +330,7 @@ export const cardStyles = css`
       --wzc-light-panel-transform: translateX(-50%);
       --wzc-light-slider-block-size: 3.5rem;
       --wzc-light-slider-margin-block: 0.35rem;
-      --wzc-slideshow-control-inline-size: calc(
-        var(--wzc-camera-control-size) + 2.2rem
-      );
+      --wzc-slideshow-control-inline-size: 4.125rem;
       --wzc-carousel-navigation-icon-size: var(--wzc-camera-control-size);
       --wzc-camera-overlay-lower-row-size: max(
         var(--wzc-ptz-panel-size),
@@ -338,6 +341,21 @@ export const cardStyles = css`
       --wzc-camera-overlay-grid-rows: var(--wzc-camera-overlay-top-row-size)
         minmax(0, 1fr) var(--wzc-camera-overlay-lower-row-size)
         var(--wzc-camera-overlay-metadata-row-size);
+      --wzc-camera-overlay-lower-row-size: var(
+        --wzc-compact-control-block-size
+      );
+    }
+  }
+
+  @container (max-width: ${responsiveWidths.compact}) {
+    .stage-grid {
+      --wzc-camera-control-size: 1.875rem;
+      --wzc-camera-control-icon-size: 1.15rem;
+      --wzc-camera-lower-control-size: 1.875rem;
+      --wzc-camera-lower-control-icon-size: 1.15rem;
+      --wzc-compact-control-block-size: 1.875rem;
+      --wzc-camera-switcher-inline-size: clamp(6.5rem, 48cqi, 11rem);
+      --wzc-slideshow-control-inline-size: 2.8125rem;
     }
   }
 `;

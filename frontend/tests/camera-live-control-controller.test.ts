@@ -24,6 +24,7 @@ function createController(
 ) {
   const host = new TestHost();
   const onMuteToggle = vi.fn();
+  const onVolumeChange = vi.fn();
   const onFullscreenExit = vi.fn();
   const onSuspendToggle = vi.fn();
   const requestToast = vi.fn();
@@ -34,6 +35,7 @@ function createController(
     getSnapshotKey: () => "camera.front",
     onFullscreenExit,
     onMuteToggle,
+    onVolumeChange,
     onSuspendToggle,
     requestToast,
   });
@@ -41,6 +43,7 @@ function createController(
     controller,
     host,
     onMuteToggle,
+    onVolumeChange,
     onFullscreenExit,
     onSuspendToggle,
     requestToast,
@@ -115,13 +118,16 @@ describe("camera live control controller", () => {
   });
 
   it("routes parent-owned mute and suspension intents without duplicating policy", () => {
-    const { controller, onMuteToggle, onSuspendToggle } = createController();
+    const { controller, onMuteToggle, onSuspendToggle, onVolumeChange } =
+      createController();
 
     controller.perform("mute");
     controller.perform("suspend");
+    controller.perform("volume", 0.35);
 
     expect(onMuteToggle).toHaveBeenCalledOnce();
     expect(onSuspendToggle).toHaveBeenCalledOnce();
+    expect(onVolumeChange).toHaveBeenCalledWith(0.35);
   });
 
   it("clears snapshot pending state and translates failures once", async () => {

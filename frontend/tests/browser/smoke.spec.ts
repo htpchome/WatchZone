@@ -3205,8 +3205,11 @@ test("filters live-video highlights by review classification", async ({
   await cameraButtons.nth(0).click();
   await expect(carousel).not.toHaveClass(/activity-(alert|detection)/);
 
-  const takeoverToggle = page.locator("wzc-activity-takeover-toggle button");
-  await page.locator("wzc-activity-takeover-toggle").evaluate((element) => {
+  const takeoverControl = page.locator(
+    "wzc-toolbar wzc-activity-takeover-toggle",
+  );
+  const takeoverToggle = takeoverControl.locator("button");
+  await takeoverControl.evaluate((element) => {
     element.style.setProperty(
       "--wzc-stage-stack-button-color",
       "rgb(90, 90, 90)",
@@ -6553,7 +6556,7 @@ test("switches activity and recordings through the shared media calendar", async
               : Date.UTC(2026, 10, 9, 10) / 1000;
           return {
             days: ["2026-11-09", "2026-11-08"],
-            hours: Array.from({ length: 8 }, (_, index) => {
+            hours: Array.from({ length: 12 }, (_, index) => {
               const start = latestStart - index * 3600;
               return {
                 camera: "front",
@@ -6799,7 +6802,7 @@ test("switches activity and recordings through the shared media calendar", async
     .nth(1)
     .click();
   const recordings = page.locator("wzc-recordings");
-  await expect(recordings.locator(".tile")).toHaveCount(8);
+  await expect(recordings.locator(".tile")).toHaveCount(12);
   await page.locator("camera-optics-card").evaluate((element) => {
     const host = element as HTMLElement;
     host.style.setProperty("--wzc-media-tile-background", "rgb(200, 200, 200)");
@@ -7568,7 +7571,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     const collection = node.querySelector(".collection");
     const tile = collection?.querySelector(".tile");
     if (!collection || !tile) throw new Error("Export list is incomplete");
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 10; index += 1) {
       collection.append(tile.cloneNode(true));
     }
     node.scrollTop = node.scrollHeight;
@@ -9679,46 +9682,28 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       16 / 9,
       1,
     );
+    expect(mobileTalkBox?.height).toBeCloseTo(30, 1);
+    expect(mobileLightBox?.width).toBeCloseTo(44, 1);
+    expect(mobileLightBox?.height).toBeCloseTo(30, 1);
     for (const controlBox of [mobileTalkBox, mobileLightBox] as const) {
-      expect(controlBox).not.toBeNull();
-      if (controlBox) {
-        const desktopControlBox =
-          controlBox === mobileTalkBox ? talkButtonBox : lightButtonBox;
-        expect(controlBox.width).toBeCloseTo(desktopControlBox.width, 1);
-        expect(controlBox.height).toBeCloseTo(desktopControlBox.height, 1);
-        const mobileBottomInset =
-          mobileCameraBox.y +
-          mobileCameraBox.height -
-          (controlBox.y + controlBox.height);
-        expect(mobileBottomInset).toBeCloseTo(
-          mobileMetadataAreaBox?.height ?? 0,
-          0,
-        );
-      }
+      if (!controlBox) continue;
+      const mobileBottomInset =
+        mobileCameraBox.y +
+        mobileCameraBox.height -
+        (controlBox.y + controlBox.height);
+      expect(mobileBottomInset).toBeCloseTo(
+        mobileMetadataAreaBox?.height ?? 0,
+        0,
+      );
     }
     expect(mobileResizeHandleBox).not.toBeNull();
-    expect(mobilePtzBox).not.toBeNull();
-    if (
-      mobileResizeHandleBox &&
-      mobileTalkBox &&
-      mobileLightBox &&
-      mobilePtzBox
-    ) {
+    expect(mobilePtzBox).toBeNull();
+    if (mobileResizeHandleBox && mobileTalkBox && mobileLightBox) {
       const mobileLowerAreaBox = await page
         .locator(".camera-overlay-lower")
         .boundingBox();
       expect(mobileLowerAreaBox).not.toBeNull();
       if (!mobileLowerAreaBox) return;
-      expect(mobilePtzBox.y + mobilePtzBox.height).toBeCloseTo(
-        mobileLightBox.y + mobileLightBox.height,
-        0,
-      );
-      expect(mobilePtzBox.x + mobilePtzBox.width).toBeCloseTo(
-        mobileLowerAreaBox.x + mobileLowerAreaBox.width,
-        0,
-      );
-      expect(mobilePtzBox.width).toBeCloseTo(ptzHostBox.width, 1);
-      expect(mobilePtzBox.height).toBeCloseTo(ptzHostBox.height, 1);
       const mobileHandleVisualTop = await mobileResizeHandle.evaluate(
         (element) => {
           const handle = element.getBoundingClientRect();
@@ -9850,11 +9835,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       ]);
       expect(movedTalkBox?.y).toBeGreaterThan(mobileTalkBox.y);
       expect(movedLightBox?.y).toBeGreaterThan(mobileLightBox.y);
-      expect(movedPtzBox?.y).toBeGreaterThan(mobilePtzBox.y);
-      expect((movedPtzBox?.y ?? 0) + (movedPtzBox?.height ?? 0)).toBeCloseTo(
-        (movedLightBox?.y ?? 0) + (movedLightBox?.height ?? 0),
-        0,
-      );
+      expect(movedPtzBox).toBeNull();
 
       await selectedLiveViewport.dispatchEvent("pointerdown", {
         isPrimary: true,
@@ -9876,7 +9857,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       expect(mobileDimmerBox).not.toBeNull();
       expect(resizedMobileCameraBox).not.toBeNull();
       if (mobileDimmerBox && resizedMobileCameraBox) {
-        expect(mobileDimmerBox.width).toBeCloseTo(4.75 * 16, 1);
+        expect(mobileDimmerBox.width).toBeCloseTo(44, 1);
         expect(mobileDimmerBox.width).toBeLessThan(
           desktopDimmerBox?.width ?? Number.POSITIVE_INFINITY,
         );
@@ -9900,11 +9881,6 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         pointerType: "touch",
       });
       await expect(dimmer).toBeHidden();
-      await ptzRightButton.evaluate((button) => {
-        button.dispatchEvent(
-          new FocusEvent("focusin", { bubbles: true, composed: true }),
-        );
-      });
       await page.mouse.move(0, 0);
       await expect(ptzControl).toBeHidden({
         timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
@@ -10202,6 +10178,88 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   await expect(calendarButton).toBeEnabled();
 });
 
+test("uses exact compact live-overlay geometry at 600px and 480px bands", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 550, height: 844 });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    (
+      element as HTMLElement & {
+        setConfig(config: unknown): void;
+      }
+    ).setConfig({
+      type: "custom:camera-optics-card",
+      camera_switcher_overlay: true,
+      cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.back" }],
+    });
+  });
+  await page
+    .locator("wzc-camera-live")
+    .first()
+    .evaluate(async (element) => {
+      const presentation = element as HTMLElement & {
+        requestUpdate(): void;
+        revealOverlay(): void;
+        selected?: "fallback";
+        transport?: "hls_native";
+        updateComplete: Promise<boolean>;
+      };
+      presentation.selected = "fallback";
+      presentation.transport = "hls_native";
+      presentation.requestUpdate();
+      presentation.revealOverlay();
+      await presentation.updateComplete;
+    });
+
+  const snapshot = page.locator(
+    'wzc-camera-controls [data-control="snapshot"]',
+  );
+  const slideshow = page.locator("wzc-slideshow button");
+  const switcher = page.locator("wzc-camera-switcher .trigger");
+  const takeover = page.locator(
+    "wzc-camera wzc-activity-takeover-toggle button",
+  );
+  const dimensions = async (target: typeof snapshot) => {
+    const box = await target.boundingBox();
+    return { height: box?.height, width: box?.width };
+  };
+
+  await expect(snapshot).toBeVisible();
+  expect(await dimensions(snapshot)).toEqual({ height: 44, width: 44 });
+  expect((await dimensions(slideshow)).height).toBeCloseTo(40, 3);
+  expect((await dimensions(slideshow)).width).toBeCloseTo(40, 3);
+  expect((await dimensions(switcher)).height).toBeCloseTo(40, 3);
+  expect((await dimensions(takeover)).height).toBeCloseTo(40, 3);
+  expect((await dimensions(takeover)).width).toBeCloseTo(40, 3);
+
+  await slideshow.click();
+  await expect
+    .poll(async () => (await dimensions(slideshow)).height)
+    .toBeCloseTo(40, 3);
+  await expect
+    .poll(async () => (await dimensions(slideshow)).width)
+    .toBeCloseTo(66, 3);
+  await slideshow.click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => await dimensions(snapshot))
+    .toEqual({ height: 30, width: 44 });
+  expect(await dimensions(slideshow)).toEqual({ height: 30, width: 30 });
+  expect((await dimensions(switcher)).height).toBe(30);
+  expect(await dimensions(takeover)).toEqual({ height: 30, width: 30 });
+
+  await slideshow.click();
+  await expect
+    .poll(async () => (await dimensions(slideshow)).height)
+    .toBeCloseTo(30, 3);
+  await expect
+    .poll(async () => (await dimensions(slideshow)).width)
+    .toBeCloseTo(45, 3);
+});
+
 test("aligns phone carousel controls and stage handle to the active stage", async ({
   page,
 }) => {
@@ -10252,14 +10310,9 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
       const controls = presentation.shadowRoot?.querySelector<HTMLElement>(
         "wzc-camera-controls",
       );
-      const controlButton = controls?.shadowRoot
-        ?.querySelector("wzc-media-controls")
-        ?.shadowRoot?.querySelector<HTMLElement>(".control-button");
-      const controlButtons = [
-        ...(controls?.shadowRoot
-          ?.querySelector("wzc-media-controls")
-          ?.shadowRoot?.querySelectorAll<HTMLElement>(".control-button") ?? []),
-      ];
+      const controlButton = controls?.shadowRoot?.querySelector<HTMLElement>(
+        ".compact-leading .compact-button",
+      );
       const carousel =
         camera.shadowRoot?.querySelector<HTMLElement>(".camera-carousel");
       const previous = camera.shadowRoot?.querySelector<HTMLElement>(
@@ -10280,11 +10333,6 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
         carousel: rect(carousel),
         control: rect(controlButton),
         controlInset,
-        controlRight: Math.max(
-          ...controlButtons.map(
-            (button) => button.getBoundingClientRect().right,
-          ),
-        ),
         handle: rect(handle),
         next: rect(next),
         previous: rect(previous),
@@ -10317,15 +10365,11 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
         stageCenterY,
     ),
   ).toBeLessThan(1);
-  expect(geometry.control?.left ?? 0).toBeGreaterThanOrEqual(
-    geometry.next?.right ?? 0,
-  );
-  expect(geometry.control?.width).toBeGreaterThanOrEqual(30);
-  expect(geometry.control?.width).toBeLessThan(36);
-  expect((geometry.stage?.right ?? 0) - geometry.controlRight).toBeCloseTo(
-    geometry.controlInset,
-    1,
-  );
+  expect(geometry.control?.width).toBeCloseTo(44, 1);
+  expect(geometry.control?.height).toBeCloseTo(30, 1);
+  expect(
+    (geometry.control?.left ?? 0) - (geometry.stage?.left ?? 0),
+  ).toBeCloseTo(12, 1);
   expect(
     (geometry.stage?.width ?? 0) / (geometry.stage?.height ?? 1),
   ).toBeCloseTo(16 / 9, 1);
@@ -14794,7 +14838,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     .poll(() =>
       mute.evaluate((element) => element.getBoundingClientRect().width),
     )
-    .toBeLessThan(36);
+    .toBe(44);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -14822,8 +14866,11 @@ test("restores controls after pre-editor and retains a replaced live connection"
   await expect(controls.first()).toBeHidden({
     timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
   });
-  await expect(mediaControlGroup).toHaveCSS("pointer-events", "none");
-  await expect(mediaControlGroup).toHaveAttribute("inert", "");
+  const compactControlGroup = page.locator(
+    "wzc-camera wzc-camera-controls .compact-controls",
+  );
+  await expect(compactControlGroup).toHaveCSS("pointer-events", "none");
+  await expect(compactControlGroup).toHaveAttribute("inert", "");
   const hiddenRightRailHit = await mute.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const x = bounds.x + bounds.width / 2;
@@ -14865,7 +14912,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerId: 22,
     pointerType: "mouse",
   });
-  await expect(controls.first()).toBeVisible();
+  await expect(controls.first()).toBeHidden();
   await page.waitForTimeout(400);
   await viewport.evaluate((element) => {
     (

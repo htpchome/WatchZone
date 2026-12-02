@@ -154,7 +154,7 @@ export const cameraGroupViewStyles = css`
   }
 
   .group-controls {
-    grid-column: 5;
+    grid-column: 1 / -1;
     grid-row: 1 / -1;
     align-self: stretch;
     justify-self: stretch;

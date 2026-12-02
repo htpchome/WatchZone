@@ -314,6 +314,16 @@ export const themeTokens = css`
     --wzc-live-dialog-control-icon-size: clamp(1.35rem, 3cqi, 1.65rem);
     --wzc-camera-lower-control-size: 2.75rem;
     --wzc-camera-lower-control-icon-size: 1.65rem;
+    --wzc-compact-control-inline-size: 2.75rem;
+    --wzc-compact-control-block-size: 2.75rem;
+    --wzc-compact-control-icon-size: 1.5rem;
+    --wzc-compact-control-gutter: 0.75rem;
+    --wzc-compact-control-background: color-mix(
+      in srgb,
+      var(--wzc-media-overlay-background) 86%,
+      transparent
+    );
+    --wzc-compact-popover-block-size: 8rem;
     --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
     --wzc-round-button-size: var(--wzc-camera-control-size);
     --wzc-round-button-icon-size: 60%;

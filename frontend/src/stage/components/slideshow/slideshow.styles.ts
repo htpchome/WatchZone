@@ -38,6 +38,10 @@ const slideshowPrivateStyles = css`
   button.active {
     background: var(--wzc-media-overlay-hover-background);
     inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding-inline: 0.2rem;
+    overflow: hidden;
   }
 
   button.active.dimmed {

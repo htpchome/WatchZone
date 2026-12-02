@@ -1,5 +1,7 @@
 import { css } from "lit";
 
+import { responsiveWidths } from "../../../styles/responsive-widths";
+
 export const cameraStyles = css`
   :host,
   .camera-carousel,
@@ -11,6 +13,10 @@ export const cameraStyles = css`
     block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
+  }
+
+  :host {
+    container-type: inline-size;
   }
 
   :host,
@@ -94,6 +100,12 @@ export const cameraStyles = css`
   slot[name="overlay-top"]::slotted([data-component-type="slideshow"]) {
     grid-column: 2;
     justify-self: stretch;
+  }
+
+  slot[name="overlay-top"]::slotted([data-component-type="activity_alerts"]) {
+    display: none;
+    grid-column: 6;
+    place-self: center;
   }
 
   slot[name="overlay-top"].slideshow-only::slotted(
@@ -269,6 +281,82 @@ export const cameraStyles = css`
   @media (hover: hover) and (pointer: fine) {
     .carousel-navigation:hover:not(:disabled) {
       opacity: var(--wzc-carousel-navigation-hover-opacity);
+    }
+  }
+
+  @container (max-width: ${responsiveWidths.narrow}) {
+    slot[name="overlay-top"]::slotted([data-component-type="activity_alerts"]) {
+      --wzc-stage-stack-button-size: var(--wzc-camera-control-size);
+      --wzc-stage-stack-icon-size: var(--wzc-camera-control-icon-size);
+      --wzc-stage-stack-button-color: var(--wzc-media-overlay-color);
+      --wzc-stage-stack-button-hover-color: var(--wzc-color-warning);
+      display: block;
+      color: var(--wzc-media-overlay-color);
+      background: var(--wzc-media-overlay-background);
+      border: 1px solid var(--wzc-media-overlay-border-color);
+      border-radius: var(--wzc-media-overlay-radius);
+      box-shadow: var(--wzc-media-overlay-shadow);
+      pointer-events: auto;
+    }
+
+    .camera-overlay-lower {
+      position: relative;
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: block;
+      block-size: var(--wzc-compact-control-block-size);
+      isolation: isolate;
+    }
+
+    .camera-overlay-lower::before {
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: var(--wzc-compact-control-gutter);
+      background: var(--wzc-compact-control-background);
+      content: "";
+    }
+
+    .camera-overlay-lower > slot,
+    .camera-overlay-center {
+      position: absolute;
+      inset-block-end: 0;
+      display: grid;
+      align-items: end;
+      gap: 0;
+    }
+
+    slot[name="controls-leading"] {
+      inset-inline: 0;
+      inline-size: 100%;
+    }
+
+    slot[name="controls-leading"]::slotted(*) {
+      inline-size: 100%;
+    }
+
+    .camera-overlay-center {
+      inset-inline-start: 50%;
+      max-inline-size: calc(100% - 18rem);
+      transform: translateX(-50%);
+    }
+
+    slot[name="controls-trailing"] {
+      inset-inline-end: calc(
+        var(--wzc-compact-control-gutter) + 3 *
+          var(--wzc-compact-control-inline-size)
+      );
+      inline-size: var(--wzc-compact-control-inline-size);
+    }
+  }
+
+  @container (max-width: ${responsiveWidths.compact}) {
+    slot[name="controls-trailing"] {
+      display: none;
+    }
+
+    .camera-overlay-center {
+      max-inline-size: calc(100% - 18rem);
     }
   }
 `;

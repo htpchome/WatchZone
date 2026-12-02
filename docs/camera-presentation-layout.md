@@ -266,12 +266,38 @@ absolute-offset system may coexist with this grid.
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-This diagram describes Camera Only and the built-in Full Stage below 600px.
-At 600px and wider in Full Stage, linked-light and two-way-talk use their
+This diagram describes the retained layout above `600px`.
+Above `600px` in Full Stage, linked-light and two-way-talk use their
 toolbar presentation in the layout-only Toolbar module's center slot; they
 are not Camera-overlay children and do not follow its hide timer. PTZ remains
 in Camera's lower trailing area. Responsive Stage composition owns that move,
 while each component remains an independently placeable capability.
+
+At `600px` and below, container width is authoritative and the lower overlay
+becomes one edge-to-edge dock with a `12px` inline gutter. From `481px` through
+`600px`, each fixed dock area is `44px × 44px`; at `480px` and below it is
+`44px × 30px`. Suspend and snapshot begin at the leading gutter. Linked lights
+use the next leading area and, when a second configured light exists, the area
+before volume on the trailing side. Two-way talk and the stage-height handle
+own the dynamically sized center. PTZ precedes the trailing light at
+`481px–600px` and is omitted at `480px` and below. Volume and More end at the
+trailing gutter. Carousel arrows retain their media-boundary positions and do
+not join the dock.
+
+The compact top row is independent of the lower dock. At `481px–600px`, icon
+buttons and the camera switcher are `40px` tall; slideshow is `40px × 40px`
+when idle and `66px × 40px` while active. At `480px` and below, those sizes are
+`30px`, `30px × 30px`, and `45px × 30px`, respectively. The built-in Camera
+overlay also presents the alert-takeover toggle beside the selector at these
+widths.
+
+Compact Light, Volume, and More panels open upward. Light taps toggle power and
+long press opens brightness. Volume taps toggle mute while showing the slider,
+long press shows it without changing mute, and unmute restores the retained
+user volume or full volume when none exists. Touch-opened panels dismiss after
+`2.5s`; fine-pointer hover shows them only while hovered. More orders Cast,
+AirPlay, picture-in-picture, and fullscreen from top to bottom and keeps all
+four positions present when a browser capability is unavailable.
 
 - Group A/B controls are square shared media-overlay controls owned by the
   fixed left rail and begin at its top inset. They stack within that rail; they
@@ -297,7 +323,8 @@ while each component remains an independently placeable capability.
   width, top-row height, lower-row height, gaps, and every overlay control size
   derive from the same Stage-owned responsive token system, so a short
   phone stage cannot retain desktop rail geometry.
-- The fixed right lane owns the vertical player-tool dock. Adding or removing a
+- Above `600px`, the fixed right lane owns the vertical player-tool dock.
+  Adding or removing a
   player tool does not move either carousel arrow horizontally. PTZ belongs
   wholly to the trailing edge of `lower`; its collapsed trigger, immutable
   expansion center, and expanded panel never enter the right rail or metadata
@@ -309,11 +336,10 @@ while each component remains an independently placeable capability.
   A and B may resolve different transports. A grouped feed badge follows the
   trailing edge of that feed's fitted media instead of the Stage edge, so a
   stacked feed cannot place its badge in the player-tool rail.
-- When composed into Camera, light and talk occupy the lower center band. PTZ
-  occupies the lower trailing band. These precision and communication controls
-  retain their full target size at phone, tablet, and desktop widths. The resize handle owns the bottom
-  center edge. Camera name and timestamp remain unobstructed in the bottom
-  metadata strip.
+- In the retained layout, light and talk occupy the lower center band and PTZ
+  occupies the lower trailing band. The compact dock uses the explicit target
+  geometry above. The resize handle owns the bottom center edge. Camera name
+  and timestamp remain unobstructed in the bottom metadata strip.
 - Module-private overlays and Stage components follow the same zone geometry;
   they do not create competing offsets or duplicate touch visibility owners.
 - Live picture-in-picture remains available at every responsive size when the

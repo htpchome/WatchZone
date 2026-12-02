@@ -94,6 +94,7 @@ export class CameraLivePresentation extends LitElement {
     lowLatencyHls: { attribute: false, type: Boolean },
     localize: { attribute: false },
     muted: { attribute: false, type: Boolean },
+    volume: { attribute: false, type: Number },
     notices: { attribute: false },
     overlayInteractionEnabled: { attribute: false, type: Boolean },
     posterUrl: { attribute: false },
@@ -150,6 +151,14 @@ export class CameraLivePresentation extends LitElement {
           composed: true,
         }),
       ),
+    onVolumeChange: (volume) =>
+      this.dispatchEvent(
+        new CustomEvent<number>("camera-volume-change", {
+          bubbles: true,
+          composed: true,
+          detail: volume,
+        }),
+      ),
     onSuspendToggle: () =>
       this.dispatchEvent(
         new CustomEvent("camera-suspend-toggle", {
@@ -170,6 +179,7 @@ export class CameraLivePresentation extends LitElement {
   public lowLatencyHls = true;
   public localize: LocalizeFunction = englishLocalize;
   public muted = true;
+  public volume = 1;
   public notices: readonly ToastNotice[] = [];
   public overlayInteractionEnabled = true;
   public posterUrl?: string;
@@ -204,8 +214,8 @@ export class CameraLivePresentation extends LitElement {
     return captureVideoFrame(this._activeVideo);
   }
 
-  public performControl(action: CameraControlAction): void {
-    this._controls.perform(action);
+  public performControl(action: CameraControlAction, value?: number): void {
+    this._controls.perform(action, value);
   }
 
   public beginStageResizeReturn(): void {
@@ -379,6 +389,12 @@ export class CameraLivePresentation extends LitElement {
           this.controlsEnabled && (this.selected || this.suspended)
             ? staticHtml`<${controlsTag}
                 class="player-tools swiper-no-swiping"
+                .airPlaySupported=${this._controls.airPlaySupported(
+                  this._selectedVideoForRender,
+                )}
+                .castSupported=${this._controls.castSupported(
+                  this._selectedVideoForRender,
+                )}
                 .visible=${this.suspended || this._overlay.visible}
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}
@@ -392,6 +408,7 @@ export class CameraLivePresentation extends LitElement {
                 .suspendPending=${this.suspendPending}
                 .suspendSupported=${this.suspendSupported}
                 .suspended=${this.suspended}
+                .volume=${this.volume}
                 @camera-control=${this._handleCameraControl}
                 @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
               ></${controlsTag}>`
@@ -647,7 +664,7 @@ export class CameraLivePresentation extends LitElement {
   private readonly _handleCameraControl = (
     event: CustomEvent<CameraControlEventDetail>,
   ): void => {
-    this._controls.perform(event.detail.action);
+    this._controls.perform(event.detail.action, event.detail.value);
   };
 
   private _setActiveVideo(video: HTMLVideoElement | undefined): void {

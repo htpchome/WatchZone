@@ -1,5 +1,6 @@
 import { css } from "lit";
 
+import { responsiveWidths } from "../../styles/responsive-widths";
 import { mediaOverlayBadgeSurfaceStyles } from "../../ui/controls/overlay-control.styles";
 import { cameraSuspendedPresentationStyles } from "./suspended-presentation.styles";
 
@@ -167,7 +168,7 @@ export const cameraLiveViewStyles = css`
   }
 
   .player-tools {
-    grid-column: 5;
+    grid-column: 1 / -1;
     grid-row: 1 / -1;
     align-self: stretch;
     justify-self: stretch;
@@ -181,5 +182,12 @@ export const cameraLiveViewStyles = css`
     border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
     border-block-start-color: currentColor;
     border-radius: 50%;
+  }
+
+  @container (max-width: ${responsiveWidths.narrow}) {
+    .source-indicator {
+      margin-block-start: 0.25rem;
+      margin-inline-end: 0.25rem;
+    }
   }
 `;

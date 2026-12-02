@@ -192,6 +192,7 @@ export class CameraView extends LitElement {
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
                 .localize=${this.localize}
                 .muted=${this._audio.muted}
+                .volume=${this._audio.volume}
                 .notices=${this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
@@ -210,6 +211,7 @@ export class CameraView extends LitElement {
                 @camera-media-attached=${this._handleMediaAttached}
                 @camera-media-dimensions=${this._handleMediaDimensions}
                 @camera-mute-toggle=${this._handleMuteToggle}
+                @camera-volume-change=${this._handleVolumeChange}
                 @camera-suspend-toggle=${this._handleSuspendToggle}
                 @camera-toast-request=${this._handleToastRequest}
                 @camera-webrtc-decoded=${this._handleWebRtcDecoded}
@@ -340,12 +342,22 @@ export class CameraView extends LitElement {
 
   public performControl(
     action: import("./controls-overlay").CameraControlAction,
+    value?: number,
   ): void {
-    this._presentation?.performControl(action);
+    this._presentation?.performControl(action, value);
   }
 
   public setMuted(muted: boolean): void {
     this._audio.setUserMuted(muted);
+  }
+
+  public get volume(): number {
+    return this._audio.volume;
+  }
+
+  public setVolume(volume: number): void {
+    this._audio.setUserVolume(volume);
+    this.requestUpdate();
   }
 
   public setGroupPresentationScale(scale: number): void {
@@ -407,6 +419,11 @@ export class CameraView extends LitElement {
 
   private readonly _handleMuteToggle = (): void => {
     this._audio.toggleUserMute();
+  };
+
+  private readonly _handleVolumeChange = (event: CustomEvent<number>): void => {
+    this._audio.setUserVolume(event.detail);
+    this.requestUpdate();
   };
 
   private readonly _handleSuspendToggle = (): void => {

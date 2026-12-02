@@ -98,6 +98,14 @@ describe("layout composition", () => {
       presentation: "regular",
       variantName: "default",
     });
+    expect(stageLayoutProfile(600, 900)).toEqual({
+      presentation: "compact",
+      variantName: "phone",
+    });
+    expect(stageLayoutProfile(601, 900)).toEqual({
+      presentation: "regular",
+      variantName: "default",
+    });
   });
 
   it("separates phone-browser and Companion mobile Stage policy", () => {
@@ -402,6 +410,12 @@ describe("layout composition", () => {
         kind: "component",
         overlayRegion: "top",
       }),
+      expect.objectContaining({
+        componentType: "activity_alerts",
+        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
+        kind: "component",
+        overlayRegion: "top",
+      }),
     ]);
 
     const switcherEnabled = builtInStage(
@@ -419,6 +433,12 @@ describe("layout composition", () => {
       }),
       expect.objectContaining({
         componentType: "camera_switcher",
+        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
+        kind: "component",
+        overlayRegion: "top",
+      }),
+      expect.objectContaining({
+        componentType: "activity_alerts",
         config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
         kind: "component",
         overlayRegion: "top",
@@ -643,6 +663,7 @@ describe("layout composition", () => {
     const camera = moduleAt(layout, 0);
     expect(camera?.slots?.overlay).toEqual([
       expect.objectContaining({ componentType: "slideshow" }),
+      expect.objectContaining({ componentType: "activity_alerts" }),
     ]);
     expect(camera?.slots?.controls?.[0]).toMatchObject({
       id: DEFAULT_PTZ_COMPONENT_NODE_ID,
