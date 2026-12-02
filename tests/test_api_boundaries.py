@@ -1,0 +1,316 @@
+"""Integration tests for CameraOptics's registered Home Assistant boundaries."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from homeassistant.components.http.auth import async_sign_path
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import CLIENT_ID, MockUser
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+)
+from pytest_homeassistant_custom_component.typing import (
+    ClientSessionGenerator,
+    WebSocketGenerator,
+)
+
+from custom_components.camera_optics import async_setup
+from custom_components.camera_optics.features.camera_runtime import (
+    CameraRuntimeSnapshot,
+)
+from custom_components.camera_optics.providers.media import RecordedMediaResource
+
+
+async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Register the integration through its real Home Assistant setup boundary."""
+    assert await async_setup_component(hass, "http", {})
+    card_path = tmp_path / "camera-optics.js"
+    card_path.write_text("", encoding="utf-8")
+    with (
+        patch("custom_components.camera_optics._CARD_PATH", card_path),
+        patch("custom_components.camera_optics._ASSET_DIRECTORY", tmp_path / "assets"),
+    ):
+        assert await async_setup(hass, {})
+
+
+def _snapshot(*, suspended: bool = False) -> CameraRuntimeSnapshot:
+    return CameraRuntimeSnapshot(
+        available=True,
+        entity_id="camera.front",
+        provider="frigate",
+        resume_at=None,
+        supported=True,
+        suspended=suspended,
+    )
+
+
+async def test_registered_read_command_uses_ha_schema_and_dispatch(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """A registered read command validates input and reaches its feature service."""
+    await _async_setup_api(hass, tmp_path)
+    async_get = AsyncMock(return_value=None)
+    runtime = SimpleNamespace(events=SimpleNamespace(async_get=async_get))
+
+    with patch(
+        "custom_components.camera_optics.api.events.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/events/get",
+                "entity_id": "camera.front",
+                "event_id": "event-1",
+            }
+        )
+        response = await client.receive_json()
+
+        assert response["success"] is True
+        assert response["result"] == {"item": None}
+        async_get.assert_awaited_once_with("camera.front", "event-1")
+
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/events/get",
+                "entity_id": "not-an-entity",
+                "event_id": "event-1",
+            }
+        )
+        invalid = await client.receive_json()
+
+    assert invalid["success"] is False
+    assert invalid["error"]["code"] == "invalid_format"
+    async_get.assert_awaited_once()
+
+
+async def test_registered_control_command_carries_the_ha_user_context(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """An admin control command reaches the service with authenticated context."""
+    await _async_setup_api(hass, tmp_path)
+    async_set_suspended = AsyncMock(return_value=_snapshot(suspended=True))
+    runtime = SimpleNamespace(
+        camera_runtime=SimpleNamespace(async_set_suspended=async_set_suspended)
+    )
+
+    with patch(
+        "custom_components.camera_optics.api.camera.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/camera/runtime/set",
+                "entity_id": "camera.front",
+                "suspended": True,
+                "resume_after_seconds": 120,
+            }
+        )
+        response = await client.receive_json()
+
+    assert response["success"] is True
+    assert response["result"]["suspended"] is True
+    entity_id, suspended, resume_after, context = (
+        async_set_suspended.await_args.args
+    )
+    assert entity_id == "camera.front"
+    assert suspended is True
+    assert resume_after == timedelta(seconds=120)
+    assert context.user_id is not None
+
+
+async def test_registered_subscription_releases_through_ha_unsubscribe(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """Home Assistant owns subscription removal and invokes feature cleanup."""
+    await _async_setup_api(hass, tmp_path)
+    unsubscribe = Mock()
+    async_subscribe = Mock(return_value=unsubscribe)
+    service = SimpleNamespace(
+        async_snapshot=AsyncMock(return_value=_snapshot()),
+        async_subscribe=async_subscribe,
+    )
+    runtime = SimpleNamespace(camera_runtime=service)
+
+    with patch(
+        "custom_components.camera_optics.api.camera.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/camera/runtime/subscribe",
+                "entity_id": "camera.front",
+            }
+        )
+        subscribed = await client.receive_json()
+        initial = await client.receive_json()
+
+        assert subscribed["success"] is True
+        assert initial["type"] == "event"
+        assert initial["event"]["entity_id"] == "camera.front"
+
+        listener = async_subscribe.call_args.args[1]
+        listener(_snapshot(suspended=True))
+        update = await client.receive_json()
+        assert update["event"]["suspended"] is True
+
+        await client.send_json_auto_id(
+            {"type": "unsubscribe_events", "subscription": subscribed["id"]}
+        )
+        removed = await client.receive_json()
+
+    assert removed["success"] is True
+    unsubscribe.assert_called_once_with()
+
+
+async def test_registered_command_enforces_ha_entity_permissions(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """An authenticated user without entity access cannot reach a read service."""
+    await _async_setup_api(hass, tmp_path)
+    user = MockUser().add_to_hass(hass)
+    user.mock_policy({})
+    refresh_token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
+    access_token = hass.auth.async_create_access_token(refresh_token)
+    async_get = AsyncMock(return_value=None)
+    runtime = SimpleNamespace(events=SimpleNamespace(async_get=async_get))
+
+    with patch(
+        "custom_components.camera_optics.api.events.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client(access_token=access_token)
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/events/get",
+                "entity_id": "camera.front",
+                "event_id": "event-1",
+            }
+        )
+        response = await client.receive_json()
+
+    assert response["success"] is False
+    assert response["error"]["code"] == "events_forbidden"
+    async_get.assert_not_awaited()
+
+
+async def test_recorded_media_route_authenticates_signed_range_requests(
+    hass: HomeAssistant,
+    hass_access_token: str,
+    hass_client_no_auth: ClientSessionGenerator,
+    aioclient_mock: AiohttpClientMocker,
+    tmp_path: Path,
+) -> None:
+    """The registered HTTP route rejects anonymous access and streams signed ranges."""
+    await _async_setup_api(hass, tmp_path)
+    path = (
+        "/api/camera_optics/recorded-media/"
+        "camera.front/100/110/recording.mp4"
+    )
+    client = await hass_client_no_auth()
+
+    anonymous = await client.get(path)
+    assert anonymous.status == 401
+
+    resource = RecordedMediaResource(
+        url="https://provider.test/recording.mp4",
+        headers={"Authorization": "Bearer provider-secret"},
+        content_type="video/mp4",
+        filename="recording.mp4",
+        verify_ssl=True,
+    )
+    async_resolve = AsyncMock(return_value=resource)
+    runtime = SimpleNamespace(
+        recorded_media=SimpleNamespace(async_resolve=async_resolve)
+    )
+    aioclient_mock.get(
+        resource.url,
+        content=b"video!",
+        status=206,
+        headers={
+            "Accept-Ranges": "bytes",
+            "Content-Length": "6",
+            "Content-Range": "bytes 0-5/6",
+        },
+    )
+    token = hass.auth.async_validate_access_token(hass_access_token)
+    assert token is not None
+    signed_path = async_sign_path(
+        hass,
+        path,
+        timedelta(minutes=5),
+        refresh_token_id=token.id,
+    )
+
+    with patch(
+        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
+        return_value=runtime,
+    ):
+        response = await client.get(signed_path, headers={"Range": "bytes=0-5"})
+        body = await response.read()
+
+    assert response.status == 206
+    assert body == b"video!"
+    assert response.headers["Content-Range"] == "bytes 0-5/6"
+    async_resolve.assert_awaited_once_with(
+        "camera.front", 100.0, 110.0, "recording.mp4"
+    )
+    _method, _url, _data, upstream_headers = aioclient_mock.mock_calls[0]
+    assert upstream_headers["Range"] == "bytes=0-5"
+    assert upstream_headers["Authorization"] == "Bearer provider-secret"
+
+
+async def test_registered_media_routes_translate_invalid_and_provider_failures(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    """HTTP route validation and provider failures retain stable HA statuses."""
+    await _async_setup_api(hass, tmp_path)
+    client = await hass_client()
+    export_resolve = AsyncMock()
+    export_runtime = SimpleNamespace(
+        exports=SimpleNamespace(async_resolve_media=export_resolve)
+    )
+
+    with patch(
+        "custom_components.camera_optics.api.exports.runtime_from_hass",
+        return_value=export_runtime,
+    ):
+        invalid = await client.get(
+            "/api/camera_optics/exports/media/camera.front/export-1/unknown"
+        )
+
+    assert invalid.status == 404
+    export_resolve.assert_not_awaited()
+
+    recorded_resolve = AsyncMock(side_effect=HomeAssistantError("provider failed"))
+    recorded_runtime = SimpleNamespace(
+        recorded_media=SimpleNamespace(async_resolve=recorded_resolve)
+    )
+    with patch(
+        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
+        return_value=recorded_runtime,
+    ):
+        failed = await client.get(
+            "/api/camera_optics/recorded-media/"
+            "camera.front/100/110/recording.mp4"
+        )
+
+    assert failed.status == 502
