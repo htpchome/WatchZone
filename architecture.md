@@ -461,17 +461,21 @@ an `overlay` slot may overlay its module's private presentation.
 
 The camera module is a composition boundary, not a monolithic media player. It
 owns active camera selection and an internal single-camera live presentation.
-The live surface contains only media plus Camera-owned previous/next carousel
-arrows. It contains no controls, status badges, dialogs, metadata, or
-placeable overlay slots. Capabilities such as two-way talk, light control, PTZ,
-slideshow, and camera selection are separate Stage placeables. They consume
-only narrow card-owned context and cannot import Camera internals.
+The live surface contains media, Camera-owned previous/next carousel arrows,
+and one Camera-owned bottom video-control bar. The bar composes a
+provider-neutral `ui/video-controls` layout primitive with a live-camera action
+adapter. The primitive owns only leading, flexible-center, and trailing layout
+regions; ordered actions and responsive geometry remain presentation input.
+The live surface contains no status badges, metadata, resize handles, or
+free-form placeable overlay slots. Provider and connection behavior does not
+enter the UI primitive or live connection adapter.
 
 Display zoom belongs to the shared Lit zoom controller used by live and
-recorded presentations. Camera's input-aware visibility controller serves only
-its previous/next carousel arrows: fine-pointer hover is immediate and touch
-reveal uses the named hide timer. Connection and transport state remain in
-session policy and diagnostics; they are not painted over live video.
+recorded presentations. Camera's input-aware visibility controller serves its
+previous/next carousel arrows and bottom video-control bar: fine-pointer hover
+is immediate and touch reveal uses the named hide timer. Connection and
+transport state remain in session policy and diagnostics; they are not painted
+over live video.
 
 All frontend animation uses Motion through the shared UI animation boundary.
 CSS transitions and keyframes, direct Web Animations API calls, browser smooth

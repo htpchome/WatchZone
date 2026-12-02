@@ -1,9 +1,10 @@
 # Camera Actions
 
 This document defines ownership and lifecycle rules for camera actions. The
-current live Camera surface is media-only and initiates none of these actions;
-future action presentations must be separate Stage placeables and must not be
-implemented inside a live connection adapter.
+live Camera surface owns one reusable bottom video-control presentation. Its
+provider-neutral UI primitive owns geometry only; Camera's live adapter maps
+buttons to typed intents. Action execution remains outside live connection
+adapters and follows the capability ownership rules below.
 
 ## Snapshot
 

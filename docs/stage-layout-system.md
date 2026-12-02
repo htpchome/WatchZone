@@ -141,14 +141,7 @@ The built-in `full` composition below the 600px container breakpoint is:
 ```text
 root grid
 ├── camera surface container
-│   ├── camera module
-│   │   ├── overlay slot
-│   │   │   ├── slideshow component (when enabled and multiple cameras exist)
-│   │   │   └── camera-switcher component (when enabled and multiple cameras exist)
-│   │   └── controls slot (responsive intrinsic-size dock)
-│   │       ├── linked-light component (when configured)
-│   │       ├── two-way-talk component (when enabled)
-│   │       └── PTZ component (when enabled)
+│   ├── camera module (media, carousel arrows, and private video-control bar)
 │   └── camera-navigation module
 └── activity surface container
     ├── toolbar module (layout only)
@@ -172,58 +165,22 @@ root grid
                 └── PTZ component in panel presentation
 ```
 
-In the standard built-in Full Stage, containers 600px and wider move the same
-stable linked-light and two-way-talk component nodes declaratively from
-Camera's `controls` slot into the Toolbar module's `center` slot. The mobile
-built-in Full Stage keeps both components in
-Camera's `controls` slot in portrait and landscape, so rotating a physical
-phone never relocates them into the activity toolbar. The activity-toolbar
-placement uses each component's `standard` presentation and is independent
-from Camera's media-overlay visibility timer. PTZ remains in Camera's trailing
-controls region. This responsive relocation is a Stage-variant decision:
-neither component chooses the breakpoint, imports its host module, or
-discovers a sibling. Future Stage Designs may place either component in any
-compatible slot and select its presentation explicitly.
-The Toolbar center slot reserves the complete active-talk width
-on its centerline. The inactive microphone remains centered in that reserved
-width, while linked-light controls align immediately before the active pill
-boundary with the shared gap and do not move when talk expands.
+Camera's bottom video-control bar is private presentation, not a Stage slot.
+Its provider-neutral UI primitive owns only leading, flexible-center, and
+trailing geometry. The Camera adapter supplies ordered live-action intents,
+and the owning feature boundaries execute those intents without importing one
+another or placing provider behavior in the bar. A later skin or responsive
+variant changes presentation input rather than introducing another Camera
+overlay grid.
 
-The built-in `camera_only` composition contains the same camera module and its
-private overlay and controls slots, but no standalone camera-navigation or
-media-list modules. Its normal camera switcher, slideshow, linked-light,
-two-way-talk, and PTZ capabilities therefore remain available when configured.
-Because Camera Only has no Toolbar destination, its linked-light
-and two-way-talk components remain in Camera's controls slot at every size.
+The built-in `camera_only` composition contains the same Camera module and
+private video-control bar but no standalone Camera Navigation or media-list
+modules.
 
 Spacing between root Stage modules uses `--wzc-stage-module-gap`. It is
 independent from the outer card padding and defaults to half that padding's
 responsive scale.
 
-The controls slot feeds the shared `lower` area and owns shared gaps and
-responsive wrapping for its three internal control groups. Its center group
-remains geometrically centered while the leading and trailing groups flex
-equally. The trailing group aligns to the lower area's edge without entering
-the camera media-control rail. Components in that slot render at their intrinsic control size
-and must not position themselves relative to sibling components or the Stage
-center. Panels and transient notices may paint outside their dock item without
-changing the dock's measured control geometry.
-
-The overlay slot owns the six-area grid and its shared responsive rail
-geometry. The `left` and `right` rails extend from the Stage's top edge through
-the lower-control row, while `top`, `media`, and `lower` occupy the protected
-center width between them. `metadata` spans the full Stage width beneath the
-rails. Multiple components assigned to one area retain
-document order and use the area's shared gap; components never position
-themselves against a sibling. Controls-slot `leading`, `center`, and `trailing`
-metadata partitions controls only inside the `lower` area and does not create a
-second placement grid. The optional camera-switcher component occupies `top`, follows Camera's
-shared overlay timer, and publishes selection intent through the same typed
-camera-selection context as the standalone camera-navigation module.
-The slideshow component precedes that selector in the same region and presents
-Camera's shared countdown/hold state without owning its timer or selection. Its
-idle surface is square; the active countdown/hold surface uses one stable wider
-width so changing countdown digits cannot move the selector.
 Additional-camera grouping remains inside Camera's private presentation. The
 camera-navigation module and camera-switcher receive one group selection item
 instead of importing group configuration or coordinating either member.

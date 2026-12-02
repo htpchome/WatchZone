@@ -1707,7 +1707,7 @@ test("paints a translucent camera stage on one owning surface", async ({
   }
 });
 
-test("keeps every live surface media-only at every responsive width", async ({
+test("keeps the live video control bar exact at every current width", async ({
   page,
 }) => {
   await page.goto("/");
@@ -1732,13 +1732,77 @@ test("keeps every live surface media-only at every responsive width", async ({
       element.style.inlineSize = `${inlineSize}px`;
     }, width);
     const camera = card.locator("wzc-camera");
-    const buttons = camera.locator("button");
-    await expect(buttons).toHaveCount(2);
-    await expect(buttons.nth(0)).toHaveClass(/carousel-navigation previous/);
-    await expect(buttons.nth(1)).toHaveClass(/carousel-navigation next/);
+    const arrows = camera.locator(".carousel-navigation");
+    await expect(arrows).toHaveCount(2);
+    await expect(arrows.nth(0)).toHaveClass(/previous/);
+    await expect(arrows.nth(1)).toHaveClass(/next/);
+    const controls = camera.locator(".video-controls");
+    await expect(controls).toHaveCount(1);
+    const controlButtons = controls.locator("button");
+    await expect(controlButtons).toHaveCount(8);
+    const geometry = await controls.evaluate((element) => {
+      const bar = element.shadowRoot?.firstElementChild;
+      const barSurface = bar?.shadowRoot?.querySelector<HTMLElement>(".bar");
+      const buttons = [
+        ...(element.shadowRoot?.querySelectorAll<HTMLElement>("button") ?? []),
+      ];
+      const barRect = bar?.getBoundingClientRect();
+      const surfaceRect = barSurface?.getBoundingClientRect();
+      const root = element.getRootNode();
+      const cameraRect =
+        root instanceof ShadowRoot
+          ? (root.host as HTMLElement).getBoundingClientRect()
+          : undefined;
+      const buttonRects = buttons.map((button) =>
+        button.getBoundingClientRect(),
+      );
+      return {
+        bar: barRect && {
+          bottom: barRect.bottom,
+          height: barRect.height,
+          left: barRect.left,
+          right: barRect.right,
+          width: barRect.width,
+        },
+        buttons: buttonRects.map(({ height, left, right, width }) => ({
+          height,
+          left,
+          right,
+          width,
+        })),
+        camera: cameraRect && {
+          bottom: cameraRect.bottom,
+          width: cameraRect.width,
+        },
+        surface: surfaceRect && {
+          left: surfaceRect.left,
+          right: surfaceRect.right,
+        },
+      };
+    });
+    expect(geometry.bar?.width).toBeCloseTo(geometry.camera!.width, 1);
+    expect(geometry.bar?.height).toBe(44);
+    expect(geometry.bar?.bottom).toBeCloseTo(geometry.camera!.bottom, 1);
+    expect(geometry.surface?.left).toBeCloseTo(geometry.bar!.left, 1);
+    expect(geometry.surface?.right).toBeCloseTo(geometry.bar!.right, 1);
+    expect(geometry.buttons[0]?.left).toBeCloseTo(geometry.bar!.left + 12, 1);
+    expect(geometry.buttons.at(-1)?.right).toBeCloseTo(
+      geometry.bar!.right - 12,
+      1,
+    );
+    expect(
+      geometry.buttons
+        .filter((_, index) => index !== 3)
+        .map(({ height, width }) => ({ height, width })),
+    ).toEqual(Array.from({ length: 7 }, () => ({ height: 44, width: 44 })));
+    expect(geometry.buttons[3]?.height).toBe(44);
+    expect(geometry.buttons[3]?.width).toBeCloseTo(
+      geometry.bar!.width - 24 - 7 * 44,
+      1,
+    );
     await expect(
       camera.locator(
-        "slot, dialog, wzc-camera-controls, wzc-camera-switcher, wzc-slideshow, .source-indicator, .stage-resize-handle",
+        "dialog, wzc-camera-controls, wzc-camera-switcher, wzc-slideshow, .source-indicator, .stage-resize-handle",
       ),
     ).toHaveCount(0);
     await expect(

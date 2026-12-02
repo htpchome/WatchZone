@@ -87,6 +87,15 @@ export const cameraStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  .video-controls {
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    z-index: 5;
+    align-self: end;
+    inline-size: 100%;
+    block-size: var(--wzc-video-control-bar-height);
+  }
+
   .carousel-navigation.previous {
     align-self: center;
     justify-self: start;
