@@ -1,5 +1,6 @@
 """Runtime state for a configured CameraOptics entry."""
 
+import logging
 from dataclasses import dataclass
 
 from .backend_log import BackendDiagnosticLog
@@ -16,6 +17,8 @@ from .features.recorded_media import RecordedMediaService
 from .features.recordings import RecordingsService
 from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -40,16 +43,30 @@ class CameraOpticsRuntime:
 
     async def async_close(self) -> None:
         """Release integration-owned runtime resources."""
+        fatal_error: BaseException | None = None
+        services = (
+            ("activity updates", self.activity_updates.async_close),
+            ("camera runtime", self.camera_runtime.async_close),
+            ("HLS pre-warming", self.hls_prewarm.async_close),
+            ("live signaling", self.live_signaling.async_close),
+            ("PTZ", self.ptz.async_close),
+            ("recordings", self.recordings.async_close),
+            ("recorded media", self.recorded_media.async_close),
+            ("events", self.events.async_close),
+            ("exports", self.exports.async_close),
+            ("reviews", self.reviews.async_close),
+        )
+
         try:
-            await self.activity_updates.async_close()
-            await self.camera_runtime.async_close()
-            await self.hls_prewarm.async_close()
-            await self.live_signaling.async_close()
-            await self.ptz.async_close()
-            await self.recordings.async_close()
-            await self.recorded_media.async_close()
-            await self.events.async_close()
-            await self.exports.async_close()
-            await self.reviews.async_close()
+            for service_name, async_close in services:
+                try:
+                    await async_close()
+                except Exception:
+                    _LOGGER.exception("Unable to close %s service", service_name)
+                except BaseException as err:
+                    fatal_error = fatal_error or err
         finally:
             self.backend_log.close()
+
+        if fatal_error is not None:
+            raise fatal_error

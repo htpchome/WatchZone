@@ -156,11 +156,8 @@ async def async_setup_entry(
     """Set up the configured CameraOptics application."""
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
-    await camera_runtime.async_setup()
     hls_prewarm = HlsPrewarmService(hass)
-    await hls_prewarm.async_setup(_prewarm_camera_ids(entry))
     stage_designs = StageDesignStore(hass)
-    await stage_designs.async_setup()
     runtime = CameraOpticsRuntime(
         entry_id=entry.entry_id,
         backend_log=BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry)),
@@ -178,17 +175,18 @@ async def async_setup_entry(
         reviews=ReviewsService(hass, providers),
         system_info=SystemInfoService(hass, providers),
     )
+    try:
+        await camera_runtime.async_setup()
+        await hls_prewarm.async_setup(_prewarm_camera_ids(entry))
+        await stage_designs.async_setup()
+        await _async_register_card_resource(hass)
+    except BaseException:
+        await runtime.async_close()
+        raise
+
     entry.runtime_data = runtime
     hass.data.setdefault(DOMAIN, {})[DATA_RUNTIME] = runtime
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
-    try:
-        await _async_register_card_resource(hass)
-    except BaseException:
-        try:
-            await runtime.async_close()
-        finally:
-            hass.data[DOMAIN].pop(DATA_RUNTIME, None)
-        raise
     return True
 
 

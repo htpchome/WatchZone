@@ -29,12 +29,14 @@ from custom_components.camera_optics.const import (
     CARD_MODULE_URL,
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    DATA_RUNTIME,
     DOMAIN,
     SUBENTRY_TYPE_CAMERA_PRELOAD,
     SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD,
 )
 from custom_components.camera_optics.providers.frigate import camera as frigate_camera
 from custom_components.camera_optics.providers.frigate import live as frigate_live
+from custom_components.camera_optics.runtime import CameraOpticsRuntime
 
 
 def test_builtin_provider_composition_is_idempotent(hass: HomeAssistant) -> None:
@@ -223,6 +225,86 @@ async def test_setup_failure_releases_diagnostic_handler(
     assert not any(
         isinstance(handler, BackendDiagnosticLog) for handler in package_logger.handlers
     )
+
+
+async def test_partial_setup_failure_closes_initialized_services(
+    hass: HomeAssistant,
+) -> None:
+    """A failure during setup unwinds services without publishing the runtime."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_DIAGNOSTIC_LOGGING: True},
+    )
+    entry.add_to_hass(hass)
+    camera_close = AsyncMock()
+    prewarm_close = AsyncMock()
+
+    with (
+        patch(
+            "custom_components.camera_optics.CameraRuntimeService.async_close",
+            camera_close,
+        ),
+        patch(
+            "custom_components.camera_optics.HlsPrewarmService.async_close",
+            prewarm_close,
+        ),
+        patch(
+            "custom_components.camera_optics.StageDesignStore.async_setup",
+            side_effect=RuntimeError("layout setup failed"),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="layout setup failed"):
+            await async_setup_entry(hass, entry)
+
+    camera_close.assert_awaited_once()
+    prewarm_close.assert_awaited_once()
+    assert DATA_RUNTIME not in hass.data[DOMAIN]
+    package_logger = logging.getLogger("custom_components.camera_optics")
+    assert not any(
+        isinstance(handler, BackendDiagnosticLog) for handler in package_logger.handlers
+    )
+
+
+async def test_runtime_close_continues_after_service_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """One failed cleanup cannot prevent the remaining services from closing."""
+    service_names = (
+        "activity_updates",
+        "camera_runtime",
+        "hls_prewarm",
+        "live_signaling",
+        "ptz",
+        "recordings",
+        "recorded_media",
+        "events",
+        "exports",
+        "reviews",
+    )
+    services = {
+        name: SimpleNamespace(async_close=AsyncMock()) for name in service_names
+    }
+    services["activity_updates"].async_close.side_effect = RuntimeError(
+        "cleanup failed"
+    )
+    backend_log = Mock()
+    runtime = CameraOpticsRuntime(
+        entry_id="test-entry",
+        backend_log=backend_log,
+        live_connection=Mock(),
+        stage_designs=Mock(),
+        system_info=Mock(),
+        **services,
+    )
+
+    with caplog.at_level(logging.ERROR):
+        await runtime.async_close()
+
+    for service in services.values():
+        service.async_close.assert_awaited_once()
+    backend_log.close.assert_called_once()
+    assert "Unable to close activity updates service" in caplog.text
 
 
 async def test_entry_updates_existing_card_resource(hass: HomeAssistant) -> None:
