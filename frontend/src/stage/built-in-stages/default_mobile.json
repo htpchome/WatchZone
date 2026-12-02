@@ -29,65 +29,7 @@
                     "config": {},
                     "id": "default-camera-module",
                     "kind": "module",
-                    "moduleType": "camera",
-                    "slots": {
-                      "overlay": [
-                        {
-                          "componentType": "slideshow",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-slideshow-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        },
-                        {
-                          "componentType": "camera_switcher",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-camera-switcher-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        },
-                        {
-                          "componentType": "activity_alerts",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-overlay-activity-alerts-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        }
-                      ],
-                      "controls": [
-                        {
-                          "componentType": "light_control",
-                          "config": {
-                            "presentation": "overlay"
-                          },
-                          "controlRegion": "leading",
-                          "id": "default-light-component",
-                          "kind": "component"
-                        },
-                        {
-                          "componentType": "two_way_talk",
-                          "config": {
-                            "presentation": "overlay"
-                          },
-                          "controlRegion": "center",
-                          "id": "default-talk-component",
-                          "kind": "component"
-                        },
-                        {
-                          "componentType": "ptz",
-                          "config": {},
-                          "controlRegion": "trailing",
-                          "id": "default-ptz-component",
-                          "kind": "component"
-                        }
-                      ]
-                    }
+                    "moduleType": "camera"
                   }
                 },
                 {
@@ -294,65 +236,7 @@
                     "config": {},
                     "id": "default-camera-module",
                     "kind": "module",
-                    "moduleType": "camera",
-                    "slots": {
-                      "overlay": [
-                        {
-                          "componentType": "slideshow",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-slideshow-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        },
-                        {
-                          "componentType": "camera_switcher",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-camera-switcher-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        },
-                        {
-                          "componentType": "activity_alerts",
-                          "config": {
-                            "targetModuleId": "default-camera-module"
-                          },
-                          "id": "default-overlay-activity-alerts-component",
-                          "kind": "component",
-                          "overlayRegion": "top"
-                        }
-                      ],
-                      "controls": [
-                        {
-                          "componentType": "light_control",
-                          "config": {
-                            "presentation": "overlay"
-                          },
-                          "controlRegion": "leading",
-                          "id": "default-light-component",
-                          "kind": "component"
-                        },
-                        {
-                          "componentType": "two_way_talk",
-                          "config": {
-                            "presentation": "overlay"
-                          },
-                          "controlRegion": "center",
-                          "id": "default-talk-component",
-                          "kind": "component"
-                        },
-                        {
-                          "componentType": "ptz",
-                          "config": {},
-                          "controlRegion": "trailing",
-                          "id": "default-ptz-component",
-                          "kind": "component"
-                        }
-                      ]
-                    }
+                    "moduleType": "camera"
                   }
                 },
                 {

@@ -50,22 +50,8 @@ function presentation(view: CameraView): CameraLivePresentation | undefined {
   );
 }
 
-function cameraControl(view: CameraView): HTMLElement {
-  const controls = presentation(view)?.shadowRoot?.querySelector<HTMLElement>(
-    "wzc-camera-controls",
-  );
-  if (!controls) throw new Error("Camera controls are not rendered");
-  return controls;
-}
-
 function toggleMute(view: CameraView): void {
-  cameraControl(view).dispatchEvent(
-    new CustomEvent("camera-control", {
-      detail: { action: "mute" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  view.setMuted(!(presentation(view)?.activeVideo?.muted ?? true));
 }
 
 function installHlsSession(): {
@@ -287,16 +273,6 @@ describe("camera presentation retention", () => {
     await vi.waitFor(() =>
       expect(presentation(first)?.selected).toBe("fallback"),
     );
-    await vi.waitFor(() =>
-      expect(presentation(first)?.sourceIntroductionRevision).toBe(1),
-    );
-    await vi.waitFor(() =>
-      expect(
-        presentation(first)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.classList.contains("visible"),
-      ).toBe(true),
-    );
     expect(presentation(first)?.webRtcVideo).toBe(webRtcVideo);
 
     first.remove();
@@ -306,12 +282,6 @@ describe("camera presentation retention", () => {
     await vi.waitFor(() =>
       expect(presentation(returned)?.selected).toBe("fallback"),
     );
-    expect(
-      presentation(returned)
-        ?.shadowRoot?.querySelector(".source-indicator")
-        ?.classList.contains("visible"),
-    ).toBe(false);
-
     expect(presentation(returned)?.webRtcVideo).toBe(webRtcVideo);
     expect(presentation(returned)?.fallbackVideo).toBe(hlsVideo);
     expect(webRtcFactory).toHaveBeenCalledOnce();
@@ -321,29 +291,6 @@ describe("camera presentation retention", () => {
   it("reattaches retained Frigate MSE without presenting a connecting state", async () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const mseVideo = document.createElement("video");
-    const requestPictureInPicture = vi.fn(async () => {
-      mseVideo.remove();
-      (
-        document as Document & {
-          pictureInPictureElement: Element | null;
-        }
-      ).pictureInPictureElement = mseVideo;
-      mseVideo.dispatchEvent(new Event("enterpictureinpicture"));
-      return {} as PictureInPictureWindow;
-    });
-    Object.defineProperty(document, "pictureInPictureEnabled", {
-      configurable: true,
-      value: true,
-    });
-    Object.defineProperty(document, "pictureInPictureElement", {
-      configurable: true,
-      value: null,
-      writable: true,
-    });
-    Object.defineProperty(mseVideo, "requestPictureInPicture", {
-      configurable: true,
-      value: requestPictureInPicture,
-    });
     const webRtcFactory = vi.fn<ConnectionFactory>(async () => ({
       close: vi.fn(),
     }));
@@ -386,32 +333,9 @@ describe("camera presentation retention", () => {
     expect(webRtcFactory).toHaveBeenCalledOnce();
     expect(mseFactory).toHaveBeenCalledOnce();
 
-    cameraControl(returned).dispatchEvent(
-      new CustomEvent("camera-control", {
-        bubbles: true,
-        composed: true,
-        detail: { action: "picture_in_picture" },
-      }),
-    );
-    await vi.waitFor(() =>
-      expect(requestPictureInPicture).toHaveBeenCalledOnce(),
-    );
-    returnedPresentation?.requestUpdate();
-    await returnedPresentation?.updateComplete;
-    expect(document.pictureInPictureElement).toBe(mseVideo);
-    expect(mseVideo.parentElement).toBeNull();
-
-    (
-      document as Document & {
-        pictureInPictureElement: Element | null;
-      }
-    ).pictureInPictureElement = null;
-    mseVideo.dispatchEvent(new Event("leavepictureinpicture"));
-    await vi.waitFor(() =>
-      expect(
-        returnedPresentation?.shadowRoot?.querySelector(".fallback-host video"),
-      ).toBe(mseVideo),
-    );
+    expect(
+      returnedPresentation?.shadowRoot?.querySelector(".fallback-host video"),
+    ).toBe(mseVideo);
   });
 
   it("reattaches retained Frigate WebRTC after closing its losing MSE fallback", async () => {
@@ -555,7 +479,7 @@ describe("camera presentation retention", () => {
     expect(hlsVideo.parentElement?.hidden).toBe(false);
   });
 
-  it("updates the source label when WebRTC takes over from HLS", async () => {
+  it("moves presentation ownership from HLS to decoded WebRTC", async () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const hlsVideo = document.createElement("video");
     const closeHls = vi.fn();
@@ -580,11 +504,7 @@ describe("camera presentation retention", () => {
     document.body.append(view);
 
     await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("HLS-LL · HLS.js"),
+      expect(presentation(view)?.selected).toBe("fallback"),
     );
 
     resolveWebRtc?.(webRtcConnection(stream));
@@ -603,13 +523,7 @@ describe("camera presentation retention", () => {
     webRtcVideo?.dispatchEvent(new Event("playing"));
     expect(closeHls).not.toHaveBeenCalled();
 
-    await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("WebRTC"),
-    );
+    await vi.waitFor(() => expect(presentation(view)?.selected).toBe("webrtc"));
     expect(webRtcVideo?.classList.contains("candidate")).toBe(false);
     expect(webRtcVideo?.getAttribute("aria-hidden")).toBe("false");
     expect(webRtcVideo?.muted).toBe(false);
@@ -653,13 +567,7 @@ describe("camera presentation retention", () => {
     });
     expect(video?.classList.contains("candidate")).toBe(true);
     video?.dispatchEvent(new Event("canplay"));
-    await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("WebRTC"),
-    );
+    await vi.waitFor(() => expect(presentation(view)?.selected).toBe("webrtc"));
     expect(video?.classList.contains("candidate")).toBe(false);
 
     failures[0](new Error("transient WebRTC failure"));
@@ -672,13 +580,7 @@ describe("camera presentation retention", () => {
     });
     recoveredVideo?.dispatchEvent(new Event("loadeddata"));
 
-    await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("WebRTC"),
-    );
+    await vi.waitFor(() => expect(presentation(view)?.selected).toBe("webrtc"));
     expect(hlsFactory).toHaveBeenCalledTimes(2);
   });
 
@@ -719,11 +621,7 @@ describe("camera presentation retention", () => {
     document.body.append(view);
 
     await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("HLS-LL · HLS.js"),
+      expect(presentation(view)?.selected).toBe("fallback"),
     );
     expect(webRtcFactory).toHaveBeenCalledOnce();
 
@@ -739,13 +637,7 @@ describe("camera presentation retention", () => {
     expect(decodedFrame).toBeDefined();
     decodedFrame?.(0, { mediaTime: 0.1 } as VideoFrameCallbackMetadata);
 
-    await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("WebRTC"),
-    );
+    await vi.waitFor(() => expect(presentation(view)?.selected).toBe("webrtc"));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(webRtcFactory).toHaveBeenCalledTimes(2);
   });
@@ -775,11 +667,7 @@ describe("camera presentation retention", () => {
     document.body.append(view);
 
     await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("HLS-LL · HLS.js"),
+      expect(presentation(view)?.selected).toBe("fallback"),
     );
     hlsFailures[0](new Error("HLS interrupted"));
     await vi.advanceTimersByTimeAsync(500);
@@ -789,11 +677,7 @@ describe("camera presentation retention", () => {
     await vi.waitFor(() => expect(webRtcFactory).toHaveBeenCalledTimes(2));
 
     await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector(".source-indicator")
-          ?.textContent?.trim(),
-      ).toBe("HLS-LL · HLS.js"),
+      expect(presentation(view)?.selected).toBe("fallback"),
     );
     await vi.advanceTimersByTimeAsync(1_000);
     expect(webRtcFactory).toHaveBeenCalledTimes(2);
@@ -1030,13 +914,6 @@ describe("camera presentation retention", () => {
     expect(
       getMediaSessionManager().getCameraMutePreference("camera.front"),
     ).toBe("unmuted");
-    await vi.waitFor(() =>
-      expect(
-        presentation(view)
-          ?.shadowRoot?.querySelector("wzc-toast-region")
-          ?.shadowRoot?.querySelector('[data-severity="warning"]')?.textContent,
-      ).toContain("The browser blocked unmuted playback."),
-    );
   });
 
   it("retries HLS muted when unmuted startup autoplay is blocked", async () => {

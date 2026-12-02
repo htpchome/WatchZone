@@ -1,13 +1,6 @@
 import { css } from "lit";
 
-import { responsiveWidths } from "../../styles/responsive-widths";
-import { mediaOverlayBadgeSurfaceStyles } from "../../ui/controls/overlay-control.styles";
-import { cameraSuspendedPresentationStyles } from "./suspended-presentation.styles";
-
 export const cameraLiveViewStyles = css`
-  ${cameraSuspendedPresentationStyles}
-  ${mediaOverlayBadgeSurfaceStyles}
-
   :host {
     position: relative;
     display: block;
@@ -22,16 +15,8 @@ export const cameraLiveViewStyles = css`
   .viewport {
     position: absolute;
     inset: 0;
-    display: grid;
-    grid-template-areas:
-      "left top top top right"
-      "left media media media right"
-      "left lower lower lower right"
-      "metadata metadata metadata metadata metadata";
-    grid-template-columns: var(--wzc-camera-overlay-grid-columns);
-    grid-template-rows: var(--wzc-camera-overlay-grid-rows);
     inline-size: 100%;
-    block-size: auto;
+    block-size: 100%;
     min-block-size: 0;
     overflow: hidden;
     background: transparent;
@@ -71,8 +56,7 @@ export const cameraLiveViewStyles = css`
     touch-action: none;
   }
 
-  .media-surface.interacting,
-  .media-surface.stage-resize-active {
+  .media-surface.interacting {
     cursor: move;
   }
 
@@ -139,55 +123,5 @@ export const cameraLiveViewStyles = css`
     object-fit: var(--wzc-live-fit, contain);
     background: transparent;
     pointer-events: none;
-  }
-
-  .source-indicator {
-    grid-area: top;
-    align-self: start;
-    justify-self: end;
-    z-index: 1;
-    inline-size: max-content;
-    max-inline-size: none;
-    margin-block-start: 0.5rem;
-    margin-inline-end: 0.5rem;
-    display: inline-flex;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .source-indicator.visible {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .viewport:fullscreen .source-indicator,
-  .viewport:-webkit-full-screen .source-indicator {
-    margin-block-start: max(0.5rem, env(safe-area-inset-top, 0px));
-    margin-inline-end: calc(0.5rem + env(safe-area-inset-right, 0px));
-  }
-
-  .player-tools {
-    grid-column: 1 / -1;
-    grid-row: 1 / -1;
-    align-self: stretch;
-    justify-self: stretch;
-    z-index: 2;
-  }
-
-  .connection-spinner {
-    box-sizing: border-box;
-    inline-size: 0.7rem;
-    block-size: 0.7rem;
-    border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
-    border-block-start-color: currentColor;
-    border-radius: 50%;
-  }
-
-  @container (max-width: ${responsiveWidths.narrow}) {
-    .source-indicator {
-      margin-block-start: 0.25rem;
-      margin-inline-end: 0.25rem;
-    }
   }
 `;

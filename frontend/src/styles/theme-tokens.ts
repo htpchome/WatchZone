@@ -254,23 +254,9 @@ export const themeTokens = css`
     --wzc-camera-stage: #242424;
     --wzc-camera-stage-aspect-ratio: 16 / 9;
     --wzc-camera-square-radius: 0px;
-    --wzc-camera-suspended-background: var(--ha-color-neutral-05, #111111);
-    --wzc-camera-suspended-icon-color: var(--wzc-color-error);
-    --wzc-camera-suspended-icon-border-color: var(
-      --ha-color-neutral-30,
-      #4a4a4a
-    );
-    --wzc-camera-suspended-resume-color: var(--wzc-color-success);
-    --wzc-camera-suspended-resume-border-color: var(--wzc-color-success);
     --wzc-live-background: var(--wzc-color-surface-secondary);
     --wzc-live-radius: var(--wzc-radius-card);
     --wzc-live-shadow: var(--wzc-shadow-medium);
-    --wzc-stage-resize-handle-opacity: 60%;
-    --wzc-stage-resize-handle-active-opacity: 100%;
-    --wzc-stage-resize-handle-block-size: 2.75rem;
-    --wzc-stage-resize-handle-inline-size: clamp(6rem, 24%, 10rem);
-    --wzc-stage-resize-handle-visual-inline-size: clamp(4rem, 18cqi, 7rem);
-    --wzc-stage-resize-handle-visible-bottom-inset: 0.15rem;
     --wzc-activity-popover-background: var(--wzc-popover-background);
     --wzc-activity-popover-backdrop-filter: var(--wzc-popover-backdrop-filter);
     --wzc-activity-popover-border-color: var(--wzc-color-border);
@@ -312,18 +298,6 @@ export const themeTokens = css`
     --wzc-camera-control-icon-size: 1.65rem;
     --wzc-live-dialog-control-size: clamp(2.25rem, 5cqi, 2.75rem);
     --wzc-live-dialog-control-icon-size: clamp(1.35rem, 3cqi, 1.65rem);
-    --wzc-camera-lower-control-size: 2.75rem;
-    --wzc-camera-lower-control-icon-size: 1.65rem;
-    --wzc-compact-control-inline-size: 2.75rem;
-    --wzc-compact-control-block-size: 2.75rem;
-    --wzc-compact-control-icon-size: 1.5rem;
-    --wzc-compact-control-gutter: 0.75rem;
-    --wzc-compact-control-background: color-mix(
-      in srgb,
-      var(--wzc-media-overlay-background) 86%,
-      transparent
-    );
-    --wzc-compact-popover-block-size: 8rem;
     --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
     --wzc-round-button-size: var(--wzc-camera-control-size);
     --wzc-round-button-icon-size: 60%;
@@ -333,34 +307,11 @@ export const themeTokens = css`
     --wzc-round-button-hover-background: var(
       --wzc-neutral-control-hover-background
     );
-    --wzc-camera-control-inline-inset: 0.75rem;
-    --wzc-camera-side-lane-inline-size: calc(
-      var(--wzc-camera-control-inline-inset) + var(--wzc-camera-control-size)
-    );
-    --wzc-camera-overlay-block-inset: 0.5rem;
-    --wzc-camera-overlay-top-row-size: calc(
-      var(--wzc-camera-control-size) + var(--wzc-camera-overlay-block-inset) +
-        var(--wzc-camera-overlay-block-inset)
-    );
-    --wzc-camera-overlay-lower-row-size: max(
-      var(--wzc-ptz-panel-size),
-      var(--wzc-camera-control-size)
-    );
-    --wzc-camera-overlay-metadata-row-size: 1.75rem;
-    --wzc-camera-overlay-grid-columns: var(--wzc-camera-side-lane-inline-size)
-      repeat(3, minmax(0, 1fr)) var(--wzc-camera-side-lane-inline-size);
-    --wzc-camera-overlay-grid-rows: var(--wzc-camera-overlay-top-row-size)
-      minmax(0, 1fr) var(--wzc-camera-overlay-lower-row-size)
-      var(--wzc-camera-overlay-metadata-row-size);
+    --wzc-camera-carousel-grid-columns: calc(
+        0.75rem + var(--wzc-camera-control-size)
+      )
+      repeat(3, minmax(0, 1fr)) calc(0.75rem + var(--wzc-camera-control-size));
     --wzc-control-dock-gap: 0.5rem;
-    --wzc-camera-switcher-inline-size: clamp(
-      calc(var(--wzc-camera-control-size) + var(--wzc-camera-control-size)),
-      20cqi,
-      14rem
-    );
-    --wzc-slideshow-control-inline-size: calc(
-      var(--wzc-camera-control-size) + 2.2rem
-    );
     --wzc-carousel-navigation-opacity: 72%;
     --wzc-carousel-navigation-hover-opacity: 100%;
     --wzc-carousel-navigation-icon-size: 2.75rem;
@@ -616,7 +567,6 @@ export const themeTokens = css`
     );
     --wzc-capability-control-active-color: var(--wzc-color-text-reversed);
     --wzc-capability-control-active-background: var(--wzc-color-primary);
-    --wzc-stage-resize-handle-visibility: visible;
     --wzc-camera-navigation-item-padding: 1rem;
     --wzc-talk-connected-color: var(--ha-color-green-50, #34d399);
     --wzc-talk-connecting-color: var(--ha-color-blue-50, #3b82f6);

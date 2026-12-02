@@ -15,16 +15,12 @@ import {
   DEFAULT_EXPORTS_MODULE_NODE_ID,
   DEFAULT_LAYOUT_ROOT_NODE_ID,
   DEFAULT_LIGHT_COMPONENT_NODE_ID,
-  DEFAULT_PTZ_COMPONENT_NODE_ID,
   DEFAULT_PTZ_PANEL_COMPONENT_NODE_ID,
   DEFAULT_PTZ_PANEL_MODULE_NODE_ID,
   DEFAULT_RECORDINGS_MODULE_NODE_ID,
   DEFAULT_TALK_COMPONENT_NODE_ID,
   STANDARD_CAMERA_LAYOUT_ROOT_NODE_ID,
   STANDARD_CAMERA_MODULE_NODE_ID,
-  STANDARD_LIGHT_COMPONENT_NODE_ID,
-  STANDARD_PTZ_COMPONENT_NODE_ID,
-  STANDARD_TALK_COMPONENT_NODE_ID,
   TOOLBAR_MODULE_TYPE,
 } from "../src/core/constants";
 import {
@@ -95,14 +91,6 @@ describe("layout composition", () => {
       variantName: "default",
     });
     expect(stageLayoutProfile(1024, 768)).toEqual({
-      presentation: "regular",
-      variantName: "default",
-    });
-    expect(stageLayoutProfile(600, 900)).toEqual({
-      presentation: "compact",
-      variantName: "phone",
-    });
-    expect(stageLayoutProfile(601, 900)).toEqual({
       presentation: "regular",
       variantName: "default",
     });
@@ -291,11 +279,7 @@ describe("layout composition", () => {
     if (!camera || camera.kind !== "module") {
       throw new Error("Expected the standard camera module.");
     }
-    expect(camera.slots?.controls?.map(({ id }) => id)).toEqual([
-      STANDARD_LIGHT_COMPONENT_NODE_ID,
-      STANDARD_TALK_COMPONENT_NODE_ID,
-      STANDARD_PTZ_COMPONENT_NODE_ID,
-    ]);
+    expect(camera.slots).toBeUndefined();
   });
 
   it("hydrates the minimal stage with only the first presentation item's main camera", () => {
@@ -327,10 +311,6 @@ describe("layout composition", () => {
       moduleType: "minimal_camera",
       config: {
         camera: { entityId: "camera.doorbell", title: "" },
-        doubleTapAction: { action: "none" },
-        holdAction: { action: "none" },
-        menuPosition: "top_left",
-        tapAction: { action: "open-live-view" },
       },
     });
   });
@@ -395,55 +375,6 @@ describe("layout composition", () => {
       shadows: false,
       targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
     });
-  });
-
-  it("keeps slideshow independent from the optional camera switcher overlay", () => {
-    const switcherDisabled = builtInStage(
-      normalizeCardConfig({
-        cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.back" }],
-      }),
-    );
-    expect(moduleAt(switcherDisabled, 0).slots?.overlay).toEqual([
-      expect.objectContaining({
-        componentType: "slideshow",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
-        kind: "component",
-        overlayRegion: "top",
-      }),
-      expect.objectContaining({
-        componentType: "activity_alerts",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
-        kind: "component",
-        overlayRegion: "top",
-      }),
-    ]);
-
-    const switcherEnabled = builtInStage(
-      normalizeCardConfig({
-        camera_switcher_overlay: true,
-        cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.back" }],
-      }),
-    );
-    expect(moduleAt(switcherEnabled, 0).slots?.overlay).toEqual([
-      expect.objectContaining({
-        componentType: "slideshow",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
-        kind: "component",
-        overlayRegion: "top",
-      }),
-      expect.objectContaining({
-        componentType: "camera_switcher",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
-        kind: "component",
-        overlayRegion: "top",
-      }),
-      expect.objectContaining({
-        componentType: "activity_alerts",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
-        kind: "component",
-        overlayRegion: "top",
-      }),
-    ]);
   });
 
   it("maps event shadows at the reviews module boundary", () => {
@@ -544,7 +475,7 @@ describe("layout composition", () => {
     });
   });
 
-  it("moves light and talk components at the canonical 600px Stage variant", () => {
+  it("keeps the phone camera surface free of toolbar controls", () => {
     const layout = builtInStage(
       normalizeCardConfig({
         cameras: [
@@ -581,27 +512,10 @@ describe("layout composition", () => {
     const phoneCamera = findModule(phone.root, "camera");
     const phoneToolbar = findModule(phone.root, TOOLBAR_MODULE_TYPE);
     expect(phoneToolbar.slots?.center).toBeUndefined();
-    expect(
-      phoneCamera.slots?.controls?.map(({ componentType, config, id }) => ({
-        componentType,
-        config,
-        id,
-      })),
-    ).toMatchObject([
-      {
-        componentType: "light_control",
-        config: { presentation: "overlay" },
-        id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
-      },
-      {
-        componentType: "two_way_talk",
-        config: { presentation: "overlay" },
-        id: DEFAULT_TALK_COMPONENT_NODE_ID,
-      },
-    ]);
+    expect(phoneCamera.slots).toBeUndefined();
   });
 
-  it("keeps light and talk on the Camera overlay in every mobile Stage variant", () => {
+  it("keeps every mobile Camera variant free of placeable overlays", () => {
     const layout = mobileBuiltInStage(
       normalizeCardConfig({
         cameras: [
@@ -620,33 +534,11 @@ describe("layout composition", () => {
       const camera = findModule(variant.root, "camera");
       const toolbar = findModule(variant.root, TOOLBAR_MODULE_TYPE);
       expect(toolbar.slots?.center).toBeUndefined();
-      expect(
-        camera.slots?.controls?.map(
-          ({ componentType, config, controlRegion, id }) => ({
-            componentType,
-            config,
-            controlRegion,
-            id,
-          }),
-        ),
-      ).toMatchObject([
-        {
-          componentType: "light_control",
-          config: { presentation: "overlay" },
-          controlRegion: "leading",
-          id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
-        },
-        {
-          componentType: "two_way_talk",
-          config: { presentation: "overlay" },
-          controlRegion: "center",
-          id: DEFAULT_TALK_COMPONENT_NODE_ID,
-        },
-      ]);
+      expect(camera.slots).toBeUndefined();
     }
   });
 
-  it("composes provider-resolved PTZ in the trailing controls region", () => {
+  it("keeps provider-resolved PTZ in the external panel", () => {
     const layout = builtInStage(
       normalizeCardConfig({
         cameras: [
@@ -661,23 +553,7 @@ describe("layout composition", () => {
     );
 
     const camera = moduleAt(layout, 0);
-    expect(camera?.slots?.overlay).toEqual([
-      expect.objectContaining({ componentType: "slideshow" }),
-      expect.objectContaining({ componentType: "activity_alerts" }),
-    ]);
-    expect(camera?.slots?.controls?.[0]).toMatchObject({
-      id: DEFAULT_PTZ_COMPONENT_NODE_ID,
-      kind: "component",
-      componentType: "ptz",
-      controlRegion: "trailing",
-      config: {
-        cameras: [
-          { entityId: "camera.front", provider: "home_assistant" },
-          { entityId: "camera.back", provider: "frigate_go2rtc" },
-        ],
-        initialState: "open",
-      },
-    });
+    expect(camera?.slots).toBeUndefined();
     const panel = findModule(defaultVariant(layout).root, "ptz-panel");
     expect(panel).toMatchObject({
       id: DEFAULT_PTZ_PANEL_MODULE_NODE_ID,
@@ -744,9 +620,8 @@ describe("layout composition", () => {
       presentation: "standard",
     });
     expect(
-      camera.slots?.controls?.find(
-        ({ componentType }) => componentType === "ptz",
-      )?.config,
+      findModule(defaultVariant(layout).root, "ptz-panel").slots?.content?.[0]
+        ?.config,
     ).toMatchObject({
       cameras: [{ entityId: "camera.porch", provider: "home_assistant" }],
     });
@@ -762,32 +637,6 @@ describe("layout composition", () => {
         },
       ],
     });
-  });
-
-  it("uses the configured PTZ reset state and removes a disabled overlay", () => {
-    const closedLayout = builtInStage(
-      normalizeCardConfig({
-        cameras: [{ entity_id: "camera.front", ptz_enabled: true }],
-        ptz_overlay_control: "start_closed",
-      }),
-    );
-    const closedCamera = moduleAt(closedLayout, 0);
-    expect(closedCamera.slots?.controls?.[0]?.config).toMatchObject({
-      initialState: "closed",
-    });
-
-    const hiddenLayout = builtInStage(
-      normalizeCardConfig({
-        cameras: [{ entity_id: "camera.front", ptz_enabled: true }],
-        ptz_overlay_control: "none",
-      }),
-    );
-    const hiddenCamera = moduleAt(hiddenLayout, 0);
-    expect(
-      hiddenCamera.slots?.controls?.some(
-        ({ componentType }) => componentType === "ptz",
-      ) ?? false,
-    ).toBe(false);
   });
 
   it("rejects duplicate stable node IDs", () => {

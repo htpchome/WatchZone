@@ -1,6 +1,5 @@
 import {
   CAMERA_NAVIGATION_MODULE_TYPE,
-  CAMERA_SWITCHER_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
@@ -8,7 +7,6 @@ import {
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
   RECORDINGS_MODULE_TYPE,
-  SLIDESHOW_COMPONENT_TYPE,
   PTZ_COMPONENT_TYPE,
   PANEL_MODULE_TYPE,
   PTZ_PANEL_MODULE_TYPE,
@@ -190,20 +188,6 @@ const componentLoaders = {
   [PTZ_PANEL_TOGGLE_COMPONENT_TYPE]: {
     load: () =>
       import("./components/ptz-panel-toggle").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
-    placeholder: "control",
-  },
-  [SLIDESHOW_COMPONENT_TYPE]: {
-    load: () =>
-      import("./components/slideshow").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
-    placeholder: "control",
-  },
-  [CAMERA_SWITCHER_COMPONENT_TYPE]: {
-    load: () =>
-      import("./components/camera-switcher").then(
         ({ componentDefinition }) => componentDefinition,
       ),
     placeholder: "control",

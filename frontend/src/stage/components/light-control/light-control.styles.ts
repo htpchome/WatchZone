@@ -1,7 +1,5 @@
 import { css } from "lit";
 
-import { responsiveWidths } from "../../../styles/responsive-widths";
-
 export const lightControlStyles = css`
   :host {
     display: block;
@@ -170,96 +168,6 @@ export const lightControlStyles = css`
     :host([presentation="overlay"]) button:hover,
     :host([presentation="overlay"]) button:active {
       background-color: var(--wzc-media-overlay-background);
-    }
-  }
-
-  @container (max-width: ${responsiveWidths.narrow}) {
-    :host,
-    .light-layer,
-    .light-stack,
-    .light-buttons {
-      box-sizing: border-box;
-      inline-size: 100%;
-      block-size: var(--wzc-compact-control-block-size);
-    }
-
-    :host {
-      container-type: inline-size;
-    }
-
-    .light-buttons {
-      display: flex;
-      justify-content: space-between;
-      gap: 0;
-      padding-inline-start: calc(
-        var(--wzc-compact-control-gutter) + 2.75rem + 2.75rem
-      );
-      padding-inline-end: calc(
-        var(--wzc-compact-control-gutter) + 2.75rem + 2.75rem
-      );
-    }
-
-    .light-button.round-button {
-      flex: none;
-      inline-size: var(--wzc-compact-control-inline-size);
-      block-size: var(--wzc-compact-control-block-size);
-      min-inline-size: var(--wzc-compact-control-inline-size);
-      min-block-size: var(--wzc-compact-control-block-size);
-      background: var(--wzc-compact-control-background);
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    .dimmer-panel {
-      inset-block-end: 0;
-      inline-size: var(--wzc-compact-control-inline-size);
-      block-size: var(--wzc-compact-popover-block-size);
-      padding: 0;
-      grid-template:
-        "slider" minmax(0, 1fr)
-        "power" var(--wzc-compact-control-block-size) /
-        1fr;
-      border: 0;
-      border-radius: 0;
-      background: var(--wzc-compact-control-background);
-      transform: none;
-    }
-
-    .open-leading .dimmer-panel {
-      inset-inline-start: calc(
-        var(--wzc-compact-control-gutter) + 2.75rem + 2.75rem
-      );
-      inset-inline-end: auto;
-    }
-
-    .open-trailing .dimmer-panel {
-      inset-inline-start: auto;
-      inset-inline-end: calc(
-        var(--wzc-compact-control-gutter) + 2.75rem + 2.75rem
-      );
-    }
-
-    .dimmer-name {
-      display: none;
-    }
-
-    ha-control-slider {
-      block-size: calc(
-        var(--wzc-compact-popover-block-size) - var(
-            --wzc-compact-control-block-size
-          )
-      );
-      margin: 0;
-    }
-
-    .power-button.round-button {
-      inline-size: var(--wzc-compact-control-inline-size);
-      block-size: var(--wzc-compact-control-block-size);
-      min-inline-size: var(--wzc-compact-control-inline-size);
-      min-block-size: var(--wzc-compact-control-block-size);
-      margin: 0;
-      border-radius: 0;
-      box-shadow: none;
     }
   }
 `;

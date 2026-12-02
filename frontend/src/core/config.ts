@@ -26,7 +26,6 @@ export interface LinkedLightConfig {
 
 export type LiveConnectionType = "home_assistant" | "frigate_go2rtc";
 export type FrigateFallbackTransport = "hls" | "mse";
-export type PtzOverlayControl = "none" | "start_closed" | "start_open";
 export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
 export type ActivityClassificationMode =
@@ -34,24 +33,8 @@ export type ActivityClassificationMode =
 export type ActivityHighlightMode = ActivityClassificationMode;
 export type AlertTakeoverMode = ActivityClassificationMode;
 export type AdditionalCameraLayout = "side_by_side" | "stacked";
-export type MinimalCameraMenuPosition = "top_left" | "top_right";
 export type CardHeightMode = "auto" | "fit_viewport" | "fill_container";
 export type RecordedMediaPlayerType = "draggable" | "bottom_drawer";
-
-export type HomeAssistantAction =
-  | "assist"
-  | "open-live-view"
-  | "more-info"
-  | "navigate"
-  | "none"
-  | "perform-action"
-  | "toggle"
-  | "url";
-
-export interface HomeAssistantActionConfig {
-  readonly action: HomeAssistantAction;
-  readonly [key: string]: unknown;
-}
 
 export interface AdditionalCameraConfig {
   readonly entity_id: string;
@@ -77,7 +60,6 @@ export interface CameraConfig {
 export interface CardConfig {
   readonly card_height_mode: CardHeightMode;
   readonly card_height_mode_phone: CardHeightMode;
-  readonly camera_switcher_overlay: boolean;
   readonly camera_bar_rounded_corners: boolean;
   readonly camera_bar_rounded_corners_phone: boolean;
   readonly camera_bar_shadows: boolean;
@@ -98,21 +80,12 @@ export interface CardConfig {
   readonly alert_detection_highlight: ActivityHighlightMode;
   readonly alert_detection_thumbnail_outline: ActivityClassificationMode;
   readonly alert_detection_takeover: AlertTakeoverMode;
-  readonly minimal_camera_show_fullscreen_button: boolean;
-  readonly minimal_camera_menu_position: MinimalCameraMenuPosition;
-  readonly minimal_camera_show_mute_button: boolean;
-  readonly minimal_camera_show_pip_button: boolean;
-  readonly minimal_camera_show_source_label: boolean;
-  readonly ptz_overlay_control: PtzOverlayControl;
   readonly recorded_media_player_type: RecordedMediaPlayerType;
   readonly slide_transition: SlideTransition;
   readonly slide_advance_time: SlideAdvanceSeconds;
   readonly start_alert_takeover_on: boolean;
   readonly stage_flow: ConfiguredStageFlow;
   readonly stage_type: AvailableStageType;
-  readonly tap_action: HomeAssistantActionConfig;
-  readonly hold_action: HomeAssistantActionConfig;
-  readonly double_tap_action: HomeAssistantActionConfig;
   readonly view_timelapse_on_thumbnail_hover: boolean;
   readonly cameras: readonly CameraConfig[];
   readonly mobile_data_saving?: boolean;
@@ -154,24 +127,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
 
   const stageType = normalizeStageType(source.stage_type);
   const stageFlow = normalizeStageFlow(source.stage_flow, stageType);
-  const configuredTapAction = normalizeActionConfig(
-    source.tap_action,
-    stageType === "minimal_camera_only" ? "open-live-view" : "more-info",
-  );
-  const tapAction =
-    stageType === "minimal_camera_only" &&
-    configuredTapAction.action === "more-info"
-      ? { action: "open-live-view" as const }
-      : stageType !== "minimal_camera_only" &&
-          configuredTapAction.action === "open-live-view"
-        ? { action: "more-info" as const }
-        : configuredTapAction;
-  const holdAction = normalizeActionConfig(source.hold_action, "none");
-  const doubleTapAction = normalizeActionConfig(
-    source.double_tap_action,
-    "none",
-  );
-
   for (const key of ["card_height_mode", "card_height_mode_phone"] as const) {
     const mode = source[key];
     if (
@@ -195,7 +150,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "camera_rounded_corners_phone",
     "camera_shadows",
     "camera_shadows_phone",
-    "camera_switcher_overlay",
     "display_event_type_badges",
     "display_object_badges",
     "display_zone",
@@ -205,10 +159,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "event_shadows",
     "event_shadows_phone",
     "highlight_camera_on_activity",
-    "minimal_camera_show_fullscreen_button",
-    "minimal_camera_show_mute_button",
-    "minimal_camera_show_pip_button",
-    "minimal_camera_show_source_label",
     "start_alert_takeover_on",
     "use_theme_video_background",
     "view_timelapse_on_thumbnail_hover",
@@ -227,15 +177,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
 
   const cameras = normalizeCameras(source);
   const eventHistoryDays = source.event_history_days;
-  if (
-    source.minimal_camera_menu_position !== undefined &&
-    source.minimal_camera_menu_position !== "top_left" &&
-    source.minimal_camera_menu_position !== "top_right"
-  ) {
-    throw new Error(
-      `${APP_NAME} minimal_camera_menu_position must be top_left or top_right.`,
-    );
-  }
   if (
     eventHistoryDays !== undefined &&
     (typeof eventHistoryDays !== "number" ||
@@ -281,16 +222,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     );
   }
   if (
-    source.ptz_overlay_control !== undefined &&
-    source.ptz_overlay_control !== "none" &&
-    source.ptz_overlay_control !== "start_closed" &&
-    source.ptz_overlay_control !== "start_open"
-  ) {
-    throw new Error(
-      `${APP_NAME} ptz_overlay_control must be none, start_closed, or start_open.`,
-    );
-  }
-  if (
     source.recorded_media_player_type !== undefined &&
     source.recorded_media_player_type !== "draggable" &&
     source.recorded_media_player_type !== "bottom_drawer"
@@ -325,9 +256,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     cameras,
     stage_flow: stageFlow,
     stage_type: stageType,
-    tap_action: tapAction,
-    hold_action: holdAction,
-    double_tap_action: doubleTapAction,
     type: CARD_TYPE,
     title,
   };
@@ -343,17 +271,26 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       : "auto";
   for (const legacyKey of [
     "camera_entity",
+    "camera_switcher_overlay",
     "companion_rotate_action",
+    "double_tap_action",
+    "hold_action",
     "low_latency_hls",
+    "minimal_camera_menu_position",
+    "minimal_camera_show_fullscreen_button",
+    "minimal_camera_show_mute_button",
+    "minimal_camera_show_pip_button",
+    "minimal_camera_show_source_label",
+    "ptz_overlay_control",
     "start_live_unmuted_pc_tablet",
     "start_live_unmuted_phone",
+    "tap_action",
   ]) {
     delete normalized[legacyKey];
   }
   for (const key of [
     "camera_rounded_corners_phone",
     "camera_shadows_phone",
-    "camera_switcher_overlay",
     "mobile_data_saving",
     "outer_padding_phone",
     "outer_shadows_phone",
@@ -403,29 +340,12 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       ? source.alert_detection_thumbnail_outline
       : "both";
   delete normalized.highlight_camera_on_activity;
-  normalized.minimal_camera_show_fullscreen_button =
-    source.minimal_camera_show_fullscreen_button !== false;
-  normalized.minimal_camera_menu_position =
-    source.minimal_camera_menu_position === "top_right"
-      ? "top_right"
-      : "top_left";
-  normalized.minimal_camera_show_mute_button =
-    source.minimal_camera_show_mute_button !== false;
-  normalized.minimal_camera_show_pip_button =
-    source.minimal_camera_show_pip_button !== false;
-  normalized.minimal_camera_show_source_label =
-    source.minimal_camera_show_source_label !== false;
   normalized.alert_detection_takeover =
     source.alert_detection_takeover === "off" ||
     source.alert_detection_takeover === "alerts" ||
     source.alert_detection_takeover === "detections"
       ? source.alert_detection_takeover
       : "both";
-  normalized.ptz_overlay_control =
-    source.ptz_overlay_control === "none" ||
-    source.ptz_overlay_control === "start_closed"
-      ? source.ptz_overlay_control
-      : "start_open";
   normalized.recorded_media_player_type =
     source.recorded_media_player_type === "bottom_drawer"
       ? "bottom_drawer"
@@ -809,31 +729,6 @@ function normalizeStageType(value: unknown): AvailableStageType {
   throw new Error(
     `${APP_NAME} stage_type must be full, camera_only, or minimal_camera_only.`,
   );
-}
-
-function normalizeActionConfig(
-  value: unknown,
-  fallback: HomeAssistantAction,
-): HomeAssistantActionConfig {
-  if (value === undefined) return { action: fallback };
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`${APP_NAME} interaction actions must be objects.`);
-  }
-  const source = value as Record<string, unknown>;
-  const action = source.action;
-  if (
-    action !== "assist" &&
-    action !== "open-live-view" &&
-    action !== "more-info" &&
-    action !== "navigate" &&
-    action !== "none" &&
-    action !== "perform-action" &&
-    action !== "toggle" &&
-    action !== "url"
-  ) {
-    throw new Error(`${APP_NAME} interaction action is not supported.`);
-  }
-  return { ...source, action } as HomeAssistantActionConfig;
 }
 
 function normalizeStageFlow(

@@ -122,12 +122,7 @@ export class VisibilityMotion {
     if (this._visible === visible) return;
     this._visible = visible;
     const generation = ++this._generation;
-    if (
-      this._element.isConnected &&
-      this._element.getClientRects().length > 0
-    ) {
-      this._motion.stop();
-    } else this._motion.cancel();
+    this._motion.stop();
     element.style.visibility = "visible";
     this._motion.start(
       element,

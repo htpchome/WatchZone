@@ -2,7 +2,7 @@ import type { StageType } from "../core/stage";
 import { RESPONSIVE_WIDTHS } from "../core/responsive-widths";
 
 export const STAGE_SCHEMA_VERSION = 4;
-export const PHONE_STAGE_MAX_INLINE_SIZE = 600;
+export const PHONE_STAGE_MAX_INLINE_SIZE = 599;
 
 export type StageVariantName = "default" | "phone";
 export type StagePresentationClass = "compact" | "regular" | "wide-short";

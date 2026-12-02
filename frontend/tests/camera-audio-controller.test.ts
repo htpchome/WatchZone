@@ -63,9 +63,6 @@ function createController(): CameraAudioController {
     value: Promise.resolve(true),
   });
   return new CameraAudioController(host, {
-    dismissToast: vi.fn(),
-    getAutoplayWarning: () => "Audio blocked",
     getMediaState: () => ({}),
-    showWarning: vi.fn(),
   });
 }

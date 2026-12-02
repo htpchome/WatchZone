@@ -15,13 +15,9 @@ interface AudioMediaState {
 }
 
 interface AudioCallbacks {
-  dismissToast(key: string): void;
-  getAutoplayWarning(): string;
   getMediaState(): AudioMediaState;
-  showWarning(message: string, key: string): void;
 }
 
-const AUTOPLAY_WARNING_KEY = "camera-audio-autoplay";
 type ForcedMuteReason =
   | "camera-inactive"
   | "document-frozen"
@@ -152,7 +148,6 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public setUserMuted(muted: boolean): void {
-    this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
     if (this._talkAudioActive) this._talkUnmuteOverride = false;
     this._desiredMuted = muted;
     this._autoplayBlocked = false;
@@ -178,7 +173,6 @@ export class CameraAudioController implements ReactiveController {
     this._talkAudioActive = active;
     this._talkUnmuteOverride = active;
     if (active) {
-      this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
       this._autoplayBlocked = false;
     }
     this._syncEffectiveMute(active);
@@ -186,7 +180,6 @@ export class CameraAudioController implements ReactiveController {
 
   private _syncPreference(): void {
     this._autoplayBlocked = false;
-    this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
     if (!this._entityId) {
       this._desiredMuted = true;
     } else {
@@ -220,10 +213,6 @@ export class CameraAudioController implements ReactiveController {
         )
           return;
         this._autoplayBlocked = true;
-        this._callbacks.showWarning(
-          this._callbacks.getAutoplayWarning(),
-          AUTOPLAY_WARNING_KEY,
-        );
         this._syncEffectiveMute(false);
         // Audible autoplay rejection must not leave video paused. Preserve the
         // user's unmuted intent, apply the temporary forced mute above, then

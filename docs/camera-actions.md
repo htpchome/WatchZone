@@ -1,30 +1,24 @@
 # Camera Actions
 
-This document defines ownership and lifecycle rules for actions initiated by the
-camera module. Actions must not be implemented inside a live connection adapter.
+This document defines ownership and lifecycle rules for camera actions. The
+current live Camera surface is media-only and initiates none of these actions;
+future action presentations must be separate Stage placeables and must not be
+implemented inside a live connection adapter.
 
 ## Snapshot
 
-- The live presentation exposes the currently selected, decoded `video` element.
-- `live/frame-capture.ts` captures one native-resolution frame and downloads it
-  as a JPEG. Controls, labels, and toasts are intentionally excluded.
-- The capture helper owns canvas and object-URL cleanup. It reports failures to
-  the camera module, which presents them through the shared toast system.
-- Snapshot capture does not start, stop, or replace a media session.
+Live Camera currently exposes no snapshot action or frame-capture helper. A
+future snapshot Stage placeable may consume the active-camera session through a
+narrow typed contract. It must not add a control over video or start, stop, or
+replace a media session.
 
 ## Picture-in-Picture
 
-- `picture-in-picture.ts` exclusively owns browser capability detection,
-  native-control suppression, and temporary suppression release for an
-  explicit custom PiP action.
-- Live presentation owns selection of the active rendered video and derives
-  PiP support directly from the video selected for that render. HLS attachment
-  and WebRTC takeover therefore expose the same custom PiP action without a
-  follow-up lifecycle render or PiP logic in either connection adapter.
-- Live and recorded presentations supply descriptors to the same shared media
-  control overlay. The overlay owns geometry, stage-responsive visible sizing,
-  and input behavior; each playback owner handles the typed action intent
-  against its own media/session lifecycle.
+- `picture-in-picture.ts` owns browser capability detection and native-control
+  suppression. Recorded media may invoke its explicit custom PiP action.
+- Live Camera suppresses native video affordances but exposes no custom PiP
+  control. A future Stage action may target the active rendered video through
+  typed session context without putting PiP logic in a connection adapter.
 - Every video is suppressed before it is connected or painted. Video elements
   are not pointer hit targets; the parent media surface owns zoom and pan while
   the controls overlay owns action input. This prevents a transient browser
@@ -44,16 +38,17 @@ camera module. Actions must not be implemented inside a live connection adapter.
 
 Suspension is a provider capability, not a live transport capability:
 
-1. The camera module owns the confirmation dialog and calls the frontend camera
-   runtime API through `CameraRuntimeController`.
+1. Camera and Minimal Camera observe runtime state through
+   `CameraRuntimeController` solely to gate media lease acquisition. They do
+   not render confirmation or suspended-state UI over video.
 2. `features/camera_runtime.py` owns commands, optional resume deadlines,
    restart reconciliation, and scheduled retries. It does not own or infer the
    actual suspended state.
 3. `providers/<provider>/camera.py` translates the normalized operation into the
    provider's public Home Assistant contract. The Frigate provider currently
    uses `camera.turn_off` and `camera.turn_on`.
-4. Live presentation only renders the normalized suspended state. It does not
-   import provider code or issue provider commands.
+4. A future external Stage action may issue normalized commands; live
+   presentation does not import provider code or issue provider commands.
 
 The selected provider is the sole authority for actual suspension state. For a
 Frigate-owned entity, the Frigate integration's reported camera state determines
@@ -76,8 +71,8 @@ cards. A suspend or resume initiated in one browser therefore updates the
 presentation and media lifecycle in every other open browser without a refresh.
 The Minimal Camera module subscribes to this same normalized runtime state even
 though it does not expose suspend controls. While suspended it discards its
-media lease, does not open its live dialog, and renders the shared suspended
-presentation for every configured connection type.
+media lease and retains only its ordinary media fallback for every configured
+connection type.
 
 Suspension does not invalidate camera configuration. In particular, a Frigate
 camera that is currently turned off may still resolve its stable go2rtc source
@@ -113,8 +108,8 @@ never through its executor.
 
 - Subscriptions require read access to the camera entity.
 - Suspend and resume require control access and an administrator account.
-- Provider errors are normalized at the WebSocket boundary and shown as finite
-  error toasts; provider details are not coupled into presentation components.
+- Provider errors are normalized at the WebSocket boundary; provider details
+  are not coupled into presentation components.
 
 ## Future providers
 

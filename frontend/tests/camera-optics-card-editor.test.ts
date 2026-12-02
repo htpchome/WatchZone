@@ -51,10 +51,6 @@ interface TestEditCardDialog extends HTMLElement {
   _updateDirtyState?: (config: CardConfig) => void;
 }
 
-interface LocalizingTestHass {
-  localize(key: string): string;
-}
-
 async function openEditorSection(
   editor: CardEditor,
   key: string,
@@ -206,22 +202,10 @@ describe("camera-optics-card-editor", () => {
     );
     expect(videoBackground?.value).toBe(false);
     const liveMedia = await openEditorSection(editor, "live-media-player");
-    expect(liveMedia.childElementCount).toBe(7);
+    expect(liveMedia.childElementCount).toBe(5);
     expect(
       liveMedia.querySelector('[data-setting="alert-detection-highlight"]'),
     ).not.toBeNull();
-    const ptzControl = liveMedia.querySelector<SegmentedControl>(
-      '[data-setting="ptz-overlay-control"]',
-    );
-    await ptzControl?.updateComplete;
-    expect(
-      ptzControl?.shadowRoot
-        ?.querySelector('[data-value="start_open"]')
-        ?.getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(
-      ptzControl?.shadowRoot?.querySelector('[data-value="open_in_drawer"]'),
-    ).toHaveProperty("disabled", true);
     const transitionControl = liveMedia.querySelector<SegmentedControl>(
       '[data-setting="slide-transition"]',
     );
@@ -382,16 +366,9 @@ describe("camera-optics-card-editor", () => {
     await editor.updateComplete;
 
     expect(stageItem?.hasAttribute("pending")).toBe(true);
-    expect(
-      editor.shadowRoot
-        ?.querySelector<AccordionItem>(
-          `${ACCORDION_ITEM_TAG}[item-key="interactions"]`,
-        )
-        ?.hasAttribute("pending"),
-    ).toBe(false);
     expect(stageItem?.querySelector("[data-stage-profile]")).toBeNull();
     expect(stageItem?.textContent).toContain(
-      "This Stage presents one lightweight Camera View for One Camera. Limited Controls.",
+      "This Stage presents one lightweight, media-only Camera View for one camera.",
     );
     expect(
       [
@@ -405,7 +382,6 @@ describe("camera-optics-card-editor", () => {
       "stage-management",
       "minimal-camera-configuration",
       "mobile-and-touch",
-      "interactions",
     ]);
     const cameraSettings = await openEditorSection(editor, "camera");
     expect(cameraSettings.textContent).toContain(
@@ -417,16 +393,6 @@ describe("camera-optics-card-editor", () => {
     );
     expect(minimalConfiguration?.heading).toBe("Minimal Camera Configuration");
     expect(
-      minimalConfiguration
-        ?.querySelector('[data-config-key="minimal_camera_show_pip_button"]')
-        ?.getAttribute("label"),
-    ).toBe("Show PIP Button");
-    expect(
-      minimalConfiguration
-        ?.querySelector('[data-config-key="minimal_camera_show_source_label"]')
-        ?.getAttribute("label"),
-    ).toBe("Show Source Label");
-    expect(
       minimalConfiguration?.querySelector<TestBooleanSelector>(
         '[data-config-key="edge_to_edge_phone"]',
       )?.value,
@@ -434,87 +400,6 @@ describe("camera-optics-card-editor", () => {
     expect(
       editor.shadowRoot?.querySelector(
         `${ACCORDION_ITEM_TAG}[item-key="layout"]`,
-      ),
-    ).toBeNull();
-    const interactions = await openEditorSection(editor, "interactions");
-    const interactionForm = interactions.querySelector<
-      HTMLElement & {
-        data?: Record<string, unknown>;
-        hass?: LocalizingTestHass;
-        schema?: Array<{
-          selector: { ui_action?: Record<string, unknown> };
-        }>;
-      }
-    >("ha-form.primary-interaction");
-    expect(interactionForm).not.toBeNull();
-    expect(interactionForm?.data).toMatchObject({
-      tap_action: { action: "open-live-view" },
-    });
-    expect(interactionForm?.schema?.[0]?.selector.ui_action).toEqual({
-      actions: [
-        "open-live-view",
-        "toggle",
-        "navigate",
-        "url",
-        "perform-action",
-        "assist",
-        "none",
-      ],
-      default_action: "open-live-view",
-    });
-    expect(
-      interactionForm?.hass?.localize(
-        "ui.panel.lovelace.editor.action-editor.actions.open-live-view",
-      ),
-    ).toBe("Open Live View");
-    interactions
-      ?.querySelector<HTMLElement>(".add-interaction > ha-button")
-      ?.click();
-    await editor.updateComplete;
-    interactions
-      ?.querySelector<HTMLElement>(
-        '.add-interaction-choices [data-interaction="double_tap_action"]',
-      )
-      ?.click();
-    await editor.updateComplete;
-    const optionalForm = interactions.querySelector<
-      HTMLElement & {
-        schema?: Array<{
-          selector: { ui_action?: { actions?: string[] } };
-        }>;
-      }
-    >(".optional-interaction ha-form");
-    expect(optionalForm?.schema?.[0]?.selector.ui_action?.actions).toContain(
-      "open-live-view",
-    );
-    expect(changed).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        detail: expect.objectContaining({
-          config: expect.objectContaining({
-            double_tap_action: { action: "none" },
-          }),
-        }),
-      }),
-    );
-    optionalForm?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          value: { double_tap_action: { action: "open-live-view" } },
-        },
-      }),
-    );
-    await editor.updateComplete;
-    const removeInteraction = interactions.querySelector<HTMLElement>(
-      '.remove-interaction-action [data-interaction="double_tap_action"]',
-    );
-    expect(removeInteraction?.textContent).toContain("Remove");
-    removeInteraction?.click();
-    await editor.updateComplete;
-    expect(
-      interactions.querySelector(
-        '.remove-interaction-action [data-interaction="double_tap_action"]',
       ),
     ).toBeNull();
   });
@@ -1095,40 +980,6 @@ describe("camera-optics-card-editor", () => {
       type: CARD_TYPE,
       title: "Camera",
       alert_detection_thumbnail_outline: "alerts",
-    });
-  });
-
-  it("saves the PTZ overlay presentation from the segmented control", async () => {
-    const editor = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    editor.setConfig({ type: CARD_TYPE, title: "Camera" });
-    const changed = vi.fn();
-    editor.addEventListener("config-changed", changed);
-    document.body.append(editor);
-    await editor.updateComplete;
-    await openEditorSection(editor, "live-media-player");
-
-    const control = editor.shadowRoot?.querySelector<SegmentedControl>(
-      '[data-setting="ptz-overlay-control"]',
-    );
-    const startClosed = control?.shadowRoot?.querySelector<HTMLButtonElement>(
-      '[data-value="start_closed"]',
-    );
-    startClosed?.click();
-    await editor.updateComplete;
-    await control?.updateComplete;
-
-    expect(control?.value).toBe("start_closed");
-    expect(
-      control?.shadowRoot
-        ?.querySelector('[data-value="start_closed"]')
-        ?.getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
-      type: CARD_TYPE,
-      title: "Camera",
-      ptz_overlay_control: "start_closed",
     });
   });
 

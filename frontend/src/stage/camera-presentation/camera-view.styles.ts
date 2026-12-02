@@ -24,17 +24,10 @@ export const cameraViewStyles = css`
   .camera {
     position: relative;
     display: block;
-    aspect-ratio: var(
-      --wzc-camera-stage-runtime-aspect-ratio,
-      var(--wzc-camera-stage-aspect-ratio)
-    );
+    aspect-ratio: var(--wzc-camera-stage-aspect-ratio);
     background: transparent;
     border-radius: var(--wzc-live-radius);
     box-shadow: none;
-  }
-
-  .camera.stage-resized {
-    block-size: auto;
   }
 
   .live-presentation {
@@ -46,23 +39,5 @@ export const cameraViewStyles = css`
     --wzc-live-background: var(--wzc-camera-stage);
     --wzc-placeholder-color: var(--wzc-media-placeholder-color);
     --wzc-live-shadow: none;
-  }
-
-  .stage-resize-handle {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-start: 50%;
-    z-index: 3;
-    transform: translateX(-50%);
-    visibility: var(--wzc-stage-resize-handle-visibility);
-  }
-
-  .camera:fullscreen .stage-resize-handle,
-  .camera:-webkit-full-screen .stage-resize-handle {
-    display: none;
-  }
-
-  .camera.stage-resizing .stage-resize-handle {
-    opacity: var(--wzc-stage-resize-handle-active-opacity);
   }
 `;

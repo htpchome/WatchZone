@@ -1,34 +1,20 @@
 import { html, LitElement, nothing } from "lit";
-import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import { html as staticHtml } from "lit/static-html.js";
 
 import {
-  CAMERA_CONTROLS_TAG,
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
-  BADGE_TAG,
-  MEDIA_OVERLAY_INTERACTION_EVENT,
-  TOAST_REGION_TAG,
 } from "../../../core/constants";
 import {
   observeMediaElementAdvance,
   playMediaElement,
   setMediaElementMuted,
 } from "../../../core/media-playback";
-import type { MediaTransport } from "../../../core/media-session-manager";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
-import { DeviceProfileController } from "../../../core/device-profile";
-import type { ToastNotice, ToastSeverity } from "../../../ui/toast/manager";
-import "../../../ui/badge";
-import type {
-  CameraControlAction,
-  CameraControlEventDetail,
-} from "../controls-overlay";
-import "../controls-overlay";
-import { mediaOverlayBadgeSizingStyles } from "../../../ui/controls/overlay-control.styles";
 import { cameraLiveViewStyles } from "../live-view.styles";
 import {
   isPictureInPictureActive,
@@ -38,15 +24,6 @@ import {
 import { ZoomController } from "../../../ui/zoom";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 import type { PresentedSource } from "./session.controller";
-import { CameraLiveControlController } from "./control.controller";
-import { captureVideoFrame } from "./frame-capture";
-import { mediaTransportLabel } from "./source-label";
-import { renderCameraSuspendedPresentation } from "../suspended-presentation";
-import {
-  OwnedMotion,
-  reducedMotionRequested,
-  VisibilityMotion,
-} from "../../../ui/motion";
 
 interface MediaDimensions {
   readonly height: number;
@@ -55,14 +32,6 @@ interface MediaDimensions {
 
 export interface CameraMediaAttachedDetail {
   readonly video: HTMLVideoElement;
-}
-
-export type CameraMediaDimensionsDetail = MediaDimensions;
-
-export interface CameraToastRequestDetail {
-  readonly key: string;
-  readonly message: string;
-  readonly severity: ToastSeverity;
 }
 
 export interface CameraGestureLockDetail {
@@ -75,37 +44,19 @@ export interface CameraOverlayVisibilityDetail {
   readonly visible: boolean;
 }
 
-const controlsTag = unsafeStatic(CAMERA_CONTROLS_TAG);
-const mediaOverlayInteractionEvent = unsafeStatic(
-  MEDIA_OVERLAY_INTERACTION_EVENT,
-);
-const badgeTag = unsafeStatic(BADGE_TAG);
-const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
-
 /** Renders one camera's live presentation and owns browser presentation APIs. */
 export class CameraLivePresentation extends LitElement {
   public static properties = {
     active: { attribute: false, type: Boolean },
-    available: { attribute: false, type: Boolean },
-    controlsEnabled: { attribute: false, type: Boolean },
-    externalOverlayVisible: { attribute: false, type: Boolean },
-    failed: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
-    lowLatencyHls: { attribute: false, type: Boolean },
     localize: { attribute: false },
     muted: { attribute: false, type: Boolean },
-    volume: { attribute: false, type: Number },
-    notices: { attribute: false },
     overlayInteractionEnabled: { attribute: false, type: Boolean },
     posterUrl: { attribute: false },
     posterPriority: { attribute: false, type: Boolean },
     selected: { attribute: false },
     sessionRevision: { attribute: false, type: Number },
-    sourceIntroductionRevision: { attribute: false, type: Number },
-    suspendPending: { attribute: false, type: Boolean },
-    suspendSupported: { attribute: false, type: Boolean },
     suspended: { attribute: false, type: Boolean },
-    transport: { attribute: false },
     webRtcMedia: { attribute: false },
     webRtcStream: { attribute: false },
     zoomKey: { attribute: false },
@@ -116,13 +67,8 @@ export class CameraLivePresentation extends LitElement {
   private _disconnectGeneration = 0;
   private _posterDimensions?: MediaDimensions;
   private _posterFailed = false;
-  private _presentedSourceIntroductionRevision = 0;
   private _reportedGestureLocked = false;
   private _webRtcAdvanceCleanup?: () => void;
-  private readonly _sourceVisibilityMotion = new VisibilityMotion();
-  private readonly _spinnerMotion = new OwnedMotion();
-  private _spinnerElement?: HTMLElement;
-  private readonly _deviceProfile = new DeviceProfileController(this);
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     dismissOnOutsidePointer: true,
     onVisibilityChange: (visible) => this._emitOverlayVisibility(visible),
@@ -137,60 +83,16 @@ export class CameraLivePresentation extends LitElement {
       if (this.overlayInteractionEnabled) this._overlay.revealFromTouch();
     },
   });
-  private readonly _controls = new CameraLiveControlController(this, {
-    captureFrame: () => this.captureFrame(),
-    getFullscreenTarget: () =>
-      this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined,
-    getLocalize: () => this.localize,
-    getSnapshotKey: () => this.zoomKey,
-    onFullscreenExit: () => this._restoreActiveVideoAfterFullscreen(),
-    onMuteToggle: () =>
-      this.dispatchEvent(
-        new CustomEvent("camera-mute-toggle", {
-          bubbles: true,
-          composed: true,
-        }),
-      ),
-    onVolumeChange: (volume) =>
-      this.dispatchEvent(
-        new CustomEvent<number>("camera-volume-change", {
-          bubbles: true,
-          composed: true,
-          detail: volume,
-        }),
-      ),
-    onSuspendToggle: () =>
-      this.dispatchEvent(
-        new CustomEvent("camera-suspend-toggle", {
-          bubbles: true,
-          composed: true,
-        }),
-      ),
-    requestToast: (severity, message, key) =>
-      this._requestToast(severity, message, key),
-  });
-
   public active = true;
-  public available = false;
-  public controlsEnabled = true;
-  public externalOverlayVisible = false;
-  public failed = false;
   public fallbackVideo?: HTMLVideoElement;
-  public lowLatencyHls = true;
   public localize: LocalizeFunction = englishLocalize;
   public muted = true;
-  public volume = 1;
-  public notices: readonly ToastNotice[] = [];
   public overlayInteractionEnabled = true;
   public posterUrl?: string;
   public posterPriority = false;
   public selected?: PresentedSource;
   public sessionRevision = 0;
-  public sourceIntroductionRevision = 0;
-  public suspendPending = false;
-  public suspendSupported = false;
   public suspended = false;
-  public transport?: MediaTransport;
   public webRtcMedia?: HTMLVideoElement;
   public webRtcStream?: MediaStream;
   public zoomKey?: string;
@@ -201,38 +103,6 @@ export class CameraLivePresentation extends LitElement {
 
   public get activeVideo(): HTMLVideoElement | undefined {
     return this._activeVideo;
-  }
-
-  public get snapshotPending(): boolean {
-    return this._controls.snapshotPending;
-  }
-
-  public captureFrame(): Promise<Blob> {
-    if (!this._activeVideo) {
-      return Promise.reject(new Error("The live frame is not ready yet."));
-    }
-    return captureVideoFrame(this._activeVideo);
-  }
-
-  public performControl(action: CameraControlAction, value?: number): void {
-    this._controls.perform(action, value);
-  }
-
-  public beginStageResizeReturn(): void {
-    this._zoom.beginStageResizeReturn();
-  }
-
-  public updateStageResizeReturn(progress: number): void {
-    this._zoom.updateStageResizeReturn(progress);
-  }
-
-  public endStageResizeReturn(): void {
-    this._zoom.endStageResizeReturn();
-    this._overlay.hide();
-  }
-
-  public setBasePresentationScale(scale: number): void {
-    this._zoom.setBasePresentationScale(scale);
   }
 
   public revealOverlay(): void {
@@ -268,9 +138,6 @@ export class CameraLivePresentation extends LitElement {
       this._detachWebRtcVideo();
       this._setActiveVideo(undefined);
     });
-    this._sourceVisibilityMotion.disconnect();
-    this._spinnerMotion.cancel();
-    this._spinnerElement = undefined;
     super.disconnectedCallback();
   }
 
@@ -285,16 +152,6 @@ export class CameraLivePresentation extends LitElement {
       this._posterDimensions = undefined;
       this._posterFailed = false;
     }
-    if (
-      (changed.has("sourceIntroductionRevision") || changed.has("active")) &&
-      this.active &&
-      this.sourceIntroductionRevision >
-        this._presentedSourceIntroductionRevision
-    ) {
-      this._presentedSourceIntroductionRevision =
-        this.sourceIntroductionRevision;
-      this._overlay.revealSource();
-    }
     if (changed.has("zoomKey")) this._zoom.configure(this.zoomKey);
     if (changed.has("suspended") && this.suspended) this._zoom.resetZoom();
     if (changed.has("active") || changed.has("overlayInteractionEnabled")) {
@@ -303,20 +160,6 @@ export class CameraLivePresentation extends LitElement {
   }
 
   protected render() {
-    const sourceLabel =
-      mediaTransportLabel(this.transport, this.lowLatencyHls) ?? "HLS";
-    const connecting =
-      !this.suspended && this.available && !this.failed && !this.selected;
-    const resolvedSource = Boolean(
-      !this.suspended && this.selected && this.transport,
-    );
-    const sourceVisible = Boolean(
-      connecting ||
-      (resolvedSource &&
-        (this.externalOverlayVisible ||
-          this._overlay.sourceVisible ||
-          this._overlay.visible)),
-    );
     return staticHtml`
       <div
         class="viewport"
@@ -335,112 +178,23 @@ export class CameraLivePresentation extends LitElement {
         @focusout=${this._handleFocusOut}
       >
         <div class="media-surface">
-          ${
-            this.suspended
-              ? renderCameraSuspendedPresentation(this.localize)
-              : html`${!this.selected ? this._renderFallback() : nothing}
-                  <div
-                    class=${
-                      this.selected === "fallback"
-                        ? "fallback-host"
-                        : "fallback-host candidate"
-                    }
-                    ?hidden=${this.selected === "webrtc"}
-                    aria-hidden=${this.selected === "fallback" ? "false" : "true"}
-                  ></div>
-                  <div class="webrtc-host"></div>`
-          }
+          ${!this.selected ? this._renderFallback() : nothing}
+          <div
+            class=${
+              this.selected === "fallback"
+                ? "fallback-host"
+                : "fallback-host candidate"
+            }
+            ?hidden=${this.selected === "webrtc"}
+            aria-hidden=${this.selected === "fallback" ? "false" : "true"}
+          ></div>
+          <div class="webrtc-host"></div>
         </div>
-        ${
-          connecting || resolvedSource
-            ? staticHtml`<${badgeTag}
-                class=${
-                  sourceVisible
-                    ? "source-indicator visible"
-                    : "source-indicator"
-                }
-                role="status"
-                shape="pill"
-                size="small"
-                variant="neutral"
-                aria-live="polite"
-                aria-hidden=${sourceVisible ? "false" : "true"}
-                aria-label=${
-                  resolvedSource
-                    ? this.localize("camera.live_source", {
-                        source: sourceLabel,
-                      })
-                    : this.localize("camera.connecting_label")
-                }
-              >
-                ${
-                  resolvedSource
-                    ? sourceLabel
-                    : html`<span
-                          class="connection-spinner"
-                          aria-hidden="true"
-                        ></span>
-                        <span>${this.localize("camera.connecting")}</span>`
-                }
-              </${badgeTag}>`
-            : nothing
-        }
-        ${
-          this.controlsEnabled && (this.selected || this.suspended)
-            ? staticHtml`<${controlsTag}
-                class="player-tools swiper-no-swiping"
-                .airPlaySupported=${this._controls.airPlaySupported(
-                  this._selectedVideoForRender,
-                )}
-                .castSupported=${this._controls.castSupported(
-                  this._selectedVideoForRender,
-                )}
-                .visible=${this.suspended || this._overlay.visible}
-                .fullscreenActive=${this._controls.fullscreenActive}
-                .fullscreenSupported=${this._controls.fullscreenSupported()}
-                .muted=${this.muted}
-                .localize=${this.localize}
-                .pictureInPictureActive=${this._controls.pictureInPictureActive}
-                .pictureInPictureSupported=${this._controls.pictureInPictureSupported(
-                  this._selectedVideoForRender,
-                )}
-                .snapshotPending=${this._controls.snapshotPending}
-                .suspendPending=${this.suspendPending}
-                .suspendSupported=${this.suspendSupported}
-                .suspended=${this.suspended}
-                .volume=${this.volume}
-                @camera-control=${this._handleCameraControl}
-                @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
-              ></${controlsTag}>`
-            : nothing
-        }
-        <${toastRegionTag} .notices=${this.notices}></${toastRegionTag}>
       </div>
     `;
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    const sourceIndicator =
-      this.renderRoot.querySelector<HTMLElement>(".source-indicator") ??
-      undefined;
-    this._sourceVisibilityMotion.update(
-      sourceIndicator,
-      sourceIndicator?.classList.contains("visible") ?? false,
-    );
-    const spinner =
-      this.renderRoot.querySelector<HTMLElement>(".connection-spinner") ??
-      undefined;
-    if (spinner !== this._spinnerElement) {
-      this._spinnerMotion.cancel();
-      this._spinnerElement = spinner;
-      if (spinner && !reducedMotionRequested()) {
-        this._spinnerMotion.start(
-          spinner,
-          { transform: ["rotate(0deg)", "rotate(360deg)"] },
-          { duration: 0.8, ease: "linear", repeat: Infinity },
-        );
-      }
-    }
     const viewport =
       this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined;
     this._zoom.attach(
@@ -493,10 +247,6 @@ export class CameraLivePresentation extends LitElement {
       );
     }
   }
-
-  private readonly _handleOverlayControlInteraction = (): void => {
-    this._overlay.reveal();
-  };
 
   private readonly _handlePointerEnter = (event: PointerEvent): void => {
     if (this.overlayInteractionEnabled) this._overlay.handlePointerEnter(event);
@@ -661,12 +411,6 @@ export class CameraLivePresentation extends LitElement {
     this._webRtcAdvanceCleanup = undefined;
   }
 
-  private readonly _handleCameraControl = (
-    event: CustomEvent<CameraControlEventDetail>,
-  ): void => {
-    this._controls.perform(event.detail.action, event.detail.value);
-  };
-
   private _setActiveVideo(video: HTMLVideoElement | undefined): void {
     if (this._activeVideo === video) return;
     for (const eventName of ["loadedmetadata", "resize", "emptied"]) {
@@ -677,34 +421,7 @@ export class CameraLivePresentation extends LitElement {
       video?.addEventListener(eventName, this._syncStageMediaDimensions);
     }
     this._activeVideo = video;
-    this._controls.setActiveVideo(video);
     this._syncStageMediaDimensions();
-  }
-
-  private _restoreActiveVideoAfterFullscreen(): void {
-    const video = this._activeVideo;
-    if (!video) return;
-    const host = this.renderRoot.querySelector<HTMLElement>(
-      this.selected === "fallback" ? ".fallback-host" : ".webrtc-host",
-    );
-    if (!host) return;
-    host.append(video);
-    refreshNativePictureInPictureSuppression(video);
-    setMediaElementMuted(video, this.muted);
-    void playMediaElement(video).catch(() => undefined);
-    if (this.selected === "webrtc" && this.webRtcStream) {
-      this._cancelWebRtcAdvanceObserver();
-      this._syncWebRtcVideo();
-    }
-    this._emitMediaAttached(video);
-  }
-
-  private get _selectedVideoForRender(): HTMLVideoElement | undefined {
-    return this.selected === "fallback"
-      ? this.fallbackVideo
-      : this.selected === "webrtc"
-        ? this.webRtcVideo
-        : undefined;
   }
 
   private readonly _handlePosterLoaded = (event: Event): void => {
@@ -726,33 +443,9 @@ export class CameraLivePresentation extends LitElement {
       dimensions?.width ?? 0,
       dimensions?.height ?? 0,
     );
-    this.dispatchEvent(
-      new CustomEvent<CameraMediaDimensionsDetail>("camera-media-dimensions", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          height: dimensions?.height ?? 0,
-          width: dimensions?.width ?? 0,
-        },
-      }),
-    );
   };
 
-  private _requestToast(
-    severity: ToastSeverity,
-    message: string,
-    key: string,
-  ): void {
-    this.dispatchEvent(
-      new CustomEvent<CameraToastRequestDetail>("camera-toast-request", {
-        bubbles: true,
-        composed: true,
-        detail: { key, message, severity },
-      }),
-    );
-  }
-
-  static styles = [mediaOverlayBadgeSizingStyles, cameraLiveViewStyles];
+  static styles = cameraLiveViewStyles;
 }
 
 if (!customElements.get(CAMERA_LIVE_PRESENTATION_TAG)) {

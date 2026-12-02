@@ -5,8 +5,6 @@ import {
   APP_ID,
   REVIEWS_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
-  CAMERA_SWITCHER_COMPONENT_TYPE,
-  SLIDESHOW_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
   EVENTS_MODULE_TYPE,
@@ -304,22 +302,18 @@ function hydrateModule(
           startUnmutedPhone: first.start_live_unmuted_phone,
           title: first.title,
         },
-        doubleTapAction: config.double_tap_action,
-        activityHighlightMode: config.alert_detection_highlight,
-        holdAction: config.hold_action,
-        menuPosition: config.minimal_camera_menu_position,
-        showFullscreenButton: config.minimal_camera_show_fullscreen_button,
-        showMuteButton: config.minimal_camera_show_mute_button,
-        showPictureInPictureButton: config.minimal_camera_show_pip_button,
-        showSourceLabel: config.minimal_camera_show_source_label,
-        tapAction: config.tap_action,
       },
     };
   }
   if (node.moduleType !== CAMERA_MODULE_TYPE) return node;
   if (config.cameras.length === 0) return undefined;
+  const cameraNode = { ...node };
+  delete cameraNode.slots;
+  const slots = hydrateSlots(node, (component) =>
+    hydrateCameraComponent(component, config),
+  );
   return {
-    ...node,
+    ...cameraNode,
     config: {
       cameras: config.cameras.map((camera) => ({
         connection: camera.connection,
@@ -355,9 +349,7 @@ function hydrateModule(
       slideAdvanceSeconds: config.slide_advance_time,
       startAlertTakeoverOn: config.start_alert_takeover_on,
     },
-    slots: hydrateSlots(node, (component) =>
-      hydrateCameraComponent(component, config),
-    ),
+    ...(Object.keys(slots).length > 0 ? { slots } : {}),
   };
 }
 
@@ -385,8 +377,6 @@ function namespaceComponentConfig(node: StageComponentNode): unknown {
     return node.config;
   const source = node.config as Record<string, unknown>;
   if (
-    node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE ||
-    node.componentType === SLIDESHOW_COMPONENT_TYPE ||
     node.componentType === ACTIVITY_SLIDESHOW_COMPONENT_TYPE ||
     node.componentType === ACTIVITY_ALERTS_COMPONENT_TYPE
   ) {
@@ -424,14 +414,6 @@ function hydrateCameraComponent(
   if (node.componentType === PTZ_PANEL_TOGGLE_COMPONENT_TYPE) {
     return configuredPtzCameras(config).length > 0 ? node : undefined;
   }
-  if (node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE) {
-    return config.camera_switcher_overlay && config.cameras.length > 1
-      ? node
-      : undefined;
-  }
-  if (node.componentType === SLIDESHOW_COMPONENT_TYPE) {
-    return config.cameras.length > 1 ? node : undefined;
-  }
   if (node.componentType === TALK_COMPONENT_TYPE) {
     const secondaryIds = groupedSecondaryIds(config);
     const cameras = config.cameras
@@ -452,19 +434,7 @@ function hydrateCameraComponent(
       : undefined;
   }
   if (node.componentType === PTZ_COMPONENT_TYPE) {
-    if (config.ptz_overlay_control === "none") return undefined;
-    const cameras = configuredPtzCameras(config);
-    return cameras.length
-      ? {
-          ...node,
-          config: {
-            cameras,
-            initialState:
-              config.ptz_overlay_control === "start_closed" ? "closed" : "open",
-            presentation: "overlay",
-          },
-        }
-      : undefined;
+    return undefined;
   }
   if (node.componentType === LIGHT_COMPONENT_TYPE) {
     const cameras = config.cameras
