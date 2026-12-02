@@ -8,17 +8,19 @@ export async function captureVideoFrame(
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     throw new Error("The live frame is not ready yet.");
   }
-  if (video.videoWidth <= 0 || video.videoHeight <= 0) {
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (width <= 0 || height <= 0) {
     throw new Error("The live frame has no image data.");
   }
   const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("Snapshot capture is not supported in this browser.");
   }
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  context.drawImage(video, 0, 0, width, height);
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {

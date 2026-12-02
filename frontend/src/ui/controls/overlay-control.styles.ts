@@ -64,6 +64,45 @@ export const mediaOverlayControlSizingStyles = css`
   }
 `;
 
+/** Responsive badge geometry for status presented inside media overlays. */
+export const mediaOverlayBadgeSizingStyles = css`
+  .source-indicator {
+    --wzc-badge-font-size: var(--wzc-font-size-small);
+    --wzc-badge-padding: 0.25em 0.6em;
+  }
+
+  @container (max-width: ${responsiveWidths.compact}) {
+    .source-indicator {
+      --wzc-badge-font-size: 0.65rem;
+      --wzc-badge-padding: 0.18em 0.45em;
+    }
+  }
+
+  @container (max-height: 360px) {
+    .source-indicator {
+      --wzc-badge-font-size: 0.625rem;
+      --wzc-badge-padding: 0.16em 0.4em;
+    }
+  }
+
+  @container (max-height: 240px) {
+    .source-indicator {
+      --wzc-badge-font-size: 0.55rem;
+      --wzc-badge-padding: 0.12em 0.36em;
+    }
+  }
+`;
+
+/** Shared media-overlay surface for source and transport status pills. */
+export const mediaOverlayBadgeSurfaceStyles = css`
+  .source-indicator {
+    --wzc-badge-color: var(--wzc-media-overlay-color);
+    --wzc-badge-background: var(--wzc-media-overlay-background);
+    --wzc-badge-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-badge-shadow: var(--wzc-media-overlay-shadow);
+  }
+`;
+
 /** Shared geometry and interaction contract for circular overlay controls. */
 export const roundButtonStyles = [
   overlayControlBaseStyles,

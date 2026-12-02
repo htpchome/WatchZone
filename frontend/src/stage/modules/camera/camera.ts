@@ -5,7 +5,6 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_GROUP_VIEW_TAG,
-  CAMERA_LIVE_CONTROLS_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
   CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
   CAMERA_STAGE_SIZE_CHANGE_EVENT,
@@ -43,13 +42,13 @@ import { CameraCarouselController } from "./carousel.controller";
 import type { DeepLinkController } from "../../../features/deep-links";
 import type { ReviewItem } from "../../../api/reviews";
 import { LiveActivityHighlightController } from "./activity-highlight.controller";
+import {
+  DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
+  type CameraStageSizeChangeDetail,
+  type CameraStageSize,
+} from "../../camera-presentation/stage-resize.controller";
 import { CameraSlideshowController } from "./slideshow.controller";
 import { VisibilityMotion } from "../../../ui/motion";
-import "./live-controls";
-import {
-  DEFAULT_MEDIA_STAGE_HEIGHT_RATIO,
-  type MediaStageSize,
-} from "../../../ui/media-overlay/stage-resize.controller";
 
 export type CameraShadowStyle = "medium" | "none" | "small";
 
@@ -84,7 +83,6 @@ interface CameraPresentationItem {
 
 const cameraViewTag = unsafeStatic(CAMERA_VIEW_TAG);
 const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
-const cameraLiveControlsTag = unsafeStatic(CAMERA_LIVE_CONTROLS_TAG);
 
 /** Camera module root: owns ordered views and carousel selection only. */
 export class CameraModule extends LitElement {
@@ -114,11 +112,11 @@ export class CameraModule extends LitElement {
   private _navigationVisible = false;
   private _releaseNavigationOverlayHold?: () => void;
   private _selectionSettled = true;
-  private _stageSize: MediaStageSize = {
-    heightRatio: DEFAULT_MEDIA_STAGE_HEIGHT_RATIO,
+  private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
+  private _stageSize: CameraStageSize = {
+    heightRatio: DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
     resized: false,
   };
-  private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
   private _takeoverSelectionIndex?: number;
   private _slideshowAdvancing = false;
   private readonly _carousel = new CameraCarouselController(
@@ -195,16 +193,16 @@ export class CameraModule extends LitElement {
       this._handleGestureLock as EventListener,
     );
     this.addEventListener(
+      CAMERA_STAGE_SIZE_CHANGE_EVENT,
+      this._handleStageSizeChange as EventListener,
+    );
+    this.addEventListener(
       CAMERA_OVERLAY_VISIBILITY_EVENT,
       this._handleOverlayVisibility as EventListener,
     );
     this.addEventListener(
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
-    );
-    this.addEventListener(
-      CAMERA_STAGE_SIZE_CHANGE_EVENT,
-      this._handleStageSizeChange as EventListener,
     );
     this._publishSelection();
     this.requestUpdate();
@@ -217,6 +215,23 @@ export class CameraModule extends LitElement {
         `.swiper-slide:nth-child(${this._activeIndex + 1}) .camera-view`,
       )
       ?.getStageRect?.();
+  }
+
+  /** Restores the shared camera stage to its non-resized presentation. */
+  public resetStageSize(): void {
+    if (
+      !this._stageSize.resized &&
+      this._stageSize.heightRatio === DEFAULT_CAMERA_STAGE_HEIGHT_RATIO
+    ) {
+      return;
+    }
+    this._stageSize = {
+      heightRatio: DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
+      resized: false,
+    };
+    this.style.removeProperty("block-size");
+    this.style.removeProperty("aspect-ratio");
+    this.requestUpdate();
   }
 
   private get _presentationItems(): readonly CameraPresentationItem[] {
@@ -274,16 +289,16 @@ export class CameraModule extends LitElement {
       this._handleGestureLock as EventListener,
     );
     this.removeEventListener(
+      CAMERA_STAGE_SIZE_CHANGE_EVENT,
+      this._handleStageSizeChange as EventListener,
+    );
+    this.removeEventListener(
       CAMERA_OVERLAY_VISIBILITY_EVENT,
       this._handleOverlayVisibility as EventListener,
     );
     this.removeEventListener(
       CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT,
       this._handleNativeFullscreenChange as EventListener,
-    );
-    this.removeEventListener(
-      CAMERA_STAGE_SIZE_CHANGE_EVENT,
-      this._handleStageSizeChange as EventListener,
     );
     getMediaSessionManager().clearCameraActivity(this);
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
@@ -318,6 +333,10 @@ export class CameraModule extends LitElement {
               this.roundedCorners ? "" : "square-camera-corners",
               this.shadowStyle === "small" ? "camera-shadow-small" : "",
               this.shadowStyle === "none" ? "camera-shadow-none" : "",
+              this._activeClassification &&
+              this._activePresentation?.cameras.length === 1
+                ? `activity-${this._activeClassification}`
+                : "",
               this._activePresentation?.cameras.length === 2
                 ? "camera-group-active"
                 : "",
@@ -351,11 +370,14 @@ export class CameraModule extends LitElement {
                     .api=${this.api}
                     .cameraSession=${this.cameraSession}
                     .cameras=${item.cameras}
+                    .classifications=${this._activityHighlight.classifications}
                     .layout=${item.layout}
                     .localize=${this.localize}
                     .mode=${this._groupMode(item)}
                     .presentationId=${item.id}
                     .preview=${this.preview}
+                    .stageHeightRatio=${this._stageSize.heightRatio}
+                    .stageResized=${this._stageSize.resized}
                     @camera-group-cycle=${this._handleGroupCycle}
                     @camera-group-mode=${this._handleGroupMode}
                   ></${cameraGroupViewTag}>`
@@ -379,6 +401,8 @@ export class CameraModule extends LitElement {
               }
               .preview=${this.preview}
               .posterUrl=${item.cameras[0].posterUrl}
+              .stageHeightRatio=${this._stageSize.heightRatio}
+              .stageResized=${this._stageSize.resized}
               .startUnmutedPcTablet=${item.cameras[0].startUnmutedPcTablet}
               .startUnmutedPhone=${item.cameras[0].startUnmutedPhone}
             ></${cameraViewTag}>
@@ -387,15 +411,24 @@ export class CameraModule extends LitElement {
           </div>`,
         )}
       </div>
-      <${cameraLiveControlsTag}
-        .cameraSession=${this.cameraSession}
-        .localize=${this.localize}
-        .stageSize=${this._stageSize}
-      >
-        <slot name="controls-leading" slot="controls-leading"></slot>
-        <slot name="controls-center" slot="controls-center"></slot>
-        <slot name="controls-trailing" slot="controls-trailing"></slot>
-      </${cameraLiveControlsTag}>
+      <div class="camera-overlay-grid" aria-hidden="false">
+        <slot
+          name="overlay-top"
+          @slotchange=${this._handleOverlayTopSlotChange}
+        ></slot>
+        <slot name="overlay-left"></slot>
+        <slot name="overlay-media"></slot>
+        <slot name="overlay-right"></slot>
+        <div class="camera-overlay-lower">
+          <slot name="controls-leading"></slot>
+          <span class="camera-overlay-center">
+            <slot name="overlay-lower"></slot>
+            <slot name="controls-center"></slot>
+          </span>
+          <slot name="controls-trailing"></slot>
+        </div>
+        <slot name="overlay-metadata"></slot>
+      </div>
       <button
         class=${
           this._navigationVisible
@@ -515,6 +548,16 @@ export class CameraModule extends LitElement {
     if (event.pointerType === "touch") return;
     this._releaseNavigationOverlayHold ??=
       this.cameraSession?.session?.holdOverlay();
+  };
+
+  private readonly _handleOverlayTopSlotChange = (event: Event): void => {
+    const slot = event.currentTarget as HTMLSlotElement;
+    const assigned = slot.assignedElements();
+    slot.classList.toggle(
+      "slideshow-only",
+      assigned.length === 1 &&
+        assigned[0]?.getAttribute("data-component-type") === "slideshow",
+    );
   };
 
   private readonly _handleNavigationPointerLeave = (): void => {
@@ -780,18 +823,18 @@ export class CameraModule extends LitElement {
   };
 
   private readonly _handleStageSizeChange = (
-    event: CustomEvent<MediaStageSize>,
+    event: CustomEvent<CameraStageSizeChangeDetail>,
   ): void => {
     event.stopPropagation();
     this._stageSize = event.detail;
-    if (event.detail.resized) {
+    if (this._stageSize.resized) {
       this.style.blockSize = "auto";
-      this.style.aspectRatio = String(1 / event.detail.heightRatio);
+      this.style.aspectRatio = String(1 / this._stageSize.heightRatio);
     } else {
       this.style.removeProperty("block-size");
       this.style.removeProperty("aspect-ratio");
     }
-    this.requestUpdate();
+    if (event.detail.transient !== true) this.requestUpdate();
   };
 
   private readonly _handleOverlayVisibility = (
@@ -877,6 +920,14 @@ export class CameraModule extends LitElement {
     this._groupModes.set(
       item.id,
       item.cameras[1].entityId === entityId ? "secondary" : "main",
+    );
+  }
+
+  private get _activeClassification(): "alert" | "detection" | undefined {
+    return strongestClassification(
+      this._activeScopeEntityIds.map((entityId) =>
+        this._activityHighlight.classifications.get(entityId),
+      ),
     );
   }
 

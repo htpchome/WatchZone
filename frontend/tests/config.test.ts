@@ -33,6 +33,7 @@ describe("CameraOptics card configuration", () => {
       camera_rounded_corners_phone: false,
       camera_shadows: true,
       camera_shadows_phone: false,
+      camera_switcher_overlay: false,
       card_height_mode: "auto",
       card_height_mode_phone: "auto",
       display_event_type_badges: true,
@@ -47,6 +48,12 @@ describe("CameraOptics card configuration", () => {
       alert_detection_highlight: "both",
       alert_detection_thumbnail_outline: "both",
       alert_detection_takeover: "both",
+      minimal_camera_menu_position: "top_left",
+      minimal_camera_show_fullscreen_button: true,
+      minimal_camera_show_mute_button: true,
+      minimal_camera_show_pip_button: true,
+      minimal_camera_show_source_label: true,
+      ptz_overlay_control: "start_open",
       recorded_media_player_type: "draggable",
       slide_advance_time: 10,
       slide_transition: "slide",
@@ -57,6 +64,9 @@ describe("CameraOptics card configuration", () => {
         phone: ["default-mobile-stage"],
       },
       stage_type: "full",
+      tap_action: { action: "more-info" },
+      hold_action: { action: "none" },
+      double_tap_action: { action: "none" },
       view_timelapse_on_thumbnail_hover: true,
       rounded_outer_corners: true,
       rounded_outer_corners_phone: false,
@@ -224,6 +234,20 @@ describe("CameraOptics card configuration", () => {
     ).toThrow("default stage flow must not be empty");
   });
 
+  it("defaults PTZ overlays open and validates supported presentations", () => {
+    expect(normalizeCardConfig({}).ptz_overlay_control).toBe("start_open");
+    expect(
+      normalizeCardConfig({ ptz_overlay_control: "start_closed" })
+        .ptz_overlay_control,
+    ).toBe("start_closed");
+    expect(
+      normalizeCardConfig({ ptz_overlay_control: "none" }).ptz_overlay_control,
+    ).toBe("none");
+    expect(() =>
+      normalizeCardConfig({ ptz_overlay_control: "open_in_drawer" }),
+    ).toThrow("ptz_overlay_control must be none, start_closed, or start_open");
+  });
+
   it("defaults carousel transitions to slide and validates supported effects", () => {
     expect(normalizeCardConfig({}).slide_transition).toBe("slide");
     expect(
@@ -288,6 +312,34 @@ describe("CameraOptics card configuration", () => {
     ).toThrow("alert_detection_thumbnail_outline must be off");
   });
 
+  it("defaults minimal camera controls on and accepts explicit opt-outs", () => {
+    expect(normalizeCardConfig({})).toMatchObject({
+      minimal_camera_show_fullscreen_button: true,
+      minimal_camera_show_mute_button: true,
+      minimal_camera_show_pip_button: true,
+      minimal_camera_show_source_label: true,
+    });
+    expect(
+      normalizeCardConfig({
+        minimal_camera_show_fullscreen_button: false,
+        minimal_camera_show_mute_button: false,
+        minimal_camera_show_pip_button: false,
+        minimal_camera_show_source_label: false,
+      }),
+    ).toMatchObject({
+      minimal_camera_show_fullscreen_button: false,
+      minimal_camera_show_mute_button: false,
+      minimal_camera_show_pip_button: false,
+      minimal_camera_show_source_label: false,
+    });
+    expect(() =>
+      normalizeCardConfig({ minimal_camera_show_pip_button: "false" }),
+    ).toThrow("minimal_camera_show_pip_button must be a boolean");
+    expect(() =>
+      normalizeCardConfig({ minimal_camera_show_source_label: "false" }),
+    ).toThrow("minimal_camera_show_source_label must be a boolean");
+  });
+
   it("defaults activity takeover to both while starting disabled", () => {
     expect(normalizeCardConfig({}).alert_detection_takeover).toBe("both");
     expect(normalizeCardConfig({}).start_alert_takeover_on).toBe(false);
@@ -305,6 +357,17 @@ describe("CameraOptics card configuration", () => {
     ).toThrow(
       "alert_detection_takeover must be off, alerts, detections, or both",
     );
+  });
+
+  it("defaults the camera switcher overlay off and accepts an explicit opt-in", () => {
+    expect(normalizeCardConfig({}).camera_switcher_overlay).toBe(false);
+    expect(
+      normalizeCardConfig({ camera_switcher_overlay: true })
+        .camera_switcher_overlay,
+    ).toBe(true);
+    expect(() =>
+      normalizeCardConfig({ camera_switcher_overlay: "true" }),
+    ).toThrow("camera_switcher_overlay must be a boolean");
   });
 
   it("accepts an event history range from 1 through 15 days", () => {

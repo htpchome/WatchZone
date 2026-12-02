@@ -12,12 +12,14 @@ vi.mock("../src/core/client-profile", async (importOriginal) => {
 import {
   ACTIVITY_CALENDAR_TAG,
   ACTIVITY_FILTER_TAG,
+  CAMERA_SUSPEND_DIALOG_TAG,
   EXPORT_FILTER_TAG,
   REVIEW_ANALYSIS_CLOSE_EVENT,
   REVIEW_ANALYSIS_DIALOG_TAG,
   REVIEW_TRACKING_DIALOG_TAG,
 } from "../src/core/constants";
 import "../src/stage/activity";
+import "../src/stage/camera-presentation/suspend-dialog";
 import "../src/stage/export-filter";
 import "../src/stage/modules/reviews/review-analysis-dialog";
 import "../src/stage/modules/reviews/review-tracking-dialog";
@@ -67,7 +69,12 @@ describe("physical-phone bottom sheets", () => {
     }
   });
 
-  it("presents AI analysis and tracking information as sheets", async () => {
+  it("presents suspend, AI analysis, and tracking information as sheets", async () => {
+    const suspend = document.createElement(CAMERA_SUSPEND_DIALOG_TAG);
+    suspend.active = true;
+    document.body.append(suspend);
+    await suspend.updateComplete;
+
     const analysis = document.createElement(
       REVIEW_ANALYSIS_DIALOG_TAG,
     ) as ReviewAnalysisDialog;
@@ -95,7 +102,7 @@ describe("physical-phone bottom sheets", () => {
     document.body.append(tracking);
     await tracking.updateComplete;
 
-    for (const element of [analysis, tracking]) {
+    for (const element of [suspend, analysis, tracking]) {
       const dialog = element.shadowRoot?.querySelector("dialog");
       expect(dialog?.classList.contains("wzc-phone-bottom-sheet")).toBe(true);
       expect(dialog?.querySelector(".wzc-bottom-sheet-handle")).not.toBeNull();

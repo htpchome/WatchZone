@@ -15,9 +15,13 @@ interface AudioMediaState {
 }
 
 interface AudioCallbacks {
+  dismissToast(key: string): void;
+  getAutoplayWarning(): string;
   getMediaState(): AudioMediaState;
+  showWarning(message: string, key: string): void;
 }
 
+const AUTOPLAY_WARNING_KEY = "camera-audio-autoplay";
 type ForcedMuteReason =
   | "camera-inactive"
   | "document-frozen"
@@ -40,7 +44,6 @@ export class CameraAudioController implements ReactiveController {
   private _talkUnmuteOverride = false;
   private _presentationActive = false;
   private _unsubscribeForcedMute?: () => void;
-  private _lastAudibleVolume?: number;
   private _volume = 1;
 
   public constructor(
@@ -145,21 +148,11 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public toggleUserMute(): void {
-    if (!this._muted && this._volume > 0) {
-      this._lastAudibleVolume = this._volume;
-    }
     this.setUserMuted(!this._muted);
   }
 
   public setUserMuted(muted: boolean): void {
-    if (!muted && this._volume === 0) {
-      this._volume =
-        this._lastAudibleVolume ??
-        (this._entityId
-          ? getMediaSessionManager().getCameraVolume(this._entityId)
-          : undefined) ??
-        1;
-    }
+    this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
     if (this._talkAudioActive) this._talkUnmuteOverride = false;
     this._desiredMuted = muted;
     this._autoplayBlocked = false;
@@ -175,20 +168,9 @@ export class CameraAudioController implements ReactiveController {
   public setUserVolume(volume: number): void {
     if (!Number.isFinite(volume)) return;
     const nextVolume = Math.max(0, Math.min(1, volume));
-    if (nextVolume === 0 && this._volume > 0) {
-      this._lastAudibleVolume = this._volume;
-    } else if (nextVolume > 0) {
-      this._lastAudibleVolume = nextVolume;
-      if (this._entityId) {
-        getMediaSessionManager().setCameraVolume(this._entityId, nextVolume);
-      }
-    }
-    if (nextVolume === this._volume && this._muted === (nextVolume === 0))
-      return;
+    if (nextVolume === this._volume) return;
     this._volume = nextVolume;
     this.syncMediaState();
-    this.setUserMuted(nextVolume === 0);
-    this._host.requestUpdate();
   }
 
   public setTalkAudioActive(active: boolean): void {
@@ -196,6 +178,7 @@ export class CameraAudioController implements ReactiveController {
     this._talkAudioActive = active;
     this._talkUnmuteOverride = active;
     if (active) {
+      this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
       this._autoplayBlocked = false;
     }
     this._syncEffectiveMute(active);
@@ -203,14 +186,10 @@ export class CameraAudioController implements ReactiveController {
 
   private _syncPreference(): void {
     this._autoplayBlocked = false;
+    this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
     if (!this._entityId) {
       this._desiredMuted = true;
-      this._lastAudibleVolume = undefined;
-      this._volume = 1;
     } else {
-      const volume = getMediaSessionManager().getCameraVolume(this._entityId);
-      this._lastAudibleVolume = volume;
-      this._volume = volume ?? 1;
       const startsUnmuted = detectClientProfile().isPhone
         ? this._startUnmutedPhone
         : this._startUnmutedPcTablet;
@@ -241,6 +220,10 @@ export class CameraAudioController implements ReactiveController {
         )
           return;
         this._autoplayBlocked = true;
+        this._callbacks.showWarning(
+          this._callbacks.getAutoplayWarning(),
+          AUTOPLAY_WARNING_KEY,
+        );
         this._syncEffectiveMute(false);
         // Audible autoplay rejection must not leave video paused. Preserve the
         // user's unmuted intent, apply the temporary forced mute above, then

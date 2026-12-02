@@ -79,7 +79,7 @@ export class PtzComponent extends LitElement {
   public expanded = true;
   public initialState: "closed" | "open" = "open";
   public localize: LocalizeFunction = englishLocalize;
-  public presentation: "overlay" | "panel" | "video_bar" = "overlay";
+  public presentation: "overlay" | "panel" = "overlay";
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -225,7 +225,7 @@ export class PtzComponent extends LitElement {
     if (this._activeDirection === direction) return;
     this._activeDirection = direction;
     this.requestUpdate();
-    void this._session.start(direction, this.presentation !== "panel");
+    void this._session.start(direction, this.presentation === "overlay");
   }
 
   private _stop(): void {

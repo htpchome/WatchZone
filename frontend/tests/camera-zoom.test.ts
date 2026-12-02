@@ -1015,7 +1015,7 @@ describe("camera media zoom", () => {
     expect(controller.stageResizeActive).toBe(false);
   });
 
-  it("contains only zoomable fallback and live media", async () => {
+  it("transforms fallback and live media without transforming overlays", async () => {
     const presentation = document.createElement(
       CAMERA_LIVE_PRESENTATION_TAG,
     ) as CameraLivePresentation;
@@ -1031,6 +1031,6 @@ describe("camera media zoom", () => {
     expect(surface?.querySelector("wzc-toast-region")).toBeNull();
     expect(
       presentation.shadowRoot?.querySelector("wzc-toast-region"),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { englishLocalize } from "../src/core/localization";
 import { CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT } from "../src/core/constants";
 import type { CameraNativeFullscreenChangeDetail } from "../src/core/fullscreen";
 import { CameraLiveControlController } from "../src/stage/camera-presentation/live/control.controller";
@@ -18,16 +19,32 @@ class TestHost extends EventTarget implements ReactiveControllerHost {
   }
 }
 
-function createController() {
+function createController(
+  captureFrame = vi.fn(() => Promise.resolve(new Blob())),
+) {
   const host = new TestHost();
+  const onMuteToggle = vi.fn();
   const onFullscreenExit = vi.fn();
+  const onSuspendToggle = vi.fn();
+  const requestToast = vi.fn();
   const controller = new CameraLiveControlController(host, {
+    captureFrame,
     getFullscreenTarget: () => undefined,
+    getLocalize: () => englishLocalize,
     getSnapshotKey: () => "camera.front",
     onFullscreenExit,
-    onStateChange: vi.fn(),
+    onMuteToggle,
+    onSuspendToggle,
+    requestToast,
   });
-  return { controller, host, onFullscreenExit };
+  return {
+    controller,
+    host,
+    onMuteToggle,
+    onFullscreenExit,
+    onSuspendToggle,
+    requestToast,
+  };
 }
 
 describe("camera live control controller", () => {
@@ -76,7 +93,7 @@ describe("camera live control controller", () => {
     );
   });
 
-  it("treats WebKit video fullscreen events as authoritative", () => {
+  it("treats WebKit video fullscreen events as authoritative and restores on exit", () => {
     const { controller, host, onFullscreenExit } = createController();
     const states: boolean[] = [];
     host.addEventListener(CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT, (event) => {
@@ -89,29 +106,39 @@ describe("camera live control controller", () => {
     controller.setActiveVideo(video);
 
     video.dispatchEvent(new Event("webkitbeginfullscreen"));
-    expect(controller.state.fullscreenActive).toBe(true);
+    expect(controller.fullscreenActive).toBe(true);
     video.dispatchEvent(new Event("webkitendfullscreen"));
 
-    expect(controller.state.fullscreenActive).toBe(false);
+    expect(controller.fullscreenActive).toBe(false);
     expect(onFullscreenExit).toHaveBeenCalledOnce();
     expect(states).toEqual([true, false]);
   });
 
-  it("only exposes snapshot availability when a current frame exists", () => {
-    const { controller } = createController();
-    const video = document.createElement("video");
-    controller.setActiveVideo(video);
-    expect(controller.state.snapshotAvailable).toBe(false);
+  it("routes parent-owned mute and suspension intents without duplicating policy", () => {
+    const { controller, onMuteToggle, onSuspendToggle } = createController();
 
-    Object.defineProperties(video, {
-      readyState: {
-        configurable: true,
-        value: HTMLMediaElement.HAVE_CURRENT_DATA,
-      },
-      videoHeight: { configurable: true, value: 720 },
-      videoWidth: { configurable: true, value: 1280 },
-    });
+    controller.perform("mute");
+    controller.perform("suspend");
 
-    expect(controller.state.snapshotAvailable).toBe(true);
+    expect(onMuteToggle).toHaveBeenCalledOnce();
+    expect(onSuspendToggle).toHaveBeenCalledOnce();
+  });
+
+  it("clears snapshot pending state and translates failures once", async () => {
+    const captureFrame = vi.fn(() => Promise.reject(new Error("Frame failed")));
+    const { controller, host, requestToast } = createController(captureFrame);
+    controller.setActiveVideo(document.createElement("video"));
+
+    controller.perform("snapshot");
+    expect(controller.snapshotPending).toBe(true);
+    await vi.waitFor(() => expect(controller.snapshotPending).toBe(false));
+
+    expect(captureFrame).toHaveBeenCalledOnce();
+    expect(requestToast).toHaveBeenCalledWith(
+      "error",
+      "Frame failed",
+      "camera-snapshot",
+    );
+    expect(host.requestUpdate).toHaveBeenCalledTimes(2);
   });
 });

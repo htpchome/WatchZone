@@ -26,6 +26,7 @@ export type BooleanConfigFlag =
   | "camera_rounded_corners_phone"
   | "camera_shadows"
   | "camera_shadows_phone"
+  | "camera_switcher_overlay"
   | "display_event_type_badges"
   | "display_object_badges"
   | "display_zone"
@@ -34,6 +35,10 @@ export type BooleanConfigFlag =
   | "event_rounded_corners_phone"
   | "event_shadows"
   | "event_shadows_phone"
+  | "minimal_camera_show_fullscreen_button"
+  | "minimal_camera_show_mute_button"
+  | "minimal_camera_show_pip_button"
+  | "minimal_camera_show_source_label"
   | "mobile_data_saving"
   | "outer_padding"
   | "outer_padding_phone"
@@ -61,7 +66,14 @@ interface GeneralSettingsOptions extends CommonSectionOptions {
   readonly onTitleInput: (event: Event) => void;
 }
 
-type MinimalCameraSettingsOptions = CommonSectionOptions;
+interface MinimalCameraSettingsOptions extends CommonSectionOptions {
+  readonly onActivityHighlightModeChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
+  readonly onMenuPositionChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
+}
 
 type MobileAndTouchSettingsOptions = CommonSectionOptions;
 
@@ -70,6 +82,9 @@ interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
   readonly onAlertTakeoverModeChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
+  readonly onPtzOverlayControlChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
   readonly onSlideAdvanceTimeChange: (
@@ -210,6 +225,62 @@ export function renderMinimalCameraSettings(
       localize("editor.edge_to_edge_phone"),
       config?.edge_to_edge_phone !== false,
     )}
+    ${renderActivityClassificationMode(
+      "alert-detection-highlight",
+      localize("editor.alert_detection_highlight"),
+      localize,
+      config?.alert_detection_highlight ?? "both",
+      options.onActivityHighlightModeChange,
+    )}
+    ${renderBooleanOption(
+      options,
+      "minimal_camera_show_mute_button",
+      localize("editor.minimal_camera_show_mute_button"),
+      config?.minimal_camera_show_mute_button !== false,
+    )}
+    ${renderBooleanOption(
+      options,
+      "minimal_camera_show_fullscreen_button",
+      localize("editor.minimal_camera_show_fullscreen_button"),
+      config?.minimal_camera_show_fullscreen_button !== false,
+    )}
+    ${renderBooleanOption(
+      options,
+      "minimal_camera_show_pip_button",
+      localize("editor.minimal_camera_show_pip_button"),
+      config?.minimal_camera_show_pip_button !== false,
+    )}
+    ${renderBooleanOption(
+      options,
+      "minimal_camera_show_source_label",
+      localize("editor.minimal_camera_show_source_label"),
+      config?.minimal_camera_show_source_label !== false,
+    )}
+    <div class="segmented-setting">
+      <span class="segmented-setting-label">
+        ${localize("editor.minimal_camera_menu_position")}
+      </span>
+      <wzc-segmented-control
+        class="editor-segmented-control"
+        data-setting="minimal-camera-menu-position"
+        appearance="compact"
+        .label=${localize("editor.minimal_camera_menu_position")}
+        .options=${
+          [
+            {
+              label: localize("editor.minimal_camera_menu_left"),
+              value: "top_left",
+            },
+            {
+              label: localize("editor.minimal_camera_menu_right"),
+              value: "top_right",
+            },
+          ] satisfies readonly SegmentedControlOption[]
+        }
+        .value=${config?.minimal_camera_menu_position ?? "top_left"}
+        @wzc-segmented-control-value=${options.onMenuPositionChange}
+      ></wzc-segmented-control>
+    </div>
   `;
 }
 
@@ -217,7 +288,29 @@ export function renderLiveMediaPlayerSettings(
   options: LiveMediaPlayerSettingsOptions,
 ) {
   const { config, localize } = options;
+  const ptzOptions: readonly SegmentedControlOption[] = [
+    { label: localize("editor.ptz_overlay_none"), value: "none" },
+    {
+      label: localize("editor.ptz_overlay_start_closed"),
+      value: "start_closed",
+    },
+    {
+      label: localize("editor.ptz_overlay_start_open"),
+      value: "start_open",
+    },
+    {
+      disabled: true,
+      label: localize("editor.ptz_overlay_open_in_drawer"),
+      value: "open_in_drawer",
+    },
+  ];
   return html`
+    ${renderBooleanOption(
+      options,
+      "camera_switcher_overlay",
+      localize("editor.camera_switcher_overlay"),
+      config?.camera_switcher_overlay === true,
+    )}
     ${renderActivityClassificationMode(
       "alert-detection-highlight",
       localize("editor.alert_detection_highlight"),
@@ -267,6 +360,20 @@ export function renderLiveMediaPlayerSettings(
       localize("editor.start_alert_takeover_on"),
       config?.start_alert_takeover_on === true,
     )}
+    <div class="segmented-setting">
+      <span class="segmented-setting-label" id="ptz-overlay-control-label">
+        ${localize("editor.ptz_overlay_control")}
+      </span>
+      <wzc-segmented-control
+        class="editor-segmented-control"
+        data-setting="ptz-overlay-control"
+        appearance="compact"
+        .label=${localize("editor.ptz_overlay_control")}
+        .options=${ptzOptions}
+        .value=${config?.ptz_overlay_control ?? "start_open"}
+        @wzc-segmented-control-value=${options.onPtzOverlayControlChange}
+      ></wzc-segmented-control>
+    </div>
     <div class="segmented-setting">
       <span class="segmented-setting-label">
         ${localize("editor.slide_transition")}

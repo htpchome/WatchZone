@@ -17,28 +17,6 @@ export const ptzStyles = css`
     pointer-events: auto;
   }
 
-  :host([presentation="video_bar"]) {
-    inline-size: var(--wzc-video-control-size);
-    block-size: var(--wzc-video-control-size);
-    --wzc-control-size: var(--wzc-video-control-size);
-  }
-
-  :host([presentation="video_bar"]) .ptz-control.expanded {
-    position: absolute;
-    inset-inline-start: 50%;
-    inset-block-end: calc(100% + var(--wzc-video-control-gap));
-    translate: -50% 0;
-  }
-
-  :host([presentation="video_bar"]) button.ptz-trigger {
-    --wzc-round-button-background: transparent;
-    --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
-    --wzc-round-button-hover-background: var(
-      --wzc-video-control-hover-background
-    );
-    border-radius: 0;
-  }
-
   .ptz-layer {
     display: grid;
     place-items: center;
@@ -342,17 +320,6 @@ export const ptzStyles = css`
 
     button.ptz-preset:hover:not(:disabled) {
       background: var(--wzc-ptz-preset-hover-background);
-    }
-
-    :host([presentation="video_bar"]) button.ptz-trigger:hover:not(:disabled) {
-      background: var(--wzc-video-control-hover-background);
-    }
-  }
-
-  @media (hover: none), (pointer: coarse) {
-    :host([presentation="video_bar"]) button.ptz-trigger:hover,
-    :host([presentation="video_bar"]) button.ptz-trigger:active {
-      background: transparent;
     }
   }
 `;

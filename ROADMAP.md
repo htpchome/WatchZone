@@ -122,8 +122,12 @@ designer UI so saved layouts are declarative and testable.
 - Main streams, substreams, quality profiles, and bandwidth-aware selection.
   A substream changes live presentation only; events, PTZ, recordings, and
   other camera capabilities continue to use the stable camera identity.
-- Connection/source state remains available to diagnostics without being
-  painted over the live video control surface.
+- An independent source/status overlay with a persistent connecting indicator
+  and a timed label when a source newly connects or recovers; retained camera
+  selection does not replay it. Later source-label visibility shares the camera
+  controls' input-aware interaction state: fine-pointer hover is immediate and
+  touch retains its timer. Diagnostics retain the complete takeover/fallback
+  history.
 - Resource budgets for simultaneous connections, decoders, bandwidth, parked
   sessions, and idle eviction.
 - Platform-specific capability handling isolated inside adapters, including
@@ -136,18 +140,17 @@ designer UI so saved layouts are declarative and testable.
 - Selectable camera source, companion-camera tiles, user-built camera walls,
   carousels, grids, and focused-camera compositions.
 - Live, snapshot, suspended, unavailable, connecting, fallback, failed, and
-  reconnecting state policy without adding transport status surfaces over the
-  current live video.
+  reconnecting presentation states with consistent overlays.
 - Snapshot-only background tiles with configurable refresh and optional
   capability-driven promotion to live video for important activity.
 - Camera selector modules and typed selection state shared only with modules in
   the same layout/card runtime that opt into it.
 - Multi-camera groups with independent source identity, selectable audio,
   focus/fullscreen behavior, and responsive side-by-side or stacked layouts.
-- Object-fit, aspect-ratio, crop, zoom, pan, and rotation-aware presentation
-  that does not change transport identity.
-- Independent card-shell, Camera, and module appearance through semantic
-  tokens.
+- Object-fit, aspect-ratio, crop, zoom, pan, resize, and rotation-aware controls
+  that do not change transport identity.
+- Independent card-shell, camera-component, overlay, and module appearance
+  settings through semantic tokens.
 - Typed component elevation choices (`medium`, `small`, or `none`) backed by
   the CameraOptics shadow scale; temporary boolean toggles map into this choice
   until the layout/theme designer exposes the complete control.
@@ -156,8 +159,7 @@ designer UI so saved layouts are declarative and testable.
 
 - Provider capability for querying and changing actual camera runtime state;
   this is not merely pausing the browser video.
-- Suspension state remains provider truth; recovery UI binds through the typed
-  Camera action contract and never infers provider state.
+- Clear suspended presentation with only valid recovery controls available.
 - Confirmation explaining provider-specific consequences for live video,
   detection, and recording.
 - Backend authorization policy such as disabled, administrators only, or
@@ -185,10 +187,8 @@ designer UI so saved layouts are declarative and testable.
 
 ### 7. Camera controls
 
-- The current reusable video bar binds mute/volume, fullscreen,
-  Picture-in-Picture, snapshot capture, suspend/resume, capability components,
-  and Stage resizing through typed intents. Connection/source status remains
-  outside the bar.
+- Mute, fullscreen, Picture-in-Picture, snapshot capture, suspend/resume, and
+  source/status controls using the shared overlay control primitive.
 - Configurable control placement, order, visibility, and device/layout matrix
   supplied by the layout designer. Safe-area policy remains owned by true
   viewport-edge presentations such as fullscreen, not ordinary Stage layout.

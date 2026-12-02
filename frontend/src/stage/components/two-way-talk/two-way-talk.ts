@@ -58,7 +58,7 @@ export class TwoWayTalkComponent extends LitElement {
     readonly label?: string;
   }[] = [];
   public localize: LocalizeFunction = englishLocalize;
-  public presentation: "overlay" | "standard" | "video_bar" = "standard";
+  public presentation: "overlay" | "standard" = "standard";
 
   protected willUpdate(): void {
     if (this.cameraSession) {
@@ -73,7 +73,7 @@ export class TwoWayTalkComponent extends LitElement {
       );
     }
     this._overlay.configure(
-      this.presentation !== "standard" ? this._session.camera : undefined,
+      this.presentation === "overlay" ? this._session.camera : undefined,
     );
   }
 
@@ -90,7 +90,7 @@ export class TwoWayTalkComponent extends LitElement {
     )
       return nothing;
     const visible =
-      this.presentation === "standard" ||
+      this.presentation !== "overlay" ||
       active ||
       connecting ||
       camera.overlayVisible;

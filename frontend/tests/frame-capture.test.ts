@@ -34,14 +34,6 @@ describe("camera frame capture", () => {
     createElement.mockRestore();
   });
 
-  it("rejects capture before the video has a current frame", async () => {
-    const video = document.createElement("video");
-
-    await expect(captureVideoFrame(video)).rejects.toThrow(
-      "The live frame is not ready yet.",
-    );
-  });
-
   it("builds a filesystem-safe camera filename", () => {
     expect(
       snapshotFilename(

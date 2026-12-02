@@ -38,6 +38,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   }
   if (config.camera_shadows !== false) delete yaml.camera_shadows;
   if (!config.camera_shadows_phone) delete yaml.camera_shadows_phone;
+  if (!config.camera_switcher_overlay) delete yaml.camera_switcher_overlay;
   if (config.camera_bar_rounded_corners !== false) {
     delete yaml.camera_bar_rounded_corners;
   }
@@ -75,12 +76,30 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (config.alert_detection_thumbnail_outline === "both") {
     delete yaml.alert_detection_thumbnail_outline;
   }
+  if (config.minimal_camera_show_fullscreen_button !== false) {
+    delete yaml.minimal_camera_show_fullscreen_button;
+  }
+  if (config.minimal_camera_menu_position === "top_left") {
+    delete yaml.minimal_camera_menu_position;
+  }
+  if (config.minimal_camera_show_mute_button !== false) {
+    delete yaml.minimal_camera_show_mute_button;
+  }
+  if (config.minimal_camera_show_pip_button !== false) {
+    delete yaml.minimal_camera_show_pip_button;
+  }
+  if (config.minimal_camera_show_source_label !== false) {
+    delete yaml.minimal_camera_show_source_label;
+  }
   if (config.alert_detection_takeover === "both") {
     delete yaml.alert_detection_takeover;
   }
   if (!config.start_alert_takeover_on) delete yaml.start_alert_takeover_on;
   if (!config.use_theme_video_background) {
     delete yaml.use_theme_video_background;
+  }
+  if (config.ptz_overlay_control === "start_open") {
+    delete yaml.ptz_overlay_control;
   }
   if (config.recorded_media_player_type === "draggable") {
     delete yaml.recorded_media_player_type;
@@ -94,6 +113,24 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   }
   if (!config.mobile_data_saving) delete yaml.mobile_data_saving;
   if (config.stage_type === "full") delete yaml.stage_type;
+  if (
+    config.tap_action.action ===
+      (config.stage_type === "minimal_camera_only"
+        ? "open-live-view"
+        : "more-info") &&
+    Object.keys(config.tap_action).length === 1
+  )
+    delete yaml.tap_action;
+  if (
+    config.hold_action.action === "none" &&
+    Object.keys(config.hold_action).length === 1
+  )
+    delete yaml.hold_action;
+  if (
+    config.double_tap_action.action === "none" &&
+    Object.keys(config.double_tap_action).length === 1
+  )
+    delete yaml.double_tap_action;
   if (stageFlowsEqual(config.stage_flow, defaultStageFlow(config.stage_type))) {
     delete yaml.stage_flow;
   }

@@ -445,9 +445,9 @@ component. It owns only its grid-sized surface and `content` slot: it does not
 absorb the component's behavior or styling. This keeps components off the raw
 Stage while allowing the same component to move between a panel and another
 module's compatible slot. Camera navigation is a standalone module because it
-is independently placed as a major Stage surface. Camera selection and
-capability presentations consume narrow Stage contexts without importing or
-mutating Camera's private presentation.
+is independently placed as a major Stage surface. A compact camera switcher is
+instead a component in Camera's `overlay` slot. Both consume the same narrow
+camera-selection context without importing or mutating one another.
 
 Modules and components never import one another or another placeable of their
 own kind. Composition belongs to the Stage renderer through stable Stage
@@ -460,24 +460,27 @@ as an external sibling over a module. Only a component deliberately placed in
 an `overlay` slot may overlay its module's private presentation.
 
 The camera module is a composition boundary, not a monolithic media player. It
-owns active camera selection and an internal single-camera live presentation.
-The private live presentation remains media-only. Around that presentation,
-Camera owns its previous/next carousel arrows and one provider-neutral video
-control surface. The control surface is a Camera adapter over reusable UI
-geometry: native media actions bind to the active-camera session contract,
-while Light, PTZ, and two-way talk remain separate Stage components composed
-into typed Camera control regions by the renderer. Camera does not import those
-components, and the reusable control bar contains no camera, provider, or
-connection policy. Status badges, transport state, metadata, and arbitrary
-placeable overlays do not belong on the live surface.
+owns the active camera and presentation choice while composing an internal
+single-camera live presentation, a control overlay, and a non-control
+information overlay. Presentation types such as a future carousel reuse the
+same internal single-camera presentation contract. Overlay controls dispatch
+typed intent and do not own connection adapters or duplicate media-session
+policy. A capability that must be independently placed or restyled by the
+Stage Designer, such as two-way talk or PTZ, is a component. It consumes only
+the card-owned active-camera session context and cannot import camera internals.
 
-Display zoom belongs to the shared Lit zoom controller used by live and
-recorded presentations. Camera's input-aware visibility state is shared by its
-carousel arrows and video control surface: fine-pointer hover is immediate and
-touch reveal uses the named hide timer. A control may hold that state while a
-popover or direct manipulation is active. Connection and transport state
-remain in session policy and diagnostics; they are not painted over live
-video.
+Transient media-overlay visibility and display zoom belong to shared Lit
+reactive controllers used by live and recorded presentations. Fine-pointer
+hover shows the overlay only while the presentation or one of its overlay
+controls is hovered; touch reveal retains the named hide timer. Keyboard focus,
+double activation, zoom, and pan
+share that input-aware policy; behavioral delays are named constants rather
+than literals embedded in views or styles. The live source indicator remains
+an independent non-control overlay, but after its exceptions it consumes the
+same interaction visibility state as the control overlay. Its exceptions are
+that Connecting remains visible continuously and a newly connected or recovered
+source receives one automatic timed introduction. Selecting an already-usable
+retained camera does not replay that introduction.
 
 All frontend animation uses Motion through the shared UI animation boundary.
 CSS transitions and keyframes, direct Web Animations API calls, browser smooth

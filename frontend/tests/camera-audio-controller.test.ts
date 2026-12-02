@@ -47,52 +47,6 @@ describe("camera audio controller talk policy", () => {
 
     expect(controller.muted).toBe(true);
   });
-
-  it("restores the last audible volume after muting at zero", () => {
-    const entityId = "camera.volume-restore-test";
-    controller = createController();
-    controller.hostConnected();
-    controller.configure(entityId, false, false, true);
-
-    controller.setUserVolume(0.35);
-    expect(controller.muted).toBe(false);
-    expect(controller.volume).toBe(0.35);
-
-    controller.setUserVolume(0);
-    expect(controller.muted).toBe(true);
-    expect(controller.volume).toBe(0);
-
-    controller.toggleUserMute();
-    expect(controller.muted).toBe(false);
-    expect(controller.volume).toBe(0.35);
-  });
-
-  it("retains a camera volume preference across controller instances", () => {
-    const entityId = "camera.retained-volume-test";
-    controller = createController();
-    controller.hostConnected();
-    controller.configure(entityId, false, false, true);
-    controller.setUserVolume(0.6);
-    controller.hostDisconnected();
-
-    controller = createController();
-    controller.hostConnected();
-    controller.configure(entityId, false, false, true);
-
-    expect(controller.volume).toBe(0.6);
-  });
-
-  it("uses full volume when no earlier audible volume exists", () => {
-    const entityId = "camera.default-volume-test";
-    controller = createController();
-    controller.hostConnected();
-    controller.configure(entityId, false, false, true);
-
-    controller.setUserMuted(false);
-
-    expect(controller.muted).toBe(false);
-    expect(controller.volume).toBe(1);
-  });
 });
 
 function createController(): CameraAudioController {
@@ -109,6 +63,9 @@ function createController(): CameraAudioController {
     value: Promise.resolve(true),
   });
   return new CameraAudioController(host, {
+    dismissToast: vi.fn(),
+    getAutoplayWarning: () => "Audio blocked",
     getMediaState: () => ({}),
+    showWarning: vi.fn(),
   });
 }

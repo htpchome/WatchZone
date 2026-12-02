@@ -44,7 +44,6 @@ export class LightControlComponent extends LitElement {
     cameras: { attribute: false },
     cameraSession: { attribute: false },
     hass: { attribute: false },
-    lightIndex: { attribute: false, type: Number },
     localize: { attribute: false },
     presentation: { reflect: true },
   };
@@ -79,14 +78,13 @@ export class LightControlComponent extends LitElement {
   public cameras: readonly CameraLightConfig[] = [];
   public cameraSession?: CameraSessionContext;
   public hass?: HomeAssistant;
-  public lightIndex?: 0 | 1;
   public localize: LocalizeFunction = englishLocalize;
-  public presentation: "overlay" | "standard" | "video_bar" = "standard";
+  public presentation: "overlay" | "standard" = "standard";
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     this._bindCameraContext();
     this._overlay.configure(
-      this.presentation !== "standard" ? this._activeCamera : undefined,
+      this.presentation === "overlay" ? this._activeCamera : undefined,
     );
     if (changed.has("hass") && changed.get("hass") !== undefined) {
       this._optimisticLevels.clear();
@@ -121,7 +119,7 @@ export class LightControlComponent extends LitElement {
       icon,
     }));
     const visible =
-      this.presentation === "standard" ||
+      this.presentation !== "overlay" ||
       camera.overlayVisible ||
       this._openLightId !== undefined;
     const openLight = lights.find(
@@ -314,13 +312,9 @@ export class LightControlComponent extends LitElement {
     const entityIds = new Set(
       camera.lightEntityIds?.length ? camera.lightEntityIds : [camera.entityId],
     );
-    return this.cameras
-      .filter(({ cameraEntityId }) => entityIds.has(cameraEntityId))
-      .flatMap((config) => {
-        if (this.lightIndex === undefined) return [config];
-        const light = config.lights[this.lightIndex];
-        return light ? [{ ...config, lights: [light] }] : [];
-      });
+    return this.cameras.filter(({ cameraEntityId }) =>
+      entityIds.has(cameraEntityId),
+    );
   }
 
   private _displayLevel(

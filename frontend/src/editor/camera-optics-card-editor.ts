@@ -4,6 +4,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   cardConfigSignature,
   createDefaultCameraConfig,
+  hasExplicitConfigKey,
   normalizeCameraTitle,
   normalizeCardConfig,
   normalizeCardTitle,
@@ -16,6 +17,8 @@ import {
   type CardConfig,
   type FrigateFallbackTransport,
   type LiveConnectionType,
+  type MinimalCameraMenuPosition,
+  type PtzOverlayControl,
   type RecordedMediaPlayerType,
   type SlideAdvanceSeconds,
   type SlideTransition,
@@ -70,6 +73,10 @@ import { HomeAssistantEditorBridge } from "./home-assistant-editor-bridge";
 import type { CameraCapabilityController } from "./camera-capability.controller";
 import { renderCameraSettings } from "./camera-settings-section";
 import {
+  renderInteractionSettings,
+  type OptionalInteractionName,
+} from "./interaction-settings-section";
+import {
   renderGeneralSettings,
   renderLayoutSettings,
   renderLiveMediaPlayerSettings,
@@ -109,9 +116,14 @@ interface SelectorElement extends HTMLElement {
   hass?: HomeAssistant;
 }
 
+interface LocalizingHomeAssistant extends HomeAssistant {
+  localize(key: string, ...args: unknown[]): string;
+}
+
 type EditorSectionKey =
   | "camera"
   | "general"
+  | "interactions"
   | "layout"
   | "live-media-player"
   | "mobile-and-touch"
@@ -128,6 +140,8 @@ const LIGHT_SELECTOR = {
 } as const;
 const ICON_SELECTOR = { icon: {} } as const;
 const BOOLEAN_SELECTOR = { boolean: {} } as const;
+const OPEN_LIVE_VIEW_LOCALIZATION_KEY =
+  "ui.panel.lovelace.editor.action-editor.actions.open-live-view";
 const DEFAULT_LIGHT_ICON = "mdi:lightbulb";
 
 const accordionTag = unsafeStatic(ACCORDION_TAG);
@@ -182,6 +196,11 @@ export class CardEditor extends LitElement {
   private _dirtyContext?: DirtyStateContext<YamlCardConfig>;
   private _dirtySeeded = false;
   private _hass?: HomeAssistant;
+  private _interactionHass?: HomeAssistant;
+  private _interactionHassSource?: HomeAssistant;
+  private _visibleOptionalInteractions = new Set<OptionalInteractionName>();
+  private _baselineOptionalInteractions = new Set<OptionalInteractionName>();
+  private _choosingOptionalInteraction = false;
   private _previewTimer?: ReturnType<typeof setTimeout>;
   private _lastDispatchedConfigSignature = "";
   private _draftStatusChanged?: boolean;
@@ -215,6 +234,17 @@ export class CardEditor extends LitElement {
 
   public setConfig(value: unknown): void {
     const config = normalizeCardConfig(value);
+    if (!this._baseline) {
+      const source = value as Record<string, unknown>;
+      this._visibleOptionalInteractions = new Set(
+        (["hold_action", "double_tap_action"] as const).filter((name) =>
+          hasExplicitConfigKey(source, name),
+        ),
+      );
+      this._baselineOptionalInteractions = new Set(
+        this._visibleOptionalInteractions,
+      );
+    }
     const signature = cardConfigSignature(config);
 
     if (!this._baseline) {
@@ -377,6 +407,9 @@ export class CardEditor extends LitElement {
           ${this._renderSection("minimal-camera-configuration", () =>
             renderMinimalCameraSettings({
               ...commonSettings,
+              onActivityHighlightModeChange:
+                this._handleActivityHighlightModeChange,
+              onMenuPositionChange: this._handleMinimalCameraMenuPositionChange,
             }),
           )}
         </${accordionItemTag}>`
@@ -395,6 +428,30 @@ export class CardEditor extends LitElement {
         </${accordionItemTag}>
         ${
           minimal
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.interactions")}
+          item-key="interactions"
+          .icon=${"tune"}
+        >
+          ${this._renderSection("interactions", () =>
+            renderInteractionSettings({
+              choosingOptionalInteraction: this._choosingOptionalInteraction,
+              config: this._config,
+              hass: this._interactionActionHass(),
+              localize: this._localization.localize,
+              onActionsChange: this._handleActionsChange,
+              onAddOptionalInteraction: this._addOptionalInteraction,
+              onRemoveOptionalInteraction: this._removeOptionalInteraction,
+              onToggleOptionalInteractionChoices:
+                this._toggleOptionalInteractionChoices,
+              visibleOptionalInteractions: this._visibleOptionalInteractions,
+            }),
+          )}
+        </${accordionItemTag}>`
+            : null
+        }
+        ${
+          minimal
             ? null
             : staticHtml`<${accordionItemTag}
           heading=${this._t("editor.live_media_player")}
@@ -407,6 +464,7 @@ export class CardEditor extends LitElement {
               onActivityHighlightModeChange:
                 this._handleActivityHighlightModeChange,
               onAlertTakeoverModeChange: this._handleAlertTakeoverModeChange,
+              onPtzOverlayControlChange: this._handlePtzOverlayControlChange,
               onSlideAdvanceTimeChange: this._handleSlideAdvanceTimeChange,
               onSlideTransitionChange: this._handleSlideTransitionChange,
             }),
@@ -488,6 +546,29 @@ export class CardEditor extends LitElement {
     this._openSection = next;
     this.requestUpdate();
   };
+
+  private _interactionActionHass(): HomeAssistant | undefined {
+    const source = this._hass;
+    if (!source) return undefined;
+    if (this._interactionHassSource === source) return this._interactionHass;
+    this._interactionHassSource = source;
+    const localizingSource = source as LocalizingHomeAssistant;
+    if (typeof localizingSource.localize !== "function") {
+      this._interactionHass = source;
+      return source;
+    }
+    this._interactionHass = new Proxy(source, {
+      get: (target, property, receiver) => {
+        if (property !== "localize")
+          return Reflect.get(target, property, receiver);
+        return (key: string, ...args: unknown[]): string =>
+          key === OPEN_LIVE_VIEW_LOCALIZATION_KEY
+            ? this._t("editor.open_live_view")
+            : localizingSource.localize(key, ...args);
+      },
+    });
+    return this._interactionHass;
+  }
 
   private _renderCameraDialog() {
     const camera = this._cameraDraft;
@@ -1136,8 +1217,21 @@ export class CardEditor extends LitElement {
     if (this._haEditor.isNestedCardEdit()) return;
     if (this._dirtyContext && this._baseline && !this._dirtySeeded) {
       this._dirtySeeded = true;
-      seedDirtyState(this._dirtyContext, this._serializeDraft(this._baseline));
-      if (this._config && this._configSignature !== this._baselineSignature) {
+      seedDirtyState(
+        this._dirtyContext,
+        this._serializeDraft(
+          this._baseline,
+          this._baselineOptionalInteractions,
+        ),
+      );
+      if (
+        this._config &&
+        (this._configSignature !== this._baselineSignature ||
+          !interactionSetsEqual(
+            this._visibleOptionalInteractions,
+            this._baselineOptionalInteractions,
+          ))
+      ) {
         updateDirtyState(
           this._dirtyContext,
           this._serializeDraft(this._config),
@@ -1967,6 +2061,69 @@ export class CardEditor extends LitElement {
     );
   };
 
+  private readonly _handleActionsChange = (event: ValueChangedEvent): void => {
+    if (!this._config) return;
+    if (typeof event.detail?.value !== "object" || event.detail.value === null)
+      return;
+    const actions = event.detail.value as Record<string, unknown>;
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        ...actions,
+        hold_action:
+          "hold_action" in actions
+            ? (actions.hold_action ?? { action: "none" })
+            : this._config.hold_action,
+        double_tap_action:
+          "double_tap_action" in actions
+            ? (actions.double_tap_action ?? { action: "none" })
+            : this._config.double_tap_action,
+      }),
+      true,
+    );
+  };
+
+  private readonly _toggleOptionalInteractionChoices = (): void => {
+    this._choosingOptionalInteraction = !this._choosingOptionalInteraction;
+    this.requestUpdate();
+  };
+
+  private readonly _addOptionalInteraction = (event: Event): void => {
+    if (!this._config) return;
+    const name = (event.currentTarget as HTMLElement).dataset.interaction;
+    if (name !== "hold_action" && name !== "double_tap_action") return;
+    this._visibleOptionalInteractions.add(name);
+    this._choosingOptionalInteraction = false;
+    this._interactionStructureChanged();
+  };
+
+  private readonly _removeOptionalInteraction = (event: Event): void => {
+    if (!this._config) return;
+    const name = (event.currentTarget as HTMLElement).dataset.interaction;
+    if (name !== "hold_action" && name !== "double_tap_action") return;
+    this._visibleOptionalInteractions.delete(name);
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        [name]: { action: "none" },
+      }),
+      true,
+    );
+    this._interactionStructureChanged();
+  };
+
+  private _interactionStructureChanged(): void {
+    if (!this._config) return;
+    this._syncDraftStatus();
+    this.requestUpdate();
+    const nestedEdit = this._haEditor.isNestedCardEdit();
+    if (this._dirtyContext && !nestedEdit) {
+      updateDirtyState(this._dirtyContext, this._serializeDraft(this._config));
+    } else {
+      this._dispatchConfigChange(this._config);
+    }
+  }
+
   private readonly _handleStageLayoutChange = (event: Event): void => {
     if (!this._config) return;
     const input = event.currentTarget as HTMLInputElement;
@@ -1986,6 +2143,39 @@ export class CardEditor extends LitElement {
       normalizeCardConfig({
         ...this._config,
         stage_flow: { ...this._config.stage_flow, [profile]: next },
+      }),
+      true,
+    );
+  };
+
+  private readonly _handlePtzOverlayControlChange = (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ): void => {
+    if (!this._config) return;
+    const value = event.detail.value as PtzOverlayControl;
+    if (
+      value !== "none" &&
+      value !== "start_closed" &&
+      value !== "start_open"
+    ) {
+      return;
+    }
+    this._applyDraft(
+      normalizeCardConfig({ ...this._config, ptz_overlay_control: value }),
+      true,
+    );
+  };
+
+  private readonly _handleMinimalCameraMenuPositionChange = (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ): void => {
+    if (!this._config) return;
+    const value = event.detail.value as MinimalCameraMenuPosition;
+    if (value !== "top_left" && value !== "top_right") return;
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        minimal_camera_menu_position: value,
       }),
       true,
     );
@@ -2119,7 +2309,15 @@ export class CardEditor extends LitElement {
         this._pendingSections.add(section);
       }
     }
-    const changed = this._configSignature !== this._baselineSignature;
+    const interactionsChanged = !interactionSetsEqual(
+      this._visibleOptionalInteractions,
+      this._baselineOptionalInteractions,
+    );
+    if (interactionsChanged) {
+      this._pendingSections.add("interactions");
+    }
+    const changed =
+      this._configSignature !== this._baselineSignature || interactionsChanged;
     if (changed === this._draftStatusChanged) return;
     this._draftStatusChanged = changed;
     if (changed) {
@@ -2191,8 +2389,15 @@ export class CardEditor extends LitElement {
     }
   };
 
-  private _serializeDraft(config: CardConfig): YamlCardConfig {
-    return toYamlCardConfig(config);
+  private _serializeDraft(
+    config: CardConfig,
+    visibleInteractions = this._visibleOptionalInteractions,
+  ): YamlCardConfig {
+    const yaml = toYamlCardConfig(config) as Record<string, unknown>;
+    for (const name of visibleInteractions) {
+      yaml[name] = config[name];
+    }
+    return yaml as YamlCardConfig;
   }
 
   static styles = [themeTokens, cardEditorStyles];
@@ -2241,6 +2446,13 @@ function linkedLightsEqual(
         value.icon === right[index]?.icon,
     )
   );
+}
+
+function interactionSetsEqual(
+  left: ReadonlySet<OptionalInteractionName>,
+  right: ReadonlySet<OptionalInteractionName>,
+): boolean {
+  return left.size === right.size && [...left].every((name) => right.has(name));
 }
 
 if (!customElements.get(EDITOR_TAG)) {
