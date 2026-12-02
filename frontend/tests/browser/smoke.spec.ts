@@ -1750,9 +1750,6 @@ test("keeps camera navigation module and carousel selection bidirectional", asyn
     .toBe(false);
 
   await page
-    .locator("wzc-camera .swiper-slide-active wzc-camera-live .viewport")
-    .hover({ force: true });
-  await page
     .locator("wzc-camera .carousel-navigation.previous")
     .click({ force: true });
   await expect(buttons.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -5169,7 +5166,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(alertList.locator(".in-progress")).toHaveText("In progress");
   await expect(alertList.locator(".actions")).toHaveCount(0);
   await expect(alertList.locator(".tile-player")).toHaveCount(1);
-  await alertList.locator(".tile-player").click();
+  await alertList.locator(".tile-player").press("Enter");
   const draftDialog = page.locator(
     ":is(wzc-event-media-dialog, wzc-review-media-dialog, wzc-recording-media-dialog) dialog",
   );
@@ -7978,6 +7975,7 @@ test("pages camera navigation without partial camera labels", async ({
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
   await page.locator("camera-optics-card").evaluate((element) => {
+    (element as HTMLElement).style.inlineSize = "20rem";
     (
       element as HTMLElement & {
         setConfig(config: unknown): void;
@@ -7993,9 +7991,6 @@ test("pages camera navigation without partial camera labels", async ({
 
   const navigation = page.locator("wzc-camera-navigation");
   const cameraButtons = navigation.locator(".items button");
-  await navigation.evaluate((element) => {
-    element.style.inlineSize = "20rem";
-  });
   await expect.poll(() => cameraButtons.count()).toBeGreaterThan(1);
   await expect.poll(() => cameraButtons.count()).toBeLessThan(8);
   const viewport = navigation.locator(".viewport");
@@ -9172,6 +9167,14 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(persistentTalk).toBeVisible();
   await expect(persistentTalk).toContainText("Two Way Talk");
   await expect(persistentTalk).toContainText("Front");
+  await expect
+    .poll(() =>
+      persistentTalk.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.x + bounds.width / 2;
+      }),
+    )
+    .toBeCloseTo(dashboardPanelBounds.center, 0);
   expect(
     await persistentTalk.evaluate((element) =>
       element.matches(":popover-open"),
@@ -11414,13 +11417,13 @@ test("commits delayed Android landscape safe area with the Stage", async ({
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
 
   await page.setViewportSize({ width: 844, height: 390 });
+  const stageDialog = card.locator(".companion-stage-dialog");
+  await expect(card).toHaveClass(/companion-rotation-settling/);
   await page.waitForTimeout(80);
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
-  const stageDialog = card.locator(".companion-stage-dialog");
   await expect
     .poll(() => stageDialog.evaluate((dialog) => dialog.matches(":modal")))
     .toBe(true);
-  await expect(card).toHaveClass(/companion-rotation-settling/);
   await expect(card.locator(".companion-rotation-cover")).toHaveCSS(
     "display",
     "block",
