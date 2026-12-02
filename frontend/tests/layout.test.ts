@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { render } from "lit";
 import { describe, expect, it, vi } from "vitest";
 
@@ -45,6 +48,10 @@ import type {
   ComponentDefinition,
   ModuleDefinition,
 } from "../src/stage/placeable";
+
+const sharedStageV4Fixture = JSON.parse(
+  readFileSync(resolve("../tests/fixtures/stage-design-v4.json"), "utf8"),
+) as unknown;
 
 class RuntimeHost {
   public readonly controllers: Array<{
@@ -772,6 +779,46 @@ describe("layout composition", () => {
   it("rejects duplicate stable node IDs", () => {
     expect(() => validateStageDesign(stageWithNodes("same", "same"))).toThrow(
       "Invalid Stage: node.duplicate:same",
+    );
+  });
+
+  it("matches the shared version four contract", () => {
+    expect(validateStageDesign(sharedStageV4Fixture)).toEqual(
+      sharedStageV4Fixture,
+    );
+  });
+
+  it("rejects unknown slots instead of silently dropping them", () => {
+    const valid = validateStageDesign(sharedStageV4Fixture);
+    const variant = valid.variants.default;
+    expect(variant).toBeDefined();
+    const placement = variant?.root.children[0];
+    expect(placement?.node.kind).toBe("module");
+    if (!variant || !placement || placement.node.kind !== "module") return;
+    const invalid = {
+      ...valid,
+      variants: {
+        ...valid.variants,
+        default: {
+          root: {
+            ...variant.root,
+            children: [
+              {
+                ...placement,
+                node: {
+                  ...placement.node,
+                  slots: { ...placement.node.slots, unknown: [] },
+                },
+              },
+              ...variant.root.children.slice(1),
+            ],
+          },
+        },
+      },
+    };
+
+    expect(() => validateStageDesign(invalid)).toThrow(
+      "Invalid Stage: slot.unknown:unknown",
     );
   });
 

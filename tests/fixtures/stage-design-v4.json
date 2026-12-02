@@ -1,0 +1,129 @@
+{
+  "id": "shared-v4-contract",
+  "name": "Shared v4 contract",
+  "profiles": ["standard", "mobile"],
+  "revision": 3,
+  "schemaVersion": 4,
+  "stageType": "full",
+  "variants": {
+    "default": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "contract-module",
+              "kind": "module",
+              "moduleType": "contract-fixture",
+              "slots": {
+                "leading": [
+                  {
+                    "componentType": "leading-fixture",
+                    "config": {},
+                    "id": "leading-component",
+                    "kind": "component"
+                  }
+                ],
+                "center": [
+                  {
+                    "componentType": "center-fixture",
+                    "config": {},
+                    "id": "center-component",
+                    "kind": "component"
+                  }
+                ],
+                "trailing": [
+                  {
+                    "componentType": "trailing-fixture",
+                    "config": {},
+                    "id": "trailing-component",
+                    "kind": "component"
+                  }
+                ],
+                "content": [
+                  {
+                    "componentType": "content-fixture",
+                    "config": {},
+                    "id": "content-component",
+                    "kind": "component"
+                  }
+                ],
+                "controls": [
+                  {
+                    "componentType": "controls-fixture",
+                    "config": {},
+                    "controlRegion": "trailing",
+                    "id": "controls-component",
+                    "kind": "component"
+                  }
+                ],
+                "footer": [
+                  {
+                    "componentType": "footer-fixture",
+                    "config": {},
+                    "id": "footer-component",
+                    "kind": "component"
+                  }
+                ],
+                "overlay": [
+                  {
+                    "componentType": "top-fixture",
+                    "config": {},
+                    "id": "top-component",
+                    "kind": "component",
+                    "overlayRegion": "top"
+                  },
+                  {
+                    "componentType": "left-fixture",
+                    "config": {},
+                    "id": "left-component",
+                    "kind": "component",
+                    "overlayRegion": "left"
+                  },
+                  {
+                    "componentType": "media-fixture",
+                    "config": {},
+                    "id": "media-component",
+                    "kind": "component",
+                    "overlayRegion": "media"
+                  },
+                  {
+                    "componentType": "right-fixture",
+                    "config": {},
+                    "id": "right-component",
+                    "kind": "component",
+                    "overlayRegion": "right"
+                  },
+                  {
+                    "componentType": "lower-fixture",
+                    "config": {},
+                    "id": "lower-component",
+                    "kind": "component",
+                    "overlayRegion": "lower"
+                  },
+                  {
+                    "componentType": "metadata-fixture",
+                    "config": {},
+                    "id": "metadata-component",
+                    "kind": "component",
+                    "overlayRegion": "metadata"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "columns": 12,
+        "id": "contract-root",
+        "kind": "container",
+        "rows": ["fraction"]
+      }
+    }
+  }
+}

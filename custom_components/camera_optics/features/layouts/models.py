@@ -10,21 +10,38 @@ from homeassistant.exceptions import HomeAssistantError
 STAGE_SCHEMA_VERSION = 4
 StageProfile = Literal["mobile", "standard"]
 StageType = Literal["camera_only", "full", "minimal_camera_only"]
-StageSlotName = Literal["content", "controls", "footer", "overlay"]
+StageSlotName = Literal[
+    "center", "content", "controls", "footer", "leading", "overlay", "trailing"
+]
 StageControlRegion = Literal["leading", "center", "trailing"]
 StageOverlayRegion = Literal[
-    "top-leading",
-    "top-center",
-    "top-trailing",
-    "center-leading",
-    "center",
-    "center-trailing",
-    "bottom-leading",
-    "bottom-center",
-    "bottom-trailing",
+    "top",
+    "left",
+    "media",
+    "right",
+    "lower",
+    "metadata",
 ]
 StageVariantName = Literal["default", "phone"]
 StageGridRowSize = Literal["content", "fraction"]
+
+_STAGE_SLOT_NAMES: tuple[StageSlotName, ...] = (
+    "leading",
+    "center",
+    "trailing",
+    "content",
+    "controls",
+    "footer",
+    "overlay",
+)
+_STAGE_OVERLAY_REGIONS: tuple[StageOverlayRegion, ...] = (
+    "top",
+    "left",
+    "media",
+    "right",
+    "lower",
+    "metadata",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,8 +253,10 @@ def _module(value: object, ids: set[str]) -> StageModuleNode:
         raise HomeAssistantError(f"Invalid stage module {node_id}")
     raw_slots = source.get("slots", {})
     slots_source = _mapping(raw_slots, "Stage slots")
+    if unknown_slots := sorted(set(slots_source) - set(_STAGE_SLOT_NAMES)):
+        raise HomeAssistantError(f"Unknown stage slot: {unknown_slots[0]}")
     slots: dict[StageSlotName, tuple[StageComponentNode, ...]] = {}
-    for name in ("content", "controls", "footer", "overlay"):
+    for name in _STAGE_SLOT_NAMES:
         raw_nodes = slots_source.get(name)
         if raw_nodes is None:
             continue
@@ -267,17 +286,8 @@ def _component(value: object, ids: set[str], slot: StageSlotName) -> StageCompon
             f"Control region outside controls slot for stage component {node_id}"
         )
     raw_overlay_region = source.get("overlayRegion")
-    if raw_overlay_region not in (
-        None,
-        "top-leading",
-        "top-center",
-        "top-trailing",
-        "center-leading",
-        "center",
-        "center-trailing",
-        "bottom-leading",
-        "bottom-center",
-        "bottom-trailing",
+    if raw_overlay_region is not None and raw_overlay_region not in (
+        _STAGE_OVERLAY_REGIONS
     ):
         raise HomeAssistantError(
             f"Invalid overlay region for stage component {node_id}"

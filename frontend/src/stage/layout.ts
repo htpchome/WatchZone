@@ -27,6 +27,24 @@ export type StageOverlayRegion =
   "top" | "left" | "media" | "right" | "lower" | "metadata";
 export type StageGridRowSize = "content" | "fraction";
 
+const STAGE_SLOT_NAMES = [
+  "leading",
+  "center",
+  "trailing",
+  "content",
+  "controls",
+  "footer",
+  "overlay",
+] as const satisfies readonly StageSlotName[];
+const STAGE_OVERLAY_REGIONS = [
+  "top",
+  "left",
+  "media",
+  "right",
+  "lower",
+  "metadata",
+] as const satisfies readonly StageOverlayRegion[];
+
 export interface StageGridArea {
   readonly column: number;
   readonly columnSpan: number;
@@ -353,15 +371,13 @@ function validateSlots(
   const source = objectValue(value, "module.slots");
   const result: Partial<Record<StageSlotName, readonly StageComponentNode[]>> =
     {};
-  for (const name of [
-    "leading",
-    "center",
-    "trailing",
-    "content",
-    "controls",
-    "footer",
-    "overlay",
-  ] as const) {
+  const unknownSlot = Object.keys(source).find(
+    (name) => !STAGE_SLOT_NAMES.includes(name as StageSlotName),
+  );
+  if (unknownSlot) {
+    fail(`slot.unknown:${unknownSlot}`);
+  }
+  for (const name of STAGE_SLOT_NAMES) {
     const nodes = source[name];
     if (nodes === undefined) continue;
     if (!Array.isArray(nodes)) {
@@ -395,17 +411,9 @@ function validateComponent(
     fail(`control.slot:${id}`);
   }
   const overlayRegion = source.overlayRegion;
-  const overlayRegions: readonly StageOverlayRegion[] = [
-    "top",
-    "left",
-    "media",
-    "right",
-    "lower",
-    "metadata",
-  ];
   if (
     overlayRegion !== undefined &&
-    !overlayRegions.includes(overlayRegion as StageOverlayRegion)
+    !STAGE_OVERLAY_REGIONS.includes(overlayRegion as StageOverlayRegion)
   ) {
     fail(`overlay.region:${id}`);
   }

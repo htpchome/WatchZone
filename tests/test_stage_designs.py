@@ -1,6 +1,8 @@
 """Tests for the Python-owned stage design schema and store."""
 
 import asyncio
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -12,6 +14,8 @@ from custom_components.camera_optics.features.layouts import (
     validate_stage_design,
 )
 from custom_components.camera_optics.features.layouts.store import StageRevisionConflict
+
+_SHARED_STAGE_V4_FIXTURE = Path(__file__).parent / "fixtures" / "stage-design-v4.json"
 
 
 def _design(*, revision: int = 0) -> dict[str, object]:
@@ -71,6 +75,38 @@ def test_stage_schema_preserves_module_component_and_slot_boundaries() -> None:
     assert camera.module_type == "camera"
     assert camera.slots["overlay"][0].component_type == "ptz"
     assert design.as_json() == _design()
+
+
+def test_stage_schema_matches_the_shared_version_four_contract() -> None:
+    """Python accepts and preserves the same complete v4 document as TypeScript."""
+    value = json.loads(_SHARED_STAGE_V4_FIXTURE.read_text(encoding="utf-8"))
+
+    design = validate_stage_design(value)
+
+    assert design.as_json() == value
+
+
+def test_stage_schema_rejects_unknown_slots() -> None:
+    """Unknown slot names fail instead of being silently discarded on save."""
+    value = _design()
+    variants = value["variants"]
+    assert isinstance(variants, dict)
+    default = variants["default"]
+    assert isinstance(default, dict)
+    root = default["root"]
+    assert isinstance(root, dict)
+    children = root["children"]
+    assert isinstance(children, list)
+    placement = children[0]
+    assert isinstance(placement, dict)
+    camera = placement["node"]
+    assert isinstance(camera, dict)
+    slots = camera["slots"]
+    assert isinstance(slots, dict)
+    slots["unknown"] = []
+
+    with pytest.raises(HomeAssistantError, match="Unknown stage slot: unknown"):
+        validate_stage_design(value)
 
 
 def test_stage_schema_requires_a_valid_stage_type() -> None:
@@ -165,7 +201,7 @@ def test_stage_schema_preserves_optional_overlay_regions() -> None:
     assert isinstance(overlay, list)
     component = overlay[0]
     assert isinstance(component, dict)
-    component["overlayRegion"] = "bottom-trailing"
+    component["overlayRegion"] = "metadata"
 
     design = validate_stage_design(value)
 
@@ -174,9 +210,36 @@ def test_stage_schema_preserves_optional_overlay_regions() -> None:
         .root.children[0]
         .node.slots["overlay"][0]
         .overlay_region
-        == "bottom-trailing"
+        == "metadata"
     )
     assert design.as_json() == value
+
+
+def test_stage_schema_rejects_obsolete_overlay_regions() -> None:
+    """Version four accepts only the approved six-area overlay grid."""
+    value = _design()
+    variants = value["variants"]
+    assert isinstance(variants, dict)
+    default = variants["default"]
+    assert isinstance(default, dict)
+    root = default["root"]
+    assert isinstance(root, dict)
+    children = root["children"]
+    assert isinstance(children, list)
+    placement = children[0]
+    assert isinstance(placement, dict)
+    camera = placement["node"]
+    assert isinstance(camera, dict)
+    slots = camera["slots"]
+    assert isinstance(slots, dict)
+    overlay = slots["overlay"]
+    assert isinstance(overlay, list)
+    component = overlay[0]
+    assert isinstance(component, dict)
+    component["overlayRegion"] = "bottom-trailing"
+
+    with pytest.raises(HomeAssistantError, match="Invalid overlay region"):
+        validate_stage_design(value)
 
 
 def test_stage_schema_rejects_regions_outside_their_slot() -> None:
