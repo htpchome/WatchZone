@@ -3,6 +3,19 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.http import KEY_HASS
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+)
+
+from custom_components.camera_optics.api.media_proxy import (
+    _MAX_MEDIA_TEXT_BYTES,
+    fetch_media_text,
+)
 from custom_components.camera_optics.api.recorded_media import (
     _rewrite_manifest,
     add_remote_playback_source,
@@ -11,6 +24,12 @@ from custom_components.camera_optics.api.recorded_media import (
 from custom_components.camera_optics.providers.frigate.recorded_media import (
     FrigateRecordedMediaProvider,
 )
+
+
+def _media_request(hass: HomeAssistant) -> web.Request:
+    app = web.Application()
+    app[KEY_HASS] = hass
+    return make_mocked_request("GET", "/recorded-media", app=app)
 
 
 def test_remote_playback_source_is_explicit_and_frontend_signable() -> None:
@@ -94,3 +113,45 @@ async def test_frigate_recorded_media_preserves_provider_auth(monkeypatch) -> No
     assert resource.headers == {"Authorization": "Bearer test"}
     assert resource.content_type == "application/vnd.apple.mpegurl"
     assert resource.verify_ssl is False
+
+
+async def test_manifest_fetch_preserves_small_utf8_text(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Normal provider manifests remain unchanged within the explicit ceiling."""
+    url = "https://provider.test/index.m3u8"
+    manifest = "#EXTM3U\nsegment.ts\n"
+    aioclient_mock.get(url, text=manifest)
+
+    result = await fetch_media_text(
+        _media_request(hass),
+        url=url,
+        headers={"Authorization": "Bearer provider-secret"},
+        verify_ssl=True,
+    )
+
+    assert result == manifest
+
+
+@pytest.mark.parametrize("declared_length", [True, False])
+async def test_manifest_fetch_rejects_declared_and_chunked_oversize_responses(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    declared_length: bool,
+) -> None:
+    """A provider cannot bypass the manifest ceiling by omitting its size."""
+    url = "https://provider.test/oversize.m3u8"
+    payload = b"x" * (_MAX_MEDIA_TEXT_BYTES + 1)
+    headers = (
+        {"Content-Length": str(len(payload))} if declared_length else None
+    )
+    aioclient_mock.get(url, content=payload, headers=headers)
+
+    with pytest.raises(web.HTTPBadGateway):
+        await fetch_media_text(
+            _media_request(hass),
+            url=url,
+            headers={},
+            verify_ssl=True,
+        )

@@ -8,6 +8,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.http import KEY_HASS
 
 _MEDIA_TIMEOUT = ClientTimeout(total=None, sock_connect=15, sock_read=60)
+_MAX_MEDIA_TEXT_BYTES = 512 * 1024
 _FORWARDED_HEADERS = {
     "accept-ranges",
     "cache-control",
@@ -83,7 +84,19 @@ async def fetch_media_text(
             timeout=_MEDIA_TIMEOUT,
         )
         upstream.raise_for_status()
-        return await upstream.text()
+        if (declared_length := upstream.headers.get("Content-Length")) is not None:
+            try:
+                if int(declared_length) > _MAX_MEDIA_TEXT_BYTES:
+                    raise web.HTTPBadGateway()
+            except ValueError as err:
+                raise web.HTTPBadGateway() from err
+
+        payload = bytearray()
+        async for chunk in upstream.content.iter_chunked(64 * 1024):
+            if len(payload) + len(chunk) > _MAX_MEDIA_TEXT_BYTES:
+                raise web.HTTPBadGateway()
+            payload.extend(chunk)
+        return payload.decode(upstream.charset or "utf-8")
     except (ClientError, TimeoutError, UnicodeError) as err:
         raise web.HTTPBadGateway() from err
     finally:
