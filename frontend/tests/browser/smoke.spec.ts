@@ -6553,7 +6553,7 @@ test("switches activity and recordings through the shared media calendar", async
               : Date.UTC(2026, 10, 9, 10) / 1000;
           return {
             days: ["2026-11-09", "2026-11-08"],
-            hours: Array.from({ length: 8 }, (_, index) => {
+            hours: Array.from({ length: 12 }, (_, index) => {
               const start = latestStart - index * 3600;
               return {
                 camera: "front",
@@ -6799,7 +6799,7 @@ test("switches activity and recordings through the shared media calendar", async
     .nth(1)
     .click();
   const recordings = page.locator("wzc-recordings");
-  await expect(recordings.locator(".tile")).toHaveCount(8);
+  await expect(recordings.locator(".tile")).toHaveCount(12);
   await page.locator("camera-optics-card").evaluate((element) => {
     const host = element as HTMLElement;
     host.style.setProperty("--wzc-media-tile-background", "rgb(200, 200, 200)");
@@ -7274,6 +7274,18 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
                 thumbnail_path: "/export-thumbnail.svg?front",
                 video_path: "/export-video.mp4",
               },
+              ...Array.from({ length: 11 }, (_, index) => ({
+                camera: "front",
+                created_time: 1_794_352_860 + index * 60,
+                download_path: "/export-video.mp4?download=true",
+                entity_id: "camera.front",
+                id: `front-export-${index + 2}`,
+                in_progress: false,
+                name: `Front visitor ${index + 2}`,
+                revision: `front-${index + 2}`,
+                thumbnail_path: `/export-thumbnail.svg?front-${index + 2}`,
+                video_path: "/export-video.mp4",
+              })),
               {
                 camera: "driveway",
                 created_time: Date.now() / 1_000,
@@ -7305,7 +7317,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await exportsButton.click();
   await expect(exportsButton).toHaveAttribute("aria-pressed", "true");
   const exports = page.locator("wzc-exports");
-  await expect(exports.locator(".tile")).toHaveCount(2);
+  await expect(exports.locator(".tile")).toHaveCount(13);
   await expect(exports.locator("wzc-media-day-header")).toContainText(
     "Exports",
   );
@@ -7558,19 +7570,13 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     "Driveway vehicle",
   );
   await filter.getByText("Front Door", { exact: true }).click();
-  await expect(exports.locator(".tile")).toHaveCount(1);
+  await expect(exports.locator(".tile")).toHaveCount(12);
   await expect(exports).toContainText("Front visitor");
 
   const exportViewport = exports.locator(".scroller");
   const exportTop = exports.locator("wzc-scroll-top");
   await expect(exportTop).toBeHidden();
   const scrollGeometry = await exportViewport.evaluate((node) => {
-    const collection = node.querySelector(".collection");
-    const tile = collection?.querySelector(".tile");
-    if (!collection || !tile) throw new Error("Export list is incomplete");
-    for (let index = 0; index < 6; index += 1) {
-      collection.append(tile.cloneNode(true));
-    }
     node.scrollTop = node.scrollHeight;
     node.dispatchEvent(new Event("scroll"));
     return {
