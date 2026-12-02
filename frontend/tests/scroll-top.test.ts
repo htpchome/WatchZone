@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SCROLL_TOP_TAG } from "../src/core/constants";
 import {
   ScrollTop,
-  scrollMediaViewportToTop,
+  ScrollTopVisibilityController,
   shouldShowScrollTop,
 } from "../src/ui/scroll-top";
 
@@ -47,31 +47,25 @@ describe("scroll-to-top control", () => {
     expect(button?.getAttribute("aria-label")).toBe("Top");
   });
 
-  it("smoothly returns the bounded viewport to the top", () => {
+  it("returns the bounded viewport to the top immediately for reduced motion", () => {
     const scroller = document.createElement("div");
-    const scrollTo = vi.fn();
-    scroller.scrollTo = scrollTo;
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => ({ matches: false })),
-    );
-
-    scrollMediaViewportToTop(scroller);
-
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 0 });
-  });
-
-  it("returns immediately when reduced motion is requested", () => {
-    const scroller = document.createElement("div");
-    const scrollTo = vi.fn();
-    scroller.scrollTo = scrollTo;
+    scroller.scrollTop = 240;
+    const host = document.createElement(SCROLL_TOP_TAG) as ScrollTop;
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true })),
     );
+    const controller = new ScrollTopVisibilityController(host, () => scroller);
 
-    scrollMediaViewportToTop(scroller);
+    controller.scrollToTop();
 
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: "auto", top: 0 });
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it("does nothing when the owned viewport is unavailable", () => {
+    const host = document.createElement(SCROLL_TOP_TAG) as ScrollTop;
+    const controller = new ScrollTopVisibilityController(host, () => null);
+
+    expect(() => controller.scrollToTop()).not.toThrow();
   });
 });

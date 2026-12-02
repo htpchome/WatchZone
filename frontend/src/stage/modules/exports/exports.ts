@@ -29,10 +29,7 @@ import { openRecordedMedia } from "../../../core/recorded-media";
 import { buttonBaseStyles } from "../../../ui/controls/button.styles";
 import { renderIcon } from "../../../ui/icons";
 import "../../../ui/activity-list/media-day-header";
-import {
-  scrollMediaViewportToTop,
-  ScrollTopVisibilityController,
-} from "../../../ui/scroll-top";
+import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
 import { ThumbnailPreviewPressController } from "../../../ui/activity-list/thumbnail-preview-press.controller";
 import type { CameraSelectionContext } from "../../camera-selection-context";
@@ -672,9 +669,7 @@ export class ExportsModule extends LitElement {
   };
 
   private readonly _scrollToTop = (): void => {
-    const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
-    if (!scroller) return;
-    scrollMediaViewportToTop(scroller);
+    this._scrollTopVisibility.scrollToTop();
   };
 
   static styles = [buttonBaseStyles, exportsStyles];

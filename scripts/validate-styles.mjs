@@ -98,7 +98,10 @@ for (const path of await collectTypeScript(sourceRoot)) {
       `${relativePath}: Motion imports are restricted to the shared Motion boundary`,
     );
   }
-  if (/behavior\s*:\s*["']smooth["']/.test(source)) {
+  if (
+    /scroll-behavior\s*:\s*smooth\b/.test(source) ||
+    /\bbehavior\s*:\s*[\s\S]{0,160}?["']smooth["']/.test(source)
+  ) {
     violations.push(
       `${relativePath}: browser smooth scrolling is prohibited; use the shared Motion boundary`,
     );

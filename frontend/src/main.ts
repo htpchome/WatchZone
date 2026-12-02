@@ -5,10 +5,7 @@ import {
   CARD_TAG,
   RUNTIME_DIAGNOSTICS_KEY,
 } from "./core/constants";
-import { getLiveStartupTimings } from "./core/live-startup-timing";
-import { getMediaSessionManager } from "./core/media-session-manager";
-
-getMediaSessionManager();
+import { getLiveStartupTimings } from "./core/live-startup-diagnostics";
 
 const activeCard = customElements.get(CARD_TAG) as
   (CustomElementConstructor & { readonly appVersion?: string }) | undefined;

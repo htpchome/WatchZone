@@ -34,7 +34,13 @@ export default defineConfig(({ mode }) => ({
         assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
           if (
-            /\/src\/(?:core\/(?:client-profile|home-assistant|media-connection-error|plain-text|responsive-widths)|styles\/responsive-widths)\.ts$/u.test(
+            /\/node_modules\/(?:lit\/(?:directives\/repeat|static-html)|lit-html\/(?:directives\/repeat|static))\.js$/u.test(
+              id,
+            )
+          )
+            return "core-runtime";
+          if (
+            /\/src\/(?:core\/(?:client-profile|home-assistant|live-startup-diagnostics|media-connection-error|plain-text|responsive-widths)|styles\/responsive-widths|ui\/toast\/manager)\.ts$/u.test(
               id,
             )
           )

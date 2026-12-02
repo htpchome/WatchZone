@@ -6,10 +6,15 @@ import {
 } from "lit";
 
 import { SCROLL_TOP_TAG } from "../../core/constants";
+import {
+  motionDurations,
+  motionEasings,
+  reducedMotionRequested,
+} from "../motion";
+import { OwnedValueMotion } from "../motion/value";
 import { scrollTopStyles } from "./scroll-top.styles";
 
 const MIN_SCROLL_TOP_OFFSET = 64;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /** Returns whether a bounded media viewport has passed about two tiles. */
 export function shouldShowScrollTop(scroller: HTMLElement): boolean {
@@ -19,23 +24,12 @@ export function shouldShowScrollTop(scroller: HTMLElement): boolean {
   return scroller.scrollTop >= Math.max(MIN_SCROLL_TOP_OFFSET, tileHeight * 2);
 }
 
-/** Smoothly return one bounded media viewport to its beginning. */
-export function scrollMediaViewportToTop(scroller: HTMLElement): void {
-  scroller.scrollTo({
-    behavior:
-      typeof matchMedia === "function" &&
-      matchMedia(REDUCED_MOTION_QUERY).matches
-        ? "auto"
-        : "smooth",
-    top: 0,
-  });
-}
-
 /** Keeps one retained media viewport's Top action synchronized across reconnects. */
 export class ScrollTopVisibilityController implements ReactiveController {
   public visible = false;
   private _frame?: number;
   private _renderOnConnect = false;
+  private readonly _scrollMotion = new OwnedValueMotion();
 
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -59,6 +53,7 @@ export class ScrollTopVisibilityController implements ReactiveController {
   public hostDisconnected(): void {
     if (this._frame !== undefined) cancelAnimationFrame(this._frame);
     this._frame = undefined;
+    this._scrollMotion.cancel();
     if (this.visible) {
       this.visible = false;
       this._renderOnConnect = true;
@@ -78,6 +73,25 @@ export class ScrollTopVisibilityController implements ReactiveController {
     if (visible === this.visible) return;
     this.visible = visible;
     this._host.requestUpdate();
+  }
+
+  /** Returns the owned viewport to its beginning through the shared Motion boundary. */
+  public scrollToTop(scroller: HTMLElement | null = this._getScroller()): void {
+    if (!scroller) return;
+    this._scrollMotion.cancel();
+    if (reducedMotionRequested()) {
+      scroller.scrollTop = 0;
+      this.sync(scroller);
+      return;
+    }
+    this._scrollMotion.start(scroller.scrollTop, 0, {
+      duration: motionDurations.settle,
+      ease: motionEasings.standard,
+      onComplete: () => this.sync(scroller),
+      onUpdate: (value) => {
+        scroller.scrollTop = value;
+      },
+    });
   }
 }
 

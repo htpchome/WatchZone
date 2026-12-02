@@ -1,4 +1,7 @@
 import type { MediaConnectionErrorCode } from "./media-connection-error";
+import { registerLiveStartupTimingReader } from "./live-startup-diagnostics";
+
+export { getLiveStartupTimings } from "./live-startup-diagnostics";
 
 export type LiveStartupPhase =
   | "adapter_import_started"
@@ -103,6 +106,8 @@ export function beginLiveStartupTiming(key: string): LiveStartupTiming {
   return timing;
 }
 
-export function getLiveStartupTimings(): LiveStartupTimingSnapshot[] {
+function readLiveStartupTimings(): LiveStartupTimingSnapshot[] {
   return [...latestTimings.values()].map((timing) => timing.snapshot());
 }
+
+registerLiveStartupTimingReader(readLiveStartupTimings);

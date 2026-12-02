@@ -20,10 +20,7 @@ import { RECORDINGS_TAG } from "../../../core/constants";
 import { homeAssistantNumberFormat } from "../../../core/number-format";
 import { renderIcon } from "../../../ui/icons";
 import "../../../ui/activity-list/media-day-header";
-import {
-  scrollMediaViewportToTop,
-  ScrollTopVisibilityController,
-} from "../../../ui/scroll-top";
+import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { MediaDateContext } from "../../media-date-context";
@@ -146,9 +143,7 @@ export class RecordingsModule extends LitElement {
   }
 
   private readonly _scrollToTop = (): void => {
-    const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
-    if (!scroller) return;
-    scrollMediaViewportToTop(scroller);
+    this._scrollTopVisibility.scrollToTop();
   };
 
   private readonly _handleScroll = (event: Event): void => {

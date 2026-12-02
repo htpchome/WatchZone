@@ -83,14 +83,11 @@ const eagerGzipBytes = (
     ),
   )
 ).reduce((total, size) => total + size, 0);
-const eagerGzipBudgetKiB = 64;
+const eagerGzipBudgetKiB = 50;
 const eagerGzipBudgetBytes = eagerGzipBudgetKiB * 1024;
-const eagerGzipSafetyMarginBytes = 4 * 1024;
-const eagerGzipValidationLimitBytes =
-  eagerGzipBudgetBytes - eagerGzipSafetyMarginBytes;
-if (eagerGzipBytes > eagerGzipValidationLimitBytes) {
+if (eagerGzipBytes > eagerGzipBudgetBytes) {
   throw new Error(
-    `Eager graph exceeds the ${eagerGzipValidationLimitBytes}-byte validation limit (${eagerGzipSafetyMarginBytes}-byte safety margin below the ${eagerGzipBudgetKiB} KiB release budget): ${eagerGzipBytes} bytes`,
+    `Eager graph exceeds the ${eagerGzipBudgetBytes}-byte (${eagerGzipBudgetKiB} KiB) release budget: ${eagerGzipBytes} bytes`,
   );
 }
 

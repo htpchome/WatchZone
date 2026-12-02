@@ -33,7 +33,10 @@ function item(revision: string): ActivityListItem {
 }
 
 describe("activity list media failures", () => {
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.unstubAllGlobals();
+  });
 
   it("exposes the selected tile presentation on its viewport", async () => {
     const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
@@ -230,17 +233,16 @@ describe("activity list media failures", () => {
     const scroller = list.shadowRoot?.querySelector<HTMLElement>(".scroller");
     if (!scroller) throw new Error("Expected activity scroller.");
     scroller.scrollTop = 750;
-    const scrollTo = vi.fn((options: ScrollToOptions) => {
-      scroller.scrollTop = options.top ?? scroller.scrollTop;
-    });
-    scroller.scrollTo = scrollTo as typeof scroller.scrollTo;
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true })),
+    );
 
     list.shadowRoot
       ?.querySelector("wzc-scroll-top")
       ?.shadowRoot?.querySelector<HTMLButtonElement>('button[aria-label="Top"]')
       ?.click();
 
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 0 });
     expect(scroller.scrollTop).toBe(0);
   });
 

@@ -32,10 +32,7 @@ import {
 } from "./badge-presentations";
 import "../badge";
 import "./media-day-header";
-import {
-  scrollMediaViewportToTop,
-  ScrollTopVisibilityController,
-} from "../scroll-top";
+import { ScrollTopVisibilityController } from "../scroll-top";
 import { activityActionStyles } from "./action.styles";
 import { activityListStyles } from "./activity-list.styles";
 import { buttonBaseStyles } from "../controls/button.styles";
@@ -1060,9 +1057,7 @@ export class ActivityList extends LitElement {
   }
 
   private readonly _scrollToTop = (): void => {
-    const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
-    if (!scroller) return;
-    scrollMediaViewportToTop(scroller);
+    this._scrollTopVisibility.scrollToTop();
   };
 
   private _updateHoverPreview(
