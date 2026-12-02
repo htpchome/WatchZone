@@ -111,7 +111,7 @@ export class CameraModule extends LitElement {
   private _deepLinkLoad?: Promise<void>;
   private _deepLink?: DeepLinkController;
   private _navigationVisible = false;
-  private _releaseNavigationOverlayHold?: () => void;
+  private _releaseControlSurfaceOverlayHold?: () => void;
   private _selectionSettled = true;
   private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
   private _takeoverSelectionIndex?: number;
@@ -262,7 +262,7 @@ export class CameraModule extends LitElement {
   }
 
   public disconnectedCallback(): void {
-    this._handleNavigationPointerLeave();
+    this._handleControlSurfacePointerLeave();
     this._previousNavigationMotion.disconnect();
     this._nextNavigationMotion.disconnect();
     this.removeEventListener(
@@ -327,6 +327,8 @@ export class CameraModule extends LitElement {
       role="region"
       aria-label=${this.localize("camera.views")}
       aria-roledescription="carousel"
+      @pointerenter=${this._handleControlSurfacePointerEnter}
+      @pointerleave=${this._handleControlSurfacePointerLeave}
     >
       <div class="swiper-wrapper">
         ${repeat(
@@ -392,8 +394,6 @@ export class CameraModule extends LitElement {
         .localize=${this.localize}
         .muted=${this._activeMuted}
         .visible=${this._navigationVisible}
-        @pointerenter=${this._handleNavigationPointerEnter}
-        @pointerleave=${this._handleNavigationPointerLeave}
       ></${cameraLiveControlsTag}>
       <button
         class=${
@@ -407,8 +407,6 @@ export class CameraModule extends LitElement {
         ?inert=${!this._navigationVisible}
         tabindex=${this._navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
-        @pointerenter=${this._handleNavigationPointerEnter}
-        @pointerleave=${this._handleNavigationPointerLeave}
         @pointerdown=${this._stopPointerPropagation}
         @pointerup=${releaseTouchFocus}
         @click=${this._previous}
@@ -427,8 +425,6 @@ export class CameraModule extends LitElement {
         ?inert=${!this._navigationVisible}
         tabindex=${this._navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
-        @pointerenter=${this._handleNavigationPointerEnter}
-        @pointerleave=${this._handleNavigationPointerLeave}
         @pointerdown=${this._stopPointerPropagation}
         @pointerup=${releaseTouchFocus}
         @click=${this._next}
@@ -508,17 +504,17 @@ export class CameraModule extends LitElement {
     this._publishSelection();
   }
 
-  private readonly _handleNavigationPointerEnter = (
+  private readonly _handleControlSurfacePointerEnter = (
     event: PointerEvent,
   ): void => {
     if (event.pointerType === "touch") return;
-    this._releaseNavigationOverlayHold ??=
+    this._releaseControlSurfaceOverlayHold ??=
       this.cameraSession?.session?.holdOverlay();
   };
 
-  private readonly _handleNavigationPointerLeave = (): void => {
-    this._releaseNavigationOverlayHold?.();
-    this._releaseNavigationOverlayHold = undefined;
+  private readonly _handleControlSurfacePointerLeave = (): void => {
+    this._releaseControlSurfaceOverlayHold?.();
+    this._releaseControlSurfaceOverlayHold = undefined;
   };
 
   private readonly _handleLiveControl = (

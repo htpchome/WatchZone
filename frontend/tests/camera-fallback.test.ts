@@ -119,6 +119,41 @@ describe("camera presentation", () => {
     volume?.click();
     expect(setMuted).toHaveBeenCalledWith(false);
   });
+
+  it("holds overlay visibility across the complete camera control surface", async () => {
+    const context = new CameraSessionContext();
+    const release = vi.fn();
+    const holdOverlay = vi.fn(() => release);
+    context.publish(
+      {},
+      {
+        available: true,
+        connection: "home_assistant",
+        entityId: "camera.front",
+        muted: true,
+        overlayVisible: true,
+        holdOverlay,
+        revealOverlay: vi.fn(),
+        setMuted: vi.fn(),
+        setTalkAudioActive: vi.fn(),
+      },
+    );
+    const camera = document.createElement("wzc-camera") as CameraModule;
+    camera.cameraSession = context;
+    document.body.append(camera);
+    await camera.updateComplete;
+
+    const surface = camera.shadowRoot?.querySelector(".camera-carousel");
+    surface?.dispatchEvent(
+      new PointerEvent("pointerenter", { pointerType: "mouse" }),
+    );
+    expect(holdOverlay).toHaveBeenCalledOnce();
+
+    surface?.dispatchEvent(
+      new PointerEvent("pointerleave", { pointerType: "mouse" }),
+    );
+    expect(release).toHaveBeenCalledOnce();
+  });
 });
 
 function cameraItem(entityId: string) {

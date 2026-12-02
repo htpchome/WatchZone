@@ -27,6 +27,8 @@ export const videoControlBarStyles = css`
   }
 
   :host([visible]) .bar {
+    opacity: 1;
+    visibility: visible;
     pointer-events: auto;
   }
 

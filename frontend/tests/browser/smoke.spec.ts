@@ -1810,6 +1810,24 @@ test("keeps the live video control bar exact at every current width", async ({
     ).toHaveCount(0);
   }
 
+  const camera = card.locator("wzc-camera");
+  const controls = camera.locator(".video-controls");
+  await camera.locator(".camera-carousel").hover();
+  await expect(controls.locator("wzc-video-control-bar .bar")).toHaveCSS(
+    "visibility",
+    "visible",
+  );
+  await controls.locator("button").first().hover();
+  await page.waitForTimeout(2_800);
+  await expect(controls.locator("wzc-video-control-bar .bar")).toHaveCSS(
+    "visibility",
+    "visible",
+  );
+  await expect(controls.locator("wzc-video-control-bar .bar")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+
   await card.evaluate((element) => {
     (
       element as HTMLElement & {
