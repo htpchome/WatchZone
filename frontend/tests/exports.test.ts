@@ -22,6 +22,8 @@ import "../src/stage/modules/exports/exports";
 
 const readyExport = {
   camera: "front",
+  case_id: null,
+  case_scope_id: null,
   created_time: 1_794_352_800,
   download_path: "/api/camera_optics/exports/front-1/video?download=true",
   entity_id: "camera.front",
@@ -31,6 +33,23 @@ const readyExport = {
   revision: "one",
   thumbnail_path: "/api/camera_optics/exports/front-1/thumbnail?authSig=one",
   video_path: "/api/camera_optics/exports/front-1/video",
+};
+
+const caseScope = {
+  entity_id: "camera.front",
+  id: "frigate:entry-1",
+  name: "Frigate",
+};
+
+const evidenceCase = {
+  created_time: 1_794_352_700,
+  description: "Front entrance evidence",
+  entity_id: "camera.front",
+  id: "case-1",
+  name: "Front entrance",
+  scope_id: caseScope.id,
+  scope_name: caseScope.name,
+  updated_time: 1_794_352_900,
 };
 
 const processingExport = {
@@ -387,6 +406,156 @@ describe("exports module", () => {
       'button[title="Add to Case — coming soon"]',
     );
     expect(button?.disabled).toBe(true);
+    module.remove();
+  });
+
+  it("keeps the Frigate 0.17 exports page unchanged", async () => {
+    const callWS = vi.fn(async (message: { type: string }) =>
+      message.type === "camera_optics/cases/list"
+        ? { items: [], scopes: [] }
+        : { items: [readyExport] },
+    );
+    const api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+    } as unknown as HomeAssistantApi;
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = api;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      { items: [{ entityId: "camera.front", label: "Front" }] },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1),
+    );
+    expect(module.shadowRoot?.querySelector(".case-navigation")).toBeNull();
+    expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
+    module.remove();
+  });
+
+  it("offers case creation on Frigate 0.18 before any cases exist", async () => {
+    const callWS = vi.fn(async (message: { type: string }) =>
+      message.type === "camera_optics/cases/list"
+        ? { items: [], scopes: [caseScope] }
+        : { items: [readyExport] },
+    );
+    const api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+    } as unknown as HomeAssistantApi;
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = api;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      { items: [{ entityId: "camera.front", label: "Front" }] },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector(".new-case")).not.toBeNull(),
+    );
+    expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
+    expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1);
+    module.remove();
+  });
+
+  it("shows Frigate 0.18 cases and creates a new provider-owned case", async () => {
+    const createdCase = {
+      ...evidenceCase,
+      id: "case-2",
+      name: "Driveway incident",
+    };
+    const assignedExport = {
+      ...readyExport,
+      case_id: evidenceCase.id,
+      case_scope_id: evidenceCase.scope_id,
+      thumbnail_path: null,
+    };
+    const callWS = vi.fn(async (message: { type: string }) => {
+      if (message.type === "camera_optics/cases/list") {
+        return { items: [evidenceCase], scopes: [caseScope] };
+      }
+      if (message.type === "camera_optics/cases/create") {
+        return { item: createdCase };
+      }
+      return { items: [assignedExport] };
+    });
+    const api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+    } as unknown as HomeAssistantApi;
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = api;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      { items: [{ entityId: "camera.front", label: "Front" }] },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelectorAll("[role=tab]")).toHaveLength(2),
+    );
+    expect(module.shadowRoot?.querySelector(".thumbnail img")).toBeNull();
+    expect(module.shadowRoot?.querySelector(".thumbnail svg")).not.toBeNull();
+
+    module.shadowRoot
+      ?.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]
+      ?.click();
+    await module.updateComplete;
+    expect(
+      module.shadowRoot?.querySelector(".case-tile")?.textContent,
+    ).toContain("Front entrance");
+    expect(
+      module.shadowRoot?.querySelector(".case-tile")?.textContent,
+    ).toContain("1 export");
+
+    module.shadowRoot?.querySelector<HTMLButtonElement>(".new-case")?.click();
+    await module.updateComplete;
+    const name =
+      module.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]');
+    if (!name) throw new Error("Expected case name input.");
+    name.value = "  Driveway\u0000\n incident  ";
+    name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    module.shadowRoot
+      ?.querySelector<HTMLFormElement>("form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/cases/create",
+        entity_id: "camera.front",
+        name: "Driveway incident",
+        description: null,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.textContent).toContain("Driveway incident"),
+    );
     module.remove();
   });
 

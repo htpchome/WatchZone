@@ -1,0 +1,76 @@
+"""Authenticated Frigate HTTP boundary shared by provider capabilities."""
+
+from __future__ import annotations
+
+from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from yarl import URL
+
+from .source import FrigateSource
+
+_REQUEST_TIMEOUT = ClientTimeout(total=15)
+
+
+async def async_request(
+    hass: HomeAssistant,
+    source: FrigateSource,
+    method: str,
+    path: str,
+    *,
+    json_body: object | None = None,
+    accepted_errors: set[int] | None = None,
+) -> ClientResponse:
+    """Perform one authenticated Frigate request with bounded I/O."""
+    session: ClientSession = async_get_clientsession(hass)
+    headers = await source.client.get_auth_headers()
+    response: ClientResponse | None = None
+    try:
+        response = await session.request(
+            method,
+            _url(source.base_url, path),
+            headers=headers,
+            json=json_body,
+            ssl=source.client.validate_ssl,
+            timeout=_REQUEST_TIMEOUT,
+        )
+        if response.status not in (accepted_errors or set()):
+            response.raise_for_status()
+        return response
+    except (ClientError, TimeoutError) as err:
+        if response is not None:
+            response.release()
+        raise HomeAssistantError("Unable to access Frigate") from err
+
+
+async def async_request_json(
+    hass: HomeAssistant,
+    source: FrigateSource,
+    method: str,
+    path: str,
+    *,
+    json_body: object | None = None,
+) -> object:
+    """Perform one Frigate request and consume a JSON response."""
+    response = await async_request(
+        hass, source, method, path, json_body=json_body
+    )
+    return await async_consume_json(response)
+
+
+async def async_consume_json(response: ClientResponse) -> object:
+    """Consume and release one JSON response."""
+    try:
+        return await response.json()
+    except (ClientError, ValueError) as err:
+        raise HomeAssistantError("Frigate returned invalid data") from err
+    finally:
+        response.release()
+
+
+def _url(base_url: str, path: str) -> URL:
+    url = URL(base_url)
+    for segment in path.split("/"):
+        url = url / segment
+    return url

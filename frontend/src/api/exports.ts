@@ -2,6 +2,8 @@ import type { HomeAssistantApi } from "../core/home-assistant";
 
 export interface ExportItem {
   readonly camera: string;
+  readonly case_id: string | null;
+  readonly case_scope_id: string | null;
   readonly created_time: number;
   readonly download_path: string;
   readonly entity_id: string;
@@ -9,8 +11,20 @@ export interface ExportItem {
   readonly in_progress: boolean;
   readonly name: string;
   readonly revision: string;
-  readonly thumbnail_path: string;
+  readonly thumbnail_path: string | null;
   readonly video_path: string;
+}
+
+export interface ExportJobProgress {
+  readonly error_message: string | null;
+  readonly id: string;
+  readonly progress_percent: number;
+  readonly state: "completed" | "failed" | "queued" | "running";
+}
+
+interface ExportJobStatusResult {
+  readonly job: ExportJobProgress | null;
+  readonly supported: boolean;
 }
 
 interface ExportWindow {
@@ -81,4 +95,22 @@ export async function deleteExport(
     entity_id: item.entity_id,
     export_id: item.id,
   });
+}
+
+export async function getExportJobStatus(
+  api: HomeAssistantApi,
+  item: Pick<ExportItem, "entity_id" | "id">,
+): Promise<ExportJobStatusResult> {
+  try {
+    const result = await api.callWS<ExportJobStatusResult>({
+      type: "camera_optics/exports/job_status",
+      entity_id: item.entity_id,
+      export_id: item.id,
+    });
+    if (typeof result?.supported === "boolean") return result;
+  } catch {
+    // Older CameraOptics backends and transient provider failures safely use
+    // the existing library-reconciliation path without repeating a mutation.
+  }
+  return { supported: false, job: null };
 }

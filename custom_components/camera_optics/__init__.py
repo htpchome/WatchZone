@@ -43,6 +43,7 @@ from .extensions import (
 )
 from .features.activity_updates import ActivityUpdatesService
 from .features.camera_runtime import CameraRuntimeService
+from .features.cases import CasesService
 from .features.events import EventsService
 from .features.exports import ExportsService
 from .features.hls_prewarm import HlsPrewarmService
@@ -63,8 +64,12 @@ from .providers.frigate.availability import (
     live_availability as frigate_live_availability,
 )
 from .providers.frigate.capabilities import talk_capability as frigate_talk_capability
+from .providers.frigate.cases import cases as frigate_cases
 from .providers.frigate.events import events as frigate_events
-from .providers.frigate.exports import exports as frigate_exports
+from .providers.frigate.exports import (
+    export_jobs as frigate_export_jobs,
+    exports as frigate_exports,
+)
 from .providers.frigate.hls import live_hls as frigate_live_hls
 from .providers.frigate.ptz import ptz as frigate_ptz
 from .providers.frigate.recorded_media import recorded_media as frigate_recorded_media
@@ -125,6 +130,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         async_register as async_register_bootstrap_status_api,
     )
     from .api.camera import async_register as async_register_camera_api
+    from .api.cases import async_register as async_register_cases_api
     from .api.events import async_register as async_register_events_api
     from .api.exports import async_register as async_register_exports_api
     from .api.live import async_register as async_register_live_api
@@ -138,6 +144,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_bootstrap_status_api(hass)
     async_register_activity_updates_api(hass)
     async_register_camera_api(hass)
+    async_register_cases_api(hass)
     async_register_events_api(hass)
     async_register_exports_api(hass)
     async_register_live_api(hass)
@@ -163,6 +170,7 @@ async def async_setup_entry(
         backend_log=BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry)),
         activity_updates=ActivityUpdatesService(hass, providers),
         camera_runtime=camera_runtime,
+        cases=CasesService(hass, providers),
         hls_prewarm=hls_prewarm,
         live_signaling=LiveSignalingService(hass, providers),
         live_connection=LiveConnectionService(hass, providers),
@@ -282,6 +290,8 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             recorded_media=frigate_recorded_media,
             events=frigate_events,
             exports=frigate_exports,
+            export_jobs=frigate_export_jobs,
+            cases=frigate_cases,
             reviews=frigate_reviews,
             system_info=frigate_system_info,
         )

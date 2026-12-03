@@ -18,6 +18,7 @@ from ..providers.exports import (
     ExportRequest,
     ExportsProvider,
 )
+from ..providers.export_jobs import ProviderExportJob
 
 MAX_EXPORT_TITLE_LENGTH = 256
 
@@ -39,7 +40,9 @@ class ExportItem:
     name: str
     created_time: float
     in_progress: bool
-    thumbnail_path: str
+    case_id: str | None
+    case_scope_id: str | None
+    thumbnail_path: str | None
     video_path: str
     download_path: str
     revision: str
@@ -104,6 +107,16 @@ class ExportsService:
         provider = self._provider(entity_id)
         await provider.async_delete_export(self._hass, entity_id, export_id)
 
+    async def async_job_status(
+        self, entity_id: str, export_id: str
+    ) -> ProviderExportJob | None:
+        """Return native provider job progress when supported."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.export_jobs(entry.platform) if entry else None
+        if provider is None:
+            return None
+        return await provider.async_export_job(self._hass, entity_id, export_id)
+
     async def async_resolve_media(
         self, entity_id: str, export_id: str, kind: ExportMediaKind
     ) -> ExportMediaResource:
@@ -128,7 +141,13 @@ class ExportsService:
                 name=record.name,
                 created_time=record.created_time,
                 in_progress=record.in_progress,
-                thumbnail_path=self._media_path(encoded_entity, record.id, "thumbnail"),
+                case_id=record.case_id,
+                case_scope_id=record.case_scope_id,
+                thumbnail_path=(
+                    self._media_path(encoded_entity, record.id, "thumbnail")
+                    if record.thumbnail_available
+                    else None
+                ),
                 video_path=self._media_path(encoded_entity, record.id, "video"),
                 download_path=(
                     f"{self._media_path(encoded_entity, record.id, 'video')}"

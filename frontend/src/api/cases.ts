@@ -1,0 +1,52 @@
+import type { HomeAssistantApi } from "../core/home-assistant";
+
+export interface CaseScope {
+  readonly entity_id: string;
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface ExportCase {
+  readonly created_time: number;
+  readonly description: string | null;
+  readonly entity_id: string;
+  readonly id: string;
+  readonly name: string;
+  readonly scope_id: string;
+  readonly scope_name: string;
+  readonly updated_time: number;
+}
+
+export interface CasesWindow {
+  readonly items: readonly ExportCase[];
+  readonly scopes: readonly CaseScope[];
+}
+
+export async function listCases(
+  api: HomeAssistantApi,
+  entityIds: readonly string[],
+): Promise<CasesWindow> {
+  const result = await api.callWS<CasesWindow>({
+    type: "camera_optics/cases/list",
+    entity_ids: entityIds,
+  });
+  if (!Array.isArray(result.items) || !Array.isArray(result.scopes)) {
+    throw new Error("Case listing returned invalid data.");
+  }
+  return result;
+}
+
+export async function createCase(
+  api: HomeAssistantApi,
+  entityId: string,
+  name: string,
+  description?: string,
+): Promise<ExportCase> {
+  const result = await api.callWS<{ readonly item: ExportCase }>({
+    type: "camera_optics/cases/create",
+    entity_id: entityId,
+    name,
+    description: description || null,
+  });
+  return result.item;
+}

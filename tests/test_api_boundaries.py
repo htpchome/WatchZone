@@ -26,6 +26,7 @@ from custom_components.camera_optics import async_setup
 from custom_components.camera_optics.features.camera_runtime import (
     CameraRuntimeSnapshot,
 )
+from custom_components.camera_optics.features.exports import ExportItem
 from custom_components.camera_optics.providers.media import RecordedMediaResource
 
 
@@ -130,6 +131,51 @@ async def test_registered_control_command_carries_the_ha_user_context(
     assert suspended is True
     assert resume_after == timedelta(seconds=120)
     assert context.user_id is not None
+
+
+async def test_export_list_preserves_a_missing_provider_thumbnail(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """A case-assigned export without a thumbnail remains a valid list item."""
+    await _async_setup_api(hass, tmp_path)
+    item = ExportItem(
+        id="export-1",
+        entity_id="camera.front",
+        camera="front",
+        name="Evidence",
+        created_time=100,
+        in_progress=False,
+        case_id="case-1",
+        case_scope_id="frigate:entry-1",
+        thumbnail_path=None,
+        video_path="/api/camera_optics/exports/media/camera.front/export-1/video",
+        download_path=(
+            "/api/camera_optics/exports/media/camera.front/export-1/video"
+            "?download=true"
+        ),
+        revision="one",
+    )
+    async_list = AsyncMock(return_value=(item,))
+    runtime = SimpleNamespace(exports=SimpleNamespace(async_list=async_list))
+
+    with patch(
+        "custom_components.camera_optics.api.exports.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/exports/list",
+                "entity_ids": ["camera.front"],
+            }
+        )
+        response = await client.receive_json()
+
+    assert response["success"] is True
+    assert response["result"]["items"][0]["thumbnail_path"] is None
+    async_list.assert_awaited_once_with(["camera.front"])
 
 
 async def test_registered_subscription_releases_through_ha_unsubscribe(

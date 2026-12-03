@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+import { listCases, type CaseScope, type ExportCase } from "../../../api/cases";
 import { listExports, type ExportItem } from "../../../api/exports";
 import { EXPORTS_CHANGED_EVENT } from "../../../core/constants";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
@@ -32,6 +33,8 @@ interface ExportsControllerConfig {
 
 /** Owns mixed-camera export loading, processing refresh, and camera filtering. */
 export class ExportsController implements ReactiveController {
+  public cases: readonly ExportCase[] = [];
+  public caseScopes: readonly CaseScope[] = [];
   public items: readonly ExportItem[] = [];
   public loading = false;
   public selectedEntityIds: readonly string[] = [];
@@ -149,6 +152,11 @@ export class ExportsController implements ReactiveController {
     this._host.requestUpdate();
   }
 
+  public addCase(item: ExportCase): void {
+    this.cases = [item, ...this.cases.filter((value) => value.id !== item.id)];
+    this._host.requestUpdate();
+  }
+
   private _sync(): void {
     if (!this._connected) return;
     const config = this._config();
@@ -260,6 +268,8 @@ export class ExportsController implements ReactiveController {
     const { api, exportFilter, placeableId } = this._config();
     const entityIds = this._cameras.map(({ entityId }) => entityId);
     if (!api || entityIds.length === 0) {
+      this.cases = [];
+      this.caseScopes = [];
       this.items = [];
       this.loading = false;
       this._publishFacets(exportFilter, placeableId);
@@ -271,8 +281,12 @@ export class ExportsController implements ReactiveController {
     this.loading = true;
     this._host.requestUpdate();
     try {
+      const casesPromise = listCases(api, entityIds).catch(() => undefined);
       const items = await listExports(api, entityIds);
+      const casesWindow = await casesPromise;
       if (!this._connected || generation !== this._generation) return;
+      this.cases = casesWindow?.items ?? [];
+      this.caseScopes = casesWindow?.scopes ?? [];
       const providerKeys = new Set(
         items.map((item) => exportKey(item.entity_id, item.id)),
       );

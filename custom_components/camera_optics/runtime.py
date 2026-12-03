@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from .backend_log import BackendDiagnosticLog
 from .features.activity_updates import ActivityUpdatesService
 from .features.camera_runtime import CameraRuntimeService
+from .features.cases import CasesService
 from .features.events import EventsService
 from .features.exports import ExportsService
 from .features.hls_prewarm import HlsPrewarmService
@@ -29,6 +30,7 @@ class CameraOpticsRuntime:
     backend_log: BackendDiagnosticLog
     activity_updates: ActivityUpdatesService
     camera_runtime: CameraRuntimeService
+    cases: CasesService
     hls_prewarm: HlsPrewarmService
     live_signaling: LiveSignalingService
     live_connection: LiveConnectionService
@@ -47,6 +49,7 @@ class CameraOpticsRuntime:
         services = (
             ("activity updates", self.activity_updates.async_close),
             ("camera runtime", self.camera_runtime.async_close),
+            ("cases", self.cases.async_close),
             ("HLS pre-warming", self.hls_prewarm.async_close),
             ("live signaling", self.live_signaling.async_close),
             ("PTZ", self.ptz.async_close),

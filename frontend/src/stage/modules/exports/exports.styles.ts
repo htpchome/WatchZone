@@ -26,7 +26,8 @@ export const exportsStyles = css`
       calc(
         var(--wzc-media-day-header-block-size) + 5 *
           var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
-          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding) +
+          var(--wzc-export-case-navigation-block-size, 0px)
       )
     );
     min-block-size: var(
@@ -36,10 +37,65 @@ export const exportsStyles = css`
           var(--wzc-export-list-visible-rows, 3) *
           var(--wzc-event-tile-block-size) +
           var(--wzc-export-list-visible-rows, 3) * var(--wzc-event-list-gap) +
-          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding) +
+          var(--wzc-export-case-navigation-block-size, 0px)
       )
     );
     overflow: hidden;
+  }
+
+  .viewport.with-case-navigation {
+    --wzc-export-case-navigation-block-size: 3.25rem;
+    grid-template-rows:
+      var(--wzc-media-day-header-block-size)
+      var(--wzc-export-case-navigation-block-size) minmax(0, 1fr);
+  }
+
+  .case-navigation {
+    align-items: center;
+    background: var(--wzc-selection-bar-background);
+    box-sizing: border-box;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-inline-size: 0;
+    padding: 0.35rem var(--wzc-export-list-padding);
+  }
+
+  .case-tabs {
+    align-items: stretch;
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-self: start;
+    min-inline-size: min(14rem, 100%);
+  }
+
+  .case-tabs button {
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-button);
+    color: var(--wzc-color-text-2);
+    font: inherit;
+    font-weight: var(--wzc-font-weight-semibold);
+    padding: 0.45rem 0.8rem;
+  }
+
+  .case-tabs button[aria-selected="true"] {
+    background: var(--wzc-color-fill-primary);
+    color: var(--wzc-color-primary);
+  }
+
+  .new-case {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4rem;
+    min-block-size: 2.5rem;
+    padding: 0.35rem 0.7rem;
+    white-space: nowrap;
+  }
+
+  .new-case ha-icon {
+    --mdc-icon-size: 1.2rem;
   }
 
   .scroller {
@@ -84,6 +140,42 @@ export const exportsStyles = css`
   .collection.grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
+  }
+
+  .case-collection {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--wzc-export-list-gap);
+    padding: var(--wzc-export-list-padding);
+  }
+
+  .case-tile {
+    align-items: center;
+    background: var(--wzc-media-tile-background);
+    border-radius: var(--wzc-radius-medium);
+    box-shadow: var(--wzc-shadow-small);
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-block-size: var(--wzc-export-tile-block-size);
+    padding: 0.65rem 0.8rem;
+  }
+
+  .case-icon {
+    color: var(--wzc-color-text-2);
+    display: grid;
+    place-items: center;
+  }
+
+  .case-icon svg {
+    block-size: 2rem;
+    inline-size: 2rem;
+  }
+
+  .case-details {
+    display: grid;
+    gap: 0.3rem;
+    min-inline-size: 0;
   }
 
   .empty {
@@ -285,7 +377,9 @@ export const exportsStyles = css`
 
   .tile-player:focus-visible,
   dialog button:focus-visible,
-  dialog input:focus-visible {
+  dialog input:focus-visible,
+  dialog select:focus-visible,
+  dialog textarea:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -2px;
   }
@@ -304,6 +398,10 @@ export const exportsStyles = css`
     backdrop-filter: var(--wzc-task-dialog-backdrop-filter);
   }
 
+  dialog.wzc-phone-bottom-sheet {
+    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
+  }
+
   dialog::backdrop {
     background: var(--wzc-dialog-scrim-background);
     backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
@@ -320,7 +418,28 @@ export const exportsStyles = css`
     margin: 0;
   }
 
-  .dialog-content input {
+  .dialog-heading {
+    align-items: start;
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .dialog-heading > div {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .dialog-content label {
+    color: var(--wzc-color-text-2);
+    display: grid;
+    font-size: var(--wzc-font-size-small);
+    gap: 0.35rem;
+  }
+
+  .dialog-content input,
+  .dialog-content select,
+  .dialog-content textarea {
     box-sizing: border-box;
     inline-size: 100%;
     min-block-size: 2.75rem;
@@ -330,6 +449,16 @@ export const exportsStyles = css`
     border: 1px solid var(--wzc-color-border-control);
     border-radius: var(--wzc-radius-small);
     font: inherit;
+  }
+
+  .dialog-content textarea {
+    min-block-size: 5rem;
+    resize: vertical;
+  }
+
+  .sheet-close {
+    block-size: 2.75rem;
+    inline-size: 2.75rem;
   }
 
   .dialog-actions {
@@ -361,6 +490,20 @@ export const exportsStyles = css`
   }
 
   @container (max-width: ${responsiveWidths.narrow}) {
+    .case-tabs {
+      min-inline-size: 0;
+    }
+
+    .new-case span {
+      display: none;
+    }
+
+    .new-case {
+      inline-size: 2.75rem;
+      justify-content: center;
+      padding: 0;
+    }
+
     .collection.grid {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -17,6 +17,9 @@ class ExportRecord:
     name: str
     created_time: float
     in_progress: bool
+    case_id: str | None
+    case_scope_id: str | None
+    thumbnail_available: bool
     revision: str
 
 

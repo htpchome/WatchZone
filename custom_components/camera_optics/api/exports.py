@@ -79,8 +79,10 @@ async def ws_exports_list(
     result = []
     for item in items:
         payload = asdict(item)
-        payload["thumbnail_path"] = async_sign_path(
-            hass, item.thumbnail_path, timedelta(hours=1)
+        payload["thumbnail_path"] = (
+            async_sign_path(hass, item.thumbnail_path, timedelta(hours=1))
+            if item.thumbnail_path is not None
+            else None
         )
         result.append(payload)
     connection.send_result(msg["id"], {"items": result})
@@ -234,6 +236,42 @@ async def ws_exports_delete(
     connection.send_result(msg["id"], {"success": True})
 
 
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/exports/job_status",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("export_id"): cv.string,
+    }
+)
+@async_response
+async def ws_exports_job_status(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return native provider export progress when available."""
+    if not _can_read(connection, msg["entity_id"]):
+        connection.send_error(
+            msg["id"], "exports_forbidden", "Camera access is not permitted"
+        )
+        return
+    try:
+        job = await runtime_from_hass(hass).exports.async_job_status(
+            msg["entity_id"], msg["export_id"]
+        )
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_job_failed",
+            "Unable to load export progress",
+            err,
+            operation="Load export progress",
+        )
+        return
+    connection.send_result(
+        msg["id"], {"supported": job is not None, "job": asdict(job) if job else None}
+    )
+
+
 class ExportMediaView(HomeAssistantView):
     """Permission-checked range-capable proxy for export media."""
 
@@ -300,4 +338,5 @@ def async_register(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_exports_create)
     async_register_command(hass, ws_exports_rename)
     async_register_command(hass, ws_exports_delete)
+    async_register_command(hass, ws_exports_job_status)
     hass.http.register_view(ExportMediaView())

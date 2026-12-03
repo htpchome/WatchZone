@@ -15,6 +15,9 @@ from custom_components.camera_optics.providers.frigate.exports import (
     FrigateExportsProvider,
     _normalize_export,
 )
+from custom_components.camera_optics.providers.frigate.export_capabilities import (
+    FrigateExportCapabilities,
+)
 
 
 def test_frigate_export_normalization_is_camera_scoped() -> None:
@@ -45,6 +48,28 @@ def test_frigate_export_normalization_is_camera_scoped() -> None:
         )
         is None
     )
+
+
+def test_frigate_export_normalizes_case_and_missing_thumbnail() -> None:
+    """0.18 case ownership survives even when Frigate has no thumbnail path."""
+    record = _normalize_export(
+        {
+            "id": "export-1",
+            "camera": "front",
+            "name": "Visitor",
+            "date": 1_794_352_800,
+            "in_progress": False,
+            "export_case_id": "case-1",
+            "thumb_path": None,
+        },
+        "front",
+        "frigate:entry-1",
+    )
+
+    assert record is not None
+    assert record.case_id == "case-1"
+    assert record.case_scope_id == "frigate:entry-1"
+    assert record.thumbnail_available is False
 
 
 @pytest.mark.parametrize("status", [404, 405])
@@ -120,13 +145,24 @@ async def test_default_name_matches_frigate_format(monkeypatch) -> None:
     assert name == "front door 1970-01-01 00:00:00 1970-01-01 00:01:05"
 
 
-async def test_create_uses_frigate_integration_service() -> None:
+async def test_create_uses_frigate_integration_service(monkeypatch) -> None:
     """Creation delegates to Frigate's public Home Assistant entity service."""
     provider = FrigateExportsProvider()
     services = SimpleNamespace(
         has_service=Mock(return_value=True), async_call=AsyncMock()
     )
     hass = SimpleNamespace(services=services)
+    source = SimpleNamespace(camera_name="front")
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(native_jobs=False, cases=False)
+        ),
+    )
     context = Context(user_id="user-1")
     created = ExportRecord(
         id="front-abc123",
@@ -134,6 +170,9 @@ async def test_create_uses_frigate_integration_service() -> None:
         name="Front visitor",
         created_time=101,
         in_progress=True,
+        case_id=None,
+        case_scope_id=None,
+        thumbnail_available=True,
         revision="revision",
     )
     provider.async_list_exports = AsyncMock(side_effect=[(), (created,)])
@@ -168,6 +207,17 @@ async def test_create_rejects_unverified_background_job(monkeypatch) -> None:
         has_service=Mock(return_value=True), async_call=AsyncMock()
     )
     hass = SimpleNamespace(services=services)
+    source = SimpleNamespace(camera_name="front")
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(native_jobs=False, cases=False)
+        ),
+    )
     provider.async_list_exports = AsyncMock(return_value=())
     sleep = AsyncMock()
     monkeypatch.setattr(
@@ -193,19 +243,33 @@ async def test_create_rejects_unverified_background_job(monkeypatch) -> None:
     sleep.assert_awaited_once_with(1.0)
 
 
-async def test_create_tolerates_transient_reconciliation_failure() -> None:
+async def test_create_tolerates_transient_reconciliation_failure(monkeypatch) -> None:
     """A temporary list failure after acceptance does not report false failure."""
     provider = FrigateExportsProvider()
     services = SimpleNamespace(
         has_service=Mock(return_value=True), async_call=AsyncMock()
     )
     hass = SimpleNamespace(services=services)
+    source = SimpleNamespace(camera_name="front")
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(native_jobs=False, cases=False)
+        ),
+    )
     created = ExportRecord(
         id="front-abc123",
         camera="front",
         name="Front visitor",
         created_time=101,
         in_progress=True,
+        case_id=None,
+        case_scope_id=None,
+        thumbnail_available=True,
         revision="revision",
     )
     provider.async_list_exports = AsyncMock(
@@ -220,3 +284,76 @@ async def test_create_tolerates_transient_reconciliation_failure() -> None:
     )
 
     assert export_id == "front-abc123"
+
+
+async def test_create_uses_frigate_018_native_job(monkeypatch) -> None:
+    """Frigate 0.18 returns its job ID without broad library reconciliation."""
+    provider = FrigateExportsProvider()
+    source = SimpleNamespace(camera_name="front")
+    request_json = AsyncMock(return_value={"export_id": "front-native"})
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(native_jobs=True, cases=True)
+        ),
+    )
+    monkeypatch.setattr(provider, "_request_json", request_json)
+    provider.async_list_exports = AsyncMock()
+
+    export_id = await provider.async_create_export(
+        SimpleNamespace(),
+        "camera.front",
+        ExportRequest(start_time=100.5, end_time=124.25, name="Front visitor"),
+        Context(user_id="user-1"),
+    )
+
+    assert export_id == "front-native"
+    request_json.assert_awaited_once_with(
+        SimpleNamespace(),
+        source,
+        "POST",
+        "api/export/front/start/100.5/end/124.25",
+        json_body={"source": "recordings", "name": "Front visitor"},
+    )
+    provider.async_list_exports.assert_not_awaited()
+
+
+async def test_frigate_018_success_job_normalizes_to_completed(monkeypatch) -> None:
+    """Frigate's success state becomes the provider-neutral completed state."""
+    provider = FrigateExportsProvider()
+    source = SimpleNamespace(camera_name="front")
+    response = SimpleNamespace(
+        status=200,
+        json=AsyncMock(
+            return_value={
+                "id": "front-native",
+                "status": "success",
+                "progress_percent": 100,
+                "error_message": None,
+            }
+        ),
+        release=Mock(),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(native_jobs=True, cases=True)
+        ),
+    )
+    monkeypatch.setattr(provider, "_request", AsyncMock(return_value=response))
+
+    job = await provider.async_export_job(
+        SimpleNamespace(), "camera.front", "front-native"
+    )
+
+    assert job is not None
+    assert job.state == "completed"
+    assert job.progress_percent == 100

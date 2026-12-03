@@ -9,12 +9,9 @@ from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 
-from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
+from aiohttp import ClientResponse
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from yarl import URL
-
 from ..exports import (
     ExportMediaKind,
     ExportMediaResource,
@@ -22,9 +19,11 @@ from ..exports import (
     ExportRequest,
     ExportsProvider,
 )
+from ..export_jobs import ExportJobsProvider, ExportJobState, ProviderExportJob
+from .export_capabilities import export_capabilities
+from .http import async_consume_json, async_request, async_request_json
 from .source import FrigateSource, async_resolve_source
 
-_REQUEST_TIMEOUT = ClientTimeout(total=15)
 _EXPORT_SERVICE = "export_recording"
 _EXPORT_VERIFY_ATTEMPTS = 60
 _EXPORT_VERIFY_DELAY = 1.0
@@ -43,7 +42,14 @@ class FrigateExportsProvider:
         records = [
             record
             for raw in payload
-            if (record := _normalize_export(raw, source.camera_name)) is not None
+            if (
+                record := _normalize_export(
+                    raw,
+                    source.camera_name,
+                    f"frigate:{source.config_entry.entry_id}",
+                )
+            )
+            is not None
         ]
         return tuple(sorted(records, key=lambda item: item.created_time, reverse=True))
 
@@ -67,6 +73,24 @@ class FrigateExportsProvider:
         request: ExportRequest,
         context: Context,
     ) -> str:
+        source = await async_resolve_source(hass, entity_id)
+        capabilities = await export_capabilities.async_resolve(hass, source)
+        if capabilities.native_jobs:
+            payload = await self._request_json(
+                hass,
+                source,
+                "POST",
+                (
+                    f"api/export/{source.camera_name}/start/{request.start_time}"
+                    f"/end/{request.end_time}"
+                ),
+                json_body={"source": "recordings", "name": request.name},
+            )
+            export_id = payload.get("export_id") if isinstance(payload, dict) else None
+            if not isinstance(export_id, str) or not export_id:
+                raise HomeAssistantError("Frigate returned no export ID")
+            return export_id
+
         if not hass.services.has_service("frigate", _EXPORT_SERVICE):
             raise HomeAssistantError("Frigate export service is unavailable")
 
@@ -104,6 +128,48 @@ class FrigateExportsProvider:
 
         raise HomeAssistantError(
             "Frigate accepted the export request but did not create an export"
+        )
+
+    async def async_export_job(
+        self, hass: HomeAssistant, entity_id: str, export_id: str
+    ) -> ProviderExportJob | None:
+        source = await async_resolve_source(hass, entity_id)
+        capabilities = await export_capabilities.async_resolve(hass, source)
+        if not capabilities.native_jobs:
+            return None
+        response = await self._request(
+            hass,
+            source,
+            "GET",
+            f"api/jobs/export/{export_id}",
+            accepted_errors={404},
+        )
+        if response.status == 404:
+            response.release()
+            return None
+        payload = await _consume_json(response)
+        if not isinstance(payload, dict) or payload.get("id") != export_id:
+            raise HomeAssistantError("Frigate returned invalid export job data")
+        provider_state = payload.get("status")
+        states: dict[object, ExportJobState] = {
+            "queued": "queued",
+            "running": "running",
+            "success": "completed",
+            "failed": "failed",
+            "cancelled": "failed",
+        }
+        state = states.get(provider_state)
+        if state is None:
+            raise HomeAssistantError("Frigate returned invalid export job data")
+        progress = payload.get("progress_percent", 0)
+        if isinstance(progress, bool) or not isinstance(progress, (int, float)):
+            progress = 0
+        error = payload.get("error_message")
+        return ProviderExportJob(
+            id=export_id,
+            state=state,
+            progress_percent=max(0.0, min(100.0, float(progress))),
+            error_message=error if isinstance(error, str) and error else None,
         )
 
     async def async_rename_export(
@@ -207,8 +273,9 @@ class FrigateExportsProvider:
         *,
         json_body: object | None = None,
     ) -> object:
-        response = await self._request(hass, source, method, path, json_body=json_body)
-        return await _consume_json(response)
+        return await async_request_json(
+            hass, source, method, path, json_body=json_body
+        )
 
     async def _request(
         self,
@@ -220,37 +287,23 @@ class FrigateExportsProvider:
         json_body: object | None = None,
         accepted_errors: set[int] | None = None,
     ) -> ClientResponse:
-        session: ClientSession = async_get_clientsession(hass)
-        headers = await source.client.get_auth_headers()
-        response: ClientResponse | None = None
-        try:
-            response = await session.request(
-                method,
-                _url(source.base_url, path),
-                headers=headers,
-                json=json_body,
-                ssl=source.client.validate_ssl,
-                timeout=_REQUEST_TIMEOUT,
-            )
-            if response.status not in (accepted_errors or set()):
-                response.raise_for_status()
-            return response
-        except (ClientError, TimeoutError) as err:
-            if response is not None:
-                response.release()
-            raise HomeAssistantError("Unable to access Frigate exports") from err
+        return await async_request(
+            hass,
+            source,
+            method,
+            path,
+            json_body=json_body,
+            accepted_errors=accepted_errors,
+        )
 
 
 async def _consume_json(response: ClientResponse) -> object:
-    try:
-        return await response.json()
-    except (ClientError, ValueError) as err:
-        raise HomeAssistantError("Frigate returned invalid export data") from err
-    finally:
-        response.release()
+    return await async_consume_json(response)
 
 
-def _normalize_export(raw: object, camera: str) -> ExportRecord | None:
+def _normalize_export(
+    raw: object, camera: str, case_scope_id: str | None = None
+) -> ExportRecord | None:
     if not isinstance(raw, dict) or raw.get("camera") != camera:
         return None
     export_id = raw.get("id")
@@ -267,6 +320,8 @@ def _normalize_export(raw: object, camera: str) -> ExportRecord | None:
         or not isinstance(in_progress, bool)
     ):
         return None
+    raw_case_id = raw.get("export_case_id")
+    case_id = raw_case_id if isinstance(raw_case_id, str) and raw_case_id else None
     material = json.dumps(raw, sort_keys=True, separators=(",", ":"), default=str)
     return ExportRecord(
         id=export_id,
@@ -274,18 +329,16 @@ def _normalize_export(raw: object, camera: str) -> ExportRecord | None:
         name=name,
         created_time=float(created),
         in_progress=in_progress,
+        case_id=case_id,
+        case_scope_id=case_scope_id if case_id else None,
+        thumbnail_available=bool(raw.get("thumb_path")),
         revision=hashlib.sha256(material.encode()).hexdigest()[:16],
     )
 
 
-exports: ExportsProvider = FrigateExportsProvider()
-
-
-def _url(base_url: str, path: str) -> URL:
-    url = URL(base_url)
-    for segment in path.split("/"):
-        url = url / segment
-    return url
+_provider = FrigateExportsProvider()
+exports: ExportsProvider = _provider
+export_jobs: ExportJobsProvider = _provider
 
 
 def _service_time(timestamp: float) -> str:

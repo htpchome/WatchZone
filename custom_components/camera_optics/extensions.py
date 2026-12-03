@@ -10,7 +10,9 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 from .providers.activity_updates import ActivityUpdatesProvider
 from .providers.camera import CameraRuntimeProvider, CameraRuntimeState
+from .providers.cases import CaseRecord, CaseRequest, CasesProvider, CaseScope
 from .providers.events import EventsProvider
+from .providers.export_jobs import ExportJobsProvider, ProviderExportJob
 from .providers.exports import ExportsProvider
 from .providers.live import (
     LiveSignalingProvider,
@@ -37,8 +39,13 @@ __all__ = [
     "ActivityUpdatesProvider",
     "CameraRuntimeProvider",
     "CameraRuntimeState",
+    "CaseRecord",
+    "CaseRequest",
+    "CasesProvider",
+    "CaseScope",
     "EventsProvider",
     "ExportsProvider",
+    "ExportJobsProvider",
     "LiveSignalingProvider",
     "LiveSignalingSession",
     "LiveAvailabilityProvider",
@@ -47,6 +54,7 @@ __all__ = [
     "LiveSourceOption",
     "LiveSourceProvider",
     "ProviderExtension",
+    "ProviderExportJob",
     "ProviderPreparationError",
     "RecordedMediaProvider",
     "PtzProvider",
@@ -58,7 +66,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 10
+EXTENSION_API_VERSION = 11
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 
@@ -82,6 +90,8 @@ class ProviderExtension:
     ptz: PtzProvider | None = None
     events: EventsProvider | None = None
     exports: ExportsProvider | None = None
+    export_jobs: ExportJobsProvider | None = None
+    cases: CasesProvider | None = None
     recordings: RecordingsProvider | None = None
     recorded_media: RecordedMediaProvider | None = None
     reviews: ReviewsProvider | None = None
@@ -202,6 +212,16 @@ class ProviderRegistry:
         """Resolve one platform's optional persistent-export capability."""
         extension = self._platforms.get(platform)
         return extension.exports if extension else None
+
+    def export_jobs(self, platform: str) -> ExportJobsProvider | None:
+        """Resolve one platform's optional native export-job capability."""
+        extension = self._platforms.get(platform)
+        return extension.export_jobs if extension else None
+
+    def cases(self, platform: str) -> CasesProvider | None:
+        """Resolve one platform's optional export-case capability."""
+        extension = self._platforms.get(platform)
+        return extension.cases if extension else None
 
     def recordings(self, platform: str) -> RecordingsProvider | None:
         """Resolve one platform's optional recordings capability."""

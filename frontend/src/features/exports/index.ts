@@ -1,5 +1,6 @@
 import {
   createExport,
+  getExportJobStatus,
   listExports,
   type ExportItem,
   type ExportRange,
@@ -30,6 +31,7 @@ export interface ExportJob {
   readonly entityId: string;
   readonly exportId?: string;
   readonly name: string;
+  readonly progressPercent?: number;
   readonly requestId: string;
   readonly sourceId: string;
   readonly status: ExportJobStatus;
@@ -138,8 +140,31 @@ class ExportJobManager {
     const deadline = Date.now() + EXPORT_JOB_TIMEOUT_MS;
     let missingCount = 0;
     let errorCount = 0;
+    let nativeJobsAvailable: boolean | undefined;
     while (Date.now() < deadline) {
       try {
+        if (nativeJobsAvailable !== false) {
+          const progress = await getExportJobStatus(this._api, {
+            entity_id: job.entityId,
+            id: exportId,
+          });
+          nativeJobsAvailable = progress.supported;
+          if (progress.supported && progress.job) {
+            errorCount = 0;
+            if (progress.job.state === "failed") {
+              this._finish(current, "failed");
+              return;
+            }
+            current = this._replace(current, {
+              progressPercent: progress.job.progress_percent,
+            });
+            if (progress.job.state !== "completed") {
+              await wait(EXPORT_POLL_INTERVAL_MS);
+              current = this._jobs.get(job.requestId) ?? current;
+              continue;
+            }
+          }
+        }
         const items = await listExports(this._api, [job.entityId]);
         const item = items.find((candidate) => candidate.id === exportId);
         errorCount = 0;
