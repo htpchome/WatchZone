@@ -53,7 +53,6 @@ export const moduleDefinition: ModuleDefinition<MinimalCameraModuleConfig> = {
   updateElement(element, config, context) {
     const camera = element as MinimalCameraModule;
     camera.api = context.api;
-    camera.hass = context.hass;
     if (context.localize) camera.localize = context.localize;
     camera.available = Boolean(context.hass?.states[config.camera.entityId]);
     camera.camera = {

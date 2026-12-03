@@ -365,8 +365,8 @@ describe("minimal camera module", () => {
     };
     camera.doubleTapAction = { action: "more-info" };
     camera.tapAction = { action: "none" };
-    const moreInfo = vi.fn();
-    camera.addEventListener("hass-more-info", moreInfo);
+    const hassAction = vi.fn();
+    camera.addEventListener("hass-action", hassAction);
     document.body.append(camera);
     await camera.updateComplete;
     const viewport = camera.shadowRoot?.querySelector<HTMLElement>(
@@ -377,7 +377,14 @@ describe("minimal camera module", () => {
     viewport?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     viewport?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await vi.advanceTimersByTimeAsync(250);
-    expect(moreInfo).toHaveBeenCalledOnce();
+    expect(hassAction).toHaveBeenCalledOnce();
+    expect((hassAction.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
+      action: "double_tap",
+      config: {
+        entity: "camera.front",
+        double_tap_action: { action: "more-info" },
+      },
+    });
   });
 });
 

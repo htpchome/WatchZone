@@ -3407,15 +3407,15 @@ test("keeps minimal camera actions and media controls independent", async ({
   await waitForCameraOpticsDefinition(page);
   await page.locator("camera-optics-card").evaluate((element) => {
     const target = window as unknown as {
-      minimalMoreInfoCount?: number;
+      minimalHassActionCount?: number;
       minimalPipCount?: number;
       minimalFullscreenCount?: number;
     };
-    target.minimalMoreInfoCount = 0;
+    target.minimalHassActionCount = 0;
     target.minimalPipCount = 0;
     target.minimalFullscreenCount = 0;
-    element.addEventListener("hass-more-info", () => {
-      target.minimalMoreInfoCount = (target.minimalMoreInfoCount ?? 0) + 1;
+    element.addEventListener("hass-action", () => {
+      target.minimalHassActionCount = (target.minimalHassActionCount ?? 0) + 1;
     });
     const card = element as HTMLElement & {
       hass: unknown;
@@ -3581,8 +3581,8 @@ test("keeps minimal camera actions and media controls independent", async ({
   expect(
     await page.evaluate(
       () =>
-        (window as unknown as { minimalMoreInfoCount?: number })
-          .minimalMoreInfoCount,
+        (window as unknown as { minimalHassActionCount?: number })
+          .minimalHassActionCount,
     ),
   ).toBe(0);
 
@@ -3608,8 +3608,8 @@ test("keeps minimal camera actions and media controls independent", async ({
   expect(
     await page.evaluate(
       () =>
-        (window as unknown as { minimalMoreInfoCount?: number })
-          .minimalMoreInfoCount,
+        (window as unknown as { minimalHassActionCount?: number })
+          .minimalHassActionCount,
     ),
   ).toBe(0);
 
@@ -3642,8 +3642,8 @@ test("keeps minimal camera actions and media controls independent", async ({
   expect(
     await page.evaluate(
       () =>
-        (window as unknown as { minimalMoreInfoCount?: number })
-          .minimalMoreInfoCount,
+        (window as unknown as { minimalHassActionCount?: number })
+          .minimalHassActionCount,
     ),
   ).toBe(0);
 });

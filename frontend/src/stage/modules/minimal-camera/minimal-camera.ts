@@ -8,11 +8,11 @@ import type {
   LiveConnectionType,
   MinimalCameraMenuPosition,
 } from "../../../core/config";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-} from "../../../core/home-assistant";
-import { performHomeAssistantAction } from "../../../core/home-assistant-actions";
+import type { HomeAssistantApi } from "../../../core/home-assistant";
+import {
+  dispatchHomeAssistantAction,
+  type HomeAssistantActionGesture,
+} from "../../../core/home-assistant-actions";
 import {
   dispatchCameraNativeFullscreenChange,
   isMediaFullscreenActive,
@@ -76,7 +76,6 @@ export class MinimalCameraModule extends LitElement {
     available: { attribute: false, type: Boolean },
     camera: { attribute: false },
     doubleTapAction: { attribute: false },
-    hass: { attribute: false },
     holdAction: { attribute: false },
     activityHighlightMode: { attribute: false },
     localize: { attribute: false },
@@ -168,7 +167,6 @@ export class MinimalCameraModule extends LitElement {
   public api?: HomeAssistantApi;
   public available = false;
   public camera?: MinimalCameraConfig;
-  public hass?: HomeAssistant;
   public activityHighlightMode: ActivityHighlightMode = "both";
   public localize: LocalizeFunction = englishLocalize;
   public menuPosition: MinimalCameraMenuPosition = "top_left";
@@ -510,7 +508,7 @@ export class MinimalCameraModule extends LitElement {
     this._holdTimer = setTimeout(() => {
       this._holdTimer = undefined;
       this._holdFired = true;
-      void this._perform(this.holdAction);
+      this._perform(this.holdAction, "hold");
     }, HOLD_DELAY_MS);
   };
 
@@ -529,12 +527,12 @@ export class MinimalCameraModule extends LitElement {
     if (this._tapTimer !== undefined) {
       clearTimeout(this._tapTimer);
       this._tapTimer = undefined;
-      void this._perform(this.doubleTapAction);
+      this._perform(this.doubleTapAction, "double_tap");
       return;
     }
     this._tapTimer = setTimeout(() => {
       this._tapTimer = undefined;
-      void this._perform(this.tapAction);
+      this._perform(this.tapAction, "tap");
     }, DOUBLE_TAP_DELAY_MS);
   };
 
@@ -542,18 +540,16 @@ export class MinimalCameraModule extends LitElement {
     event.preventDefault();
   };
 
-  private _perform(config: HomeAssistantActionConfig): Promise<void> {
-    if (!this.camera) return Promise.resolve();
+  private _perform(
+    config: HomeAssistantActionConfig,
+    gesture: HomeAssistantActionGesture,
+  ): void {
+    if (!this.camera || config.action === "none") return;
     if (config.action === "open-live-view") {
       this._openLiveDialog();
-      return Promise.resolve();
+      return;
     }
-    return performHomeAssistantAction(
-      this,
-      this.hass,
-      config,
-      this.camera.entityId,
-    );
+    dispatchHomeAssistantAction(this, config, this.camera.entityId, gesture);
   }
 
   private readonly _stopControlEvent = (event: Event): void => {
