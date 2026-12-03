@@ -54,7 +54,7 @@ import { toYamlCardConfig, type YamlCardConfig } from "../core/yaml-config";
 import { defaultStageFlow } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
-import { iconPath, renderIcon } from "../ui/icons";
+import { renderIcon } from "../ui/icons";
 import type {
   SegmentedControlOption,
   SegmentedControlValueDetail,
@@ -71,6 +71,7 @@ import {
 } from "./dirty-state";
 import { HomeAssistantEditorBridge } from "./home-assistant-editor-bridge";
 import type { CameraCapabilityController } from "./camera-capability.controller";
+import { renderCameraDialog, renderRemoveCameraDialog } from "./camera-dialog";
 import {
   additionalCameraSelectionIssue,
   canCommitCameraDraft,
@@ -577,284 +578,64 @@ export class CardEditor extends LitElement {
 
   private _renderCameraDialog() {
     const camera = this._cameraDraft;
-    const capabilities = this._capabilities;
-    const editing = this._editingCameraIndex !== undefined;
     const secondaryOwner = camera
       ? this._groupOwner(this._cameraBaseline?.entity_id ?? camera.entity_id)
       : undefined;
-    return html`<dialog
-      class="camera-editor-dialog"
-      @cancel=${this._cancelCameraEdit}
-    >
-      <form @submit=${this._saveCameraEdit}>
-        <header>
-          <h2>
-            ${
-              editing
-                ? this._t("editor.edit_camera")
-                : this._t("editor.add_camera")
-            }
-          </h2>
-          <ha-icon-button
-            class="dialog-close"
-            .label=${this._t("editor.close_camera_editor")}
-            .path=${iconPath("close")}
-            @click=${this._cancelCameraEdit}
-          ></ha-icon-button>
-        </header>
-        <div class="camera-dialog-content">
-          ${
-            camera
-              ? staticHtml`<${accordionTag}
-                  class="camera-dialog-accordion"
-                  .initialOpen=${this._cameraDialogInitialOpen}
-                >
-                  <${accordionItemTag}
-                    density="compact"
-                    heading=${this._t("editor.camera")}
-                    item-key="camera"
-                    summary-text=${
-                      camera.title || this._cameraName(camera.entity_id)
-                    }
-                  >
-                    <div class="camera-section-fields">
-                      <ha-selector
-                        label=${this._t("editor.camera")}
-                        .hass=${this._hass}
-                        .selector=${CAMERA_SELECTOR}
-                        .value=${camera.entity_id}
-                        .required=${true}
-                        @value-changed=${this._handleCameraEntityChange}
-                      ></ha-selector>
-                      ${this._renderCameraEntityError(camera)}
-                      <div class="camera-title-field">
-                        <ha-input
-                          label=${this._t("editor.camera_title")}
-                          placeholder=${this._t("editor.camera_title_placeholder")}
-                          maxlength=${String(MAX_CAMERA_TITLE_LENGTH)}
-                          .value=${this._cameraTitleInput}
-                          @input=${this._handleCameraTitleInput}
-                        >
-                          <span
-                            class="character-count"
-                            slot="end"
-                            aria-live="polite"
-                          >
-                            ${this._cameraTitleInput.length}/${MAX_CAMERA_TITLE_LENGTH}
-                          </span>
-                        </ha-input>
-                      </div>
-                      ${
-                        camera.additional_camera
-                          ? html`<div class="camera-group-name-field">
-                              <ha-input
-                                label=${this._t("editor.group_name")}
-                                maxlength=${String(MAX_CAMERA_TITLE_LENGTH)}
-                                .value=${this._cameraGroupNameInput}
-                                @input=${this._handleCameraGroupNameInput}
-                              >
-                                <span
-                                  class="character-count"
-                                  slot="end"
-                                  aria-live="polite"
-                                >
-                                  ${this._cameraGroupNameInput.length}/${MAX_CAMERA_TITLE_LENGTH}
-                                </span>
-                              </ha-input>
-                            </div>`
-                          : nothing
-                      }
-                    </div>
-                  </${accordionItemTag}>
-                  <${accordionItemTag}
-                    density="compact"
-                    heading=${this._t("editor.connection_source")}
-                    item-key="connection"
-                    summary-text=${this._connectionName(camera.connection)}
-                  >
-                    <div class="camera-section-fields">
-                      <h3>${this._t("editor.connection_source")}</h3>
-                      <ha-selector
-                        label=${this._t("editor.connection")}
-                        .hass=${this._hass}
-                        .selector=${this._connectionSourceSelector()}
-                        .value=${camera.connection}
-                        .required=${true}
-                        @value-changed=${this._handleConnectionChange}
-                      ></ha-selector>
-                      ${
-                        camera.connection === "home_assistant"
-                          ? this._renderCameraBoolean(
-                              "low_latency_hls",
-                              this._t("editor.low_latency_hls"),
-                              camera.low_latency_hls,
-                            )
-                          : html`<ha-selector
-                                data-camera-config-key="frigate_fallback"
-                                label=${this._t("editor.frigate_fallback")}
-                                .hass=${this._hass}
-                                .selector=${this._frigateFallbackSelector()}
-                                .value=${camera.frigate_fallback}
-                                .required=${true}
-                                @value-changed=${
-                                  this._handleFrigateFallbackChange
-                                }
-                              ></ha-selector>
-                              ${
-                                this._capabilities?.renderStreamSelector(
-                                  this._hass,
-                                  camera.frigate_stream,
-                                  [
-                                    this._t("editor.frigate_stream"),
-                                    this._t("editor.frigate_stream_main"),
-                                    this._t("editor.frigate_stream_help"),
-                                  ],
-                                  this._handleFrigateStreamChange,
-                                ) ?? nothing
-                              }
-                              ${
-                                camera.frigate_fallback === "hls"
-                                  ? this._renderCameraBoolean(
-                                      "low_latency_hls",
-                                      this._t("editor.low_latency_hls"),
-                                      camera.low_latency_hls,
-                                    )
-                                  : nothing
-                              }`
-                      }
-                    </div>
-                  </${accordionItemTag}>
-                  <${accordionItemTag}
-                    density="compact"
-                    heading=${this._t("editor.additional_camera")}
-                    item-key="additional-camera"
-                    summary-text=${this._additionalCameraSummary(camera)}
-                  >
-                    ${this._renderAdditionalCameraSettings(camera)}
-                  </${accordionItemTag}>
-                  <${accordionItemTag}
-                    density="compact"
-                    heading=${this._t("editor.lights")}
-                    item-key="lights"
-                    summary-text=${
-                      secondaryOwner
-                        ? this._t("editor.shared_with_group", {
-                            group:
-                              secondaryOwner.group_name ||
-                              this._cameraName(secondaryOwner.entity_id),
-                          })
-                        : camera.lights.length
-                          ? this._t("editor.light_count", {
-                              count: camera.lights.length,
-                              maximum: MAX_LIGHTS_PER_CAMERA,
-                            })
-                          : this._t("editor.not_configured")
-                    }
-                  >
-                    ${
-                      secondaryOwner
-                        ? html`<p class="empty-camera-section">
-                            ${this._t("editor.shared_with_group", {
-                              group:
-                                secondaryOwner.group_name ||
-                                this._cameraName(secondaryOwner.entity_id),
-                            })}
-                          </p>`
-                        : this._renderLightSettings(camera)
-                    }
-                  </${accordionItemTag}>
-                  <${accordionItemTag}
-                    density="compact"
-                    heading=${this._t("editor.options_controls")}
-                    item-key="options"
-                    summary-text=${this._cameraOptionsSummary(camera)}
-                  >
-                    <div class="camera-section-fields">
-                      ${this._renderCameraBoolean(
-                        "start_live_unmuted_pc_tablet",
-                        this._t("editor.start_unmuted_pc_tablet"),
-                        camera.start_live_unmuted_pc_tablet,
-                      )}
-                      ${this._renderCameraBoolean(
-                        "start_live_unmuted_phone",
-                        this._t("editor.start_unmuted_phone"),
-                        camera.start_live_unmuted_phone,
-                      )}
-                      ${
-                        secondaryOwner
-                          ? nothing
-                          : html`<div class="capability-option">
-                                ${this._renderCameraBoolean(
-                                  "two_way_talk_enabled",
-                                  this._t("editor.two_way_talk"),
-                                  camera.two_way_talk_enabled,
-                                  !capabilities ||
-                                    capabilities.talkPending ||
-                                    capabilities.talk !== true,
-                                )}
-                                <small class="capability-status">
-                                  ${
-                                    !capabilities || capabilities.talkPending
-                                      ? this._t("editor.checking_two_way_talk")
-                                      : capabilities.talk === true
-                                        ? this._t(
-                                            "editor.two_way_talk_available",
-                                          )
-                                        : this._t(
-                                            "editor.two_way_talk_unavailable",
-                                          )
-                                  }
-                                </small>
-                              </div>
-                              <div class="capability-option">
-                                ${this._renderCameraBoolean(
-                                  "ptz_enabled",
-                                  this._t("editor.ptz"),
-                                  camera.ptz_enabled,
-                                  !capabilities ||
-                                    capabilities.ptzPending ||
-                                    capabilities.ptz?.supported !== true,
-                                )}
-                                <small class="capability-status">
-                                  ${
-                                    !capabilities || capabilities.ptzPending
-                                      ? this._t("editor.checking_ptz")
-                                      : capabilities.ptz?.supported === true
-                                        ? this._t("editor.ptz_available")
-                                        : this._t("editor.ptz_unavailable")
-                                  }
-                                </small>
-                              </div>`
-                      }
-                    </div>
-                  </${accordionItemTag}>
-                </${accordionTag}>`
-              : nothing
-          }
-        </div>
-        <footer>
-          <ha-button
-            appearance="plain"
-            variant="brand"
-            size="m"
-            type="button"
-            @click=${this._cancelCameraEdit}
-          >
-            ${this._t("common.cancel")}
-          </ha-button>
-          <ha-button
-            appearance="accent"
-            variant="brand"
-            size="m"
-            type="button"
-            .disabled=${!this._cameraDraftCanCommit()}
-            @click=${this._saveCameraEdit}
-          >
-            ${editing ? this._t("common.update") : this._t("common.add")}
-          </ha-button>
-        </footer>
-      </form>
-    </dialog>`;
+    const sharedLightsGroupName = secondaryOwner
+      ? secondaryOwner.group_name || this._cameraName(secondaryOwner.entity_id)
+      : undefined;
+    const streamSelector =
+      camera?.connection === "frigate_go2rtc"
+        ? (this._capabilities?.renderStreamSelector(
+            this._hass,
+            camera.frigate_stream,
+            [
+              this._t("editor.frigate_stream"),
+              this._t("editor.frigate_stream_main"),
+              this._t("editor.frigate_stream_help"),
+            ],
+            this._handleFrigateStreamChange,
+          ) ?? nothing)
+        : nothing;
+    return renderCameraDialog({
+      additionalCameraSettings: camera
+        ? this._renderAdditionalCameraSettings(camera)
+        : nothing,
+      additionalCameraSummary: camera
+        ? this._additionalCameraSummary(camera)
+        : "",
+      camera,
+      cameraEntityError: camera
+        ? this._renderCameraEntityError(camera)
+        : nothing,
+      cameraGroupNameInput: this._cameraGroupNameInput,
+      cameraName: (entityId) => this._cameraName(entityId),
+      cameraOptionsSummary: camera ? this._cameraOptionsSummary(camera) : "",
+      cameraTitleInput: this._cameraTitleInput,
+      canCommit: this._cameraDraftCanCommit(),
+      capabilities: this._capabilities,
+      connectionName: camera ? this._connectionName(camera.connection) : "",
+      connectionSourceSelector: this._connectionSourceSelector(),
+      editing: this._editingCameraIndex !== undefined,
+      frigateFallbackSelector: this._frigateFallbackSelector(),
+      hass: this._hass,
+      initialOpen: this._cameraDialogInitialOpen,
+      lightSettings:
+        camera && !secondaryOwner ? this._renderLightSettings(camera) : nothing,
+      localize: this._localization.localize,
+      onCameraEntityChange: this._handleCameraEntityChange,
+      onCameraGroupNameInput: this._handleCameraGroupNameInput,
+      onCameraTitleInput: this._handleCameraTitleInput,
+      onCancel: this._cancelCameraEdit,
+      onConnectionChange: this._handleConnectionChange,
+      onFrigateFallbackChange: this._handleFrigateFallbackChange,
+      onFrigateStreamChange: this._handleFrigateStreamChange,
+      onSave: this._saveCameraEdit,
+      renderBoolean: (key, label, value, disabled) =>
+        this._renderCameraBoolean(key, label, value, disabled),
+      sharedLightsGroupName,
+      streamSelector,
+    });
   }
 
   private _renderRemoveCameraDialog() {
@@ -862,38 +643,12 @@ export class CardEditor extends LitElement {
       this._pendingRemoveCameraIndex === undefined
         ? undefined
         : this._config?.cameras[this._pendingRemoveCameraIndex];
-    const name = camera ? this._cameraDisplayName(camera) : "";
-    return html`<dialog
-      class="remove-camera-dialog"
-      @cancel=${this._cancelRemoveCamera}
-    >
-      <form @submit=${this._confirmRemoveCamera}>
-        <header><h2>${this._t("editor.remove_camera_question")}</h2></header>
-        <div class="remove-camera-content">
-          ${this._t("editor.remove_camera_description", { name })}
-        </div>
-        <footer>
-          <ha-button
-            appearance="plain"
-            variant="neutral"
-            size="m"
-            type="button"
-            @click=${this._cancelRemoveCamera}
-          >
-            ${this._t("common.cancel")}
-          </ha-button>
-          <ha-button
-            appearance="accent"
-            variant="danger"
-            size="m"
-            type="button"
-            @click=${this._confirmRemoveCamera}
-          >
-            ${this._t("common.remove")}
-          </ha-button>
-        </footer>
-      </form>
-    </dialog>`;
+    return renderRemoveCameraDialog({
+      cameraName: camera ? this._cameraDisplayName(camera) : "",
+      localize: this._localization.localize,
+      onCancel: this._cancelRemoveCamera,
+      onConfirm: this._confirmRemoveCamera,
+    });
   }
 
   private _renderLightSettings(camera: CameraConfig) {

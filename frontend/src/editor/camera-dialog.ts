@@ -1,0 +1,367 @@
+import { html, nothing } from "lit";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+
+import type { CameraConfig } from "../core/config";
+import {
+  ACCORDION_ITEM_TAG,
+  ACCORDION_TAG,
+  MAX_CAMERA_TITLE_LENGTH,
+  MAX_LIGHTS_PER_CAMERA,
+} from "../core/constants";
+import type { HomeAssistant } from "../core/home-assistant";
+import type { LocalizeFunction } from "../core/localization";
+import { iconPath } from "../ui/icons";
+import type { CameraCapabilityController } from "./camera-capability.controller";
+
+interface ValueChangedEvent extends Event {
+  readonly detail: { readonly value?: unknown };
+}
+
+interface CameraDialogOptions {
+  readonly additionalCameraSettings: unknown;
+  readonly additionalCameraSummary: string;
+  readonly camera?: CameraConfig;
+  readonly cameraEntityError: unknown;
+  readonly cameraGroupNameInput: string;
+  readonly cameraName: (entityId: string) => string;
+  readonly cameraOptionsSummary: string;
+  readonly cameraTitleInput: string;
+  readonly canCommit: boolean;
+  readonly capabilities?: CameraCapabilityController;
+  readonly connectionName: string;
+  readonly connectionSourceSelector: unknown;
+  readonly editing: boolean;
+  readonly frigateFallbackSelector: unknown;
+  readonly hass?: HomeAssistant;
+  readonly initialOpen: string;
+  readonly lightSettings: unknown;
+  readonly localize: LocalizeFunction;
+  readonly onCameraEntityChange: (event: ValueChangedEvent) => void;
+  readonly onCameraGroupNameInput: (event: Event) => void;
+  readonly onCameraTitleInput: (event: Event) => void;
+  readonly onCancel: (event: Event) => void;
+  readonly onConnectionChange: (event: ValueChangedEvent) => void;
+  readonly onFrigateFallbackChange: (event: ValueChangedEvent) => void;
+  readonly onFrigateStreamChange: (event: ValueChangedEvent) => void;
+  readonly onSave: (event: Event) => void;
+  readonly renderBoolean: (
+    key:
+      | "low_latency_hls"
+      | "ptz_enabled"
+      | "start_live_unmuted_pc_tablet"
+      | "start_live_unmuted_phone"
+      | "two_way_talk_enabled",
+    label: string,
+    value: boolean,
+    disabled?: boolean,
+  ) => unknown;
+  readonly sharedLightsGroupName?: string;
+  readonly streamSelector: unknown;
+}
+
+interface RemoveCameraDialogOptions {
+  readonly cameraName: string;
+  readonly localize: LocalizeFunction;
+  readonly onCancel: (event?: Event) => void;
+  readonly onConfirm: (event: Event) => void;
+}
+
+const CAMERA_SELECTOR = {
+  entity: { filter: { domain: "camera" } },
+} as const;
+const accordionTag = unsafeStatic(ACCORDION_TAG);
+const accordionItemTag = unsafeStatic(ACCORDION_ITEM_TAG);
+
+export function renderCameraDialog(options: CameraDialogOptions) {
+  const { camera, capabilities, localize } = options;
+  return html`<dialog class="camera-editor-dialog" @cancel=${options.onCancel}>
+    <form @submit=${options.onSave}>
+      <header>
+        <h2>
+          ${
+            options.editing
+              ? localize("editor.edit_camera")
+              : localize("editor.add_camera")
+          }
+        </h2>
+        <ha-icon-button
+          class="dialog-close"
+          .label=${localize("editor.close_camera_editor")}
+          .path=${iconPath("close")}
+          @click=${options.onCancel}
+        ></ha-icon-button>
+      </header>
+      <div class="camera-dialog-content">
+        ${
+          camera
+            ? staticHtml`<${accordionTag}
+                class="camera-dialog-accordion"
+                .initialOpen=${options.initialOpen}
+              >
+                <${accordionItemTag}
+                  density="compact"
+                  heading=${localize("editor.camera")}
+                  item-key="camera"
+                  summary-text=${
+                    camera.title || options.cameraName(camera.entity_id)
+                  }
+                >
+                  <div class="camera-section-fields">
+                    <ha-selector
+                      label=${localize("editor.camera")}
+                      .hass=${options.hass}
+                      .selector=${CAMERA_SELECTOR}
+                      .value=${camera.entity_id}
+                      .required=${true}
+                      @value-changed=${options.onCameraEntityChange}
+                    ></ha-selector>
+                    ${options.cameraEntityError}
+                    <div class="camera-title-field">
+                      <ha-input
+                        label=${localize("editor.camera_title")}
+                        placeholder=${localize("editor.camera_title_placeholder")}
+                        maxlength=${String(MAX_CAMERA_TITLE_LENGTH)}
+                        .value=${options.cameraTitleInput}
+                        @input=${options.onCameraTitleInput}
+                      >
+                        <span
+                          class="character-count"
+                          slot="end"
+                          aria-live="polite"
+                        >
+                          ${options.cameraTitleInput.length}/${MAX_CAMERA_TITLE_LENGTH}
+                        </span>
+                      </ha-input>
+                    </div>
+                    ${
+                      camera.additional_camera
+                        ? html`<div class="camera-group-name-field">
+                            <ha-input
+                              label=${localize("editor.group_name")}
+                              maxlength=${String(MAX_CAMERA_TITLE_LENGTH)}
+                              .value=${options.cameraGroupNameInput}
+                              @input=${options.onCameraGroupNameInput}
+                            >
+                              <span
+                                class="character-count"
+                                slot="end"
+                                aria-live="polite"
+                              >
+                                ${options.cameraGroupNameInput.length}/${MAX_CAMERA_TITLE_LENGTH}
+                              </span>
+                            </ha-input>
+                          </div>`
+                        : nothing
+                    }
+                  </div>
+                </${accordionItemTag}>
+                <${accordionItemTag}
+                  density="compact"
+                  heading=${localize("editor.connection_source")}
+                  item-key="connection"
+                  summary-text=${options.connectionName}
+                >
+                  <div class="camera-section-fields">
+                    <h3>${localize("editor.connection_source")}</h3>
+                    <ha-selector
+                      label=${localize("editor.connection")}
+                      .hass=${options.hass}
+                      .selector=${options.connectionSourceSelector}
+                      .value=${camera.connection}
+                      .required=${true}
+                      @value-changed=${options.onConnectionChange}
+                    ></ha-selector>
+                    ${
+                      camera.connection === "home_assistant"
+                        ? options.renderBoolean(
+                            "low_latency_hls",
+                            localize("editor.low_latency_hls"),
+                            camera.low_latency_hls,
+                          )
+                        : html`<ha-selector
+                              data-camera-config-key="frigate_fallback"
+                              label=${localize("editor.frigate_fallback")}
+                              .hass=${options.hass}
+                              .selector=${options.frigateFallbackSelector}
+                              .value=${camera.frigate_fallback}
+                              .required=${true}
+                              @value-changed=${options.onFrigateFallbackChange}
+                            ></ha-selector>
+                            ${options.streamSelector}
+                            ${
+                              camera.frigate_fallback === "hls"
+                                ? options.renderBoolean(
+                                    "low_latency_hls",
+                                    localize("editor.low_latency_hls"),
+                                    camera.low_latency_hls,
+                                  )
+                                : nothing
+                            }`
+                    }
+                  </div>
+                </${accordionItemTag}>
+                <${accordionItemTag}
+                  density="compact"
+                  heading=${localize("editor.additional_camera")}
+                  item-key="additional-camera"
+                  summary-text=${options.additionalCameraSummary}
+                >
+                  ${options.additionalCameraSettings}
+                </${accordionItemTag}>
+                <${accordionItemTag}
+                  density="compact"
+                  heading=${localize("editor.lights")}
+                  item-key="lights"
+                  summary-text=${
+                    options.sharedLightsGroupName
+                      ? localize("editor.shared_with_group", {
+                          group: options.sharedLightsGroupName,
+                        })
+                      : camera.lights.length
+                        ? localize("editor.light_count", {
+                            count: camera.lights.length,
+                            maximum: MAX_LIGHTS_PER_CAMERA,
+                          })
+                        : localize("editor.not_configured")
+                  }
+                >
+                  ${
+                    options.sharedLightsGroupName
+                      ? html`<p class="empty-camera-section">
+                          ${localize("editor.shared_with_group", {
+                            group: options.sharedLightsGroupName,
+                          })}
+                        </p>`
+                      : options.lightSettings
+                  }
+                </${accordionItemTag}>
+                <${accordionItemTag}
+                  density="compact"
+                  heading=${localize("editor.options_controls")}
+                  item-key="options"
+                  summary-text=${options.cameraOptionsSummary}
+                >
+                  <div class="camera-section-fields">
+                    ${options.renderBoolean(
+                      "start_live_unmuted_pc_tablet",
+                      localize("editor.start_unmuted_pc_tablet"),
+                      camera.start_live_unmuted_pc_tablet,
+                    )}
+                    ${options.renderBoolean(
+                      "start_live_unmuted_phone",
+                      localize("editor.start_unmuted_phone"),
+                      camera.start_live_unmuted_phone,
+                    )}
+                    ${
+                      options.sharedLightsGroupName
+                        ? nothing
+                        : html`<div class="capability-option">
+                              ${options.renderBoolean(
+                                "two_way_talk_enabled",
+                                localize("editor.two_way_talk"),
+                                camera.two_way_talk_enabled,
+                                !capabilities ||
+                                  capabilities.talkPending ||
+                                  capabilities.talk !== true,
+                              )}
+                              <small class="capability-status">
+                                ${
+                                  !capabilities || capabilities.talkPending
+                                    ? localize("editor.checking_two_way_talk")
+                                    : capabilities.talk === true
+                                      ? localize(
+                                          "editor.two_way_talk_available",
+                                        )
+                                      : localize(
+                                          "editor.two_way_talk_unavailable",
+                                        )
+                                }
+                              </small>
+                            </div>
+                            <div class="capability-option">
+                              ${options.renderBoolean(
+                                "ptz_enabled",
+                                localize("editor.ptz"),
+                                camera.ptz_enabled,
+                                !capabilities ||
+                                  capabilities.ptzPending ||
+                                  capabilities.ptz?.supported !== true,
+                              )}
+                              <small class="capability-status">
+                                ${
+                                  !capabilities || capabilities.ptzPending
+                                    ? localize("editor.checking_ptz")
+                                    : capabilities.ptz?.supported === true
+                                      ? localize("editor.ptz_available")
+                                      : localize("editor.ptz_unavailable")
+                                }
+                              </small>
+                            </div>`
+                    }
+                  </div>
+                </${accordionItemTag}>
+              </${accordionTag}>`
+            : nothing
+        }
+      </div>
+      <footer>
+        <ha-button
+          appearance="plain"
+          variant="brand"
+          size="m"
+          type="button"
+          @click=${options.onCancel}
+        >
+          ${localize("common.cancel")}
+        </ha-button>
+        <ha-button
+          appearance="accent"
+          variant="brand"
+          size="m"
+          type="button"
+          .disabled=${!options.canCommit}
+          @click=${options.onSave}
+        >
+          ${
+            options.editing ? localize("common.update") : localize("common.add")
+          }
+        </ha-button>
+      </footer>
+    </form>
+  </dialog>`;
+}
+
+export function renderRemoveCameraDialog(options: RemoveCameraDialogOptions) {
+  return html`<dialog class="remove-camera-dialog" @cancel=${options.onCancel}>
+    <form @submit=${options.onConfirm}>
+      <header>
+        <h2>${options.localize("editor.remove_camera_question")}</h2>
+      </header>
+      <div class="remove-camera-content">
+        ${options.localize("editor.remove_camera_description", {
+          name: options.cameraName,
+        })}
+      </div>
+      <footer>
+        <ha-button
+          appearance="plain"
+          variant="neutral"
+          size="m"
+          type="button"
+          @click=${options.onCancel}
+        >
+          ${options.localize("common.cancel")}
+        </ha-button>
+        <ha-button
+          appearance="accent"
+          variant="danger"
+          size="m"
+          type="button"
+          @click=${options.onConfirm}
+        >
+          ${options.localize("common.remove")}
+        </ha-button>
+      </footer>
+    </form>
+  </dialog>`;
+}
