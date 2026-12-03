@@ -8,6 +8,7 @@ from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.camera_optics.providers.exports import (
+    ExportMediaKind,
     ExportRecord,
     ExportRequest,
 )
@@ -50,8 +51,8 @@ def test_frigate_export_normalization_is_camera_scoped() -> None:
     )
 
 
-def test_frigate_export_normalizes_case_and_missing_thumbnail() -> None:
-    """0.18 case ownership survives even when Frigate has no thumbnail path."""
+def test_frigate_export_normalizes_case_membership() -> None:
+    """Frigate 0.18 list responses expose case ownership as export_case."""
     record = _normalize_export(
         {
             "id": "export-1",
@@ -59,7 +60,7 @@ def test_frigate_export_normalizes_case_and_missing_thumbnail() -> None:
             "name": "Visitor",
             "date": 1_794_352_800,
             "in_progress": False,
-            "export_case_id": "case-1",
+            "export_case": "case-1",
             "thumb_path": None,
         },
         "front",
@@ -69,7 +70,25 @@ def test_frigate_export_normalizes_case_and_missing_thumbnail() -> None:
     assert record is not None
     assert record.case_id == "case-1"
     assert record.case_scope_id == "frigate:entry-1"
-    assert record.thumbnail_available is False
+
+
+def test_frigate_export_normalizes_nested_case_membership() -> None:
+    """A single-export response may expand the foreign-key case object."""
+    record = _normalize_export(
+        {
+            "id": "export-1",
+            "camera": "front",
+            "name": "Visitor",
+            "date": 1_794_352_800,
+            "in_progress": False,
+            "export_case": {"id": "case-1", "name": "Evidence"},
+        },
+        "front",
+        "frigate:entry-1",
+    )
+
+    assert record is not None
+    assert record.case_id == "case-1"
 
 
 @pytest.mark.parametrize("status", [404, 405])
@@ -129,6 +148,53 @@ async def test_delete_uses_frigate_018_bulk_endpoint(monkeypatch) -> None:
     response.release.assert_called_once()
 
 
+@pytest.mark.parametrize(
+    ("kind", "path", "expected_url"),
+    [
+        (
+            "thumbnail",
+            "/media/frigate/clips/export/front-1.webp",
+            "https://frigate.local/clips/export/front-1.webp",
+        ),
+        (
+            "video",
+            "/media/frigate/exports/front-1.mp4",
+            "https://frigate.local/exports/front-1.mp4",
+        ),
+    ],
+)
+async def test_export_media_resolves_to_frigate_resource(
+    monkeypatch, kind: ExportMediaKind, path: str, expected_url: str
+) -> None:
+    """Real provider media resolution builds a usable upstream URL."""
+    provider = FrigateExportsProvider()
+    client = SimpleNamespace(get_auth_headers=AsyncMock(return_value={"x-auth": "one"}))
+    source = SimpleNamespace(
+        base_url="https://frigate.local",
+        camera_name="front",
+        client=client,
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    provider._validate_export = AsyncMock(
+        return_value={
+            "id": "front-1",
+            "camera": "front",
+            "name": "Front visitor",
+            "thumb_path" if kind == "thumbnail" else "video_path": path,
+        }
+    )
+
+    resource = await provider.async_resolve_export_media(
+        SimpleNamespace(), "camera.front", "front-1", kind
+    )
+
+    assert resource.url == expected_url
+    assert resource.headers == {"x-auth": "one"}
+
+
 async def test_default_name_matches_frigate_format(monkeypatch) -> None:
     """The editable title begins with Frigate's generated title format."""
     provider = FrigateExportsProvider()
@@ -172,7 +238,6 @@ async def test_create_uses_frigate_integration_service(monkeypatch) -> None:
         in_progress=True,
         case_id=None,
         case_scope_id=None,
-        thumbnail_available=True,
         revision="revision",
     )
     provider.async_list_exports = AsyncMock(side_effect=[(), (created,)])
@@ -269,7 +334,6 @@ async def test_create_tolerates_transient_reconciliation_failure(monkeypatch) ->
         in_progress=True,
         case_id=None,
         case_scope_id=None,
-        thumbnail_available=True,
         revision="revision",
     )
     provider.async_list_exports = AsyncMock(

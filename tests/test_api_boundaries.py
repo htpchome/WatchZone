@@ -133,12 +133,12 @@ async def test_registered_control_command_carries_the_ha_user_context(
     assert context.user_id is not None
 
 
-async def test_export_list_preserves_a_missing_provider_thumbnail(
+async def test_export_list_signs_the_provider_thumbnail_proxy(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,
     tmp_path: Path,
 ) -> None:
-    """A case-assigned export without a thumbnail remains a valid list item."""
+    """A case-assigned export exposes its signed thumbnail proxy."""
     await _async_setup_api(hass, tmp_path)
     item = ExportItem(
         id="export-1",
@@ -149,7 +149,9 @@ async def test_export_list_preserves_a_missing_provider_thumbnail(
         in_progress=False,
         case_id="case-1",
         case_scope_id="frigate:entry-1",
-        thumbnail_path=None,
+        thumbnail_path=(
+            "/api/camera_optics/exports/media/camera.front/export-1/thumbnail"
+        ),
         video_path="/api/camera_optics/exports/media/camera.front/export-1/video",
         download_path=(
             "/api/camera_optics/exports/media/camera.front/export-1/video"
@@ -174,7 +176,9 @@ async def test_export_list_preserves_a_missing_provider_thumbnail(
         response = await client.receive_json()
 
     assert response["success"] is True
-    assert response["result"]["items"][0]["thumbnail_path"] is None
+    assert response["result"]["items"][0]["thumbnail_path"].startswith(
+        "/api/camera_optics/exports/media/camera.front/export-1/thumbnail?authSig="
+    )
     async_list.assert_awaited_once_with(["camera.front"])
 
 

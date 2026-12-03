@@ -485,7 +485,6 @@ describe("exports module", () => {
       ...readyExport,
       case_id: evidenceCase.id,
       case_scope_id: evidenceCase.scope_id,
-      thumbnail_path: null,
     };
     const callWS = vi.fn(async (message: { type: string }) => {
       if (message.type === "camera_optics/cases/list") {
@@ -518,6 +517,11 @@ describe("exports module", () => {
     await vi.waitFor(() =>
       expect(module.shadowRoot?.querySelectorAll("[role=tab]")).toHaveLength(2),
     );
+    const thumbnail =
+      module.shadowRoot?.querySelector<HTMLImageElement>(".thumbnail img");
+    expect(thumbnail).not.toBeNull();
+    thumbnail?.dispatchEvent(new Event("error"));
+    await module.updateComplete;
     expect(module.shadowRoot?.querySelector(".thumbnail img")).toBeNull();
     expect(module.shadowRoot?.querySelector(".thumbnail svg")).not.toBeNull();
 
@@ -531,6 +535,15 @@ describe("exports module", () => {
     expect(
       module.shadowRoot?.querySelector(".case-tile")?.textContent,
     ).toContain("1 export");
+
+    module.shadowRoot?.querySelector<HTMLButtonElement>(".case-tile")?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".case-back")).not.toBeNull();
+    expect(
+      module.shadowRoot?.querySelector(".case-detail .tile")?.textContent,
+    ).toContain("Front visitor");
+    module.shadowRoot?.querySelector<HTMLButtonElement>(".case-back")?.click();
+    await module.updateComplete;
 
     module.shadowRoot?.querySelector<HTMLButtonElement>(".new-case")?.click();
     await module.updateComplete;

@@ -29,7 +29,7 @@ async def async_request(
     try:
         response = await session.request(
             method,
-            _url(source.base_url, path),
+            build_url(source.base_url, path),
             headers=headers,
             json=json_body,
             ssl=source.client.validate_ssl,
@@ -69,7 +69,8 @@ async def async_consume_json(response: ClientResponse) -> object:
         response.release()
 
 
-def _url(base_url: str, path: str) -> URL:
+def build_url(base_url: str, path: str) -> URL:
+    """Join a Frigate-relative path to its configured base URL."""
     url = URL(base_url)
     for segment in path.split("/"):
         url = url / segment

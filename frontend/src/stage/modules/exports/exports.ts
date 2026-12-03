@@ -68,8 +68,10 @@ export class ExportsModule extends LitElement {
     _caseEntityId: { state: true },
     _caseName: { state: true },
     _creatingCase: { state: true },
+    _failedThumbnailKeys: { state: true },
     _layout: { state: true },
     _mutating: { state: true },
+    _selectedCase: { state: true },
   };
 
   public api?: HomeAssistantApi;
@@ -86,6 +88,7 @@ export class ExportsModule extends LitElement {
   private _caseEntityId = "";
   private _caseName = "";
   private _creatingCase = false;
+  private _failedThumbnailKeys = new Set<string>();
   private _draftTitle = "";
   private _editing?: ExportItem;
   private _hoverPreviewGeneration = 0;
@@ -94,6 +97,7 @@ export class ExportsModule extends LitElement {
   private _lastMousePreviewPoint?: { readonly x: number; readonly y: number };
   private _layout: "grid" | "list" = "list";
   private _mutating = false;
+  private _selectedCase?: ExportCase;
   private readonly _bottomSheet = new BottomSheetController(
     () => CLIENT_PROFILE.isPhone,
     () => this.renderRoot.querySelector("dialog"),
@@ -169,9 +173,11 @@ export class ExportsModule extends LitElement {
         })}
       >
         <wzc-media-day-header
-          .label=${this.localize(
-            activePage === "cases" ? "cases.header" : "exports.header",
-          )}
+          .label=${
+            activePage === "cases"
+              ? (this._selectedCase?.name ?? this.localize("cases.header"))
+              : this.localize("exports.header")
+          }
         >
           ${
             activePage === "exports"
@@ -256,7 +262,7 @@ export class ExportsModule extends LitElement {
                 type="button"
                 role="tab"
                 aria-selected=${this._activePage === "exports"}
-                @click=${() => (this._activePage = "exports")}
+                @click=${this._showExports}
               >
                 ${this.localize("exports.header")}
               </button>
@@ -264,7 +270,7 @@ export class ExportsModule extends LitElement {
                 type="button"
                 role="tab"
                 aria-selected=${this._activePage === "cases"}
-                @click=${() => (this._activePage = "cases")}
+                @click=${this._showCases}
               >
                 ${this.localize("cases.header")}
               </button>
@@ -285,6 +291,7 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCases() {
+    if (this._selectedCase) return this._renderCaseContents(this._selectedCase);
     if (this._exports.cases.length === 0) {
       return html`<div class="empty">${this.localize("cases.empty")}</div>`;
     }
@@ -301,13 +308,15 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCase(item: ExportCase) {
-    const exportCount = this._exports.items.filter(
-      (value) =>
-        value.case_id === item.id && value.case_scope_id === item.scope_id,
-    ).length;
-    return html`<article class="case-tile">
+    const exportCount = this._caseItems(item).length;
+    return html`<button
+      class="case-tile"
+      type="button"
+      aria-label=${this.localize("cases.open", { name: item.name })}
+      @click=${() => (this._selectedCase = item)}
+    >
       <span class="case-icon" aria-hidden="true">${renderIcon("export")}</span>
-      <div class="case-details">
+      <span class="case-details">
         <span class="title">${item.name}</span>
         ${
           item.description
@@ -315,10 +324,51 @@ export class ExportsModule extends LitElement {
             : nothing
         }
         <span class="metadata">
-          ${this.localize("cases.export_count", { count: exportCount })}
+          ${this.localize(
+            exportCount === 1 ? "cases.export_count_one" : "cases.export_count",
+            { count: exportCount },
+          )}
         </span>
-      </div>
-    </article>`;
+      </span>
+      <ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon>
+    </button>`;
+  }
+
+  private _renderCaseContents(item: ExportCase) {
+    const items = this._caseItems(item);
+    return html`<div class="case-detail">
+      <button
+        class="case-back wzc-button"
+        type="button"
+        @click=${this._showCases}
+      >
+        <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
+        <span>${this.localize("cases.back")}</span>
+      </button>
+      ${
+        item.description
+          ? html`<p class="case-description">${item.description}</p>`
+          : nothing
+      }
+      ${
+        items.length === 0
+          ? html`<div class="empty">${this.localize("cases.no_exports")}</div>`
+          : html`<div class=${`collection ${this._layout}`}>
+              ${repeat(
+                items,
+                (exportItem) => `${exportItem.entity_id}:${exportItem.id}`,
+                (exportItem) => this._renderItem(exportItem),
+              )}
+            </div>`
+      }
+    </div>`;
+  }
+
+  private _caseItems(item: ExportCase): readonly ExportItem[] {
+    return this._exports.items.filter(
+      (value) =>
+        value.case_id === item.id && value.case_scope_id === item.scope_id,
+    );
   }
 
   private _renderItem(item: ExportLibraryItem) {
@@ -326,6 +376,9 @@ export class ExportsModule extends LitElement {
     const stalled = isExportStalled(item);
     const camera = this._exports.cameraLabel(item.entity_id, item.camera);
     const title = this.localize("exports.open", { title: item.name });
+    const thumbnailFailed = this._failedThumbnailKeys.has(
+      this._thumbnailKey(item),
+    );
     return html`<article
       class="tile"
       @click=${(event: MouseEvent) => this._activateTile(event, item)}
@@ -353,7 +406,7 @@ export class ExportsModule extends LitElement {
       }
       <div class="thumbnail">
         ${
-          item.in_progress || !item.thumbnail_path
+          item.in_progress || !item.thumbnail_path || thumbnailFailed
             ? renderIcon("export")
             : html`<img
                 src=${
@@ -361,6 +414,7 @@ export class ExportsModule extends LitElement {
                   item.thumbnail_path
                 }
                 alt=""
+                @error=${() => this._markThumbnailFailed(item)}
               />`
         }
         ${
@@ -685,6 +739,26 @@ export class ExportsModule extends LitElement {
     this._caseDescription = "";
     this._creatingCase = true;
   };
+
+  private readonly _showExports = (): void => {
+    this._selectedCase = undefined;
+    this._activePage = "exports";
+  };
+
+  private readonly _showCases = (): void => {
+    this._selectedCase = undefined;
+    this._activePage = "cases";
+  };
+
+  private _thumbnailKey(item: ExportItem): string {
+    return `${item.entity_id}:${item.id}:${item.revision}`;
+  }
+
+  private _markThumbnailFailed(item: ExportItem): void {
+    const key = this._thumbnailKey(item);
+    if (this._failedThumbnailKeys.has(key)) return;
+    this._failedThumbnailKeys = new Set(this._failedThumbnailKeys).add(key);
+  }
 
   private readonly _closeDialog = (): void => {
     if (this._mutating) return;

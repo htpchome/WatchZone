@@ -143,10 +143,8 @@ class ExportsService:
                 in_progress=record.in_progress,
                 case_id=record.case_id,
                 case_scope_id=record.case_scope_id,
-                thumbnail_path=(
-                    self._media_path(encoded_entity, record.id, "thumbnail")
-                    if record.thumbnail_available
-                    else None
+                thumbnail_path=self._media_path(
+                    encoded_entity, record.id, "thumbnail"
                 ),
                 video_path=self._media_path(encoded_entity, record.id, "video"),
                 download_path=(

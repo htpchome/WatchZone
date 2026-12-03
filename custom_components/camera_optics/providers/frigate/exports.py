@@ -21,7 +21,7 @@ from ..exports import (
 )
 from ..export_jobs import ExportJobsProvider, ExportJobState, ProviderExportJob
 from .export_capabilities import export_capabilities
-from .http import async_consume_json, async_request, async_request_json
+from .http import async_consume_json, async_request, async_request_json, build_url
 from .source import FrigateSource, async_resolve_source
 
 _EXPORT_SERVICE = "export_recording"
@@ -243,7 +243,7 @@ class FrigateExportsProvider:
             )
         )
         return ExportMediaResource(
-            url=str(_url(source.base_url, f"{root}/{source_filename}")),
+            url=str(build_url(source.base_url, f"{root}/{source_filename}")),
             headers=headers,
             content_type=("image/webp" if kind == "thumbnail" else "video/mp4"),
             filename=filename,
@@ -320,8 +320,10 @@ def _normalize_export(
         or not isinstance(in_progress, bool)
     ):
         return None
-    raw_case_id = raw.get("export_case_id")
-    case_id = raw_case_id if isinstance(raw_case_id, str) and raw_case_id else None
+    raw_case = raw.get("export_case")
+    if isinstance(raw_case, dict):
+        raw_case = raw_case.get("id")
+    case_id = raw_case if isinstance(raw_case, str) and raw_case else None
     material = json.dumps(raw, sort_keys=True, separators=(",", ":"), default=str)
     return ExportRecord(
         id=export_id,
@@ -331,7 +333,6 @@ def _normalize_export(
         in_progress=in_progress,
         case_id=case_id,
         case_scope_id=case_scope_id if case_id else None,
-        thumbnail_available=bool(raw.get("thumb_path")),
         revision=hashlib.sha256(material.encode()).hexdigest()[:16],
     )
 

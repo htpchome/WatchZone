@@ -150,15 +150,30 @@ export const exportsStyles = css`
   }
 
   .case-tile {
+    appearance: none;
     align-items: center;
     background: var(--wzc-media-tile-background);
     border-radius: var(--wzc-radius-medium);
     box-shadow: var(--wzc-shadow-small);
     display: grid;
     gap: 0.75rem;
-    grid-template-columns: auto minmax(0, 1fr);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     min-block-size: var(--wzc-export-tile-block-size);
     padding: 0.65rem 0.8rem;
+    text-align: start;
+    inline-size: 100%;
+  }
+
+  .case-tile:hover {
+    background: var(--wzc-media-tile-hover-background);
+  }
+
+  .case-tile:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: -2px;
   }
 
   .case-icon {
@@ -176,6 +191,26 @@ export const exportsStyles = css`
     display: grid;
     gap: 0.3rem;
     min-inline-size: 0;
+  }
+
+  .case-detail {
+    box-sizing: border-box;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .case-back {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.35rem;
+    justify-self: start;
+    margin: var(--wzc-export-list-padding) var(--wzc-export-list-padding) 0;
+  }
+
+  .case-description {
+    color: var(--wzc-color-text-2);
+    margin: 0;
+    padding: 0 var(--wzc-export-list-padding);
   }
 
   .empty {
