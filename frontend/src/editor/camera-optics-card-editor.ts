@@ -71,6 +71,11 @@ import {
 } from "./dirty-state";
 import { HomeAssistantEditorBridge } from "./home-assistant-editor-bridge";
 import type { CameraCapabilityController } from "./camera-capability.controller";
+import {
+  additionalCameraSelectionIssue,
+  canCommitCameraDraft,
+  createGroupedSecondaryCamera,
+} from "./camera-draft-policy";
 import { renderCameraSettings } from "./camera-settings-section";
 import {
   renderInteractionSettings,
@@ -1812,94 +1817,32 @@ export class CardEditor extends LitElement {
     this._applyDraft(normalizeCardConfig({ ...this._config, cameras }), true);
   }
 
-  private _cameraDraftIsValid(): boolean {
-    const draft = this._cameraDraft;
-    if (!draft?.entity_id.startsWith("camera.")) return false;
-    const duplicate =
-      this._config?.cameras.some(
-        (camera, index) =>
-          camera.entity_id === draft.entity_id &&
-          index !== this._editingCameraIndex,
-      ) ?? false;
-    if (duplicate) return false;
-    const group = draft.additional_camera;
-    if (!group) return true;
-    if (this._additionalCameraSelectionError(draft) || !draft.group_name)
-      return false;
-    if (this._secondaryCameraDraft?.entity_id !== group.entity_id) return false;
-    const normalizedTitle = draft.group_name.trim().toLocaleLowerCase();
-    const memberNames = [
-      draft.title || this._cameraName(draft.entity_id),
-      this._secondaryCameraDraft.title || this._cameraName(group.entity_id),
-    ];
-    if (
-      memberNames.some(
-        (name) => name.trim().toLocaleLowerCase() === normalizedTitle,
-      )
-    ) {
-      return false;
-    }
-    return !(
-      this._config?.cameras.some(
-        (camera, index) =>
-          index !== this._editingCameraIndex &&
-          camera.additional_camera &&
-          camera.group_name?.trim().toLocaleLowerCase() === normalizedTitle,
-      ) ?? false
-    );
-  }
-
   private _additionalCameraSelectionError(camera: CameraConfig): string {
-    const entityId = camera.additional_camera?.entity_id;
-    if (!entityId) return "";
-    if (entityId === camera.entity_id) {
-      return this._t("editor.additional_camera_same_as_main");
-    }
-    const currentSecondaryId =
-      this._cameraBaseline?.additional_camera?.entity_id;
-    const alreadyConfigured = this._config?.cameras.some(
-      ({ entity_id: configuredId }) =>
-        configuredId === entityId && configuredId !== currentSecondaryId,
+    const issue = additionalCameraSelectionIssue(
+      camera,
+      this._config?.cameras ?? [],
+      this._cameraBaseline?.additional_camera?.entity_id,
     );
-    if (alreadyConfigured) {
-      return this._t("editor.additional_camera_already_configured");
-    }
-    if (
-      (this._config?.cameras.length ?? 0) >= MAX_CAMERAS &&
-      !currentSecondaryId
-    ) {
-      return this._t("editor.additional_camera_limit_reached");
-    }
-    return "";
+    return issue ? this._t(`editor.additional_camera_${issue}`) : "";
   }
 
   private _createGroupedSecondary(
     main: CameraConfig,
     entityId: string,
   ): CameraConfig {
-    return {
-      ...createDefaultCameraConfig(entityId),
-      connection: main.connection,
-      frigate_fallback: main.frigate_fallback,
-      low_latency_hls: main.low_latency_hls,
-      start_live_unmuted_pc_tablet: main.start_live_unmuted_pc_tablet,
-      start_live_unmuted_phone: main.start_live_unmuted_phone,
-    };
+    return createGroupedSecondaryCamera(main, entityId);
   }
 
   private _cameraDraftCanCommit(): boolean {
-    if (!this._cameraDraftIsValid() || !this._cameraDraft) return false;
-    if (!this._cameraBaseline) return true;
-    if (!cameraConfigEquals(this._cameraDraft, this._cameraBaseline))
-      return true;
-    return Boolean(
-      this._secondaryCameraDraft &&
-      (!this._secondaryCameraBaseline ||
-        !cameraConfigEquals(
-          this._secondaryCameraDraft,
-          this._secondaryCameraBaseline,
-        )),
-    );
+    return canCommitCameraDraft({
+      baseline: this._cameraBaseline,
+      cameraName: (entityId) => this._cameraName(entityId),
+      cameras: this._config?.cameras ?? [],
+      draft: this._cameraDraft,
+      editingCameraIndex: this._editingCameraIndex,
+      secondaryBaseline: this._secondaryCameraBaseline,
+      secondaryDraft: this._secondaryCameraDraft,
+    });
   }
 
   private _cameraName(entityId: string): string {
@@ -2407,45 +2350,6 @@ function eventString(event: ValueChangedEvent): string {
   return typeof event.detail.value === "string"
     ? event.detail.value.trim()
     : "";
-}
-
-function cameraConfigEquals(left: CameraConfig, right: CameraConfig): boolean {
-  return (
-    additionalCameraEqual(left.additional_camera, right.additional_camera) &&
-    left.entity_id === right.entity_id &&
-    left.connection === right.connection &&
-    left.frigate_fallback === right.frigate_fallback &&
-    left.frigate_stream === right.frigate_stream &&
-    left.group_name === right.group_name &&
-    linkedLightsEqual(left.lights, right.lights) &&
-    left.low_latency_hls === right.low_latency_hls &&
-    left.ptz_enabled === right.ptz_enabled &&
-    left.start_live_unmuted_pc_tablet === right.start_live_unmuted_pc_tablet &&
-    left.start_live_unmuted_phone === right.start_live_unmuted_phone &&
-    left.title === right.title &&
-    left.two_way_talk_enabled === right.two_way_talk_enabled
-  );
-}
-
-function additionalCameraEqual(
-  left: CameraConfig["additional_camera"],
-  right: CameraConfig["additional_camera"],
-): boolean {
-  return left?.entity_id === right?.entity_id && left?.layout === right?.layout;
-}
-
-function linkedLightsEqual(
-  left: CameraConfig["lights"],
-  right: CameraConfig["lights"],
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every(
-      (value, index) =>
-        value.entity_id === right[index]?.entity_id &&
-        value.icon === right[index]?.icon,
-    )
-  );
 }
 
 function interactionSetsEqual(
