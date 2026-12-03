@@ -1,5 +1,7 @@
 import type { HomeAssistantApi } from "../core/home-assistant";
 import type { LiveConnectionType } from "../core/config";
+import { MAX_PROVIDER_CACHE_ENTRIES } from "../core/constants";
+import { LruCache } from "../core/lru-cache";
 
 export interface TalkConnection {
   readonly localStream: MediaStream;
@@ -23,7 +25,10 @@ async function provider(): Promise<InstanceType<HomeAssistantTalkProvider>> {
 type FrigateTalkProvider = typeof import("./frigate/talk").FrigateTalkProvider;
 let frigateProviderPromise:
   Promise<InstanceType<FrigateTalkProvider>> | undefined;
-const capabilityCache = new WeakMap<object, Map<string, Promise<boolean>>>();
+const capabilityCache = new WeakMap<
+  object,
+  LruCache<string, Promise<boolean>>
+>();
 
 async function frigateProvider(): Promise<InstanceType<FrigateTalkProvider>> {
   return (frigateProviderPromise ??= import("./frigate/talk").then(
@@ -38,7 +43,9 @@ export class TalkSourceResolver {
     connection: LiveConnectionType,
     entityId: string,
   ): Promise<boolean> {
-    const cache = capabilityCache.get(api.identity) ?? new Map();
+    const cache =
+      capabilityCache.get(api.identity) ??
+      new LruCache<string, Promise<boolean>>(MAX_PROVIDER_CACHE_ENTRIES);
     capabilityCache.set(api.identity, cache);
     const key = `${connection}:${entityId}`;
     const existing = cache.get(key);
@@ -53,10 +60,10 @@ export class TalkSourceResolver {
     cache.set(key, result);
     try {
       const supported = await result;
-      if (!supported && cache.get(key) === result) cache.delete(key);
+      if (!supported && cache.peek(key) === result) cache.delete(key);
       return supported;
     } catch (error) {
-      if (cache.get(key) === result) cache.delete(key);
+      if (cache.peek(key) === result) cache.delete(key);
       throw error;
     }
   }

@@ -9,10 +9,12 @@ import type {
   HomeAssistantApi,
   HomeAssistantUnsubscribe,
 } from "../../../core/home-assistant";
+import { MAX_PROVIDER_CACHE_ENTRIES } from "../../../core/constants";
+import { LruCache } from "../../../core/lru-cache";
 
 const capabilityCache = new WeakMap<
   HomeAssistantApi["identity"],
-  Map<string, Promise<PtzCapability>>
+  LruCache<string, Promise<PtzCapability>>
 >();
 
 /** PTZ operations exposed by CameraOptics's Home Assistant backend adapter. */
@@ -23,14 +25,14 @@ export class HomeAssistantPtzProvider {
   ): Promise<PtzCapability> {
     let cameras = capabilityCache.get(api.identity);
     if (!cameras) {
-      cameras = new Map();
+      cameras = new LruCache(MAX_PROVIDER_CACHE_ENTRIES);
       capabilityCache.set(api.identity, cameras);
     }
     const existing = cameras.get(entityId);
     if (existing) return existing;
     const request = getPtzCapability(api, "home_assistant", entityId).catch(
       (error: unknown) => {
-        cameras?.delete(entityId);
+        if (cameras?.peek(entityId) === request) cameras.delete(entityId);
         throw error;
       },
     );

@@ -12,6 +12,8 @@ import {
   type MediaConnectionOptions,
   type MediaSessionLease,
 } from "../core/media-session-manager";
+import { MAX_PROVIDER_CACHE_ENTRIES } from "../core/constants";
+import { LruCache } from "../core/lru-cache";
 import {
   resolveFrigateLiveTransportPolicy,
   type FrigateLiveTransportPolicy,
@@ -23,9 +25,14 @@ type HomeAssistantProvider =
 let providerPromise: Promise<InstanceType<HomeAssistantProvider>> | undefined;
 type FrigateProvider = typeof import("./frigate/live").FrigateLiveProvider;
 let frigateProviderPromise: Promise<InstanceType<FrigateProvider>> | undefined;
+interface FrigateSourceCacheEntry {
+  descriptor?: FrigateGo2RtcLiveSourceDescriptor;
+  request: Promise<FrigateGo2RtcLiveSourceDescriptor>;
+}
+
 const frigateSources = new WeakMap<
   HomeAssistantApi["identity"],
-  Map<string, FrigateGo2RtcLiveSourceDescriptor>
+  LruCache<string, FrigateSourceCacheEntry>
 >();
 
 async function getHomeAssistantProvider(): Promise<
@@ -56,20 +63,32 @@ export class LiveSourceResolver {
     sourceKey?: string,
   ): Promise<FrigateGo2RtcLiveSourceDescriptor> {
     const cacheKey = `${entityId}:${sourceKey ?? ""}`;
-    const cached = this.cachedFrigate(api, entityId, sourceKey);
-    if (cached) return cached;
-    const descriptor = await resolveLiveSource(
+    const sources =
+      frigateSources.get(api.identity) ??
+      new LruCache<string, FrigateSourceCacheEntry>(MAX_PROVIDER_CACHE_ENTRIES);
+    frigateSources.set(api.identity, sources);
+    const cached = sources.get(cacheKey);
+    if (cached) return cached.request;
+
+    const entry = {} as FrigateSourceCacheEntry;
+    entry.request = resolveLiveSource(
       api,
       "frigate_go2rtc",
       entityId,
       sourceKey,
-    );
-    if (descriptor.type !== "frigate_go2rtc")
-      throw new Error("Frigate go2rtc source is unavailable");
-    const sources = frigateSources.get(api.identity) ?? new Map();
-    sources.set(cacheKey, descriptor);
-    frigateSources.set(api.identity, sources);
-    return descriptor;
+    )
+      .then((descriptor) => {
+        if (descriptor.type !== "frigate_go2rtc")
+          throw new Error("Frigate go2rtc source is unavailable");
+        entry.descriptor = descriptor;
+        return descriptor;
+      })
+      .catch((error: unknown) => {
+        if (sources.peek(cacheKey) === entry) sources.delete(cacheKey);
+        throw error;
+      });
+    sources.set(cacheKey, entry);
+    return entry.request;
   }
 
   public cachedFrigate(
@@ -79,7 +98,7 @@ export class LiveSourceResolver {
   ): FrigateGo2RtcLiveSourceDescriptor | undefined {
     return frigateSources
       .get(api.identity)
-      ?.get(`${entityId}:${sourceKey ?? ""}`);
+      ?.get(`${entityId}:${sourceKey ?? ""}`)?.descriptor;
   }
 
   public connectionKey(

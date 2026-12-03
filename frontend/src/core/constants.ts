@@ -27,6 +27,8 @@ export const EXPORTS_MODULE_TYPE = "exports";
 export const REVIEWS_MODULE_TYPE = "reviews";
 export const RECORDINGS_MODULE_TYPE = "recordings";
 export const MAX_CAMERAS = 12;
+// Retain automatic plus alternate provider identities without unbounded churn.
+export const MAX_PROVIDER_CACHE_ENTRIES = MAX_CAMERAS * 4;
 export const MAX_CARD_TITLE_LENGTH = 64;
 export const MAX_CAMERA_TITLE_LENGTH = 24;
 export const MAX_LIGHTS_PER_CAMERA = 2;

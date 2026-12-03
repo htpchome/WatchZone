@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FrigateGo2RtcLiveSourceDescriptor } from "../src/api/live-source";
+import { MAX_PROVIDER_CACHE_ENTRIES } from "../src/core/constants";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import { LiveSourceResolver } from "../src/providers/live-source-resolver";
 
@@ -95,5 +96,64 @@ describe("live source identity", () => {
       entity_id: "camera.front",
       source_key: "front_sub",
     });
+  });
+
+  it("coalesces concurrent resolution for one source", async () => {
+    const api = {
+      identity: {},
+      callWS: vi.fn(async () => ({
+        id: "frigate_go2rtc:entry-home:front",
+        type: "frigate_go2rtc",
+        frigate_instance_id: "frigate",
+        stream_name: "front",
+      })),
+      resolveUrl: (path: string) => path,
+      subscribeMessage: vi.fn(),
+    } as unknown as HomeAssistantApi;
+    const first = new LiveSourceResolver();
+    const replacement = new LiveSourceResolver();
+
+    const [left, right] = await Promise.all([
+      first.resolveFrigate(api, "camera.front"),
+      replacement.resolveFrigate(api, "camera.front"),
+    ]);
+
+    expect(left).toBe(right);
+    expect(api.callWS).toHaveBeenCalledOnce();
+  });
+
+  it("bounds descriptors per Home Assistant connection", async () => {
+    const api = {
+      identity: {},
+      callWS: vi.fn(async (message: { source_key?: string }) => ({
+        id: `frigate_go2rtc:entry-home:${message.source_key}`,
+        type: "frigate_go2rtc",
+        frigate_instance_id: "frigate",
+        stream_name: message.source_key,
+        source_key: message.source_key,
+      })),
+      resolveUrl: (path: string) => path,
+      subscribeMessage: vi.fn(),
+    } as unknown as HomeAssistantApi;
+    const resolver = new LiveSourceResolver();
+
+    for (let index = 0; index <= MAX_PROVIDER_CACHE_ENTRIES; index += 1) {
+      await resolver.resolveFrigate(
+        api,
+        "camera.front",
+        `front_${String(index)}`,
+      );
+    }
+
+    expect(
+      resolver.cachedFrigate(api, "camera.front", "front_0"),
+    ).toBeUndefined();
+    expect(
+      resolver.cachedFrigate(
+        api,
+        "camera.front",
+        `front_${String(MAX_PROVIDER_CACHE_ENTRIES)}`,
+      ),
+    ).toBeDefined();
   });
 });
