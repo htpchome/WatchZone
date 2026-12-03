@@ -71,13 +71,34 @@ export const exportsStyles = css`
   }
 
   .case-tabs button {
+    align-items: center;
     background: transparent;
     border: 0;
     border-radius: var(--wzc-radius-button);
     color: var(--wzc-color-text-2);
+    display: inline-flex;
     font: inherit;
     font-weight: var(--wzc-font-weight-semibold);
+    gap: 0.4rem;
+    justify-content: center;
     padding: 0.45rem 0.8rem;
+  }
+
+  .case-tabs button > span:first-child,
+  .case-tabs button > ha-icon {
+    block-size: 1.15rem;
+    flex: 0 0 1.15rem;
+    inline-size: 1.15rem;
+  }
+
+  .case-tabs button svg {
+    block-size: 100%;
+    display: block;
+    inline-size: 100%;
+  }
+
+  .case-tabs button > ha-icon {
+    --mdc-icon-size: 1.15rem;
   }
 
   .case-tabs button[aria-selected="true"] {
@@ -85,17 +106,31 @@ export const exportsStyles = css`
     color: var(--wzc-color-primary);
   }
 
-  .new-case {
+  .case-actions {
     align-items: center;
-    display: inline-flex;
-    gap: 0.4rem;
-    min-block-size: 2.5rem;
-    padding: 0.35rem 0.7rem;
-    white-space: nowrap;
+    display: flex;
+    gap: 0.25rem;
   }
 
-  .new-case ha-icon {
-    --mdc-icon-size: 1.2rem;
+  .case-control {
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-button);
+    block-size: 2.75rem;
+    color: var(--wzc-color-text-2);
+    display: grid;
+    inline-size: 2.75rem;
+    padding: 0;
+    place-items: center;
+  }
+
+  .case-control ha-icon {
+    --mdc-icon-size: 1.5rem;
+  }
+
+  .case-control:hover {
+    background: var(--wzc-color-fill-primary);
+    color: var(--wzc-color-primary);
   }
 
   .scroller {
@@ -103,27 +138,6 @@ export const exportsStyles = css`
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior-y: auto;
-  }
-
-  .layout-toggle {
-    display: grid;
-    place-items: center;
-    inline-size: var(--wzc-media-day-navigation-size);
-    block-size: var(--wzc-media-day-navigation-size);
-    padding: 0;
-    color: var(--wzc-color-text-2);
-    background: transparent;
-    border: 0;
-    border-radius: var(--wzc-radius-button);
-  }
-
-  .layout-toggle ha-icon {
-    --mdc-icon-size: 1.25rem;
-  }
-
-  .layout-toggle:hover {
-    color: var(--wzc-color-primary);
-    background: var(--wzc-color-fill-primary);
   }
 
   .collection {
@@ -153,16 +167,18 @@ export const exportsStyles = css`
     appearance: none;
     align-items: center;
     background: var(--wzc-media-tile-background);
+    border: 0;
     border-radius: var(--wzc-radius-medium);
     box-shadow: var(--wzc-shadow-small);
     display: grid;
-    gap: 0.75rem;
+    gap: 0;
     color: inherit;
     cursor: pointer;
     font: inherit;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) auto;
     min-block-size: var(--wzc-export-tile-block-size);
-    padding: 0.65rem 0.8rem;
+    overflow: hidden;
+    padding: 0;
     text-align: start;
     inline-size: 100%;
   }
@@ -176,13 +192,21 @@ export const exportsStyles = css`
     outline-offset: -2px;
   }
 
-  .case-icon {
+  .case-thumbnail {
+    background: var(--wzc-media-placeholder-background);
+    block-size: var(--wzc-export-tile-block-size);
     color: var(--wzc-color-text-2);
     display: grid;
     place-items: center;
   }
 
-  .case-icon svg {
+  .case-thumbnail img {
+    block-size: 100%;
+    inline-size: 100%;
+    object-fit: cover;
+  }
+
+  .case-thumbnail svg {
     block-size: 2rem;
     inline-size: 2rem;
   }
@@ -191,6 +215,11 @@ export const exportsStyles = css`
     display: grid;
     gap: 0.3rem;
     min-inline-size: 0;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .case-tile > ha-icon {
+    margin-inline-end: 0.65rem;
   }
 
   .case-detail {
@@ -199,18 +228,36 @@ export const exportsStyles = css`
     gap: 0.5rem;
   }
 
-  .case-back {
-    align-items: center;
-    display: inline-flex;
+  .case-summary {
+    background: var(--wzc-selection-bar-background);
+    display: grid;
     gap: 0.35rem;
-    justify-self: start;
-    margin: var(--wzc-export-list-padding) var(--wzc-export-list-padding) 0;
+    padding: 0.5rem var(--wzc-export-list-padding);
+  }
+
+  .case-summary-heading {
+    align-items: center;
+    display: flex;
+    gap: 0.65rem;
+  }
+
+  .case-back {
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-button);
+    block-size: 2.75rem;
+    color: var(--wzc-color-text-2);
+    display: grid;
+    flex: 0 0 auto;
+    inline-size: 2.75rem;
+    padding: 0;
+    place-items: center;
   }
 
   .case-description {
     color: var(--wzc-color-text-2);
     margin: 0;
-    padding: 0 var(--wzc-export-list-padding);
+    padding-inline-start: 3.4rem;
   }
 
   .empty {
@@ -529,16 +576,6 @@ export const exportsStyles = css`
       min-inline-size: 0;
     }
 
-    .new-case span {
-      display: none;
-    }
-
-    .new-case {
-      inline-size: 2.75rem;
-      justify-content: center;
-      padding: 0;
-    }
-
     .collection.grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -546,6 +583,14 @@ export const exportsStyles = css`
     .list .tile {
       grid-template-columns: 5rem minmax(0, 1fr);
       grid-template-rows: 3rem 2.75rem;
+      block-size: var(--wzc-export-tile-block-size);
+    }
+
+    .case-tile {
+      grid-template-columns: 5rem minmax(0, 1fr) auto;
+    }
+
+    .case-thumbnail {
       block-size: var(--wzc-export-tile-block-size);
     }
 

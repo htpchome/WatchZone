@@ -409,7 +409,7 @@ describe("exports module", () => {
     module.remove();
   });
 
-  it("keeps the Frigate 0.17 exports page unchanged", async () => {
+  it("keeps Frigate 0.17 exports while omitting case controls", async () => {
     const callWS = vi.fn(async (message: { type: string }) =>
       message.type === "camera_optics/cases/list"
         ? { items: [], scopes: [] }
@@ -437,8 +437,12 @@ describe("exports module", () => {
     await vi.waitFor(() =>
       expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1),
     );
-    expect(module.shadowRoot?.querySelector(".case-navigation")).toBeNull();
+    expect(module.shadowRoot?.querySelector(".case-navigation")).not.toBeNull();
     expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
+    expect(
+      module.shadowRoot?.querySelector('[title="Add New Case"]'),
+    ).toBeNull();
+    expect(module.shadowRoot?.querySelector(".layout-toggle")).not.toBeNull();
     module.remove();
   });
 
@@ -468,7 +472,9 @@ describe("exports module", () => {
     );
 
     await vi.waitFor(() =>
-      expect(module.shadowRoot?.querySelector(".new-case")).not.toBeNull(),
+      expect(
+        module.shadowRoot?.querySelector('[title="Add New Case"]'),
+      ).not.toBeNull(),
     );
     expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
     expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1);
@@ -517,13 +523,7 @@ describe("exports module", () => {
     await vi.waitFor(() =>
       expect(module.shadowRoot?.querySelectorAll("[role=tab]")).toHaveLength(2),
     );
-    const thumbnail =
-      module.shadowRoot?.querySelector<HTMLImageElement>(".thumbnail img");
-    expect(thumbnail).not.toBeNull();
-    thumbnail?.dispatchEvent(new Event("error"));
-    await module.updateComplete;
-    expect(module.shadowRoot?.querySelector(".thumbnail img")).toBeNull();
-    expect(module.shadowRoot?.querySelector(".thumbnail svg")).not.toBeNull();
+    expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(0);
 
     module.shadowRoot
       ?.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]
@@ -535,6 +535,19 @@ describe("exports module", () => {
     expect(
       module.shadowRoot?.querySelector(".case-tile")?.textContent,
     ).toContain("1 export");
+    expect(
+      module.shadowRoot?.querySelector(".case-tile")?.textContent,
+    ).toContain("1 camera");
+    const thumbnail = module.shadowRoot?.querySelector<HTMLImageElement>(
+      ".case-thumbnail img",
+    );
+    expect(thumbnail).not.toBeNull();
+    thumbnail?.dispatchEvent(new Event("error"));
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".case-thumbnail img")).toBeNull();
+    expect(
+      module.shadowRoot?.querySelector(".case-thumbnail svg"),
+    ).not.toBeNull();
 
     module.shadowRoot?.querySelector<HTMLButtonElement>(".case-tile")?.click();
     await module.updateComplete;
@@ -545,7 +558,9 @@ describe("exports module", () => {
     module.shadowRoot?.querySelector<HTMLButtonElement>(".case-back")?.click();
     await module.updateComplete;
 
-    module.shadowRoot?.querySelector<HTMLButtonElement>(".new-case")?.click();
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>('[title="Add New Case"]')
+      ?.click();
     await module.updateComplete;
     const name =
       module.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]');

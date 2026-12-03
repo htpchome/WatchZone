@@ -225,7 +225,6 @@ class FrigateExportsProvider:
         source_filename = PurePosixPath(media_path).name
         if not source_filename or source_filename in {".", ".."}:
             raise HomeAssistantError("Frigate returned an invalid export path")
-        root = "clips/export" if kind == "thumbnail" else "exports"
         headers = await source.client.get_auth_headers()
         title = raw.get("name")
         download_title = (
@@ -243,21 +242,43 @@ class FrigateExportsProvider:
             )
         )
         return ExportMediaResource(
-            url=str(build_url(source.base_url, f"{root}/{source_filename}")),
+            url=str(build_url(source.base_url, _relative_media_path(media_path, kind))),
             headers=headers,
-            content_type=("image/webp" if kind == "thumbnail" else "video/mp4"),
+            content_type=(
+                _thumbnail_content_type(source_filename)
+                if kind == "thumbnail"
+                else "video/mp4"
+            ),
             filename=filename,
+            verify_ssl=source.client.validate_ssl,
         )
 
     async def _validate_export(
         self, hass: HomeAssistant, source: FrigateSource, export_id: str
     ) -> dict[str, Any]:
-        payload = await self._request_json(
+        response = await self._request(
             hass,
             source,
             "GET",
             f"api/exports/{export_id}",
+            accepted_errors={404, 405},
         )
+        if response.status in {404, 405}:
+            response.release()
+            payload = await self._request_json(hass, source, "GET", "api/exports")
+            if not isinstance(payload, list):
+                raise HomeAssistantError("Frigate returned invalid export data")
+            raw = next(
+                (
+                    item
+                    for item in payload
+                    if isinstance(item, dict) and item.get("id") == export_id
+                ),
+                None,
+            )
+            payload = raw
+        else:
+            payload = await _consume_json(response)
         if not isinstance(payload, dict) or payload.get("id") != export_id:
             raise HomeAssistantError("Frigate returned invalid export data")
         if payload.get("camera") != source.camera_name:
@@ -335,6 +356,35 @@ def _normalize_export(
         case_scope_id=case_scope_id if case_id else None,
         revision=hashlib.sha256(material.encode()).hexdigest()[:16],
     )
+
+
+def _relative_media_path(media_path: str, kind: ExportMediaKind) -> str:
+    """Validate and retain Frigate's provider-owned media path."""
+    path = PurePosixPath(media_path)
+    parts = path.parts
+    expected = (
+        ("/", "media", "frigate", "clips", "export")
+        if kind == "thumbnail"
+        else ("/", "media", "frigate", "exports")
+    )
+    if parts[: len(expected)] != expected or len(parts) <= len(expected):
+        raise HomeAssistantError("Frigate returned an invalid export path")
+    return "/".join(parts[3:])
+
+
+def _thumbnail_content_type(filename: str) -> str:
+    """Return the real MIME type for current and migrated Frigate thumbnails."""
+    suffix = PurePosixPath(filename).suffix.lower()
+    content_types = {
+        ".jpeg": "image/jpeg",
+        ".jpg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
+    content_type = content_types.get(suffix)
+    if content_type is None:
+        raise HomeAssistantError("Frigate returned an invalid thumbnail path")
+    return content_type
 
 
 _provider = FrigateExportsProvider()

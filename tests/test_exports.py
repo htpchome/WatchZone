@@ -149,26 +149,47 @@ async def test_delete_uses_frigate_018_bulk_endpoint(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "path", "expected_url"),
+    ("kind", "path", "expected_url", "expected_content_type"),
     [
         (
             "thumbnail",
             "/media/frigate/clips/export/front-1.webp",
             "https://frigate.local/clips/export/front-1.webp",
+            "image/webp",
+        ),
+        (
+            "thumbnail",
+            "/media/frigate/clips/export/front-legacy.jpg",
+            "https://frigate.local/clips/export/front-legacy.jpg",
+            "image/jpeg",
         ),
         (
             "video",
             "/media/frigate/exports/front-1.mp4",
             "https://frigate.local/exports/front-1.mp4",
+            "video/mp4",
+        ),
+        (
+            "video",
+            "/media/frigate/exports/evidence/front-1.mp4",
+            "https://frigate.local/exports/evidence/front-1.mp4",
+            "video/mp4",
         ),
     ],
 )
 async def test_export_media_resolves_to_frigate_resource(
-    monkeypatch, kind: ExportMediaKind, path: str, expected_url: str
+    monkeypatch,
+    kind: ExportMediaKind,
+    path: str,
+    expected_url: str,
+    expected_content_type: str,
 ) -> None:
     """Real provider media resolution builds a usable upstream URL."""
     provider = FrigateExportsProvider()
-    client = SimpleNamespace(get_auth_headers=AsyncMock(return_value={"x-auth": "one"}))
+    client = SimpleNamespace(
+        get_auth_headers=AsyncMock(return_value={"x-auth": "one"}),
+        validate_ssl=False,
+    )
     source = SimpleNamespace(
         base_url="https://frigate.local",
         camera_name="front",
@@ -193,6 +214,37 @@ async def test_export_media_resolves_to_frigate_resource(
 
     assert resource.url == expected_url
     assert resource.headers == {"x-auth": "one"}
+    assert resource.content_type == expected_content_type
+    assert resource.verify_ssl is False
+
+
+async def test_export_validation_falls_back_to_compatible_list_endpoint(
+    monkeypatch,
+) -> None:
+    """A Frigate variant without the single-item route retains media access."""
+    provider = FrigateExportsProvider()
+    source = SimpleNamespace(camera_name="front")
+    response = SimpleNamespace(status=404, release=Mock())
+    provider._request = AsyncMock(return_value=response)
+    provider._request_json = AsyncMock(
+        return_value=[
+            {
+                "id": "front-1",
+                "camera": "front",
+                "video_path": "/media/frigate/exports/front-1.mp4",
+            }
+        ]
+    )
+
+    result = await provider._validate_export(
+        SimpleNamespace(), source, "front-1"
+    )
+
+    assert result["id"] == "front-1"
+    response.release.assert_called_once()
+    provider._request_json.assert_awaited_once_with(
+        SimpleNamespace(), source, "GET", "api/exports"
+    )
 
 
 async def test_default_name_matches_frigate_format(monkeypatch) -> None:

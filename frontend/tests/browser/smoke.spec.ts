@@ -7624,6 +7624,171 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await expect(page.locator("wzc-export-media-dialog dialog")).toBeVisible();
 });
 
+test("separates Frigate cases and uses the shared export control row", async ({
+  page,
+}) => {
+  await page.route("**/case-thumbnail.svg*", (route) =>
+    route.fulfill({
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="100%" height="100%" fill="#567"/></svg>',
+      contentType: "image/svg+xml",
+    }),
+  );
+  await page.route("**/case-video.mp4*", (route) =>
+    route.fulfill({ body: "", contentType: "video/mp4" }),
+  );
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    const card = element as HTMLElement & {
+      hass: unknown;
+      setConfig(config: unknown): void;
+    };
+    card.setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [{ entity_id: "camera.driveway", title: "Driveway" }],
+    });
+    card.hass = {
+      config: { time_zone: "UTC" },
+      locale: { language: "en", time_zone: "server" },
+      states: {
+        "camera.driveway": {
+          entity_id: "camera.driveway",
+          state: "streaming",
+          attributes: { friendly_name: "Driveway" },
+        },
+      },
+      connection: { subscribeMessage: async () => () => undefined },
+      hassUrl: (path: string) => path,
+      callService: async () => undefined,
+      callWS: async (message: { type: string }) => {
+        if (message.type === "camera_optics/live/camera/ready") {
+          return { ready: false };
+        }
+        if (message.type === "camera_optics/reviews/dates") {
+          return { dates: [] };
+        }
+        if (
+          message.type === "camera_optics/reviews/list" ||
+          message.type === "camera_optics/events/list"
+        ) {
+          return { items: [] };
+        }
+        if (message.type === "camera_optics/cases/list") {
+          return {
+            scopes: [
+              {
+                entity_id: "camera.driveway",
+                id: "frigate:house",
+                name: "House Frigate",
+              },
+            ],
+            items: [
+              {
+                created_time: 1_796_186_400,
+                description: "New case Context Notes",
+                entity_id: "camera.driveway",
+                id: "case-1",
+                name: "New Case",
+                scope_id: "frigate:house",
+                scope_name: "House Frigate",
+                updated_time: 1_796_186_400,
+              },
+            ],
+          };
+        }
+        if (message.type === "camera_optics/exports/list") {
+          return {
+            items: [
+              {
+                camera: "driveway",
+                case_id: "case-1",
+                case_scope_id: "frigate:house",
+                created_time: 1_794_352_800,
+                download_path: "/case-video.mp4?download=true",
+                entity_id: "camera.driveway",
+                id: "driveway-case-export",
+                in_progress: false,
+                name: "Case evidence",
+                revision: "case-one",
+                thumbnail_path: "/case-thumbnail.svg",
+                video_path: "/case-video.mp4",
+              },
+              {
+                camera: "driveway",
+                case_id: null,
+                case_scope_id: null,
+                created_time: 1_794_352_700,
+                download_path: "/case-video.mp4?download=true",
+                entity_id: "camera.driveway",
+                id: "driveway-uncategorized",
+                in_progress: false,
+                name: "Uncategorized evidence",
+                revision: "uncategorized-one",
+                thumbnail_path: "/case-thumbnail.svg?uncategorized",
+                video_path: "/case-video.mp4",
+              },
+            ],
+          };
+        }
+        return undefined;
+      },
+    };
+  });
+
+  await page
+    .locator("wzc-activity-stack-navigation nav")
+    .getByRole("button", { name: "Exports" })
+    .click();
+  const exports = page.locator("wzc-exports");
+  await expect(exports).toContainText("Uncategorized evidence");
+  await expect(exports).not.toContainText("Case evidence");
+
+  const layout = exports.getByRole("button", {
+    name: "Show exports as grid",
+  });
+  const addCase = exports.getByRole("button", { name: "Add New Case" });
+  for (const control of [layout, addCase]) {
+    const box = await control.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect
+    .poll(() =>
+      layout
+        .locator("ha-icon")
+        .evaluate((icon) =>
+          getComputedStyle(icon).getPropertyValue("--mdc-icon-size").trim(),
+        ),
+    )
+    .toBe("1.5rem");
+
+  await exports.getByRole("tab", { name: "Cases" }).click();
+  const caseTile = exports.getByRole("button", { name: "Open case New Case" });
+  await expect(caseTile).toContainText("New case Context Notes");
+  await expect(caseTile).toContainText("1 export");
+  await expect(caseTile).toContainText("1 camera");
+  await expect(caseTile.locator(".case-thumbnail img")).toBeVisible();
+  const caseGeometry = await caseTile.evaluate((tile) => {
+    const thumbnail = tile.querySelector(".case-thumbnail");
+    const details = tile.querySelector(".case-details");
+    if (!thumbnail || !details) throw new Error("Case tile is incomplete");
+    const thumbnailBox = thumbnail.getBoundingClientRect();
+    const detailsBox = details.getBoundingClientRect();
+    return {
+      detailsLeft: detailsBox.left,
+      thumbnailRight: thumbnailBox.right,
+    };
+  });
+  expect(caseGeometry.detailsLeft).toBeCloseTo(caseGeometry.thumbnailRight, 0);
+
+  await caseTile.click();
+  await expect(exports).toContainText("Case evidence");
+  await expect(exports).not.toContainText("Uncategorized evidence");
+  await expect(
+    exports.getByRole("button", { name: "All Cases" }),
+  ).toBeVisible();
+});
+
 test("uses one dark loading presentation for recorded video", async ({
   page,
 }) => {

@@ -150,7 +150,9 @@ export class ExportsModule extends LitElement {
   }
 
   protected render() {
-    const items = this._exports.filteredItems();
+    const items = this._exports
+      .filteredItems()
+      .filter((item) => isExportJob(item) || item.case_id == null);
     const casesSupported = this._exports.caseScopes.length > 0;
     const hasCases = this._exports.cases.length > 0;
     const activePage = hasCases ? this._activePage : "exports";
@@ -167,7 +169,7 @@ export class ExportsModule extends LitElement {
             ),
           );
     return html`<div
-        class=${`viewport ${casesSupported ? "with-case-navigation" : ""}`}
+        class="viewport with-case-navigation"
         style=${styleMap({
           "--wzc-export-list-visible-rows": String(visibleRows),
         })}
@@ -178,39 +180,12 @@ export class ExportsModule extends LitElement {
               ? (this._selectedCase?.name ?? this.localize("cases.header"))
               : this.localize("exports.header")
           }
-        >
-          ${
-            activePage === "exports"
-              ? html`<button
-                  slot="next"
-                  class="layout-toggle wzc-icon-button"
-                  type="button"
-                  title=${this.localize(
-                    this._layout === "list"
-                      ? "exports.show_grid"
-                      : "exports.show_list",
-                  )}
-                  aria-label=${this.localize(
-                    this._layout === "list"
-                      ? "exports.show_grid"
-                      : "exports.show_list",
-                  )}
-                  aria-controls="exports-collection"
-                  aria-pressed=${this._layout === "grid"}
-                  @click=${this._toggleLayout}
-                >
-                  <ha-icon
-                    icon=${
-                      this._layout === "list"
-                        ? "mdi:view-grid"
-                        : "mdi:view-list"
-                    }
-                  ></ha-icon>
-                </button>`
-              : nothing
-          }
-        </wzc-media-day-header>
-        ${casesSupported ? this._renderCaseNavigation(hasCases) : nothing}
+        ></wzc-media-day-header>
+        ${this._renderCaseNavigation(
+          casesSupported,
+          hasCases,
+          activePage === "exports" || this._selectedCase !== undefined,
+        )}
         <div class="scroller" @scroll=${this._handleScroll}>
           ${
             activePage === "cases"
@@ -249,10 +224,14 @@ export class ExportsModule extends LitElement {
       ${this._renderDialog()}`;
   }
 
-  private _renderCaseNavigation(hasCases: boolean) {
+  private _renderCaseNavigation(
+    casesSupported: boolean,
+    hasCases: boolean,
+    showLayout: boolean,
+  ) {
     return html`<div class="case-navigation">
       ${
-        hasCases
+        casesSupported && hasCases
           ? html`<div
               class="case-tabs"
               role="tablist"
@@ -264,7 +243,8 @@ export class ExportsModule extends LitElement {
                 aria-selected=${this._activePage === "exports"}
                 @click=${this._showExports}
               >
-                ${this.localize("exports.header")}
+                <span aria-hidden="true">${renderIcon("export")}</span>
+                <span>${this.localize("exports.header")}</span>
               </button>
               <button
                 type="button"
@@ -272,22 +252,55 @@ export class ExportsModule extends LitElement {
                 aria-selected=${this._activePage === "cases"}
                 @click=${this._showCases}
               >
-                ${this.localize("cases.header")}
+                <ha-icon
+                  icon="mdi:briefcase-outline"
+                  aria-hidden="true"
+                ></ha-icon>
+                <span>${this.localize("cases.header")}</span>
               </button>
             </div>`
           : html`<span></span>`
       }
-      <button
-        class="new-case wzc-button"
-        type="button"
-        title=${this.localize("cases.add")}
-        aria-label=${this.localize("cases.add")}
-        @click=${this._beginCreateCase}
-      >
-        <ha-icon icon="mdi:briefcase-plus-outline" aria-hidden="true"></ha-icon>
-        <span>${this.localize("cases.add")}</span>
-      </button>
+      <div class="case-actions">
+        ${showLayout ? this._renderLayoutToggle() : nothing}
+        ${
+          casesSupported
+            ? html`<button
+                class="case-control wzc-icon-button"
+                type="button"
+                title=${this.localize("cases.add")}
+                aria-label=${this.localize("cases.add")}
+                @click=${this._beginCreateCase}
+              >
+                <ha-icon
+                  icon="mdi:folder-plus-outline"
+                  aria-hidden="true"
+                ></ha-icon>
+              </button>`
+            : nothing
+        }
+      </div>
     </div>`;
+  }
+
+  private _renderLayoutToggle() {
+    const label = this.localize(
+      this._layout === "list" ? "exports.show_grid" : "exports.show_list",
+    );
+    return html`<button
+      class="case-control layout-toggle wzc-icon-button"
+      type="button"
+      title=${label}
+      aria-label=${label}
+      aria-controls="exports-collection"
+      aria-pressed=${this._layout === "grid"}
+      @click=${this._toggleLayout}
+    >
+      <ha-icon
+        icon=${this._layout === "list" ? "mdi:view-grid" : "mdi:view-list"}
+        aria-hidden="true"
+      ></ha-icon>
+    </button>`;
   }
 
   private _renderCases() {
@@ -308,14 +321,30 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCase(item: ExportCase) {
-    const exportCount = this._caseItems(item).length;
+    const items = this._caseItems(item);
+    const firstExport = items.find((value) => value.thumbnail_path !== null);
+    const metadata = this._caseMetadata(item, items);
     return html`<button
       class="case-tile"
       type="button"
       aria-label=${this.localize("cases.open", { name: item.name })}
       @click=${() => (this._selectedCase = item)}
     >
-      <span class="case-icon" aria-hidden="true">${renderIcon("export")}</span>
+      <span class="case-thumbnail" aria-hidden="true">
+        ${
+          firstExport &&
+          !this._failedThumbnailKeys.has(this._thumbnailKey(firstExport))
+            ? html`<img
+                src=${
+                  this.api?.resolveUrl(firstExport.thumbnail_path!) ??
+                  firstExport.thumbnail_path!
+                }
+                alt=""
+                @error=${() => this._markThumbnailFailed(firstExport)}
+              />`
+            : renderIcon("export")
+        }
+      </span>
       <span class="case-details">
         <span class="title">${item.name}</span>
         ${
@@ -323,12 +352,7 @@ export class ExportsModule extends LitElement {
             ? html`<span class="metadata">${item.description}</span>`
             : nothing
         }
-        <span class="metadata">
-          ${this.localize(
-            exportCount === 1 ? "cases.export_count_one" : "cases.export_count",
-            { count: exportCount },
-          )}
-        </span>
+        <span class="metadata">${metadata}</span>
       </span>
       <ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon>
     </button>`;
@@ -337,19 +361,25 @@ export class ExportsModule extends LitElement {
   private _renderCaseContents(item: ExportCase) {
     const items = this._caseItems(item);
     return html`<div class="case-detail">
-      <button
-        class="case-back wzc-button"
-        type="button"
-        @click=${this._showCases}
-      >
-        <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
-        <span>${this.localize("cases.back")}</span>
-      </button>
-      ${
-        item.description
-          ? html`<p class="case-description">${item.description}</p>`
-          : nothing
-      }
+      <section class="case-summary">
+        <div class="case-summary-heading">
+          <button
+            class="case-back wzc-icon-button"
+            type="button"
+            title=${this.localize("cases.back")}
+            aria-label=${this.localize("cases.back")}
+            @click=${this._showCases}
+          >
+            <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
+          </button>
+          <span class="metadata">${this._caseMetadata(item, items)}</span>
+        </div>
+        ${
+          item.description
+            ? html`<p class="case-description">${item.description}</p>`
+            : nothing
+        }
+      </section>
       ${
         items.length === 0
           ? html`<div class="empty">${this.localize("cases.no_exports")}</div>`
@@ -369,6 +399,29 @@ export class ExportsModule extends LitElement {
       (value) =>
         value.case_id === item.id && value.case_scope_id === item.scope_id,
     );
+  }
+
+  private _caseMetadata(
+    item: ExportCase,
+    exports: readonly ExportItem[],
+  ): string {
+    const exportCount = exports.length;
+    const cameraCount = new Set(exports.map((value) => value.camera)).size;
+    const date = formatHomeAssistantEventDate(
+      new Date(item.created_time * 1_000),
+      this.api?.locale,
+    );
+    return this.localize("cases.metadata", {
+      date,
+      exports: this.localize(
+        exportCount === 1 ? "cases.export_count_one" : "cases.export_count",
+        { count: exportCount },
+      ),
+      cameras: this.localize(
+        cameraCount === 1 ? "cases.camera_count_one" : "cases.camera_count",
+        { count: cameraCount },
+      ),
+    });
   }
 
   private _renderItem(item: ExportLibraryItem) {

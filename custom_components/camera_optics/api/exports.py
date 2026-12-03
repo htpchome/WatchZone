@@ -305,6 +305,7 @@ class ExportMediaView(HomeAssistantView):
             headers=resource.headers,
             content_type=resource.content_type,
             filename=resource.filename,
+            verify_ssl=resource.verify_ssl,
         )
 
 

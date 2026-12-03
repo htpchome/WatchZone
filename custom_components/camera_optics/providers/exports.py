@@ -30,6 +30,7 @@ class ExportMediaResource:
     headers: dict[str, str]
     content_type: str
     filename: str
+    verify_ssl: bool
 
 
 @dataclass(frozen=True, slots=True)
