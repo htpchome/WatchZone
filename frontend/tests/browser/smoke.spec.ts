@@ -6855,6 +6855,29 @@ test("switches activity and recordings through the shared media calendar", async
     "Mon, Nov 9 — Recordings",
   );
   const recordingViewport = recordings.locator(".scroller");
+  const recordingOuterViewportBox = await recordings
+    .locator(".viewport")
+    .boundingBox();
+  const recordingBoundary = await recordings
+    .locator(".viewport")
+    .evaluate((viewport) => {
+      const host = (viewport.getRootNode() as ShadowRoot).host;
+      const hostBounds = host.getBoundingClientRect();
+      const viewportBounds = viewport.getBoundingClientRect();
+      return {
+        hostBottom: hostBounds.bottom,
+        hostTop: hostBounds.top,
+        viewportBottom: viewportBounds.bottom,
+        viewportTop: viewportBounds.top,
+      };
+    });
+  expect(recordingBoundary.viewportTop).toBeCloseTo(
+    recordingBoundary.hostTop,
+    0,
+  );
+  expect(recordingBoundary.viewportBottom).toBeLessThanOrEqual(
+    recordingBoundary.hostBottom + 1,
+  );
   const recordingTop = recordings.locator("wzc-scroll-top");
   await expect(recordingTop).toBeHidden();
   await expect(recordingViewport).toHaveCSS("overscroll-behavior-y", "auto");
@@ -6867,6 +6890,10 @@ test("switches activity and recordings through the shared media calendar", async
       (viewport.querySelector(".tile")?.getBoundingClientRect().top ?? -1) -
       top;
     viewport.scrollTop = viewport.scrollHeight;
+    const viewportBottom = viewport.getBoundingClientRect().bottom;
+    const lastTileBottom =
+      viewport.querySelector(".tile:last-child")?.getBoundingClientRect()
+        .bottom ?? Number.POSITIVE_INFINITY;
     return {
       before,
       after: viewport.scrollTop,
@@ -6877,6 +6904,8 @@ test("switches activity and recordings through the shared media calendar", async
       top,
       headerBottom,
       firstTileGap,
+      lastTileBottom,
+      viewportBottom,
     };
   });
   expect(recordingScroll.overflowY).toBe("auto");
@@ -6889,7 +6918,22 @@ test("switches activity and recordings through the shared media calendar", async
     recordingScroll.clientHeight,
   );
   expect(recordingScroll.after).toBeGreaterThan(recordingScroll.before);
+  expect(recordingScroll.lastTileBottom).toBeLessThanOrEqual(
+    recordingScroll.viewportBottom + 1,
+  );
   await expect(recordingTop).toBeVisible();
+  const recordingTopBox = await recordingTop.boundingBox();
+  expect(recordingTopBox?.y).toBeGreaterThanOrEqual(
+    recordingOuterViewportBox?.y ?? Number.POSITIVE_INFINITY,
+  );
+  expect(
+    (recordingTopBox?.y ?? Number.POSITIVE_INFINITY) +
+      (recordingTopBox?.height ?? 0),
+  ).toBeLessThanOrEqual(
+    (recordingOuterViewportBox?.y ?? 0) +
+      (recordingOuterViewportBox?.height ?? 0) +
+      1,
+  );
   await recordings.getByRole("button", { name: "Top" }).click();
   await expect
     .poll(() => recordingViewport.evaluate((viewport) => viewport.scrollTop))
@@ -7576,11 +7620,17 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   const scrollGeometry = await exportViewport.evaluate((node) => {
     node.scrollTop = node.scrollHeight;
     node.dispatchEvent(new Event("scroll"));
+    const viewportBottom = node.getBoundingClientRect().bottom;
+    const lastTileBottom =
+      node.querySelector(".tile:last-child")?.getBoundingClientRect().bottom ??
+      Number.POSITIVE_INFINITY;
     return {
       clientHeight: node.clientHeight,
+      lastTileBottom,
       overflowY: getComputedStyle(node).overflowY,
       overscrollBehaviorY: getComputedStyle(node).overscrollBehaviorY,
       scrollHeight: node.scrollHeight,
+      viewportBottom,
     };
   });
   expect(scrollGeometry.overflowY).toBe("auto");
@@ -7588,7 +7638,24 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   expect(scrollGeometry.scrollHeight).toBeGreaterThan(
     scrollGeometry.clientHeight,
   );
+  expect(scrollGeometry.lastTileBottom).toBeLessThanOrEqual(
+    scrollGeometry.viewportBottom + 1,
+  );
   await expect(exportTop).toBeVisible();
+  const exportOuterViewportBox = await exports
+    .locator(".viewport")
+    .boundingBox();
+  const exportTopBox = await exportTop.boundingBox();
+  expect(exportTopBox?.y).toBeGreaterThanOrEqual(
+    exportOuterViewportBox?.y ?? Number.POSITIVE_INFINITY,
+  );
+  expect(
+    (exportTopBox?.y ?? Number.POSITIVE_INFINITY) + (exportTopBox?.height ?? 0),
+  ).toBeLessThanOrEqual(
+    (exportOuterViewportBox?.y ?? 0) +
+      (exportOuterViewportBox?.height ?? 0) +
+      1,
+  );
   await exportTop.getByRole("button", { name: "Top" }).click();
   await expect
     .poll(() => exportViewport.evaluate((node) => node.scrollTop))
@@ -7742,6 +7809,23 @@ test("separates Frigate cases and uses the shared export control row", async ({
   const exports = page.locator("wzc-exports");
   await expect(exports).toContainText("Uncategorized evidence");
   await expect(exports).not.toContainText("Case evidence");
+  const exportBoundary = await exports
+    .locator(".viewport")
+    .evaluate((viewport) => {
+      const host = (viewport.getRootNode() as ShadowRoot).host;
+      const hostBounds = host.getBoundingClientRect();
+      const viewportBounds = viewport.getBoundingClientRect();
+      return {
+        hostBottom: hostBounds.bottom,
+        hostTop: hostBounds.top,
+        viewportBottom: viewportBounds.bottom,
+        viewportTop: viewportBounds.top,
+      };
+    });
+  expect(exportBoundary.viewportTop).toBeCloseTo(exportBoundary.hostTop, 0);
+  expect(exportBoundary.viewportBottom).toBeLessThanOrEqual(
+    exportBoundary.hostBottom + 1,
+  );
 
   const layout = exports.getByRole("button", {
     name: "Show exports as grid",

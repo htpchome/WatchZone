@@ -26,8 +26,7 @@ export const exportsStyles = css`
       calc(
         var(--wzc-media-day-header-block-size) + 5 *
           var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
-          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding) +
-          var(--wzc-export-case-navigation-block-size, 0px)
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     min-block-size: var(
@@ -37,8 +36,7 @@ export const exportsStyles = css`
           var(--wzc-export-list-visible-rows, 3) *
           var(--wzc-event-tile-block-size) +
           var(--wzc-export-list-visible-rows, 3) * var(--wzc-event-list-gap) +
-          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding) +
-          var(--wzc-export-case-navigation-block-size, 0px)
+          var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     overflow: hidden;
@@ -200,7 +198,8 @@ export const exportsStyles = css`
     place-items: center;
   }
 
-  .case-thumbnail img {
+  .case-thumbnail img,
+  .case-thumbnail video {
     block-size: 100%;
     inline-size: 100%;
     object-fit: cover;

@@ -36,6 +36,23 @@ describe("scroll-to-top control", () => {
     expect(shouldShowScrollTop(scroller)).toBe(false);
   });
 
+  it("appears at the end of a shallow scrolling viewport", () => {
+    const scroller = document.createElement("div");
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.getBoundingClientRect = () => ({ height: 80 }) as DOMRect;
+    scroller.append(tile);
+    Object.defineProperties(scroller, {
+      clientHeight: { configurable: true, value: 200 },
+      scrollHeight: { configurable: true, value: 250 },
+      scrollTop: { configurable: true, value: 49, writable: true },
+    });
+
+    expect(shouldShowScrollTop(scroller)).toBe(false);
+    scroller.scrollTop = 50;
+    expect(shouldShowScrollTop(scroller)).toBe(true);
+  });
+
   it("renders one labeled native button", async () => {
     const control = document.createElement(SCROLL_TOP_TAG) as ScrollTop;
     control.label = "Top";

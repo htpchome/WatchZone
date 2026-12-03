@@ -27,6 +27,9 @@ from .source import FrigateSource, async_resolve_source
 _EXPORT_SERVICE = "export_recording"
 _EXPORT_VERIFY_ATTEMPTS = 60
 _EXPORT_VERIFY_DELAY = 1.0
+_EXPORT_LOOKUP_FALLBACK_STATUSES = frozenset(
+    {404, 405, 422, *range(500, 600)}
+)
 
 
 class FrigateExportsProvider:
@@ -261,29 +264,39 @@ class FrigateExportsProvider:
             source,
             "GET",
             f"api/exports/{export_id}",
-            accepted_errors={404, 405},
+            accepted_errors=set(_EXPORT_LOOKUP_FALLBACK_STATUSES),
         )
-        if response.status in {404, 405}:
+        if response.status in _EXPORT_LOOKUP_FALLBACK_STATUSES:
             response.release()
-            payload = await self._request_json(hass, source, "GET", "api/exports")
-            if not isinstance(payload, list):
-                raise HomeAssistantError("Frigate returned invalid export data")
-            raw = next(
-                (
-                    item
-                    for item in payload
-                    if isinstance(item, dict) and item.get("id") == export_id
-                ),
-                None,
-            )
-            payload = raw
+            payload = await self._export_from_list(hass, source, export_id)
         else:
-            payload = await _consume_json(response)
+            try:
+                payload = await _consume_json(response)
+            except HomeAssistantError:
+                payload = await self._export_from_list(hass, source, export_id)
+            if not isinstance(payload, dict) or payload.get("id") != export_id:
+                payload = await self._export_from_list(hass, source, export_id)
         if not isinstance(payload, dict) or payload.get("id") != export_id:
             raise HomeAssistantError("Frigate returned invalid export data")
         if payload.get("camera") != source.camera_name:
             raise HomeAssistantError("Export does not belong to this camera")
         return payload
+
+    async def _export_from_list(
+        self, hass: HomeAssistant, source: FrigateSource, export_id: str
+    ) -> dict[str, Any] | None:
+        """Resolve an export through the list API used by Frigate's own UI."""
+        payload = await self._request_json(hass, source, "GET", "api/exports")
+        if not isinstance(payload, list):
+            raise HomeAssistantError("Frigate returned invalid export data")
+        return next(
+            (
+                item
+                for item in payload
+                if isinstance(item, dict) and item.get("id") == export_id
+            ),
+            None,
+        )
 
     async def _request_json(
         self,
@@ -342,6 +355,8 @@ def _normalize_export(
     ):
         return None
     raw_case = raw.get("export_case")
+    if raw_case is None:
+        raw_case = raw.get("export_case_id")
     if isinstance(raw_case, dict):
         raw_case = raw_case.get("id")
     case_id = raw_case if isinstance(raw_case, str) and raw_case else None
@@ -362,12 +377,18 @@ def _relative_media_path(media_path: str, kind: ExportMediaKind) -> str:
     """Validate and retain Frigate's provider-owned media path."""
     path = PurePosixPath(media_path)
     parts = path.parts
-    expected = (
-        ("/", "media", "frigate", "clips", "export")
+    allowed_roots = (
+        (
+            ("/", "media", "frigate", "clips", "export"),
+            ("/", "media", "frigate", "exports"),
+        )
         if kind == "thumbnail"
-        else ("/", "media", "frigate", "exports")
+        else (("/", "media", "frigate", "exports"),)
     )
-    if parts[: len(expected)] != expected or len(parts) <= len(expected):
+    if not any(
+        parts[: len(root)] == root and len(parts) > len(root)
+        for root in allowed_roots
+    ):
         raise HomeAssistantError("Frigate returned an invalid export path")
     return "/".join(parts[3:])
 

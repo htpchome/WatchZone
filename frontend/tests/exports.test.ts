@@ -499,6 +499,9 @@ describe("exports module", () => {
       if (message.type === "camera_optics/cases/create") {
         return { item: createdCase };
       }
+      if (message.type === "auth/sign_path") {
+        return { path: "/signed-case-video.mp4" };
+      }
       return { items: [assignedExport] };
     });
     const api = {
@@ -542,9 +545,35 @@ describe("exports module", () => {
       ".case-thumbnail img",
     );
     expect(thumbnail).not.toBeNull();
+    expect(
+      callWS.mock.calls.some(([message]) => message.type === "auth/sign_path"),
+    ).toBe(false);
     thumbnail?.dispatchEvent(new Event("error"));
-    await module.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        module.shadowRoot?.querySelector(".case-thumbnail video"),
+      ).not.toBeNull(),
+    );
     expect(module.shadowRoot?.querySelector(".case-thumbnail img")).toBeNull();
+    const fallback = module.shadowRoot?.querySelector<HTMLVideoElement>(
+      ".case-thumbnail video",
+    );
+    expect(fallback?.getAttribute("src")).toBe("/signed-case-video.mp4");
+    expect(fallback?.muted).toBe(true);
+    expect(fallback?.autoplay).toBe(false);
+    if (fallback) {
+      Object.defineProperty(fallback, "duration", {
+        configurable: true,
+        value: 60,
+      });
+      fallback.dispatchEvent(new Event("loadedmetadata"));
+      expect(fallback.currentTime).toBe(0.001);
+    }
+    fallback?.dispatchEvent(new Event("error"));
+    await module.updateComplete;
+    expect(
+      module.shadowRoot?.querySelector(".case-thumbnail video"),
+    ).toBeNull();
     expect(
       module.shadowRoot?.querySelector(".case-thumbnail svg"),
     ).not.toBeNull();

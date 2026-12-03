@@ -18,10 +18,12 @@ const MIN_SCROLL_TOP_OFFSET = 64;
 
 /** Returns whether a bounded media viewport has passed about two tiles. */
 export function shouldShowScrollTop(scroller: HTMLElement): boolean {
-  if (scroller.scrollHeight <= scroller.clientHeight + 1) return false;
+  const maximumScroll = scroller.scrollHeight - scroller.clientHeight;
+  if (maximumScroll <= 1) return false;
   const tile = scroller.querySelector<HTMLElement>(".tile");
   const tileHeight = tile?.getBoundingClientRect().height ?? 0;
-  return scroller.scrollTop >= Math.max(MIN_SCROLL_TOP_OFFSET, tileHeight * 2);
+  const preferredThreshold = Math.max(MIN_SCROLL_TOP_OFFSET, tileHeight * 2);
+  return scroller.scrollTop >= Math.min(preferredThreshold, maximumScroll);
 }
 
 /** Keeps one retained media viewport's Top action synchronized across reconnects. */

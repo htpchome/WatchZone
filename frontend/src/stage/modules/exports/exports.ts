@@ -69,9 +69,11 @@ export class ExportsModule extends LitElement {
     _caseName: { state: true },
     _creatingCase: { state: true },
     _failedThumbnailKeys: { state: true },
+    _failedThumbnailVideoKeys: { state: true },
     _layout: { state: true },
     _mutating: { state: true },
     _selectedCase: { state: true },
+    _thumbnailVideoUrls: { state: true },
   };
 
   public api?: HomeAssistantApi;
@@ -89,6 +91,7 @@ export class ExportsModule extends LitElement {
   private _caseName = "";
   private _creatingCase = false;
   private _failedThumbnailKeys = new Set<string>();
+  private _failedThumbnailVideoKeys = new Set<string>();
   private _draftTitle = "";
   private _editing?: ExportItem;
   private _hoverPreviewGeneration = 0;
@@ -98,6 +101,8 @@ export class ExportsModule extends LitElement {
   private _layout: "grid" | "list" = "list";
   private _mutating = false;
   private _selectedCase?: ExportCase;
+  private readonly _thumbnailVideoPendingKeys = new Set<string>();
+  private _thumbnailVideoUrls = new Map<string, string>();
   private readonly _bottomSheet = new BottomSheetController(
     () => CLIENT_PROFILE.isPhone,
     () => this.renderRoot.querySelector("dialog"),
@@ -331,19 +336,7 @@ export class ExportsModule extends LitElement {
       @click=${() => (this._selectedCase = item)}
     >
       <span class="case-thumbnail" aria-hidden="true">
-        ${
-          firstExport &&
-          !this._failedThumbnailKeys.has(this._thumbnailKey(firstExport))
-            ? html`<img
-                src=${
-                  this.api?.resolveUrl(firstExport.thumbnail_path!) ??
-                  firstExport.thumbnail_path!
-                }
-                alt=""
-                @error=${() => this._markThumbnailFailed(firstExport)}
-              />`
-            : renderIcon("export")
-        }
+        ${firstExport ? this._renderThumbnail(firstExport) : renderIcon("export")}
       </span>
       <span class="case-details">
         <span class="title">${item.name}</span>
@@ -429,9 +422,6 @@ export class ExportsModule extends LitElement {
     const stalled = isExportStalled(item);
     const camera = this._exports.cameraLabel(item.entity_id, item.camera);
     const title = this.localize("exports.open", { title: item.name });
-    const thumbnailFailed = this._failedThumbnailKeys.has(
-      this._thumbnailKey(item),
-    );
     return html`<article
       class="tile"
       @click=${(event: MouseEvent) => this._activateTile(event, item)}
@@ -459,16 +449,9 @@ export class ExportsModule extends LitElement {
       }
       <div class="thumbnail">
         ${
-          item.in_progress || !item.thumbnail_path || thumbnailFailed
+          item.in_progress || !item.thumbnail_path
             ? renderIcon("export")
-            : html`<img
-                src=${
-                  this.api?.resolveUrl(item.thumbnail_path) ??
-                  item.thumbnail_path
-                }
-                alt=""
-                @error=${() => this._markThumbnailFailed(item)}
-              />`
+            : this._renderThumbnail(item)
         }
         ${
           !item.in_progress &&
@@ -807,10 +790,80 @@ export class ExportsModule extends LitElement {
     return `${item.entity_id}:${item.id}:${item.revision}`;
   }
 
+  private _renderThumbnail(item: ExportItem) {
+    const key = this._thumbnailKey(item);
+    if (!this._failedThumbnailKeys.has(key) && item.thumbnail_path) {
+      return html`<img
+        src=${this.api?.resolveUrl(item.thumbnail_path) ?? item.thumbnail_path}
+        alt=""
+        @error=${() => this._markThumbnailFailed(item)}
+      />`;
+    }
+    const videoUrl = this._thumbnailVideoUrls.get(key);
+    if (videoUrl && !this._failedThumbnailVideoKeys.has(key)) {
+      return html`<video
+        src=${videoUrl}
+        .muted=${true}
+        playsinline
+        preload="metadata"
+        @loadedmetadata=${this._showThumbnailVideoFrame}
+        @error=${() => this._markThumbnailVideoFailed(item)}
+      ></video>`;
+    }
+    return renderIcon("export");
+  }
+
   private _markThumbnailFailed(item: ExportItem): void {
     const key = this._thumbnailKey(item);
     if (this._failedThumbnailKeys.has(key)) return;
     this._failedThumbnailKeys = new Set(this._failedThumbnailKeys).add(key);
+    void this._prepareThumbnailVideo(item);
+  }
+
+  private _markThumbnailVideoFailed(item: ExportItem): void {
+    const key = this._thumbnailKey(item);
+    if (this._failedThumbnailVideoKeys.has(key)) return;
+    this._failedThumbnailVideoKeys = new Set(
+      this._failedThumbnailVideoKeys,
+    ).add(key);
+  }
+
+  private readonly _showThumbnailVideoFrame = (event: Event): void => {
+    const video = event.currentTarget as HTMLVideoElement;
+    if (video.duration > 0) video.currentTime = Math.min(0.001, video.duration);
+  };
+
+  private async _prepareThumbnailVideo(item: ExportItem): Promise<void> {
+    const api = this.api;
+    const key = this._thumbnailKey(item);
+    if (
+      !api ||
+      this._thumbnailVideoPendingKeys.has(key) ||
+      this._thumbnailVideoUrls.has(key) ||
+      this._failedThumbnailVideoKeys.has(key)
+    ) {
+      return;
+    }
+    this._thumbnailVideoPendingKeys.add(key);
+    try {
+      const signed = await api.callWS<{ readonly path?: string }>({
+        type: "auth/sign_path",
+        path: item.video_path,
+        expires: 3600,
+      });
+      if (!signed.path)
+        throw new Error("Export thumbnail fallback signing failed.");
+      this._thumbnailVideoUrls = new Map(this._thumbnailVideoUrls).set(
+        key,
+        api.resolveUrl(signed.path),
+      );
+    } catch {
+      this._failedThumbnailVideoKeys = new Set(
+        this._failedThumbnailVideoKeys,
+      ).add(key);
+    } finally {
+      this._thumbnailVideoPendingKeys.delete(key);
+    }
   }
 
   private readonly _closeDialog = (): void => {

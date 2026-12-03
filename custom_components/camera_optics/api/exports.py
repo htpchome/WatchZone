@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import asdict
 from datetime import timedelta
@@ -29,6 +30,8 @@ from ..plain_text import normalize_plain_text
 from ..providers.exports import ExportMediaKind
 from . import runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _normalize_name(value: str) -> str:
@@ -298,6 +301,13 @@ class ExportMediaView(HomeAssistantView):
                 entity_id, export_id, cast(ExportMediaKind, kind)
             )
         except HomeAssistantError as err:
+            _LOGGER.warning(
+                "Unable to resolve %s media for export %s on %s: %s",
+                kind,
+                export_id,
+                entity_id,
+                err,
+            )
             raise web.HTTPBadGateway() from err
         return await proxy_media_resource(
             request,

@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from aiohttp import ClientError, ClientTimeout, web
 from aiohttp.helpers import content_disposition_header
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.http import KEY_HASS
+from yarl import URL
+
+_LOGGER = logging.getLogger(__name__)
 
 _MEDIA_TIMEOUT = ClientTimeout(total=None, sock_connect=15, sock_read=60)
 _MAX_MEDIA_TEXT_BYTES = 512 * 1024
@@ -42,6 +47,13 @@ async def proxy_media_resource(
         )
         upstream.raise_for_status()
     except (ClientError, TimeoutError) as err:
+        status = upstream.status if upstream is not None else None
+        _LOGGER.warning(
+            "Provider media request failed%s for %s: %s",
+            f" with HTTP {status}" if status is not None else "",
+            URL(url).path,
+            err,
+        )
         if upstream is not None:
             upstream.release()
         raise web.HTTPBadGateway() from err
