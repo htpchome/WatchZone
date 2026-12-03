@@ -99,6 +99,7 @@ export class CardLayoutController implements ReactiveController {
     const wasImmersiveEligible = this._immersiveEligible;
     this._immersiveEligible = config.stage_type === "full";
 
+    this._host.classList.toggle("mobile-stage", USES_MOBILE_STAGE);
     this._host.classList.toggle("mobile-edge-to-edge", edgeToEdge);
     this._host.classList.toggle(
       "companion-edge-to-edge-fit-viewport",

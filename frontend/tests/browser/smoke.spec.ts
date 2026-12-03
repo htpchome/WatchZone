@@ -6883,6 +6883,15 @@ test("switches activity and recordings through the shared media calendar", async
         ),
     )
     .toBe("0px");
+  expect(
+    await page
+      .locator("camera-optics-card")
+      .evaluate((element) =>
+        getComputedStyle(element)
+          .getPropertyValue("--wzc-activity-list-min-block-size")
+          .trim(),
+      ),
+  ).toBe("");
   const recordingViewport = recordings.locator(".scroller");
   const recordingOuterViewportBox = await recordings
     .locator(".viewport")
@@ -11267,11 +11276,21 @@ test("keeps browser phone fit viewport stable across edge-to-edge spacing", asyn
           throw new Error("Card surface was not rendered");
         window.scrollTo(0, document.documentElement.scrollHeight);
         return {
+          activityListMinimum: getComputedStyle(card)
+            .getPropertyValue("--wzc-activity-list-min-block-size")
+            .trim(),
           cardHeight: surface.getBoundingClientRect().height,
           cardTop: card.getBoundingClientRect().top,
           documentHeight: document.documentElement.scrollHeight,
+          exportListMinimum: getComputedStyle(card)
+            .getPropertyValue("--wzc-export-list-min-block-size")
+            .trim(),
           fitBlockSize: getComputedStyle(card)
             .getPropertyValue("--wzc-fit-viewport-block-size")
+            .trim(),
+          mobileStage: card.classList.contains("mobile-stage"),
+          recordingListMinimum: getComputedStyle(card)
+            .getPropertyValue("--wzc-recording-list-min-block-size")
             .trim(),
           scrollY: window.scrollY,
           wrapperPadding: wrapper.style.padding,
@@ -11301,18 +11320,26 @@ test("keeps browser phone fit viewport stable across edge-to-edge spacing", asyn
 
   expect(result).toEqual({
     contained: {
+      activityListMinimum: "",
       cardHeight: 1144,
       cardTop: 56,
       documentHeight: 1200,
+      exportListMinimum: "",
       fitBlockSize: "1144px",
+      mobileStage: true,
+      recordingListMinimum: "",
       scrollY: 0,
       wrapperPadding: "56px 0px 0px",
     },
     edgeToEdge: {
+      activityListMinimum: "",
       cardHeight: 1200,
       cardTop: 0,
       documentHeight: 1200,
+      exportListMinimum: "",
       fitBlockSize: "1164px",
+      mobileStage: true,
+      recordingListMinimum: "",
       scrollY: 0,
       wrapperPadding: "0px",
     },
@@ -11745,7 +11772,24 @@ test("mirrors Android Companion landscape safe areas", async ({ page }) => {
   const stage = card.locator(".stage-grid");
   await expect(stage).toHaveAttribute("data-stage-presentation", "wide-short");
   await expect(card).toHaveClass(/android-companion/);
+  await expect(card).toHaveClass(/mobile-stage/);
   await expect(card).toHaveClass(/companion-landscape-immersive/);
+  expect(
+    await card.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        activity: style
+          .getPropertyValue("--wzc-activity-list-min-block-size")
+          .trim(),
+        exports: style
+          .getPropertyValue("--wzc-export-list-min-block-size")
+          .trim(),
+        recordings: style
+          .getPropertyValue("--wzc-recording-list-min-block-size")
+          .trim(),
+      };
+    }),
+  ).toEqual({ activity: "", exports: "", recordings: "" });
   const stageDialog = card.locator(".companion-stage-dialog");
   await expect(stageDialog).toHaveCSS("padding-left", "24px");
   await expect(stageDialog).toHaveCSS("padding-right", "24px");
