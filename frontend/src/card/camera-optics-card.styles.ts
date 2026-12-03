@@ -34,8 +34,11 @@ export const cardStyles = css`
     --wzc-stage-flex-content-min: var(--wzc-stage-flex-media-min-block-size);
     --wzc-stage-flex-containment: size;
     --wzc-activity-list-max-block-size: none;
+    --wzc-activity-list-min-block-size: 0px;
     --wzc-recording-list-max-block-size: none;
+    --wzc-recording-list-min-block-size: 0px;
     --wzc-export-list-max-block-size: none;
+    --wzc-export-list-min-block-size: 0px;
     min-block-size: 0;
   }
 

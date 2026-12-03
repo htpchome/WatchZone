@@ -6854,6 +6854,35 @@ test("switches activity and recordings through the shared media calendar", async
   await expect(recordings.locator("wzc-media-day-header")).toContainText(
     "Mon, Nov 9 — Recordings",
   );
+  expect(
+    await page
+      .locator("camera-optics-card")
+      .evaluate((element) =>
+        getComputedStyle(element)
+          .getPropertyValue("--wzc-recording-list-min-block-size")
+          .trim(),
+      ),
+  ).toBe("");
+  await page.locator("camera-optics-card").evaluate(async (element) => {
+    element.classList.remove("height-mode-auto");
+    element.classList.add("height-mode-fill-container");
+    (element as HTMLElement).style.inlineSize = "500px";
+    (element as HTMLElement).style.blockSize = "850px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  await expect
+    .poll(() =>
+      page
+        .locator("camera-optics-card")
+        .evaluate((element) =>
+          getComputedStyle(element)
+            .getPropertyValue("--wzc-recording-list-min-block-size")
+            .trim(),
+        ),
+    )
+    .toBe("0px");
   const recordingViewport = recordings.locator(".scroller");
   const recordingOuterViewportBox = await recordings
     .locator(".viewport")
@@ -6862,9 +6891,22 @@ test("switches activity and recordings through the shared media calendar", async
     .locator(".viewport")
     .evaluate((viewport) => {
       const host = (viewport.getRootNode() as ShadowRoot).host;
+      const cardHost = (host.getRootNode() as ShadowRoot).host;
+      const card = cardHost.shadowRoot?.querySelector("ha-card");
+      if (!(card instanceof HTMLElement)) {
+        throw new Error("CameraOptics card surface was not rendered");
+      }
+      const cardStyle = getComputedStyle(card);
+      const cardBounds = card.getBoundingClientRect();
       const hostBounds = host.getBoundingClientRect();
       const viewportBounds = viewport.getBoundingClientRect();
       return {
+        cardBottom: cardBounds.bottom,
+        cardContentBottom:
+          cardBounds.bottom -
+          Number.parseFloat(cardStyle.borderBottomWidth) -
+          Number.parseFloat(cardStyle.paddingBottom),
+        cardPaddingBottom: Number.parseFloat(cardStyle.paddingBottom),
         hostBottom: hostBounds.bottom,
         hostTop: hostBounds.top,
         viewportBottom: viewportBounds.bottom,
@@ -6878,6 +6920,12 @@ test("switches activity and recordings through the shared media calendar", async
   expect(recordingBoundary.viewportBottom).toBeLessThanOrEqual(
     recordingBoundary.hostBottom + 1,
   );
+  expect(recordingBoundary.viewportBottom).toBeLessThanOrEqual(
+    recordingBoundary.cardContentBottom + 1,
+  );
+  expect(
+    recordingBoundary.cardBottom - recordingBoundary.viewportBottom,
+  ).toBeGreaterThanOrEqual(recordingBoundary.cardPaddingBottom - 1);
   const recordingTop = recordings.locator("wzc-scroll-top");
   await expect(recordingTop).toBeHidden();
   await expect(recordingViewport).toHaveCSS("overscroll-behavior-y", "auto");
@@ -6934,11 +6982,24 @@ test("switches activity and recordings through the shared media calendar", async
       (recordingOuterViewportBox?.height ?? 0) +
       1,
   );
+  expect(
+    (recordingTopBox?.y ?? Number.POSITIVE_INFINITY) +
+      (recordingTopBox?.height ?? 0),
+  ).toBeLessThanOrEqual(recordingBoundary.cardContentBottom + 1);
   await recordings.getByRole("button", { name: "Top" }).click();
   await expect
     .poll(() => recordingViewport.evaluate((viewport) => viewport.scrollTop))
     .toBe(0);
   await expect(recordingTop).toBeHidden();
+  await page.locator("camera-optics-card").evaluate(async (element) => {
+    element.classList.remove("height-mode-fill-container");
+    element.classList.add("height-mode-auto");
+    (element as HTMLElement).style.removeProperty("inline-size");
+    (element as HTMLElement).style.removeProperty("block-size");
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
   await expect(filter).toHaveCount(1);
   await expect(filter.locator(".filter-trigger")).toBeDisabled();
   const recordingControlsAlignment = await navigation.evaluate((node) => {
@@ -7614,6 +7675,24 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await expect(exports.locator(".tile")).toHaveCount(12);
   await expect(exports).toContainText("Front visitor");
 
+  expect(
+    await page
+      .locator("camera-optics-card")
+      .evaluate((element) =>
+        getComputedStyle(element)
+          .getPropertyValue("--wzc-export-list-min-block-size")
+          .trim(),
+      ),
+  ).toBe("");
+  await page.locator("camera-optics-card").evaluate(async (element) => {
+    element.classList.remove("height-mode-auto");
+    element.classList.add("height-mode-fill-container");
+    (element as HTMLElement).style.inlineSize = "500px";
+    (element as HTMLElement).style.blockSize = "850px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
   const exportViewport = exports.locator(".scroller");
   const exportTop = exports.locator("wzc-scroll-top");
   await expect(exportTop).toBeHidden();
@@ -7645,6 +7724,27 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   const exportOuterViewportBox = await exports
     .locator(".viewport")
     .boundingBox();
+  const exportBoundary = await exports.locator(".viewport").evaluate((node) => {
+    const host = (node.getRootNode() as ShadowRoot).host;
+    const cardHost = (host.getRootNode() as ShadowRoot).host;
+    const card = cardHost.shadowRoot?.querySelector("ha-card");
+    if (!(card instanceof HTMLElement)) {
+      throw new Error("CameraOptics card surface was not rendered");
+    }
+    const cardStyle = getComputedStyle(card);
+    const cardBounds = card.getBoundingClientRect();
+    const viewportBounds = node.getBoundingClientRect();
+    return {
+      cardContentBottom:
+        cardBounds.bottom -
+        Number.parseFloat(cardStyle.borderBottomWidth) -
+        Number.parseFloat(cardStyle.paddingBottom),
+      viewportBottom: viewportBounds.bottom,
+    };
+  });
+  expect(exportBoundary.viewportBottom).toBeLessThanOrEqual(
+    exportBoundary.cardContentBottom + 1,
+  );
   const exportTopBox = await exportTop.boundingBox();
   expect(exportTopBox?.y).toBeGreaterThanOrEqual(
     exportOuterViewportBox?.y ?? Number.POSITIVE_INFINITY,
@@ -7656,11 +7756,23 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       (exportOuterViewportBox?.height ?? 0) +
       1,
   );
+  expect(
+    (exportTopBox?.y ?? Number.POSITIVE_INFINITY) + (exportTopBox?.height ?? 0),
+  ).toBeLessThanOrEqual(exportBoundary.cardContentBottom + 1);
   await exportTop.getByRole("button", { name: "Top" }).click();
   await expect
     .poll(() => exportViewport.evaluate((node) => node.scrollTop))
     .toBe(0);
   await expect(exportTop).toBeHidden();
+  await page.locator("camera-optics-card").evaluate(async (element) => {
+    element.classList.remove("height-mode-fill-container");
+    element.classList.add("height-mode-auto");
+    (element as HTMLElement).style.removeProperty("inline-size");
+    (element as HTMLElement).style.removeProperty("block-size");
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
 
   const listDetails = exports
     .locator(".tile:has(.tile-player) .details")
