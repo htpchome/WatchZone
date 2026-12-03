@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import type { HomeAssistantApi } from "../../../core/home-assistant";
+import type { RetainedCameraAudio } from "../../../core/camera-session";
 import type {
   FrigateFallbackTransport,
   LiveConnectionType,
@@ -14,7 +15,6 @@ import {
 } from "../../../core/media-session-manager";
 import { playMediaElement } from "../../../core/media-playback";
 import { LiveSourceResolver } from "../../../providers/live-source-resolver";
-import type { RetainedCameraAudio } from "../../camera-session-context";
 
 const ACTIVE_MEDIA_HIDDEN_RETENTION_MS = 120_000;
 

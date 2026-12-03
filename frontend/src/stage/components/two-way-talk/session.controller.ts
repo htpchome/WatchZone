@@ -1,9 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import type {
-  ActiveCameraSession,
-  CameraSessionContext,
-} from "../../camera-session-context";
+import type { ActiveCameraSession } from "../../../core/camera-session";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type { LiveConnectionType } from "../../../core/config";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import {

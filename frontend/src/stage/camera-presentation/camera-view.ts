@@ -7,6 +7,7 @@ import {
   CAMERA_VIEW_TAG,
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
+import type { ActiveCameraSession } from "../../core/camera-session";
 import type { CameraSessionContext } from "../camera-session-context";
 import type {
   FrigateFallbackTransport,
@@ -303,8 +304,7 @@ export class CameraView extends LitElement {
     });
   }
 
-  public getSession():
-    import("../camera-session-context").ActiveCameraSession | undefined {
+  public getSession(): ActiveCameraSession | undefined {
     if (!this.entityId) return undefined;
     return {
       available:

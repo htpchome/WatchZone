@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { englishLocalize } from "../src/core/localization";
 import { PersistentTalkSession } from "../src/features/persistent-talk/session";
-import type { ActiveCameraSession } from "../src/stage/camera-session-context";
+import type { ActiveCameraSession } from "../src/core/camera-session";
 
 const sessions: PersistentTalkSession[] = [];
 

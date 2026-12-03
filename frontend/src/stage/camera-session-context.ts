@@ -1,28 +1,4 @@
-import type { LiveConnectionType } from "../core/config";
-
-export interface RetainedCameraAudio {
-  readonly stream: MediaStream;
-  release(): void;
-}
-
-export interface ActiveCameraSession {
-  readonly available: boolean;
-  readonly connection: LiveConnectionType;
-  readonly entityId: string;
-  readonly incomingStream?: MediaStream;
-  readonly label?: string;
-  readonly lightEntityIds?: readonly string[];
-  readonly muted: boolean;
-  readonly overlayVisible: boolean;
-  /** Stable identity for the presentation that owns overlay interaction. */
-  readonly overlayOwner?: object;
-  holdOverlay(): () => void;
-  retainIncomingAudio?(): RetainedCameraAudio | undefined;
-  revealOverlay(): void;
-  setMuted(muted: boolean): void;
-  setTalkAudioActive(active: boolean): void;
-  zoomDisplay?(direction: "in" | "out"): void;
-}
+import type { ActiveCameraSession } from "../core/camera-session";
 
 export type ActiveCameraSessionListener = (
   session: ActiveCameraSession | undefined,

@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import type { ActiveCameraSession } from "./camera-session-context";
+import type { ActiveCameraSession } from "../core/camera-session";
 
 /** Shares camera-overlay reveal and hold behavior across portable controls. */
 export class OverlayInteractionController implements ReactiveController {

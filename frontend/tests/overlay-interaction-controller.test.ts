@@ -1,7 +1,7 @@
 import type { ReactiveControllerHost } from "lit";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ActiveCameraSession } from "../src/stage/camera-session-context";
+import type { ActiveCameraSession } from "../src/core/camera-session";
 import { OverlayInteractionController } from "../src/stage/overlay-interaction.controller";
 
 describe("overlay interaction controller", () => {

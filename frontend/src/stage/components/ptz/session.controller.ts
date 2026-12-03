@@ -5,10 +5,8 @@ import type {
   PtzDirection,
   PtzProviderId,
 } from "../../../api/ptz";
-import type {
-  ActiveCameraSession,
-  CameraSessionContext,
-} from "../../camera-session-context";
+import type { ActiveCameraSession } from "../../../core/camera-session";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type {
   HomeAssistantApi,
   HomeAssistantUnsubscribe,

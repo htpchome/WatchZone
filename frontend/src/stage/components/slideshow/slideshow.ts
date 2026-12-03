@@ -1,16 +1,14 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 
 import { SLIDESHOW_TAG } from "../../../core/constants";
+import type { ActiveCameraSession } from "../../../core/camera-session";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
 import { releaseTouchFocus } from "../../../ui/controls/control-interaction";
 import { renderIcon } from "../../../ui/icons";
-import type {
-  ActiveCameraSession,
-  CameraSessionContext,
-} from "../../camera-session-context";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type {
   CameraSelectionContext,
   CameraSelectionState,

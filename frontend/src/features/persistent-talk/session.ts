@@ -1,4 +1,8 @@
 import type { LiveConnectionType } from "../../core/config";
+import type {
+  ActiveCameraSession,
+  RetainedCameraAudio,
+} from "../../core/camera-session";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import { getMediaSessionManager } from "../../core/media-session-manager";
 import {
@@ -6,10 +10,6 @@ import {
   setMediaElementMuted,
 } from "../../core/media-playback";
 import type { LocalizeFunction } from "../../core/localization";
-import type {
-  ActiveCameraSession,
-  RetainedCameraAudio,
-} from "../../stage/camera-session-context";
 import type { TalkConnection } from "../../providers/talk-source-resolver";
 import { TalkSourceResolver } from "../../providers/talk-source-resolver";
 

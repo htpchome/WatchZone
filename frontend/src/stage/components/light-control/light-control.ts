@@ -7,10 +7,8 @@ import {
   LIGHT_TAG,
   TOAST_REGION_TAG,
 } from "../../../core/constants";
-import type {
-  ActiveCameraSession,
-  CameraSessionContext,
-} from "../../camera-session-context";
+import type { ActiveCameraSession } from "../../../core/camera-session";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type {
   HomeAssistant,
   HomeAssistantEntity,
