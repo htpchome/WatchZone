@@ -316,6 +316,74 @@ async def test_external_provider_state_is_published_without_local_intent(
     await service.async_close()
 
 
+async def test_runtime_state_bursts_coalesce_provider_refreshes(
+    hass: HomeAssistant,
+) -> None:
+    """Many HA events create one active refresh and one bounded follow-up."""
+    service = CameraRuntimeService(hass)
+    started = asyncio.Event()
+    release = asyncio.Event()
+    snapshot_calls = 0
+
+    async def snapshot(_entity_id: str) -> CameraRuntimeSnapshot:
+        nonlocal snapshot_calls
+        snapshot_calls += 1
+        started.set()
+        await release.wait()
+        return CameraRuntimeSnapshot(
+            available=True,
+            entity_id="camera.porch",
+            provider="test",
+            resume_at=None,
+            supported=True,
+            suspended=False,
+        )
+
+    service.async_snapshot = snapshot  # type: ignore[method-assign]
+    unsubscribe = service.async_subscribe("camera.porch", Mock())
+
+    service._start_snapshot_notification("camera.porch")  # noqa: SLF001
+    await started.wait()
+    for _index in range(20):
+        service._start_snapshot_notification("camera.porch")  # noqa: SLF001
+    assert len(service._snapshot_tasks) == 1  # noqa: SLF001
+
+    release.set()
+    await hass.async_block_till_done()
+
+    assert snapshot_calls == 2
+    assert service._snapshot_tasks == {}  # noqa: SLF001
+    unsubscribe()
+    await service.async_close()
+
+
+async def test_runtime_close_cancels_owned_snapshot_refreshes(
+    hass: HomeAssistant,
+) -> None:
+    """Integration unload awaits an in-flight provider refresh cancellation."""
+    service = CameraRuntimeService(hass)
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def snapshot(_entity_id: str) -> CameraRuntimeSnapshot:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+        raise AssertionError("unreachable")
+
+    service.async_snapshot = snapshot  # type: ignore[method-assign]
+    service.async_subscribe("camera.porch", Mock())
+    service._start_snapshot_notification("camera.porch")  # noqa: SLF001
+    await started.wait()
+
+    await service.async_close()
+
+    assert cancelled.is_set()
+    assert service._snapshot_tasks == {}  # noqa: SLF001
+
+
 async def test_camera_runtime_resolver_is_provider_extensible(
     hass: HomeAssistant,
 ) -> None:

@@ -69,6 +69,9 @@ class CameraRuntimeService:
         self._last_snapshots: dict[str, CameraRuntimeSnapshot] = {}
         self._monitor_tasks: dict[str, asyncio.Task[None]] = {}
         self._reconcile_tasks: dict[str, asyncio.Task[None]] = {}
+        self._snapshot_tasks: dict[str, asyncio.Task[None]] = {}
+        self._snapshot_pending: set[str] = set()
+        self._snapshot_failures: set[str] = set()
         self._closed = False
 
     async def async_wait_ready(self, entity_id: str) -> bool:
@@ -264,6 +267,11 @@ class CameraRuntimeService:
             monitor = self._monitor_tasks.pop(entity_id, None)
             if monitor is not None:
                 monitor.cancel()
+            snapshot_task = self._snapshot_tasks.pop(entity_id, None)
+            if snapshot_task is not None:
+                snapshot_task.cancel()
+            self._snapshot_pending.discard(entity_id)
+            self._snapshot_failures.discard(entity_id)
 
         return unsubscribe
 
@@ -285,11 +293,19 @@ class CameraRuntimeService:
         self._monitor_tasks.clear()
         for task in monitor_tasks:
             task.cancel()
+        snapshot_tasks = list(self._snapshot_tasks.values())
+        self._snapshot_tasks.clear()
+        self._snapshot_pending.clear()
+        self._snapshot_failures.clear()
+        for task in snapshot_tasks:
+            task.cancel()
         tasks = list(self._reconcile_tasks.values())
         self._reconcile_tasks.clear()
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*monitor_tasks, *tasks, return_exceptions=True)
+        await asyncio.gather(
+            *monitor_tasks, *snapshot_tasks, *tasks, return_exceptions=True
+        )
 
     def _provider(self, entity_id: str) -> CameraRuntimeProvider | None:
         registry_entry = er.async_get(self._hass).async_get(entity_id)
@@ -334,25 +350,9 @@ class CameraRuntimeService:
         )
 
     async def _async_monitor_provider(self, entity_id: str, interval: float) -> None:
-        failure_reported = False
         while not self._closed and entity_id in self._subscribers:
             await asyncio.sleep(interval)
-            try:
-                snapshot = await self.async_snapshot(entity_id)
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                if not failure_reported:
-                    _LOGGER.warning(
-                        "Unable to monitor camera runtime state for %s",
-                        entity_id,
-                        exc_info=True,
-                    )
-                    failure_reported = True
-                continue
-            failure_reported = False
-            if self._last_snapshots.get(entity_id) != snapshot:
-                self._notify_subscribers(entity_id, snapshot)
+            self._start_snapshot_notification(entity_id)
 
     @callback
     def _discard_monitor_task(
@@ -409,7 +409,7 @@ class CameraRuntimeService:
         if state.available and state.supported and not state.suspended:
             self._remove_schedule(entity_id)
             await self._save()
-            await self._async_publish_snapshot(entity_id)
+            self._start_snapshot_notification(entity_id)
             return
         if (
             state.available
@@ -482,15 +482,52 @@ class CameraRuntimeService:
         self,
         entity_id: str,
     ) -> None:
-        self._hass.async_create_task(
+        if self._closed or entity_id not in self._subscribers:
+            return
+        previous = self._snapshot_tasks.get(entity_id)
+        if previous is not None and not previous.done():
+            self._snapshot_pending.add(entity_id)
+            return
+        task = self._hass.async_create_task(
             self._async_publish_snapshot(entity_id),
             f"{NAME} publish camera runtime state for {entity_id}",
         )
+        self._snapshot_tasks[entity_id] = task
+        task.add_done_callback(
+            lambda completed: self._discard_snapshot_task(entity_id, completed)
+        )
+
+    @callback
+    def _discard_snapshot_task(
+        self, entity_id: str, completed: asyncio.Task[None]
+    ) -> None:
+        if self._snapshot_tasks.get(entity_id) is completed:
+            self._snapshot_tasks.pop(entity_id, None)
 
     async def _async_publish_snapshot(self, entity_id: str) -> None:
-        if entity_id not in self._subscribers:
-            return
-        self._notify_subscribers(entity_id, await self.async_snapshot(entity_id))
+        while not self._closed and entity_id in self._subscribers:
+            self._snapshot_pending.discard(entity_id)
+            try:
+                snapshot = await self.async_snapshot(entity_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                if entity_id not in self._snapshot_failures:
+                    _LOGGER.warning(
+                        "Unable to refresh camera runtime state for %s",
+                        entity_id,
+                        exc_info=True,
+                    )
+                    self._snapshot_failures.add(entity_id)
+            else:
+                self._snapshot_failures.discard(entity_id)
+                if (
+                    entity_id in self._subscribers
+                    and self._last_snapshots.get(entity_id) != snapshot
+                ):
+                    self._notify_subscribers(entity_id, snapshot)
+            if entity_id not in self._snapshot_pending:
+                return
 
     @callback
     def _notify_subscribers(
