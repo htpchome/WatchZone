@@ -1,6 +1,6 @@
 """Tests for explicit Frigate compatibility capability evidence."""
 
-from custom_components.camera_optics.providers.frigate.capabilities import (
+from custom_components.camera_optics.providers.frigate_integration import (
     _has_audio_backchannel,
     _normalize_ptz_capabilities,
     _stream_metadata_requests,

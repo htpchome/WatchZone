@@ -21,6 +21,14 @@ const backendBoundaryRoots = [
   resolve(root, "custom_components/camera_optics/api"),
   resolve(root, "custom_components/camera_optics/features"),
 ];
+const backendProvidersRoot = resolve(
+  root,
+  "custom_components/camera_optics/providers",
+);
+const concreteBackendProviderRoots = [
+  resolve(backendProvidersRoot, "frigate"),
+  resolve(backendProvidersRoot, "home_assistant"),
+];
 const publicProviderResolvers = new Set([
   "activity-update-resolver",
   "live-source-resolver",
@@ -209,6 +217,28 @@ for (const boundaryRoot of backendBoundaryRoots) {
       violations.push(
         `${relative(root, path)}: backend API and features cannot import concrete providers`,
       );
+    }
+  }
+}
+
+for (const providerRoot of concreteBackendProviderRoots) {
+  const providerName = relative(backendProvidersRoot, providerRoot);
+  for (const path of await collectFiles(providerRoot, ".py")) {
+    const source = await readFile(path, "utf8");
+    for (const siblingRoot of concreteBackendProviderRoots) {
+      if (siblingRoot === providerRoot) continue;
+      const siblingName = relative(backendProvidersRoot, siblingRoot);
+      const relativeImport = new RegExp(
+        `(?:from|import)\\s+\\.{1,2}${siblingName}\\b`,
+      );
+      const absoluteImport = new RegExp(
+        `providers\\.${siblingName}\\b`,
+      );
+      if (relativeImport.test(source) || absoluteImport.test(source)) {
+        violations.push(
+          `${relative(root, path)}: concrete provider '${providerName}' cannot import sibling provider '${siblingName}'`,
+        );
+      }
     }
   }
 }

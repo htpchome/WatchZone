@@ -5,8 +5,8 @@ from __future__ import annotations
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
+from ..frigate_integration import async_ptz_capabilities
 from ..ptz import PtzCapabilities, PtzDirection
-from .capabilities import async_ptz_capabilities
 from .source import async_resolve_source
 
 

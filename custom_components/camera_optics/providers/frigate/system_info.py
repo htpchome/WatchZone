@@ -8,8 +8,8 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
+from ..frigate_integration import async_get_frigate_client
 from ..system_info import ProviderSystemInfo
-from .source import async_get_frigate_client
 
 _DOMAIN = "frigate"
 _PROVIDER_ID = "frigate_go2rtc"

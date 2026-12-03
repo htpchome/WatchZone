@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING
 
 from aiohttp import ClientTimeout
 from homeassistant.config_entries import ConfigEntry
@@ -13,26 +12,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.importlib import async_import_module
 from yarl import URL
 
+from ..frigate_integration import (
+    FrigateClient,
+    async_get_frigate_instance_id,
+    async_get_frigate_runtime,
+)
 from ..live import ProviderPreparationError
 from ..live_connection import LiveSourceDescriptor, LiveSourceOption
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
-
-
-class FrigateClient(Protocol):
-    """Narrow public Frigate client surface used by CameraOptics."""
-
-    validate_ssl: bool
-
-    async def get_auth_headers(self) -> dict[str, str]:
-        """Return current Frigate authentication headers."""
-
-    async def async_get_version(self) -> str:
-        """Return the connected Frigate server version."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,8 +73,7 @@ async def async_resolve_activity_identity(
             registry_entry.config_entry_id
         )
         if config_entry is not None:
-            module = await _async_views_module(hass)
-            instance_id = _instance_id(module, hass, config_entry)
+            instance_id = await async_get_frigate_instance_id(hass, config_entry)
     if not instance_id:
         raise ProviderPreparationError("frigate_instance_id_unavailable")
     if registry_entry.config_entry_id is None:
@@ -152,11 +142,9 @@ async def async_resolve_source(
         )
         raise ProviderPreparationError(reason)
 
-    module = await _async_views_module(hass)
-    client = _client_for_entry(module, hass, config_entry)
+    client, instance_id = await async_get_frigate_runtime(hass, config_entry)
     if client is None:
         raise ProviderPreparationError("frigate_client_unavailable")
-    instance_id = _instance_id(module, hass, config_entry)
     if instance_id is None:
         state = hass.states.get(entity_id)
         value = state.attributes.get("client_id") if state else None
@@ -301,50 +289,6 @@ def _configured_stream_labels(
 def _stream_label(camera_name: str, stream_name: str) -> str:
     suffix = stream_name[len(camera_name) :].lstrip("_-").replace("_", " ")
     return suffix.title() or stream_name
-
-
-async def async_get_frigate_client(
-    hass: HomeAssistant, config_entry: ConfigEntry
-) -> FrigateClient | None:
-    """Feature-detect the installed integration's authenticated client."""
-    try:
-        module = await _async_views_module(hass)
-    except ProviderPreparationError:
-        return None
-    return _client_for_entry(module, hass, config_entry)
-
-
-async def _async_views_module(hass: HomeAssistant) -> object:
-    try:
-        return await async_import_module(hass, "custom_components.frigate.views")
-    except ModuleNotFoundError as err:
-        raise ProviderPreparationError("frigate_integration_unavailable") from err
-
-
-def _client_for_entry(
-    module: object, hass: HomeAssistant, config_entry: ConfigEntry
-) -> FrigateClient | None:
-    getter = getattr(module, "get_client_for_config_entry", None)
-    if not callable(getter):
-        return None
-    client = cast(Callable[[HomeAssistant, ConfigEntry], object | None], getter)(
-        hass, config_entry
-    )
-    if client is None or not hasattr(client, "get_auth_headers"):
-        return None
-    return cast(FrigateClient, client)
-
-
-def _instance_id(
-    module: object, hass: HomeAssistant, config_entry: ConfigEntry
-) -> str | None:
-    getter = getattr(module, "get_frigate_instance_id_for_config_entry", None)
-    if not callable(getter):
-        return None
-    value = cast(Callable[[HomeAssistant, ConfigEntry], object], getter)(
-        hass, config_entry
-    )
-    return value.strip() if isinstance(value, str) and value.strip() else None
 
 
 def _stream_name(stream_source: str | None, frigate_url: str) -> str | None:

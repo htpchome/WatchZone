@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 
-from ..frigate.capabilities import async_two_way_audio_capability
+from ..frigate_integration import async_two_way_audio_capability
 
 
 async def async_talk_capability(hass: HomeAssistant, entity_id: str) -> bool:

@@ -9,7 +9,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from ..frigate.capabilities import async_ptz_capabilities
+from ..frigate_integration import async_ptz_capabilities
 from ..ptz import PtzCapabilities, PtzDirection
 
 _DIRECTION_KEYS: dict[PtzDirection, str] = {

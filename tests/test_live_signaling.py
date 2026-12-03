@@ -52,9 +52,7 @@ def test_frigate_substream_must_belong_to_authorized_camera() -> None:
                 "entry-home": {
                     "config": {
                         "cameras": {
-                            "front": {
-                                "live": {"streams": {"Low quality": "mobile"}}
-                            }
+                            "front": {"live": {"streams": {"Low quality": "mobile"}}}
                         }
                     }
                 }
@@ -384,7 +382,7 @@ async def test_frigate_capability_uses_public_camera_identity_for_go2rtc() -> No
             return_value=registry,
         ),
         patch(
-            "custom_components.camera_optics.providers.frigate.source.async_import_module",
+            "custom_components.camera_optics.providers.frigate_integration.async_import_module",
             new=AsyncMock(return_value=frigate_module),
         ) as import_frigate,
         patch(
@@ -469,7 +467,7 @@ async def test_frigate_sources_are_scoped_to_their_owning_instance() -> None:
             return_value=registry,
         ),
         patch(
-            "custom_components.camera_optics.providers.frigate.source.async_import_module",
+            "custom_components.camera_optics.providers.frigate_integration.async_import_module",
             new=AsyncMock(return_value=module),
         ),
     ):
@@ -530,7 +528,7 @@ async def test_frigate_source_identity_survives_camera_suspension() -> None:
             return_value=registry,
         ),
         patch(
-            "custom_components.camera_optics.providers.frigate.source.async_import_module",
+            "custom_components.camera_optics.providers.frigate_integration.async_import_module",
             new=AsyncMock(return_value=module),
         ),
     ):
