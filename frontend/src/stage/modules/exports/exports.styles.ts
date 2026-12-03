@@ -198,7 +198,6 @@ export const exportsStyles = css`
   }
 
   .case-tile {
-    appearance: none;
     align-items: center;
     background: var(--wzc-media-tile-background);
     border: 0;
@@ -207,12 +206,12 @@ export const exportsStyles = css`
     display: grid;
     gap: 0;
     color: inherit;
-    cursor: pointer;
     font: inherit;
-    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) auto auto;
     min-block-size: var(--wzc-export-tile-block-size);
     overflow: hidden;
     padding: 0;
+    position: relative;
     text-align: start;
     inline-size: 100%;
   }
@@ -221,9 +220,45 @@ export const exportsStyles = css`
     background: var(--wzc-media-tile-hover-background);
   }
 
-  .case-tile:focus-visible {
+  .case-tile-open {
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    inset: 0;
+    padding: 0;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .case-tile-open:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -2px;
+  }
+
+  .case-tile-download {
+    align-items: center;
+    background: var(--wzc-case-action-background);
+    border: 0;
+    border-radius: var(--wzc-radius-button);
+    color: var(--wzc-color-primary);
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    gap: 0.35rem;
+    min-block-size: 2.75rem;
+    padding-inline: 0.75rem;
+    position: relative;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .case-tile-download ha-icon {
+    --mdc-icon-size: 1.25rem;
+  }
+
+  .case-tile-download:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 1px;
   }
 
   .case-thumbnail {
@@ -248,9 +283,9 @@ export const exportsStyles = css`
 
   .case-details {
     display: grid;
-    gap: 0.3rem;
+    gap: 0.2rem;
     min-inline-size: 0;
-    padding: 0.65rem 0.8rem;
+    padding: 0.45rem 0.8rem;
   }
 
   .case-tile > ha-icon {
@@ -359,6 +394,10 @@ export const exportsStyles = css`
   .grid .tile {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto;
+  }
+
+  .grid .provider-name {
+    margin-block-start: 0.15rem;
   }
 
   .tile-player {
@@ -476,6 +515,8 @@ export const exportsStyles = css`
 
   .grid .details {
     align-content: start;
+    gap: 0.15rem;
+    padding: 0.45rem 0.65rem;
   }
 
   .title {
@@ -502,6 +543,7 @@ export const exportsStyles = css`
   }
 
   .grid .actions {
+    padding-block-end: 0.3rem;
     padding-block-start: 0;
   }
 
@@ -639,7 +681,7 @@ export const exportsStyles = css`
     border-color: var(--wzc-color-fill-error);
   }
 
-  @container (max-width: ${responsiveWidths.wide}) {
+  @container (max-width: ${responsiveWidths.medium}) {
     .collection.grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -680,7 +722,17 @@ export const exportsStyles = css`
     }
 
     .case-tile {
-      grid-template-columns: 5rem minmax(0, 1fr) auto;
+      grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+    }
+
+    .case-tile-download {
+      inline-size: 2.75rem;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .case-tile-download span {
+      display: none;
     }
 
     .case-thumbnail {
@@ -709,6 +761,10 @@ export const exportsStyles = css`
       line-height: 1.2;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .list .provider-name {
+      display: none;
     }
 
     .list .actions {

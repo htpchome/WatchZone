@@ -20,6 +20,7 @@ class ExportRecord:
     case_id: str | None
     case_scope_id: str | None
     revision: str
+    provider_name: str = "Frigate"
 
 
 @dataclass(frozen=True, slots=True)

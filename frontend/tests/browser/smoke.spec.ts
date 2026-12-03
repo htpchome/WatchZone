@@ -7460,6 +7460,16 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     "icon",
     "mdi:view-list",
   );
+  await expect(
+    exports.getByRole("button", { name: "Download export" }).first(),
+  ).toBeVisible();
+  expect(
+    await collection.evaluate(
+      (element) =>
+        getComputedStyle(element).gridTemplateColumns.split(" ").filter(Boolean)
+          .length,
+    ),
+  ).toBe(3);
   const gridGeometry = await exports.locator(".tile").evaluateAll((tiles) =>
     tiles.map((tile) => {
       const thumbnail = tile.querySelector(".thumbnail");
@@ -7522,7 +7532,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     );
   expect(new Set(tileHeights).size).toBe(1);
   await expect(
-    exports.getByRole("button", { name: "Add Export to Case" }).first(),
+    exports.getByRole("button", { name: "Add to case" }).first(),
   ).toBeDisabled();
   await exports.evaluate((element) => {
     (element as HTMLElement).style.inlineSize = "280px";
@@ -8056,7 +8066,8 @@ test("separates Frigate cases and uses the shared export control row", async ({
     "rgba(0, 0, 0, 0)",
   );
   await expect(exportTab).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
-  const caseTile = exports.getByRole("button", { name: "Open case New Case" });
+  const caseOpen = exports.getByRole("button", { name: "Open case New Case" });
+  const caseTile = caseOpen.locator("..");
   await expect(caseTile).toContainText("New case Context Notes");
   await expect(caseTile).toContainText("1 export");
   await expect(caseTile).toContainText("1 camera");
@@ -8075,7 +8086,10 @@ test("separates Frigate cases and uses the shared export control row", async ({
   });
   expect(caseGeometry.detailsLeft).toBeCloseTo(caseGeometry.thumbnailRight, 0);
 
-  await caseTile.click();
+  await expect(
+    caseTile.getByRole("button", { name: "Download Case" }),
+  ).toBeVisible();
+  await caseOpen.click();
   await expect(exports).toContainText("Case evidence");
   await expect(exports).not.toContainText("Uncategorized evidence");
   await expect(
@@ -8098,13 +8112,19 @@ test("separates Frigate cases and uses the shared export control row", async ({
     hasText: "Uncategorized evidence",
   });
   await expect(uncategorizedTile).toContainText("House Frigate");
-  await uncategorizedTile
-    .getByRole("button", { name: "Add Export to Case" })
-    .click();
+  await uncategorizedTile.getByRole("button", { name: "Add to case" }).click();
   await expect(
-    exports.getByRole("heading", { name: "Add Export to Case" }),
+    exports.getByRole("heading", { name: "Add to case" }),
   ).toBeVisible();
-  await expect(exports.locator('select[name="case"]')).toHaveValue("case-1");
+  const caseSelector = exports.locator('select[name="case"]');
+  await expect(caseSelector).toHaveValue("case-1");
+  await expect(caseSelector.locator("option")).toHaveText([
+    "New Case",
+    "Create new case",
+  ]);
+  await caseSelector.selectOption("__new__");
+  await expect(exports.locator('input[name="name"]')).toBeVisible();
+  await expect(exports.locator('textarea[name="description"]')).toBeVisible();
 });
 
 test("uses one dark loading presentation for recorded video", async ({
@@ -13004,6 +13024,7 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
     );
     editor.style.setProperty("--dialog-box-shadow", "rgb(1, 2, 3) 0px 4px 8px");
     editor.style.setProperty("--ha-dialog-border-radius", "28px");
+    editor.style.setProperty("--ha-card-border-radius", "18px");
     (
       editor as unknown as HTMLElement & {
         hass: unknown;
@@ -13107,7 +13128,7 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
     "rgb(210, 211, 212)",
   );
   await expect(cameraDialog).toHaveCSS("backdrop-filter", "none");
-  await expect(cameraDialog).toHaveCSS("border-radius", "28px");
+  await expect(cameraDialog).toHaveCSS("border-radius", "18px");
   expect(
     await cameraDialog.evaluate(
       (element) => getComputedStyle(element).boxShadow,
@@ -13124,6 +13145,12 @@ test("assigns native information and solid task dialog surfaces", async ({
 }) => {
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty(
+      "--ha-card-border-radius",
+      "18px",
+    ),
+  );
   const card = page.locator("camera-optics-card");
   await card.evaluate((element) => {
     const host = element as HTMLElement & {
@@ -13137,6 +13164,7 @@ test("assigns native information and solid task dialog surfaces", async ({
     host.style.setProperty("--ha-dialog-surface-backdrop-filter", "blur(7px)");
     host.style.setProperty("--primary-background-color", "rgb(120, 121, 122)");
     host.style.setProperty("--ha-dialog-border-radius", "28px");
+    host.style.setProperty("--ha-card-border-radius", "18px");
     host.style.setProperty("--ha-dialog-scrim-backdrop-filter", "blur(3px)");
     host.style.setProperty("--mdc-dialog-scrim-color", "rgba(1, 2, 3, 0.4)");
     host.setConfig({
@@ -13194,7 +13222,7 @@ test("assigns native information and solid task dialog surfaces", async ({
     "rgb(120, 121, 122)",
   );
   await expect(exportDialog).toHaveCSS("backdrop-filter", "none");
-  await expect(exportDialog).toHaveCSS("border-radius", "28px");
+  await expect(exportDialog).toHaveCSS("border-radius", "18px");
   expect(
     await exportDialog.evaluate((element) => {
       const backdrop = getComputedStyle(element, "::backdrop");
@@ -13228,7 +13256,7 @@ test("assigns native information and solid task dialog surfaces", async ({
     "rgb(120, 121, 122)",
   );
   await expect(suspendDialog).toHaveCSS("backdrop-filter", "none");
-  await expect(suspendDialog).toHaveCSS("border-radius", "28px");
+  await expect(suspendDialog).toHaveCSS("border-radius", "18px");
 });
 
 test("presents phone task and information overlays as dismissible bottom sheets", async ({

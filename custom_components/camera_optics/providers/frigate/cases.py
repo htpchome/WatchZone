@@ -32,7 +32,7 @@ class FrigateCasesProvider:
             return None
         return CaseScope(
             id=f"frigate:{source.config_entry.entry_id}",
-            name=source.config_entry.title,
+            name=source.frigate_instance_id,
         )
 
     async def async_list_cases(

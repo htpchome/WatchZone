@@ -49,6 +49,7 @@ class FrigateExportsProvider:
                     raw,
                     source.camera_name,
                     f"frigate:{source.config_entry.entry_id}",
+                    source.frigate_instance_id,
                 )
             )
             is not None
@@ -356,7 +357,10 @@ async def _consume_json(response: ClientResponse) -> object:
 
 
 def _normalize_export(
-    raw: object, camera: str, case_scope_id: str | None = None
+    raw: object,
+    camera: str,
+    case_scope_id: str | None = None,
+    provider_name: str = "Frigate",
 ) -> ExportRecord | None:
     if not isinstance(raw, dict) or raw.get("camera") != camera:
         return None
@@ -390,6 +394,7 @@ def _normalize_export(
         case_id=case_id,
         case_scope_id=case_scope_id,
         revision=hashlib.sha256(material.encode()).hexdigest()[:16],
+        provider_name=provider_name,
     )
 
 

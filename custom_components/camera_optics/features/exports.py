@@ -144,19 +144,13 @@ class ExportsService:
         if provider is None:
             return ()
         records = await provider.async_list_exports(self._hass, entity_id)
-        config_entry = (
-            self._hass.config_entries.async_get_entry(entry.config_entry_id)
-            if entry.config_entry_id
-            else None
-        )
-        provider_name = config_entry.title if config_entry else entry.platform
         encoded_entity = quote(entity_id, safe="")
         return tuple(
             ExportItem(
                 id=record.id,
                 entity_id=entity_id,
                 camera=record.camera,
-                provider_name=provider_name,
+                provider_name=record.provider_name,
                 name=record.name,
                 created_time=record.created_time,
                 in_progress=record.in_progress,

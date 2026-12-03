@@ -36,7 +36,8 @@ async def test_frigate_017_exposes_no_case_scope(monkeypatch) -> None:
     """The existing exports page receives no case capability on Frigate 0.17."""
     provider = FrigateCasesProvider()
     source = SimpleNamespace(
-        config_entry=SimpleNamespace(entry_id="entry-1", title="Frigate")
+        config_entry=SimpleNamespace(entry_id="entry-1", title="Frigate"),
+        frigate_instance_id="Frigate",
     )
     monkeypatch.setattr(
         "custom_components.camera_optics.providers.frigate.cases.async_resolve_source",
@@ -56,7 +57,8 @@ async def test_frigate_018_lists_and_creates_cases(monkeypatch) -> None:
     """Case reads and creation stay inside Frigate's native API."""
     provider = FrigateCasesProvider()
     source = SimpleNamespace(
-        config_entry=SimpleNamespace(entry_id="entry-1", title="Frigate")
+        config_entry=SimpleNamespace(entry_id="entry-1", title="Frigate URL"),
+        frigate_instance_id="House Frigate",
     )
     request_json = AsyncMock(
         side_effect=[
@@ -101,6 +103,7 @@ async def test_frigate_018_lists_and_creates_cases(monkeypatch) -> None:
 
     assert scope is not None
     assert scope.id == "frigate:entry-1"
+    assert scope.name == "House Frigate"
     assert [record.id for record in records] == ["case-1"]
     assert created.id == "case-2"
     request_json.assert_any_await(SimpleNamespace(), source, "GET", "api/cases")

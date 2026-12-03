@@ -44,10 +44,7 @@ export const themeTokens = css`
       --ha-dialog-surface-backdrop-filter,
       none
     );
-    --wzc-dialog-radius: var(
-      --ha-dialog-border-radius,
-      var(--ha-border-radius-3xl, var(--wzc-radius-large))
-    );
+    --wzc-dialog-radius: var(--wzc-radius-card);
     --wzc-dialog-shadow: var(
       --dialog-box-shadow,
       var(--wa-shadow-l, var(--wzc-shadow-medium))

@@ -407,7 +407,7 @@ describe("exports module", () => {
     );
     expect(
       module.shadowRoot?.querySelector<HTMLButtonElement>(
-        'button[title="Add Export to Case"]',
+        'button[title="Add to case"]',
       )?.disabled,
     ).toBe(true);
     module.remove();
@@ -583,12 +583,11 @@ describe("exports module", () => {
       tile.textContent?.includes("Current export"),
     );
     expect(
-      legacyTile?.querySelector<HTMLButtonElement>(
-        '[title="Add Export to Case"]',
-      )?.disabled,
+      legacyTile?.querySelector<HTMLButtonElement>('[title="Add to case"]')
+        ?.disabled,
     ).toBe(true);
     currentTile
-      ?.querySelector<HTMLButtonElement>('[title="Add Export to Case"]')
+      ?.querySelector<HTMLButtonElement>('[title="Add to case"]')
       ?.click();
     await module.updateComplete;
     const caseSelect = module.shadowRoot?.querySelector<HTMLSelectElement>(
@@ -596,7 +595,7 @@ describe("exports module", () => {
     );
     expect(
       [...caseSelect!.options].map((option) => option.textContent?.trim()),
-    ).toEqual(["Front entrance"]);
+    ).toEqual(["Front entrance", "Create new case"]);
     module.shadowRoot
       ?.querySelector<HTMLFormElement>("dialog form")
       ?.dispatchEvent(
@@ -618,15 +617,15 @@ describe("exports module", () => {
       ...(module.shadowRoot?.querySelectorAll(".tile") ?? []),
     ].find((tile) => tile.textContent?.includes("Other export"));
     otherTile
-      ?.querySelector<HTMLButtonElement>('[title="Add Export to Case"]')
+      ?.querySelector<HTMLButtonElement>('[title="Add to case"]')
       ?.click();
     await module.updateComplete;
-    const mode = module.shadowRoot?.querySelector<HTMLSelectElement>(
-      'select[name="assignment-mode"]',
+    const caseSelection = module.shadowRoot?.querySelector<HTMLSelectElement>(
+      'select[name="case"]',
     );
-    if (!mode) throw new Error("Expected assignment mode selector.");
-    mode.value = "new";
-    mode.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!caseSelection) throw new Error("Expected case selector.");
+    caseSelection.value = "__new__";
+    caseSelection.dispatchEvent(new Event("change", { bubbles: true }));
     await module.updateComplete;
     const name = module.shadowRoot?.querySelector<HTMLInputElement>(
       'dialog input[name="name"]',
@@ -755,7 +754,9 @@ describe("exports module", () => {
       module.shadowRoot?.querySelector(".case-thumbnail svg"),
     ).not.toBeNull();
 
-    module.shadowRoot?.querySelector<HTMLButtonElement>(".case-tile")?.click();
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".case-tile-open")
+      ?.click();
     await module.updateComplete;
     expect(module.shadowRoot?.querySelector(".case-back")).not.toBeNull();
     expect(

@@ -337,27 +337,37 @@ export class ExportsModule extends LitElement {
     const items = this._caseItems(item);
     const firstExport = items.find((value) => value.thumbnail_path !== null);
     const metadata = this._caseMetadata(item, items);
-    return html`<button
-      class="case-tile"
-      type="button"
-      aria-label=${this.localize("cases.open", { name: item.name })}
-      @click=${() => (this._selectedCase = item)}
-    >
+    return html`<article class="case-tile">
+      <button
+        class="case-tile-open"
+        type="button"
+        aria-label=${this.localize("cases.open", { name: item.name })}
+        @click=${() => (this._selectedCase = item)}
+      ></button>
       <span class="case-thumbnail" aria-hidden="true">
         ${firstExport ? this._renderThumbnail(firstExport) : renderIcon("export")}
       </span>
       <span class="case-details">
         <span class="title">${item.name}</span>
-        <span class="metadata">${item.scope_name}</span>
         ${
           item.description
             ? html`<span class="metadata">${item.description}</span>`
             : nothing
         }
-        <span class="metadata">${metadata}</span>
+        <span class="metadata">${metadata} · ${item.scope_name}</span>
       </span>
+      <button
+        class="case-tile-download"
+        type="button"
+        title=${this.localize("cases.download")}
+        aria-label=${this.localize("cases.download")}
+        @click=${() => void this._downloadCase(item)}
+      >
+        <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>
+        <span>${this.localize("cases.download")}</span>
+      </button>
       <ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon>
-    </button>`;
+    </article>`;
   }
 
   private _renderCaseContents(item: ExportCase) {
@@ -505,7 +515,7 @@ export class ExportsModule extends LitElement {
       <div class="details">
         <span class="title">${item.name}</span>
         <span class="metadata"
-          >${camera} · ${item.provider_name} ·
+          >${camera} ·
           ${formatHomeAssistantEventDate(
             new Date(item.created_time * 1000),
             this.api?.locale,
@@ -515,6 +525,7 @@ export class ExportsModule extends LitElement {
             this.api?.locale,
           )}</span
         >
+        <span class="metadata provider-name">${item.provider_name}</span>
       </div>
       <div class="actions">
         ${this._action(
@@ -636,53 +647,38 @@ export class ExportsModule extends LitElement {
               <h3>${this.localize("cases.assign_export")}</h3>
               <p>${this.localize("cases.assign_export_description")}</p>
             </div>
-            ${
-              CLIENT_PROFILE.isPhone
-                ? html`<button
-                    class="sheet-close wzc-icon-button"
-                    type="button"
-                    title=${this.localize("common.close")}
-                    aria-label=${this.localize("common.close")}
-                    @click=${this._closeDialog}
-                  >
-                    ${renderIcon("close")}
-                  </button>`
-                : nothing
-            }
-          </div>
-          <label>
-            <span>${this.localize("cases.assign_export")}</span>
-            <select
-              name="assignment-mode"
-              .value=${this._assignmentMode}
-              @change=${this._assignmentModeChanged}
+            <button
+              class="sheet-close wzc-icon-button"
+              type="button"
+              title=${this.localize("common.close")}
+              aria-label=${this.localize("common.close")}
+              @click=${this._closeDialog}
             >
-              ${
-                cases.length > 0
-                  ? html`<option value="existing">
-                      ${this.localize("cases.existing_case")}
-                    </option>`
-                  : nothing
+              ${renderIcon("close")}
+            </button>
+          </div>
+          <label class="assignment-selector">
+            <select
+              name="case"
+              aria-label=${this.localize("cases.choose_case")}
+              .value=${
+                this._assignmentMode === "new"
+                  ? "__new__"
+                  : this._assignmentCaseId
               }
-              <option value="new">${this.localize("cases.new_case")}</option>
+              @change=${this._assignmentSelectionChanged}
+            >
+              ${cases.map(
+                (item) => html`<option value=${item.id}>${item.name}</option>`,
+              )}
+              <option value="__new__">
+                ${this.localize("cases.new_case")}
+              </option>
             </select>
           </label>
           ${
-            this._assignmentMode === "existing"
-              ? html`<label>
-                  <span>${this.localize("cases.choose_case")}</span>
-                  <select
-                    name="case"
-                    .value=${this._assignmentCaseId}
-                    @change=${this._assignmentCaseChanged}
-                  >
-                    ${cases.map(
-                      (item) =>
-                        html`<option value=${item.id}>${item.name}</option>`,
-                    )}
-                  </select>
-                </label>`
-              : html`
+            this._assignmentMode === "new"
+              ? html`
                   <label>
                     <span>${this.localize("cases.name")}</span>
                     <input
@@ -702,6 +698,7 @@ export class ExportsModule extends LitElement {
                     ></textarea>
                   </label>
                 `
+              : nothing
           }
           <div class="dialog-actions">
             <button
@@ -721,7 +718,7 @@ export class ExportsModule extends LitElement {
                   : !normalizeCaseName(this._caseName))
               }
             >
-              ${this.localize("cases.add_export")}
+              ${this.localize("exports.save")}
             </button>
           </div>
         </form>
@@ -1060,13 +1057,10 @@ export class ExportsModule extends LitElement {
     this._caseEntityId = (event.currentTarget as HTMLSelectElement).value;
   };
 
-  private readonly _assignmentModeChanged = (event: Event): void => {
-    this._assignmentMode = (event.currentTarget as HTMLSelectElement).value as
-      "existing" | "new";
-  };
-
-  private readonly _assignmentCaseChanged = (event: Event): void => {
-    this._assignmentCaseId = (event.currentTarget as HTMLSelectElement).value;
+  private readonly _assignmentSelectionChanged = (event: Event): void => {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    this._assignmentMode = value === "__new__" ? "new" : "existing";
+    this._assignmentCaseId = value === "__new__" ? "" : value;
   };
 
   private readonly _saveCaseAssignment = async (
