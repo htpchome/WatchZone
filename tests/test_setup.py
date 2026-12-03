@@ -103,7 +103,7 @@ async def test_setup_registers_packaged_frontend(
     paths = register.await_args.args[0]
     assert paths[0].cache_headers is False
     assert paths[1].cache_headers is True
-    assert register_view.call_count == 2
+    assert register_view.call_count == 3
 
 
 async def test_entry_adds_and_removes_card_module(hass: HomeAssistant) -> None:
@@ -273,6 +273,7 @@ async def test_runtime_close_continues_after_service_failure(
     service_names = (
         "activity_updates",
         "camera_runtime",
+        "cases",
         "hls_prewarm",
         "live_signaling",
         "ptz",

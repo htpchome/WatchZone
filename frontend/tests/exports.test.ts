@@ -23,13 +23,14 @@ import "../src/stage/modules/exports/exports";
 const readyExport = {
   camera: "front",
   case_id: null,
-  case_scope_id: null,
+  case_scope_id: "frigate:entry-1",
   created_time: 1_794_352_800,
   download_path: "/api/camera_optics/exports/front-1/video?download=true",
   entity_id: "camera.front",
   id: "front-1",
   in_progress: false,
   name: "Front visitor",
+  provider_name: "Frigate",
   revision: "one",
   thumbnail_path: "/api/camera_optics/exports/front-1/thumbnail?authSig=one",
   video_path: "/api/camera_optics/exports/front-1/video",
@@ -44,6 +45,8 @@ const caseScope = {
 const evidenceCase = {
   created_time: 1_794_352_700,
   description: "Front entrance evidence",
+  download_path:
+    "/api/camera_optics/cases/archive/camera.front/case-1?download=true",
   entity_id: "camera.front",
   id: "case-1",
   name: "Front entrance",
@@ -379,7 +382,7 @@ describe("exports module", () => {
     module.remove();
   });
 
-  it("keeps Add to Case visible and disabled", async () => {
+  it("hides Add to Case when the export's Frigate instance has no Cases", async () => {
     const api = {
       callWS: vi.fn(async () => ({ items: [readyExport] })),
       identity: {},
@@ -402,10 +405,11 @@ describe("exports module", () => {
     await vi.waitFor(() =>
       expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1),
     );
-    const button = module.shadowRoot?.querySelector<HTMLButtonElement>(
-      'button[title="Add to Case — coming soon"]',
-    );
-    expect(button?.disabled).toBe(true);
+    expect(
+      module.shadowRoot?.querySelector<HTMLButtonElement>(
+        'button[title="Add Export to Case"]',
+      )?.disabled,
+    ).toBe(true);
     module.remove();
   });
 
@@ -439,9 +443,7 @@ describe("exports module", () => {
     );
     expect(module.shadowRoot?.querySelector(".case-navigation")).not.toBeNull();
     expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
-    expect(
-      module.shadowRoot?.querySelector('[title="Add New Case"]'),
-    ).toBeNull();
+    expect(module.shadowRoot?.querySelector('[title="Add Case"]')).toBeNull();
     expect(module.shadowRoot?.querySelector(".layout-toggle")).not.toBeNull();
     module.remove();
   });
@@ -473,11 +475,186 @@ describe("exports module", () => {
 
     await vi.waitFor(() =>
       expect(
-        module.shadowRoot?.querySelector('[title="Add New Case"]'),
+        module.shadowRoot?.querySelector('[title="Add Case"]'),
       ).not.toBeNull(),
     );
     expect(module.shadowRoot?.querySelector("[role=tablist]")).toBeNull();
     expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1);
+    module.remove();
+  });
+
+  it("assigns only within the export's Frigate 18 instance", async () => {
+    const legacy = {
+      ...readyExport,
+      case_scope_id: "frigate:legacy",
+      entity_id: "camera.legacy",
+      id: "legacy-export",
+      name: "Legacy export",
+      provider_name: "Legacy Frigate",
+    };
+    const current = {
+      ...readyExport,
+      entity_id: "camera.front",
+      id: "current-export",
+      name: "Current export",
+      provider_name: "House Frigate",
+    };
+    const other = {
+      ...readyExport,
+      case_scope_id: "frigate:entry-2",
+      entity_id: "camera.shop",
+      id: "other-export",
+      name: "Other export",
+      provider_name: "Shop Frigate",
+    };
+    const callWS = vi.fn(async (message: { type: string }) => {
+      if (message.type === "camera_optics/cases/list") {
+        return {
+          scopes: [
+            caseScope,
+            {
+              entity_id: "camera.shop",
+              id: "frigate:entry-2",
+              name: "Shop Frigate",
+            },
+          ],
+          items: [
+            evidenceCase,
+            {
+              ...evidenceCase,
+              entity_id: "camera.shop",
+              name: "Shop case",
+              scope_id: "frigate:entry-2",
+              scope_name: "Shop Frigate",
+            },
+          ],
+        };
+      }
+      if (message.type === "camera_optics/exports/list") {
+        return { items: [legacy, current, other] };
+      }
+      if (message.type === "camera_optics/cases/create") {
+        return {
+          item: {
+            ...evidenceCase,
+            id: "case-new",
+            name: "New shop case",
+            entity_id: "camera.shop",
+            scope_id: "frigate:entry-2",
+            scope_name: "Shop Frigate",
+          },
+        };
+      }
+      return { success: true };
+    });
+    const api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+    } as unknown as HomeAssistantApi;
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = api;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      {
+        items: [
+          { entityId: "camera.legacy", label: "Legacy" },
+          { entityId: "camera.front", label: "Front" },
+          { entityId: "camera.shop", label: "Shop" },
+        ],
+      },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(3),
+    );
+    const tiles = [...(module.shadowRoot?.querySelectorAll(".tile") ?? [])];
+    const legacyTile = tiles.find((tile) =>
+      tile.textContent?.includes("Legacy export"),
+    );
+    const currentTile = tiles.find((tile) =>
+      tile.textContent?.includes("Current export"),
+    );
+    expect(
+      legacyTile?.querySelector<HTMLButtonElement>(
+        '[title="Add Export to Case"]',
+      )?.disabled,
+    ).toBe(true);
+    currentTile
+      ?.querySelector<HTMLButtonElement>('[title="Add Export to Case"]')
+      ?.click();
+    await module.updateComplete;
+    const caseSelect = module.shadowRoot?.querySelector<HTMLSelectElement>(
+      'select[name="case"]',
+    );
+    expect(
+      [...caseSelect!.options].map((option) => option.textContent?.trim()),
+    ).toEqual(["Front entrance"]);
+    module.shadowRoot
+      ?.querySelector<HTMLFormElement>("dialog form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/exports/assign_case",
+        entity_id: "camera.front",
+        export_id: "current-export",
+        case_id: "case-1",
+      }),
+    );
+
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector("dialog")).toBeNull(),
+    );
+    const otherTile = [
+      ...(module.shadowRoot?.querySelectorAll(".tile") ?? []),
+    ].find((tile) => tile.textContent?.includes("Other export"));
+    otherTile
+      ?.querySelector<HTMLButtonElement>('[title="Add Export to Case"]')
+      ?.click();
+    await module.updateComplete;
+    const mode = module.shadowRoot?.querySelector<HTMLSelectElement>(
+      'select[name="assignment-mode"]',
+    );
+    if (!mode) throw new Error("Expected assignment mode selector.");
+    mode.value = "new";
+    mode.dispatchEvent(new Event("change", { bubbles: true }));
+    await module.updateComplete;
+    const name = module.shadowRoot?.querySelector<HTMLInputElement>(
+      'dialog input[name="name"]',
+    );
+    if (!name) throw new Error("Expected new case name input.");
+    name.value = "New shop case";
+    name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    module.shadowRoot
+      ?.querySelector<HTMLFormElement>("dialog form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/cases/create",
+        entity_id: "camera.shop",
+        name: "New shop case",
+        description: null,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/exports/assign_case",
+        entity_id: "camera.shop",
+        export_id: "other-export",
+        case_id: "case-new",
+      }),
+    );
     module.remove();
   });
 
@@ -588,7 +765,7 @@ describe("exports module", () => {
     await module.updateComplete;
 
     module.shadowRoot
-      ?.querySelector<HTMLButtonElement>('[title="Add New Case"]')
+      ?.querySelector<HTMLButtonElement>('[title="Add Case"]')
       ?.click();
     await module.updateComplete;
     const name =

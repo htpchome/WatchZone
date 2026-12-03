@@ -6,7 +6,9 @@ from dataclasses import asdict
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import web
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.components.websocket_api import async_register_command
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import (
@@ -16,10 +18,40 @@ from homeassistant.components.websocket_api.decorators import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from ..const import DOMAIN
 from ..features.cases import MAX_CASE_DESCRIPTION_LENGTH, MAX_CASE_NAME_LENGTH
 from . import runtime_from_hass, send_api_error
+from .media_proxy import proxy_media_resource
+
+
+class CaseArchiveView(HomeAssistantView):
+    """Permission-checked streaming proxy for one provider case archive."""
+
+    url = "/api/camera_optics/cases/archive/{entity_id}/{case_id}"
+    name = "api:camera_optics:cases:archive"
+
+    async def get(
+        self, request: web.Request, entity_id: str, case_id: str
+    ) -> web.StreamResponse:
+        user = request.get(KEY_HASS_USER)
+        if user is None or not user.permissions.check_entity(entity_id, POLICY_READ):
+            raise web.HTTPForbidden()
+        try:
+            resource = await runtime_from_hass(
+                request.app[KEY_HASS]
+            ).cases.async_resolve_archive(entity_id, case_id)
+        except HomeAssistantError as err:
+            raise web.HTTPBadGateway() from err
+        return await proxy_media_resource(
+            request,
+            url=resource.url,
+            headers=resource.headers,
+            content_type="application/zip",
+            filename=resource.filename,
+            verify_ssl=resource.verify_ssl,
+        )
 
 
 @websocket_command(
@@ -117,3 +149,4 @@ def async_register(hass: HomeAssistant) -> None:
     """Register export case commands."""
     async_register_command(hass, ws_cases_list)
     async_register_command(hass, ws_cases_create)
+    hass.http.register_view(CaseArchiveView())

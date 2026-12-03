@@ -35,6 +35,16 @@ class CaseRequest:
     description: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class CaseArchiveResource:
+    """One authenticated upstream case archive."""
+
+    url: str
+    headers: dict[str, str]
+    filename: str
+    verify_ssl: bool
+
+
 class CasesProvider(Protocol):
     """Optional provider capability for cross-camera export cases."""
 
@@ -52,3 +62,8 @@ class CasesProvider(Protocol):
         self, hass: HomeAssistant, entity_id: str, request: CaseRequest
     ) -> CaseRecord:
         """Create one case in the entity's provider instance."""
+
+    async def async_resolve_case_archive(
+        self, hass: HomeAssistant, entity_id: str, case_id: str
+    ) -> CaseArchiveResource:
+        """Resolve one provider-owned case archive for backend proxying."""

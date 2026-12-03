@@ -81,6 +81,15 @@ class ExportsProvider(Protocol):
     ) -> None:
         """Delete one export."""
 
+    async def async_assign_export_case(
+        self,
+        hass: HomeAssistant,
+        entity_id: str,
+        export_id: str,
+        case_id: str | None,
+    ) -> None:
+        """Assign or unassign one export from a provider-owned case."""
+
     async def async_resolve_export_media(
         self,
         hass: HomeAssistant,

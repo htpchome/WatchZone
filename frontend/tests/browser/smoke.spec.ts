@@ -7522,7 +7522,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     );
   expect(new Set(tileHeights).size).toBe(1);
   await expect(
-    exports.getByRole("button", { name: "Add to Case — coming soon" }).first(),
+    exports.getByRole("button", { name: "Add Export to Case" }).first(),
   ).toBeDisabled();
   await exports.evaluate((element) => {
     (element as HTMLElement).style.inlineSize = "280px";
@@ -7874,6 +7874,8 @@ test("separates Frigate cases and uses the shared export control row", async ({
               {
                 created_time: 1_796_186_400,
                 description: "New case Context Notes",
+                download_path:
+                  "/api/camera_optics/cases/archive/camera.driveway/case-1?download=true",
                 entity_id: "camera.driveway",
                 id: "case-1",
                 name: "New Case",
@@ -7897,6 +7899,7 @@ test("separates Frigate cases and uses the shared export control row", async ({
                 id: "driveway-case-export",
                 in_progress: false,
                 name: "Case evidence",
+                provider_name: "House Frigate",
                 revision: "case-one",
                 thumbnail_path: "/case-thumbnail.svg",
                 video_path: "/case-video.mp4",
@@ -7904,13 +7907,14 @@ test("separates Frigate cases and uses the shared export control row", async ({
               {
                 camera: "driveway",
                 case_id: null,
-                case_scope_id: null,
+                case_scope_id: "frigate:house",
                 created_time: 1_794_352_700,
                 download_path: "/case-video.mp4?download=true",
                 entity_id: "camera.driveway",
                 id: "driveway-uncategorized",
                 in_progress: false,
                 name: "Uncategorized evidence",
+                provider_name: "House Frigate",
                 revision: "uncategorized-one",
                 thumbnail_path: "/case-thumbnail.svg?uncategorized",
                 video_path: "/case-video.mp4",
@@ -7951,12 +7955,72 @@ test("separates Frigate cases and uses the shared export control row", async ({
   const layout = exports.getByRole("button", {
     name: "Show exports as grid",
   });
-  const addCase = exports.getByRole("button", { name: "Add New Case" });
+  const addCase = exports.getByRole("button", { name: "Add Case" });
+  const exportTab = exports.getByRole("tab", { name: "Exports" });
+  const casesTab = exports.getByRole("tab", { name: "Cases" });
+  const caseNavigation = exports.locator(".case-navigation");
+  await expect(caseNavigation).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(exportTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(casesTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(exportTab).toHaveCSS("border-bottom-width", "2px");
+  await expect(exportTab).not.toHaveCSS(
+    "border-bottom-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(casesTab).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(addCase).toHaveText("Add Case");
+  await expect(addCase).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  for (const control of [exportTab, casesTab, addCase, layout]) {
+    await expect(control).toHaveCSS("cursor", "pointer");
+  }
   for (const control of [layout, addCase]) {
     const box = await control.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
+  const controlGeometry = await caseNavigation.evaluate((navigation) => {
+    const exportControl = navigation.querySelector('[role="tab"]');
+    const caseControl = navigation.querySelectorAll('[role="tab"]')[1];
+    const addControl = navigation.querySelector(".case-add");
+    const layoutControl = navigation.querySelector(".layout-toggle");
+    const addIcon = addControl?.querySelector("ha-icon");
+    const addText = addControl?.querySelector("span");
+    if (
+      !exportControl ||
+      !caseControl ||
+      !addControl ||
+      !layoutControl ||
+      !addIcon ||
+      !addText
+    ) {
+      throw new Error("Export navigation controls were not rendered");
+    }
+    const bounds = navigation.getBoundingClientRect();
+    const exportBounds = exportControl.getBoundingClientRect();
+    const caseBounds = caseControl.getBoundingClientRect();
+    const addBounds = addControl.getBoundingClientRect();
+    const layoutBounds = layoutControl.getBoundingClientRect();
+    const iconBounds = addIcon.getBoundingClientRect();
+    const textBounds = addText.getBoundingClientRect();
+    return {
+      addBeforeLayout: addBounds.right <= layoutBounds.left,
+      addCenter: addBounds.top + addBounds.height / 2,
+      caseBeforeAdd: caseBounds.right <= addBounds.left,
+      exportBeforeCase: exportBounds.right <= caseBounds.left,
+      iconCenter: iconBounds.top + iconBounds.height / 2,
+      layoutEndGap: bounds.right - layoutBounds.right,
+      textCenter: textBounds.top + textBounds.height / 2,
+    };
+  });
+  expect(controlGeometry.exportBeforeCase).toBe(true);
+  expect(controlGeometry.caseBeforeAdd).toBe(true);
+  expect(controlGeometry.addBeforeLayout).toBe(true);
+  expect(controlGeometry.layoutEndGap).toBeLessThanOrEqual(5);
+  expect(controlGeometry.iconCenter).toBeCloseTo(controlGeometry.addCenter, 0);
+  expect(controlGeometry.textCenter).toBeCloseTo(controlGeometry.addCenter, 0);
   await expect
     .poll(() =>
       layout
@@ -7967,11 +8031,36 @@ test("separates Frigate cases and uses the shared export control row", async ({
     )
     .toBe("1.5rem");
 
-  await exports.getByRole("tab", { name: "Cases" }).click();
+  await exports.evaluate(async (element) => {
+    (element as HTMLElement).style.inlineSize = "320px";
+    (element as HTMLElement).style.maxInlineSize = "320px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  const narrowNavigation = await caseNavigation.evaluate((navigation) => ({
+    clientWidth: navigation.clientWidth,
+    scrollWidth: navigation.scrollWidth,
+  }));
+  expect(narrowNavigation.scrollWidth).toBeLessThanOrEqual(
+    narrowNavigation.clientWidth,
+  );
+  await exports.evaluate((element) => {
+    (element as HTMLElement).style.removeProperty("inline-size");
+    (element as HTMLElement).style.removeProperty("max-inline-size");
+  });
+
+  await casesTab.click();
+  await expect(casesTab).not.toHaveCSS(
+    "border-bottom-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(exportTab).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
   const caseTile = exports.getByRole("button", { name: "Open case New Case" });
   await expect(caseTile).toContainText("New case Context Notes");
   await expect(caseTile).toContainText("1 export");
   await expect(caseTile).toContainText("1 camera");
+  await expect(caseTile).toContainText("House Frigate");
   await expect(caseTile.locator(".case-thumbnail img")).toBeVisible();
   const caseGeometry = await caseTile.evaluate((tile) => {
     const thumbnail = tile.querySelector(".case-thumbnail");
@@ -7992,6 +8081,30 @@ test("separates Frigate cases and uses the shared export control row", async ({
   await expect(
     exports.getByRole("button", { name: "All Cases" }),
   ).toBeVisible();
+  await expect(
+    exports.getByRole("button", { name: "Download Case" }),
+  ).toBeVisible();
+  const assignedTile = exports.locator(".tile").filter({
+    hasText: "Case evidence",
+  });
+  await expect(assignedTile).toContainText("House Frigate");
+  await assignedTile
+    .getByRole("button", { name: "Remove Export from Case" })
+    .click();
+  await expect(exports).not.toContainText("Case evidence");
+
+  await exportTab.click();
+  const uncategorizedTile = exports.locator(".tile").filter({
+    hasText: "Uncategorized evidence",
+  });
+  await expect(uncategorizedTile).toContainText("House Frigate");
+  await uncategorizedTile
+    .getByRole("button", { name: "Add Export to Case" })
+    .click();
+  await expect(
+    exports.getByRole("heading", { name: "Add Export to Case" }),
+  ).toBeVisible();
+  await expect(exports.locator('select[name="case"]')).toHaveValue("case-1");
 });
 
 test("uses one dark loading presentation for recorded video", async ({

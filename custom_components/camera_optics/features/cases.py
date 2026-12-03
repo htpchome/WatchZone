@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -11,7 +12,12 @@ from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
 from ..plain_text import normalize_plain_text
-from ..providers.cases import CaseRequest, CasesProvider, CaseScope
+from ..providers.cases import (
+    CaseArchiveResource,
+    CaseRequest,
+    CaseScope,
+    CasesProvider,
+)
 
 MAX_CASE_NAME_LENGTH = 100
 MAX_CASE_DESCRIPTION_LENGTH = 1000
@@ -29,9 +35,7 @@ def normalize_case_description(value: str | None) -> str | None:
     """Normalize an optional case description."""
     if value is None:
         return None
-    description = normalize_plain_text(
-        value, max_length=MAX_CASE_DESCRIPTION_LENGTH
-    )
+    description = normalize_plain_text(value, max_length=MAX_CASE_DESCRIPTION_LENGTH)
     return description or None
 
 
@@ -56,6 +60,7 @@ class CaseItem:
     scope_id: str
     scope_name: str
     entity_id: str
+    download_path: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +118,7 @@ class CasesService:
                 scope_id=item.scope.id,
                 scope_name=item.scope.name,
                 entity_id=item.entity_id,
+                download_path=self._download_path(item.entity_id, record.id),
             )
             for item, batch in zip(unique.values(), batches, strict=True)
             for record in batch
@@ -151,6 +157,25 @@ class CasesService:
             scope_id=resolved.scope.id,
             scope_name=resolved.scope.name,
             entity_id=entity_id,
+            download_path=self._download_path(entity_id, record.id),
+        )
+
+    async def async_resolve_archive(
+        self, entity_id: str, case_id: str
+    ) -> CaseArchiveResource:
+        """Resolve a case archive through its exact owning provider scope."""
+        resolved = await self._resolve_scope(entity_id)
+        if resolved is None:
+            raise HomeAssistantError("Export cases are unavailable")
+        return await resolved.provider.async_resolve_case_archive(
+            self._hass, entity_id, case_id
+        )
+
+    @staticmethod
+    def _download_path(entity_id: str, case_id: str) -> str:
+        return (
+            "/api/camera_optics/cases/archive/"
+            f"{quote(entity_id, safe='')}/{quote(case_id, safe='')}?download=true"
         )
 
     async def _resolve_scope(self, entity_id: str) -> _ResolvedScope | None:

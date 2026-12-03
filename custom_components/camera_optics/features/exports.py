@@ -12,13 +12,13 @@ from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
 from ..plain_text import normalize_plain_text
+from ..providers.export_jobs import ProviderExportJob
 from ..providers.exports import (
     ExportMediaKind,
     ExportMediaResource,
     ExportRequest,
     ExportsProvider,
 )
-from ..providers.export_jobs import ProviderExportJob
 
 MAX_EXPORT_TITLE_LENGTH = 256
 
@@ -37,6 +37,7 @@ class ExportItem:
     id: str
     entity_id: str
     camera: str
+    provider_name: str
     name: str
     created_time: float
     in_progress: bool
@@ -107,6 +108,15 @@ class ExportsService:
         provider = self._provider(entity_id)
         await provider.async_delete_export(self._hass, entity_id, export_id)
 
+    async def async_assign_case(
+        self, entity_id: str, export_id: str, case_id: str | None
+    ) -> None:
+        """Assign or unassign one export through its owning provider."""
+        provider = self._provider(entity_id)
+        await provider.async_assign_export_case(
+            self._hass, entity_id, export_id, case_id
+        )
+
     async def async_job_status(
         self, entity_id: str, export_id: str
     ) -> ProviderExportJob | None:
@@ -128,24 +138,31 @@ class ExportsService:
 
     async def _list_entity(self, entity_id: str) -> tuple[ExportItem, ...]:
         entry = er.async_get(self._hass).async_get(entity_id)
-        provider = self._providers.exports(entry.platform) if entry else None
+        if entry is None:
+            return ()
+        provider = self._providers.exports(entry.platform)
         if provider is None:
             return ()
         records = await provider.async_list_exports(self._hass, entity_id)
+        config_entry = (
+            self._hass.config_entries.async_get_entry(entry.config_entry_id)
+            if entry.config_entry_id
+            else None
+        )
+        provider_name = config_entry.title if config_entry else entry.platform
         encoded_entity = quote(entity_id, safe="")
         return tuple(
             ExportItem(
                 id=record.id,
                 entity_id=entity_id,
                 camera=record.camera,
+                provider_name=provider_name,
                 name=record.name,
                 created_time=record.created_time,
                 in_progress=record.in_progress,
                 case_id=record.case_id,
                 case_scope_id=record.case_scope_id,
-                thumbnail_path=self._media_path(
-                    encoded_entity, record.id, "thumbnail"
-                ),
+                thumbnail_path=self._media_path(encoded_entity, record.id, "thumbnail"),
                 video_path=self._media_path(encoded_entity, record.id, "video"),
                 download_path=(
                     f"{self._media_path(encoded_entity, record.id, 'video')}"

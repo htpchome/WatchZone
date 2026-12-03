@@ -12,12 +12,12 @@ from custom_components.camera_optics.providers.exports import (
     ExportRecord,
     ExportRequest,
 )
+from custom_components.camera_optics.providers.frigate.export_capabilities import (
+    FrigateExportCapabilities,
+)
 from custom_components.camera_optics.providers.frigate.exports import (
     FrigateExportsProvider,
     _normalize_export,
-)
-from custom_components.camera_optics.providers.frigate.export_capabilities import (
-    FrigateExportCapabilities,
 )
 
 
@@ -168,6 +168,45 @@ async def test_delete_uses_frigate_018_bulk_endpoint(monkeypatch) -> None:
     response.release.assert_called_once()
 
 
+async def test_frigate_018_assigns_and_removes_export_case(monkeypatch) -> None:
+    """Case membership changes use Frigate's scoped native reassign endpoint."""
+    provider = FrigateExportsProvider()
+    source = SimpleNamespace(camera_name="front")
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.exports.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    validate = AsyncMock(return_value={"export_case": None})
+    request_json = AsyncMock(return_value={"success": True})
+    monkeypatch.setattr(provider, "_validate_export", validate)
+    monkeypatch.setattr(provider, "_request_json", request_json)
+
+    await provider.async_assign_export_case(
+        SimpleNamespace(), "camera.front", "export-1", "case-1"
+    )
+
+    request_json.assert_awaited_once_with(
+        SimpleNamespace(),
+        source,
+        "POST",
+        "api/exports/reassign",
+        json_body={"ids": ["export-1"], "export_case_id": "case-1"},
+    )
+
+    validate.return_value = {"export_case": "case-1"}
+    request_json.reset_mock()
+    await provider.async_assign_export_case(
+        SimpleNamespace(), "camera.front", "export-1", None
+    )
+    request_json.assert_awaited_once_with(
+        SimpleNamespace(),
+        source,
+        "POST",
+        "api/exports/reassign",
+        json_body={"ids": ["export-1"], "export_case_id": None},
+    )
+
+
 @pytest.mark.parametrize(
     ("kind", "path", "expected_url", "expected_content_type"),
     [
@@ -262,9 +301,7 @@ async def test_export_validation_falls_back_to_compatible_list_endpoint(
         ]
     )
 
-    result = await provider._validate_export(
-        SimpleNamespace(), source, "front-1"
-    )
+    result = await provider._validate_export(SimpleNamespace(), source, "front-1")
 
     assert result["id"] == "front-1"
     response.release.assert_called_once()
@@ -293,9 +330,7 @@ async def test_export_validation_falls_back_when_single_item_endpoint_fails(
         ]
     )
 
-    result = await provider._validate_export(
-        SimpleNamespace(), source, "front-1"
-    )
+    result = await provider._validate_export(SimpleNamespace(), source, "front-1")
 
     assert result["export_case_id"] == "case-1"
     response.release.assert_called_once()
@@ -332,9 +367,7 @@ async def test_export_validation_falls_back_from_malformed_item_response() -> No
         ]
     )
 
-    result = await provider._validate_export(
-        SimpleNamespace(), source, "front-1"
-    )
+    result = await provider._validate_export(SimpleNamespace(), source, "front-1")
 
     assert result["id"] == "front-1"
     response.release.assert_called_once()
@@ -509,9 +542,7 @@ async def test_create_uses_frigate_018_native_job(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
-        AsyncMock(
-            return_value=FrigateExportCapabilities(native_jobs=True, cases=True)
-        ),
+        AsyncMock(return_value=FrigateExportCapabilities(native_jobs=True, cases=True)),
     )
     monkeypatch.setattr(provider, "_request_json", request_json)
     provider.async_list_exports = AsyncMock()
@@ -556,9 +587,7 @@ async def test_frigate_018_success_job_normalizes_to_completed(monkeypatch) -> N
     )
     monkeypatch.setattr(
         "custom_components.camera_optics.providers.frigate.exports.export_capabilities.async_resolve",
-        AsyncMock(
-            return_value=FrigateExportCapabilities(native_jobs=True, cases=True)
-        ),
+        AsyncMock(return_value=FrigateExportCapabilities(native_jobs=True, cases=True)),
     )
     monkeypatch.setattr(provider, "_request", AsyncMock(return_value=response))
 

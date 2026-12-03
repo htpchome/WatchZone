@@ -241,6 +241,41 @@ async def ws_exports_delete(
 
 @websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/exports/assign_case",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("export_id"): cv.string,
+        vol.Optional("case_id", default=None): vol.Any(None, cv.string),
+    }
+)
+@async_response
+async def ws_exports_assign_case(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Assign or unassign one export from a provider-owned case."""
+    if not _can_control(connection, msg["entity_id"]):
+        connection.send_error(
+            msg["id"], "exports_forbidden", "Camera control is not permitted"
+        )
+        return
+    try:
+        await runtime_from_hass(hass).exports.async_assign_case(
+            msg["entity_id"], msg["export_id"], msg["case_id"]
+        )
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "exports_case_assign_failed",
+            "Unable to update export case",
+            err,
+            operation="Update export case",
+        )
+        return
+    connection.send_result(msg["id"], {"success": True})
+
+
+@websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/exports/job_status",
         vol.Required("entity_id"): cv.entity_id,
         vol.Required("export_id"): cv.string,
@@ -349,5 +384,6 @@ def async_register(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_exports_create)
     async_register_command(hass, ws_exports_rename)
     async_register_command(hass, ws_exports_delete)
+    async_register_command(hass, ws_exports_assign_case)
     async_register_command(hass, ws_exports_job_status)
     hass.http.register_view(ExportMediaView())

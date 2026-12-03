@@ -51,7 +51,7 @@ export const exportsStyles = css`
 
   .case-navigation {
     align-items: center;
-    background: var(--wzc-selection-bar-background);
+    background: transparent;
     box-sizing: border-box;
     display: grid;
     gap: 0.5rem;
@@ -61,9 +61,8 @@ export const exportsStyles = css`
   }
 
   .case-tabs {
-    align-items: stretch;
-    display: inline-grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    display: inline-flex;
     justify-self: start;
     min-inline-size: min(14rem, 100%);
   }
@@ -72,21 +71,32 @@ export const exportsStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: var(--wzc-radius-button);
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
     color: var(--wzc-color-text-2);
+    cursor: pointer;
     display: inline-flex;
     font: inherit;
     font-weight: var(--wzc-font-weight-semibold);
     gap: 0.4rem;
     justify-content: center;
-    padding: 0.45rem 0.8rem;
+    min-block-size: 2.75rem;
+    padding: 0.45rem 0.65rem;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .case-tabs button > span:first-child,
   .case-tabs button > ha-icon {
     block-size: 1.15rem;
+    display: grid;
     flex: 0 0 1.15rem;
     inline-size: 1.15rem;
+    place-items: center;
+  }
+
+  .case-tabs button > span:last-child,
+  .case-add span {
+    line-height: 1.2;
   }
 
   .case-tabs button svg {
@@ -100,8 +110,14 @@ export const exportsStyles = css`
   }
 
   .case-tabs button[aria-selected="true"] {
-    background: var(--wzc-color-fill-primary);
+    border-block-end-color: var(--wzc-color-primary);
     color: var(--wzc-color-primary);
+  }
+
+  .case-tabs button:focus-visible,
+  .case-control:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 1px;
   }
 
   .case-actions {
@@ -111,24 +127,44 @@ export const exportsStyles = css`
   }
 
   .case-control {
+    align-items: center;
     background: transparent;
     border: 0;
     border-radius: var(--wzc-radius-button);
     block-size: 2.75rem;
     color: var(--wzc-color-text-2);
-    display: grid;
+    cursor: pointer;
+    display: inline-flex;
     inline-size: 2.75rem;
+    justify-content: center;
     padding: 0;
-    place-items: center;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .case-control ha-icon {
+    display: block;
+    flex: 0 0 1.5rem;
     --mdc-icon-size: 1.5rem;
+  }
+
+  .case-add {
+    background: var(--wzc-case-action-background);
+    color: var(--wzc-color-primary);
+    gap: 0.4rem;
+    inline-size: auto;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
   }
 
   .case-control:hover {
     background: var(--wzc-color-fill-primary);
     color: var(--wzc-color-primary);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .case-tabs button:hover {
+      color: var(--wzc-color-primary);
+    }
   }
 
   .scroller {
@@ -237,7 +273,39 @@ export const exportsStyles = css`
   .case-summary-heading {
     align-items: center;
     display: flex;
+    flex-wrap: wrap;
     gap: 0.65rem;
+  }
+
+  .case-summary-heading > .metadata {
+    min-inline-size: 0;
+  }
+
+  .case-summary-actions {
+    align-items: center;
+    display: flex;
+    gap: 0.35rem;
+    margin-inline-start: auto;
+  }
+
+  .case-download {
+    align-items: center;
+    background: var(--wzc-case-action-background);
+    border: 0;
+    border-radius: var(--wzc-radius-button);
+    color: var(--wzc-color-primary);
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-weight: var(--wzc-font-weight-semibold);
+    gap: 0.4rem;
+    min-block-size: 2.75rem;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .case-download ha-icon {
+    --mdc-icon-size: 1.25rem;
   }
 
   .case-back {
@@ -246,11 +314,18 @@ export const exportsStyles = css`
     border-radius: var(--wzc-radius-button);
     block-size: 2.75rem;
     color: var(--wzc-color-text-2);
+    cursor: pointer;
     display: grid;
     flex: 0 0 auto;
     inline-size: 2.75rem;
     padding: 0;
     place-items: center;
+  }
+
+  .case-download:focus-visible,
+  .case-back:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 1px;
   }
 
   .case-description {
@@ -571,8 +646,27 @@ export const exportsStyles = css`
   }
 
   @container (max-width: ${responsiveWidths.narrow}) {
+    .case-navigation {
+      gap: 0.15rem;
+      padding-inline: 0;
+    }
+
     .case-tabs {
       min-inline-size: 0;
+    }
+
+    .case-tabs button {
+      gap: 0.25rem;
+      padding-inline: 0.35rem;
+    }
+
+    .case-actions {
+      gap: 0.1rem;
+    }
+
+    .case-add {
+      gap: 0.25rem;
+      padding-inline: 0.5rem;
     }
 
     .collection.grid {

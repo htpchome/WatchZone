@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 from .providers.activity_updates import ActivityUpdatesProvider
 from .providers.camera import CameraRuntimeProvider, CameraRuntimeState
-from .providers.cases import CaseRecord, CaseRequest, CasesProvider, CaseScope
+from .providers.cases import CaseRecord, CaseRequest, CaseScope, CasesProvider
 from .providers.events import EventsProvider
 from .providers.export_jobs import ExportJobsProvider, ProviderExportJob
 from .providers.exports import ExportsProvider

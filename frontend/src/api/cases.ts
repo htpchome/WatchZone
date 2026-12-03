@@ -9,6 +9,7 @@ export interface CaseScope {
 export interface ExportCase {
   readonly created_time: number;
   readonly description: string | null;
+  readonly download_path: string;
   readonly entity_id: string;
   readonly id: string;
   readonly name: string;

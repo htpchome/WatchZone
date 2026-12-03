@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from ..cases import CaseRecord, CaseRequest, CasesProvider, CaseScope
+from ..cases import (
+    CaseArchiveResource,
+    CaseRecord,
+    CaseRequest,
+    CaseScope,
+    CasesProvider,
+)
 from .export_capabilities import export_capabilities
-from .http import async_request_json
+from .http import async_request_json, build_url
 from .source import async_resolve_source
 
 
@@ -39,13 +46,9 @@ class FrigateCasesProvider:
         if not isinstance(payload, list):
             raise HomeAssistantError("Frigate returned invalid case data")
         records = [
-            record
-            for raw in payload
-            if (record := _normalize_case(raw)) is not None
+            record for raw in payload if (record := _normalize_case(raw)) is not None
         ]
-        return tuple(
-            sorted(records, key=lambda item: item.updated_time, reverse=True)
-        )
+        return tuple(sorted(records, key=lambda item: item.updated_time, reverse=True))
 
     async def async_create_case(
         self, hass: HomeAssistant, entity_id: str, request: CaseRequest
@@ -65,6 +68,33 @@ class FrigateCasesProvider:
         if record is None:
             raise HomeAssistantError("Frigate returned invalid case data")
         return record
+
+    async def async_resolve_case_archive(
+        self, hass: HomeAssistant, entity_id: str, case_id: str
+    ) -> CaseArchiveResource:
+        source = await async_resolve_source(hass, entity_id)
+        capabilities = await export_capabilities.async_resolve(hass, source)
+        if not capabilities.cases:
+            raise HomeAssistantError("Export cases require Frigate 0.18 or newer")
+        payload = await async_request_json(
+            hass, source, "GET", f"api/cases/{quote(case_id, safe='')}"
+        )
+        record = _normalize_case(payload)
+        if record is None or record.id != case_id:
+            raise HomeAssistantError("Frigate returned invalid case data")
+        headers = await source.client.get_auth_headers()
+        filename_base = record.name.replace("/", "-").replace("\\", "-").strip()
+        return CaseArchiveResource(
+            url=str(
+                build_url(
+                    source.base_url,
+                    f"api/cases/{quote(case_id, safe='')}/download",
+                )
+            ),
+            headers=headers,
+            filename=f"{filename_base or case_id}.zip",
+            verify_ssl=source.client.validate_ssl,
+        )
 
 
 def _normalize_case(raw: object) -> CaseRecord | None:

@@ -4,6 +4,7 @@ import { styleMap } from "lit/directives/style-map.js";
 
 import { createCase, type ExportCase } from "../../../api/cases";
 import {
+  assignExportToCase,
   deleteExport,
   renameExport,
   type ExportItem,
@@ -64,6 +65,9 @@ export class ExportsModule extends LitElement {
     _draftTitle: { state: true },
     _editing: { state: true },
     _activePage: { state: true },
+    _assigning: { state: true },
+    _assignmentCaseId: { state: true },
+    _assignmentMode: { state: true },
     _caseDescription: { state: true },
     _caseEntityId: { state: true },
     _caseName: { state: true },
@@ -86,6 +90,9 @@ export class ExportsModule extends LitElement {
 
   private _deleting?: ExportItem;
   private _activePage: "cases" | "exports" = "exports";
+  private _assigning?: ExportItem;
+  private _assignmentCaseId = "";
+  private _assignmentMode: "existing" | "new" = "existing";
   private _caseDescription = "";
   private _caseEntityId = "";
   private _caseName = "";
@@ -267,11 +274,10 @@ export class ExportsModule extends LitElement {
           : html`<span></span>`
       }
       <div class="case-actions">
-        ${showLayout ? this._renderLayoutToggle() : nothing}
         ${
           casesSupported
             ? html`<button
-                class="case-control wzc-icon-button"
+                class="case-control case-add"
                 type="button"
                 title=${this.localize("cases.add")}
                 aria-label=${this.localize("cases.add")}
@@ -281,9 +287,11 @@ export class ExportsModule extends LitElement {
                   icon="mdi:folder-plus-outline"
                   aria-hidden="true"
                 ></ha-icon>
+                <span>${this.localize("cases.add")}</span>
               </button>`
             : nothing
         }
+        ${showLayout ? this._renderLayoutToggle() : nothing}
       </div>
     </div>`;
   }
@@ -340,6 +348,7 @@ export class ExportsModule extends LitElement {
       </span>
       <span class="case-details">
         <span class="title">${item.name}</span>
+        <span class="metadata">${item.scope_name}</span>
         ${
           item.description
             ? html`<span class="metadata">${item.description}</span>`
@@ -365,7 +374,20 @@ export class ExportsModule extends LitElement {
           >
             <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
           </button>
-          <span class="metadata">${this._caseMetadata(item, items)}</span>
+          <span class="metadata"
+            >${item.scope_name} · ${this._caseMetadata(item, items)}</span
+          >
+          <div class="case-summary-actions">
+            <button
+              class="case-download"
+              type="button"
+              title=${this.localize("cases.download")}
+              @click=${() => void this._downloadCase(item)}
+            >
+              <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>
+              <span>${this.localize("cases.download")}</span>
+            </button>
+          </div>
         </div>
         ${
           item.description
@@ -483,7 +505,7 @@ export class ExportsModule extends LitElement {
       <div class="details">
         <span class="title">${item.name}</span>
         <span class="metadata"
-          >${camera} ·
+          >${camera} · ${item.provider_name} ·
           ${formatHomeAssistantEventDate(
             new Date(item.created_time * 1000),
             this.api?.locale,
@@ -514,12 +536,23 @@ export class ExportsModule extends LitElement {
           () => void this._download(item),
           item.in_progress,
         )}
-        ${this._action(
-          "mdi:briefcase-plus-outline",
-          this.localize("exports.add_to_case_coming_soon"),
-          () => undefined,
-          true,
-        )}
+        ${
+          item.case_id
+            ? this._action(
+                "mdi:briefcase-remove-outline",
+                this.localize("cases.remove_export"),
+                () => void this._removeFromCase(item),
+                item.in_progress,
+              )
+            : this._action(
+                "mdi:briefcase-plus-outline",
+                this.localize("cases.assign_export"),
+                () => this._beginAssignCase(item),
+                item.in_progress ||
+                  (this._matchingCases(item).length === 0 &&
+                    !this._hasCaseScope(item)),
+              )
+        }
       </div>
     </article>`;
   }
@@ -585,6 +618,115 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderDialog() {
+    if (this._assigning) {
+      const cases = this._matchingCases(this._assigning);
+      return html`<dialog
+        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
+        @cancel=${this._cancelDialog}
+        @close=${this._finishDialogClose}
+      >
+        ${
+          CLIENT_PROFILE.isPhone
+            ? renderBottomSheetHandle(this._bottomSheet)
+            : nothing
+        }
+        <form class="dialog-content" @submit=${this._saveCaseAssignment}>
+          <div class="dialog-heading">
+            <div>
+              <h3>${this.localize("cases.assign_export")}</h3>
+              <p>${this.localize("cases.assign_export_description")}</p>
+            </div>
+            ${
+              CLIENT_PROFILE.isPhone
+                ? html`<button
+                    class="sheet-close wzc-icon-button"
+                    type="button"
+                    title=${this.localize("common.close")}
+                    aria-label=${this.localize("common.close")}
+                    @click=${this._closeDialog}
+                  >
+                    ${renderIcon("close")}
+                  </button>`
+                : nothing
+            }
+          </div>
+          <label>
+            <span>${this.localize("cases.assign_export")}</span>
+            <select
+              name="assignment-mode"
+              .value=${this._assignmentMode}
+              @change=${this._assignmentModeChanged}
+            >
+              ${
+                cases.length > 0
+                  ? html`<option value="existing">
+                      ${this.localize("cases.existing_case")}
+                    </option>`
+                  : nothing
+              }
+              <option value="new">${this.localize("cases.new_case")}</option>
+            </select>
+          </label>
+          ${
+            this._assignmentMode === "existing"
+              ? html`<label>
+                  <span>${this.localize("cases.choose_case")}</span>
+                  <select
+                    name="case"
+                    .value=${this._assignmentCaseId}
+                    @change=${this._assignmentCaseChanged}
+                  >
+                    ${cases.map(
+                      (item) =>
+                        html`<option value=${item.id}>${item.name}</option>`,
+                    )}
+                  </select>
+                </label>`
+              : html`
+                  <label>
+                    <span>${this.localize("cases.name")}</span>
+                    <input
+                      name="name"
+                      maxlength=${String(MAX_CASE_NAME_LENGTH)}
+                      .value=${this._caseName}
+                      @input=${this._caseNameChanged}
+                    />
+                  </label>
+                  <label>
+                    <span>${this.localize("cases.description")}</span>
+                    <textarea
+                      name="description"
+                      maxlength=${String(MAX_CASE_DESCRIPTION_LENGTH)}
+                      .value=${this._caseDescription}
+                      @input=${this._caseDescriptionChanged}
+                    ></textarea>
+                  </label>
+                `
+          }
+          <div class="dialog-actions">
+            <button
+              class="wzc-button"
+              type="button"
+              @click=${this._closeDialog}
+            >
+              ${this.localize("exports.cancel")}
+            </button>
+            <button
+              class="wzc-button primary"
+              type="submit"
+              ?disabled=${
+                this._mutating ||
+                (this._assignmentMode === "existing"
+                  ? !this._assignmentCaseId
+                  : !normalizeCaseName(this._caseName))
+              }
+            >
+              ${this.localize("cases.add_export")}
+            </button>
+          </div>
+        </form>
+      </dialog>`;
+    }
     if (this._creatingCase) {
       return html`<dialog
         class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
@@ -767,6 +909,16 @@ export class ExportsModule extends LitElement {
     this._deleting = item;
   }
 
+  private _beginAssignCase(item: ExportItem): void {
+    const cases = this._matchingCases(item);
+    if (!this._hasCaseScope(item) && cases.length === 0) return;
+    this._assigning = item;
+    this._assignmentMode = cases.length > 0 ? "existing" : "new";
+    this._assignmentCaseId = cases[0]?.id ?? "";
+    this._caseName = "";
+    this._caseDescription = "";
+  }
+
   private readonly _beginCreateCase = (): void => {
     const scope = this._exports.caseScopes[0];
     if (!scope) return;
@@ -874,6 +1026,9 @@ export class ExportsModule extends LitElement {
   private readonly _finishDialogClose = (): void => {
     this._bottomSheet.deactivate();
     this._creatingCase = false;
+    this._assigning = undefined;
+    this._assignmentCaseId = "";
+    this._assignmentMode = "existing";
     this._editing = undefined;
     this._deleting = undefined;
     this._caseEntityId = "";
@@ -904,6 +1059,86 @@ export class ExportsModule extends LitElement {
   private readonly _caseScopeChanged = (event: Event): void => {
     this._caseEntityId = (event.currentTarget as HTMLSelectElement).value;
   };
+
+  private readonly _assignmentModeChanged = (event: Event): void => {
+    this._assignmentMode = (event.currentTarget as HTMLSelectElement).value as
+      "existing" | "new";
+  };
+
+  private readonly _assignmentCaseChanged = (event: Event): void => {
+    this._assignmentCaseId = (event.currentTarget as HTMLSelectElement).value;
+  };
+
+  private readonly _saveCaseAssignment = async (
+    event: SubmitEvent,
+  ): Promise<void> => {
+    event.preventDefault();
+    const api = this.api;
+    const item = this._assigning;
+    if (!api || !item || this._mutating) return;
+    this._mutating = true;
+    try {
+      let caseId = this._assignmentCaseId;
+      if (this._assignmentMode === "new") {
+        const created = await createCase(
+          api,
+          item.entity_id,
+          normalizeCaseName(this._caseName),
+          normalizeCaseDescription(this._caseDescription),
+        );
+        this._exports.addCase(created);
+        caseId = created.id;
+      }
+      if (!caseId) throw new Error("No case was selected.");
+      await assignExportToCase(api, item, caseId);
+      this._exports.assignCase(item.entity_id, item.id, caseId);
+      this._mutating = false;
+      this._closeDialog();
+      this._toasts.success(this.localize("cases.assign_export_success"), {
+        key: "cases-assign-export",
+      });
+    } catch {
+      this._mutating = false;
+      this._toasts.error(this.localize("cases.assign_export_failed"), {
+        key: "cases-assign-export",
+      });
+    }
+  };
+
+  private async _removeFromCase(item: ExportItem): Promise<void> {
+    const api = this.api;
+    if (!api || this._mutating) return;
+    this._mutating = true;
+    try {
+      await assignExportToCase(api, item, null);
+      this._exports.assignCase(item.entity_id, item.id, null);
+      this._mutating = false;
+      this._toasts.success(this.localize("cases.remove_export_success"), {
+        key: "cases-remove-export",
+      });
+    } catch {
+      this._mutating = false;
+      this._toasts.error(this.localize("cases.remove_export_failed"), {
+        key: "cases-remove-export",
+      });
+    }
+  }
+
+  private _matchingCases(item: ExportItem): readonly ExportCase[] {
+    return this._exports.cases.filter(
+      (value) =>
+        (item.case_scope_id !== null &&
+          value.scope_id === item.case_scope_id) ||
+        (item.case_scope_id === null && value.entity_id === item.entity_id),
+    );
+  }
+
+  private _hasCaseScope(item: ExportItem): boolean {
+    return this._exports.caseScopes.some(
+      (scope) =>
+        scope.entity_id === item.entity_id || scope.id === item.case_scope_id,
+    );
+  }
 
   private readonly _saveCase = async (event: SubmitEvent): Promise<void> => {
     event.preventDefault();
@@ -994,6 +1229,31 @@ export class ExportsModule extends LitElement {
     } catch {
       this._toasts.error(this.localize("exports.download_failed"), {
         key: "exports-download",
+      });
+    }
+  }
+
+  private async _downloadCase(item: ExportCase): Promise<void> {
+    const api = this.api;
+    if (!api) return;
+    try {
+      const signed = await api.callWS<{ readonly path?: string }>({
+        type: "auth/sign_path",
+        path: item.download_path,
+        expires: 3600,
+      });
+      const anchor = document.createElement("a");
+      anchor.href = api.resolveUrl(signed.path ?? item.download_path);
+      anchor.download = `${item.name}.zip`;
+      document.body.append(anchor);
+      try {
+        anchor.click();
+      } finally {
+        anchor.remove();
+      }
+    } catch {
+      this._toasts.error(this.localize("cases.download_failed"), {
+        key: "cases-download",
       });
     }
   }

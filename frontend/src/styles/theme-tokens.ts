@@ -178,6 +178,10 @@ export const themeTokens = css`
       --ha-color-fill-primary-normal-resting,
       transparent
     );
+    --wzc-case-action-background: var(
+      --ha-color-fill-primary-normal-resting,
+      color-mix(in srgb, var(--wzc-color-primary) 14%, transparent)
+    );
     --wzc-control-disabled-opacity: var(--disabled-opacity, 0.55);
     --wzc-camera-activity-outline-width: 0.25rem;
     --wzc-camera-alert-outline-color: var(--wzc-activity-alert-color);

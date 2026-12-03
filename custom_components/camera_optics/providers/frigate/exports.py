@@ -12,6 +12,8 @@ from typing import Any
 from aiohttp import ClientResponse
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+
+from ..export_jobs import ExportJobsProvider, ExportJobState, ProviderExportJob
 from ..exports import (
     ExportMediaKind,
     ExportMediaResource,
@@ -19,7 +21,6 @@ from ..exports import (
     ExportRequest,
     ExportsProvider,
 )
-from ..export_jobs import ExportJobsProvider, ExportJobState, ProviderExportJob
 from .export_capabilities import export_capabilities
 from .http import async_consume_json, async_request, async_request_json, build_url
 from .source import FrigateSource, async_resolve_source
@@ -27,9 +28,7 @@ from .source import FrigateSource, async_resolve_source
 _EXPORT_SERVICE = "export_recording"
 _EXPORT_VERIFY_ATTEMPTS = 60
 _EXPORT_VERIFY_DELAY = 1.0
-_EXPORT_LOOKUP_FALLBACK_STATUSES = frozenset(
-    {404, 405, 422, *range(500, 600)}
-)
+_EXPORT_LOOKUP_FALLBACK_STATUSES = frozenset({404, 405, 422, *range(500, 600)})
 
 
 class FrigateExportsProvider:
@@ -212,6 +211,28 @@ class FrigateExportsProvider:
             return
         await _consume_json(response)
 
+    async def async_assign_export_case(
+        self,
+        hass: HomeAssistant,
+        entity_id: str,
+        export_id: str,
+        case_id: str | None,
+    ) -> None:
+        source = await async_resolve_source(hass, entity_id)
+        raw = await self._validate_export(hass, source, export_id)
+        raw_case = raw.get("export_case")
+        if raw_case is None:
+            raw_case = raw.get("export_case_id")
+        if case_id is None and raw_case is None:
+            raise HomeAssistantError("Export is not assigned to a case")
+        await self._request_json(
+            hass,
+            source,
+            "POST",
+            "api/exports/reassign",
+            json_body={"ids": [export_id], "export_case_id": case_id},
+        )
+
     async def async_resolve_export_media(
         self,
         hass: HomeAssistant,
@@ -266,6 +287,7 @@ class FrigateExportsProvider:
             f"api/exports/{export_id}",
             accepted_errors=set(_EXPORT_LOOKUP_FALLBACK_STATUSES),
         )
+        payload: object
         if response.status in _EXPORT_LOOKUP_FALLBACK_STATUSES:
             response.release()
             payload = await self._export_from_list(hass, source, export_id)
@@ -307,9 +329,7 @@ class FrigateExportsProvider:
         *,
         json_body: object | None = None,
     ) -> object:
-        return await async_request_json(
-            hass, source, method, path, json_body=json_body
-        )
+        return await async_request_json(hass, source, method, path, json_body=json_body)
 
     async def _request(
         self,
@@ -368,7 +388,7 @@ def _normalize_export(
         created_time=float(created),
         in_progress=in_progress,
         case_id=case_id,
-        case_scope_id=case_scope_id if case_id else None,
+        case_scope_id=case_scope_id,
         revision=hashlib.sha256(material.encode()).hexdigest()[:16],
     )
 
@@ -386,8 +406,7 @@ def _relative_media_path(media_path: str, kind: ExportMediaKind) -> str:
         else (("/", "media", "frigate", "exports"),)
     )
     if not any(
-        parts[: len(root)] == root and len(parts) > len(root)
-        for root in allowed_roots
+        parts[: len(root)] == root and len(parts) > len(root) for root in allowed_roots
     ):
         raise HomeAssistantError("Frigate returned an invalid export path")
     return "/".join(parts[3:])

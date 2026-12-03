@@ -10,6 +10,7 @@ export interface ExportItem {
   readonly id: string;
   readonly in_progress: boolean;
   readonly name: string;
+  readonly provider_name: string;
   readonly revision: string;
   readonly thumbnail_path: string | null;
   readonly video_path: string;
@@ -94,6 +95,19 @@ export async function deleteExport(
     type: "camera_optics/exports/delete",
     entity_id: item.entity_id,
     export_id: item.id,
+  });
+}
+
+export async function assignExportToCase(
+  api: HomeAssistantApi,
+  item: Pick<ExportItem, "entity_id" | "id">,
+  caseId: string | null,
+): Promise<void> {
+  await api.callWS({
+    type: "camera_optics/exports/assign_case",
+    entity_id: item.entity_id,
+    export_id: item.id,
+    case_id: caseId,
   });
 }
 

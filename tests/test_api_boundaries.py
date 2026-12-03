@@ -124,9 +124,7 @@ async def test_registered_control_command_carries_the_ha_user_context(
 
     assert response["success"] is True
     assert response["result"]["suspended"] is True
-    entity_id, suspended, resume_after, context = (
-        async_set_suspended.await_args.args
-    )
+    entity_id, suspended, resume_after, context = async_set_suspended.await_args.args
     assert entity_id == "camera.front"
     assert suspended is True
     assert resume_after == timedelta(seconds=120)
@@ -144,6 +142,7 @@ async def test_export_list_signs_the_provider_thumbnail_proxy(
         id="export-1",
         entity_id="camera.front",
         camera="front",
+        provider_name="Frigate",
         name="Evidence",
         created_time=100,
         in_progress=False,
@@ -154,8 +153,7 @@ async def test_export_list_signs_the_provider_thumbnail_proxy(
         ),
         video_path="/api/camera_optics/exports/media/camera.front/export-1/video",
         download_path=(
-            "/api/camera_optics/exports/media/camera.front/export-1/video"
-            "?download=true"
+            "/api/camera_optics/exports/media/camera.front/export-1/video?download=true"
         ),
         revision="one",
     )
@@ -311,10 +309,7 @@ async def test_recorded_media_route_authenticates_signed_range_requests(
 ) -> None:
     """The registered HTTP route rejects anonymous access and streams signed ranges."""
     await _async_setup_api(hass, tmp_path)
-    path = (
-        "/api/camera_optics/recorded-media/"
-        "camera.front/100/110/recording.mp4"
-    )
+    path = "/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4"
     client = await hass_client_no_auth()
 
     anonymous = await client.get(path)
@@ -401,8 +396,7 @@ async def test_registered_media_routes_translate_invalid_and_provider_failures(
         return_value=recorded_runtime,
     ):
         failed = await client.get(
-            "/api/camera_optics/recorded-media/"
-            "camera.front/100/110/recording.mp4"
+            "/api/camera_optics/recorded-media/camera.front/100/110/recording.mp4"
         )
 
     assert failed.status == 502

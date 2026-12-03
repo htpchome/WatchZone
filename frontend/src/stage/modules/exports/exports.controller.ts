@@ -152,6 +152,15 @@ export class ExportsController implements ReactiveController {
     this._host.requestUpdate();
   }
 
+  public assignCase(entityId: string, id: string, caseId: string | null): void {
+    this.items = this.items.map((item) =>
+      item.entity_id === entityId && item.id === id
+        ? { ...item, case_id: caseId }
+        : item,
+    );
+    this._host.requestUpdate();
+  }
+
   public addCase(item: ExportCase): void {
     this.cases = [item, ...this.cases.filter((value) => value.id !== item.id)];
     this._host.requestUpdate();
