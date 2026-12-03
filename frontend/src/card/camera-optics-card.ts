@@ -570,7 +570,6 @@ export class DashboardCard extends LitElement {
       activeDeviceAppearanceConfig(config, CLIENT_PROFILE.isPhone),
     );
     this._layoutRuntime.setStageSet(designs, flow);
-    this._syncRuntime();
   }
 
   private readonly _handleConnectionDisconnected: HomeAssistantConnectionEventListener =
