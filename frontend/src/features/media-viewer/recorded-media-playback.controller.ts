@@ -250,12 +250,17 @@ export class RecordedMediaPlaybackController {
     remoteSources: readonly RemotePlaybackSourceAlternative[],
   ): Promise<void> {
     const hls = new Hls({
+      progressive: true,
       maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
       maxBufferSize: HLS_MAX_BUFFER_SIZE_BYTES,
       preferManagedMediaSource: managedMediaSourceAvailable(),
       xhrSetup: async (xhr, requestUrl) => {
         const signedUrl = await this._signedFrigateRequestUrl(requestUrl);
         xhr.open("GET", signedUrl ?? requestUrl, true);
+      },
+      fetchSetup: async ({ url }, initParams: RequestInit) => {
+        const signedUrl = await this._signedFrigateRequestUrl(url);
+        return new Request(signedUrl ?? url, initParams);
       },
     });
     this._hls = hls;

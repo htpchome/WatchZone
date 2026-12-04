@@ -10,6 +10,11 @@ const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
+  progressive: false,
+  useFetch: true,
+  fetchSetup: undefined as
+    | ((context: { url: string }, init: RequestInit) => Promise<Request>)
+    | undefined,
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -31,7 +36,12 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
 
     public constructor(
       private readonly config: {
+        readonly progressive: boolean;
         readonly preferManagedMediaSource: boolean;
+        readonly fetchSetup: (
+          context: { url: string },
+          init: RequestInit,
+        ) => Promise<Request>;
         readonly xhrSetup: (
           xhr: Pick<XMLHttpRequest, "open">,
           url: string,
@@ -39,6 +49,8 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       },
     ) {
       hlsTestState.preferManagedMediaSource = config.preferManagedMediaSource;
+      hlsTestState.progressive = config.progressive;
+      hlsTestState.fetchSetup = config.fetchSetup;
     }
 
     public attachMedia(video: HTMLVideoElement): void {
@@ -57,10 +69,18 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
           hlsTestState.openedUrls.push(openedUrl);
         },
       };
+      const setup = async (requestUrl: string): Promise<void> => {
+        if (hlsTestState.useFetch) {
+          const request = await this.config.fetchSetup(
+            { url: requestUrl },
+            { method: "GET", credentials: "same-origin" },
+          );
+          hlsTestState.openedUrls.push(request.url);
+        } else await this.config.xhrSetup(xhr, requestUrl);
+      };
       void Promise.all([
-        this.config.xhrSetup(xhr, url),
-        this.config.xhrSetup(
-          xhr,
+        setup(url),
+        setup(
           "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=parent",
         ),
       ]).then(() => this.media?.dispatchEvent(new Event("loadeddata")));
@@ -94,6 +114,8 @@ describe("RecordedMediaPlaybackController", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    hlsTestState.useFetch = true;
+    hlsTestState.fetchSetup = undefined;
   });
 
   it("prefers managed HLS when both engines are available", () => {
@@ -141,75 +163,138 @@ describe("RecordedMediaPlaybackController", () => {
     ).toBeUndefined();
   });
 
-  it("reuses the initial signature and signs each exact HLS child request", async () => {
-    hlsTestState.attachCount = 0;
-    hlsTestState.openedUrls.length = 0;
-    const signedPaths: string[] = [];
-    const api = {
-      callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => {
-        const path = String(message.path);
-        signedPaths.push(path);
-        return {
-          path: `${path}${path.includes("?") ? "&" : "?"}authSig=exact`,
-        };
-      }),
-      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
-    };
-    const ready = vi.fn();
-    const controller = new RecordedMediaPlaybackController(
-      () => api as never,
-      vi.fn(),
-      ready,
-    );
-    const video = document.createElement("video");
-    vi.spyOn(video, "load").mockImplementation(() => undefined);
-    vi.spyOn(video, "pause").mockImplementation(() => undefined);
-    vi.spyOn(video, "play").mockResolvedValue(undefined);
+  it.each(["fetch", "xhr"] as const)(
+    "reuses signatures and signs exact HLS children with %s",
+    async (loader) => {
+      hlsTestState.useFetch = loader === "fetch";
+      hlsTestState.attachCount = 0;
+      hlsTestState.openedUrls.length = 0;
+      const signedPaths: string[] = [];
+      const api = {
+        callWS: vi.fn(async (message: Readonly<Record<string, unknown>>) => {
+          const path = String(message.path);
+          signedPaths.push(path);
+          return {
+            path: `${path}${path.includes("?") ? "&" : "?"}authSig=exact`,
+          };
+        }),
+        resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+      };
+      const ready = vi.fn();
+      const controller = new RecordedMediaPlaybackController(
+        () => api as never,
+        vi.fn(),
+        ready,
+      );
+      const video = document.createElement("video");
+      vi.spyOn(video, "load").mockImplementation(() => undefined);
+      vi.spyOn(video, "pause").mockImplementation(() => undefined);
+      vi.spyOn(video, "play").mockResolvedValue(undefined);
 
-    await controller.load(video, {
-      id: "recording-1",
-      kind: "video",
-      preferredTransport: "hls",
-      presentation: "event",
-      sources: [
-        {
-          content_type: "application/vnd.apple.mpegurl",
-          transport: "hls",
-          url: "/api/frigate/main/vod/front/index.m3u8?v=one",
-        },
-        {
-          content_type: "video/mp4",
-          transport: "file",
-          url: "/api/frigate/main/vod/front/recording.mp4",
-        },
-      ],
-      title: "Recording",
-    });
+      await controller.load(video, {
+        id: "recording-1",
+        kind: "video",
+        preferredTransport: "hls",
+        presentation: "event",
+        sources: [
+          {
+            content_type: "application/vnd.apple.mpegurl",
+            transport: "hls",
+            url: "/api/frigate/main/vod/front/index.m3u8?v=one",
+          },
+          {
+            content_type: "video/mp4",
+            transport: "file",
+            url: "/api/frigate/main/vod/front/recording.mp4",
+          },
+        ],
+        title: "Recording",
+      });
 
-    expect(signedPaths).toEqual([
-      "/api/frigate/main/vod/front/index.m3u8?v=one",
-      "/api/frigate/main/vod/front/recording.mp4",
-      "/api/frigate/main/vod/front/init-v1.mp4",
-    ]);
-    expect(hlsTestState.openedUrls).toEqual([
-      "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=exact",
-      "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
-    ]);
-    expect(ready).toHaveBeenCalledOnce();
-    const remoteSources = [
-      ...video.querySelectorAll<HTMLSourceElement>(
-        "source[data-wzc-remote-playback-source]",
-      ),
-    ];
-    expect(remoteSources.map(({ src, type }) => ({ src, type }))).toEqual([
-      {
-        src: "https://ha.example/api/frigate/main/vod/front/recording.mp4?authSig=exact",
-        type: "video/mp4",
-      },
-    ]);
-    expect(video.disableRemotePlayback).toBe(false);
-    expect(hlsTestState.attachCount).toBe(1);
-  });
+      expect(signedPaths).toEqual([
+        "/api/frigate/main/vod/front/index.m3u8?v=one",
+        "/api/frigate/main/vod/front/recording.mp4",
+        "/api/frigate/main/vod/front/init-v1.mp4",
+      ]);
+      expect(hlsTestState.openedUrls).toEqual([
+        "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=exact",
+        "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
+      ]);
+      expect(ready).toHaveBeenCalledOnce();
+      const remoteSources = [
+        ...video.querySelectorAll<HTMLSourceElement>(
+          "source[data-wzc-remote-playback-source]",
+        ),
+      ];
+      expect(remoteSources.map(({ src, type }) => ({ src, type }))).toEqual([
+        {
+          src: "https://ha.example/api/frigate/main/vod/front/recording.mp4?authSig=exact",
+          type: "video/mp4",
+        },
+      ]);
+      expect(video.disableRemotePlayback).toBe(false);
+      expect(hlsTestState.attachCount).toBe(1);
+      expect(hlsTestState.progressive).toBe(true);
+      if (loader === "fetch") {
+        const abort = new AbortController();
+        const request = await hlsTestState.fetchSetup!(
+          {
+            url: "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=parent",
+          },
+          {
+            method: "GET",
+            mode: "cors",
+            credentials: "same-origin",
+            headers: new Headers({
+              Range: "bytes=128-255",
+              "X-Test": "preserved",
+            }),
+            signal: abort.signal,
+          },
+        );
+        expect(request.url).toBe(
+          "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
+        );
+        expect(request.headers.get("Range")).toBe("bytes=128-255");
+        expect(request.headers.get("X-Test")).toBe("preserved");
+        expect(request.credentials).toBe("same-origin");
+        expect(request.mode).toBe("cors");
+        expect(request.signal.aborted).toBe(false);
+        abort.abort();
+        expect(request.signal.aborted).toBe(true);
+        // The fetch path uses the same exact-path cache as XHR.
+        expect(signedPaths).toHaveLength(3);
+        const external = await hlsTestState.fetchSetup!(
+          { url: "https://media.example/segment.m4s?authSig=provider" },
+          { method: "GET" },
+        );
+        expect(external.url).toBe(
+          "https://media.example/segment.m4s?authSig=provider",
+        );
+        expect(signedPaths).toHaveLength(3);
+        let releaseSignature = (): void => undefined;
+        api.callWS.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              releaseSignature = () =>
+                resolve({
+                  path: "/api/frigate/main/vod/front/segment.m4s?authSig=late",
+                });
+            }),
+        );
+        const pendingAbort = new AbortController();
+        const pendingRequest = hlsTestState.fetchSetup!(
+          {
+            url: "https://ha.example/api/frigate/main/vod/front/segment.m4s?authSig=parent",
+          },
+          { signal: pendingAbort.signal },
+        );
+        pendingAbort.abort();
+        releaseSignature();
+        expect((await pendingRequest).signal.aborted).toBe(true);
+      }
+    },
+  );
 
   it("uses only the receiver-safe source for managed AirPlay", async () => {
     const signedPaths: string[] = [];
