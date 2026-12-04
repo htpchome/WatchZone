@@ -67,6 +67,7 @@ export function resolveUnsignedFrigatePath(
 export class RecordedMediaPlaybackController {
   private _generation = 0;
   private _hls?: HlsType;
+  private _cancelPlaybackStart?: () => void;
   private readonly _signedFrigateUrls = new Map<string, string>();
 
   public constructor(
@@ -83,6 +84,7 @@ export class RecordedMediaPlaybackController {
     request: RecordedMediaRequest,
   ): Promise<void> {
     const generation = ++this._generation;
+    this._cancelPlaybackStart?.();
     this._clearSource(video);
     setMediaElementMuted(video, true);
     suppressNativePictureInPicture(video);
@@ -105,7 +107,8 @@ export class RecordedMediaPlaybackController {
       try {
         await this._trySource(video, source, generation, remoteSources);
         if (generation !== this._generation) return;
-        await playMediaElement(video);
+        await this._startPlayback(video);
+        if (generation !== this._generation) return;
         refreshNativePictureInPictureSuppression(video);
         this._onReady();
         return;
@@ -119,6 +122,7 @@ export class RecordedMediaPlaybackController {
 
   public stop(video?: HTMLVideoElement): void {
     this._generation += 1;
+    this._cancelPlaybackStart?.();
     if (video) this._clearSource(video);
     else this._destroyHls();
   }
@@ -126,6 +130,38 @@ export class RecordedMediaPlaybackController {
   /** Ensures managed HLS resumes fragment loading for an unbuffered seek. */
   public resumeAfterSeek(): void {
     this._hls?.resumeBuffering();
+  }
+
+  private _startPlayback(video: HTMLVideoElement): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: unknown): void => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        video.removeEventListener("error", failed);
+        if (this._cancelPlaybackStart === cancel) {
+          this._cancelPlaybackStart = undefined;
+        }
+        if (error !== undefined) reject(error);
+        else resolve();
+      };
+      const cancel = (): void =>
+        finish(new DOMException("Playback superseded", "AbortError"));
+      const failed = (): void =>
+        finish(video.error ?? new Error("Recorded media failed to play"));
+      const timeout = window.setTimeout(
+        () => finish(new Error("Recorded media did not start playing")),
+        SOURCE_READY_TIMEOUT_MS,
+      );
+      this._cancelPlaybackStart = cancel;
+      video.addEventListener("error", failed, { once: true });
+      void playMediaElement(video).then(
+        () => finish(),
+        (error: unknown) =>
+          finish(error ?? new Error("Recorded media failed to play")),
+      );
+    });
   }
 
   private async _trySource(

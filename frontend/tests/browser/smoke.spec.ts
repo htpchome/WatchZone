@@ -8127,6 +8127,60 @@ test("separates Frigate cases and uses the shared export control row", async ({
   await expect(exports.locator('textarea[name="description"]')).toBeVisible();
 });
 
+test("reports recorded playback that has metadata but never starts", async ({
+  page,
+}) => {
+  await page.route("**/pending-play.mp4*", (route) =>
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
+  );
+  await page.addInitScript(() => {
+    const originalPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if ((this.currentSrc || this.src).includes("pending-play.mp4")) {
+        return new Promise<void>(() => undefined);
+      }
+      return originalPlay.call(this);
+    };
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    element.dispatchEvent(
+      new CustomEvent("wzc-recorded-media-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id: "review:pending-play",
+          kind: "video",
+          presentation: "review",
+          preferredTransport: "file",
+          sources: [
+            {
+              content_type: "video/mp4",
+              transport: "file",
+              url: "/pending-play.mp4",
+            },
+          ],
+          title: "Pending playback",
+        },
+      }),
+    );
+  });
+  const player = page.locator("wzc-recorded-video-player");
+  await expect
+    .poll(() =>
+      player
+        .locator("video")
+        .evaluate((video) => (video as HTMLVideoElement).duration),
+    )
+    .toBeGreaterThan(0);
+  await expect(player.locator(".loading-presentation")).toBeVisible();
+  await expect(
+    page.getByText("Unable to play this recording.", { exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(player.locator(".loading-presentation")).toHaveCount(0);
+});
+
 test("shows recorded loading and allows closing while the HLS engine downloads", async ({
   page,
 }) => {

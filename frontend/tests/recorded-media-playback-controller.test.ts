@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   RecordedMediaPlaybackController,
@@ -91,6 +91,11 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
 }));
 
 describe("RecordedMediaPlaybackController", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("prefers managed HLS when both engines are available", () => {
     expect(selectRecordedHlsEngine({ isCatalyst: false }, true, true)).toBe(
       "hls_js",
@@ -334,6 +339,86 @@ describe("RecordedMediaPlaybackController", () => {
       stop ? undefined : `https://ha.example${receiverPath}?authSig=exact`,
     );
   });
+
+  it.each(["timeout", "error", "close", "replacement", "fallback"] as const)(
+    "settles a pending browser play request on %s without late readiness",
+    async (outcome) => {
+      vi.useFakeTimers();
+      let releasePlay = (): void => undefined;
+      const pendingPlay = new Promise<void>((resolve) => {
+        releasePlay = resolve;
+      });
+      const ready = vi.fn();
+      const failed = vi.fn();
+      const api = {
+        callWS: async (message: Readonly<Record<string, unknown>>) => ({
+          path: `${String(message.path)}?authSig=exact`,
+        }),
+        resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+      };
+      const controller = new RecordedMediaPlaybackController(
+        () => api as never,
+        failed,
+        ready,
+      );
+      const video = document.createElement("video");
+      vi.spyOn(video, "load").mockImplementation(() => undefined);
+      vi.spyOn(video, "pause").mockImplementation(() => undefined);
+      const play = vi
+        .spyOn(video, "play")
+        .mockResolvedValue(undefined)
+        .mockReturnValueOnce(pendingPlay);
+      const source = {
+        content_type: "application/vnd.apple.mpegurl",
+        transport: "hls",
+        url: "/api/frigate/main/vod/front/index.m3u8",
+      } as const;
+      const request = {
+        id: "review-pending-play",
+        kind: "video",
+        presentation: "review",
+        preferredTransport: "hls",
+        sources: [
+          source,
+          ...(outcome === "fallback"
+            ? [{ ...source, url: "/api/frigate/main/vod/front/master.m3u8" }]
+            : []),
+        ],
+        title: "Pending playback",
+      } as const;
+      const loading = controller.load(video, request);
+      await vi.waitFor(() => expect(play).toHaveBeenCalledOnce());
+      expect(ready).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+
+      if (outcome === "timeout" || outcome === "fallback") {
+        await vi.advanceTimersByTimeAsync(12_000);
+      } else if (outcome === "error") {
+        video.dispatchEvent(new Event("error"));
+      } else if (outcome === "replacement") {
+        play.mockResolvedValue(undefined);
+        await controller.load(video, { ...request, id: "replacement" });
+      } else {
+        controller.stop(video);
+      }
+      await loading;
+      const expectedReady =
+        outcome === "replacement" || outcome === "fallback" ? 1 : 0;
+      const expectedFailed =
+        outcome === "timeout" || outcome === "error" ? 1 : 0;
+      expect(ready).toHaveBeenCalledTimes(expectedReady);
+      expect(failed).toHaveBeenCalledTimes(expectedFailed);
+      expect(vi.getTimerCount()).toBe(0);
+
+      releasePlay();
+      await pendingPlay;
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(ready).toHaveBeenCalledTimes(expectedReady);
+      expect(failed).toHaveBeenCalledTimes(expectedFailed);
+      expect(vi.getTimerCount()).toBe(0);
+      controller.stop(video);
+    },
+  );
 
   it("detaches a disconnecting file player from its signed source", () => {
     const controller = new RecordedMediaPlaybackController(
