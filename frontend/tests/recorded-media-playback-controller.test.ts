@@ -259,6 +259,82 @@ describe("RecordedMediaPlaybackController", () => {
     );
   });
 
+  it.each([
+    {
+      name: "prepares receiver signing before primary signing finishes",
+      stop: false,
+    },
+    {
+      name: "ignores preparation completed after the player closes",
+      stop: true,
+    },
+  ])("$name", async ({ stop }) => {
+    hlsTestState.attachCount = 0;
+    const primaryPath = "/api/frigate/main/vod/front/index.m3u8";
+    const receiverPath =
+      "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8";
+    const pending = new Map<string, () => void>();
+    const api = {
+      callWS: async (message: Readonly<Record<string, unknown>>) => {
+        const path = String(message.path);
+        if (path === primaryPath || path === receiverPath) {
+          await new Promise<void>((resolve) => pending.set(path, resolve));
+        }
+        return { path: `${path}?authSig=exact` };
+      },
+      resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+    };
+    const ready = vi.fn();
+    const failed = vi.fn();
+    const controller = new RecordedMediaPlaybackController(
+      () => api as never,
+      failed,
+      ready,
+    );
+    const video = document.createElement("video");
+    vi.spyOn(video, "load").mockImplementation(() => undefined);
+    vi.spyOn(video, "pause").mockImplementation(() => undefined);
+    const play = vi.spyOn(video, "play").mockResolvedValue(undefined);
+    const loading = controller.load(video, {
+      id: "review-pending",
+      kind: "video",
+      presentation: "review",
+      preferredTransport: "hls",
+      sources: [
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls",
+          url: primaryPath,
+        },
+        {
+          content_type: "application/vnd.apple.mpegurl",
+          remote_playback_only: true,
+          transport: "hls",
+          url: receiverPath,
+        },
+      ],
+      title: "Pending Review",
+    });
+
+    // Both signatures must be requested while neither response is available.
+    await vi.waitFor(() => expect(pending.size).toBe(2));
+    expect(hlsTestState.attachCount).toBe(0);
+    if (stop) controller.stop(video);
+    pending.get(primaryPath)!();
+    await Promise.resolve();
+    expect(hlsTestState.attachCount).toBe(0);
+    pending.get(receiverPath)!();
+    await loading;
+
+    expect(hlsTestState.attachCount).toBe(stop ? 0 : 1);
+    expect(ready).toHaveBeenCalledTimes(stop ? 0 : 1);
+    expect(play).toHaveBeenCalledTimes(stop ? 0 : 1);
+    expect(failed).not.toHaveBeenCalled();
+    expect(video.querySelector("source")?.src).toBe(
+      stop ? undefined : `https://ha.example${receiverPath}?authSig=exact`,
+    );
+  });
+
   it("detaches a disconnecting file player from its signed source", () => {
     const controller = new RecordedMediaPlaybackController(
       () => undefined,

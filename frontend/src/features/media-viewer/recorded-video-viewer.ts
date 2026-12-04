@@ -116,10 +116,8 @@ export class RecordedVideoViewer extends LitElement {
       request.presentation,
       playerType,
     );
-    await Promise.all([
-      presentation.load(),
-      preloadRecordedMediaPlayback(request),
-    ]);
+    void preloadRecordedMediaPlayback(request);
+    await presentation.load();
     if (
       generation !== this._presentationGeneration ||
       request !== this.request ||

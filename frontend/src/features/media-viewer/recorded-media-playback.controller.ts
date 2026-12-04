@@ -143,52 +143,65 @@ export class RecordedMediaPlaybackController {
     const nativeSupported = Boolean(
       video.canPlayType(source.content_type || HLS_CONTENT_TYPE),
     );
-    const url = await this._resolveSourceUrl(source.url);
     if (profile.isCatalyst) {
       if (!nativeSupported) {
         throw new Error("Native HLS playback is unavailable");
       }
+      const url = await this._resolveSourceUrl(source.url);
       return this._loadNativeSource(video, url, generation);
     }
 
-    let Hls: typeof HlsType;
-    try {
-      ({ default: Hls } = await loadHlsModule());
-    } catch (error) {
+    // Sign the local source while the engine and receiver alternatives prepare.
+    // WebKit still needs its alternatives in place when managed media attaches.
+    const [url, managed] = await Promise.all([
+      this._resolveSourceUrl(source.url),
+      loadHlsModule().then(
+        async ({ default: Hls }) => {
+          if (
+            generation !== this._generation ||
+            selectRecordedHlsEngine(
+              profile,
+              Hls.isSupported(),
+              nativeSupported,
+            ) !== "hls_js"
+          ) {
+            return undefined;
+          }
+          const resolvedRemoteSources = await Promise.all(
+            remoteSources.map(async (remoteSource) => ({
+              contentType: remoteSource.content_type,
+              url: await this._resolveSourceUrl(remoteSource.url),
+            })),
+          );
+          return { Hls, remoteSources: resolvedRemoteSources };
+        },
+        (error: unknown) => {
+          if (!nativeSupported) throw error;
+          return undefined;
+        },
+      ),
+    ]);
+    if (generation !== this._generation) {
+      throw new DOMException("Playback superseded", "AbortError");
+    }
+    if (!managed) {
       if (nativeSupported) {
         return this._loadNativeSource(video, url, generation);
       }
-      throw error;
-    }
-    const engine = selectRecordedHlsEngine(
-      profile,
-      Hls.isSupported(),
-      nativeSupported,
-    );
-    if (engine === "native") {
-      return this._loadNativeSource(video, url, generation);
-    }
-    if (engine !== "hls_js" || generation !== this._generation) {
       throw new Error("HLS playback is unavailable");
     }
 
     try {
-      const resolvedRemoteSources = await Promise.all(
-        remoteSources.map(async (remoteSource) => ({
-          contentType: remoteSource.content_type,
-          url: await this._resolveSourceUrl(remoteSource.url),
-        })),
-      );
       await this._loadManagedHls(
         video,
         url,
         generation,
-        Hls,
-        resolvedRemoteSources,
+        managed.Hls,
+        managed.remoteSources,
       );
       return;
     } catch (error) {
-      this._destroyHls();
+      if (generation === this._generation) this._destroyHls();
       throw error;
     }
   }

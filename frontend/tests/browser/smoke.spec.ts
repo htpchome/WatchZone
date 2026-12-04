@@ -8127,6 +8127,74 @@ test("separates Frigate cases and uses the shared export control row", async ({
   await expect(exports.locator('textarea[name="description"]')).toBeVisible();
 });
 
+test("shows recorded loading and allows closing while the HLS engine downloads", async ({
+  page,
+}) => {
+  let engineRequested = false;
+  let releaseEngine = (): void => undefined;
+  const engineHeld = new Promise<void>((resolve) => {
+    releaseEngine = resolve;
+  });
+  await page.route("**/*hls*light*", async (route) => {
+    engineRequested = true;
+    await engineHeld;
+    await route.continue();
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    element.dispatchEvent(
+      new CustomEvent("wzc-recorded-media-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id: "review:engine-loading",
+          kind: "video",
+          presentation: "review",
+          preferredTransport: "hls",
+          sources: [
+            {
+              content_type: "application/vnd.apple.mpegurl",
+              transport: "hls",
+              url: "/engine-loading.m3u8",
+            },
+          ],
+          title: "Engine loading",
+        },
+      }),
+    );
+  });
+  try {
+    await expect.poll(() => engineRequested).toBe(true);
+    await expect(
+      page.locator("wzc-recorded-video-player .loading-presentation"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close video player" }).click();
+    await expect(page.locator("wzc-recorded-video-player")).toHaveCount(0);
+    const mediaRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("engine-loading.m3u8")) {
+        mediaRequests.push(request.url());
+      }
+    });
+    releaseEngine();
+    // Wait for the same import after release to exercise late startup completion.
+    await page.evaluate(async () => {
+      const modulePath =
+        "/src/features/media-viewer/recorded-media-playback.controller.ts";
+      const { preloadRecordedMediaPlayback } = await import(modulePath);
+      await preloadRecordedMediaPlayback({
+        kind: "video",
+        sources: [{ transport: "hls" }],
+      });
+    });
+    await expect(page.locator("wzc-recorded-video-player")).toHaveCount(0);
+    expect(mediaRequests).toEqual([]);
+  } finally {
+    releaseEngine();
+  }
+});
+
 test("uses one dark loading presentation for recorded video", async ({
   page,
 }) => {
