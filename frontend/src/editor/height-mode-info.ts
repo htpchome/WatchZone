@@ -11,6 +11,8 @@ import {
   heightModeInfoStyles,
   heightModeSelectorStyles,
 } from "./height-mode-info.styles";
+import { booleanControlValueChanged } from "./boolean-control";
+import { booleanControlStyles } from "./boolean-control.styles";
 
 type HeightModeKey = "card_height_mode" | "card_height_mode_phone";
 const APPEARANCE_KEYS = [
@@ -26,7 +28,6 @@ const APPEARANCE_KEYS = [
 ] as const;
 type AppearanceKey = (typeof APPEARANCE_KEYS)[number];
 type PhoneAppearanceKey = `${AppearanceKey}_phone`;
-const BOOLEAN_SELECTOR = { boolean: {} } as const;
 
 interface ValueChangedEvent extends Event {
   readonly detail: { readonly value?: unknown };
@@ -38,7 +39,11 @@ export class HeightModeSelector extends LitElement {
     config: { attribute: false },
   };
 
-  public static styles = [heightModeSelectorStyles, heightModeInfoStyles];
+  public static styles = [
+    booleanControlStyles,
+    heightModeSelectorStyles,
+    heightModeInfoStyles,
+  ];
 
   public config?: CardConfig;
   public hass?: HomeAssistant;
@@ -121,29 +126,28 @@ export class HeightModeSelector extends LitElement {
 
   private _renderAppearanceRow(key: AppearanceKey) {
     const phoneKey = `${key}_phone` as PhoneAppearanceKey;
+    const label = this._localization.localize(`editor.${key}`);
     return html`
       <div class="appearance-row" role="row">
-        <span class="appearance-label" role="rowheader">
-          ${this._localization.localize(`editor.${key}`)}
-        </span>
-        ${this._renderBoolean(key, this.config?.[key] !== false, "standard")}
+        <span class="appearance-label" role="rowheader">${label}</span>
+        ${this._renderBoolean(key, this.config?.[key] !== false, "standard", label)}
         ${this._renderBoolean(
           phoneKey,
           this.config?.[phoneKey] !== false,
           "mobile",
+          label,
         )}
       </div>
     `;
   }
 
   private _renderPhoneOnlyBoolean(key: "edge_to_edge_phone", value: boolean) {
+    const label = this._localization.localize(`editor.${key}`);
     return html`
       <div class="appearance-row" role="row">
-        <span class="appearance-label" role="rowheader">
-          ${this._localization.localize(`editor.${key}`)}
-        </span>
+        <span class="appearance-label" role="rowheader">${label}</span>
         <span class="not-applicable" aria-label="Not applicable">—</span>
-        ${this._renderBoolean(key, value, "mobile")}
+        ${this._renderBoolean(key, value, "mobile", label)}
       </div>
     `;
   }
@@ -152,25 +156,24 @@ export class HeightModeSelector extends LitElement {
     key: "edge_to_edge_phone" | AppearanceKey | PhoneAppearanceKey,
     value: boolean,
     device: "standard" | "mobile",
+    label: string,
   ) {
-    const appearanceKey: "edge_to_edge_phone" | AppearanceKey =
-      key === "edge_to_edge_phone"
-        ? key
-        : (key.replace(/_phone$/, "") as AppearanceKey);
-    const label = this._localization.localize(`editor.${appearanceKey}`);
     const deviceLabel = this._localization.localize(
       device === "standard" ? "editor.standard_device" : "editor.mobile_device",
     );
+    const accessibleLabel = `${label}, ${deviceLabel}`;
     return html`
-      <ha-selector
+      <ha-switch
         class="boolean-option device-boolean-option"
         data-config-key=${key}
-        aria-label=${`${label}, ${deviceLabel}`}
-        .hass=${this.hass}
-        .selector=${BOOLEAN_SELECTOR}
-        .value=${value}
+        aria-label=${accessibleLabel}
+        .checked=${value}
+        @change=${booleanControlValueChanged}
         @value-changed=${this._redispatchChange}
-      ></ha-selector>
+        ><span class="boolean-control-label"
+          >${accessibleLabel}</span
+        ></ha-switch
+      >
     `;
   }
 

@@ -84,7 +84,7 @@
   "ptz.left": "Déplacer la caméra vers la gauche",
   "ptz.right": "Déplacer la caméra vers la droite",
   "ptz.failed": "Échec du déplacement de la caméra",
-  "editor.event_rounded_corners": "Coins arrondis des événements",
+  "editor.event_rounded_corners": "Coins arrondis des tuiles d’activité",
   "events.list": "Événements de la caméra",
   "events.loading": "Chargement des événements…",
   "events.empty": "Aucun événement récent pour cette caméra.",

@@ -84,7 +84,7 @@
   "ptz.left": "Mover câmera para a esquerda",
   "ptz.right": "Mover câmera para a direita",
   "ptz.failed": "Falha ao mover a câmera",
-  "editor.event_rounded_corners": "Cantos arredondados dos eventos",
+  "editor.event_rounded_corners": "Cantos arredondados dos cartões de atividade",
   "events.list": "Eventos da câmera",
   "events.loading": "Carregando eventos…",
   "events.empty": "Não há eventos recentes para esta câmera.",

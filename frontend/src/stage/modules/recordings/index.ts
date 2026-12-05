@@ -7,6 +7,8 @@ import type { ModuleDefinition } from "../../placeable";
 import type { RecordingsModule } from "./recordings";
 
 export interface RecordingsModuleConfig {
+  readonly roundedCorners: boolean;
+  readonly shadows: boolean;
   readonly targetModuleId: string;
 }
 
@@ -27,6 +29,8 @@ export const moduleDefinition: ModuleDefinition<
       throw new Error("Recordings modules require a target camera module.");
     }
     return {
+      roundedCorners: source.roundedCorners !== false,
+      shadows: source.shadows !== false,
       targetModuleId: source.targetModuleId,
     };
   },
@@ -43,6 +47,8 @@ export const moduleDefinition: ModuleDefinition<
     recordings.cameraSelection = context.cameraSelection;
     recordings.localize = context.localize ?? englishLocalize;
     recordings.mediaDate = context.mediaDate;
+    recordings.roundedCorners = config.roundedCorners;
+    recordings.shadows = config.shadows;
     recordings.targetModuleId = config.targetModuleId;
   },
 };

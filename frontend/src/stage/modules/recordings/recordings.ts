@@ -34,6 +34,8 @@ export class RecordingsModule extends LitElement {
     cameraSelection: { attribute: false },
     localize: { attribute: false },
     mediaDate: { attribute: false },
+    roundedCorners: { attribute: false, type: Boolean },
+    shadows: { attribute: false, type: Boolean },
     targetModuleId: { attribute: false },
   };
 
@@ -41,6 +43,8 @@ export class RecordingsModule extends LitElement {
   public cameraSelection?: CameraSelectionContext;
   public localize: LocalizeFunction = englishLocalize;
   public mediaDate?: MediaDateContext;
+  public roundedCorners = true;
+  public shadows = true;
   public targetModuleId = "";
 
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
@@ -76,6 +80,10 @@ export class RecordingsModule extends LitElement {
         class="viewport"
         style=${styleMap({
           "--wzc-recording-list-visible-rows": String(visibleRows),
+          "--wzc-recording-tile-radius": this.roundedCorners
+            ? undefined
+            : "0px",
+          "--wzc-recording-tile-shadow": this.shadows ? undefined : "none",
         })}
       >
         <wzc-media-day-header .label=${this._dayLabel(hours)}

@@ -4,6 +4,8 @@ import type { ModuleDefinition } from "../../placeable";
 import type { ExportsModule } from "./exports";
 
 export interface ExportsModuleConfig {
+  readonly roundedCorners: boolean;
+  readonly shadows: boolean;
   readonly hoverPreviewEnabled: boolean;
   readonly targetModuleId: string;
 }
@@ -25,6 +27,8 @@ export const moduleDefinition: ModuleDefinition<
       throw new Error("Exports modules require a target camera module.");
     }
     return {
+      roundedCorners: source.roundedCorners !== false,
+      shadows: source.shadows !== false,
       hoverPreviewEnabled: source.hoverPreviewEnabled !== false,
       targetModuleId: source.targetModuleId,
     };
@@ -44,6 +48,8 @@ export const moduleDefinition: ModuleDefinition<
     exports.hoverPreviewEnabled = config.hoverPreviewEnabled;
     exports.localize = context.localize ?? englishLocalize;
     exports.placeableId = context.placeableId;
+    exports.roundedCorners = config.roundedCorners;
+    exports.shadows = config.shadows;
     exports.targetModuleId = config.targetModuleId;
   },
 };

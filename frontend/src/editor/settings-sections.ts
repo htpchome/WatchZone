@@ -16,6 +16,7 @@ import type {
   SegmentedControlOption,
   SegmentedControlValueDetail,
 } from "../ui/segmented-control";
+import { booleanControlValueChanged } from "./boolean-control";
 
 export type BooleanConfigFlag =
   | "camera_bar_rounded_corners"
@@ -108,7 +109,6 @@ interface ReviewSettingsOptions extends CommonSectionOptions {
   readonly onEventHistoryDaysChange: (event: ValueChangedEvent) => void;
 }
 
-const BOOLEAN_SELECTOR = { boolean: {} } as const;
 const REVIEW_HISTORY_DAYS_SELECTOR = {
   number: {
     max: MAX_EVENT_HISTORY_DAYS,
@@ -127,15 +127,17 @@ function renderBooleanOption(
   label: string,
   value: boolean,
 ) {
-  return html`<ha-selector
-    class="boolean-option"
-    data-config-key=${key}
-    label=${label}
-    .hass=${options.hass}
-    .selector=${BOOLEAN_SELECTOR}
-    .value=${value}
-    @value-changed=${options.onChange}
-  ></ha-selector>`;
+  return html`<div class="boolean-row">
+    <ha-switch
+      class="boolean-option row-boolean-option"
+      data-config-key=${key}
+      aria-label=${label}
+      .checked=${value}
+      @change=${booleanControlValueChanged}
+      @value-changed=${options.onChange}
+      ><span class="boolean-label">${label}</span></ha-switch
+    >
+  </div>`;
 }
 
 function renderActivityClassificationMode(

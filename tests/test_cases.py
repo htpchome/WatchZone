@@ -1,7 +1,10 @@
 """Tests for Frigate 0.18 export case compatibility."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.camera_optics.providers.cases import CaseRequest
 from custom_components.camera_optics.providers.frigate.cases import (
@@ -164,3 +167,200 @@ async def test_frigate_018_resolves_native_streaming_case_archive(monkeypatch) -
     request_json.assert_awaited_once_with(
         SimpleNamespace(), source, "GET", "api/cases/case-1"
     )
+
+
+def _raw_case(case_id="case-1", name="Entrance", description="Notes"):
+    return {
+        "id": case_id,
+        "name": name,
+        "description": description,
+        "created_at": 100,
+        "updated_at": 150,
+    }
+
+
+def _patch_provider(monkeypatch, responses, *, supported=True):
+    source = SimpleNamespace(
+        base_url="https://house-frigate.local",
+        config_entry=SimpleNamespace(entry_id="entry-house"),
+        frigate_instance_id="House Frigate",
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.cases.async_resolve_source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.cases.export_capabilities.async_resolve",
+        AsyncMock(
+            return_value=FrigateExportCapabilities(
+                native_jobs=supported, cases=supported
+            )
+        ),
+    )
+    requests = AsyncMock(side_effect=responses)
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.cases.async_request_json",
+        requests,
+    )
+    return source, requests
+
+
+async def test_case_update_clears_notes_and_returns_authoritative_record(
+    monkeypatch,
+) -> None:
+    source, requests = _patch_provider(
+        monkeypatch, [{"success": True}, _raw_case(name="Updated", description="")]
+    )
+    hass = SimpleNamespace()
+    result = await FrigateCasesProvider().async_update_case(
+        hass, "camera.front", "case-1", CaseRequest("Updated", None)
+    )
+    assert result.name == "Updated"
+    assert result.description == ""
+    assert result.updated_time == 150
+    assert requests.await_args_list == [
+        call(
+            hass,
+            source,
+            "PATCH",
+            "api/cases/case-1",
+            json_body={"name": "Updated", "description": ""},
+        ),
+        call(hass, source, "GET", "api/cases/case-1"),
+    ]
+
+
+async def test_case_delete_explicitly_preserves_exports(monkeypatch) -> None:
+    source, requests = _patch_provider(monkeypatch, [_raw_case(), {"success": True}])
+    hass = SimpleNamespace()
+    await FrigateCasesProvider().async_delete_case(hass, "camera.front", "case-1")
+    assert requests.await_args_list == [
+        call(hass, source, "GET", "api/cases/case-1"),
+        call(
+            hass,
+            source,
+            "DELETE",
+            "api/cases/case-1",
+            params={"delete_exports": "false"},
+        ),
+    ]
+    assert all("exports" not in str(args.args[3]) for args in requests.await_args_list)
+
+
+async def test_case_delete_rejects_mismatched_lookup_without_mutation(
+    monkeypatch,
+) -> None:
+    _, requests = _patch_provider(monkeypatch, [_raw_case(case_id="different-case")])
+    with pytest.raises(HomeAssistantError, match="invalid case data"):
+        await FrigateCasesProvider().async_delete_case(
+            SimpleNamespace(), "camera.front", "case-1"
+        )
+    assert requests.await_count == 1
+    assert requests.await_args.args[2] == "GET"
+
+
+@pytest.mark.parametrize("operation", ["update", "delete"])
+async def test_case_mutation_rejects_unsupported_frigate_and_failed_responses(
+    monkeypatch, operation
+) -> None:
+    provider = FrigateCasesProvider()
+    _, requests = _patch_provider(monkeypatch, [], supported=False)
+    with pytest.raises(HomeAssistantError, match="0.18"):
+        if operation == "update":
+            await provider.async_update_case(
+                SimpleNamespace(),
+                "camera.front",
+                "case-1",
+                CaseRequest("Updated", None),
+            )
+        else:
+            await provider.async_delete_case(
+                SimpleNamespace(), "camera.front", "case-1"
+            )
+    requests.assert_not_awaited()
+    responses = (
+        [{"success": False}]
+        if operation == "update"
+        else [_raw_case(), {"success": False}]
+    )
+    _patch_provider(monkeypatch, responses)
+    with pytest.raises(HomeAssistantError, match="did not complete"):
+        if operation == "update":
+            await provider.async_update_case(
+                SimpleNamespace(),
+                "camera.front",
+                "case-1",
+                CaseRequest("Updated", None),
+            )
+        else:
+            await provider.async_delete_case(
+                SimpleNamespace(), "camera.front", "case-1"
+            )
+
+
+async def test_case_service_keeps_same_ids_isolated_by_instance(monkeypatch) -> None:
+    from custom_components.camera_optics.features.cases import CasesService
+    from custom_components.camera_optics.providers.cases import CaseRecord, CaseScope
+
+    async def scope(_hass, entity_id):
+        suffix = entity_id.rsplit(".", 1)[1]
+        return CaseScope(id=f"provider:{suffix}", name=suffix.title())
+
+    provider = SimpleNamespace(
+        async_case_scope=scope,
+        async_update_case=AsyncMock(
+            return_value=CaseRecord("same-id", "Updated", None, 100, 200)
+        ),
+        async_delete_case=AsyncMock(),
+    )
+    registry = SimpleNamespace(cases=lambda _platform: provider)
+    monkeypatch.setattr(
+        "custom_components.camera_optics.features.cases.er.async_get",
+        lambda _hass: SimpleNamespace(
+            async_get=lambda _entity_id: SimpleNamespace(platform="provider")
+        ),
+    )
+    hass = SimpleNamespace()
+    service = CasesService(hass, registry)
+    updated = await service.async_update(
+        "camera.street", "same-id", "  Updated  ", "  "
+    )
+    await service.async_delete("camera.house", "same-id")
+    assert updated.scope_id == "provider:street"
+    assert updated.entity_id == "camera.street"
+    assert updated.scope_name == "Street"
+    provider.async_update_case.assert_awaited_once_with(
+        hass, "camera.street", "same-id", CaseRequest("Updated", None)
+    )
+    provider.async_delete_case.assert_awaited_once_with(hass, "camera.house", "same-id")
+
+
+async def test_case_delete_query_is_sent_as_query_not_encoded_path(
+    hass, aioclient_mock
+) -> None:
+    from custom_components.camera_optics.providers.frigate.http import (
+        async_request_json,
+    )
+
+    source = SimpleNamespace(
+        base_url="https://frigate.test/",
+        client=SimpleNamespace(
+            get_auth_headers=AsyncMock(
+                return_value={"Authorization": "Bearer private"}
+            ),
+            validate_ssl=True,
+        ),
+    )
+    aioclient_mock.delete(
+        "https://frigate.test/api/cases/case-1?delete_exports=false",
+        json={"success": True},
+    )
+    result = await async_request_json(
+        hass, source, "DELETE", "api/cases/case-1", params={"delete_exports": "false"}
+    )
+    assert result == {"success": True}
+    method, url, _data, headers = aioclient_mock.mock_calls[0]
+    assert method == "DELETE"
+    assert url.path == "/api/cases/case-1"
+    assert url.query["delete_exports"] == "false"
+    assert headers["Authorization"] == "Bearer private"

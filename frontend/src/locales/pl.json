@@ -84,7 +84,7 @@
   "ptz.left": "Przesuń kamerę w lewo",
   "ptz.right": "Przesuń kamerę w prawo",
   "ptz.failed": "Ruch kamery nie powiódł się",
-  "editor.event_rounded_corners": "Zaokrąglone rogi zdarzeń",
+  "editor.event_rounded_corners": "Zaokrąglone rogi kafelków aktywności",
   "events.list": "Zdarzenia kamery",
   "events.loading": "Ładowanie zdarzeń…",
   "events.empty": "Brak ostatnich zdarzeń dla tej kamery.",

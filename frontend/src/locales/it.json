@@ -84,7 +84,7 @@
   "ptz.left": "Sposta videocamera a sinistra",
   "ptz.right": "Sposta videocamera a destra",
   "ptz.failed": "Movimento della videocamera non riuscito",
-  "editor.event_rounded_corners": "Angoli arrotondati degli eventi",
+  "editor.event_rounded_corners": "Angoli arrotondati dei riquadri attività",
   "events.list": "Eventi della videocamera",
   "events.loading": "Caricamento eventi…",
   "events.empty": "Nessun evento recente per questa videocamera.",

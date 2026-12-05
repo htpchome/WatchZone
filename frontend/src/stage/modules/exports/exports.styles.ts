@@ -15,7 +15,6 @@ export const exportsStyles = css`
   }
 
   .viewport {
-    --wzc-export-heading-block-size: 0px;
     --wzc-export-case-navigation-block-size: 3.25rem;
     position: relative;
     container-type: inline-size;
@@ -29,29 +28,20 @@ export const exportsStyles = css`
     max-block-size: var(
       --wzc-export-list-max-block-size,
       calc(
-        var(--wzc-export-heading-block-size) + 5 *
-          var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
+        5 * var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
           var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     min-block-size: var(
       --wzc-export-list-min-block-size,
       calc(
-        var(--wzc-export-heading-block-size) +
-          var(--wzc-export-list-visible-rows, 3) *
+        var(--wzc-export-list-visible-rows, 3) *
           var(--wzc-event-tile-block-size) +
           var(--wzc-export-list-visible-rows, 3) * var(--wzc-event-list-gap) +
           var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
     );
     overflow: hidden;
-  }
-
-  .viewport.with-case-heading {
-    --wzc-export-heading-block-size: var(--wzc-media-day-header-block-size);
-    grid-template-rows:
-      var(--wzc-export-heading-block-size)
-      var(--wzc-export-case-navigation-block-size) minmax(0, 1fr);
   }
 
   .case-navigation {
@@ -182,6 +172,7 @@ export const exportsStyles = css`
   .collection {
     box-sizing: border-box;
     display: grid;
+    grid-auto-rows: minmax(min-content, max-content);
     gap: var(--wzc-export-list-gap);
     inline-size: 100%;
     padding: var(--wzc-export-list-padding);
@@ -198,31 +189,28 @@ export const exportsStyles = css`
   .case-collection {
     box-sizing: border-box;
     display: grid;
+    grid-auto-rows: minmax(min-content, max-content);
     gap: var(--wzc-export-list-gap);
     padding: var(--wzc-export-list-padding);
   }
 
   .case-tile {
-    align-items: center;
+    align-items: stretch;
     background: var(--wzc-media-tile-background);
     border: 0;
-    border-radius: var(--wzc-radius-medium);
-    box-shadow: var(--wzc-shadow-small);
+    border-radius: var(--wzc-export-tile-radius, var(--wzc-radius-medium));
+    box-shadow: var(--wzc-export-tile-shadow, var(--wzc-shadow-small));
     display: grid;
-    gap: 0;
     color: inherit;
     font: inherit;
     grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr) auto auto;
     min-block-size: var(--wzc-export-tile-block-size);
+    min-inline-size: 0;
     overflow: hidden;
     padding: 0;
     position: relative;
     text-align: start;
     inline-size: 100%;
-  }
-
-  .case-tile:hover {
-    background: var(--wzc-media-tile-hover-background);
   }
 
   .case-tile-open {
@@ -240,35 +228,12 @@ export const exportsStyles = css`
     outline-offset: -2px;
   }
 
-  .case-tile-download {
-    align-items: center;
-    background: var(--wzc-case-action-background);
-    border: 0;
-    border-radius: var(--wzc-radius-button);
-    color: var(--wzc-color-primary);
-    cursor: pointer;
-    display: inline-flex;
-    font: inherit;
-    gap: 0.35rem;
-    min-block-size: 2.75rem;
-    padding-inline: 0.75rem;
-    position: relative;
-    white-space: nowrap;
-    z-index: 2;
-  }
-
-  .case-tile-download ha-icon {
-    --mdc-icon-size: 1.25rem;
-  }
-
-  .case-tile-download:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 1px;
-  }
-
   .case-thumbnail {
     background: var(--wzc-media-placeholder-background);
-    block-size: var(--wzc-export-tile-block-size);
+    block-size: 100%;
+    min-block-size: var(--wzc-export-tile-block-size);
+    min-inline-size: 0;
+    overflow: hidden;
     color: var(--wzc-color-text-2);
     display: grid;
     place-items: center;
@@ -287,65 +252,61 @@ export const exportsStyles = css`
   }
 
   .case-details {
+    align-content: center;
     display: grid;
-    gap: 0.2rem;
+    gap: 0.25rem;
     min-inline-size: 0;
-    padding: 0.45rem 0.8rem;
+    padding: 0.65rem 0.75rem;
   }
 
-  .case-tile > ha-icon {
+  .case-description-preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .case-chevron {
+    align-self: center;
     margin-inline-end: 0.65rem;
   }
 
   .case-detail {
     box-sizing: border-box;
     display: grid;
-    gap: 0.5rem;
+    gap: 0.25rem;
+    min-inline-size: 0;
   }
 
   .case-summary {
-    background: var(--wzc-selection-bar-background);
+    background: transparent;
     display: grid;
     gap: 0.35rem;
-    padding: 0.5rem var(--wzc-export-list-padding);
+    min-inline-size: 0;
+    padding: 0.35rem var(--wzc-export-list-padding) 0.5rem;
   }
 
   .case-summary-heading {
     align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-  }
-
-  .case-summary-heading > .metadata {
+    display: grid;
+    gap: 0.35rem;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
     min-inline-size: 0;
   }
 
-  .case-summary-actions {
-    align-items: center;
-    display: flex;
-    gap: 0.35rem;
-    margin-inline-start: auto;
+  .case-summary-copy {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
   }
 
-  .case-download {
-    align-items: center;
-    background: var(--wzc-case-action-background);
-    border: 0;
-    border-radius: var(--wzc-radius-button);
-    color: var(--wzc-color-primary);
-    cursor: pointer;
-    display: inline-flex;
-    font: inherit;
+  .case-title {
+    color: var(--wzc-color-text-1);
+    font-size: var(--wzc-font-size-medium);
     font-weight: var(--wzc-font-weight-semibold);
-    gap: 0.4rem;
-    min-block-size: 2.75rem;
-    padding-inline: 0.75rem;
-    white-space: nowrap;
-  }
-
-  .case-download ha-icon {
-    --mdc-icon-size: 1.25rem;
+    line-height: 1.3;
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .case-back {
@@ -356,13 +317,11 @@ export const exportsStyles = css`
     color: var(--wzc-color-text-2);
     cursor: pointer;
     display: grid;
-    flex: 0 0 auto;
     inline-size: 2.75rem;
     padding: 0;
     place-items: center;
   }
 
-  .case-download:focus-visible,
   .case-back:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 1px;
@@ -370,8 +329,11 @@ export const exportsStyles = css`
 
   .case-description {
     color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+    line-height: 1.4;
     margin: 0;
-    padding-inline-start: 3.4rem;
+    overflow-wrap: anywhere;
+    padding-inline-start: 3.1rem;
   }
 
   .empty {
@@ -388,8 +350,8 @@ export const exportsStyles = css`
     overflow: hidden;
     background: var(--wzc-media-tile-background);
     border: 0;
-    border-radius: var(--wzc-radius-medium);
-    box-shadow: var(--wzc-shadow-small);
+    border-radius: var(--wzc-export-tile-radius, var(--wzc-radius-medium));
+    box-shadow: var(--wzc-export-tile-shadow, var(--wzc-shadow-small));
   }
 
   .list .tile {
@@ -416,8 +378,9 @@ export const exportsStyles = css`
     cursor: pointer;
   }
 
-  @media (hover: hover) {
-    .tile:hover {
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover,
+    .case-tile:hover {
       background: var(--wzc-media-tile-hover-background);
     }
   }
@@ -525,13 +488,15 @@ export const exportsStyles = css`
   }
 
   .title {
-    overflow: hidden;
+    min-inline-size: 0;
     font-weight: var(--wzc-font-weight-semibold);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
 
   .metadata {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
   }
@@ -553,6 +518,9 @@ export const exportsStyles = css`
   }
 
   .action {
+    flex: 0 0 2.75rem;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
     display: grid;
     place-items: center;
     inline-size: 2.75rem;
@@ -568,16 +536,19 @@ export const exportsStyles = css`
     --mdc-icon-size: 1.25rem;
   }
 
-  .action:hover:not(:disabled) {
-    color: var(--wzc-color-primary);
-    background: var(--wzc-color-fill-primary);
+  @media (hover: hover) and (pointer: fine) {
+    .action:hover:not(:disabled) {
+      color: var(--wzc-color-primary);
+      background: var(--wzc-color-fill-primary);
+    }
+
+    .action.delete:hover:not(:disabled) {
+      color: var(--wzc-color-error);
+      background: var(--wzc-color-fill-error-quiet);
+    }
   }
 
-  .action.delete:hover:not(:disabled) {
-    color: var(--wzc-color-error);
-    background: var(--wzc-color-fill-error-quiet);
-  }
-
+  .action:focus-visible,
   .tile-player:focus-visible,
   dialog button:focus-visible,
   dialog input:focus-visible,
@@ -720,64 +691,47 @@ export const exportsStyles = css`
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .list .tile {
-      grid-template-columns: 5rem minmax(0, 1fr);
-      grid-template-rows: 3rem 2.75rem;
-      block-size: var(--wzc-export-tile-block-size);
-    }
-
+    .list .tile,
     .case-tile {
-      grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+      grid-template-columns: 5rem minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      block-size: auto;
     }
 
-    .case-tile-download {
-      inline-size: 2.75rem;
-      justify-content: center;
-      padding: 0;
-    }
-
-    .case-tile-download span {
-      display: none;
-    }
-
-    .case-thumbnail {
-      block-size: var(--wzc-export-tile-block-size);
-    }
-
+    .case-thumbnail,
     .list .thumbnail {
+      grid-column: 1;
       grid-row: 1 / -1;
       block-size: 100%;
     }
 
-    .list .details {
+    .list .details,
+    .case-details {
       align-content: start;
+      gap: 0.2rem;
+      padding: 0.45rem 0.65rem 0.2rem;
+    }
+
+    .list .actions,
+    .case-tile .case-item-actions {
+      grid-column: 2;
+      justify-content: end;
       gap: 0;
-      overflow: hidden;
-      padding: 0.25rem 0.65rem;
+      padding: 0.1rem 0.35rem 0.35rem;
     }
 
-    .list .title {
-      line-height: 1.25;
-    }
-
-    .list .metadata {
-      min-inline-size: 0;
-      overflow: hidden;
-      line-height: 1.2;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .list .provider-name {
+    .case-chevron {
       display: none;
     }
 
-    .list .actions {
+    .case-summary-heading {
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+    }
+
+    .case-summary .case-item-actions {
       grid-column: 2;
-      justify-content: end;
-      flex-wrap: nowrap;
-      gap: 0;
-      padding: 0 0.2rem;
+      justify-content: start;
+      padding: 0;
     }
 
     .list .tile.draft {

@@ -14,6 +14,7 @@ from ..extensions import ProviderRegistry
 from ..plain_text import normalize_plain_text
 from ..providers.cases import (
     CaseArchiveResource,
+    CaseRecord,
     CaseRequest,
     CaseScope,
     CasesProvider,
@@ -148,6 +149,37 @@ class CasesService:
                 description=normalize_case_description(description),
             ),
         )
+        return self._item(resolved, record)
+
+    async def async_update(
+        self, entity_id: str, case_id: str, name: str, description: str | None
+    ) -> CaseItem:
+        """Update metadata through the case's exact provider instance."""
+        resolved = await self._resolve_scope(entity_id)
+        if resolved is None:
+            raise HomeAssistantError("Export cases are unavailable")
+        record = await resolved.provider.async_update_case(
+            self._hass,
+            entity_id,
+            case_id,
+            CaseRequest(
+                name=normalize_case_name(name),
+                description=normalize_case_description(description),
+            ),
+        )
+        if record.id != case_id:
+            raise HomeAssistantError("Provider returned a different export case")
+        return self._item(resolved, record)
+
+    async def async_delete(self, entity_id: str, case_id: str) -> None:
+        """Remove grouping while the provider retains every member export."""
+        resolved = await self._resolve_scope(entity_id)
+        if resolved is None:
+            raise HomeAssistantError("Export cases are unavailable")
+        await resolved.provider.async_delete_case(self._hass, entity_id, case_id)
+
+    @classmethod
+    def _item(cls, resolved: _ResolvedScope, record: CaseRecord) -> CaseItem:
         return CaseItem(
             id=record.id,
             name=record.name,
@@ -156,8 +188,8 @@ class CasesService:
             updated_time=record.updated_time,
             scope_id=resolved.scope.id,
             scope_name=resolved.scope.name,
-            entity_id=entity_id,
-            download_path=self._download_path(entity_id, record.id),
+            entity_id=resolved.entity_id,
+            download_path=cls._download_path(resolved.entity_id, record.id),
         )
 
     async def async_resolve_archive(

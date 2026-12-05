@@ -400,3 +400,127 @@ async def test_registered_media_routes_translate_invalid_and_provider_failures(
         )
 
     assert failed.status == 502
+
+
+@pytest.mark.parametrize("operation", ["update", "delete"])
+async def test_case_mutations_use_registered_commands_and_safe_schema(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    operation: str,
+) -> None:
+    from custom_components.camera_optics.features.cases import CaseItem
+
+    await _async_setup_api(hass, tmp_path)
+    item = CaseItem(
+        "case-1",
+        "Updated",
+        "New notes",
+        100,
+        200,
+        "frigate:house",
+        "House Frigate",
+        "camera.front",
+        "/case.zip",
+    )
+    method = AsyncMock(return_value=item if operation == "update" else None)
+    runtime = SimpleNamespace(cases=SimpleNamespace(**{f"async_{operation}": method}))
+    message = {
+        "type": f"camera_optics/cases/{operation}",
+        "entity_id": "camera.front",
+        "case_id": "case-1",
+    }
+    if operation == "update":
+        message.update(name="Updated", description="New notes")
+    with patch(
+        "custom_components.camera_optics.api.cases.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(message)
+        response = await client.receive_json()
+        assert response["success"] is True
+        if operation == "update":
+            assert response["result"]["item"]["scope_id"] == "frigate:house"
+            method.assert_awaited_once_with(
+                "camera.front", "case-1", "Updated", "New notes"
+            )
+        else:
+            assert response["result"] == {"success": True}
+            method.assert_awaited_once_with("camera.front", "case-1")
+        await client.send_json_auto_id({**message, "case_id": ""})
+        invalid = await client.receive_json()
+        assert invalid["error"]["code"] == "invalid_format"
+        # The app's command cannot be made to delete exported footage.
+        await client.send_json_auto_id({**message, "delete_exports": True})
+        unsafe = await client.receive_json()
+        assert unsafe["error"]["code"] == "invalid_format"
+    method.assert_awaited_once()
+
+
+@pytest.mark.parametrize("operation", ["update", "delete"])
+@pytest.mark.parametrize("admin", [True, False])
+async def test_case_mutations_require_admin_and_camera_control(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    operation: str,
+    admin: bool,
+) -> None:
+    await _async_setup_api(hass, tmp_path)
+    user = MockUser(is_owner=admin).add_to_hass(hass)
+    user.mock_policy({} if admin else {"entities": {"all": True}})
+    refresh_token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
+    token = hass.auth.async_create_access_token(refresh_token)
+    method = AsyncMock()
+    runtime = SimpleNamespace(cases=SimpleNamespace(**{f"async_{operation}": method}))
+    message = {
+        "type": f"camera_optics/cases/{operation}",
+        "entity_id": "camera.front",
+        "case_id": "case-1",
+    }
+    if operation == "update":
+        message.update(name="Updated", description=None)
+    with patch(
+        "custom_components.camera_optics.api.cases.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client(access_token=token)
+        await client.send_json_auto_id(message)
+        response = await client.receive_json()
+    assert response["success"] is False
+    assert response["error"]["code"] == "cases_forbidden"
+    assert ("Camera control" if admin else "Administrator access") in response["error"][
+        "message"
+    ]
+    method.assert_not_awaited()
+
+
+@pytest.mark.parametrize("operation", ["update", "delete"])
+async def test_case_provider_failure_has_safe_actionable_response(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    operation: str,
+) -> None:
+    await _async_setup_api(hass, tmp_path)
+    method = AsyncMock(
+        side_effect=HomeAssistantError("https://provider/?token=private")
+    )
+    runtime = SimpleNamespace(cases=SimpleNamespace(**{f"async_{operation}": method}))
+    message = {
+        "type": f"camera_optics/cases/{operation}",
+        "entity_id": "camera.front",
+        "case_id": "case-1",
+    }
+    if operation == "update":
+        message.update(name="Updated", description=None)
+    with patch(
+        "custom_components.camera_optics.api.cases.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(message)
+        response = await client.receive_json()
+    assert response["error"]["code"] == f"cases_{operation}_failed"
+    assert "private" not in str(response)

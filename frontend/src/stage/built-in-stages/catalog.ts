@@ -236,6 +236,8 @@ function hydrateModule(
       ...node,
       config: {
         ...moduleConfig,
+        roundedCorners: config.event_rounded_corners,
+        shadows: config.event_shadows,
         ...(node.moduleType !== RECORDINGS_MODULE_TYPE &&
         node.moduleType !== EXPORTS_MODULE_TYPE
           ? { historyDays: config.event_history_days }
@@ -246,8 +248,6 @@ function hydrateModule(
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
               displayZone: config.display_zone,
-              roundedCorners: config.event_rounded_corners,
-              shadows: config.event_shadows,
             }
           : {}),
         ...(node.moduleType === REVIEWS_MODULE_TYPE ||

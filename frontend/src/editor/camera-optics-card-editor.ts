@@ -93,6 +93,7 @@ import {
 } from "./settings-sections";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
+import { booleanControlStyles } from "./boolean-control.styles";
 
 interface InputElement extends HTMLElement {
   value: string;
@@ -2098,7 +2099,7 @@ export class CardEditor extends LitElement {
     return yaml as YamlCardConfig;
   }
 
-  static styles = [themeTokens, cardEditorStyles];
+  static styles = [themeTokens, booleanControlStyles, cardEditorStyles];
 }
 
 function eventString(event: ValueChangedEvent): string {

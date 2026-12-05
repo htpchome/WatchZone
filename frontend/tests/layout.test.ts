@@ -231,10 +231,14 @@ describe("layout composition", () => {
         targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
       },
       {
+        roundedCorners: true,
+        shadows: true,
         targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
       },
       {
         hoverPreviewEnabled: true,
+        roundedCorners: true,
+        shadows: true,
         targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
       },
     ]);
@@ -433,17 +437,24 @@ describe("layout composition", () => {
     ]);
   });
 
-  it("maps event shadows at the reviews module boundary", () => {
-    const layout = builtInStage(
-      normalizeCardConfig({
-        camera_entity: "camera.front",
-        event_shadows: false,
-      }),
-    );
-    for (const module of reviewModules(layout)) {
-      expect(module.config).toMatchObject({ shadows: false });
-    }
-  });
+  it.each([true, false])(
+    "shares activity tile appearance across Reviews, Recordings and Exports (%s)",
+    (enabled) => {
+      const layout = builtInStage(
+        normalizeCardConfig({
+          camera_entity: "camera.front",
+          event_rounded_corners: enabled,
+          event_shadows: enabled,
+        }),
+      );
+      for (const module of activityModules(layout)) {
+        expect(module.config).toMatchObject({
+          roundedCorners: enabled,
+          shadows: enabled,
+        });
+      }
+    },
+  );
 
   it("maps camera appearance once at the camera module boundary", () => {
     const layout = builtInStage(

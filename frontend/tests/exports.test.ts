@@ -7,6 +7,7 @@ import {
   EXPORTS_TAG,
   RECORDED_MEDIA_OPEN_EVENT,
 } from "../src/core/constants";
+import type { ExportItem } from "../src/api/exports";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import type { RecordedMediaRequest } from "../src/core/recorded-media";
 import {
@@ -19,6 +20,7 @@ import { CameraSelectionContext } from "../src/stage/camera-selection-context";
 import { ExportFilterContext } from "../src/stage/export-filter-context";
 import type { ExportsModule } from "../src/stage/modules/exports/exports";
 import "../src/stage/modules/exports/exports";
+import { ExportsController } from "../src/stage/modules/exports/exports.controller";
 
 const readyExport = {
   camera: "front",
@@ -789,6 +791,301 @@ describe("exports module", () => {
     module.remove();
   });
 
+  async function mountCaseLibrary(
+    callWS: (message: Record<string, unknown>) => Promise<unknown>,
+  ): Promise<ExportsModule> {
+    const cameraSelection = new CameraSelectionContext();
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    module.api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+    } as unknown as HomeAssistantApi;
+    module.cameraSelection = cameraSelection;
+    module.placeableId = "exports-module";
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    cameraSelection.publish(
+      "camera-module",
+      {},
+      {
+        items: [
+          { entityId: "camera.front", label: "Front" },
+          { entityId: "camera.shop", label: "Shop" },
+        ],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelectorAll("[role=tab]")).toHaveLength(2),
+    );
+    module.shadowRoot
+      ?.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]
+      ?.click();
+    await module.updateComplete;
+    return module;
+  }
+
+  it("edits a case in its own scope and refreshes an open detail title", async () => {
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "camera_optics/cases/list")
+        return { items: [evidenceCase], scopes: [caseScope] };
+      if (message.type === "camera_optics/exports/list")
+        return { items: [{ ...readyExport, case_id: evidenceCase.id }] };
+      if (message.type === "camera_optics/cases/update")
+        return {
+          item: { ...evidenceCase, name: "Updated case", description: null },
+        };
+      return { success: true };
+    });
+    const module = await mountCaseLibrary(callWS);
+    expect(module.shadowRoot?.querySelector("wzc-media-day-header")).toBeNull();
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".case-tile-open")
+      ?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".case-title")?.textContent).toBe(
+      evidenceCase.name,
+    );
+    module.shadowRoot?.querySelector<HTMLButtonElement>(".case-edit")?.click();
+    await module.updateComplete;
+    const name =
+      module.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]');
+    const description = module.shadowRoot?.querySelector<HTMLTextAreaElement>(
+      'textarea[name="description"]',
+    );
+    expect(name?.value).toBe(evidenceCase.name);
+    expect(description?.value).toBe(evidenceCase.description);
+    if (!name || !description) throw new Error("Expected edit form");
+    name.value = " Updated case ";
+    name.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    description.value = "";
+    description.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    module.shadowRoot
+      ?.querySelector("form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector("dialog")).toBeNull(),
+    );
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/cases/update",
+      entity_id: "camera.front",
+      case_id: evidenceCase.id,
+      name: "Updated case",
+      description: null,
+    });
+    expect(module.shadowRoot?.querySelector(".case-title")?.textContent).toBe(
+      "Updated case",
+    );
+    expect(module.shadowRoot?.querySelector(".case-description")).toBeNull();
+    module.remove();
+  });
+
+  it("removes only the selected instance's case and restores its exports without deleting media", async () => {
+    const otherCase = {
+      ...evidenceCase,
+      scope_id: "frigate:shop",
+      scope_name: "Shop Frigate",
+      entity_id: "camera.shop",
+      name: "Shop case",
+    };
+    let resolveDelete: (() => void) | undefined;
+    const deleting = new Promise<void>((resolve) => {
+      resolveDelete = resolve;
+    });
+    const callWS = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === "camera_optics/cases/list")
+        return {
+          items: [evidenceCase, otherCase],
+          scopes: [
+            caseScope,
+            {
+              id: otherCase.scope_id,
+              name: otherCase.scope_name,
+              entity_id: otherCase.entity_id,
+            },
+          ],
+        };
+      if (message.type === "camera_optics/exports/list")
+        return {
+          items: [
+            { ...readyExport, case_id: evidenceCase.id },
+            {
+              ...readyExport,
+              id: "shop-export",
+              name: "Shop evidence",
+              entity_id: "camera.shop",
+              case_id: otherCase.id,
+              case_scope_id: otherCase.scope_id,
+            },
+          ],
+        };
+      if (message.type === "camera_optics/cases/delete") {
+        await deleting;
+        return { success: true };
+      }
+      return {};
+    });
+    const module = await mountCaseLibrary(callWS);
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".case-remove")
+      ?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".case-detail")).toBeNull();
+    expect(module.shadowRoot?.querySelector("dialog")?.textContent).toContain(
+      "No exports or videos will be deleted",
+    );
+    const confirm =
+      module.shadowRoot?.querySelector<HTMLButtonElement>("button.danger");
+    confirm?.click();
+    await module.updateComplete;
+    expect(confirm?.disabled).toBe(true);
+    expect(module.shadowRoot?.querySelectorAll(".case-tile")).toHaveLength(2);
+    resolveDelete?.();
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector("dialog")).toBeNull(),
+    );
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/cases/delete",
+      entity_id: "camera.front",
+      case_id: evidenceCase.id,
+    });
+    expect(
+      callWS.mock.calls.some(
+        ([message]) => message.type === "camera_optics/exports/delete",
+      ),
+    ).toBe(false);
+    expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(1);
+    expect(module.shadowRoot?.querySelector(".tile")?.textContent).toContain(
+      "Front visitor",
+    );
+    module.shadowRoot
+      ?.querySelectorAll<HTMLButtonElement>("[role=tab]")[1]
+      ?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelectorAll(".case-tile")).toHaveLength(1);
+    expect(
+      module.shadowRoot?.querySelector(".case-tile")?.textContent,
+    ).toContain("Shop case");
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".case-tile-open")
+      ?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".tile")?.textContent).toContain(
+      "Shop evidence",
+    );
+    module.remove();
+  });
+
+  it.each(["update", "delete"])(
+    "keeps the case and its exports after a failed %s",
+    async (operation) => {
+      const callWS = vi.fn(async (message: Record<string, unknown>) => {
+        if (message.type === "camera_optics/cases/list")
+          return { items: [evidenceCase], scopes: [caseScope] };
+        if (message.type === "camera_optics/exports/list")
+          return { items: [{ ...readyExport, case_id: evidenceCase.id }] };
+        if (message.type === `camera_optics/cases/${operation}`)
+          throw new Error("Provider unavailable");
+        return {};
+      });
+      const module = await mountCaseLibrary(callWS);
+      module.shadowRoot
+        ?.querySelector<HTMLButtonElement>(
+          operation === "update" ? ".case-edit" : ".case-remove",
+        )
+        ?.click();
+      await module.updateComplete;
+      if (operation === "update")
+        module.shadowRoot
+          ?.querySelector("form")
+          ?.dispatchEvent(
+            new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+          );
+      else
+        module.shadowRoot
+          ?.querySelector<HTMLButtonElement>("button.danger")
+          ?.click();
+      await vi.waitFor(() =>
+        expect(callWS).toHaveBeenCalledWith(
+          expect.objectContaining({ type: `camera_optics/cases/${operation}` }),
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(
+          module.shadowRoot?.querySelector<HTMLButtonElement>(
+            "dialog button[type=submit], dialog button.danger",
+          )?.disabled,
+        ).toBe(false),
+      );
+      expect(module.shadowRoot?.querySelector("dialog")).not.toBeNull();
+      expect(
+        module.shadowRoot?.querySelector(".case-tile")?.textContent,
+      ).toContain(evidenceCase.name);
+      expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(0);
+      module.remove();
+    },
+  );
+
+  it.each(["update", "delete"])(
+    "does not let an older library load overwrite a successful case %s",
+    async (operation) => {
+      let pending = false;
+      let resolveLoad: ((value: { items: ExportItem[] }) => void) | undefined;
+      const delayed = new Promise<{ items: ExportItem[] }>((resolve) => {
+        resolveLoad = resolve;
+      });
+      const callWS = vi.fn(async (message: Record<string, unknown>) => {
+        if (message.type === "camera_optics/cases/list")
+          return { items: [evidenceCase], scopes: [caseScope] };
+        return pending
+          ? delayed
+          : { items: [{ ...readyExport, case_id: evidenceCase.id }] };
+      });
+      const cameraSelection = new CameraSelectionContext();
+      // Keep one stable API identity across reactive updates.
+      const api = { callWS, identity: {} } as unknown as HomeAssistantApi;
+      const owned = new ExportsController(
+        { addController: vi.fn(), requestUpdate: vi.fn() } as never,
+        () => ({
+          api,
+          cameraSelection,
+          placeableId: "exports",
+          targetModuleId: "camera",
+        }),
+        vi.fn(),
+      );
+      cameraSelection.publish(
+        "camera",
+        {},
+        { items: [{ entityId: "camera.front", label: "Front" }] },
+        vi.fn(),
+      );
+      owned.hostConnected();
+      await vi.waitFor(() => expect(owned.items).toHaveLength(1));
+      pending = true;
+      owned.refresh();
+      if (operation === "update")
+        owned.addCase({ ...evidenceCase, name: "New case name" });
+      else owned.removeCase(evidenceCase);
+      resolveLoad?.({
+        items: [{ ...readyExport, case_id: evidenceCase.id }],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(owned.loading).toBe(false);
+      if (operation === "update")
+        expect(owned.cases[0]?.name).toBe("New case name");
+      else {
+        expect(owned.cases).toHaveLength(0);
+        expect(owned.items[0]?.case_id).toBeNull();
+      }
+      owned.hostDisconnected();
+    },
+  );
+
   it("marks stale Frigate jobs as stalled and allows removal", async () => {
     const api = {
       callWS: vi.fn(async () => ({ items: [stalledExport] })),
@@ -912,6 +1209,27 @@ describe("exports module", () => {
         "Front visitor",
       );
     });
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>('[title="Edit title"]')
+      ?.click();
+    await module.updateComplete;
+    const titleInput = module.shadowRoot?.querySelector<HTMLInputElement>(
+      'input[name="title"]',
+    );
+    if (!titleInput) throw new Error("Expected completed export edit form");
+    titleInput.value = "Authoritative updated title";
+    titleInput.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    module.shadowRoot
+      ?.querySelector("form")
+      ?.dispatchEvent(
+        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector("dialog")).toBeNull(),
+    );
+    expect(module.shadowRoot?.querySelector(".title")?.textContent).toBe(
+      "Authoritative updated title",
+    );
     module.remove();
   });
 

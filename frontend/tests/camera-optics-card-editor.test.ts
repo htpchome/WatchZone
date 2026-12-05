@@ -30,6 +30,7 @@ interface InputElement extends HTMLElement {
 
 interface TestBooleanSelector extends HTMLElement {
   value: boolean;
+  checked: boolean;
 }
 
 function queryBooleanSelector(
@@ -140,14 +141,21 @@ async function setBooleanSelector(
   }
   if (!control)
     throw new Error(`Boolean selector ${selector} was not rendered`);
-  control.value = checked;
-  control.dispatchEvent(
-    new CustomEvent("value-changed", {
-      detail: { value: checked },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  if (control.tagName === "HA-SWITCH") {
+    control.checked = checked;
+    control.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
+    );
+  } else {
+    control.value = checked;
+    control.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: checked },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   return control;
 }
 
@@ -201,10 +209,10 @@ describe("camera-optics-card-editor", () => {
     const videoBackground = generalSection.querySelector<TestBooleanSelector>(
       '[data-config-key="use_theme_video_background"]',
     );
-    expect(videoBackground?.getAttribute("label")).toBe(
+    expect(videoBackground?.getAttribute("aria-label")).toBe(
       "Use Theme for Video Background",
     );
-    expect(videoBackground?.value).toBe(false);
+    expect(videoBackground?.checked).toBe(false);
     const liveMedia = await openEditorSection(editor, "live-media-player");
     expect(liveMedia.childElementCount).toBe(7);
     expect(
@@ -419,17 +427,17 @@ describe("camera-optics-card-editor", () => {
     expect(
       minimalConfiguration
         ?.querySelector('[data-config-key="minimal_camera_show_pip_button"]')
-        ?.getAttribute("label"),
+        ?.getAttribute("aria-label"),
     ).toBe("Show PIP Button");
     expect(
       minimalConfiguration
         ?.querySelector('[data-config-key="minimal_camera_show_source_label"]')
-        ?.getAttribute("label"),
+        ?.getAttribute("aria-label"),
     ).toBe("Show Source Label");
     expect(
       minimalConfiguration?.querySelector<TestBooleanSelector>(
         '[data-config-key="edge_to_edge_phone"]',
-      )?.value,
+      )?.checked,
     ).toBe(true);
     expect(
       editor.shadowRoot?.querySelector(
@@ -951,7 +959,7 @@ describe("camera-optics-card-editor", () => {
     const selector = editor.shadowRoot?.querySelector(
       '[data-config-key="mobile_data_saving"]',
     ) as TestBooleanSelector | null;
-    expect(selector?.value).toBe(false);
+    expect(selector?.checked).toBe(false);
 
     await setBooleanSelector(
       editor,
@@ -1238,7 +1246,7 @@ describe("camera-optics-card-editor", () => {
     const selector = editor.shadowRoot?.querySelector(
       '[data-config-key="view_timelapse_on_thumbnail_hover"]',
     ) as TestBooleanSelector | null;
-    expect(selector?.value).toBe(true);
+    expect(selector?.checked).toBe(true);
 
     await setBooleanSelector(
       editor,
@@ -1272,9 +1280,9 @@ describe("camera-optics-card-editor", () => {
     const zoneSelector = editor.shadowRoot?.querySelector(
       '[data-config-key="display_zone"]',
     ) as TestBooleanSelector | null;
-    expect(objectSelector?.value).toBe(true);
-    expect(eventTypeSelector?.value).toBe(true);
-    expect(zoneSelector?.value).toBe(true);
+    expect(objectSelector?.checked).toBe(true);
+    expect(eventTypeSelector?.checked).toBe(true);
+    expect(zoneSelector?.checked).toBe(true);
 
     await setBooleanSelector(
       editor,
@@ -1595,7 +1603,7 @@ describe("camera-optics-card-editor", () => {
             reopened,
             `[data-config-key="${key}"]`,
           ) as TestBooleanSelector
-        ).value,
+        ).checked,
       ).toBe(false);
     }
     expect(
@@ -1604,7 +1612,7 @@ describe("camera-optics-card-editor", () => {
           reopened,
           '[data-config-key="edge_to_edge_phone"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(false);
     expect(
       (
@@ -1612,7 +1620,7 @@ describe("camera-optics-card-editor", () => {
           reopened,
           '[data-config-key="rounded_outer_corners_phone"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(true);
 
     document.removeEventListener("context-request", contextHandler);
@@ -1675,7 +1683,7 @@ describe("camera-optics-card-editor", () => {
       [
         ...(root?.querySelectorAll<TestBooleanSelector>(".boolean-option") ??
           []),
-      ].map((control) => [control.dataset.configKey, control.value]),
+      ].map((control) => [control.dataset.configKey, control.checked]),
     );
     expect(values).toMatchObject({
       edge_to_edge_phone: true,
@@ -1771,7 +1779,7 @@ describe("camera-optics-card-editor", () => {
               editor,
               '[data-config-key="rounded_outer_corners"]',
             ) as TestBooleanSelector
-          ).value,
+          ).checked,
         ).toBe(false);
       }
 
@@ -1815,7 +1823,7 @@ describe("camera-optics-card-editor", () => {
             reopened,
             `[data-config-key="${key}"]`,
           ) as TestBooleanSelector
-        ).value,
+        ).checked,
       ).toBe(true);
     }
 

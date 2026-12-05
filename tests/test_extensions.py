@@ -57,14 +57,15 @@ def test_provider_registry_rejects_incompatible_or_conflicting_extensions() -> N
         )
     )
 
-    with pytest.raises(ValueError, match="Unsupported provider extension API"):
-        registry.register(
-            ProviderExtension(
-                api_version=EXTENSION_API_VERSION + 1,
-                provider_id="future",
-                entity_platforms=frozenset({"future"}),
+    for incompatible_version in (EXTENSION_API_VERSION - 1, EXTENSION_API_VERSION + 1):
+        with pytest.raises(ValueError, match="Unsupported provider extension API"):
+            registry.register(
+                ProviderExtension(
+                    api_version=incompatible_version,
+                    provider_id="incompatible",
+                    entity_platforms=frozenset({"incompatible"}),
+                )
             )
-        )
     with pytest.raises(ValueError, match="Entity platform already registered"):
         registry.register(
             ProviderExtension(

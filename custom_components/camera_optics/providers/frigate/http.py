@@ -20,6 +20,7 @@ async def async_request(
     path: str,
     *,
     json_body: object | None = None,
+    params: dict[str, str] | None = None,
     accepted_errors: set[int] | None = None,
 ) -> ClientResponse:
     """Perform one authenticated Frigate request with bounded I/O."""
@@ -32,6 +33,7 @@ async def async_request(
             build_url(source.base_url, path),
             headers=headers,
             json=json_body,
+            params=params,
             ssl=source.client.validate_ssl,
             timeout=_REQUEST_TIMEOUT,
         )
@@ -51,10 +53,11 @@ async def async_request_json(
     path: str,
     *,
     json_body: object | None = None,
+    params: dict[str, str] | None = None,
 ) -> object:
     """Perform one Frigate request and consume a JSON response."""
     response = await async_request(
-        hass, source, method, path, json_body=json_body
+        hass, source, method, path, json_body=json_body, params=params
     )
     return await async_consume_json(response)
 

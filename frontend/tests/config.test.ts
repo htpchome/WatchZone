@@ -147,6 +147,10 @@ describe("CameraOptics card configuration", () => {
       camera_bar_shadows_phone: true,
       camera_rounded_corners: true,
       camera_rounded_corners_phone: false,
+      event_rounded_corners: false,
+      event_rounded_corners_phone: true,
+      event_shadows: true,
+      event_shadows_phone: false,
       outer_padding: true,
       outer_padding_phone: false,
       rounded_outer_corners: true,
@@ -157,6 +161,8 @@ describe("CameraOptics card configuration", () => {
     expect(activeDeviceAppearanceConfig(config, true)).toMatchObject({
       camera_bar_shadows: true,
       camera_rounded_corners: false,
+      event_rounded_corners: true,
+      event_shadows: false,
       outer_padding: false,
       rounded_outer_corners: false,
     });

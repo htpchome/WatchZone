@@ -84,7 +84,7 @@
   "ptz.left": "Kamera nach links bewegen",
   "ptz.right": "Kamera nach rechts bewegen",
   "ptz.failed": "Kamerabewegung fehlgeschlagen",
-  "editor.event_rounded_corners": "Abgerundete Ereignisecken",
+  "editor.event_rounded_corners": "Abgerundete Ecken für Aktivitätskacheln",
   "events.list": "Kameraereignisse",
   "events.loading": "Ereignisse werden geladen…",
   "events.empty": "Keine aktuellen Ereignisse für diese Kamera.",

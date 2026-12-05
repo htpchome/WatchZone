@@ -51,3 +51,30 @@ export async function createCase(
   });
   return result.item;
 }
+
+export async function updateCase(
+  api: HomeAssistantApi,
+  item: ExportCase,
+  name: string,
+  description: string,
+): Promise<ExportCase> {
+  const result = await api.callWS<{ readonly item: ExportCase }>({
+    type: "camera_optics/cases/update",
+    entity_id: item.entity_id,
+    case_id: item.id,
+    name,
+    description: description || null,
+  });
+  return result.item;
+}
+
+export async function deleteCase(
+  api: HomeAssistantApi,
+  item: ExportCase,
+): Promise<void> {
+  await api.callWS({
+    type: "camera_optics/cases/delete",
+    entity_id: item.entity_id,
+    case_id: item.id,
+  });
+}

@@ -63,6 +63,16 @@ class CasesProvider(Protocol):
     ) -> CaseRecord:
         """Create one case in the entity's provider instance."""
 
+    async def async_update_case(
+        self, hass: HomeAssistant, entity_id: str, case_id: str, request: CaseRequest
+    ) -> CaseRecord:
+        """Update one case within its owning provider instance."""
+
+    async def async_delete_case(
+        self, hass: HomeAssistant, entity_id: str, case_id: str
+    ) -> None:
+        """Remove a case, unassigning its exports without deleting their media."""
+
     async def async_resolve_case_archive(
         self, hass: HomeAssistant, entity_id: str, case_id: str
     ) -> CaseArchiveResource:

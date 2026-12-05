@@ -162,7 +162,28 @@ export class ExportsController implements ReactiveController {
   }
 
   public addCase(item: ExportCase): void {
-    this.cases = [item, ...this.cases.filter((value) => value.id !== item.id)];
+    this._generation += 1;
+    this.loading = false;
+    this.cases = [
+      item,
+      ...this.cases.filter(
+        (value) => value.id !== item.id || value.scope_id !== item.scope_id,
+      ),
+    ];
+    this._host.requestUpdate();
+  }
+
+  public removeCase(item: ExportCase): void {
+    this._generation += 1;
+    this.loading = false;
+    this.cases = this.cases.filter(
+      (value) => value.id !== item.id || value.scope_id !== item.scope_id,
+    );
+    this.items = this.items.map((value) =>
+      value.case_id === item.id && value.case_scope_id === item.scope_id
+        ? { ...value, case_id: null }
+        : value,
+    );
     this._host.requestUpdate();
   }
 
@@ -257,7 +278,8 @@ export class ExportsController implements ReactiveController {
       merged.set(`${item.entity_id}:${item.id}`, item);
     }
     for (const item of completed) {
-      merged.set(`${item.entity_id}:${item.id}`, item);
+      const key = `${item.entity_id}:${item.id}`;
+      if (!merged.has(key)) merged.set(key, item);
     }
     for (const job of drafts) merged.set(job.requestId, job);
     return [...merged.values()].sort(

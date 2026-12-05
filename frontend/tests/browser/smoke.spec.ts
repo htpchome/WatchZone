@@ -7539,9 +7539,6 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     (element as HTMLElement).style.inlineSize = "280px";
     (element as HTMLElement).style.maxInlineSize = "280px";
   });
-  await expect
-    .poll(async () => (await exportTile.boundingBox())?.height)
-    .toBeLessThan(100);
   const compactGeometry = await exportTile.evaluate((tile) => {
     const thumbnail = tile.querySelector(".thumbnail");
     const details = tile.querySelector(".details");
@@ -7574,6 +7571,8 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       titleTop: titleRect.top,
       tileBottom: tileRect.bottom,
       tileHeight: tileRect.height,
+      tileWidth: tile.clientWidth,
+      tileScrollWidth: tile.scrollWidth,
     };
   });
   expect(compactGeometry.thumbnailHeight).toBeCloseTo(
@@ -7600,7 +7599,10 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   expect(compactGeometry.metadataBottom).toBeLessThanOrEqual(
     compactGeometry.actionsBottom - compactGeometry.actionHeight,
   );
-  expect(compactGeometry.metadataWhiteSpace).toBe("nowrap");
+  expect(compactGeometry.metadataWhiteSpace).toBe("normal");
+  expect(compactGeometry.tileScrollWidth).toBeLessThanOrEqual(
+    compactGeometry.tileWidth,
+  );
   expect(compactGeometry.actionWidth).toBeGreaterThanOrEqual(44);
   expect(compactGeometry.actionHeight).toBeGreaterThanOrEqual(44);
   await exports.evaluate((element) => {
@@ -12856,7 +12858,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   );
   await expect(videoBackground).toHaveCount(1);
   await expect(videoBackground).toHaveAttribute(
-    "label",
+    "aria-label",
     "Use Theme for Video Background",
   );
   await reviews.locator("summary").click();
@@ -12864,8 +12866,8 @@ test("editor uses exclusive accordions and shared draft status", async ({
     'ha-selector[label="Days of Reviews to Display"]',
   );
   await expect(reviewHistory).toHaveCount(1);
-  const reviewRows = reviews.locator(".review-settings-list > ha-selector");
-  await expect(reviewRows).toHaveCount(5);
+  const reviewRows = reviews.locator(".review-settings-list > .boolean-row");
+  await expect(reviewRows).toHaveCount(4);
   await expect(
     reviews.locator('[data-config-key="display_object_badges"]'),
   ).toHaveCount(1);
@@ -12875,9 +12877,9 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(reviews.locator('[data-config-key="display_zone"]')).toHaveCount(
     1,
   );
-  await expect(reviewRows.nth(1)).toHaveCSS("border-top-style", "solid");
+  await expect(reviewRows.first()).toHaveCSS("border-top-style", "solid");
   const reviewDividerColor = await reviewRows
-    .nth(1)
+    .first()
     .evaluate((element) => getComputedStyle(element).borderTopColor);
   const thumbnailOutline = reviews.locator(
     '[data-setting="alert-detection-thumbnail-outline"]',
@@ -13086,7 +13088,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await minimalConfiguration.locator("summary").click();
   await expect(interactionForm).toHaveCount(0);
   await expect(
-    minimalConfiguration.locator('ha-selector[label="Show Source Label"]'),
+    minimalConfiguration.locator('ha-switch[aria-label="Show Source Label"]'),
   ).toHaveCount(1);
 });
 
@@ -14326,25 +14328,19 @@ test("round-trips boolean toggles through defaults before Save", async ({
     await heightSettings.updateComplete;
     const selector = heightSettings.shadowRoot?.querySelector(
       '[data-config-key="rounded_outer_corners"]',
-    );
-    selector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: false },
-        bubbles: true,
-        composed: true,
-      }),
+    ) as HTMLElement & { checked: boolean };
+    selector.checked = false;
+    selector.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
     );
     await Promise.all([card.updateComplete, editor.updateComplete]);
     const squareAfterOff = card.shadowRoot
       ?.querySelector("ha-card")
       ?.classList.contains("square-outer-corners");
 
-    selector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: true },
-        bubbles: true,
-        composed: true,
-      }),
+    selector.checked = true;
+    selector.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
     );
     await Promise.all([card.updateComplete, editor.updateComplete]);
     const roundedAfterOn = !card.shadowRoot
@@ -14354,12 +14350,9 @@ test("round-trips boolean toggles through defaults before Save", async ({
       "rounded_outer_corners" in (latestDirtyState ?? {})
     );
 
-    selector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: false },
-        bubbles: true,
-        composed: true,
-      }),
+    selector.checked = false;
+    selector.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
     );
     await Promise.all([card.updateComplete, editor.updateComplete]);
     const squareBeforeSave = card.shadowRoot
@@ -14383,8 +14376,8 @@ test("round-trips boolean toggles through defaults before Save", async ({
       selectorValue: (
         heightSettings.shadowRoot?.querySelector(
           '[data-config-key="rounded_outer_corners"]',
-        ) as HTMLElement & { value?: boolean }
-      ).value,
+        ) as HTMLElement & { checked?: boolean }
+      ).checked,
       squareAfterOff,
       squareBeforeSave,
     };

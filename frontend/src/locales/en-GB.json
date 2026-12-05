@@ -45,7 +45,7 @@
   "ptz.left": "Move camera left",
   "ptz.right": "Move camera right",
   "ptz.failed": "Camera movement failed",
-  "editor.event_rounded_corners": "Event Rounded Corners",
+  "editor.event_rounded_corners": "Activity Tile Rounded Corners",
   "events.list": "Camera events",
   "events.loading": "Loading events…",
   "events.empty": "No recent events for this camera.",

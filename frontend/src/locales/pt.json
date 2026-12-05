@@ -84,7 +84,7 @@
   "ptz.left": "Mover câmara para a esquerda",
   "ptz.right": "Mover câmara para a direita",
   "ptz.failed": "Falha ao mover a câmara",
-  "editor.event_rounded_corners": "Cantos arredondados dos eventos",
+  "editor.event_rounded_corners": "Cantos arredondados dos cartões de atividade",
   "events.list": "Eventos da câmara",
   "events.loading": "A carregar eventos…",
   "events.empty": "Não há eventos recentes para esta câmara.",

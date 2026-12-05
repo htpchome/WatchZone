@@ -25,6 +25,16 @@ from ..features.cases import MAX_CASE_DESCRIPTION_LENGTH, MAX_CASE_NAME_LENGTH
 from . import runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
 
+_CASE_METADATA_SCHEMA: dict[Any, Any] = {
+    vol.Required("name"): vol.All(
+        cv.string, vol.Length(min=1, max=MAX_CASE_NAME_LENGTH)
+    ),
+    vol.Optional("description", default=None): vol.Any(
+        None, vol.All(cv.string, vol.Length(max=MAX_CASE_DESCRIPTION_LENGTH))
+    ),
+}
+_CASE_ID = vol.All(cv.string, vol.Length(min=1, max=200))
+
 
 class CaseArchiveView(HomeAssistantView):
     """Permission-checked streaming proxy for one provider case archive."""
@@ -101,17 +111,7 @@ async def ws_cases_list(
     {
         vol.Required("type"): f"{DOMAIN}/cases/create",
         vol.Required("entity_id"): cv.entity_id,
-        vol.Required("name"): vol.All(
-            cv.string,
-            vol.Length(min=1, max=MAX_CASE_NAME_LENGTH),
-        ),
-        vol.Optional("description", default=None): vol.Any(
-            None,
-            vol.All(
-                cv.string,
-                vol.Length(max=MAX_CASE_DESCRIPTION_LENGTH),
-            ),
-        ),
+        **_CASE_METADATA_SCHEMA,
     }
 )
 @async_response
@@ -144,9 +144,92 @@ async def ws_cases_create(
     connection.send_result(msg["id"], {"item": asdict(item)})
 
 
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/cases/update",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("case_id"): _CASE_ID,
+        **_CASE_METADATA_SCHEMA,
+    }
+)
+@async_response
+async def ws_cases_update(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Edit instance-wide case metadata after explicit administrator checks."""
+    if not _can_manage_case(connection, msg):
+        return
+    try:
+        item = await runtime_from_hass(hass).cases.async_update(
+            msg["entity_id"], msg["case_id"], msg["name"], msg["description"]
+        )
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "cases_update_failed",
+            "Unable to update export case",
+            err,
+            operation="Update export case",
+        )
+        return
+    connection.send_result(msg["id"], {"item": asdict(item)})
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/cases/delete",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("case_id"): _CASE_ID,
+    }
+)
+@async_response
+async def ws_cases_delete(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Remove a case without offering an export-deletion option."""
+    if not _can_manage_case(connection, msg):
+        return
+    try:
+        await runtime_from_hass(hass).cases.async_delete(
+            msg["entity_id"], msg["case_id"]
+        )
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "cases_delete_failed",
+            "Unable to remove export case",
+            err,
+            operation="Remove export case",
+        )
+        return
+    connection.send_result(msg["id"], {"success": True})
+
+
+def _can_manage_case(connection: ActiveConnection, msg: dict[str, Any]) -> bool:
+    # A case can contain exports from many cameras. Selected-camera access alone
+    # cannot authorize changing another camera's grouping or its shared metadata.
+    if connection.user is None or not connection.user.is_admin:
+        connection.send_error(
+            msg["id"],
+            "cases_forbidden",
+            "Administrator access is required to edit or remove cases",
+        )
+        return False
+    if not connection.user.permissions.check_entity(msg["entity_id"], POLICY_CONTROL):
+        connection.send_error(
+            msg["id"], "cases_forbidden", "Camera control is not permitted"
+        )
+        return False
+    return True
+
+
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register export case commands."""
     async_register_command(hass, ws_cases_list)
     async_register_command(hass, ws_cases_create)
+    async_register_command(hass, ws_cases_update)
+    async_register_command(hass, ws_cases_delete)
     hass.http.register_view(CaseArchiveView())

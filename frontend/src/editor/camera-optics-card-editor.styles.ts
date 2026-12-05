@@ -44,8 +44,31 @@ export const cardEditorStyles = css`
     line-height: var(--wzc-line-height-condensed);
   }
 
-  .boolean-option {
+  .boolean-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
     margin-block-start: 0.5rem;
+  }
+
+  .row-boolean-option {
+    inline-size: 100%;
+  }
+
+  .row-boolean-option::part(base) {
+    inline-size: 100%;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .row-boolean-option::part(label) {
+    flex: 1;
+    min-inline-size: 0;
+    text-align: start;
+    line-height: var(--wzc-line-height-normal);
   }
 
   .review-settings-list {
@@ -60,8 +83,9 @@ export const cardEditorStyles = css`
     border-block-start: 1px solid var(--wzc-accordion-border-color);
   }
 
-  .review-settings-list > .boolean-option {
+  .review-settings-list > .boolean-row {
     margin-block-start: 0;
+    padding-block: 0;
   }
 
   .review-settings-list > .segmented-setting {

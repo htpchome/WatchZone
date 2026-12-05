@@ -66,7 +66,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 11
+EXTENSION_API_VERSION = 12
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 

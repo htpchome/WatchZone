@@ -17,7 +17,7 @@ from ..cases import (
 )
 from .export_capabilities import export_capabilities
 from .http import async_request_json, build_url
-from .source import async_resolve_source
+from .source import FrigateSource, async_resolve_source
 
 
 class FrigateCasesProvider:
@@ -53,10 +53,7 @@ class FrigateCasesProvider:
     async def async_create_case(
         self, hass: HomeAssistant, entity_id: str, request: CaseRequest
     ) -> CaseRecord:
-        source = await async_resolve_source(hass, entity_id)
-        capabilities = await export_capabilities.async_resolve(hass, source)
-        if not capabilities.cases:
-            raise HomeAssistantError("Export cases require Frigate 0.18 or newer")
+        source = await _async_supported_source(hass, entity_id)
         payload = await async_request_json(
             hass,
             source,
@@ -69,13 +66,44 @@ class FrigateCasesProvider:
             raise HomeAssistantError("Frigate returned invalid case data")
         return record
 
+    async def async_update_case(
+        self, hass: HomeAssistant, entity_id: str, case_id: str, request: CaseRequest
+    ) -> CaseRecord:
+        """Update metadata without touching case membership or exported files."""
+        source = await _async_supported_source(hass, entity_id)
+        path = f"api/cases/{quote(case_id, safe='')}"
+        result = await async_request_json(
+            hass,
+            source,
+            "PATCH",
+            path,
+            # Frigate treats null as 'unchanged'; an empty string clears notes.
+            json_body={"name": request.name, "description": request.description or ""},
+        )
+        _require_success(result)
+        record = _normalize_case(await async_request_json(hass, source, "GET", path))
+        if record is None or record.id != case_id:
+            raise HomeAssistantError("Frigate returned invalid case data")
+        return record
+
+    async def async_delete_case(
+        self, hass: HomeAssistant, entity_id: str, case_id: str
+    ) -> None:
+        """Use Frigate's unassign-only deletion; never delete an export or media."""
+        source = await _async_supported_source(hass, entity_id)
+        path = f"api/cases/{quote(case_id, safe='')}"
+        record = _normalize_case(await async_request_json(hass, source, "GET", path))
+        if record is None or record.id != case_id:
+            raise HomeAssistantError("Frigate returned invalid case data")
+        result = await async_request_json(
+            hass, source, "DELETE", path, params={"delete_exports": "false"}
+        )
+        _require_success(result)
+
     async def async_resolve_case_archive(
         self, hass: HomeAssistant, entity_id: str, case_id: str
     ) -> CaseArchiveResource:
-        source = await async_resolve_source(hass, entity_id)
-        capabilities = await export_capabilities.async_resolve(hass, source)
-        if not capabilities.cases:
-            raise HomeAssistantError("Export cases require Frigate 0.18 or newer")
+        source = await _async_supported_source(hass, entity_id)
         payload = await async_request_json(
             hass, source, "GET", f"api/cases/{quote(case_id, safe='')}"
         )
@@ -95,6 +123,19 @@ class FrigateCasesProvider:
             filename=f"{filename_base or case_id}.zip",
             verify_ssl=source.client.validate_ssl,
         )
+
+
+async def _async_supported_source(hass: HomeAssistant, entity_id: str) -> FrigateSource:
+    source = await async_resolve_source(hass, entity_id)
+    capabilities = await export_capabilities.async_resolve(hass, source)
+    if not capabilities.cases:
+        raise HomeAssistantError("Export cases require Frigate 0.18 or newer")
+    return source
+
+
+def _require_success(payload: object) -> None:
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        raise HomeAssistantError("Frigate did not complete the case change")
 
 
 def _normalize_case(raw: object) -> CaseRecord | None:

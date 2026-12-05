@@ -84,7 +84,7 @@
   "ptz.left": "Mou la càmera a l’esquerra",
   "ptz.right": "Mou la càmera a la dreta",
   "ptz.failed": "Ha fallat el moviment de la càmera",
-  "editor.event_rounded_corners": "Cantonades arrodonides dels esdeveniments",
+  "editor.event_rounded_corners": "Cantonades arrodonides de les targetes d'activitat",
   "events.list": "Esdeveniments de la càmera",
   "events.loading": "Carregant esdeveniments…",
   "events.empty": "No hi ha esdeveniments recents per a aquesta càmera.",

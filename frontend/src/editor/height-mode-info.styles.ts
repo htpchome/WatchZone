@@ -34,7 +34,6 @@ export const heightModeInfoStyles = css`
 
 export const heightModeSelectorStyles = css`
   :host,
-  ha-selector,
   wzc-segmented-control {
     display: block;
   }
@@ -67,7 +66,7 @@ export const heightModeSelectorStyles = css`
   .appearance-header,
   .appearance-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 10rem 6rem;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 5.5rem);
     align-items: center;
     box-sizing: border-box;
   }
@@ -130,7 +129,7 @@ export const heightModeSelectorStyles = css`
   }
 
   .appearance-row {
-    min-block-size: 3rem;
+    min-block-size: 2.75rem;
     border-block-start: 1px solid var(--wzc-accordion-border-color);
   }
 
@@ -145,10 +144,15 @@ export const heightModeSelectorStyles = css`
     justify-self: center;
   }
 
-  .device-boolean-option {
-    display: block;
-    inline-size: max-content;
-    margin: 0;
+  .boolean-control-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .not-applicable {
@@ -158,7 +162,7 @@ export const heightModeSelectorStyles = css`
   @container (max-width: ${responsiveWidths.compact}) {
     .appearance-header,
     .appearance-row {
-      grid-template-columns: minmax(0, 1fr) 8rem 5rem;
+      grid-template-columns: minmax(0, 1fr) repeat(2, 4.5rem);
     }
 
     .device-heading {

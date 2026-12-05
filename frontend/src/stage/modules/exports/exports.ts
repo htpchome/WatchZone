@@ -2,7 +2,12 @@ import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
-import { createCase, type ExportCase } from "../../../api/cases";
+import {
+  createCase,
+  deleteCase,
+  updateCase,
+  type ExportCase,
+} from "../../../api/cases";
 import {
   assignExportToCase,
   deleteExport,
@@ -42,7 +47,6 @@ import {
   bottomSheetStyles,
   renderBottomSheetHandle,
 } from "../../../ui/bottom-sheet";
-import "../../../ui/activity-list/media-day-header";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
 import { ThumbnailPreviewPressController } from "../../../ui/activity-list/thumbnail-preview-press.controller";
@@ -58,6 +62,8 @@ export class ExportsModule extends LitElement {
     cameraSelection: { attribute: false },
     exportFilter: { attribute: false },
     hoverPreviewEnabled: { attribute: false, type: Boolean },
+    roundedCorners: { attribute: false, type: Boolean },
+    shadows: { attribute: false, type: Boolean },
     localize: { attribute: false },
     placeableId: { attribute: false },
     targetModuleId: { attribute: false },
@@ -72,6 +78,8 @@ export class ExportsModule extends LitElement {
     _caseEntityId: { state: true },
     _caseName: { state: true },
     _creatingCase: { state: true },
+    _editingCase: { state: true },
+    _deletingCase: { state: true },
     _failedThumbnailKeys: { state: true },
     _failedThumbnailVideoKeys: { state: true },
     _layout: { state: true },
@@ -84,6 +92,8 @@ export class ExportsModule extends LitElement {
   public cameraSelection?: CameraSelectionContext;
   public exportFilter?: ExportFilterContext;
   public hoverPreviewEnabled = true;
+  public roundedCorners = true;
+  public shadows = true;
   public localize: LocalizeFunction = englishLocalize;
   public placeableId = "";
   public targetModuleId = "";
@@ -97,6 +107,8 @@ export class ExportsModule extends LitElement {
   private _caseEntityId = "";
   private _caseName = "";
   private _creatingCase = false;
+  private _editingCase?: ExportCase;
+  private _deletingCase?: ExportCase;
   private _failedThumbnailKeys = new Set<string>();
   private _failedThumbnailVideoKeys = new Set<string>();
   private _draftTitle = "";
@@ -181,18 +193,13 @@ export class ExportsModule extends LitElement {
             ),
           );
     return html`<div
-        class=${activePage === "cases" ? "viewport with-case-heading" : "viewport"}
+        class="viewport"
         style=${styleMap({
           "--wzc-export-list-visible-rows": String(visibleRows),
+          "--wzc-export-tile-radius": this.roundedCorners ? undefined : "0px",
+          "--wzc-export-tile-shadow": this.shadows ? undefined : "none",
         })}
       >
-        ${
-          activePage === "cases"
-            ? html`<wzc-media-day-header
-                .label=${this._selectedCase?.name ?? this.localize("cases.header")}
-              ></wzc-media-day-header>`
-            : nothing
-        }
         ${this._renderCaseNavigation(
           casesSupported,
           hasCases,
@@ -317,7 +324,14 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCases() {
-    if (this._selectedCase) return this._renderCaseContents(this._selectedCase);
+    const selected =
+      this._selectedCase &&
+      this._exports.cases.find(
+        (item) =>
+          item.id === this._selectedCase?.id &&
+          item.scope_id === this._selectedCase.scope_id,
+      );
+    if (selected) return this._renderCaseContents(selected);
     if (this._exports.cases.length === 0) {
       return html`<div class="empty">${this.localize("cases.empty")}</div>`;
     }
@@ -337,37 +351,43 @@ export class ExportsModule extends LitElement {
     const items = this._caseItems(item);
     const firstExport = items.find((value) => value.thumbnail_path !== null);
     const metadata = this._caseMetadata(item, items);
-    return html`<article class="case-tile">
+    return html`<article
+      class="case-tile"
+      @click=${(event: MouseEvent) => this._activateCase(event, item)}
+    >
       <button
         class="case-tile-open"
         type="button"
+        title=${this.localize("cases.open", { name: item.name })}
         aria-label=${this.localize("cases.open", { name: item.name })}
-        @click=${() => (this._selectedCase = item)}
       ></button>
       <span class="case-thumbnail" aria-hidden="true">
         ${firstExport ? this._renderThumbnail(firstExport) : renderIcon("export")}
       </span>
       <span class="case-details">
         <span class="title">${item.name}</span>
-        ${
-          item.description
-            ? html`<span class="metadata">${item.description}</span>`
-            : nothing
-        }
+        ${item.description ? html`<span class="metadata case-description-preview">${item.description}</span>` : nothing}
         <span class="metadata">${metadata} · ${item.scope_name}</span>
       </span>
-      <button
-        class="case-tile-download"
-        type="button"
-        title=${this.localize("cases.download")}
-        aria-label=${this.localize("cases.download")}
-        @click=${() => void this._downloadCase(item)}
-      >
-        <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>
-        <span>${this.localize("cases.download")}</span>
-      </button>
-      <ha-icon icon="mdi:chevron-right" aria-hidden="true"></ha-icon>
+      ${this._renderCaseActions(item)}
+      <ha-icon
+        class="case-chevron"
+        icon="mdi:chevron-right"
+        aria-hidden="true"
+      ></ha-icon>
     </article>`;
+  }
+
+  private _renderCaseActions(item: ExportCase) {
+    return html`<div
+      class="actions case-item-actions"
+      role="group"
+      aria-label=${this.localize("cases.actions")}
+    >
+      ${this._action("mdi:pencil", this.localize("cases.edit"), () => this._beginEditCase(item), this._mutating, "case-edit")}
+      ${this._action("mdi:delete", this.localize("cases.remove"), () => this._beginDeleteCase(item), this._mutating, "case-remove delete")}
+      ${this._action("mdi:download", this.localize("cases.download"), () => void this._downloadCase(item), this._mutating, "case-download")}
+    </div>`;
   }
 
   private _renderCaseContents(item: ExportCase) {
@@ -384,26 +404,15 @@ export class ExportsModule extends LitElement {
           >
             <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
           </button>
-          <span class="metadata"
-            >${item.scope_name} · ${this._caseMetadata(item, items)}</span
-          >
-          <div class="case-summary-actions">
-            <button
-              class="case-download"
-              type="button"
-              title=${this.localize("cases.download")}
-              @click=${() => void this._downloadCase(item)}
+          <div class="case-summary-copy">
+            <h3 class="case-title">${item.name}</h3>
+            <span class="metadata"
+              >${this._caseMetadata(item, items)} · ${item.scope_name}</span
             >
-              <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>
-              <span>${this.localize("cases.download")}</span>
-            </button>
           </div>
+          ${this._renderCaseActions(item)}
         </div>
-        ${
-          item.description
-            ? html`<p class="case-description">${item.description}</p>`
-            : nothing
-        }
+        ${item.description ? html`<p class="case-description">${item.description}</p>` : nothing}
       </section>
       ${
         items.length === 0
@@ -417,6 +426,19 @@ export class ExportsModule extends LitElement {
             </div>`
       }
     </div>`;
+  }
+
+  private _activateCase(event: MouseEvent, item: ExportCase): void {
+    if (
+      event
+        .composedPath()
+        .some(
+          (target) =>
+            target instanceof Element && target.classList.contains("actions"),
+        )
+    )
+      return;
+    this._selectedCase = item;
   }
 
   private _caseItems(item: ExportCase): readonly ExportItem[] {
@@ -724,8 +746,9 @@ export class ExportsModule extends LitElement {
         </form>
       </dialog>`;
     }
-    if (this._creatingCase) {
+    if (this._creatingCase || this._editingCase) {
       return html`<dialog
+        aria-label=${this.localize(this._editingCase ? "cases.edit" : "cases.add")}
         class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
         @cancel=${this._cancelDialog}
         @close=${this._finishDialogClose}
@@ -738,8 +761,12 @@ export class ExportsModule extends LitElement {
         <form class="dialog-content" @submit=${this._saveCase}>
           <div class="dialog-heading">
             <div>
-              <h3>${this.localize("cases.add")}</h3>
-              <p>${this.localize("cases.add_description")}</p>
+              <h3>
+                ${this.localize(this._editingCase ? "cases.edit" : "cases.add")}
+              </h3>
+              <p>
+                ${this.localize(this._editingCase ? "cases.edit_description" : "cases.add_description")}
+              </p>
             </div>
             ${
               CLIENT_PROFILE.isPhone
@@ -774,7 +801,7 @@ export class ExportsModule extends LitElement {
             ></textarea>
           </label>
           ${
-            this._exports.caseScopes.length > 1
+            !this._editingCase && this._exports.caseScopes.length > 1
               ? html`<label>
                   <span>${this.localize("cases.provider")}</span>
                   <select
@@ -804,10 +831,43 @@ export class ExportsModule extends LitElement {
               type="submit"
               ?disabled=${this._mutating || !normalizeCaseName(this._caseName)}
             >
-              ${this.localize("cases.create")}
+              ${this.localize(this._editingCase ? "exports.save" : "cases.create")}
             </button>
           </div>
         </form>
+      </dialog>`;
+    }
+    if (this._deletingCase) {
+      return html`<dialog
+        aria-label=${this.localize("cases.remove")}
+        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
+        @cancel=${this._cancelDialog}
+        @close=${this._finishDialogClose}
+      >
+        ${CLIENT_PROFILE.isPhone ? renderBottomSheetHandle(this._bottomSheet) : nothing}
+        <section class="dialog-content">
+          <h3>${this.localize("cases.remove")}</h3>
+          <p>
+            ${this.localize("cases.remove_confirm", { name: this._deletingCase.name })}
+          </p>
+          <div class="dialog-actions">
+            <button
+              class="wzc-button"
+              type="button"
+              @click=${this._closeDialog}
+            >
+              ${this.localize("exports.cancel")}
+            </button>
+            <button
+              class="wzc-button danger"
+              type="button"
+              ?disabled=${this._mutating}
+              @click=${this._confirmDeleteCase}
+            >
+              ${this.localize("cases.remove")}
+            </button>
+          </div>
+        </section>
       </dialog>`;
     }
     if (this._editing) {
@@ -904,6 +964,17 @@ export class ExportsModule extends LitElement {
 
   private _beginDelete(item: ExportItem): void {
     this._deleting = item;
+  }
+
+  private _beginEditCase(item: ExportCase): void {
+    this._editingCase = item;
+    this._caseEntityId = item.entity_id;
+    this._caseName = item.name;
+    this._caseDescription = item.description ?? "";
+  }
+
+  private _beginDeleteCase(item: ExportCase): void {
+    this._deletingCase = item;
   }
 
   private _beginAssignCase(item: ExportItem): void {
@@ -1023,6 +1094,8 @@ export class ExportsModule extends LitElement {
   private readonly _finishDialogClose = (): void => {
     this._bottomSheet.deactivate();
     this._creatingCase = false;
+    this._editingCase = undefined;
+    this._deletingCase = undefined;
     this._assigning = undefined;
     this._assignmentCaseId = "";
     this._assignmentMode = "existing";
@@ -1141,19 +1214,51 @@ export class ExportsModule extends LitElement {
     const description = normalizeCaseDescription(this._caseDescription);
     if (!api || !this._caseEntityId || !name || this._mutating) return;
     this._mutating = true;
+    const editing = this._editingCase;
     try {
-      const item = await createCase(api, this._caseEntityId, name, description);
+      const item = editing
+        ? await updateCase(api, editing, name, description)
+        : await createCase(api, this._caseEntityId, name, description);
       this._exports.addCase(item);
       this._activePage = "cases";
       this._mutating = false;
       this._closeDialog();
-      this._toasts.success(this.localize("cases.create_success"), {
-        key: "cases-create",
+      this._toasts.success(
+        this.localize(editing ? "cases.edit_success" : "cases.create_success"),
+        {
+          key: "cases-save",
+        },
+      );
+    } catch {
+      this._mutating = false;
+      this._toasts.error(
+        this.localize(editing ? "cases.edit_failed" : "cases.create_failed"),
+        {
+          key: "cases-save",
+        },
+      );
+    }
+  };
+
+  private readonly _confirmDeleteCase = async (): Promise<void> => {
+    const api = this.api;
+    const item = this._deletingCase;
+    if (!api || !item || this._mutating) return;
+    this._mutating = true;
+    try {
+      await deleteCase(api, item);
+      this._exports.removeCase(item);
+      this._selectedCase = undefined;
+      this._activePage = "exports";
+      this._mutating = false;
+      this._closeDialog();
+      this._toasts.success(this.localize("cases.remove_success"), {
+        key: "cases-remove",
       });
     } catch {
       this._mutating = false;
-      this._toasts.error(this.localize("cases.create_failed"), {
-        key: "cases-create",
+      this._toasts.error(this.localize("cases.remove_failed"), {
+        key: "cases-remove",
       });
     }
   };
