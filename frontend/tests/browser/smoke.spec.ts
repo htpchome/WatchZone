@@ -7429,9 +7429,10 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await expect(exportsButton).toHaveAttribute("aria-pressed", "true");
   const exports = page.locator("wzc-exports");
   await expect(exports.locator(".tile")).toHaveCount(13);
-  await expect(exports.locator("wzc-media-day-header")).toContainText(
-    "Exports",
-  );
+  await expect(exports.locator("wzc-media-day-header")).toHaveCount(0);
+  const viewportTop = await exports.locator(".viewport").boundingBox();
+  const controlsTop = await exports.locator(".case-navigation").boundingBox();
+  expect(controlsTop?.y).toBeCloseTo(viewportTop?.y ?? -1, 0);
   const collection = exports.locator("#exports-collection");
   const navigationButtonBox = await navigation
     .locator(".stage-stack-button")

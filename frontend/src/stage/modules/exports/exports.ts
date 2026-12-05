@@ -181,18 +181,18 @@ export class ExportsModule extends LitElement {
             ),
           );
     return html`<div
-        class="viewport with-case-navigation"
+        class=${activePage === "cases" ? "viewport with-case-heading" : "viewport"}
         style=${styleMap({
           "--wzc-export-list-visible-rows": String(visibleRows),
         })}
       >
-        <wzc-media-day-header
-          .label=${
-            activePage === "cases"
-              ? (this._selectedCase?.name ?? this.localize("cases.header"))
-              : this.localize("exports.header")
-          }
-        ></wzc-media-day-header>
+        ${
+          activePage === "cases"
+            ? html`<wzc-media-day-header
+                .label=${this._selectedCase?.name ?? this.localize("cases.header")}
+              ></wzc-media-day-header>`
+            : nothing
+        }
         ${this._renderCaseNavigation(
           casesSupported,
           hasCases,

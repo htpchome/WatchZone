@@ -15,16 +15,21 @@ export const exportsStyles = css`
   }
 
   .viewport {
+    --wzc-export-heading-block-size: 0px;
+    --wzc-export-case-navigation-block-size: 3.25rem;
     position: relative;
     container-type: inline-size;
     block-size: 100%;
     inline-size: 100%;
     display: grid;
-    grid-template-rows: var(--wzc-media-day-header-block-size) minmax(0, 1fr);
+    grid-template-rows: var(--wzc-export-case-navigation-block-size) minmax(
+        0,
+        1fr
+      );
     max-block-size: var(
       --wzc-export-list-max-block-size,
       calc(
-        var(--wzc-media-day-header-block-size) + 5 *
+        var(--wzc-export-heading-block-size) + 5 *
           var(--wzc-event-tile-block-size) + 5 * var(--wzc-event-list-gap) +
           var(--wzc-media-day-header-gap) + var(--wzc-event-list-padding)
       )
@@ -32,7 +37,7 @@ export const exportsStyles = css`
     min-block-size: var(
       --wzc-export-list-min-block-size,
       calc(
-        var(--wzc-media-day-header-block-size) +
+        var(--wzc-export-heading-block-size) +
           var(--wzc-export-list-visible-rows, 3) *
           var(--wzc-event-tile-block-size) +
           var(--wzc-export-list-visible-rows, 3) * var(--wzc-event-list-gap) +
@@ -42,10 +47,10 @@ export const exportsStyles = css`
     overflow: hidden;
   }
 
-  .viewport.with-case-navigation {
-    --wzc-export-case-navigation-block-size: 3.25rem;
+  .viewport.with-case-heading {
+    --wzc-export-heading-block-size: var(--wzc-media-day-header-block-size);
     grid-template-rows:
-      var(--wzc-media-day-header-block-size)
+      var(--wzc-export-heading-block-size)
       var(--wzc-export-case-navigation-block-size) minmax(0, 1fr);
   }
 

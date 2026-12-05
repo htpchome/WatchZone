@@ -184,12 +184,7 @@ describe("exports module", () => {
     await vi.waitFor(() =>
       expect(module.shadowRoot?.querySelectorAll(".tile")).toHaveLength(2),
     );
-    expect(
-      (
-        module.shadowRoot?.querySelector("wzc-media-day-header") as
-          (HTMLElement & { label: string }) | null
-      )?.label,
-    ).toBe("Exports");
+    expect(module.shadowRoot?.querySelector("wzc-media-day-header")).toBeNull();
     const layoutToggle =
       module.shadowRoot?.querySelector<HTMLButtonElement>(".layout-toggle");
     const collection = module.shadowRoot?.querySelector("#exports-collection");
