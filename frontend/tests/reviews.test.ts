@@ -221,10 +221,10 @@ describe("reviews module", () => {
     expect(activityRoot(module)?.querySelector(".duration")?.textContent).toBe(
       "34s",
     );
-    dateContext.select("camera.front", "1970-01-02");
+    dateContext.select("1970-01-02");
     await module.updateComplete;
     expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(0);
-    dateContext.reset("camera.front");
+    dateContext.select(undefined);
     await module.updateComplete;
     expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(2);
     filterContext.setClassification("camera.front", "alert");

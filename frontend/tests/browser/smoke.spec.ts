@@ -7340,6 +7340,354 @@ test("switches activity and recordings through the shared media calendar", async
   await expect(history).toHaveCount(0);
 });
 
+async function installCalendarDatePolicy(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Date.now = () => Date.UTC(2026, 10, 9, 12);
+  });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.locator("camera-optics-card").evaluate((element) => {
+    const requests: {
+      type: string;
+      entity_id?: string;
+      selected_date?: string;
+      summary_only?: boolean;
+    }[] = [];
+    (
+      window as unknown as { calendarDateRequests: typeof requests }
+    ).calendarDateRequests = requests;
+    const dates = ["2026-11-07", "2026-11-08", "2026-11-09"];
+    const card = element as HTMLElement & {
+      hass: unknown;
+      setConfig(config: unknown): void;
+    };
+    card.setConfig({
+      type: "custom:camera-optics-card",
+      event_history_days: 5,
+      cameras: [
+        { entity_id: "camera.front", title: "Front" },
+        { entity_id: "camera.back", title: "Back" },
+      ],
+    });
+    card.hass = {
+      config: { time_zone: "UTC" },
+      locale: { first_weekday: "monday", language: "en", time_zone: "server" },
+      states: Object.fromEntries(
+        ["front", "back"].map((camera) => [
+          `camera.${camera}`,
+          {
+            entity_id: `camera.${camera}`,
+            state: "streaming",
+            attributes: {
+              friendly_name: camera === "front" ? "Front" : "Back",
+            },
+          },
+        ]),
+      ),
+      connection: { subscribeMessage: async () => () => undefined },
+      hassUrl: (path: string) => path,
+      callService: async () => undefined,
+      callWS: async (message: {
+        type: string;
+        entity_id?: string;
+        selected_date?: string;
+        summary_only?: boolean;
+      }) => {
+        if (message.type === "camera_optics/live/camera/ready")
+          return { ready: false };
+        if (message.type === "camera_optics/reviews/dates") return { dates };
+        if (message.type === "camera_optics/recordings/list") {
+          requests.push({ ...message });
+          const date = message.selected_date ?? "2026-11-09";
+          const start = Date.parse(`${date}T09:00:00Z`) / 1000;
+          return {
+            days: dates,
+            hours: [
+              {
+                camera: message.entity_id?.replace("camera.", ""),
+                id: `${message.entity_id}:${date}`,
+                revision: date,
+                start_time: start,
+                end_time: start + 600,
+                duration: 600,
+                timeline_start_time: start,
+                timeline_end_time: start + 3600,
+                selection_start_time: start,
+                selection_end_time: start + 600,
+                selection_spans: [{ start_time: start, end_time: start + 600 }],
+                spans: [
+                  { start_time: start, end_time: start + 600, media_offset: 0 },
+                ],
+                markers: [],
+                playback_sources: [],
+                preferred_transport: "file",
+                download_url: "/recording.mp4",
+              },
+            ],
+          };
+        }
+        if (message.type === "camera_optics/reviews/list") {
+          requests.push({ ...message });
+          return {
+            items: dates
+              .filter(
+                (date) =>
+                  !message.selected_date || message.selected_date === date,
+              )
+              .map((date) => {
+                const start = Date.parse(`${date}T08:00:00Z`) / 1000;
+                return {
+                  camera: message.entity_id?.replace("camera.", ""),
+                  id: `${message.entity_id}:${date}`,
+                  revision: date,
+                  classification: "alert",
+                  start_time: start,
+                  end_time: start + 10,
+                  labels: ["person"],
+                  sub_labels: [],
+                  zones: [],
+                  related_event_ids: [],
+                  reviewed: true,
+                  playback_sources: [],
+                  preferred_transport: "file",
+                  media_start_time: start,
+                  media_end_time: start + 10,
+                  clip_url: null,
+                  snapshot_url: null,
+                  preview_url: null,
+                  thumbnail_url: null,
+                  analysis_description: null,
+                  analysis_concerns: [],
+                  analysis_score: null,
+                  analysis_title: null,
+                  score: null,
+                };
+              }),
+          };
+        }
+        if (
+          message.type === "camera_optics/events/list" ||
+          message.type === "camera_optics/exports/list"
+        )
+          return { items: [] };
+        if (message.type === "camera_optics/cases/list")
+          return { scopes: [], items: [] };
+        return undefined;
+      },
+    };
+  });
+  await expect(page.locator("wzc-reviews .tile")).toHaveCount(3);
+}
+
+async function expectCalendarProviderDate(
+  page: Page,
+  type: "recordings" | "reviews",
+  entity: string,
+  date: string | undefined,
+): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate((kind) => {
+        const requests = (
+          window as unknown as {
+            calendarDateRequests: {
+              type: string;
+              entity_id?: string;
+              selected_date?: string;
+              summary_only?: boolean;
+            }[];
+          }
+        ).calendarDateRequests;
+        const latest = requests
+          .filter(
+            (message) =>
+              message.type === `camera_optics/${kind}/list` &&
+              message.summary_only !== true,
+          )
+          .at(-1);
+        return latest
+          ? { entity: latest.entity_id, date: latest.selected_date }
+          : undefined;
+      }, type),
+    )
+    .toEqual({ entity, date });
+}
+
+test("keeps arrow days aligned with the calendar while Recordings is active and resets browsing on module or camera changes", async ({
+  page,
+}) => {
+  await installCalendarDatePolicy(page);
+  const activity = page.locator("wzc-activity-stack-navigation nav");
+  const calendar = page.locator(
+    "wzc-activity-calendar-control wzc-activity-calendar",
+  );
+  const trigger = calendar.locator(".calendar-trigger");
+  const recordings = page.locator("wzc-recordings");
+  const dateLabel = recordings.locator("wzc-recording-navigation .date");
+  const previous = recordings.locator(
+    "wzc-recording-navigation .day:first-child",
+  );
+  const cameras = page.locator("wzc-camera-navigation");
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await previous.click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await expectCalendarProviderDate(
+    page,
+    "recordings",
+    "camera.front",
+    "2026-11-08",
+  );
+  await trigger.click();
+  await expect(calendar.locator(".day.selected")).toHaveAttribute(
+    "aria-label",
+    /November 8, 2026/,
+  );
+  await trigger.click();
+
+  await activity.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(page.locator("wzc-reviews .tile")).toHaveCount(3);
+  await trigger.click();
+  await expect(calendar.locator(".day.selected")).toHaveCount(0);
+  await trigger.click();
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await previous.click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await activity.getByRole("button", { name: "Exports", exact: true }).click();
+  await expect(page.locator("wzc-exports")).toBeVisible();
+  await expect(trigger).toBeDisabled();
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+
+  await previous.click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await cameras.getByRole("tab", { name: "Back", exact: true }).click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await expectCalendarProviderDate(
+    page,
+    "recordings",
+    "camera.back",
+    "2026-11-09",
+  );
+  await cameras.getByRole("tab", { name: "Front", exact: true }).click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await expectCalendarProviderDate(
+    page,
+    "recordings",
+    "camera.front",
+    "2026-11-09",
+  );
+});
+
+test("promotes a browsed day through the calendar and preserves that exact date across cameras and activity modules", async ({
+  page,
+}) => {
+  await installCalendarDatePolicy(page);
+  const activity = page.locator("wzc-activity-stack-navigation nav");
+  const calendar = page.locator(
+    "wzc-activity-calendar-control wzc-activity-calendar",
+  );
+  const trigger = calendar.locator(".calendar-trigger");
+  const recordings = page.locator("wzc-recordings");
+  const dateLabel = recordings.locator("wzc-recording-navigation .date");
+  const previous = recordings.locator(
+    "wzc-recording-navigation .day:first-child",
+  );
+  const cameras = page.locator("wzc-camera-navigation");
+  const reviews = page.locator("wzc-reviews");
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Mon, Nov 9");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await previous.click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await trigger.click();
+  const selected = calendar.locator(".day.selected");
+  await expect(selected).toHaveAttribute("aria-label", /November 8, 2026/);
+  await selected.click();
+  await activity.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(reviews.locator(".tile")).toHaveCount(1);
+  await expect(reviews.locator("wzc-media-day-header")).toContainText(
+    "Sun, Nov 8",
+  );
+  await expectCalendarProviderDate(
+    page,
+    "reviews",
+    "camera.front",
+    "2026-11-08",
+  );
+  await activity.getByRole("button", { name: "Exports", exact: true }).click();
+  await expect(page.locator("wzc-exports")).toBeVisible();
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await cameras.getByRole("tab", { name: "Back", exact: true }).click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await expectCalendarProviderDate(
+    page,
+    "recordings",
+    "camera.back",
+    "2026-11-08",
+  );
+  await cameras.getByRole("tab", { name: "Front", exact: true }).click();
+  await expectCalendarProviderDate(
+    page,
+    "recordings",
+    "camera.front",
+    "2026-11-08",
+  );
+
+  await previous.click();
+  await expect(dateLabel).toContainText("Sat, Nov 7");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+  await trigger.click();
+  await expect(calendar.locator(".day.selected")).toHaveAttribute(
+    "aria-label",
+    /November 7, 2026/,
+  );
+  await trigger.click();
+  await activity.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(reviews.locator(".tile")).toHaveCount(1);
+  await expect(reviews.locator("wzc-media-day-header")).toContainText(
+    "Sun, Nov 8",
+  );
+  await cameras.getByRole("tab", { name: "Back", exact: true }).click();
+  await expect(reviews.locator("wzc-media-day-header")).toContainText(
+    "Sun, Nov 8",
+  );
+  await expectCalendarProviderDate(
+    page,
+    "reviews",
+    "camera.back",
+    "2026-11-08",
+  );
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(dateLabel).toContainText("Sun, Nov 8");
+  await expect(recordings.locator(".tile")).toHaveCount(1);
+});
+
 test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   await page.route("**/export-thumbnail.svg*", (route) => {
     const fourByThree = route.request().url().includes("driveway");

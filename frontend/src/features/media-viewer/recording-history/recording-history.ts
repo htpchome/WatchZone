@@ -207,7 +207,10 @@ export class RecordingHistory extends LitElement {
       this._liveMuteRelease ??= muteLiveForRecordedPlayback(this);
     else this._releaseLiveMute();
     this._shell.update();
-    if (!this._closed) this._shell.open();
+    if (!this._closed) {
+      this._shell.prepare();
+      if (!this._live) void this._shell.reveal();
+    }
     this._observeToolLayout();
     if (this._live && !this._liveAttempted && !this._closed) {
       const host = this.renderRoot.querySelector<HTMLElement>(".live-host");
@@ -218,7 +221,8 @@ export class RecordingHistory extends LitElement {
         if (this._liveLease) {
           this._clearLiveDeadline();
           this._liveTimedOut = false;
-        }
+          void this._revealLive(this._liveLease);
+        } else void this._shell.reveal();
         this.requestUpdate();
       }
     }
@@ -239,6 +243,18 @@ export class RecordingHistory extends LitElement {
   private _releaseLiveMute(): void {
     this._liveMuteRelease?.();
     this._liveMuteRelease = undefined;
+  }
+
+  private async _revealLive(lease: LivePresentationLease): Promise<void> {
+    await lease.ready;
+    if (
+      this._closed ||
+      !this._live ||
+      this._liveLease !== lease ||
+      !lease.active
+    )
+      return;
+    await Promise.all([this._shell.reveal(), lease.transition("target")]);
   }
 
   private _observeToolLayout(): void {
@@ -348,16 +364,18 @@ export class RecordingHistory extends LitElement {
             ${renderIcon("chevronDown")}
           </button>
         </div>
-        <wzc-recording-navigation
-          .view=${this._view}
-          .dateLabel=${formatHomeAssistantDateKey(this._scrubbing ? homeAssistantDateKey(this._timestamp, this.api?.locale) : snapshot.selectedDate, this.api?.locale)}
-          .locale=${this.api?.locale}
-          .previousDate=${previous}
-          .nextDate=${next}
-          .localize=${this.localize}
-        ></wzc-recording-navigation>
-        <div class="body">
-          ${this._view === "timeline" ? this._renderTimeline() : this._renderReviews()}
+        <div class="history-panel">
+          <wzc-recording-navigation
+            .view=${this._view}
+            .dateLabel=${formatHomeAssistantDateKey(this._scrubbing ? homeAssistantDateKey(this._timestamp, this.api?.locale) : snapshot.selectedDate, this.api?.locale)}
+            .locale=${this.api?.locale}
+            .previousDate=${previous}
+            .nextDate=${next}
+            .localize=${this.localize}
+          ></wzc-recording-navigation>
+          <div class="body">
+            ${this._view === "timeline" ? this._renderTimeline() : this._renderReviews()}
+          </div>
         </div>
       </div>
     </dialog>`;
@@ -879,13 +897,14 @@ export class RecordingHistory extends LitElement {
     this.requestUpdate();
   };
 
-  private _releaseLive(): void {
+  private _releaseLive(): Promise<boolean> {
     this._stopWaitingForLive();
-    this._liveLease?.release();
+    const lease = this._liveLease;
     this._liveLease = undefined;
     this._liveAttempted = false;
     this._liveTimedOut = false;
     this._liveDeadlineStarted = false;
+    return lease?.release() ?? Promise.resolve(true);
   }
 
   private _waitForLive(): void {
@@ -999,9 +1018,16 @@ export class RecordingHistory extends LitElement {
     this._closed = true;
     this._preview.disconnect();
     this._player()?.pause();
-    if (!(await this._shell.close()) || request !== this.request) return;
+    const lease = this._liveLease;
+    const [closed] = await Promise.all([
+      this._shell.close(),
+      lease?.active ? lease.transition("source") : Promise.resolve(true),
+    ]);
+    if (!closed || request !== this.request) return;
+    await this._releaseLive();
+    if (request !== this.request || !this._closed) return;
+    this._shell.finishClose();
     this._releaseLiveMute();
-    this._releaseLive();
     this.dispatchEvent(
       new CustomEvent(RECORDING_HISTORY_CLOSE_EVENT, {
         bubbles: true,

@@ -38,14 +38,17 @@ export const cameraViewStyles = css`
   }
 
   .live-presentation {
-    position: absolute;
-    inset: 0;
-    block-size: auto;
     contain: size;
     overflow: hidden;
     --wzc-live-background: var(--wzc-camera-stage);
     --wzc-placeholder-color: var(--wzc-media-placeholder-color);
     --wzc-live-shadow: none;
+  }
+
+  .live-presentation:not([popover]) {
+    position: absolute;
+    inset: 0;
+    block-size: auto;
   }
 
   .stage-resize-handle {

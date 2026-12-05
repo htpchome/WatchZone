@@ -261,8 +261,6 @@ export const themeTokens = css`
       --ha-color-neutral-30,
       #4a4a4a
     );
-    --wzc-camera-suspended-resume-color: var(--wzc-color-success);
-    --wzc-camera-suspended-resume-border-color: var(--wzc-color-success);
     --wzc-live-background: var(--wzc-color-surface-secondary);
     --wzc-live-radius: var(--wzc-radius-card);
     --wzc-live-shadow: var(--wzc-shadow-medium);
@@ -355,7 +353,6 @@ export const themeTokens = css`
     --wzc-carousel-navigation-opacity: 72%;
     --wzc-carousel-navigation-hover-opacity: 100%;
     --wzc-carousel-navigation-icon-size: 2.75rem;
-    --wzc-carousel-navigation-control-gap: 0.75rem;
     --wzc-selection-bar-color: var(--wzc-color-text-1);
     --wzc-selection-bar-background: var(--wzc-media-tile-background);
     --wzc-selection-bar-shadow: var(--wzc-shadow-small);
@@ -482,7 +479,6 @@ export const themeTokens = css`
       transparent
     );
     --wzc-recorded-media-loading-spinner-accent: var(--wzc-color-primary);
-    --wzc-recorded-media-max-block-size: calc(90dvh - 3rem);
     --wzc-recorded-media-dialog-border: 1px solid var(--wzc-color-border);
     --wzc-recorded-media-dialog-radius: var(--wzc-dialog-radius);
     --wzc-recorded-media-dialog-shadow: var(--wzc-dialog-shadow);

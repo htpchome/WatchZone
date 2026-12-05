@@ -4,7 +4,10 @@ import { RECORDING_HISTORY_TAG } from "../src/core/recording-history";
 import { homeAssistantDateKey } from "../src/core/date-time";
 import { getMediaSessionManager } from "../src/core/media-session-manager";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
-import type { RecordingHistoryRequest } from "../src/core/recording-history";
+import type {
+  LivePresentationLease,
+  RecordingHistoryRequest,
+} from "../src/core/recording-history";
 import type { RecordingHistory } from "../src/features/media-viewer/recording-history";
 import "../src/features/media-viewer/recording-history";
 
@@ -35,7 +38,7 @@ describe("history waits for its lazy live presentation", () => {
 
   async function open() {
     const locale = { language: "en", time_zone: "UTC" };
-    const release = vi.fn();
+    const release = vi.fn().mockResolvedValue(true);
     const attach = vi
       .fn<NonNullable<RecordingHistoryRequest["livePort"]>["attach"]>()
       .mockReturnValue(undefined);
@@ -89,7 +92,7 @@ describe("history waits for its lazy live presentation", () => {
       state.element.shadowRoot?.querySelector(".media-notice")?.textContent,
     ).toContain("Loading");
     await vi.advanceTimersByTimeAsync(4000);
-    state.attach.mockReturnValue({ active: true, release: state.release });
+    state.attach.mockReturnValue(liveLease(state.release));
     state.notify();
     await state.element.updateComplete;
     await state.element.updateComplete;
@@ -106,12 +109,7 @@ describe("history waits for its lazy live presentation", () => {
   it("reclaims a lost live presentation while leaving healthy updates attached", async () => {
     const state = await open();
     let active = true;
-    state.attach.mockReturnValue({
-      get active() {
-        return active;
-      },
-      release: state.release,
-    });
+    state.attach.mockReturnValue(liveLease(state.release, () => active));
     state.notify();
     await state.element.updateComplete;
     await state.element.updateComplete;
@@ -132,8 +130,8 @@ describe("history waits for its lazy live presentation", () => {
       state.element.shadowRoot?.querySelector(".media-notice")?.textContent,
     ).toContain("Loading");
     await vi.advanceTimersByTimeAsync(9000);
-    const replacementRelease = vi.fn();
-    state.attach.mockReturnValue({ active: true, release: replacementRelease });
+    const replacementRelease = vi.fn().mockResolvedValue(true);
+    state.attach.mockReturnValue(liveLease(replacementRelease));
     state.notify();
     await state.element.updateComplete;
     await state.element.updateComplete;
@@ -151,18 +149,13 @@ describe("history waits for its lazy live presentation", () => {
   it("reclaims an inactive lease when Go Live is selected without an availability notification", async () => {
     const state = await open();
     let active = true;
-    state.attach.mockReturnValue({
-      get active() {
-        return active;
-      },
-      release: state.release,
-    });
+    state.attach.mockReturnValue(liveLease(state.release, () => active));
     state.notify();
     await state.element.updateComplete;
     await state.element.updateComplete;
     active = false;
-    const replacementRelease = vi.fn();
-    state.attach.mockReturnValue({ active: true, release: replacementRelease });
+    const replacementRelease = vi.fn().mockResolvedValue(true);
+    state.attach.mockReturnValue(liveLease(replacementRelease));
     state.element.shadowRoot
       ?.querySelector<HTMLButtonElement>(".timeline-tools button")
       ?.click();
@@ -194,6 +187,53 @@ describe("history waits for its lazy live presentation", () => {
     expect(release).toHaveBeenCalledExactlyOnceWith(state.element);
     state.element.remove();
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the card cover until the media owner completes its return", async () => {
+    const state = await open();
+    let settleAttach!: (ready: boolean) => void;
+    let settleSource!: (ready: boolean) => void;
+    let settleRelease!: (ready: boolean) => void;
+    const attached = new Promise<boolean>((resolve) => {
+      settleAttach = resolve;
+    });
+    const source = new Promise<boolean>((resolve) => {
+      settleSource = resolve;
+    });
+    const released = new Promise<boolean>((resolve) => {
+      settleRelease = resolve;
+    });
+    const release = vi.fn(() => released);
+    const transition = vi.fn((to: "source" | "target") =>
+      to === "source" ? source : Promise.resolve(true),
+    );
+    state.attach.mockReturnValue({
+      ...liveLease(release),
+      ready: attached,
+      transition,
+    });
+    state.notify();
+    await state.element.updateComplete;
+    expect(transition).not.toHaveBeenCalled();
+    settleAttach(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transition).toHaveBeenCalledWith("target");
+
+    const dialog = state.element.shadowRoot!.querySelector("dialog")!;
+    state.element
+      .shadowRoot!.querySelector<HTMLButtonElement>("header button")!
+      .click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transition).toHaveBeenCalledWith("source");
+    expect(release).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+    settleSource(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(release).toHaveBeenCalledOnce();
+    expect(dialog.open).toBe(true);
+    settleRelease(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dialog.open).toBe(false);
   });
 
   it("keeps one deadline across availability notifications and allows an explicit retry", async () => {
@@ -231,3 +271,17 @@ describe("history waits for its lazy live presentation", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+function liveLease(
+  release: () => Promise<boolean>,
+  active: () => boolean = () => true,
+): LivePresentationLease {
+  return {
+    get active() {
+      return active();
+    },
+    ready: Promise.resolve(true),
+    transition: vi.fn().mockResolvedValue(true),
+    release,
+  };
+}

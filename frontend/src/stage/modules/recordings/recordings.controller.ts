@@ -61,10 +61,20 @@ export class RecordingsController implements ReactiveController {
   public hostConnected(): void {
     this._connected = true;
     this._syncSelection();
+    this._syncDate();
+    this._load();
   }
 
   public hostDisconnected(): void {
     this._connected = false;
+    if (this.loading) {
+      this._requestKey = "";
+      this.loading = false;
+    }
+    const dateContext = this._subscribedDate;
+    queueMicrotask(() => {
+      if (!this._connected) dateContext?.releaseTemporary(this._host);
+    });
     if (this._subscribedDate && this._subscribedDateEntityId) {
       this._subscribedDate.clearAvailableDates(
         this._subscribedDateEntityId,
@@ -75,8 +85,6 @@ export class RecordingsController implements ReactiveController {
     this._unsubscribeDate?.();
     this._unsubscribeSelection = undefined;
     this._unsubscribeDate = undefined;
-    this._subscribedSelection = undefined;
-    this._subscribedTarget = "";
     this._subscribedDate = undefined;
     this._subscribedDateEntityId = undefined;
     this._clearRefresh();
@@ -111,7 +119,8 @@ export class RecordingsController implements ReactiveController {
   public selectDate(selectedDate: string): void {
     const { mediaDate } = this._config();
     const scopeId = this._dateScopeId;
-    if (mediaDate && scopeId) mediaDate.select(scopeId, selectedDate);
+    if (mediaDate && scopeId)
+      mediaDate.selectTemporary(scopeId, selectedDate, this._host);
   }
 
   private _syncSelection(): void {
@@ -119,14 +128,18 @@ export class RecordingsController implements ReactiveController {
     const { cameraSelection, targetModuleId } = this._config();
     if (
       cameraSelection === this._subscribedSelection &&
-      targetModuleId === this._subscribedTarget
+      targetModuleId === this._subscribedTarget &&
+      this._unsubscribeSelection
     ) {
       return;
     }
+    const changedContext =
+      cameraSelection !== this._subscribedSelection ||
+      targetModuleId !== this._subscribedTarget;
     this._unsubscribeSelection?.();
     this._subscribedSelection = cameraSelection;
     this._subscribedTarget = targetModuleId;
-    this._setCamera([], undefined, undefined, undefined);
+    if (changedContext) this._setCamera([], undefined, undefined, undefined);
     if (cameraSelection && targetModuleId) {
       this._unsubscribeSelection = cameraSelection.subscribe(
         targetModuleId,
@@ -172,6 +185,9 @@ export class RecordingsController implements ReactiveController {
     ) {
       return;
     }
+    const cameraChanged =
+      previousScope !== (selectionId ?? entityId) ||
+      entityId !== this.activeEntityId;
     this.activeEntityIds = entityIds;
     this.activeEntityId = entityId;
     this._activeSelectionId = selectionId;
@@ -179,14 +195,15 @@ export class RecordingsController implements ReactiveController {
     this.availableDates = [];
     this.hours = [];
     this._requestKey = "";
-    if (previousScope !== this._dateScopeId) this._syncDate();
+    this._syncDate(cameraChanged);
     this._changed();
   }
 
-  private _syncDate(): void {
+  private _syncDate(force = false): void {
     const { mediaDate } = this._config();
     const entityId = this._dateScopeId;
     if (
+      !force &&
       mediaDate === this._subscribedDate &&
       entityId === this._subscribedDateEntityId
     ) {
@@ -199,6 +216,7 @@ export class RecordingsController implements ReactiveController {
       );
     }
     this._unsubscribeDate?.();
+    this._subscribedDate?.releaseTemporary(this._host);
     this._subscribedDate = mediaDate;
     this._subscribedDateEntityId = entityId;
     this._selectedDate = undefined;

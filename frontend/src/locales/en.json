@@ -512,7 +512,6 @@
   "recording_segments.duration": "{minutes}:{seconds}",
   "media_player.open": "Play {title}",
   "media_player.close": "Close video player",
-  "media_player.drag_to_close": "Drag down to close video player",
   "media_player.resize": "Resize video player",
   "media_player.controls": "Recorded video controls",
   "media_player.play": "Play recorded video",

@@ -25,7 +25,7 @@ export const recordingHistoryStyles = css`
     max-block-size: none;
     margin: 0;
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 
   dialog::backdrop {
@@ -37,10 +37,11 @@ export const recordingHistoryStyles = css`
     background: var(--wzc-recording-history-background);
     box-sizing: border-box;
     display: grid;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     block-size: 100%;
     min-block-size: 0;
     min-inline-size: 0;
+    overflow: clip;
   }
 
   header {
@@ -121,6 +122,7 @@ export const recordingHistoryStyles = css`
   }
 
   .live-host {
+    block-size: calc(100% - 2.75rem);
     overflow: hidden;
   }
 
@@ -239,6 +241,14 @@ export const recordingHistoryStyles = css`
   }
 
   .body {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .history-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     min-block-size: 0;
     min-inline-size: 0;
     overflow: hidden;

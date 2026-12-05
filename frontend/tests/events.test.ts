@@ -314,10 +314,10 @@ describe("events module", () => {
         ?.classList.contains("square"),
     ).toBe(false);
 
-    dateContext.select("camera.front", "1970-01-02");
+    dateContext.select("1970-01-02");
     await module.updateComplete;
     expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(0);
-    dateContext.reset("camera.front");
+    dateContext.select(undefined);
     await module.updateComplete;
     expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
     filterContext.publishReviews("camera.front", [

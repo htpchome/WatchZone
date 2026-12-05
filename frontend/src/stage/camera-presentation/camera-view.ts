@@ -31,6 +31,7 @@ import type {
 } from "./live/presentation";
 import "./live/presentation";
 import { CameraLiveSessionController } from "./live/session.controller";
+import { CameraPresentationHandoff } from "./live/presentation-handoff";
 import { CameraRuntimeController } from "./runtime.controller";
 import {
   CameraStageResizeController,
@@ -110,8 +111,7 @@ export class CameraView extends LitElement {
   private _suspendDialogActive = false;
   private _presentationEntityId?: string;
   private _presentationContext?: CameraSessionContext;
-  private _externalPresentation?: CameraLivePresentation;
-  private _releaseExternalPresentation?: () => void;
+  private _presentationLease?: LivePresentationLease;
 
   public active = false;
   public connect = false;
@@ -139,7 +139,6 @@ export class CameraView extends LitElement {
   public startUnmutedPhone = false;
 
   private get _presentation(): CameraLivePresentation | undefined {
-    if (this._externalPresentation) return this._externalPresentation;
     return (
       this.renderRoot.querySelector<CameraLivePresentation>(
         CAMERA_LIVE_PRESENTATION_TAG,
@@ -268,7 +267,7 @@ export class CameraView extends LitElement {
       ) ?? undefined,
     );
     this._presentation?.setBasePresentationScale(
-      this._externalPresentation
+      this._presentationLease?.active
         ? 1
         : (this._groupPresentationScale ??
             this._stageResize.mediaPresentationScale),
@@ -284,7 +283,7 @@ export class CameraView extends LitElement {
   }
 
   public disconnectedCallback(): void {
-    this._releaseExternalPresentation?.();
+    void this._presentationLease?.release();
     if (this._presentationEntityId)
       this._presentationContext?.livePresentation?.clear(
         this._presentationEntityId,
@@ -298,7 +297,7 @@ export class CameraView extends LitElement {
 
   private _publishCameraSession(): void {
     if (this._presentationContext !== this.cameraSession) {
-      this._releaseExternalPresentation?.();
+      void this._presentationLease?.release();
       if (this._presentationEntityId)
         this._presentationContext?.livePresentation?.clear(
           this._presentationEntityId,
@@ -308,7 +307,7 @@ export class CameraView extends LitElement {
       this._presentationContext = this.cameraSession;
     }
     if (this._presentationEntityId !== this.entityId || !this.active) {
-      this._releaseExternalPresentation?.();
+      void this._presentationLease?.release();
       if (this._presentationEntityId)
         this.cameraSession?.livePresentation?.clear(
           this._presentationEntityId,
@@ -363,34 +362,28 @@ export class CameraView extends LitElement {
       this._runtime.snapshot?.suspended === true
     )
       return undefined;
-    this._releaseExternalPresentation?.();
+    void this._presentationLease?.release();
     const presentation = this._presentation;
-    if (!presentation?.parentNode) return undefined;
-    const anchor = document.createComment("live-presentation-return");
-    presentation.before(anchor);
-    this._externalPresentation = presentation;
-    host.append(presentation);
-    presentation.setBasePresentationScale(1);
-    let released = false;
-    const release = (): void => {
-      if (released) return;
-      released = true;
-      if (anchor.parentNode) anchor.before(presentation);
-      else presentation.remove();
-      anchor.remove();
-      if (this._externalPresentation === presentation) {
-        this._externalPresentation = undefined;
-        this._releaseExternalPresentation = undefined;
-        this.requestUpdate();
-      }
-    };
-    this._releaseExternalPresentation = release;
-    return {
-      get active() {
-        return !released && presentation.parentNode === host;
+    const source = presentation?.parentElement;
+    if (
+      !presentation ||
+      !source ||
+      typeof presentation.showPopover !== "function"
+    )
+      return undefined;
+    const lease = new CameraPresentationHandoff(
+      presentation,
+      source,
+      host,
+      () => {
+        if (this._presentationLease === lease) {
+          this._presentationLease = undefined;
+          this.requestUpdate();
+        }
       },
-      release,
-    };
+    );
+    this._presentationLease = lease;
+    return lease;
   };
 
   public getSession(): ActiveCameraSession | undefined {

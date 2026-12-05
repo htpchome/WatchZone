@@ -18,6 +18,19 @@ export const cameraLiveViewStyles = css`
     color: var(--wzc-color-text-1);
   }
 
+  :host([popover]) {
+    container-type: inline-size;
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-inline-size: none;
+    max-block-size: none;
+    background: var(--wzc-live-background);
+  }
+
   .viewport {
     position: absolute;
     inset: 0;

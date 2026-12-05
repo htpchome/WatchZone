@@ -57,6 +57,7 @@ export class ActivityCalendar extends LitElement {
   private _selectedDate?: string;
   private _visibleMonth = monthFromKey(this._todayKey());
   private _activeEntityId?: string;
+  private _activeSelectionId?: string;
   private _subscribedCameraSelection?: CameraSelectionContext;
   private _subscribedTargetModuleId = "";
   private _subscribedEntityId?: string;
@@ -104,7 +105,7 @@ export class ActivityCalendar extends LitElement {
 
   protected willUpdate(): void {
     this._syncCameraSelection();
-    const entityId = this._activeEntityId;
+    const entityId = this._dateEntityId;
     if (
       this.dateContext === this._subscribedDateContext &&
       entityId === this._subscribedEntityId &&
@@ -305,14 +306,14 @@ export class ActivityCalendar extends LitElement {
   };
 
   private _select(key: string): void {
-    const entityId = this._activeEntityId;
-    if (entityId) this.dateContext?.select(entityId, key);
+    const entityId = this._dateEntityId;
+    if (entityId) this.dateContext?.select(key);
     this._requestClose(false);
   }
 
   private readonly _reset = (): void => {
-    const entityId = this._activeEntityId;
-    if (entityId) this.dateContext?.reset(entityId);
+    const entityId = this._dateEntityId;
+    if (entityId) this.dateContext?.select(undefined);
     this._requestClose(false);
   };
 
@@ -401,18 +402,30 @@ export class ActivityCalendar extends LitElement {
     this._subscribedCameraSelection = this.cameraSelection;
     this._subscribedTargetModuleId = this.targetModuleId;
     this._activeEntityId = undefined;
+    this._activeSelectionId = undefined;
     if (this.cameraSelection && this.targetModuleId) {
       this._unsubscribeCameraSelection = this.cameraSelection.subscribe(
         this.targetModuleId,
-        ({ activeEntityId, settled }) => {
-          if (settled === false || activeEntityId === this._activeEntityId) {
+        ({ activeEntityId, activeSelectionId, settled }) => {
+          if (
+            settled === false ||
+            (activeEntityId === this._activeEntityId &&
+              activeSelectionId === this._activeSelectionId)
+          ) {
             return;
           }
           this._activeEntityId = activeEntityId;
+          this._activeSelectionId = activeSelectionId;
           this.requestUpdate();
         },
       );
     }
+  }
+
+  private get _dateEntityId(): string | undefined {
+    return this.mode === "recordings"
+      ? (this._activeSelectionId ?? this._activeEntityId)
+      : this._activeEntityId;
   }
 
   private readonly _handleDocumentPointerDown = (event: PointerEvent): void => {

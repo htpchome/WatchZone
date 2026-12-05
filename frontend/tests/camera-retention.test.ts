@@ -71,20 +71,22 @@ function toggleMute(view: CameraView): void {
 function installHlsSession(): {
   readonly api: HomeAssistantApi;
   readonly hlsVideo: HTMLVideoElement;
+  readonly factory: ReturnType<typeof vi.fn<ConnectionFactory>>;
 } {
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
   const hlsVideo = document.createElement("video");
+  const factory = vi.fn<ConnectionFactory>(async () => ({
+    video: hlsVideo,
+    transport: "hls_mse",
+    close: vi.fn(),
+  }));
   installTestMediaSessionManager(
     new MediaSessionManager(
       vi.fn<ConnectionFactory>(async () => ({ close: vi.fn() })),
-      vi.fn<ConnectionFactory>(async () => ({
-        video: hlsVideo,
-        transport: "hls_mse",
-        close: vi.fn(),
-      })),
+      factory,
     ),
   );
-  return { api: createApi(), hlsVideo };
+  return { api: createApi(), hlsVideo, factory };
 }
 
 describe("camera presentation retention", () => {
@@ -95,8 +97,8 @@ describe("camera presentation retention", () => {
     vi.restoreAllMocks();
   });
 
-  it("hands the existing live presentation to recording history and restores it across updates", async () => {
-    const { api, hlsVideo } = installHlsSession();
+  it("promotes the existing live presentation without moving its DOM or media", async () => {
+    const { api, hlsVideo, factory } = installHlsSession();
     const context = new CameraSessionContext();
     const view = createLiveView(api);
     view.cameraSession = context;
@@ -108,22 +110,49 @@ describe("camera presentation retention", () => {
     const live = presentation(view);
     expect(live).toBeDefined();
     const originalParent = live?.parentElement;
+    let promoted = false;
+    live!.showPopover = vi.fn(() => {
+      promoted = true;
+    });
+    live!.hidePopover = vi.fn(() => {
+      promoted = false;
+    });
+    const matches = live!.matches.bind(live);
+    vi.spyOn(live!, "matches").mockImplementation((selector) =>
+      selector === ":popover-open" ? promoted : matches(selector),
+    );
+    let sourceWidth = 320;
+    vi.spyOn(originalParent!, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(10, 20, sourceWidth, 180),
+    );
+    vi.spyOn(live!, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(10, 20, 320, 180),
+    );
     const host = document.createElement("div");
     document.body.append(host);
     const lease = context.livePresentation?.present("camera.front", host);
     expect(lease).toBeDefined();
     expect(lease?.active).toBe(true);
-    expect(host.firstElementChild).toBe(live);
+    expect(await lease?.ready).toBe(true);
+    expect(promoted).toBe(true);
+    expect(live?.parentElement).toBe(originalParent);
+    expect(host.firstElementChild).toBeNull();
+    sourceWidth = 240;
+    expect(await lease?.transition("source")).toBe(true);
+    expect(live?.style.width).toBe("240px");
     view.controlsEnabled = false;
     view.requestUpdate();
     await view.updateComplete;
-    expect(host.firstElementChild).toBe(live);
+    expect(live?.parentElement).toBe(originalParent);
+    expect(presentation(view)?.fallbackVideo).toBe(hlsVideo);
     expect(live?.controlsEnabled).toBe(false);
     lease?.release();
     lease?.release();
     expect(lease?.active).toBe(false);
+    expect(promoted).toBe(false);
     expect(live?.parentElement).toBe(originalParent);
     expect(presentation(view)).toBe(live);
+    expect(factory).toHaveBeenCalledOnce();
     const replacement = new CameraSessionContext();
     view.cameraSession = replacement;
     await view.updateComplete;
@@ -135,7 +164,8 @@ describe("camera presentation retention", () => {
       "camera.front",
       host,
     );
-    expect(host.firstElementChild).toBe(live);
+    expect(live?.parentElement).toBe(originalParent);
+    expect(promoted).toBe(true);
     replacementLease?.release();
     view.remove();
     expect(

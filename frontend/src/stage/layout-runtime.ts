@@ -481,6 +481,8 @@ export class LayoutRuntime implements ReactiveController {
     const existing = this._records.get(node.id);
     if (existing && placeableType(existing.node) === placeableType(node)) {
       existing.node = node;
+      if (existing.visible && !visible)
+        this._mediaDate.releaseTemporary(existing.element);
       const becameVisible = visible && !existing.visible;
       existing.visible = visible;
       if (existing.definition && existing.element) {
@@ -669,6 +671,7 @@ export class LayoutRuntime implements ReactiveController {
 
   private _removeRecord(record: PlaceableRecord): void {
     record.generation += 1;
+    this._mediaDate.releaseTemporary(record.element);
     this._releasePreparation(record);
     record.element?.remove();
   }

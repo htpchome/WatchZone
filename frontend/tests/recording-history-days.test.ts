@@ -336,7 +336,16 @@ describe("history preserves selection while crossing a civil midnight", () => {
           const live = document.createElement("div");
           live.textContent = "Live camera";
           host.append(live);
-          return { active: true, release: () => live.remove() };
+          return {
+            active: true,
+
+            ready: Promise.resolve(true),
+            transition: async () => true,
+            release: async () => {
+              live.remove();
+              return true;
+            },
+          };
         },
       },
     };

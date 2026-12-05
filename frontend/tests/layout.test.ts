@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createBuiltInStageSet } from "../src/stage/built-in-stages/catalog";
 import { LayoutRuntime } from "../src/stage/layout-runtime";
 import { PlaceableLoader } from "../src/stage/placeable-loader";
+import type { MediaDateContext } from "../src/stage/media-date-context";
 import { normalizeCardConfig } from "../src/core/config";
 import {
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
@@ -995,7 +996,9 @@ describe("layout composition", () => {
   });
 
   it("shows one stacked module at a time and preserves visited elements", async () => {
+    let dateContext: MediaDateContext | undefined;
     const createDefinition = (type: string): ModuleDefinition<unknown> => ({
+      contextKeys: ["mediaDate"],
       type,
       createElement: () => {
         const element = document.createElement("article");
@@ -1004,7 +1007,9 @@ describe("layout composition", () => {
       },
       define: async () => undefined,
       getEntityIds: () => [],
-      updateElement: () => undefined,
+      updateElement: (_element, _config, context) => {
+        dateContext = context.mediaDate;
+      },
       validateConfig: (value) => value,
     });
     const reviewsLoad = vi.fn(async () => createDefinition("reviews"));
@@ -1086,7 +1091,10 @@ describe("layout composition", () => {
     });
     const navigation = container.querySelector(".stage-stack-navigation");
     expect(navigation?.querySelectorAll("button")).toHaveLength(2);
+    dateContext!.select("2026-11-08");
+    dateContext!.selectTemporary("camera.front", "2026-11-07", reviews!);
     navigation?.querySelectorAll("button")[1]?.click();
+    expect(dateContext!.selectedDate("camera.front")).toBe("2026-11-08");
     await vi.waitFor(() => {
       render(runtime.render(), container);
       expect(container.querySelector("article")?.dataset.type).toBe("events");
@@ -1098,6 +1106,9 @@ describe("layout composition", () => {
     render(runtime.render(), container);
     expect(container.querySelector("article")).toBe(reviews);
     expect(reviewsLoad).toHaveBeenCalledOnce();
+    dateContext!.selectTemporary("camera.front", "2026-11-07", reviews!);
+    runtime.clearStageSet();
+    expect(dateContext!.selectedDate("camera.front")).toBe("2026-11-08");
   });
 
   it("prepares a module while its visual definition loads and releases after mount", async () => {

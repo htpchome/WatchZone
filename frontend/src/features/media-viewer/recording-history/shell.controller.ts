@@ -16,13 +16,15 @@ interface HistoryShellOptions {
 /** Owns card-local sheet geometry, entrance/exit and the stable media allocation. */
 export class RecordingHistoryShellController implements ReactiveController {
   public readonly resize: MediaStageResizeController;
-  private readonly _motion = new OwnedMotion();
+  private readonly _headerMotion = new OwnedMotion();
+  private readonly _panelMotion = new OwnedMotion();
   private _anchor?: HTMLElement;
   private _observer?: ResizeObserver;
   private _frame?: number;
   private _presentation?: "popover" | "dialog";
   private _generation = 0;
   private _closing = false;
+  private _revealPromise?: Promise<boolean>;
   private _defaultMediaRatio = 9 / 16;
 
   public constructor(
@@ -53,11 +55,11 @@ export class RecordingHistoryShellController implements ReactiveController {
     if (this._presentation) this._syncMediaViewport();
   }
 
-  public open(): void {
+  /** Paint the card cover before another owner promotes its live presentation. */
+  public prepare(): void {
     const anchor = this._options.anchor();
     const dialog = this._query<HTMLDialogElement>("dialog");
-    const sheet = this._query<HTMLElement>(".sheet");
-    if (!anchor || !dialog || !sheet || this._closing) return;
+    if (!anchor || !dialog || this._closing) return;
     if (this._presentation) {
       if (anchor !== this._anchor) this._observe(anchor);
       return;
@@ -66,7 +68,10 @@ export class RecordingHistoryShellController implements ReactiveController {
     this._observe(anchor);
     this._syncGeometry();
     const width = anchor.getBoundingClientRect().width;
-    sheet.style.transform = `translateX(${width}px)`;
+    for (const selector of ["header", ".history-panel"]) {
+      const surface = this._query<HTMLElement>(selector);
+      if (surface) surface.style.transform = `translateX(${width}px)`;
+    }
     if (typeof dialog.showPopover === "function") {
       dialog.showPopover();
       this._presentation = "popover";
@@ -76,69 +81,86 @@ export class RecordingHistoryShellController implements ReactiveController {
     }
     this._syncGeometry();
     dialog.focus({ preventScroll: true });
-    const generation = ++this._generation;
-    this._motion.start(
-      sheet,
-      { transform: [`translateX(${width}px)`, "translateX(0px)"] },
-      {
-        duration: motionDurations.layout,
-        ease: motionEasings.out,
-        onComplete: () => {
-          if (generation !== this._generation) return;
-          this._motion.cancel();
-          sheet.style.transform = "translateX(0px)";
-        },
-      },
-    );
+    this._generation += 1;
     this._scheduleGeometry();
+  }
+
+  /** Media has a separate identity/geometry owner; only navigation chrome slides. */
+  public reveal(): Promise<boolean> {
+    this._revealPromise ??= this._animateChrome(false);
+    return this._revealPromise;
   }
 
   public reset(): void {
     this._generation += 1;
-    this._motion.cancel();
+    this._headerMotion.cancel();
+    this._panelMotion.cancel();
     this._closing = false;
+    this._revealPromise = undefined;
     this._hide();
     this._unobserve();
     this.resize.reset();
   }
 
   public async close(): Promise<boolean> {
-    const sheet = this._query<HTMLElement>(".sheet");
-    const dialog = this._query<HTMLDialogElement>("dialog");
     if (this._closing) return false;
     this._closing = true;
     this.resize.setActive(false);
-    const generation = ++this._generation;
-    if (sheet && dialog && this._presentation) {
-      const animation = this._motion.start(
-        sheet,
-        {
-          transform: [
-            getComputedStyle(sheet).transform,
-            `translateX(${dialog.getBoundingClientRect().width}px)`,
-          ],
-        },
-        { duration: motionDurations.settle, ease: motionEasings.standard },
-      );
-      await animation.then(
-        () => undefined,
-        () => undefined,
-      );
-    }
-    if (generation !== this._generation) return false;
-    this._motion.cancel();
+    this._generation += 1;
+    return this._animateChrome(true);
+  }
+
+  /** Remove the cover only after the media owner has finished its return. */
+  public finishClose(): void {
     this._hide();
     this._unobserve();
     this._closing = false;
-    return true;
+    this._revealPromise = undefined;
+  }
+
+  private async _animateChrome(closing: boolean): Promise<boolean> {
+    const generation = this._generation;
+    const width =
+      this._query<HTMLDialogElement>("dialog")?.getBoundingClientRect().width ??
+      0;
+    const destination = `translateX(${closing ? width : 0}px)`;
+    const surfaces = [
+      [this._query<HTMLElement>("header"), this._headerMotion],
+      [this._query<HTMLElement>(".history-panel"), this._panelMotion],
+    ] as const;
+    await Promise.all(
+      surfaces.map(async ([surface, motion]) => {
+        if (!surface || !this._presentation) return;
+        const animation = motion.start(
+          surface,
+          {
+            transform: [getComputedStyle(surface).transform, destination],
+          },
+          {
+            duration: closing ? motionDurations.settle : motionDurations.layout,
+            ease: closing ? motionEasings.standard : motionEasings.out,
+          },
+        );
+        await animation.then(
+          () => undefined,
+          () => undefined,
+        );
+        if (generation !== this._generation) return;
+        motion.cancel();
+        surface.style.transform = destination;
+      }),
+    );
+    return generation === this._generation;
   }
 
   public hostDisconnected(): void {
     this._generation += 1;
-    this._motion.cancel();
+    this._headerMotion.cancel();
+    this._panelMotion.cancel();
     this._hide();
     this._unobserve();
     this._closing = false;
+    this._revealPromise = undefined;
   }
 
   private _query<T extends Element>(selector: string): T | undefined {

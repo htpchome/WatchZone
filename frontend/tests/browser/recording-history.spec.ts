@@ -47,6 +47,8 @@ async function installHistory(
         subscriptions: 0,
         headerClicks: 0,
         slideOffsets: [] as number[],
+        mediaLefts: [] as number[],
+        mediaSamples: [] as unknown[],
         setLoading: (value: boolean) => {
           loading = value;
           for (const listener of listeners) listener();
@@ -216,12 +218,15 @@ async function installHistory(
             player.textContent = "Live camera";
             host.append(player);
             return {
+              ready: Promise.resolve(true),
+              transition: async () => true,
               get active() {
                 return player.parentNode === host;
               },
-              release: () => {
+              release: async () => {
                 state.released++;
                 player.remove();
+                return true;
               },
             };
           },
@@ -235,11 +240,37 @@ async function installHistory(
       );
       root.append(sheet);
       const sampleEntrance = () => {
-        const surface = sheet.shadowRoot?.querySelector(".sheet");
-        if (surface)
+        const surface = sheet.shadowRoot?.querySelector(".history-panel");
+        const dialog = sheet.shadowRoot?.querySelector("dialog");
+        const media = sheet.shadowRoot
+          ?.querySelector(".media")
+          ?.getBoundingClientRect();
+        if (
+          surface &&
+          media &&
+          media.width > 0 &&
+          (dialog?.open || dialog?.matches(":popover-open"))
+        ) {
           state.slideOffsets.push(
             new DOMMatrixReadOnly(getComputedStyle(surface).transform).m41,
           );
+          state.mediaLefts.push(media.left);
+          state.mediaSamples.push({
+            card: card.getBoundingClientRect().toJSON(),
+            dialog: dialog!.getBoundingClientRect().toJSON(),
+            media: media.toJSON(),
+            sheetTransform: getComputedStyle(
+              sheet.shadowRoot!.querySelector(".sheet")!,
+            ).transform,
+            mediaTransform: getComputedStyle(
+              sheet.shadowRoot!.querySelector(".media")!,
+            ).transform,
+            shown: dialog!.open || dialog!.matches(":popover-open"),
+            dialogScroll: dialog!.scrollLeft,
+            sheetScroll: sheet.shadowRoot!.querySelector(".sheet")!.scrollLeft,
+            focused: sheet.shadowRoot!.activeElement?.outerHTML.slice(0, 120),
+          });
+        }
         if (sheet.isConnected && state.slideOffsets.length < 30)
           requestAnimationFrame(sampleEntrance);
       };
@@ -251,7 +282,7 @@ async function installHistory(
   await expect
     .poll(() =>
       page
-        .locator("wzc-recording-history .sheet")
+        .locator("wzc-recording-history .history-panel")
         .evaluate(
           (element) =>
             new DOMMatrixReadOnly(getComputedStyle(element).transform).m41,
@@ -479,19 +510,45 @@ for (const phone of [false, true]) {
   });
 }
 
-test("card-local sheet slides from the right, resizes media and keeps the timeline below it", async ({
+test("card-local history moves chrome independently of stable media and keeps the timeline below it", async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 1000 });
   const sheet = await installHistory(page, false);
   const dialog = sheet.locator("dialog");
+  const mediaSamples = await page.evaluate(
+    () =>
+      (window as unknown as { historyFixture: { mediaSamples: unknown[] } })
+        .historyFixture.mediaSamples,
+  );
   expect(
     await page.evaluate(() =>
       (
         window as unknown as { historyFixture: { slideOffsets: number[] } }
       ).historyFixture.slideOffsets.some((offset) => offset > 10),
     ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(() => {
+      const positions = (
+        window as unknown as { historyFixture: { mediaLefts: number[] } }
+      ).historyFixture.mediaLefts;
+      return Math.max(...positions) - Math.min(...positions);
+    }),
+    JSON.stringify(mediaSamples),
+  ).toBeLessThan(1);
+  expect(
+    await sheet.evaluate((element) => {
+      const root = element.shadowRoot!;
+      return (
+        root.querySelector(".media")!.parentElement ===
+          root.querySelector(".sheet") &&
+        !root
+          .querySelector(".history-panel")!
+          .contains(root.querySelector(".media"))
+      );
+    }),
   ).toBe(true);
   await expect(sheet.locator("header .icon-button svg path")).toHaveAttribute(
     "d",
@@ -602,7 +659,7 @@ test("card-local sheet slides from the right, resizes media and keeps the timeli
     const offsets: number[] = [];
     (window as unknown as { exitOffsets: number[] }).exitOffsets = offsets;
     const sample = () => {
-      const surface = element.shadowRoot?.querySelector(".sheet");
+      const surface = element.shadowRoot?.querySelector(".history-panel");
       if (surface)
         offsets.push(
           new DOMMatrixReadOnly(getComputedStyle(surface).transform).m41,

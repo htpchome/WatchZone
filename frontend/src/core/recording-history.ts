@@ -27,7 +27,9 @@ export interface RecordingHistoryBinding {
 /** Presentation ownership only; the Camera owner retains transport and audio. */
 export interface LivePresentationLease {
   readonly active: boolean;
-  release(): void;
+  readonly ready: Promise<boolean>;
+  transition(to: "source" | "target"): Promise<boolean>;
+  release(): Promise<boolean>;
 }
 
 export interface RecordingHistoryLivePort {
