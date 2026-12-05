@@ -11,9 +11,11 @@ import {
 import { resolvedHomeAssistantTimeZone } from "../../../core/date-time";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import type { RecordingHistorySnapshot } from "../../../core/recording-history";
+import { RecordingAvailabilityWindow } from "./availability";
 
 /** Owns bounded history queries; the calling Recordings module still owns the day. */
 export class RecordingHistoryController {
+  public readonly availability: RecordingAvailabilityWindow;
   public timeline?: RecordingTimelineWindow;
   public reviews: readonly ReviewItem[] = [];
   public reviewsLoading = false;
@@ -37,9 +39,18 @@ export class RecordingHistoryController {
   public constructor(
     private readonly _api: () => HomeAssistantApi | undefined,
     private readonly _changed: () => void,
-  ) {}
+  ) {
+    this.availability = new RecordingAvailabilityWindow(
+      this._api,
+      this._changed,
+    );
+  }
 
-  public configure(snapshot: RecordingHistorySnapshot): void {
+  public configure(
+    snapshot: RecordingHistorySnapshot,
+    timestamp?: number,
+  ): void {
+    this.availability.configure(snapshot, timestamp);
     this._snapshot = snapshot;
     const scope = `${snapshot.entityId}:${snapshot.selectedDate}`;
     if (scope === this._scope) return;
@@ -185,6 +196,7 @@ export class RecordingHistoryController {
   }
 
   public disconnect(): void {
+    this.availability.disconnect();
     this._generation += 1;
     this._timelineGeneration += 1;
     this._pendingTimeline = undefined;

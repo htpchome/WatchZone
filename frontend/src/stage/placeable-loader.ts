@@ -27,6 +27,22 @@ import type {
   PlaceableLoaderRegistration,
 } from "./placeable";
 
+function getModuleDefinition<T>({
+  moduleDefinition,
+}: {
+  readonly moduleDefinition: T;
+}): T {
+  return moduleDefinition;
+}
+
+function getComponentDefinition<T>({
+  componentDefinition,
+}: {
+  readonly componentDefinition: T;
+}): T {
+  return componentDefinition;
+}
+
 function activityStackAccessories(config: unknown) {
   const source = stackConfig(config);
   return {
@@ -73,78 +89,48 @@ function stackConfig(config: unknown): {
 
 const moduleLoaders = {
   [TOOLBAR_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/toolbar").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/toolbar").then(getModuleDefinition),
     placeholder: "control",
   },
   [CAMERA_NAVIGATION_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/camera-navigation").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/camera-navigation").then(getModuleDefinition),
     placeholder: "camera-navigation",
   },
   [REVIEWS_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/reviews").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/reviews").then(getModuleDefinition),
     navigation: { icon: "reviews", labelKey: "navigation.reviews" },
     placeholder: "activity",
     stackAccessories: activityStackAccessories,
   },
   [CAMERA_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/camera").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/camera").then(getModuleDefinition),
     placeholder: "camera",
   },
   [MINIMAL_CAMERA_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/minimal-camera").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/minimal-camera").then(getModuleDefinition),
     placeholder: "camera",
   },
   [PANEL_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/panel").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/panel").then(getModuleDefinition),
   },
   [PTZ_PANEL_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/ptz-panel").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/ptz-panel").then(getModuleDefinition),
     placeholder: "control",
   },
   [EVENTS_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/events").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/events").then(getModuleDefinition),
     navigation: { icon: "events", labelKey: "navigation.events" },
     placeholder: "activity",
     stackAccessories: activityStackAccessories,
   },
   [RECORDINGS_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/recordings").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/recordings").then(getModuleDefinition),
     navigation: { icon: "movie", labelKey: "navigation.recordings" },
     placeholder: "activity",
     stackAccessories: recordingsStackAccessories,
   },
   [EXPORTS_MODULE_TYPE]: {
-    load: () =>
-      import("./modules/exports").then(
-        ({ moduleDefinition }) => moduleDefinition,
-      ),
+    load: () => import("./modules/exports").then(getModuleDefinition),
     navigation: { icon: "export", labelKey: "navigation.exports" },
     placeholder: "activity",
     stackAccessories: exportsStackAccessories,
@@ -155,78 +141,56 @@ const componentLoaders = {
   [ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE]: {
     load: () =>
       import("./components/activity-stack-navigation").then(
-        ({ componentDefinition }) => componentDefinition,
+        getComponentDefinition,
       ),
     placeholder: "control",
   },
   [ACTIVITY_SLIDESHOW_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/activity-slideshow").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/activity-slideshow").then(getComponentDefinition),
     placeholder: "control",
   },
   [ACTIVITY_ALERTS_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/activity-alerts").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/activity-alerts").then(getComponentDefinition),
     placeholder: "control",
   },
   [ACTIVITY_FILTER_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/activity-filter").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/activity-filter").then(getComponentDefinition),
     placeholder: "control",
   },
   [ACTIVITY_CALENDAR_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/activity-calendar").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/activity-calendar").then(getComponentDefinition),
     placeholder: "control",
   },
   [PTZ_PANEL_TOGGLE_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/ptz-panel-toggle").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/ptz-panel-toggle").then(getComponentDefinition),
     placeholder: "control",
   },
   [SLIDESHOW_COMPONENT_TYPE]: {
-    load: () =>
-      import("./components/slideshow").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+    load: () => import("./components/slideshow").then(getComponentDefinition),
     placeholder: "control",
   },
   [CAMERA_SWITCHER_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/camera-switcher").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/camera-switcher").then(getComponentDefinition),
     placeholder: "control",
   },
   [TALK_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/two-way-talk").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/two-way-talk").then(getComponentDefinition),
     placeholder: "control",
   },
   [PTZ_COMPONENT_TYPE]: {
-    load: () =>
-      import("./components/ptz").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+    load: () => import("./components/ptz").then(getComponentDefinition),
     placeholder: "control",
   },
   [LIGHT_COMPONENT_TYPE]: {
     load: () =>
-      import("./components/light-control").then(
-        ({ componentDefinition }) => componentDefinition,
-      ),
+      import("./components/light-control").then(getComponentDefinition),
     placeholder: "control",
   },
 } satisfies PlaceableLoaderMap;

@@ -14,6 +14,8 @@ import type {
 import type { StagePresentationClass } from "./layout";
 
 export interface PlaceableBaseRuntimeContext {
+  /** Public owning card boundary for card-scoped presentations. */
+  readonly card?: HTMLElement;
   readonly api?: HomeAssistantApi;
   readonly hass?: HomeAssistant;
   readonly localize?: LocalizeFunction;

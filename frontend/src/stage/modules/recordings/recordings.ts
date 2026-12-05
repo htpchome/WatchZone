@@ -44,6 +44,7 @@ import { recordingsStyles } from "./recordings.styles";
 /** Active-camera recordings grouped into provider-normalized hourly ranges. */
 export class RecordingsModule extends LitElement {
   public static properties = {
+    anchor: { attribute: false },
     api: { attribute: false },
     cameraSelection: { attribute: false },
     cameraSession: { attribute: false },
@@ -55,6 +56,7 @@ export class RecordingsModule extends LitElement {
   };
 
   public api?: HomeAssistantApi;
+  public anchor?: HTMLElement;
   public cameraSelection?: CameraSelectionContext;
   public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
@@ -214,7 +216,8 @@ export class RecordingsModule extends LitElement {
     view: Exclude<RecordingView, "hourly">,
   ): Promise<void> {
     const entityId = this._historyEntityId;
-    if (!entityId) return;
+    const anchor = this.anchor;
+    if (!entityId || !anchor?.isConnected) return;
     const generation = ++this._historyGeneration;
     const timestamp =
       this._lastPosition?.entityId === entityId
@@ -237,6 +240,7 @@ export class RecordingsModule extends LitElement {
       );
       this._historyReady = true;
       this._historyRequest = {
+        anchor,
         binding: this._historyBinding,
         initialTimestamp: timestamp,
         initialView: view,

@@ -9,7 +9,6 @@ import { repeat } from "lit/directives/repeat.js";
 
 import type { RecordingHour } from "../../../api/recordings";
 import type { ReviewItem, ReviewTrackingEvent } from "../../../api/reviews";
-import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { RECORDED_MEDIA_ERROR_EVENT } from "../../../core/constants";
 import {
   formatHomeAssistantDateKey,
@@ -44,10 +43,12 @@ import {
 import "../../../ui/timeline";
 import "../../../ui/recording-navigation";
 import { RecordedVideoPlayer } from "../recorded-video-player";
+import "../recorded-video-player";
 import { muteLiveForRecordedPlayback } from "../live-audio-mute";
 import { RecordingHistoryController } from "./controller";
 import { RecordingHistoryPreview } from "./preview";
 import { recordingHistoryStyles } from "./recording-history.styles";
+import { RecordingHistoryShellController } from "./shell.controller";
 
 /** Recording history presentation; day ownership stays with the opening module. */
 export class RecordingHistory extends LitElement {
@@ -61,6 +62,10 @@ export class RecordingHistory extends LitElement {
   public request?: RecordingHistoryRequest;
 
   private _snapshot?: RecordingHistorySnapshot;
+  private _continuityDate?: string;
+  private _pendingPlayback?: number;
+  private _initialSelectionPending = true;
+  private _railRevision = 0;
   private _unsubscribe?: () => void;
   private _view: Exclude<RecordingView, "hourly"> = "timeline";
   private _timestamp = 0;
@@ -95,10 +100,16 @@ export class RecordingHistory extends LitElement {
   private _observedBody?: HTMLElement;
   private _observedTools?: HTMLElement;
   private _toolRows = 3;
+  private readonly _shell = new RecordingHistoryShellController(this, {
+    anchor: () => this.request?.anchor,
+    heightLabel: (percent) =>
+      this.localize("camera.stage_height_value", { percent }),
+  });
   private readonly _history = new RecordingHistoryController(
     () => this.api,
     () => {
       if (this._scrubbing) this._updatePreview();
+      this._resumePendingPlayback();
       this.requestUpdate();
     },
   );
@@ -142,7 +153,6 @@ export class RecordingHistory extends LitElement {
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : undefined;
-    this.toggleAttribute("phone", CLIENT_PROFILE.isPhone);
   }
 
   public disconnectedCallback(): void {
@@ -169,8 +179,6 @@ export class RecordingHistory extends LitElement {
     this._history.disconnect();
     this._releaseLive();
     this._spinner.cancel();
-    const dialog = this.renderRoot.querySelector("dialog");
-    if (dialog?.open) dialog.close();
     if (this._opener?.isConnected) this._opener.focus();
     super.disconnectedCallback();
   }
@@ -179,7 +187,12 @@ export class RecordingHistory extends LitElement {
     if (!changed.has("request")) return;
     this._unsubscribe?.();
     this._releaseLive();
+    this._shell.reset();
     this._closed = false;
+    this._initialSelectionPending = true;
+    this._continuityDate = undefined;
+    this._pendingPlayback = undefined;
+    this._railRevision += 1;
     this._view = this.request?.initialView ?? "timeline";
     this._timestamp = this.request?.initialTimestamp ?? Date.now() / 1000;
     this._live = this.request?.initialTimestamp === undefined;
@@ -193,8 +206,8 @@ export class RecordingHistory extends LitElement {
     if (!this._live && !this._closed)
       this._liveMuteRelease ??= muteLiveForRecordedPlayback(this);
     else this._releaseLiveMute();
-    const dialog = this.renderRoot.querySelector("dialog");
-    if (dialog && !dialog.open && !this._closed) dialog.showModal();
+    this._shell.update();
+    if (!this._closed) this._shell.open();
     this._observeToolLayout();
     if (this._live && !this._liveAttempted && !this._closed) {
       const host = this.renderRoot.querySelector<HTMLElement>(".live-host");
@@ -280,8 +293,13 @@ export class RecordingHistory extends LitElement {
       .at(-1);
     const next = dates.find((date) => date > snapshot.selectedDate);
     return html`<dialog
+      popover="manual"
+      role="dialog"
+      aria-modal="false"
+      tabindex="-1"
       aria-labelledby="history-title"
       @cancel=${this._close}
+      @keydown=${this._handleShellKeyDown}
       @click=${this._backdropClick}
     >
       <div class="sheet">
@@ -293,12 +311,12 @@ export class RecordingHistory extends LitElement {
             aria-label=${this.localize("common.close")}
             @click=${this._close}
           >
-            ${renderIcon("arrowLeft")}
+            ${renderIcon("close")}
           </button>
           <h2 id="history-title">${snapshot.cameraLabel}</h2>
           <span></span>
         </header>
-        <div class="media">
+        <div class=${`media ${this._live ? "live" : "recorded"}`}>
           <div class="live-host" ?hidden=${!this._live}></div>
           ${this._live && !this._liveLease ? html`<div class="media-notice" role="status">${this._liveTimedOut ? html`${this.localize("media_player.unavailable")}<button type="button" @click=${this._retryLive}>${this.localize("common.retry")}</button>` : html`<span class="spinner" aria-hidden="true"></span>${this.localize("media_player.loading")}`}</div>` : nothing}
           ${!this._live && this._playback ? html`<wzc-recorded-video-player .api=${this.api} .localize=${this.localize} .request=${this._playback} .hideRecordingTools=${true}></wzc-recorded-video-player>` : nothing}
@@ -310,10 +328,29 @@ export class RecordingHistory extends LitElement {
           </div>
           ${!this._live && !this._playback && !this._showPreview ? html`<div class="media-notice">${this.localize(snapshot.loading ? "recordings.loading" : "recording_history.no_recording")}</div>` : nothing}
           ${this._playbackFailed ? html`<div class="media-notice" role="status">${this.localize("media_player.load_failed")}<button type="button" @click=${() => this._playAt(this._timestamp, true)}>${this.localize("common.retry")}</button></div>` : nothing}
+          <button
+            class="media-resize-handle"
+            type="button"
+            role="slider"
+            title=${this.localize("camera.stage_resize_title")}
+            aria-label=${this.localize("camera.stage_height")}
+            aria-orientation="vertical"
+            aria-valuenow=${String(this._shell.resize.heightPercentage)}
+            aria-valuetext=${this.localize("camera.stage_height_value", { percent: this._shell.resize.heightPercentage })}
+            @pointerdown=${this._shell.resize.handlePointerDown}
+            @pointermove=${this._shell.resize.handlePointerMove}
+            @pointerup=${this._shell.resize.handlePointerUp}
+            @pointercancel=${this._shell.resize.handlePointerCancel}
+            @lostpointercapture=${this._shell.resize.handleLostPointerCapture}
+            @dblclick=${this._shell.resize.handleDoubleClick}
+            @keydown=${this._shell.resize.handleKeyDown}
+          >
+            ${renderIcon("chevronDown")}
+          </button>
         </div>
         <wzc-recording-navigation
           .view=${this._view}
-          .dateLabel=${formatHomeAssistantDateKey(snapshot.selectedDate, this.api?.locale)}
+          .dateLabel=${formatHomeAssistantDateKey(this._scrubbing ? homeAssistantDateKey(this._timestamp, this.api?.locale) : snapshot.selectedDate, this.api?.locale)}
           .locale=${this.api?.locale}
           .previousDate=${previous}
           .nextDate=${next}
@@ -351,8 +388,8 @@ export class RecordingHistory extends LitElement {
         .endTime=${bounds.end}
         .timestamp=${this._timestamp}
         .live=${this._live}
-        .contextKey=${`${snapshot.entityId}:${snapshot.selectedDate}`}
-        .liveAvailable=${this._today()}
+        .contextKey=${`${snapshot.entityId}:${this._railRevision}`}
+        .liveAvailable=${true}
         .visibleDuration=${this._visibleDuration}
         .spans=${this._selectedHours().flatMap((hour) => hour.spans.map((span) => ({ startTime: span.start_time, endTime: span.end_time })))}
         .motion=${(this._history.timeline?.motion ?? []).map((sample) => ({ timestamp: sample.start_time, value: sample.level / 100 }))}
@@ -360,7 +397,7 @@ export class RecordingHistory extends LitElement {
         .formatTime=${this._formatTime}
         .label=${this.localize("recordings.timeline")}
         .liveLabel=${this.localize("recording_history.live")}
-        .disabled=${snapshot.loading}
+        .disabled=${snapshot.loading && snapshot.availableDates.length === 0}
       ></wzc-timeline>
       <div class="timeline-tools">
         <button
@@ -536,13 +573,17 @@ export class RecordingHistory extends LitElement {
   private readonly _syncSnapshot = (): void => {
     const snapshot = this.request?.binding.snapshot();
     if (!snapshot || this._closed) return;
-    const changed =
-      this._snapshot &&
-      `${this._snapshot.entityId}:${this._snapshot.selectedDate}` !==
-        `${snapshot.entityId}:${snapshot.selectedDate}`;
+    const previous = this._snapshot;
+    const cameraChanged = previous && previous.entityId !== snapshot.entityId;
+    const dayChanged =
+      previous && previous.selectedDate !== snapshot.selectedDate;
+    const continuity =
+      !cameraChanged &&
+      dayChanged &&
+      this._continuityDate === snapshot.selectedDate;
     this._snapshot = snapshot;
-    this._history.configure(snapshot);
-    if (changed) {
+    if (cameraChanged || (dayChanged && !continuity)) {
+      if (cameraChanged) this._continuityDate = undefined;
       this._releaseLive();
       this._preview.disconnect();
       this._previewTimestamp = undefined;
@@ -551,48 +592,67 @@ export class RecordingHistory extends LitElement {
       this._showPreview = false;
       this._playback = undefined;
       this._playbackHour = undefined;
+      this._pendingPlayback = undefined;
       this._expanded.clear();
+      this._initialSelectionPending = true;
+      this._railRevision += 1;
       if (!this._today()) this._live = false;
       if (!this._live) this._timestamp = 0;
     }
-    if (!snapshot.loading && this._selectedHours().length) {
-      if (!this._timestamp || (!this._live && !this._playback)) {
-        const bounds = this._bounds();
-        this._timestamp = Math.max(
-          bounds.start,
-          Math.min(this._timestamp || bounds.end - 1, bounds.end - 1),
-        );
-        if (!this._live) this._playAt(this._timestamp);
+    if (dayChanged) this._continuityDate = undefined;
+    this._history.configure(snapshot, this._timestamp || undefined);
+    if (!snapshot.loading && this._initialSelectionPending && !this._live) {
+      this._initialSelectionPending = false;
+      const hours = snapshot.hours.filter(
+        (hour) =>
+          !hour.source_entity_id || hour.source_entity_id === snapshot.entityId,
+      );
+      if (hours.length) {
+        const start = Math.min(...hours.map((hour) => hour.start_time));
+        const end = Math.max(...hours.map((hour) => hour.end_time));
+        const sameDay =
+          this._timestamp &&
+          homeAssistantDateKey(this._timestamp, this.api?.locale) ===
+            snapshot.selectedDate;
+        this._timestamp = sameDay
+          ? Math.max(start, Math.min(this._timestamp, end - 1))
+          : end - 1;
+        this._playAt(this._timestamp);
       }
-      this._loadTimeline();
     }
+    this._resumePendingPlayback();
+    this._loadTimeline();
     this.requestUpdate();
   };
 
   private _selectedHours(): readonly RecordingHour[] {
-    const snapshot = this._snapshot;
-    return (
-      snapshot?.hours.filter(
-        (hour) =>
-          !hour.source_entity_id || hour.source_entity_id === snapshot.entityId,
-      ) ?? []
-    );
+    return this._history.availability.hours();
   }
 
   private _bounds(): { start: number; end: number } {
-    const hours = this._selectedHours();
-    const now = Date.now() / 1000;
-    return {
-      start: hours.length
-        ? Math.min(...hours.map((hour) => hour.timeline_start_time))
-        : now - 3600,
-      end: hours.length
-        ? Math.min(
-            this._today() ? now : Number.POSITIVE_INFINITY,
-            Math.max(...hours.map((hour) => hour.end_time)),
-          )
-        : now,
-    };
+    return this._history.availability.bounds();
+  }
+
+  private _selectTimestampDay(timestamp: number): void {
+    const date = homeAssistantDateKey(timestamp, this.api?.locale);
+    if (this._snapshot?.selectedDate === date) return;
+    this._continuityDate = date;
+    this.request?.binding.selectDate(date);
+  }
+
+  private _resumePendingPlayback(): void {
+    const timestamp = this._pendingPlayback;
+    if (
+      timestamp === undefined ||
+      this._live ||
+      this._scrubbing ||
+      this._closed
+    )
+      return;
+    const date = homeAssistantDateKey(timestamp, this.api?.locale);
+    if (!this._history.availability.hasDay(date)) return;
+    this._pendingPlayback = undefined;
+    this._playAt(timestamp);
   }
 
   private _today(): boolean {
@@ -603,19 +663,14 @@ export class RecordingHistory extends LitElement {
   }
 
   private _loadTimeline(): void {
-    if (
-      !this._snapshot ||
-      !this._selectedHours().length ||
-      this._snapshot.loading
-    )
-      return;
+    if (!this._snapshot?.availableDates.length) return;
     const bounds = this._bounds();
     const target = Math.max(
       bounds.start,
       Math.min(bounds.end, this._timestamp),
     );
     // Hour alignment avoids a new metadata request on every pointer movement.
-    const halfWindow = this._visibleDuration / 2 + 3600;
+    const halfWindow = Math.min(12 * 3600, this._visibleDuration / 2 + 3600);
     const start = Math.max(
       bounds.start,
       Math.floor((target - halfWindow) / 3600) * 3600,
@@ -648,6 +703,7 @@ export class RecordingHistory extends LitElement {
     this._releaseLive();
     this._live = false;
     this._timestamp = detail.timestamp;
+    this._history.availability.ensure(this._timestamp);
     this._scrubbing = detail.phase !== "commit" && detail.phase !== "cancel";
     if (this._scrubbing) {
       this._player()?.pause();
@@ -694,6 +750,20 @@ export class RecordingHistory extends LitElement {
     this._scrubbing = false;
     this._preview.cancel();
     this._playbackFailed = false;
+    this._initialSelectionPending = false;
+    this._history.availability.ensure(timestamp);
+    const date = homeAssistantDateKey(timestamp, this.api?.locale);
+    if (!this._history.availability.hasDay(date)) {
+      this._pendingPlayback = timestamp;
+      this._timestamp = timestamp;
+      this._playback = undefined;
+      this._playbackHour = undefined;
+      this._showPreview = false;
+      this._selectTimestampDay(timestamp);
+      this.requestUpdate();
+      return;
+    }
+    this._pendingPlayback = undefined;
     const hours = this._selectedHours();
     const hour =
       hours.find((item) =>
@@ -710,6 +780,7 @@ export class RecordingHistory extends LitElement {
       this._playbackHour = undefined;
       this._showPreview = false;
       this.requestUpdate();
+      this._selectTimestampDay(timestamp);
       return;
     }
     const span = hour.spans.find((item) => item.end_time > timestamp);
@@ -751,6 +822,7 @@ export class RecordingHistory extends LitElement {
       };
     }
     this.requestUpdate();
+    this._selectTimestampDay(this._timestamp);
   }
 
   private readonly _progress = (
@@ -800,12 +872,10 @@ export class RecordingHistory extends LitElement {
     this._showPreview = false;
     this._playbackFailed = false;
     this._scrubbing = false;
+    this._pendingPlayback = undefined;
     this._timestamp = Date.now() / 1000;
     this._live = true;
-    if (!this._today())
-      this.request?.binding.selectDate(
-        homeAssistantDateKey(Date.now() / 1000, this.api?.locale),
-      );
+    if (!this._today()) this._selectTimestampDay(this._timestamp);
     this.requestUpdate();
   };
 
@@ -893,6 +963,7 @@ export class RecordingHistory extends LitElement {
         ? dates.filter((value) => value < snapshot.selectedDate).at(-1)
         : dates.find((value) => value > snapshot.selectedDate);
     if (date) {
+      this._continuityDate = undefined;
       this._releaseLive();
       this._live = false;
       this.request?.binding.selectDate(date);
@@ -917,15 +988,20 @@ export class RecordingHistory extends LitElement {
     if (event.target === event.currentTarget) this._close();
   };
 
-  private readonly _close = (event?: Event): void => {
+  private readonly _handleShellKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") void this._close(event);
+  };
+
+  private readonly _close = async (event?: Event): Promise<void> => {
     event?.preventDefault();
     if (this._closed) return;
+    const request = this.request;
     this._closed = true;
-    this._releaseLiveMute();
     this._preview.disconnect();
     this._player()?.pause();
+    if (!(await this._shell.close()) || request !== this.request) return;
+    this._releaseLiveMute();
     this._releaseLive();
-    this.renderRoot.querySelector("dialog")?.close();
     this.dispatchEvent(
       new CustomEvent(RECORDING_HISTORY_CLOSE_EVENT, {
         bubbles: true,

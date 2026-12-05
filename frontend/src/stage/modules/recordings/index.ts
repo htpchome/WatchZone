@@ -44,6 +44,7 @@ export const moduleDefinition: ModuleDefinition<
   updateElement(element, config, context) {
     const recordings = element as RecordingsModule;
     recordings.api = context.api;
+    recordings.anchor = context.card;
     recordings.cameraSelection = context.cameraSelection;
     recordings.cameraSession = context.cameraSession;
     recordings.localize = context.localize ?? englishLocalize;

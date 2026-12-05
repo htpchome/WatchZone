@@ -36,6 +36,7 @@ import {
 import { englishLocalize, type LocalizeFunction } from "../core/localization";
 import type {
   PlaceableDefinition,
+  PlaceableContextKey,
   PlaceableContextBindings,
   PlaceablePreparation,
   PlaceableRuntimeContext,
@@ -643,12 +644,15 @@ export class LayoutRuntime implements ReactiveController {
       mediaDate: this._mediaDate,
       moduleStackNavigation: this._moduleStackNavigation,
     };
-    const selected = Object.fromEntries(
-      (record.definition?.contextKeys ?? []).map((key) => [key, bindings[key]]),
-    );
+    const selected: Partial<
+      Record<PlaceableContextKey, PlaceableContextBindings[PlaceableContextKey]>
+    > = {};
+    for (const key of record.definition?.contextKeys ?? [])
+      selected[key] = bindings[key];
     return {
       ...this._context,
       ...selected,
+      card: this._host as ReactiveControllerHost & HTMLElement,
       mobileStage: this._flowName === "phone",
       placeableId: record.node.id,
       stagePresentation: this._layoutProfile?.presentation,

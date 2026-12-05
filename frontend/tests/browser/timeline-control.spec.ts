@@ -50,7 +50,7 @@ async function installTimeline(page: Page, width: number): Promise<void> {
         },
       ],
     });
-    timeline.style.cssText = `display:block;width:${width}px;height:400px;margin:10px;--wzc-color-primary:#03a9f4;--wzc-color-on-primary:#fff;--wzc-color-text-1:#222;--wzc-color-text-2:#555;--wzc-color-text-3:#888;--wzc-color-border:#ccc;--wzc-activity-detection-color:#ffa600;--wzc-activity-alert-color:#db4437;--wzc-font-family:Arial,sans-serif;`;
+    timeline.style.cssText = `display:block;width:${width}px;height:400px;margin:10px;--wzc-color-primary:#03a9f4;--wzc-color-text-reversed:#fff;--wzc-color-text-1:#222;--wzc-color-text-2:#555;--wzc-color-text-3:#888;--wzc-color-border:#ccc;--wzc-activity-detection-color:#ffa600;--wzc-activity-alert-color:#db4437;--wzc-font-family:Arial,sans-serif;`;
     const events: { phase: string; timestamp: number; live: boolean }[] = [];
     (window as unknown as { timelineEvents: typeof events }).timelineEvents =
       events;
@@ -127,6 +127,53 @@ for (const width of [320, 900]) {
     }));
     expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.width);
     expect(geometry.bars).toBeLessThan(125);
+  });
+}
+
+for (const dark of [false, true]) {
+  test(`selected time retains contrasting theme text in ${dark ? "dark" : "light"} mode`, async ({
+    page,
+  }) => {
+    await installTimeline(page, 320);
+    await page.evaluate(async (dark) => {
+      const source = "/src/styles/theme-tokens.ts";
+      const { themeTokens } = await import(source);
+      const timeline = document.querySelector("wzc-timeline")!;
+      (timeline as HTMLElement).style.cssText =
+        "display:block;width:320px;height:400px;margin:10px";
+      const host = document.createElement("div");
+      // HA's normal on-primary role can match the solid primary color: it is
+      // intended for a pale normal fill, not the playhead's solid primary fill.
+      host.style.cssText = dark
+        ? "--primary-color:#78c7e8;--ha-color-on-primary-normal:#78c7e8;--ha-color-on-primary-loud:#10222b;--ha-color-text-primary:#eee;color-scheme:dark"
+        : "--primary-color:#008fb7;--ha-color-on-primary-normal:#008fb7;--ha-color-on-primary-loud:#fff;--ha-color-text-primary:#222;color-scheme:light";
+      const root = host.attachShadow({ mode: "open" });
+      const style = document.createElement("style");
+      style.textContent = themeTokens.cssText;
+      root.append(style, timeline);
+      document.body.replaceChildren(host);
+      Object.assign(timeline, { timestamp: 0 });
+    }, dark);
+
+    const badge = page.locator("wzc-timeline .time");
+    await expect(badge).toHaveText("12:00:00 AM");
+    const colors = await badge.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { foreground: style.color, background: style.backgroundColor };
+    });
+    expect(colors.foreground).toBe(
+      dark ? "rgb(16, 34, 43)" : "rgb(255, 255, 255)",
+    );
+    expect(colors.background).toBe(
+      dark ? "rgb(120, 199, 232)" : "rgb(0, 143, 183)",
+    );
+    const bounds = (await badge.boundingBox())!;
+    expect(bounds.width).toBeGreaterThan(50);
+    expect(bounds.height).toBeGreaterThan(10);
+    await page.getByRole("slider", { name: "Recording timeline" }).focus();
+    await page.keyboard.press("Home");
+    await expect(badge).toHaveText("Live");
+    await expect(badge).toHaveCSS("color", colors.foreground);
   });
 }
 

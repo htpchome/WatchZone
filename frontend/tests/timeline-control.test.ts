@@ -309,6 +309,17 @@ describe("fixed-playhead timeline interaction", () => {
     });
   });
 
+  it("keeps wheel settlement active when retained availability extends into the previous day", async () => {
+    const { timeline, surface, events } = await fixture();
+    surface.dispatchEvent(new WheelEvent("wheel", { deltaY: 10 }));
+    timeline.startTime = -86400;
+    await timeline.updateComplete;
+    flushFrames();
+    vi.advanceTimersByTime(200);
+    expect(events.at(-1)?.phase).toBe("commit");
+    expect(events.at(-1)?.timestamp).toBeLessThan(43200);
+  });
+
   it("cancels an old context's wheel work even when another camera uses the same day bounds", async () => {
     const { timeline, surface, events } = await fixture();
     surface.dispatchEvent(new WheelEvent("wheel", { deltaY: 10 }));

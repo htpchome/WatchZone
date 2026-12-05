@@ -109,9 +109,11 @@ export class TimelineControl extends LitElement {
 
   protected willUpdate(changed: PropertyValues): void {
     if (
-      changed.has("startTime") ||
       changed.has("contextKey") ||
-      this.disabled
+      this.disabled ||
+      ((changed.has("startTime") || changed.has("endTime")) &&
+        this._draft !== undefined &&
+        (this._draft < this.startTime || this._draft > this.endTime))
     ) {
       this._clearInteraction();
       this._draft = undefined;

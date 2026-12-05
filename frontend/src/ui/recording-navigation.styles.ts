@@ -14,8 +14,9 @@ export const recordingNavigationStyles = css`
   }
   .views {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(2.75rem, auto));
     min-inline-size: 0;
+    overflow-x: auto;
   }
   button {
     appearance: none;
@@ -23,14 +24,14 @@ export const recordingNavigationStyles = css`
     place-items: center;
     min-block-size: 2.75rem;
     min-inline-size: 0;
-    padding: 0.25rem;
+    padding: 0.125rem;
     border: 0;
     border-block-end: 2px solid transparent;
     background: transparent;
     color: var(--wzc-color-text-2);
     font: inherit;
     font-size: var(--wzc-font-size-small);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }

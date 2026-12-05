@@ -36,6 +36,8 @@ export interface RecordingHistoryLivePort {
 }
 
 export interface RecordingHistoryRequest {
+  /** Public card boundary supplied by Stage composition, independent of viewport. */
+  readonly anchor: HTMLElement;
   readonly binding: RecordingHistoryBinding;
   readonly initialTimestamp?: number;
   readonly initialView: Exclude<RecordingView, "hourly">;

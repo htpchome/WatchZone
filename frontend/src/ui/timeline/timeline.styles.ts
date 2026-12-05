@@ -159,7 +159,7 @@ export const timelineStyles = css`
     max-inline-size: 65%;
     border-radius: 0.3rem;
     background: var(--wzc-color-primary);
-    color: var(--wzc-color-on-primary);
+    color: var(--wzc-color-text-reversed);
     font-size: 0.9rem;
     font-weight: var(--wzc-font-weight-semibold);
     font-variant-numeric: tabular-nums;

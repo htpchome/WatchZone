@@ -11,7 +11,7 @@ import "../src/features/media-viewer/recording-history";
 describe("history waits for its lazy live presentation", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    Object.defineProperty(HTMLDialogElement.prototype, "show", {
       configurable: true,
       value: function (this: HTMLDialogElement) {
         this.setAttribute("open", "");
@@ -29,7 +29,7 @@ describe("history waits for its lazy live presentation", () => {
     document.body.replaceChildren();
     vi.useRealTimers();
     vi.restoreAllMocks();
-    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "show");
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   });
 
@@ -53,6 +53,7 @@ describe("history waits for its lazy live presentation", () => {
       callWS: vi.fn().mockResolvedValue({ items: [] }),
     } as unknown as HomeAssistantApi;
     element.request = {
+      anchor: document.body,
       initialView: "timeline",
       livePort: { attach, subscribe },
       binding: {

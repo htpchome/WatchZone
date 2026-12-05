@@ -11,43 +11,36 @@ export const recordingHistoryStyles = css`
   }
 
   dialog {
-    background: var(--wzc-recording-history-background);
+    background: transparent;
     border: 0;
     border-radius: var(--wzc-task-dialog-radius);
-    box-shadow: var(--wzc-task-dialog-shadow);
+    box-shadow: none;
     color: inherit;
-    inline-size: min(48rem, calc(100vw - 2rem));
+    position: fixed;
+    container-type: size;
+    inset: auto;
+    inline-size: 0;
     max-inline-size: none;
-    block-size: min(58rem, calc(100dvh - 2rem));
+    block-size: 0;
     max-block-size: none;
-    margin: auto;
+    margin: 0;
     padding: 0;
     overflow: hidden;
   }
 
   dialog::backdrop {
-    background: var(--wzc-dialog-scrim-background);
-    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
-  }
-
-  :host([phone]) dialog {
-    border-radius: 0;
-    inline-size: 100vw;
-    block-size: 100dvh;
+    background: transparent;
+    backdrop-filter: none;
   }
 
   .sheet {
+    background: var(--wzc-recording-history-background);
     box-sizing: border-box;
     display: grid;
     grid-template-rows: auto auto auto minmax(0, 1fr);
     block-size: 100%;
     min-block-size: 0;
     min-inline-size: 0;
-  }
-
-  :host([phone]) .sheet {
-    padding: var(--wzc-safe-area-inset-top) var(--wzc-safe-area-inset-right)
-      var(--wzc-safe-area-inset-bottom) var(--wzc-safe-area-inset-left);
   }
 
   header {
@@ -106,18 +99,25 @@ export const recordingHistoryStyles = css`
   }
 
   .media {
-    --wzc-recorded-media-viewport-max-block-size: calc(45dvh - 2.75rem);
     background: var(--wzc-recorded-media-background);
+    block-size: calc(
+      var(--wzc-history-media-width, 0px) /
+        var(
+          --wzc-history-media-aspect-ratio,
+          var(--wzc-history-default-media-aspect-ratio, 1)
+        )
+    );
     position: relative;
     min-inline-size: 0;
     min-block-size: 0;
+    overflow: hidden;
   }
 
   .live-host,
   .preview,
   .media-notice {
-    aspect-ratio: 16 / 9;
-    max-block-size: 45dvh;
+    block-size: 100%;
+    inline-size: 100%;
   }
 
   .live-host {
@@ -133,8 +133,7 @@ export const recordingHistoryStyles = css`
   .preview {
     background: var(--wzc-recorded-media-background);
     position: absolute;
-    inset: 0 0 auto;
-    max-block-size: calc(45dvh - 2.75rem);
+    inset: 0;
   }
 
   canvas {
@@ -190,7 +189,49 @@ export const recordingHistoryStyles = css`
   .live-host:not([hidden]) ~ .media-notice {
     background: var(--wzc-recorded-media-background);
     position: absolute;
-    inset: 0 0 auto;
+    inset: 0;
+  }
+
+  .recorded .preview {
+    block-size: calc(100% - 2.75rem);
+  }
+
+  .media-resize-handle {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: calc(50% - 2.5rem);
+    inline-size: 5rem;
+    block-size: 2.75rem;
+    padding: 0;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    color: var(--wzc-media-overlay-color);
+  }
+
+  .recorded .media-resize-handle {
+    inset-block-end: 2.75rem;
+  }
+
+  .media-resize-handle::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(50% - 1.75rem);
+    inset-block-end: 0.25rem;
+    inline-size: 3.5rem;
+    block-size: 1.05rem;
+    border-radius: var(--wzc-radius-pill);
+    background: var(--wzc-media-overlay-background);
+    box-shadow: var(--wzc-media-overlay-shadow);
+  }
+
+  .media-resize-handle svg {
+    position: absolute;
+    inset-inline-start: calc(50% - 0.575rem);
+    inset-block-end: 0.2rem;
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+    pointer-events: none;
   }
 
   [hidden] {
@@ -206,6 +247,7 @@ export const recordingHistoryStyles = css`
   .timeline-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
     gap: 0.5rem;
     block-size: 100%;
     min-block-size: 0;
@@ -229,7 +271,8 @@ export const recordingHistoryStyles = css`
     block-size: 100%;
     box-sizing: border-box;
     gap: 0.25rem;
-    padding-block: 0.25rem;
+    min-block-size: 0;
+    padding-block: 0;
     padding-inline-end: 0.5rem;
   }
 

@@ -23,6 +23,12 @@ async function installHistory(
     ({ dark, live, delayedLive }) => {
       const card = document.querySelector("camera-optics-card")!;
       const root = card.shadowRoot!;
+      document.body.style.margin = "0";
+      const header = document.createElement("button");
+      header.textContent = "HA header";
+      header.style.cssText =
+        "position:fixed;top:0;left:0;width:100%;height:56px;z-index:1";
+      document.body.prepend(header);
       const sheet = document.createElement(
         "wzc-recording-history",
       ) as HTMLElement & { api: unknown; request: unknown };
@@ -31,6 +37,7 @@ async function installHistory(
       const listeners = new Set<() => void>();
       const liveListeners = new Set<() => void>();
       let liveReady = !delayedLive;
+      let loading = false;
       const state = {
         attached: 0,
         released: 0,
@@ -38,16 +45,23 @@ async function installHistory(
         timestamp: 0,
         start,
         subscriptions: 0,
+        headerClicks: 0,
+        slideOffsets: [] as number[],
+        setLoading: (value: boolean) => {
+          loading = value;
+          for (const listener of listeners) listener();
+        },
         setLiveReady: () => {
           liveReady = true;
           for (const listener of liveListeners) listener();
         },
       };
+      header.addEventListener("click", () => state.headerClicks++);
       (window as unknown as { historyFixture: typeof state }).historyFixture =
         state;
       card.setAttribute(
         "style",
-        `--wzc-task-dialog-background:${dark ? "rgba(25, 28, 31, 0.35)" : "rgba(245, 246, 247, 0.35)"};--wzc-color-text-1:${dark ? "#eee" : "#222"};--wzc-color-primary:#008fb7;--wzc-color-on-primary:#fff;color-scheme:${dark ? "dark" : "light"}`,
+        `display:block;position:absolute;left:24px;top:80px;width:calc(100vw - 48px);height:calc(100dvh - 104px);--wzc-task-dialog-background:${dark ? "rgba(25, 28, 31, 0.35)" : "rgba(245, 246, 247, 0.35)"};--wzc-color-text-1:${dark ? "#eee" : "#222"};--wzc-color-primary:#008fb7;--wzc-color-on-primary:#fff;color-scheme:${dark ? "dark" : "light"}`,
       );
       const review = {
         id: "review-1",
@@ -120,6 +134,7 @@ async function installHistory(
         },
       };
       sheet.request = {
+        anchor: card,
         initialView: "timeline",
         initialTimestamp: live ? undefined : start + 1,
         binding: {
@@ -128,9 +143,9 @@ async function installHistory(
             cameraLabel: "Front porch",
             selectedDate: date,
             availableDates: ["2026-11-08", "2026-11-09"],
-            loading: false,
+            loading,
             hours:
-              date === "2026-11-09"
+              !loading && date === "2026-11-09"
                 ? [
                     {
                       id: "hour",
@@ -219,10 +234,30 @@ async function installHistory(
         sheet.remove(),
       );
       root.append(sheet);
+      const sampleEntrance = () => {
+        const surface = sheet.shadowRoot?.querySelector(".sheet");
+        if (surface)
+          state.slideOffsets.push(
+            new DOMMatrixReadOnly(getComputedStyle(surface).transform).m41,
+          );
+        if (sheet.isConnected && state.slideOffsets.length < 30)
+          requestAnimationFrame(sampleEntrance);
+      };
+      requestAnimationFrame(sampleEntrance);
     },
     { dark, live, delayedLive },
   );
   await expect(page.locator("wzc-recording-history dialog")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator("wzc-recording-history .sheet")
+        .evaluate(
+          (element) =>
+            new DOMMatrixReadOnly(getComputedStyle(element).transform).m41,
+        ),
+    )
+    .toBe(0);
   return page.locator("wzc-recording-history");
 }
 
@@ -275,7 +310,9 @@ for (const phone of [false, true]) {
           const rect = dialog.getBoundingClientRect();
           const canvas = document.createElement("canvas");
           const context = canvas.getContext("2d")!;
-          context.fillStyle = getComputedStyle(dialog).backgroundColor;
+          context.fillStyle = getComputedStyle(
+            dialog.querySelector(".sheet")!,
+          ).backgroundColor;
           context.fillRect(0, 0, 1, 1);
           return {
             width: rect.width,
@@ -288,11 +325,23 @@ for (const phone of [false, true]) {
         expect(dimensions.color).toEqual(
           dark ? [25, 28, 31, 255] : [245, 246, 247, 255],
         );
-        if (phone) expect(dimensions.width).toBe(390);
-        else {
-          expect(dimensions.width).toBeLessThan(1000);
-          expect(dimensions.left).toBeCloseTo((1280 - dimensions.width) / 2, 0);
-        }
+        const card = (await page.locator("camera-optics-card").boundingBox())!;
+        expect(dimensions.width).toBeCloseTo(card.width, 0);
+        expect(dimensions.left).toBeCloseTo(card.x, 0);
+        await page
+          .getByRole("button", { name: "HA header", exact: true })
+          .click();
+        expect(
+          await page.evaluate(
+            () =>
+              (
+                window as unknown as {
+                  historyFixture: { headerClicks: number };
+                }
+              ).historyFixture.headerClicks,
+          ),
+        ).toBe(1);
+        await expect(sheet.locator("dialog")).toBeVisible();
         for (const arrow of await navigation.locator(".day").all()) {
           const box = await arrow.boundingBox();
           expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -429,3 +478,146 @@ for (const phone of [false, true]) {
     }
   });
 }
+
+test("card-local sheet slides from the right, resizes media and keeps the timeline below it", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const sheet = await installHistory(page, false);
+  const dialog = sheet.locator("dialog");
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { historyFixture: { slideOffsets: number[] } }
+      ).historyFixture.slideOffsets.some((offset) => offset > 10),
+    ),
+  ).toBe(true);
+  await expect(sheet.locator("header .icon-button svg path")).toHaveAttribute(
+    "d",
+    /M18\.3 5\.71/,
+  );
+
+  const assertVerticalGeometry = async () => {
+    await expect
+      .poll(() =>
+        sheet.evaluate((element) => {
+          const root = element.shadowRoot!;
+          const media = root.querySelector(".media")!.getBoundingClientRect();
+          const navigation = root
+            .querySelector("wzc-recording-navigation")!
+            .getBoundingClientRect();
+          const body = root.querySelector(".body")!.getBoundingClientRect();
+          const rail = root
+            .querySelector("wzc-timeline")
+            ?.getBoundingClientRect();
+          return {
+            mediaClipped:
+              getComputedStyle(root.querySelector(".media")!).overflow ===
+              "hidden",
+            ordered:
+              media.bottom <= navigation.top + 1 &&
+              navigation.bottom <= body.top + 1,
+            railBelow:
+              !rail ||
+              (rail.top >= body.top - 1 && rail.bottom <= body.bottom + 1),
+          };
+        }),
+      )
+      .toEqual({ mediaClipped: true, ordered: true, railBelow: true });
+    const card = (await page.locator("camera-optics-card").boundingBox())!;
+    const overlay = (await dialog.boundingBox())!;
+    for (const key of ["x", "y", "width", "height"] as const)
+      expect(overlay[key]).toBeCloseTo(card[key], 0);
+  };
+
+  await assertVerticalGeometry();
+  const handle = sheet.getByRole("slider", {
+    name: "Camera stage height",
+    exact: true,
+  });
+  const media = sheet.locator(".media");
+  const originalHeight = (await media.boundingBox())!.height;
+  const grip = (await handle.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    grip.x + grip.width / 2,
+    grip.y + grip.height / 2 + 90,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await media.boundingBox())!.height)
+    .toBeGreaterThan(originalHeight + 50);
+  await assertVerticalGeometry();
+  const resizedHeight = (await media.boundingBox())!.height;
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        historyFixture: { setLoading(value: boolean): void };
+      }
+    ).historyFixture.setLoading(true),
+  );
+  await sheet.locator("wzc-recording-navigation .day").first().click();
+  await expect
+    .poll(async () => (await media.boundingBox())!.height)
+    .toBeCloseTo(resizedHeight, 0);
+  await assertVerticalGeometry();
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        historyFixture: { setLoading(value: boolean): void };
+      }
+    ).historyFixture.setLoading(false),
+  );
+  await assertVerticalGeometry();
+  await expect
+    .poll(async () => (await media.boundingBox())!.height)
+    .toBeCloseTo(resizedHeight, 0);
+  await dialog.screenshot({
+    path: testInfo.outputPath("history-card-desktop.png"),
+  });
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await assertVerticalGeometry();
+    await handle.focus();
+    await page.keyboard.press("End");
+    await assertVerticalGeometry();
+    await page.keyboard.press("Home");
+    await assertVerticalGeometry();
+  }
+  await dialog.screenshot({
+    path: testInfo.outputPath("history-card-phone.png"),
+  });
+  await page.getByRole("button", { name: "HA header", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await sheet.evaluate((element) => {
+    const offsets: number[] = [];
+    (window as unknown as { exitOffsets: number[] }).exitOffsets = offsets;
+    const sample = () => {
+      const surface = element.shadowRoot?.querySelector(".sheet");
+      if (surface)
+        offsets.push(
+          new DOMMatrixReadOnly(getComputedStyle(surface).transform).m41,
+        );
+      if (element.isConnected) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { exitOffsets: number[] }).exitOffsets.some(
+        (offset) => offset > 10,
+      ),
+    ),
+  ).toBe(true);
+});
