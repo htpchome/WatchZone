@@ -5,11 +5,10 @@ import {
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_SUSPEND_DIALOG_TAG,
   CAMERA_VIEW_TAG,
+  TOAST_REGION_TAG,
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { ActiveCameraSession } from "../../core/camera-session";
-import type { LivePresentationLease } from "../../core/recording-history";
-import { LivePresentationContext } from "../live-presentation-context";
 import type { CameraSessionContext } from "../camera-session-context";
 import type {
   FrigateFallbackTransport,
@@ -22,6 +21,7 @@ import {
 import { ToastManager } from "../../ui/toast/manager";
 import { renderIcon } from "../../ui/icons";
 import { cameraViewStyles } from "./camera-view.styles";
+import { recordingLoadingStyles } from "./recording.styles";
 import { stageResizeHandleStyles } from "./stage-resize-handle.styles";
 import { CameraAudioController } from "./live/audio.controller";
 import type {
@@ -31,7 +31,7 @@ import type {
 } from "./live/presentation";
 import "./live/presentation";
 import { CameraLiveSessionController } from "./live/session.controller";
-import { CameraPresentationHandoff } from "./live/presentation-handoff";
+import { CameraRecordingController } from "./recording.controller";
 import { CameraRuntimeController } from "./runtime.controller";
 import {
   CameraStageResizeController,
@@ -44,6 +44,7 @@ import type { CameraSuspendConfirmDetail } from "./suspend-dialog";
 import "./suspend-dialog";
 
 const presentationTag = unsafeStatic(CAMERA_LIVE_PRESENTATION_TAG);
+const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 
 /** Owns one camera view's live, runtime, audio, and stage presentation. */
@@ -105,13 +106,19 @@ export class CameraView extends LitElement {
   private readonly _stageResize = new CameraStageResizeController(
     this,
     (interaction) => this._handleStageResizeInteraction(interaction),
-    (scale) => this._presentation?.setBasePresentationScale(scale),
+    (scale) => {
+      this._presentation?.setBasePresentationScale(scale);
+      this._recording.element?.setBasePresentationScale(scale);
+    },
     (size) => this._handleStageSizeChange(size),
   );
   private _suspendDialogActive = false;
-  private _presentationEntityId?: string;
-  private _presentationContext?: CameraSessionContext;
-  private _presentationLease?: LivePresentationLease;
+  private readonly _recording = new CameraRecordingController(this, (message) =>
+    this._toasts.error(message ?? this.localize("media_player.load_failed"), {
+      key: "recording-stage",
+    }),
+  );
+  private _publishedContext?: CameraSessionContext;
 
   public active = false;
   public connect = false;
@@ -147,6 +154,13 @@ export class CameraView extends LitElement {
   }
 
   protected willUpdate(): void {
+    this._recording.configure(
+      this.cameraSession,
+      this.connect && this.entityId ? [this.entityId] : [],
+      this.api,
+      this.localize,
+      this.controlsEnabled,
+    );
     this._stageResize.setActive(this.active && this.resizeEnabled);
     this._stageResize.configure(this.entityId);
     this._stageResize.setSize({
@@ -191,7 +205,8 @@ export class CameraView extends LitElement {
       >
         <${presentationTag}
                 .active=${this.interactionActive}
-                class="live-presentation"
+                class=${this._recording.element ? "live-presentation covered" : "live-presentation"}
+                ?inert=${this._recording.active}
                 .available=${this.connect && this.available}
                 .controlsEnabled=${this.controlsEnabled}
                 .failed=${this._session.failed}
@@ -199,7 +214,7 @@ export class CameraView extends LitElement {
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
                 .localize=${this.localize}
                 .muted=${this._audio.muted}
-                .notices=${this._toasts.notices}
+                .notices=${this._recording.active ? [] : this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
                 .posterUrl=${this.posterUrl}
@@ -222,6 +237,9 @@ export class CameraView extends LitElement {
                 @camera-webrtc-decoded=${this._handleWebRtcDecoded}
                 @camera-webrtc-presented=${this._handleWebRtcPresented}
               ></${presentationTag}>
+        ${this._recording.element}
+      ${this._recording.renderLoading()}
+      ${this._recording.active ? staticHtml`<${toastRegionTag} .notices=${this._toasts.notices}></${toastRegionTag}>` : null}
         <button
           class="stage-resize-handle"
           type="button"
@@ -267,10 +285,10 @@ export class CameraView extends LitElement {
       ) ?? undefined,
     );
     this._presentation?.setBasePresentationScale(
-      this._presentationLease?.active
-        ? 1
-        : (this._groupPresentationScale ??
-            this._stageResize.mediaPresentationScale),
+      this._groupPresentationScale ?? this._stageResize.mediaPresentationScale,
+    );
+    this._recording.element?.setBasePresentationScale(
+      this._groupPresentationScale ?? this._stageResize.mediaPresentationScale,
     );
     this._audio.syncMediaState();
     this._publishCameraSession();
@@ -283,48 +301,16 @@ export class CameraView extends LitElement {
   }
 
   public disconnectedCallback(): void {
-    void this._presentationLease?.release();
-    if (this._presentationEntityId)
-      this._presentationContext?.livePresentation?.clear(
-        this._presentationEntityId,
-        this,
-      );
-    this._presentationContext?.clear(this);
-    this._presentationContext = undefined;
+    this._publishedContext?.clear(this);
+    this._publishedContext = undefined;
     this.cameraSession?.clear(this);
     super.disconnectedCallback();
   }
 
   private _publishCameraSession(): void {
-    if (this._presentationContext !== this.cameraSession) {
-      void this._presentationLease?.release();
-      if (this._presentationEntityId)
-        this._presentationContext?.livePresentation?.clear(
-          this._presentationEntityId,
-          this,
-        );
-      this._presentationContext?.clear(this);
-      this._presentationContext = this.cameraSession;
-    }
-    if (this._presentationEntityId !== this.entityId || !this.active) {
-      void this._presentationLease?.release();
-      if (this._presentationEntityId)
-        this.cameraSession?.livePresentation?.clear(
-          this._presentationEntityId,
-          this,
-        );
-      this._presentationEntityId = undefined;
-    }
-    if (this.active && this.entityId) {
-      this._presentationEntityId = this.entityId;
-      if (this.cameraSession) {
-        this.cameraSession.livePresentation ??= new LivePresentationContext();
-        this.cameraSession.livePresentation.register(
-          this.entityId,
-          this,
-          this._presentLive,
-        );
-      }
+    if (this._publishedContext !== this.cameraSession) {
+      this._publishedContext?.clear(this);
+      this._publishedContext = this.cameraSession;
     }
     if (!this.publishSession || !this.active || !this.entityId) {
       this.cameraSession?.clear(this);
@@ -340,6 +326,7 @@ export class CameraView extends LitElement {
       incomingStream: this._session.webRtcStream,
       label: this.label,
       muted: this._audio.muted,
+      recordedPlayback: this._recording.active,
       overlayVisible: this.overlayVisible,
       overlayOwner: this,
       holdOverlay: () => this._presentation?.holdOverlay() ?? (() => undefined),
@@ -347,44 +334,12 @@ export class CameraView extends LitElement {
       revealOverlay: () => this._presentation?.revealOverlay(),
       setMuted: (muted) => this._audio.setUserMuted(muted),
       setTalkAudioActive: (active) => this._audio.setTalkAudioActive(active),
-      zoomDisplay: (direction) => this._presentation?.zoomDisplay(direction),
+      zoomDisplay: (direction) =>
+        this._recording.element
+          ? this._recording.element.zoomDisplay(direction)
+          : this._presentation?.zoomDisplay(direction),
     });
   }
-
-  private readonly _presentLive = (
-    host: HTMLElement,
-  ): LivePresentationLease | undefined => {
-    if (
-      !this.active ||
-      !this.connect ||
-      !this.available ||
-      this._runtime.snapshot?.available === false ||
-      this._runtime.snapshot?.suspended === true
-    )
-      return undefined;
-    void this._presentationLease?.release();
-    const presentation = this._presentation;
-    const source = presentation?.parentElement;
-    if (
-      !presentation ||
-      !source ||
-      typeof presentation.showPopover !== "function"
-    )
-      return undefined;
-    const lease = new CameraPresentationHandoff(
-      presentation,
-      source,
-      host,
-      () => {
-        if (this._presentationLease === lease) {
-          this._presentationLease = undefined;
-          this.requestUpdate();
-        }
-      },
-    );
-    this._presentationLease = lease;
-    return lease;
-  };
 
   public getSession(): ActiveCameraSession | undefined {
     if (!this.entityId) return undefined;
@@ -398,6 +353,7 @@ export class CameraView extends LitElement {
       incomingStream: this._session.webRtcStream,
       label: this.label,
       muted: this._audio.muted,
+      recordedPlayback: this._recording.active,
       overlayVisible: this.overlayVisible,
       overlayOwner: this,
       holdOverlay: () => this._presentation?.holdOverlay() ?? (() => undefined),
@@ -405,29 +361,38 @@ export class CameraView extends LitElement {
       revealOverlay: () => this._presentation?.revealOverlay(),
       setMuted: (muted) => this._audio.setUserMuted(muted),
       setTalkAudioActive: (active) => this._audio.setTalkAudioActive(active),
-      zoomDisplay: (direction) => this._presentation?.zoomDisplay(direction),
+      zoomDisplay: (direction) =>
+        this._recording.element
+          ? this._recording.element.zoomDisplay(direction)
+          : this._presentation?.zoomDisplay(direction),
     };
   }
 
   public captureFrame(): Promise<Blob> {
     return (
+      this._recording.element?.captureFrame() ??
       this._presentation?.captureFrame() ??
       Promise.reject(new Error("The live frame is not ready yet."))
     );
   }
 
   public get activeVideo(): HTMLVideoElement | undefined {
-    return this._presentation?.activeVideo;
+    return (
+      this._recording.element?.activeVideo ?? this._presentation?.activeVideo
+    );
   }
 
   public performControl(
     action: import("./controls-overlay").CameraControlAction,
   ): void {
-    this._presentation?.performControl(action);
+    if (this._recording.element && action !== "suspend")
+      this._recording.element.performControl(action);
+    else this._presentation?.performControl(action);
   }
 
   public setMuted(muted: boolean): void {
-    this._audio.setUserMuted(muted);
+    if (this._recording.element) this._recording.element.setMuted(muted);
+    else this._audio.setUserMuted(muted);
   }
 
   public setGroupPresentationScale(scale: number): void {
@@ -475,10 +440,15 @@ export class CameraView extends LitElement {
     if (interaction.phase === "start") {
       this._stageSizeEvents.begin();
       presentation?.beginStageResizeReturn();
-    } else if (interaction.phase === "update")
+      this._recording.element?.beginStageResizeReturn();
+    } else if (interaction.phase === "update") {
       presentation?.updateStageResizeReturn(interaction.returnProgress);
-    else {
+      this._recording.element?.updateStageResizeReturn(
+        interaction.returnProgress,
+      );
+    } else {
       presentation?.endStageResizeReturn();
+      this._recording.element?.endStageResizeReturn();
       this._stageSizeEvents.end(this._stageResize.size);
     }
   }
@@ -565,7 +535,11 @@ export class CameraView extends LitElement {
       ?.getBoundingClientRect();
   }
 
-  static styles = [stageResizeHandleStyles, cameraViewStyles];
+  static styles = [
+    recordingLoadingStyles,
+    stageResizeHandleStyles,
+    cameraViewStyles,
+  ];
 }
 
 if (!customElements.get(CAMERA_VIEW_TAG)) {

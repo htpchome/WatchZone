@@ -97,7 +97,53 @@ describe("camera presentation retention", () => {
     vi.restoreAllMocks();
   });
 
-  it("promotes the existing live presentation without moving its DOM or media", async () => {
+  it("keeps published live audio controls independent from visible recorded media controls", async () => {
+    const { api, hlsVideo } = installHlsSession();
+    const context = new CameraSessionContext(),
+      view = createLiveView(api);
+    view.cameraSession = context;
+    document.body.append(view);
+    await view.updateComplete;
+    await vi.waitFor(() =>
+      expect(presentation(view)?.fallbackVideo).toBe(hlsVideo),
+    );
+    const owner = {};
+    context.recordingPlayback!.present("camera.front", owner, {
+      timestamp: 100,
+      scrubbing: true,
+    });
+    await vi.waitFor(() =>
+      expect(
+        view.shadowRoot?.querySelector("wzc-recording-stage"),
+      ).not.toBeNull(),
+    );
+    const stage = view.shadowRoot!.querySelector(
+      "wzc-recording-stage",
+    ) as HTMLElement & { setMuted(muted: boolean): void };
+    const setRecordedMuted = vi.spyOn(stage, "setMuted");
+    context.session!.setTalkAudioActive(true);
+    context.session!.setMuted(false);
+    expect(setRecordedMuted).not.toHaveBeenCalled();
+    expect(getMediaSessionManager().getCameraMuted("camera.front", true)).toBe(
+      false,
+    );
+    expect(hlsVideo.muted).toBe(false);
+    expect(view.getSession()?.muted).toBe(false);
+    view.setMuted(true);
+    expect(setRecordedMuted).toHaveBeenCalledExactlyOnceWith(true);
+    expect(getMediaSessionManager().getCameraMuted("camera.front", true)).toBe(
+      false,
+    );
+    context.session!.setMuted(true);
+    expect(getMediaSessionManager().getCameraMuted("camera.front", false)).toBe(
+      true,
+    );
+    expect(hlsVideo.muted).toBe(true);
+    context.recordingPlayback!.release(owner);
+    view.remove();
+  });
+
+  it("covers the attached live presentation during recorded playback and restores it without reconnecting", async () => {
     const { api, hlsVideo, factory } = installHlsSession();
     const context = new CameraSessionContext();
     const view = createLiveView(api);
@@ -107,70 +153,25 @@ describe("camera presentation retention", () => {
     await vi.waitFor(() =>
       expect(presentation(view)?.fallbackVideo).toBe(hlsVideo),
     );
-    const live = presentation(view);
-    expect(live).toBeDefined();
-    const originalParent = live?.parentElement;
-    let promoted = false;
-    live!.showPopover = vi.fn(() => {
-      promoted = true;
+    const live = presentation(view)!;
+    const parent = live.parentElement;
+    const owner = {};
+    context.recordingPlayback!.present("camera.front", owner, {
+      timestamp: 100,
+      scrubbing: true,
     });
-    live!.hidePopover = vi.fn(() => {
-      promoted = false;
-    });
-    const matches = live!.matches.bind(live);
-    vi.spyOn(live!, "matches").mockImplementation((selector) =>
-      selector === ":popover-open" ? promoted : matches(selector),
-    );
-    let sourceWidth = 320;
-    vi.spyOn(originalParent!, "getBoundingClientRect").mockImplementation(
-      () => new DOMRect(10, 20, sourceWidth, 180),
-    );
-    vi.spyOn(live!, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(10, 20, 320, 180),
-    );
-    const host = document.createElement("div");
-    document.body.append(host);
-    const lease = context.livePresentation?.present("camera.front", host);
-    expect(lease).toBeDefined();
-    expect(lease?.active).toBe(true);
-    expect(await lease?.ready).toBe(true);
-    expect(promoted).toBe(true);
-    expect(live?.parentElement).toBe(originalParent);
-    expect(host.firstElementChild).toBeNull();
-    sourceWidth = 240;
-    expect(await lease?.transition("source")).toBe(true);
-    expect(live?.style.width).toBe("240px");
-    view.controlsEnabled = false;
-    view.requestUpdate();
     await view.updateComplete;
-    expect(live?.parentElement).toBe(originalParent);
-    expect(presentation(view)?.fallbackVideo).toBe(hlsVideo);
-    expect(live?.controlsEnabled).toBe(false);
-    lease?.release();
-    lease?.release();
-    expect(lease?.active).toBe(false);
-    expect(promoted).toBe(false);
-    expect(live?.parentElement).toBe(originalParent);
+    expect(live.parentElement).toBe(parent);
+    expect(live.hasAttribute("inert")).toBe(true);
+    expect(context.session?.recordedPlayback).toBe(true);
+    context.recordingPlayback!.release(owner);
+    await view.updateComplete;
     expect(presentation(view)).toBe(live);
+    expect(live.parentElement).toBe(parent);
+    expect(live.hasAttribute("inert")).toBe(false);
+    expect(presentation(view)?.fallbackVideo).toBe(hlsVideo);
     expect(factory).toHaveBeenCalledOnce();
-    const replacement = new CameraSessionContext();
-    view.cameraSession = replacement;
-    await view.updateComplete;
-    expect(
-      context.livePresentation?.present("camera.front", host),
-    ).toBeUndefined();
-    expect(context.session).toBeUndefined();
-    const replacementLease = replacement.livePresentation?.present(
-      "camera.front",
-      host,
-    );
-    expect(live?.parentElement).toBe(originalParent);
-    expect(promoted).toBe(true);
-    replacementLease?.release();
     view.remove();
-    expect(
-      replacement.livePresentation?.present("camera.front", host),
-    ).toBeUndefined();
   });
 
   it("does not duplicate pending media connections during rapid carousel navigation", async () => {

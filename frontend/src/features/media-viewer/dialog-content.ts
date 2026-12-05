@@ -20,6 +20,7 @@ import "./media-information";
 import { renderRecordedMediaActions } from "./media-actions";
 import "./recorded-snapshot-player";
 import "./recorded-video-player";
+import "./recording-history/day-list";
 
 const snapshotPlayerTag = unsafeStatic(RECORDED_SNAPSHOT_PLAYER_TAG);
 const playerTag = unsafeStatic(RECORDED_VIDEO_PLAYER_TAG);
@@ -81,16 +82,22 @@ export class RecordedMediaDialogContent {
           )}</span
         >
       </div>
-      <div class="body">
+      <div class=${request?.history ? "body history-body" : "body"}>
         <div class="media-container">
           ${this._renderMedia(options)}
         </div>
-        <${informationTag}
-          class="media-information"
-          .locale=${options.api?.locale}
-          .localize=${options.localize}
-          .request=${request}
-        ></${informationTag}>
+        ${
+          request?.history
+            ? html`<wzc-recording-history-list
+                .api=${options.api}
+                .localize=${options.localize}
+                .descriptor=${request.history}
+                .viewer=${true}
+              ></wzc-recording-history-list>`
+            : staticHtml`<${informationTag}
+          class="media-information" .locale=${options.api?.locale} .localize=${options.localize} .request=${request}
+        ></${informationTag}>`
+        }
         <wzc-toast-region
           mode="overlay"
           .notices=${options.notices}
@@ -98,7 +105,7 @@ export class RecordedMediaDialogContent {
       </div>
       <div class="footer-actions">
         ${
-          request?.timeline
+          request?.timeline && !request.history
             ? html`<button
                 class=${`wzc-icon-button wzc-activity-action segment-action ${
                   this._segmentSelectionActive ? "active" : ""
@@ -155,6 +162,7 @@ export class RecordedMediaDialogContent {
           .api=${options.api}
           .localize=${options.localize}
           .request=${request}
+          .hideRecordingTools=${Boolean(request.history)}
           @${recordingSegmentStateEvent}=${this._handleSegmentState}
           >${options.mediaResizeControl}</${playerTag}
         >`
@@ -163,6 +171,7 @@ export class RecordedMediaDialogContent {
           .api=${options.api}
           .localize=${options.localize}
           .request=${request}
+          .hideRecordingTools=${Boolean(request.history)}
           @${recordingSegmentStateEvent}=${this._handleSegmentState}
         ></${playerTag}>${options.mediaResizeControl}`;
   }

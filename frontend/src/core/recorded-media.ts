@@ -50,7 +50,18 @@ export interface RecordedMediaActions {
   >;
 }
 
+export interface RecordedMediaDayHistory {
+  readonly roundedCorners?: boolean;
+  readonly shadows?: boolean;
+  readonly entityId: string;
+  readonly cameraLabel: string;
+  readonly selectedDate: string;
+  readonly view: "details" | "events";
+  readonly selectedReviewId?: string;
+}
+
 export interface RecordedMediaRequest {
+  readonly history?: RecordedMediaDayHistory;
   readonly initialTimestamp?: number;
   readonly onProgress?: (progress: RecordedMediaProgress) => void;
   readonly actions?: RecordedMediaActions;

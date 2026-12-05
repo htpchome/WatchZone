@@ -51,6 +51,15 @@ export const cameraGroupViewStyles = css`
     display: grid;
   }
 
+  .group.recorded .feeds {
+    position: relative;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .group.recorded .group-controls {
+    display: none;
+  }
+
   .feeds.side-by-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

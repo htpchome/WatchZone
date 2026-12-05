@@ -97,6 +97,17 @@ describe("two-way-talk component", () => {
         ),
       ).not.toBeNull(),
     );
+    const connection = manager._connection;
+    element.presentation = "overlay";
+    context.publish({}, { ...cameraSession(true), recordedPlayback: true });
+    await element.updateComplete;
+    expect(controls(element)).toBeUndefined();
+    expect(manager._connection).toBe(connection);
+    expect(connection?.close).not.toHaveBeenCalled();
+    element.presentation = "standard";
+    await element.updateComplete;
+    expect(controls(element)).not.toBeNull();
+    expect(manager._connection).toBe(connection);
   });
 
   it("uses the active-camera context without repeating capability requests", async () => {

@@ -14,6 +14,9 @@ import {
   RECORDING_SEGMENT_MANAGER_TAG,
   RECORDING_SCRUBBER_EVENT,
   RECORDING_SCRUBBER_TAG,
+  MEDIA_CONTROLS_TAG,
+  MEDIA_CONTROL_EVENT,
+  MEDIA_OVERLAY_INTERACTION_EVENT,
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import {
@@ -52,6 +55,16 @@ import type {
 } from "../../core/recorded-media";
 import { ZoomController } from "../../ui/zoom";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
+import { MediaOverlayVisibilityController } from "../../ui/media-overlay/visibility.controller";
+import type {
+  MediaControlDescriptor,
+  MediaControlEventDetail,
+} from "../../ui/media-overlay/controls";
+import "../../ui/media-overlay/controls";
+import {
+  captureVideoFrame,
+  downloadSnapshot,
+} from "../../ui/media-overlay/frame-capture";
 import { OwnedMotion, reducedMotionRequested } from "../../ui/motion";
 import { RecordedMediaPlaybackController } from "./recorded-media-playback.controller";
 import { recordedVideoPlayerStyles } from "./recorded-video-player.styles";
@@ -67,6 +80,11 @@ import type { RecordingScrubberEventDetail } from "./recording-scrubber";
 import "./recording-scrubber";
 
 const transportTag = unsafeStatic(RECORDED_VIDEO_TRANSPORT_TAG);
+const overlayControlsTag = unsafeStatic(MEDIA_CONTROLS_TAG);
+const overlayControlEvent = unsafeStatic(MEDIA_CONTROL_EVENT);
+const overlayInteractionEvent = unsafeStatic(MEDIA_OVERLAY_INTERACTION_EVENT);
+type RecordedOverlayAction =
+  "mute" | "fullscreen" | "picture_in_picture" | "snapshot";
 const transportEvent = unsafeStatic(RECORDED_VIDEO_TRANSPORT_EVENT);
 const recordingScrubberTag = unsafeStatic(RECORDING_SCRUBBER_TAG);
 const recordingScrubberEvent = unsafeStatic(RECORDING_SCRUBBER_EVENT);
@@ -82,19 +100,63 @@ export class RecordedVideoPlayer extends LitElement {
     localize: { attribute: false },
     request: { attribute: false },
     hideRecordingTools: { attribute: false, type: Boolean },
+    controlsMode: { attribute: false },
+    frameOverlay: { attribute: false },
+    externalLoading: { attribute: false },
+    controlsEnabled: { attribute: false, type: Boolean },
+    snapshotCapture: { attribute: false },
   };
 
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
   public request?: RecordedMediaRequest;
   public hideRecordingTools = false;
+  public frameOverlay?: HTMLCanvasElement;
+  public externalLoading = false;
+  public controlsMode: "transport" | "overlay" = "transport";
+  public controlsEnabled = true;
+  public snapshotCapture?: () => Promise<Blob>;
+
+  public get activeVideo(): HTMLVideoElement | undefined {
+    return this._video();
+  }
+  public get muted(): boolean {
+    return this._video()?.muted ?? true;
+  }
+  public captureFrame(): Promise<Blob> {
+    const video = this._video();
+    return video
+      ? captureVideoFrame(video)
+      : Promise.reject(new Error("The frame is not ready yet."));
+  }
+  public setMuted(muted: boolean): void {
+    if (this.muted !== muted) this._toggleMute();
+  }
+  public zoomDisplay(direction: "in" | "out"): void {
+    this._zoom.zoomBy(direction);
+  }
+  public performControl(action: RecordedOverlayAction): void {
+    if (action === "mute") this._toggleMute();
+    else if (action === "fullscreen") void this._toggleFullscreen();
+    else if (action === "picture_in_picture")
+      void this._togglePictureInPicture();
+    else void this._saveSnapshot();
+  }
 
   /** Seek within the current finite recording without replacing its source. */
   public seekToTimestamp(timestamp: number): void {
+    if (this._playbackLoading) {
+      this._pendingTimestamp = timestamp;
+      return;
+    }
     const timeline = this.request?.timeline;
     if (!timeline) return;
     this._seek(
-      recordingTimestampToMediaTime(timestamp, this._duration, timeline),
+      recordingTimestampToMediaTime(
+        timestamp,
+        finiteMediaValue(this._video()?.duration),
+        timeline,
+      ),
     );
   }
 
@@ -103,6 +165,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   public play(): void {
+    if (this._playbackLoading) return;
     const video = this._video();
     if (video) void playMediaElement(video).catch(() => this._reportError());
   }
@@ -148,6 +211,7 @@ export class RecordedVideoPlayer extends LitElement {
   private _paused = true;
   private _playbackLoading = true;
   private _initialPositionApplied = false;
+  private _pendingTimestamp?: number;
   private _remotePlaybackSourceAvailable = false;
   private _pictureInPictureActive = false;
   private _playbackRate = 1;
@@ -159,9 +223,17 @@ export class RecordedVideoPlayer extends LitElement {
   private _lastAudibleVolume?: number;
   private _volume = 1;
   private _volumeControllable = false;
+  private _snapshotPending = false;
   private readonly _loadingSpinnerMotion = new OwnedMotion();
   private _loadingSpinnerElement?: HTMLElement;
-  private readonly _zoom = new ZoomController(this);
+  private readonly _overlay = new MediaOverlayVisibilityController(this);
+  private readonly _zoom = new ZoomController(this, {
+    onActivation: (input) =>
+      input === "touch"
+        ? this._overlay.revealFromTouch()
+        : this._overlay.reveal(),
+    onTouchInteraction: () => this._overlay.revealFromTouch(),
+  });
   private readonly _playback = new RecordedMediaPlaybackController(
     () => this.api,
     () => this._reportError(),
@@ -222,6 +294,14 @@ export class RecordedVideoPlayer extends LitElement {
       <div
         class="viewport"
         tabindex="0"
+        @pointerenter=${this._overlay.handlePointerEnter}
+        @pointermove=${this._overlay.handlePointerMove}
+        @pointerleave=${this._overlay.handlePointerLeave}
+        @pointerdown=${this._overlay.handlePointerDown}
+        @pointerup=${this._overlay.handlePointerEnd}
+        @pointercancel=${this._overlay.handlePointerEnd}
+        @focusin=${this._overlay.handleFocusIn}
+        @focusout=${this._overlay.handleFocusOut}
         aria-label=${this.localize("media_player.zoom_view", {
           percent: Math.round(this._zoom.scale * 100),
         })}
@@ -243,6 +323,7 @@ export class RecordedVideoPlayer extends LitElement {
             @playing=${this._syncControlState}
             @pause=${this._syncControlState}
             @seeking=${this._handleSeeking}
+            @seeked=${this._handleSeeked}
             @ended=${this._handleSegmentPreviewEnded}
             @volumechange=${this._syncControlState}
             @webkitcurrentplaybacktargetiswirelesschanged=${
@@ -252,10 +333,11 @@ export class RecordedVideoPlayer extends LitElement {
             @leavepictureinpicture=${this._syncControlState}
             @webkitpresentationmodechanged=${this._syncControlState}
           ></video>
+          ${this.frameOverlay}
           ${
-            this._playbackLoading
+            (this.request && this._playbackLoading) || this.externalLoading
               ? staticHtml`<div
-                  class="loading-presentation"
+                  class=${this.frameOverlay ? "loading-presentation retained" : "loading-presentation"}
                   role="status"
                   aria-live="polite"
                 >
@@ -266,8 +348,23 @@ export class RecordedVideoPlayer extends LitElement {
           }
         </div>
         </div>
+        ${
+          this.controlsMode === "overlay" && this.controlsEnabled
+            ? staticHtml`<${overlayControlsTag}
+          class="overlay-controls"
+          .controls=${this._overlayDescriptors(fullscreenSupported, pictureInPictureSupported)}
+          .label=${this.localize("camera.controls")}
+          .visible=${this._overlay.visible}
+          .viewportEdge=${this._fullscreenActive}
+          @${overlayControlEvent}=${this._handleOverlayControl}
+          @${overlayInteractionEvent}=${() => this._overlay.reveal()}
+        ></${overlayControlsTag}>`
+            : null
+        }
       </div>
-      <${transportTag}
+      ${
+        this.controlsMode === "transport"
+          ? staticHtml`<${transportTag}
         class="transport-row"
         .currentTime=${this._currentTime}
         .airPlaySupported=${airplaySupported}
@@ -284,11 +381,13 @@ export class RecordedVideoPlayer extends LitElement {
         .volume=${this._volume}
         .volumeControllable=${this._volumeControllable}
         @${transportEvent}=${this._handleTransport}
-      ></${transportTag}>
+      ></${transportTag}>`
+          : null
+      }
     </div>
     <slot name="media-resize-handle"></slot>
     ${
-      timeline && !this.hideRecordingTools
+      timeline && !this.hideRecordingTools && this.controlsMode === "transport"
         ? staticHtml`<${recordingScrubberTag}
             .api=${this.api}
             .currentTimestamp=${mediaTimeToRecordingTimestamp(
@@ -306,7 +405,7 @@ export class RecordedVideoPlayer extends LitElement {
         : null
     }
     ${
-      timeline && !this.hideRecordingTools
+      timeline && !this.hideRecordingTools && this.controlsMode === "transport"
         ? staticHtml`<div class="playback-options">
             <span class="rate-label"
               >${this.localize("media_player.playback_speed")}</span
@@ -366,7 +465,7 @@ export class RecordedVideoPlayer extends LitElement {
         : null
     }
     ${
-      timeline && this._segment.active
+      timeline && this._segment.active && this.controlsMode === "transport"
         ? staticHtml`<${recordingSegmentManagerTag}
             .downloading=${this._segment.downloading}
             .exporting=${this._segment.exporting}
@@ -387,8 +486,19 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("request")) {
+    const overlay = this.controlsMode === "overlay";
+    this.toggleAttribute("overlay-controls", overlay);
+    this._overlay.setActive(overlay && this.controlsEnabled);
+    this._overlay.setInteractionEnabled(overlay && this.controlsEnabled);
+    if (
+      changed.has("request") &&
+      !sameHistoryRecording(
+        changed.get("request") as RecordedMediaRequest | undefined,
+        this.request,
+      )
+    ) {
       this._initialPositionApplied = false;
+      this._pendingTimestamp = undefined;
       this._playbackLoading = true;
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
@@ -405,7 +515,16 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("request") && changed.get("request") !== undefined) {
-      void this._loadRequest();
+      if (
+        sameHistoryRecording(
+          changed.get("request") as RecordedMediaRequest | undefined,
+          this.request,
+        )
+      ) {
+        if (this.request?.initialTimestamp !== undefined)
+          this.seekToTimestamp(this.request.initialTimestamp);
+        this.play();
+      } else void this._loadRequest();
     }
     this._syncLoadingSpinner();
     this._observeMediaPresentation();
@@ -440,6 +559,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _observeMediaPresentation(): void {
+    this._overlay.attach(this._viewport());
     this._zoom.attach(this._viewport(), this._video());
   }
 
@@ -451,12 +571,13 @@ export class RecordedVideoPlayer extends LitElement {
   };
 
   private _handlePlaybackReady(): void {
+    this._setPlaybackLoading(false);
     if (!this._initialPositionApplied) {
       this._initialPositionApplied = true;
-      const initial = this.request?.initialTimestamp;
+      const initial = this._pendingTimestamp ?? this.request?.initialTimestamp;
+      this._pendingTimestamp = undefined;
       if (initial !== undefined) this.seekToTimestamp(initial);
     }
-    this._setPlaybackLoading(false);
     this._syncMediaDimensions();
     this._syncMediaCapabilities();
     this._syncControlState();
@@ -475,7 +596,10 @@ export class RecordedVideoPlayer extends LitElement {
         request.timeline,
       ),
       paused: this._paused,
-      ready: !this._playbackLoading,
+      ready:
+        !this._playbackLoading &&
+        (this._video()?.readyState ?? 0) >= 2 &&
+        this._video()?.seeking !== true,
     };
     request.onProgress?.(progress);
     this.dispatchEvent(
@@ -582,6 +706,11 @@ export class RecordedVideoPlayer extends LitElement {
   private readonly _handleSeeking = (): void => {
     this._playback.resumeAfterSeek();
     this._syncControlState();
+  };
+
+  private readonly _handleSeeked = (): void => {
+    this._syncControlState();
+    this._emitProgress();
   };
 
   private readonly _togglePlayback = async (): Promise<void> => {
@@ -798,6 +927,75 @@ export class RecordedVideoPlayer extends LitElement {
       });
     }
   };
+
+  private _overlayDescriptors(
+    fullscreenSupported: boolean,
+    pipSupported: boolean,
+  ): readonly MediaControlDescriptor<RecordedOverlayAction>[] {
+    return [
+      {
+        action: "picture_in_picture",
+        active: this._pictureInPictureActive,
+        disabled: !pipSupported,
+        icon: "pipPopOut",
+        label: this.localize(
+          this._pictureInPictureActive ? "camera.exit_pip" : "camera.enter_pip",
+        ),
+      },
+      {
+        action: "snapshot",
+        pending: this._snapshotPending,
+        disabled: this._playbackLoading,
+        icon: "takeSnapshot",
+        label: this.localize(
+          this._snapshotPending
+            ? "camera.saving_snapshot"
+            : "camera.take_snapshot",
+        ),
+      },
+      {
+        action: "fullscreen",
+        active: this._fullscreenActive,
+        disabled: !fullscreenSupported,
+        icon: this._fullscreenActive ? "fullscreenExit" : "fullscreen",
+        label: this.localize(
+          this._fullscreenActive
+            ? "camera.exit_fullscreen"
+            : "camera.enter_fullscreen",
+        ),
+      },
+      {
+        action: "mute",
+        active: this._muted,
+        icon: this._muted ? "volumeOff" : "volumeOn",
+        label: this.localize(this._muted ? "camera.unmute" : "camera.mute"),
+      },
+    ];
+  }
+
+  private readonly _handleOverlayControl = (
+    event: CustomEvent<MediaControlEventDetail<RecordedOverlayAction>>,
+  ): void => {
+    event.stopPropagation();
+    this.performControl(event.detail.action);
+  };
+
+  private async _saveSnapshot(): Promise<void> {
+    if (this._snapshotPending) return;
+    this._snapshotPending = true;
+    this.requestUpdate();
+    try {
+      downloadSnapshot(
+        await (this.snapshotCapture?.() ?? this.captureFrame()),
+        this.request?.timeline?.entityId,
+      );
+    } catch {
+      this._reportControlError(this.localize("camera.snapshot_failed"));
+    } finally {
+      this._snapshotPending = false;
+      this.requestUpdate();
+    }
+  }
 
   private readonly _handleTransport = (
     event: CustomEvent<RecordedVideoTransportEventDetail>,
@@ -1107,4 +1305,30 @@ declare global {
   interface HTMLElementTagNameMap {
     [RECORDED_VIDEO_PLAYER_TAG]: RecordedVideoPlayer;
   }
+}
+
+/** Day-list selection can change while the same finite recording stays loaded. */
+function sameHistoryRecording(
+  previous: RecordedMediaRequest | undefined,
+  current: RecordedMediaRequest | undefined,
+): boolean {
+  return Boolean(
+    previous?.history &&
+    current?.history &&
+    previous.id === current.id &&
+    previous.history.entityId === current.history.entityId &&
+    previous.kind === current.kind &&
+    previous.preferredTransport === current.preferredTransport &&
+    previous.sources.length === current.sources.length &&
+    previous.sources.every((source, index) => {
+      const next = current.sources[index]!;
+      return (
+        source.url === next.url &&
+        source.transport === next.transport &&
+        source.content_type === next.content_type &&
+        Boolean(source.remote_playback_only) ===
+          Boolean(next.remote_playback_only)
+      );
+    }),
+  );
 }

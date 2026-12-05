@@ -201,11 +201,22 @@ export class CameraAudioController implements ReactiveController {
     this._syncEffectiveMute(false);
   }
 
+  private get _forcedMuted(): boolean {
+    // Explicit talk owns live receive audio during recorded viewing. Document
+    // and presentation safety reasons continue to mute that same retained peer.
+    return (
+      this._forcedMuteReasons.size >
+      (this._talkAudioActive && this._forcedMuteReasons.has("recorded-media")
+        ? 1
+        : 0)
+    );
+  }
+
   private _syncEffectiveMute(attemptPlayback: boolean): void {
     const muted =
       (this._talkUnmuteOverride ? false : this._desiredMuted) ||
       this._autoplayBlocked ||
-      this._forcedMuteReasons.size > 0;
+      this._forcedMuted;
     const changed = muted !== this._muted;
     this._muted = muted;
     this.syncMediaState();
@@ -216,7 +227,7 @@ export class CameraAudioController implements ReactiveController {
         if (
           this._activeVideo !== video ||
           this._desiredMuted ||
-          this._forcedMuteReasons.size > 0
+          this._forcedMuted
         )
           return;
         this._autoplayBlocked = true;

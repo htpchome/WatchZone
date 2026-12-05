@@ -39,7 +39,7 @@ import { ZoomController } from "../../../ui/zoom";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 import type { PresentedSource } from "./session.controller";
 import { CameraLiveControlController } from "./control.controller";
-import { captureVideoFrame } from "./frame-capture";
+import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
 import { renderCameraSuspendedPresentation } from "../suspended-presentation";
 import {

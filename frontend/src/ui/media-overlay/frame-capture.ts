@@ -21,6 +21,10 @@ export async function captureVideoFrame(
     throw new Error("Snapshot capture is not supported in this browser.");
   }
   context.drawImage(video, 0, 0, width, height);
+  return captureCanvasFrame(canvas);
+}
+
+export function captureCanvasFrame(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {

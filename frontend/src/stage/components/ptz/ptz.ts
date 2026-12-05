@@ -93,7 +93,9 @@ export class PtzComponent extends LitElement {
     if (this.cameraSession)
       this._session.configure(this.api, this.cameraSession, this.cameras);
     const camera = this._session.camera;
-    this._overlay.configure(camera);
+    const hidden = this.presentation === "overlay" && camera?.recordedPlayback;
+    this._overlay.configure(hidden ? undefined : camera);
+    if (hidden) this._stop();
     const cameraEntityId = camera?.entityId;
     const cameraChanged =
       cameraEntityId !== undefined &&
@@ -108,7 +110,12 @@ export class PtzComponent extends LitElement {
   protected render() {
     const camera = this._session.camera;
     const capability = this._session.capability;
-    if (!camera || !capability?.supported) return nothing;
+    if (
+      !camera ||
+      !capability?.supported ||
+      (this.presentation === "overlay" && camera.recordedPlayback)
+    )
+      return nothing;
     if (this.presentation === "panel") {
       return this._renderPanel(capability);
     }

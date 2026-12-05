@@ -1,8 +1,9 @@
 import { APP_ID } from "./constants";
-import type { RecordingHour } from "../api/recordings";
+import type { RecordingHour, RecordingPreview } from "../api/recordings";
+import type { RecordedMediaRequest } from "./recorded-media";
 
+export const RECORDING_HISTORY_LIST_TAG = `${APP_ID}-recording-history-list`;
 export const RECORDING_HISTORY_TAG = `${APP_ID}-recording-history`;
-export const RECORDING_HISTORY_CLOSE_EVENT = `${APP_ID}-recording-history-close`;
 export const RECORDING_NAVIGATION_TAG = `${APP_ID}-recording-navigation`;
 export const RECORDING_NAVIGATION_EVENT = `${APP_ID}-recording-navigation`;
 
@@ -24,26 +25,21 @@ export interface RecordingHistoryBinding {
   selectDate(date: string): void;
 }
 
-/** Presentation ownership only; the Camera owner retains transport and audio. */
-export interface LivePresentationLease {
-  readonly active: boolean;
-  readonly ready: Promise<boolean>;
-  transition(to: "source" | "target"): Promise<boolean>;
-  release(): Promise<boolean>;
-}
-
-export interface RecordingHistoryLivePort {
-  attach(host: HTMLElement): LivePresentationLease | undefined;
-  subscribe?(listener: () => void): () => void;
+/** Finite media presented inside Camera's existing stage; undefined returns Live. */
+export interface RecordingStagePlayback {
+  readonly request?: RecordedMediaRequest;
+  readonly timestamp: number;
+  readonly scrubbing: boolean;
+  readonly preview?: RecordingPreview;
+  readonly pending?: boolean;
+  readonly onPreviewError?: () => void;
 }
 
 export interface RecordingHistoryRequest {
-  /** Public card boundary supplied by Stage composition, independent of viewport. */
-  readonly anchor: HTMLElement;
   readonly binding: RecordingHistoryBinding;
   readonly initialTimestamp?: number;
   readonly initialView: Exclude<RecordingView, "hourly">;
-  readonly livePort?: RecordingHistoryLivePort;
+  readonly onPlayback: (state: RecordingStagePlayback | undefined) => void;
   readonly onPosition?: (entityId: string, timestamp: number) => void;
 }
 

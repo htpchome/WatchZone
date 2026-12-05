@@ -45,10 +45,15 @@ export const cameraViewStyles = css`
     --wzc-live-shadow: none;
   }
 
-  .live-presentation:not([popover]) {
+  .live-presentation {
     position: absolute;
     inset: 0;
     block-size: auto;
+  }
+
+  .live-presentation.covered {
+    z-index: 0;
+    pointer-events: none;
   }
 
   .stage-resize-handle {

@@ -10,6 +10,25 @@ export const recordedVideoPlayerStyles = css`
     min-inline-size: 0;
   }
 
+  :host([overlay-controls]),
+  :host([overlay-controls]) .player-frame {
+    block-size: 100%;
+  }
+
+  :host([overlay-controls]) .viewport {
+    block-size: 100%;
+    aspect-ratio: auto;
+    max-block-size: none;
+  }
+
+  .overlay-controls {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    padding-inline: var(--wzc-camera-overlay-inset, 0.5rem);
+    --wzc-media-controls-inline-alignment: end;
+  }
+
   :host([recording-timeline]) {
     aspect-ratio: auto;
     background: var(--wzc-recording-scrubber-surface);
@@ -102,6 +121,15 @@ export const recordedVideoPlayerStyles = css`
     will-change: transform;
   }
 
+  canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
   .loading-presentation {
     align-items: center;
     background: var(--wzc-recorded-media-background);
@@ -115,6 +143,10 @@ export const recordedVideoPlayerStyles = css`
     pointer-events: none;
     position: absolute;
     z-index: 1;
+  }
+
+  .loading-presentation.retained {
+    background: transparent;
   }
 
   .loading-spinner {

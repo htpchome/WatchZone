@@ -73,7 +73,9 @@ export class TwoWayTalkComponent extends LitElement {
       );
     }
     this._overlay.configure(
-      this.presentation === "overlay" ? this._session.camera : undefined,
+      this.presentation === "overlay" && !this._session.camera?.recordedPlayback
+        ? this._session.camera
+        : undefined,
     );
   }
 
@@ -83,6 +85,7 @@ export class TwoWayTalkComponent extends LitElement {
     const connecting = this._session.connecting;
     if (
       !camera ||
+      (this.presentation === "overlay" && camera.recordedPlayback) ||
       (!this._session.supported &&
         !this._session.supportPending &&
         !active &&

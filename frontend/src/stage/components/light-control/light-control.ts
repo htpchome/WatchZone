@@ -82,8 +82,17 @@ export class LightControlComponent extends LitElement {
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     this._bindCameraContext();
     this._overlay.configure(
-      this.presentation === "overlay" ? this._activeCamera : undefined,
+      this.presentation === "overlay" && !this._activeCamera?.recordedPlayback
+        ? this._activeCamera
+        : undefined,
     );
+    if (
+      this.presentation === "overlay" &&
+      this._activeCamera?.recordedPlayback
+    ) {
+      this._cancelPress();
+      if (this._openLightId) this._closeDimmer();
+    }
     if (changed.has("hass") && changed.get("hass") !== undefined) {
       this._optimisticLevels.clear();
     }
@@ -104,7 +113,13 @@ export class LightControlComponent extends LitElement {
   protected render() {
     const camera = this._activeCamera;
     const configs = this._activeConfigs();
-    if (!camera || configs.length === 0 || !this.hass) return nothing;
+    if (
+      !camera ||
+      configs.length === 0 ||
+      !this.hass ||
+      (this.presentation === "overlay" && camera.recordedPlayback)
+    )
+      return nothing;
     const lights = [
       ...new Map(
         configs

@@ -62,24 +62,6 @@ export const exportsStyles = css`
     min-inline-size: min(14rem, 100%);
   }
 
-  .case-tabs button {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-block-end: 2px solid transparent;
-    border-radius: 0;
-    color: var(--wzc-color-text-2);
-    cursor: pointer;
-    display: inline-flex;
-    font: inherit;
-    font-weight: var(--wzc-font-weight-semibold);
-    gap: 0.4rem;
-    justify-content: center;
-    min-block-size: 2.75rem;
-    padding: 0.45rem 0.65rem;
-    -webkit-tap-highlight-color: transparent;
-  }
-
   .case-tabs button > span:first-child,
   .case-tabs button > ha-icon {
     block-size: 1.15rem;
@@ -104,12 +86,6 @@ export const exportsStyles = css`
     --mdc-icon-size: 1.15rem;
   }
 
-  .case-tabs button[aria-selected="true"] {
-    border-block-end-color: var(--wzc-color-primary);
-    color: var(--wzc-color-primary);
-  }
-
-  .case-tabs button:focus-visible,
   .case-control:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 1px;
@@ -154,12 +130,6 @@ export const exportsStyles = css`
   .case-control:hover {
     background: var(--wzc-color-fill-primary);
     color: var(--wzc-color-primary);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .case-tabs button:hover {
-      color: var(--wzc-color-primary);
-    }
   }
 
   .scroller {

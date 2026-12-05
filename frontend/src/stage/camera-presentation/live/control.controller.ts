@@ -15,7 +15,7 @@ import {
 } from "../../../core/picture-in-picture";
 import type { ToastSeverity } from "../../../ui/toast/manager";
 import type { CameraControlAction } from "../controls-overlay";
-import { downloadSnapshot } from "./frame-capture";
+import { downloadSnapshot } from "../../../ui/media-overlay/frame-capture";
 
 interface CameraLiveControlOptions {
   readonly captureFrame: () => Promise<Blob>;

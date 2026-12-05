@@ -13,6 +13,7 @@ import type { RecordedMediaRequest } from "../src/core/recorded-media";
 import type { ReviewMediaDialog } from "../src/features/media-viewer/review-media-dialog";
 import { mediaViewerPresentation } from "../src/features/media-viewer/presentation";
 import type { RecordedSnapshotPlayer } from "../src/features/media-viewer/recorded-snapshot-player";
+import { RecordedMediaPlaybackController } from "../src/features/media-viewer/recorded-media-playback.controller";
 import type { RecordedVideoPlayer } from "../src/features/media-viewer/recorded-video-player";
 import type { RecordedVideoTransport } from "../src/features/media-viewer/transport-controls";
 import type { RecordedVideoViewer } from "../src/features/media-viewer/recorded-video-viewer";
@@ -96,6 +97,10 @@ describe("recorded media player", () => {
     await player.updateComplete;
     const video = player.shadowRoot!.querySelector("video")!;
     Object.defineProperty(video, "duration", { configurable: true, value: 60 });
+    Object.defineProperty(video, "readyState", {
+      configurable: true,
+      value: 2,
+    });
     await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
     video.dispatchEvent(new Event("loadeddata"));
     await vi.waitFor(() => expect(video.currentTime).toBe(25));
@@ -115,6 +120,145 @@ describe("recorded media player", () => {
     expect(onProgress).toHaveBeenLastCalledWith(
       expect.objectContaining({ timestamp: 145 }),
     );
+  });
+
+  it("keeps the latest wall-clock seek while its finite source is still loading", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.api = {
+      callWS: vi.fn().mockResolvedValue({ path: "/clip.mp4" }),
+      resolveUrl: (path: string) => `https://ha.local${path}`,
+    } as unknown as RecordedVideoPlayer["api"];
+    const onProgress = vi.fn();
+    player.request = {
+      ...request,
+      initialTimestamp: 101,
+      onProgress,
+      timeline: {
+        entityId: "camera.front",
+        camera: "front",
+        startTime: 100,
+        endTime: 110,
+        availableStartTime: 100,
+        availableEndTime: 110,
+        selectionStartTime: 100,
+        selectionEndTime: 110,
+        selectionSpans: [{ startTime: 100, endTime: 110 }],
+        spans: [{ startTime: 100, endTime: 110, mediaOffset: 0 }],
+        markers: [],
+      },
+    };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
+    player.seekToTimestamp(104);
+    player.seekToTimestamp(107);
+    Object.defineProperties(video, {
+      duration: { configurable: true, value: 10 },
+      readyState: { configurable: true, value: 2 },
+      seeking: { configurable: true, value: true },
+    });
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() => expect(video.currentTime).toBe(7));
+    expect(onProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ timestamp: 107, ready: false }),
+    );
+    Object.defineProperty(video, "seeking", {
+      configurable: true,
+      value: false,
+    });
+    video.dispatchEvent(new Event("seeked"));
+    expect(onProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ timestamp: 107, ready: true }),
+    );
+  });
+
+  it("reuses a day-list hour and keeps only its latest seek, while changed sources and ordinary requests reload", async () => {
+    const load = vi.spyOn(RecordedMediaPlaybackController.prototype, "load");
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.api = {
+      callWS: vi.fn().mockImplementation(async (message: { path: string }) => ({
+        path: message.path,
+      })),
+      resolveUrl: (path: string) => `https://ha.local${path}`,
+    } as unknown as RecordedVideoPlayer["api"];
+    const hour: RecordedMediaRequest = {
+      ...request,
+      id: "history:hour:revision",
+      initialTimestamp: 101,
+      history: {
+        entityId: "camera.front",
+        cameraLabel: "Front",
+        selectedDate: "2026-12-05",
+        view: "details",
+        selectedReviewId: "first",
+      },
+      timeline: {
+        entityId: "camera.front",
+        camera: "front",
+        startTime: 100,
+        endTime: 110,
+        availableStartTime: 100,
+        availableEndTime: 110,
+        selectionStartTime: 100,
+        selectionEndTime: 110,
+        selectionSpans: [{ startTime: 100, endTime: 110 }],
+        spans: [{ startTime: 100, endTime: 110, mediaOffset: 0 }],
+        markers: [],
+      },
+    };
+    player.request = hour;
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
+    player.request = {
+      ...hour,
+      initialTimestamp: 104,
+      history: { ...hour.history!, selectedReviewId: "second" },
+      sources: hour.sources.map((source) => ({ ...source })),
+    };
+    await player.updateComplete;
+    player.request = {
+      ...hour,
+      initialTimestamp: 107,
+      history: { ...hour.history!, selectedReviewId: "third" },
+    };
+    await player.updateComplete;
+    expect(load).toHaveBeenCalledOnce();
+    Object.defineProperties(video, {
+      duration: { configurable: true, value: 10 },
+      readyState: { configurable: true, value: 2 },
+    });
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() => expect(video.currentTime).toBe(7));
+    player.request = {
+      ...hour,
+      initialTimestamp: 103,
+      history: { ...hour.history!, selectedReviewId: "fourth" },
+    };
+    await player.updateComplete;
+    expect(video.currentTime).toBe(3);
+    expect(load).toHaveBeenCalledOnce();
+    player.request = {
+      ...player.request,
+      sources: [{ ...hour.sources[0]!, url: "/changed.mp4" }],
+    };
+    await player.updateComplete;
+    expect(load).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(video.src).toBe("https://ha.local/changed.mp4"),
+    );
+    player.request = { ...player.request, history: undefined };
+    await player.updateComplete;
+    expect(load).toHaveBeenCalledTimes(3);
+    player.request = { ...player.request, initialTimestamp: 103 };
+    await player.updateComplete;
+    expect(load).toHaveBeenCalledTimes(4);
   });
 
   it("keeps every recorded-media modal distinct while sharing one video player", async () => {
@@ -302,6 +446,30 @@ describe("recorded media player", () => {
       "cast",
       "airplay",
     ]);
+  });
+
+  it("uses only shared live-style overlay controls for main-camera recordings", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.controlsMode = "overlay";
+    document.body.append(player);
+    await player.updateComplete;
+    const controls = player.shadowRoot!.querySelector(
+      "wzc-media-controls",
+    ) as LitElement;
+    await controls.updateComplete;
+    expect(
+      [
+        ...controls.shadowRoot!.querySelectorAll<HTMLElement>("[data-control]"),
+      ].map((button) => button.dataset.control),
+    ).toEqual(["picture_in_picture", "snapshot", "fullscreen", "mute"]);
+    expect(
+      player.shadowRoot!.querySelector("wzc-recorded-video-transport"),
+    ).toBeNull();
+    expect(
+      player.shadowRoot!.querySelector("wzc-recording-scrubber"),
+    ).toBeNull();
   });
 
   it("uses a signed native HLS source for alert recording ranges", async () => {

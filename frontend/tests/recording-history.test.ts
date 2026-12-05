@@ -7,7 +7,7 @@ import type {
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import type { RecordingHistorySnapshot } from "../src/core/recording-history";
 import { RecordingHistoryController } from "../src/features/media-viewer/recording-history/controller";
-import { RecordingHistoryPreview } from "../src/features/media-viewer/recording-history/preview";
+import { RecordingPreviewDecoder } from "../src/features/media-viewer/recording-stage/preview";
 
 const emptyTimeline: RecordingTimelineWindow = {
   motion_status: "ready",
@@ -121,7 +121,7 @@ describe("recording history requests and preview lifetime", () => {
       resolveUrl: (path: string) => path,
     } as unknown as HomeAssistantApi;
     const changed = vi.fn();
-    const preview = new RecordingHistoryPreview(
+    const preview = new RecordingPreviewDecoder(
       () => api,
       () => canvas,
       changed,
@@ -171,7 +171,7 @@ describe("recording history requests and preview lifetime", () => {
       resolveUrl: (path: string) => path,
     } as unknown as HomeAssistantApi;
     const changed = vi.fn();
-    const preview = new RecordingHistoryPreview(
+    const preview = new RecordingPreviewDecoder(
       () => api,
       () => canvas,
       changed,

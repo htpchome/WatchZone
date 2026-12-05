@@ -54,6 +54,7 @@ import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { ExportFilterContext } from "../../export-filter-context";
 import { ExportsController } from "./exports.controller";
 import { exportsStyles } from "./exports.styles";
+import { tabStyles } from "../../../ui/tab.styles";
 
 /** Mixed-camera persistent export library. */
 export class ExportsModule extends LitElement {
@@ -257,6 +258,7 @@ export class ExportsModule extends LitElement {
               aria-label=${this.localize("cases.navigation")}
             >
               <button
+                class="tab"
                 type="button"
                 role="tab"
                 aria-selected=${this._activePage === "exports"}
@@ -266,6 +268,7 @@ export class ExportsModule extends LitElement {
                 <span>${this.localize("exports.header")}</span>
               </button>
               <button
+                class="tab"
                 type="button"
                 role="tab"
                 aria-selected=${this._activePage === "cases"}
@@ -1526,7 +1529,12 @@ export class ExportsModule extends LitElement {
     this._scrollTopVisibility.scrollToTop();
   };
 
-  static styles = [buttonBaseStyles, bottomSheetStyles, exportsStyles];
+  static styles = [
+    buttonBaseStyles,
+    bottomSheetStyles,
+    tabStyles,
+    exportsStyles,
+  ];
 }
 
 if (!customElements.get(EXPORTS_TAG)) {

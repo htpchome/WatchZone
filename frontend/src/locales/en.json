@@ -1,4 +1,6 @@
 {
+  "navigation.previous": "Prev",
+  "navigation.next": "Next",
   "common.top": "Top",
   "common.close": "Close",
   "common.add": "Add",

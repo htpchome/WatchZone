@@ -7318,7 +7318,8 @@ test("switches activity and recordings through the shared media calendar", async
     .getByRole("tab", { name: "Timeline", exact: true })
     .click();
   const history = recordings.locator("wzc-recording-history");
-  await expect(history.locator("dialog")).toBeVisible();
+  await expect(history.locator("wzc-timeline")).toBeVisible();
+  await expect(history.locator("dialog")).toHaveCount(0);
   const restoredPosition = await history.evaluate(
     (element) =>
       (element as HTMLElement & { request: { initialTimestamp?: number } })
@@ -7330,10 +7331,10 @@ test("switches activity and recordings through the shared media calendar", async
   expect(restoredPosition).toBeLessThan(
     Date.UTC(2026, 10, 8, 10) / 1000 + 1620,
   );
-  await expect(history.locator("wzc-recording-navigation .date")).toContainText(
-    "Sun, Nov 8",
-  );
-  await history
+  await expect(
+    recordings.locator("wzc-recording-navigation .date"),
+  ).toContainText("Sun, Nov 8");
+  await recordings
     .locator("wzc-recording-navigation")
     .getByRole("tab", { name: "Hourly", exact: true })
     .click();

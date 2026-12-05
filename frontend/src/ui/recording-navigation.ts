@@ -12,6 +12,7 @@ import type {
 } from "../core/recording-history";
 import { renderIcon } from "./icons";
 import { recordingNavigationStyles } from "./recording-navigation.styles";
+import { tabStyles } from "./tab.styles";
 
 /** Shared recording view/day controls; selection remains with the caller. */
 export class RecordingNavigation extends LitElement {
@@ -42,6 +43,7 @@ export class RecordingNavigation extends LitElement {
           ${(["hourly", "timeline", "details", "events"] as const).map(
             (view) => html`
               <button
+                class="tab"
                 type="button"
                 role="tab"
                 aria-selected=${this.view === view}
@@ -70,7 +72,12 @@ export class RecordingNavigation extends LitElement {
       ?disabled=${!date}
       @click=${() => this._emit({ kind: "day", direction })}
     >
-      ${renderIcon(direction === -1 ? "arrowLeft" : "arrowRight")}
+      <span class="day-circle" aria-hidden="true"
+        >${renderIcon(direction === -1 ? "chevronLeft" : "chevronRight")}</span
+      >
+      <span class="day-label"
+        >${this.localize(direction === -1 ? "navigation.previous" : "navigation.next")}</span
+      >
     </button>`;
   }
 
@@ -84,7 +91,7 @@ export class RecordingNavigation extends LitElement {
     );
   }
 
-  public static styles = recordingNavigationStyles;
+  public static styles = [tabStyles, recordingNavigationStyles];
 }
 
 if (!customElements.get(RECORDING_NAVIGATION_TAG))

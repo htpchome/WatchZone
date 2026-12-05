@@ -42,7 +42,7 @@ import { CameraLiveSessionController } from "../../camera-presentation/live/sess
 import {
   captureVideoFrame,
   downloadSnapshot,
-} from "../../camera-presentation/live/frame-capture";
+} from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "../../camera-presentation/live/source-label";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";

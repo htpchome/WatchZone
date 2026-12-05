@@ -5,11 +5,67 @@ import { CameraAudioController } from "../src/stage/camera-presentation/live/aud
 
 describe("camera audio controller talk policy", () => {
   let controller: CameraAudioController | undefined;
+  const recordedOwner = {};
 
   afterEach(() => {
+    getMediaSessionManager().releaseForcedMute(recordedOwner);
     controller?.hostDisconnected();
     controller = undefined;
     vi.restoreAllMocks();
+  });
+
+  it("lets explicit talk bypass recorded viewing mute while preserving user speaker preference", () => {
+    const manager = getMediaSessionManager(),
+      entityId = "camera.recorded-talk-policy";
+    manager.setCameraMuted(entityId, true);
+    controller = createController();
+    controller.hostConnected();
+    controller.configure(entityId, false, false, true);
+    manager.acquireForcedMute(recordedOwner);
+    expect(controller.muted).toBe(true);
+    controller.setTalkAudioActive(true);
+    expect(controller.muted).toBe(false);
+    controller.setUserMuted(false);
+    expect(manager.getCameraMuted(entityId, true)).toBe(false);
+    controller.setUserMuted(true);
+    expect(controller.muted).toBe(true);
+    controller.setUserMuted(false);
+    expect(controller.muted).toBe(false);
+    controller.setTalkAudioActive(false);
+    expect(controller.muted).toBe(true);
+    expect(manager.getCameraMuted(entityId, true)).toBe(false);
+    manager.releaseForcedMute(recordedOwner);
+    expect(controller.muted).toBe(false);
+  });
+
+  it("continues to force mute hidden, frozen and inactive live audio during talk and recording", () => {
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("visible");
+    controller = createController();
+    controller.hostConnected();
+    controller.configure("camera.recorded-talk-safety", false, false, true);
+    getMediaSessionManager().acquireForcedMute(recordedOwner);
+    controller.setTalkAudioActive(true);
+    expect(controller.muted).toBe(false);
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(controller.muted).toBe(true);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(controller.muted).toBe(false);
+    document.dispatchEvent(new Event("freeze"));
+    expect(controller.muted).toBe(true);
+    document.dispatchEvent(new Event("resume"));
+    expect(controller.muted).toBe(false);
+    controller.configure(
+      "camera.recorded-talk-safety",
+      false,
+      false,
+      false,
+      false,
+    );
+    expect(controller.muted).toBe(true);
   });
 
   it("unmutes an explicitly muted camera while talk is active", () => {

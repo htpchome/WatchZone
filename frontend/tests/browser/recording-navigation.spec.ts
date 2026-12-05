@@ -1,0 +1,148 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function installNavigation(page: Page) {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const navigationSource = "/src/ui/recording-navigation.ts";
+    const exportsSource = "/src/stage/modules/exports/exports.ts";
+    const selectionSource = "/src/stage/camera-selection-context.ts";
+    const { RecordingNavigation } = await import(navigationSource);
+    const { ExportsModule } = await import(exportsSource);
+    const { CameraSelectionContext } = await import(selectionSource);
+    const selection = new CameraSelectionContext();
+    selection.publish(
+      "camera",
+      {},
+      {
+        items: [{ entityId: "camera.front", label: "Front" }],
+        activeEntityId: "camera.front",
+      },
+    );
+    const exports = new ExportsModule();
+    exports.targetModuleId = "camera";
+    exports.cameraSelection = selection;
+    exports.api = {
+      identity: {},
+      resolveUrl: (path: string) => path,
+      callWS: async ({ type }: { type: string }) =>
+        type.endsWith("cases/list")
+          ? {
+              scopes: [
+                { id: "scope", entity_id: "camera.front", name: "Source" },
+              ],
+              items: [
+                {
+                  id: "case",
+                  name: "Case",
+                  scope_id: "scope",
+                  entity_id: "camera.front",
+                  created_time: 1,
+                  updated_time: 1,
+                },
+              ],
+            }
+          : { items: [] },
+    };
+    const navigation = new RecordingNavigation();
+    navigation.previousDate = "2026-12-03";
+    navigation.nextDate = "2026-12-05";
+    navigation.dateLabel = "Friday, Dec 4";
+    navigation.locale = { language: "en", time_zone: "UTC" };
+    const intents: unknown[] = [];
+    navigation.addEventListener("wzc-recording-navigation", (event: Event) =>
+      intents.push((event as CustomEvent).detail),
+    );
+    (window as unknown as { navigationIntents: unknown[] }).navigationIntents =
+      intents;
+    navigation.style.inlineSize = "900px";
+    exports.style.cssText = "inline-size:900px;block-size:400px";
+    document.body.style.cssText =
+      "margin:16px;--wzc-font-family:Arial,sans-serif;--wzc-font-size-medium:16px;--wzc-font-size-small:12px;--wzc-font-weight-semibold:600;--wzc-color-primary:rgb(0,130,170);--wzc-color-text-1:rgb(30,30,30);--wzc-color-text-2:rgb(80,80,80);--wzc-color-fill-primary:rgba(0,130,170,.16);--wzc-radius-pill:999px;--wzc-round-button-background:rgb(80,80,80);--wzc-round-button-color:rgb(245,245,245);--wzc-export-list-padding:4px;";
+    document.body.replaceChildren(navigation, exports);
+  });
+  await expect(page.locator("wzc-recording-navigation .tab")).toHaveCount(4);
+  await expect(page.locator("wzc-exports .case-tabs .tab")).toHaveCount(2);
+}
+
+test("shared tabs keep typography, hover and distinct strip alignments", async ({
+  page,
+}, testInfo) => {
+  await installNavigation(page);
+  const tabs = page.getByRole("tab");
+  const typography = await tabs.evaluateAll((elements) =>
+    elements.map((element) => {
+      const style = getComputedStyle(element);
+      return { size: style.fontSize, weight: style.fontWeight };
+    }),
+  );
+  expect(typography).toHaveLength(6);
+  expect(
+    typography.every(({ size, weight }) => size === "16px" && weight === "600"),
+  ).toBe(true);
+  const recordingTabs = page.locator("wzc-recording-navigation .tab");
+  const widths = await recordingTabs.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().width),
+  );
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+  const exportStrip = page.locator("wzc-exports .case-tabs");
+  expect((await exportStrip.boundingBox())!.width).toBeLessThan(400);
+  await recordingTabs.nth(1).hover();
+  const recordingHover = await recordingTabs
+    .nth(1)
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  await page.locator("wzc-exports .tab").nth(1).hover();
+  expect(
+    await page
+      .locator("wzc-exports .tab")
+      .nth(1)
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
+  ).toBe(recordingHover);
+  expect(recordingHover).not.toBe("rgba(0, 0, 0, 0)");
+  await page.screenshot({ path: testInfo.outputPath("shared-tabs.png") });
+});
+
+test("day pills use the navigation container threshold and preserve accessible intents", async ({
+  page,
+}, testInfo) => {
+  await installNavigation(page);
+  const navigation = page.locator("wzc-recording-navigation");
+  const previous = navigation.getByRole("button", {
+    name: /Show previous recordings day/,
+  });
+  const next = navigation.getByRole("button", {
+    name: /Show next recordings day/,
+  });
+  await expect(previous.locator(".day-label")).toHaveText("Prev");
+  await expect(next.locator(".day-label")).toHaveText("Next");
+  await expect(previous.locator(".day-label")).toBeVisible();
+  for (const width of [601, 600, 320]) {
+    await navigation.evaluate((element, width) => {
+      (element as HTMLElement).style.inlineSize = `${width}px`;
+    }, width);
+    if (width > 600) await expect(previous.locator(".day-label")).toBeVisible();
+    else await expect(previous.locator(".day-label")).toBeHidden();
+    for (const button of [previous, next]) {
+      const bounds = (await button.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await previous.click();
+  await navigation.getByRole("tab", { name: "Details", exact: true }).click();
+  await next.focus();
+  await page.keyboard.press("Enter");
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { navigationIntents: unknown[] })
+          .navigationIntents,
+    ),
+  ).toEqual([
+    { kind: "day", direction: -1 },
+    { kind: "view", view: "details" },
+    { kind: "day", direction: 1 },
+  ]);
+  await page.screenshot({
+    path: testInfo.outputPath("recording-day-compact.png"),
+  });
+});

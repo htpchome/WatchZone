@@ -39,6 +39,29 @@ export const recordingsStyles = css`
     overflow: hidden;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
+  .scroller,
+  .history-content {
+    grid-column: 1;
+    grid-row: 2;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .history-content {
+    block-size: 100%;
+    overflow: hidden;
+  }
+
+  .loading {
+    display: grid;
+    place-items: center;
+    color: var(--wzc-color-text-2);
+  }
+
   .scroller {
     min-block-size: 0;
     overflow-y: auto;

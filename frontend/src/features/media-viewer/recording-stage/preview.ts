@@ -2,7 +2,7 @@ import type { RecordingPreview } from "../../../api/recordings";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 
 /** One bounded preview decoder. Superseded frames can never repaint the canvas. */
-export class RecordingHistoryPreview {
+export class RecordingPreviewDecoder {
   private _generation = 0;
   private _abort?: AbortController;
   private _video?: HTMLVideoElement;

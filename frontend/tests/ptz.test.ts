@@ -27,6 +27,43 @@ describe("PTZ component", () => {
     vi.clearAllMocks();
   });
 
+  it("stops overlay movement when finite playback begins while retaining standalone panel controls", async () => {
+    resolver.capability.mockResolvedValue({
+      focus: false,
+      pan: true,
+      tilt: true,
+      zoom: false,
+      presets: [],
+      supported: true,
+    });
+    const stop = vi.fn();
+    resolver.start.mockResolvedValue(stop);
+    const context = new CameraSessionContext(),
+      owner = {};
+    const element = document.createElement("wzc-ptz") as PtzComponent;
+    element.api = api();
+    element.cameraSession = context;
+    element.cameras = [
+      { entityId: "camera.front", provider: "home_assistant" },
+    ];
+    document.body.append(element);
+    context.publish(owner, cameraSession());
+    await vi.waitFor(() =>
+      expect(element.shadowRoot!.querySelector("button.up")).not.toBeNull(),
+    );
+    element
+      .shadowRoot!.querySelector("button.up")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await vi.waitFor(() => expect(resolver.start).toHaveBeenCalledOnce());
+    context.publish(owner, { ...cameraSession(), recordedPlayback: true });
+    await element.updateComplete;
+    expect(stop).toHaveBeenCalledOnce();
+    expect(element.shadowRoot!.querySelector(".ptz-control")).toBeNull();
+    element.presentation = "panel";
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector("button.up")).not.toBeNull();
+  });
+
   it("renders only supported axes and stops keyboard movement on release", async () => {
     const stopMotion = vi.fn();
     resolver.capability.mockResolvedValue({

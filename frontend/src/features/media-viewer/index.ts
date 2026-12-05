@@ -22,3 +22,10 @@ export async function preloadRecordedMediaPresentationShells(
     import("./review-media-dialog"),
   ]);
 }
+
+export type { RecordingStage } from "./recording-stage/recording-stage";
+
+/** Finite media is loaded only when Camera receives recorded presentation intent. */
+export async function loadRecordingStagePresentation(): Promise<void> {
+  await import("./recording-stage/recording-stage");
+}

@@ -35,12 +35,14 @@ import type { CameraControlEventDetail } from "../../camera-presentation/control
 import "../../camera-presentation/controls-overlay";
 import type { CameraView } from "../../camera-presentation/camera-view";
 import "../../camera-presentation/camera-view";
-import { downloadSnapshot } from "../../camera-presentation/live/frame-capture";
+import { CameraRecordingController } from "../../camera-presentation/recording.controller";
+import { downloadSnapshot } from "../../../ui/media-overlay/frame-capture";
 import type { CameraToastRequestDetail } from "../../camera-presentation/live/presentation";
 import type { CameraSuspendConfirmDetail } from "../../camera-presentation/suspend-dialog";
 import "../../camera-presentation/suspend-dialog";
 import { cameraGroupViewStyles } from "./camera-group-view.styles";
 import { VisibilityMotion } from "../../../ui/motion";
+import { recordingLoadingStyles } from "../../camera-presentation/recording.styles";
 import { stageResizeHandleStyles } from "../../camera-presentation/stage-resize-handle.styles";
 import {
   CameraStageResizeController,
@@ -87,6 +89,13 @@ export class CameraGroupView extends LitElement {
     stageResized: { attribute: false, type: Boolean },
   };
 
+  private readonly _recording = new CameraRecordingController(this, (message) =>
+    this._requestToast(
+      "error",
+      message ?? this.localize("media_player.load_failed"),
+      "recording-stage",
+    ),
+  );
   private _audioFocus: 0 | 1 = 0;
   private _fullscreenActive = false;
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
@@ -128,7 +137,7 @@ export class CameraGroupView extends LitElement {
     const focus = this._audioFocus === 1 ? this._secondaryView : this._mainView;
     const visible = this._overlay.visible;
     return staticHtml`<div
-      class="group"
+      class=${this._recording.active ? "group recorded" : "group"}
       @camera-view-session-changed=${this._handleSessionChanged}
       @pointerenter=${this._handlePointerEnter}
       @pointermove=${this._handlePointerMove}
@@ -140,7 +149,7 @@ export class CameraGroupView extends LitElement {
       @focusin=${this._overlay.handleFocusIn}
       @focusout=${this._overlay.handleFocusOut}
     >
-      <div class=${`feeds ${
+      <div ?inert=${this._recording.active} class=${`feeds ${
         combined
           ? this.layout === "stacked"
             ? "stacked"
@@ -183,7 +192,9 @@ export class CameraGroupView extends LitElement {
           </div>`;
         })}
       </div>
-      ${this._renderGroupActions(phone, visibleIndex, visible)}
+      ${this._recording.element}
+      ${this._recording.renderLoading()}
+      ${this._recording.active ? null : this._renderGroupActions(phone, visibleIndex, visible)}
       <${controlsTag}
         class="group-controls"
         .visible=${visible}
@@ -262,7 +273,23 @@ export class CameraGroupView extends LitElement {
   }
 
   protected willUpdate(): void {
-    this._overlay.setActive(this.active);
+    const ids = this.active
+      ? this.cameras
+          .filter(
+            (_, index) =>
+              (!CLIENT_PROFILE.isPhone && this.mode === "combined") ||
+              index === (this.mode === "secondary" ? 1 : 0),
+          )
+          .map((camera) => camera.entityId)
+      : [];
+    this._recording.configure(
+      this.cameraSession,
+      ids,
+      this.api,
+      this.localize,
+      true,
+    );
+    this._overlay.setActive(this.active && !this._recording.active);
     this._stageResize.setActive(this.active);
     this._stageResize.configure(this.cameras[0]?.entityId);
     this._stageResize.setSize({
@@ -341,15 +368,15 @@ export class CameraGroupView extends LitElement {
     this.cameraSession?.publish(this, {
       ...main,
       muted: focus.muted,
+      recordedPlayback: this._recording.active,
       overlayVisible: this._overlay.visible,
       overlayOwner: this,
       holdOverlay: () => this._overlay.hold(),
       revealOverlay: () => this._revealOverlay(),
       setMuted: (muted) =>
-        (this._audioFocus === 1
-          ? this._secondaryView
-          : this._mainView
-        )?.setMuted(muted),
+        (this._audioFocus === 1 ? this._secondaryView : this._mainView)
+          ?.getSession()
+          ?.setMuted(muted),
     });
   }
 
@@ -716,6 +743,7 @@ export class CameraGroupView extends LitElement {
   }
 
   static styles = [
+    recordingLoadingStyles,
     stageResizeHandleStyles,
     mediaOverlayControlButtonStyles,
     cameraGroupViewStyles,

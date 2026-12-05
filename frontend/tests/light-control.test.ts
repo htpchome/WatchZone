@@ -20,6 +20,34 @@ describe("linked-light component", () => {
     vi.useRealTimers();
   });
 
+  it("hides only overlay light controls during finite playback and cancels an open dimmer", async () => {
+    const context = new CameraSessionContext(),
+      owner = {};
+    const element = document.createElement(LIGHT_TAG) as LightControlComponent;
+    element.cameraSession = context;
+    element.presentation = "overlay";
+    element.cameras = cameraLights({ "camera.front": ["light.porch"] });
+    element.hass = createHass(vi.fn());
+    document.body.append(element);
+    context.publish(owner, activeCamera("camera.front"));
+    await element.updateComplete;
+    const button =
+      element.shadowRoot!.querySelector<HTMLButtonElement>(".light-button")!;
+    pressKey(button, "ArrowUp", "keydown");
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".dimmer-panel")).not.toBeNull();
+    context.publish(owner, {
+      ...activeCamera("camera.front"),
+      recordedPlayback: true,
+    });
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".light-button")).toBeNull();
+    expect(element.shadowRoot!.querySelector(".dimmer-panel")).toBeNull();
+    element.presentation = "standard";
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".light-button")).not.toBeNull();
+  });
+
   it("validates one or two unique light entities per camera", () => {
     expect(
       componentDefinition.validateConfig({

@@ -6,7 +6,7 @@ import { RECORDING_HISTORY_TAG } from "../src/core/recording-history";
 import { TIMELINE_CHANGE_EVENT } from "../src/core/timeline";
 import type { RecordingHistory } from "../src/features/media-viewer/recording-history";
 import type { TimelineControl } from "../src/ui/timeline";
-import type { RecordedVideoPlayer } from "../src/features/media-viewer/recorded-video-player";
+import type { RecordingStagePlayback } from "../src/core/recording-history";
 import "../src/features/media-viewer/recording-history";
 import {
   RecordingAvailabilityWindow,
@@ -319,8 +319,10 @@ describe("history preserves selection while crossing a civil midnight", () => {
       RECORDING_HISTORY_TAG,
     ) as RecordingHistory;
     sheet.api = api;
+    const playback =
+      vi.fn<(state: RecordingStagePlayback | undefined) => void>();
     sheet.request = {
-      anchor: document.body,
+      onPlayback: playback,
       initialView: "timeline",
       initialTimestamp: now - 60,
       binding: {
@@ -330,23 +332,6 @@ describe("history preserves selection while crossing a civil midnight", () => {
           return () => listeners.delete(listener);
         },
         selectDate,
-      },
-      livePort: {
-        attach: (host) => {
-          const live = document.createElement("div");
-          live.textContent = "Live camera";
-          host.append(live);
-          return {
-            active: true,
-
-            ready: Promise.resolve(true),
-            transition: async () => true,
-            release: async () => {
-              live.remove();
-              return true;
-            },
-          };
-        },
       },
     };
     document.body.append(sheet);
@@ -365,11 +350,9 @@ describe("history preserves selection while crossing a civil midnight", () => {
     notify();
     await sheet.updateComplete;
     await vi.waitFor(() =>
-      expect(
-        sheet.shadowRoot!.querySelector<RecordedVideoPlayer>(
-          "wzc-recorded-video-player",
-        )?.request?.initialTimestamp,
-      ).toBe(now - 60),
+      expect(playback.mock.calls.at(-1)?.[0]?.request?.initialTimestamp).toBe(
+        now - 60,
+      ),
     );
     const contextKey = rail.contextKey;
     const target = midnight - 60;
@@ -396,11 +379,9 @@ describe("history preserves selection while crossing a civil midnight", () => {
     expect(rail.contextKey).toBe(contextKey);
     expect(rail.timestamp).toBe(target);
     expect(rail.disabled).toBe(false);
-    expect(
-      sheet.shadowRoot!.querySelector<RecordedVideoPlayer>(
-        "wzc-recorded-video-player",
-      )?.request?.initialTimestamp,
-    ).toBe(target);
+    expect(playback.mock.calls.at(-1)?.[0]?.request?.initialTimestamp).toBe(
+      target,
+    );
     state = { ...state, loading: false, hours: [previous] };
     notify();
     await sheet.updateComplete;
@@ -414,9 +395,7 @@ describe("history preserves selection while crossing a civil midnight", () => {
     expect(selectDate).toHaveBeenCalledTimes(2);
     input("commit", now, true);
     await sheet.updateComplete;
-    expect(
-      sheet.shadowRoot!.querySelector(".live-host")?.textContent,
-    ).toContain("Live camera");
+    expect(playback).toHaveBeenLastCalledWith(undefined);
     expect(rail.contextKey).toBe(contextKey);
     const timelineCalls = vi
       .mocked(api.callWS)
