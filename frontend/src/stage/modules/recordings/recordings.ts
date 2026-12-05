@@ -17,12 +17,26 @@ import {
 } from "../../../core/localization";
 import { openRecordedMedia } from "../../../core/recorded-media";
 import { RECORDINGS_TAG } from "../../../core/constants";
-import { homeAssistantNumberFormat } from "../../../core/number-format";
+import { RECORDED_VIDEO_CLOSE_EVENT } from "../../../core/constants";
+import {
+  RECORDING_HISTORY_CLOSE_EVENT,
+  RECORDING_NAVIGATION_EVENT,
+} from "../../../core/recording-history";
+import type { RecordedMediaProgress } from "../../../core/recorded-media";
+import type {
+  RecordingHistoryBinding,
+  RecordingHistoryRequest,
+  RecordingNavigationIntent,
+  RecordingView,
+} from "../../../core/recording-history";
+import { formatRecordingDuration } from "../../../ui/recording-duration";
 import { renderIcon } from "../../../ui/icons";
 import "../../../ui/activity-list/media-day-header";
+import "../../../ui/recording-navigation";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
 import type { CameraSelectionContext } from "../../camera-selection-context";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type { MediaDateContext } from "../../media-date-context";
 import { RecordingsController } from "./recordings.controller";
 import { recordingsStyles } from "./recordings.styles";
@@ -32,6 +46,7 @@ export class RecordingsModule extends LitElement {
   public static properties = {
     api: { attribute: false },
     cameraSelection: { attribute: false },
+    cameraSession: { attribute: false },
     localize: { attribute: false },
     mediaDate: { attribute: false },
     roundedCorners: { attribute: false, type: Boolean },
@@ -41,11 +56,42 @@ export class RecordingsModule extends LitElement {
 
   public api?: HomeAssistantApi;
   public cameraSelection?: CameraSelectionContext;
+  public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
   public mediaDate?: MediaDateContext;
   public roundedCorners = true;
   public shadows = true;
   public targetModuleId = "";
+  private _historyRequest?: RecordingHistoryRequest;
+  private _historyReady = false;
+  private _historyLoad?: Promise<void>;
+  private _historyGeneration = 0;
+  private _lastPosition?: { entityId: string; timestamp: number };
+  private readonly _historyBinding: RecordingHistoryBinding = {
+    snapshot: () => ({
+      entityId: this._historyEntityId,
+      cameraLabel: this._recordings.activeCameraLabel ?? "",
+      selectedDate:
+        this._recordings.selectedDate() ??
+        homeAssistantDateKey(Date.now() / 1000, this.api?.locale),
+      availableDates: this._recordings.availableDates,
+      hours: this._recordings.hours.filter(
+        (hour) =>
+          (hour.source_entity_id ?? this._recordings.activeEntityId) ===
+          this._historyEntityId,
+      ),
+      loading: this._recordings.loading,
+    }),
+    subscribe: (listener) => this._recordings.subscribe(listener),
+    selectDate: (date) => this._recordings.selectDate(date),
+  };
+
+  private get _historyEntityId(): string {
+    return this._lastPosition &&
+      this._recordings.activeEntityIds.includes(this._lastPosition.entityId)
+      ? this._lastPosition.entityId
+      : (this._recordings.activeEntityId ?? "");
+  }
 
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
@@ -86,10 +132,14 @@ export class RecordingsModule extends LitElement {
           "--wzc-recording-tile-shadow": this.shadows ? undefined : "none",
         })}
       >
-        <wzc-media-day-header .label=${this._dayLabel(hours)}
-          >${this._renderDayNavigation("previous", previousDate)}
-          ${this._renderDayNavigation("next", nextDate)}</wzc-media-day-header
-        >
+        <wzc-recording-navigation
+          .view=${"hourly"}
+          .dateLabel=${this._dayLabel(hours)}
+          .previousDate=${previousDate}
+          .nextDate=${nextDate}
+          .localize=${this.localize}
+          .locale=${this.api?.locale}
+        ></wzc-recording-navigation>
         <div class="scroller" @scroll=${this._handleScroll}>
           ${
             this._recordings.loading && hours.length === 0
@@ -124,30 +174,136 @@ export class RecordingsModule extends LitElement {
           @click=${this._scrollToTop}
         ></wzc-scroll-top>
       </div>
+      ${
+        this._historyReady && this._historyRequest
+          ? html`<wzc-recording-history
+              .api=${this.api}
+              .localize=${this.localize}
+              .request=${this._historyRequest}
+            ></wzc-recording-history>`
+          : null
+      }
       <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>
     `;
   }
 
-  private _renderDayNavigation(
-    direction: "previous" | "next",
-    date: string | undefined,
-  ) {
-    if (!date) return null;
-    const label = this.localize(`recordings.${direction}_day`, {
-      date: formatHomeAssistantDateKey(date, this.api?.locale),
-    });
-    return html`<button
-      slot=${direction}
-      class="day-navigation"
-      type="button"
-      title=${label}
-      aria-label=${label}
-      @click=${() => this._recordings.selectDate(date)}
-    >
-      <ha-icon
-        icon=${`mdi:arrow-${direction === "previous" ? "left" : "right"}`}
-      ></ha-icon>
-    </button>`;
+  private readonly _handleNavigation = (
+    event: CustomEvent<RecordingNavigationIntent>,
+  ): void => {
+    event.stopPropagation();
+    if (event.detail.kind === "day") {
+      const date = this._recordings.adjacentDate(event.detail.direction);
+      if (date) this._recordings.selectDate(date);
+    } else if (event.detail.view !== "hourly")
+      void this._openHistory(event.detail.view);
+  };
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._handleNavigation as EventListener,
+    );
+    this.addEventListener(
+      RECORDING_HISTORY_CLOSE_EVENT,
+      this._closeHistory as EventListener,
+    );
+  }
+
+  private async _openHistory(
+    view: Exclude<RecordingView, "hourly">,
+  ): Promise<void> {
+    const entityId = this._historyEntityId;
+    if (!entityId) return;
+    const generation = ++this._historyGeneration;
+    const timestamp =
+      this._lastPosition?.entityId === entityId
+        ? this._lastPosition.timestamp
+        : undefined;
+    this._recordings.selectDate(
+      homeAssistantDateKey(timestamp ?? Date.now() / 1000, this.api?.locale),
+    );
+    try {
+      this._historyLoad ??= import("../../../features/media-viewer").then(
+        (module) => module.loadRecordingHistoryPresentation(),
+      );
+      await this._historyLoad;
+      if (!this.isConnected || generation !== this._historyGeneration) return;
+      this.dispatchEvent(
+        new CustomEvent(RECORDED_VIDEO_CLOSE_EVENT, {
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      this._historyReady = true;
+      this._historyRequest = {
+        binding: this._historyBinding,
+        initialTimestamp: timestamp,
+        initialView: view,
+        livePort: {
+          attach: (host) =>
+            this.cameraSession?.livePresentation?.present(
+              this._historyEntityId,
+              host,
+            ),
+          subscribe: (listener) => {
+            let registry = this.cameraSession?.livePresentation;
+            let unsubscribeRegistry = registry?.subscribe(listener);
+            const unsubscribeSession = this.cameraSession?.subscribe(() => {
+              const next = this.cameraSession?.livePresentation;
+              if (registry !== next) {
+                unsubscribeRegistry?.();
+                registry = next;
+                unsubscribeRegistry = registry?.subscribe(listener);
+              }
+              listener();
+            });
+            return () => {
+              unsubscribeRegistry?.();
+              unsubscribeSession?.();
+            };
+          },
+        },
+        onPosition: (entityId, timestamp) => {
+          this._lastPosition = { entityId, timestamp };
+        },
+      };
+      this.requestUpdate();
+    } catch {
+      this._historyLoad = undefined;
+      this._toasts.error(this.localize("recordings.load_failed"), {
+        key: "recording-history-load",
+      });
+    }
+  }
+
+  private readonly _closeHistory = (
+    event: CustomEvent<{ entityId: string; timestamp?: number }>,
+  ): void => {
+    event.stopPropagation();
+    if (event.detail.timestamp !== undefined)
+      this._lastPosition = {
+        entityId: event.detail.entityId,
+        timestamp: event.detail.timestamp,
+      };
+    else this._lastPosition = undefined;
+    this._historyRequest = undefined;
+    this._historyGeneration += 1;
+    this.requestUpdate();
+  };
+
+  public disconnectedCallback(): void {
+    this.removeEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._handleNavigation as EventListener,
+    );
+    this.removeEventListener(
+      RECORDING_HISTORY_CLOSE_EVENT,
+      this._closeHistory as EventListener,
+    );
+    this._historyGeneration += 1;
+    this._historyRequest = undefined;
+    super.disconnectedCallback();
   }
 
   private readonly _scrollToTop = (): void => {
@@ -279,8 +435,15 @@ export class RecordingsModule extends LitElement {
   }
 
   private _open(hour: RecordingHour, title: string): void {
+    const entityId =
+      hour.source_entity_id ?? this._recordings.activeEntityId ?? "";
+    this._lastPosition = { entityId, timestamp: hour.start_time };
     const separator = hour.download_url.includes("?") ? "&" : "?";
     openRecordedMedia(this, {
+      onProgress: (progress: RecordedMediaProgress) => {
+        if (progress.ready && progress.entityId === entityId)
+          this._lastPosition = { entityId, timestamp: progress.timestamp };
+      },
       actions: {
         variants: {
           video: {
@@ -364,16 +527,7 @@ export class RecordingsModule extends LitElement {
   }
 
   private _duration(seconds: number): string {
-    const whole = Math.max(0, Math.round(seconds));
-    const minutes = Math.floor(whole / 60);
-    const remainder = whole % 60;
-    const format = homeAssistantNumberFormat(this.api?.locale, {
-      maximumFractionDigits: 0,
-    });
-    return this.localize("recordings.duration", {
-      minutes: format.format(minutes),
-      seconds: format.format(remainder),
-    });
+    return formatRecordingDuration(seconds, this.api?.locale, this.localize);
   }
 
   static styles = recordingsStyles;

@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from ..media import PlaybackSource
+from ..media import PlaybackSource, RecordedMediaResource
 from ..recordings import (
     RecordingAvailabilitySpan,
     RecordingHour,
@@ -29,8 +29,11 @@ from ..recordings import (
     RecordingSegmentRequest,
     RecordingSpan,
     RecordingsProvider,
+    RecordingTimelineQuery,
+    RecordingTimelineWindow,
     RecordingWindow,
 )
+from .recording_timeline import async_get_timeline, async_resolve_preview
 from .source import FrigateSource, async_resolve_source
 
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
@@ -84,6 +87,18 @@ class FrigateRecordingsProvider:
             ),
             preferred_transport="hls",
         )
+
+    async def async_get_timeline(
+        self, hass: HomeAssistant, entity_id: str, query: RecordingTimelineQuery
+    ) -> RecordingTimelineWindow:
+        """Read existing motion and lightweight previews without transcoding."""
+        return await async_get_timeline(hass, entity_id, query)
+
+    async def async_resolve_preview(
+        self, hass: HomeAssistant, entity_id: str, preview_id: str
+    ) -> RecordedMediaResource:
+        """Resolve an existing preview belonging to this camera."""
+        return await async_resolve_preview(hass, entity_id, preview_id)
 
 
 async def _fetch_recordings(

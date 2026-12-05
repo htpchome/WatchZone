@@ -597,19 +597,32 @@ async def _async_tracking_timeline(
     headers: dict[str, str],
     event_ids: tuple[str, ...],
 ) -> object:
-    try:
-        return await _get_json(
-            hass,
-            source,
-            "api/timeline",
-            {
-                "source_id": ",".join(event_ids),
-                "limit": _TRACKING_TIMELINE_LIMIT,
-            },
-            headers,
+    # Frigate 0.16 treats source_id as one exact ID, not a comma-separated
+    # filter. Individual queries also work on newer versions. Keep both
+    # concurrency and the total retained lifecycle rows bounded.
+    async def get_one(event_id: str) -> list[object]:
+        try:
+            payload = await _get_json(
+                hass,
+                source,
+                "api/timeline",
+                {"source_id": event_id, "limit": _TRACKING_TIMELINE_LIMIT},
+                headers,
+            )
+            return payload if isinstance(payload, list) else []
+        except ClientError, TimeoutError, ValueError:
+            return []
+
+    rows: list[object] = []
+    for index in range(0, len(event_ids), 4):
+        payloads = await asyncio.gather(
+            *(get_one(event_id) for event_id in event_ids[index : index + 4])
         )
-    except ClientError, TimeoutError, ValueError:
-        return []
+        for payload in payloads:
+            rows.extend(payload[: _TRACKING_TIMELINE_LIMIT - len(rows)])
+        if len(rows) >= _TRACKING_TIMELINE_LIMIT:
+            break
+    return rows
 
 
 def _normalize_tracked_object(

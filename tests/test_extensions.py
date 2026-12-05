@@ -8,6 +8,8 @@ from custom_components.camera_optics.extensions import (
     EXTENSION_API_VERSION,
     ProviderExtension,
     ProviderRegistry,
+    RecordingTimelineQuery,
+    RecordingTimelineWindow,
 )
 from custom_components.camera_optics.features.live_connection import (
     LiveConnectionService,
@@ -44,6 +46,16 @@ def test_provider_capabilities_are_resolved_and_cleanly_unregistered() -> None:
     assert registry.camera_runtime("external_camera") is None
     assert registry.camera_runtime("external_doorbell") is None
     assert registry.recorded_media("external_camera") is None
+
+
+def test_timeline_provider_contract_is_public_and_versioned() -> None:
+    """Companion providers consume normalized timeline models publicly."""
+    assert EXTENSION_API_VERSION == 13
+    query = RecordingTimelineQuery(1000, 5000, 10, 3000)
+    assert query.preview_time == 3000
+    window = RecordingTimelineWindow("unavailable", "unavailable", (), ())
+    assert window.motion == ()
+    assert window.previews == ()
 
 
 def test_provider_registry_rejects_incompatible_or_conflicting_extensions() -> None:

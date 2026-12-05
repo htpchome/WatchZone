@@ -1,4 +1,5 @@
 import type { ActiveCameraSession } from "../core/camera-session";
+import type { LivePresentationContext } from "./live-presentation-context";
 
 export type ActiveCameraSessionListener = (
   session: ActiveCameraSession | undefined,
@@ -9,6 +10,7 @@ export class CameraSessionContext {
   private readonly _listeners = new Set<ActiveCameraSessionListener>();
   private _owner?: object;
   private _session?: ActiveCameraSession;
+  public livePresentation?: LivePresentationContext;
 
   public get session(): ActiveCameraSession | undefined {
     return this._session;

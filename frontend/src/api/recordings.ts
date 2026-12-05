@@ -55,6 +55,51 @@ export interface RecordingWindowOptions {
   readonly timezone: string;
 }
 
+export interface RecordingMotionSample {
+  readonly start_time: number;
+  readonly end_time: number;
+  readonly level: number;
+}
+
+export interface RecordingPreview {
+  readonly id: string;
+  readonly kind: "video" | "image";
+  readonly start_time: number;
+  readonly end_time: number;
+  readonly url: string;
+  readonly content_type: "video/mp4" | "image/webp";
+}
+
+export interface RecordingTimelineWindow {
+  readonly motion_status: "ready" | "unavailable" | "error";
+  readonly preview_status: "ready" | "unavailable" | "error";
+  readonly motion: readonly RecordingMotionSample[];
+  readonly previews: readonly RecordingPreview[];
+}
+
+export interface RecordingTimelineOptions {
+  readonly startTime: number;
+  readonly endTime: number;
+  readonly scaleSeconds: number;
+  readonly previewTime?: number;
+}
+
+/** Fetch only metadata; preview media is fetched when its frame is needed. */
+export async function listRecordingTimeline(
+  api: HomeAssistantApi,
+  entityId: string,
+  options: RecordingTimelineOptions,
+): Promise<RecordingTimelineWindow> {
+  return api.callWS<RecordingTimelineWindow>({
+    type: "camera_optics/recordings/timeline",
+    entity_id: entityId,
+    start_time: options.startTime,
+    end_time: options.endTime,
+    scale_seconds: options.scaleSeconds,
+    preview_time: options.previewTime ?? options.endTime,
+  });
+}
+
 export async function listRecordings(
   api: HomeAssistantApi,
   entityId: string,

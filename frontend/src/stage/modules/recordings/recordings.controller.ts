@@ -38,6 +38,17 @@ export class RecordingsController implements ReactiveController {
   private _subscribedTarget = "";
   private _unsubscribeDate?: () => void;
   private _unsubscribeSelection?: () => void;
+  private readonly _listeners = new Set<() => void>();
+
+  public subscribe(listener: () => void): () => void {
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
+  }
+
+  private _changed(): void {
+    this._host.requestUpdate();
+    for (const listener of this._listeners) listener();
+  }
 
   public constructor(
     private readonly _host: ReactiveControllerHost,
@@ -169,7 +180,7 @@ export class RecordingsController implements ReactiveController {
     this.hours = [];
     this._requestKey = "";
     if (previousScope !== this._dateScopeId) this._syncDate();
-    this._host.requestUpdate();
+    this._changed();
   }
 
   private _syncDate(): void {
@@ -198,7 +209,7 @@ export class RecordingsController implements ReactiveController {
         this.hours = [];
         this._requestKey = "";
         this._load();
-        this._host.requestUpdate();
+        this._changed();
       });
     }
   }
@@ -216,7 +227,7 @@ export class RecordingsController implements ReactiveController {
     if (key === this._requestKey) return;
     this._requestKey = key;
     this.loading = true;
-    this._host.requestUpdate();
+    this._changed();
     const request = ++this._request;
     void Promise.allSettled(
       entityIds.map((entityId, index) =>
@@ -267,7 +278,7 @@ export class RecordingsController implements ReactiveController {
           );
         this.loading = false;
         this._scheduleRefresh(selectedDate === today);
-        this._host.requestUpdate();
+        this._changed();
       })
       .catch(() => {
         if (request !== this._request) return;
@@ -276,7 +287,7 @@ export class RecordingsController implements ReactiveController {
         this._requestKey = "";
         this._subscribedDate?.clearAvailableDates(scopeId, this);
         this._onError();
-        this._host.requestUpdate();
+        this._changed();
       });
   }
 

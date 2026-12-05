@@ -1,3 +1,4 @@
+import { RECORDED_MEDIA_PROGRESS_EVENT } from "../../core/recorded-media";
 import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -46,6 +47,7 @@ import type {
   RecordedMediaDimensions,
   RecordedMediaExportIntent,
   RecordedMediaRequest,
+  RecordedMediaProgress,
   RecordingTimeline,
 } from "../../core/recorded-media";
 import { ZoomController } from "../../ui/zoom";
@@ -79,11 +81,31 @@ export class RecordedVideoPlayer extends LitElement {
     api: { attribute: false },
     localize: { attribute: false },
     request: { attribute: false },
+    hideRecordingTools: { attribute: false, type: Boolean },
   };
 
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
   public request?: RecordedMediaRequest;
+  public hideRecordingTools = false;
+
+  /** Seek within the current finite recording without replacing its source. */
+  public seekToTimestamp(timestamp: number): void {
+    const timeline = this.request?.timeline;
+    if (!timeline) return;
+    this._seek(
+      recordingTimestampToMediaTime(timestamp, this._duration, timeline),
+    );
+  }
+
+  public pause(): void {
+    this._video()?.pause();
+  }
+
+  public play(): void {
+    const video = this._video();
+    if (video) void playMediaElement(video).catch(() => this._reportError());
+  }
 
   /** The stable viewport whose height is controlled by a presentation shell. */
   public get presentationSurface(): HTMLElement | undefined {
@@ -125,6 +147,7 @@ export class RecordedVideoPlayer extends LitElement {
   private _nativePlaybackRate = 1;
   private _paused = true;
   private _playbackLoading = true;
+  private _initialPositionApplied = false;
   private _remotePlaybackSourceAvailable = false;
   private _pictureInPictureActive = false;
   private _playbackRate = 1;
@@ -265,7 +288,7 @@ export class RecordedVideoPlayer extends LitElement {
     </div>
     <slot name="media-resize-handle"></slot>
     ${
-      timeline
+      timeline && !this.hideRecordingTools
         ? staticHtml`<${recordingScrubberTag}
             .api=${this.api}
             .currentTimestamp=${mediaTimeToRecordingTimestamp(
@@ -283,7 +306,7 @@ export class RecordedVideoPlayer extends LitElement {
         : null
     }
     ${
-      timeline
+      timeline && !this.hideRecordingTools
         ? staticHtml`<div class="playback-options">
             <span class="rate-label"
               >${this.localize("media_player.playback_speed")}</span
@@ -365,6 +388,7 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("request")) {
+      this._initialPositionApplied = false;
       this._playbackLoading = true;
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
@@ -427,10 +451,40 @@ export class RecordedVideoPlayer extends LitElement {
   };
 
   private _handlePlaybackReady(): void {
+    if (!this._initialPositionApplied) {
+      this._initialPositionApplied = true;
+      const initial = this.request?.initialTimestamp;
+      if (initial !== undefined) this.seekToTimestamp(initial);
+    }
     this._setPlaybackLoading(false);
     this._syncMediaDimensions();
     this._syncMediaCapabilities();
     this._syncControlState();
+    this._emitProgress();
+  }
+
+  private _emitProgress(): void {
+    const request = this.request;
+    if (!request?.timeline) return;
+    const progress: RecordedMediaProgress = {
+      requestId: request.id,
+      entityId: request.timeline.entityId,
+      timestamp: mediaTimeToRecordingTimestamp(
+        this._currentTime,
+        this._duration,
+        request.timeline,
+      ),
+      paused: this._paused,
+      ready: !this._playbackLoading,
+    };
+    request.onProgress?.(progress);
+    this.dispatchEvent(
+      new CustomEvent<RecordedMediaProgress>(RECORDED_MEDIA_PROGRESS_EVENT, {
+        bubbles: true,
+        composed: true,
+        detail: progress,
+      }),
+    );
   }
 
   private _setPlaybackLoading(loading: boolean): void {
@@ -506,6 +560,7 @@ export class RecordedVideoPlayer extends LitElement {
     this._fullscreenActive = fullscreenActive;
     this._pictureInPictureActive = pictureInPictureActive;
     if (pausedChanged) this._syncRateAcceleration();
+    this._emitProgress();
     this.requestUpdate();
   };
 

@@ -138,16 +138,21 @@ describe("recordings module", () => {
     ]);
     await vi.waitFor(() =>
       expect(
-        module.shadowRoot?.querySelector('.day-navigation[slot="previous"]'),
+        module.shadowRoot
+          ?.querySelector("wzc-recording-navigation")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>(".day:first-child"),
       ).not.toBeNull(),
     );
-    const previousDay = module.shadowRoot?.querySelector<HTMLButtonElement>(
-      '.day-navigation[slot="previous"]',
-    );
+    const previousDay = module.shadowRoot
+      ?.querySelector("wzc-recording-navigation")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>(".day:first-child");
     expect(previousDay?.getAttribute("aria-label")).toContain("Nov 8");
     expect(
-      module.shadowRoot?.querySelector('.day-navigation[slot="next"]'),
-    ).toBeNull();
+      module.shadowRoot
+        ?.querySelector("wzc-recording-navigation")
+        ?.shadowRoot?.querySelector<HTMLButtonElement>(".day:last-child")
+        ?.disabled,
+    ).toBe(true);
     previousDay?.click();
     await vi.waitFor(() =>
       expect(callWS).toHaveBeenLastCalledWith({
@@ -159,12 +164,17 @@ describe("recordings module", () => {
     );
     await vi.waitFor(() =>
       expect(
-        module.shadowRoot?.querySelector('.day-navigation[slot="next"]'),
+        module.shadowRoot
+          ?.querySelector("wzc-recording-navigation")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>(".day:last-child"),
       ).not.toBeNull(),
     );
     expect(
-      module.shadowRoot?.querySelector('.day-navigation[slot="previous"]'),
-    ).toBeNull();
+      module.shadowRoot
+        ?.querySelector("wzc-recording-navigation")
+        ?.shadowRoot?.querySelector<HTMLButtonElement>(".day:first-child")
+        ?.disabled,
+    ).toBe(true);
     await vi.waitFor(() =>
       expect(
         module.shadowRoot?.querySelector(".tile:not(.skeleton)"),
@@ -172,8 +182,8 @@ describe("recordings module", () => {
     );
     expect(
       module.shadowRoot
-        ?.querySelector("wzc-media-day-header")
-        ?.shadowRoot?.querySelector(".label")?.textContent,
+        ?.querySelector("wzc-recording-navigation")
+        ?.shadowRoot?.querySelector(".date")?.textContent,
     ).toContain("Sun, Nov 8 — Recordings");
     expect(module.shadowRoot?.querySelector(".range")?.textContent).toBe(
       "10:00 PM – 10:27 PM",

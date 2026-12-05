@@ -2,6 +2,11 @@ import type { RecordedMediaPlayerType } from "../../core/config";
 
 export { RecordedVideoViewer } from "./recorded-video-viewer";
 
+/** The timeline presentation is loaded only by an explicit recording action. */
+export async function loadRecordingHistoryPresentation(): Promise<void> {
+  await import("./recording-history");
+}
+
 /** Warms only the configured modal shells; media engines remain demand-loaded. */
 export async function preloadRecordedMediaPresentationShells(
   playerType: RecordedMediaPlayerType,

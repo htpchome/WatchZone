@@ -1,9 +1,12 @@
 import {
+  APP_ID,
   RECORDED_MEDIA_DIMENSIONS_EVENT,
   RECORDED_MEDIA_EXPORT_EVENT,
   RECORDED_MEDIA_NOTICE_EVENT,
   RECORDED_MEDIA_OPEN_EVENT,
 } from "./constants";
+
+export const RECORDED_MEDIA_PROGRESS_EVENT = `${APP_ID}-recorded-media-progress`;
 
 export type RecordedMediaTransport = "file" | "hls";
 
@@ -48,6 +51,8 @@ export interface RecordedMediaActions {
 }
 
 export interface RecordedMediaRequest {
+  readonly initialTimestamp?: number;
+  readonly onProgress?: (progress: RecordedMediaProgress) => void;
   readonly actions?: RecordedMediaActions;
   readonly id: string;
   readonly kind: "snapshot" | "video";
@@ -58,6 +63,14 @@ export interface RecordedMediaRequest {
   readonly sources: readonly RecordedMediaSource[];
   readonly title: string;
   readonly timeline?: RecordingTimeline;
+}
+
+export interface RecordedMediaProgress {
+  readonly requestId: string;
+  readonly entityId: string;
+  readonly timestamp: number;
+  readonly paused: boolean;
+  readonly ready: boolean;
 }
 
 export function recordedMediaVariantRequest(

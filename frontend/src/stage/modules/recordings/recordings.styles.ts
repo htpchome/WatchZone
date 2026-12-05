@@ -11,10 +11,11 @@ export const recordingsStyles = css`
   }
 
   .viewport {
+    --wzc-media-day-header-block-size: 4.25rem;
     position: relative;
     box-sizing: border-box;
     display: grid;
-    grid-template-rows: var(--wzc-media-day-header-block-size) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     block-size: 100%;
     max-block-size: var(
       --wzc-recording-list-max-block-size,
@@ -46,34 +47,6 @@ export const recordingsStyles = css`
       calc(
         var(--wzc-recording-list-padding) + var(--wzc-media-safe-area-underlap)
       );
-  }
-
-  .day-navigation {
-    appearance: none;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    inline-size: var(--wzc-media-day-navigation-size);
-    block-size: var(--wzc-media-day-navigation-size);
-    padding: 0;
-    color: var(--wzc-recording-action-color);
-    background: var(--wzc-recording-action-background);
-    border: 1px solid var(--wzc-recording-action-border-color);
-    border-radius: 50%;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .day-navigation:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 1px;
-  }
-
-  .day-navigation ha-icon {
-    display: block;
-    inline-size: 1rem;
-    block-size: 1rem;
-    --mdc-icon-size: 1rem;
   }
 
   .list {

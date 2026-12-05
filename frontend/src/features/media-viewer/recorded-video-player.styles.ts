@@ -44,6 +44,7 @@ export const recordedVideoPlayerStyles = css`
     background: var(--wzc-recorded-media-background);
     aspect-ratio: var(--wzc-recorded-media-presentation-aspect-ratio, 16 / 9);
     block-size: auto;
+    max-block-size: var(--wzc-recorded-media-viewport-max-block-size, none);
     display: grid;
     inline-size: 100%;
     min-block-size: 0;

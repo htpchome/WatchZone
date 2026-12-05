@@ -8,6 +8,8 @@ import {
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { ActiveCameraSession } from "../../core/camera-session";
+import type { LivePresentationLease } from "../../core/recording-history";
+import { LivePresentationContext } from "../live-presentation-context";
 import type { CameraSessionContext } from "../camera-session-context";
 import type {
   FrigateFallbackTransport,
@@ -106,6 +108,10 @@ export class CameraView extends LitElement {
     (size) => this._handleStageSizeChange(size),
   );
   private _suspendDialogActive = false;
+  private _presentationEntityId?: string;
+  private _presentationContext?: CameraSessionContext;
+  private _externalPresentation?: CameraLivePresentation;
+  private _releaseExternalPresentation?: () => void;
 
   public active = false;
   public connect = false;
@@ -133,6 +139,7 @@ export class CameraView extends LitElement {
   public startUnmutedPhone = false;
 
   private get _presentation(): CameraLivePresentation | undefined {
+    if (this._externalPresentation) return this._externalPresentation;
     return (
       this.renderRoot.querySelector<CameraLivePresentation>(
         CAMERA_LIVE_PRESENTATION_TAG,
@@ -261,7 +268,10 @@ export class CameraView extends LitElement {
       ) ?? undefined,
     );
     this._presentation?.setBasePresentationScale(
-      this._groupPresentationScale ?? this._stageResize.mediaPresentationScale,
+      this._externalPresentation
+        ? 1
+        : (this._groupPresentationScale ??
+            this._stageResize.mediaPresentationScale),
     );
     this._audio.syncMediaState();
     this._publishCameraSession();
@@ -274,11 +284,49 @@ export class CameraView extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._releaseExternalPresentation?.();
+    if (this._presentationEntityId)
+      this._presentationContext?.livePresentation?.clear(
+        this._presentationEntityId,
+        this,
+      );
+    this._presentationContext?.clear(this);
+    this._presentationContext = undefined;
     this.cameraSession?.clear(this);
     super.disconnectedCallback();
   }
 
   private _publishCameraSession(): void {
+    if (this._presentationContext !== this.cameraSession) {
+      this._releaseExternalPresentation?.();
+      if (this._presentationEntityId)
+        this._presentationContext?.livePresentation?.clear(
+          this._presentationEntityId,
+          this,
+        );
+      this._presentationContext?.clear(this);
+      this._presentationContext = this.cameraSession;
+    }
+    if (this._presentationEntityId !== this.entityId || !this.active) {
+      this._releaseExternalPresentation?.();
+      if (this._presentationEntityId)
+        this.cameraSession?.livePresentation?.clear(
+          this._presentationEntityId,
+          this,
+        );
+      this._presentationEntityId = undefined;
+    }
+    if (this.active && this.entityId) {
+      this._presentationEntityId = this.entityId;
+      if (this.cameraSession) {
+        this.cameraSession.livePresentation ??= new LivePresentationContext();
+        this.cameraSession.livePresentation.register(
+          this.entityId,
+          this,
+          this._presentLive,
+        );
+      }
+    }
     if (!this.publishSession || !this.active || !this.entityId) {
       this.cameraSession?.clear(this);
       return;
@@ -303,6 +351,47 @@ export class CameraView extends LitElement {
       zoomDisplay: (direction) => this._presentation?.zoomDisplay(direction),
     });
   }
+
+  private readonly _presentLive = (
+    host: HTMLElement,
+  ): LivePresentationLease | undefined => {
+    if (
+      !this.active ||
+      !this.connect ||
+      !this.available ||
+      this._runtime.snapshot?.available === false ||
+      this._runtime.snapshot?.suspended === true
+    )
+      return undefined;
+    this._releaseExternalPresentation?.();
+    const presentation = this._presentation;
+    if (!presentation?.parentNode) return undefined;
+    const anchor = document.createComment("live-presentation-return");
+    presentation.before(anchor);
+    this._externalPresentation = presentation;
+    host.append(presentation);
+    presentation.setBasePresentationScale(1);
+    let released = false;
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      if (anchor.parentNode) anchor.before(presentation);
+      else presentation.remove();
+      anchor.remove();
+      if (this._externalPresentation === presentation) {
+        this._externalPresentation = undefined;
+        this._releaseExternalPresentation = undefined;
+        this.requestUpdate();
+      }
+    };
+    this._releaseExternalPresentation = release;
+    return {
+      get active() {
+        return !released && presentation.parentNode === host;
+      },
+      release,
+    };
+  };
 
   public getSession(): ActiveCameraSession | undefined {
     if (!this.entityId) return undefined;

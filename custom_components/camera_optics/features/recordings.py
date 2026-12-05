@@ -7,10 +7,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
+from ..providers.media import RecordedMediaResource
 from ..providers.recordings import (
     RecordingQuery,
     RecordingSegmentMedia,
     RecordingSegmentRequest,
+    RecordingTimelineQuery,
+    RecordingTimelineWindow,
     RecordingWindow,
 )
 
@@ -44,3 +47,23 @@ class RecordingsService:
 
     async def async_close(self) -> None:
         """Release service resources."""
+
+    async def async_timeline(
+        self, entity_id: str, query: RecordingTimelineQuery
+    ) -> RecordingTimelineWindow:
+        """Return optional timeline enrichment without changing availability."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.recordings(entry.platform) if entry else None
+        if provider is None:
+            return RecordingTimelineWindow("unavailable", "unavailable", (), ())
+        return await provider.async_get_timeline(self._hass, entity_id, query)
+
+    async def async_preview(
+        self, entity_id: str, preview_id: str
+    ) -> RecordedMediaResource:
+        """Resolve an existing preview through its camera's provider."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.recordings(entry.platform) if entry else None
+        if provider is None:
+            raise HomeAssistantError("Recording previews are unavailable")
+        return await provider.async_resolve_preview(self._hass, entity_id, preview_id)

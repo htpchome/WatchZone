@@ -14,7 +14,7 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
-import { getMediaSessionManager } from "../../core/media-session-manager";
+import { muteLiveForRecordedPlayback } from "./live-audio-mute";
 import {
   recordedMediaVariantRequest,
   type RecordedMediaInitialGeometry,
@@ -44,7 +44,7 @@ export class RecordedVideoViewer extends LitElement {
   public playerType: RecordedMediaPlayerType = "draggable";
   public request?: RecordedMediaRequest;
 
-  private _muteLeaseActive = false;
+  private _liveMuteRelease?: () => void;
   private _activeRequest?: RecordedMediaRequest;
   private _downloadAbort?: AbortController;
   private _presentationGeneration = 0;
@@ -130,9 +130,7 @@ export class RecordedVideoViewer extends LitElement {
   }
 
   private _acquireLiveMute(): void {
-    if (this._muteLeaseActive) return;
-    this._muteLeaseActive = true;
-    getMediaSessionManager().acquireForcedMute(this);
+    this._liveMuteRelease ??= muteLiveForRecordedPlayback(this);
   }
 
   private _syncLiveMute(): void {
@@ -141,9 +139,8 @@ export class RecordedVideoViewer extends LitElement {
   }
 
   private _releaseLiveMute(): void {
-    if (!this._muteLeaseActive) return;
-    this._muteLeaseActive = false;
-    getMediaSessionManager().releaseForcedMute(this);
+    this._liveMuteRelease?.();
+    this._liveMuteRelease = undefined;
   }
 
   private readonly _handleClose = (): void => {

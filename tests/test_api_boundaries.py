@@ -28,6 +28,7 @@ from custom_components.camera_optics.features.camera_runtime import (
 )
 from custom_components.camera_optics.features.exports import ExportItem
 from custom_components.camera_optics.providers.media import RecordedMediaResource
+from custom_components.camera_optics.providers.recordings import RecordingTimelineWindow
 
 
 async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -40,6 +41,139 @@ async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:
         patch("custom_components.camera_optics._ASSET_DIRECTORY", tmp_path / "assets"),
     ):
         assert await async_setup(hass, {})
+
+
+async def test_recording_timeline_validates_bounded_queries(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+) -> None:
+    """The registered command rejects unbounded and nonfinite timeline work."""
+    await _async_setup_api(hass, tmp_path)
+    query = AsyncMock(
+        return_value=RecordingTimelineWindow("ready", "unavailable", (), ())
+    )
+    runtime = SimpleNamespace(recordings=SimpleNamespace(async_timeline=query))
+    message = {
+        "type": "camera_optics/recordings/timeline",
+        "entity_id": "camera.front",
+        "start_time": 1000,
+        "end_time": 5000,
+        "preview_time": 4700,
+        "scale_seconds": 10,
+    }
+    with patch(
+        "custom_components.camera_optics.api.recordings.runtime_from_hass",
+        return_value=runtime,
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(message)
+        response = await client.receive_json()
+        assert response["success"] is True
+        assert response["result"] == {
+            "motion_status": "ready",
+            "preview_status": "unavailable",
+            "motion": [],
+            "previews": [],
+        }
+        for invalid in (
+            {"end_time": 1000 + 27 * 3600},
+            {"end_time": 900},
+            {"preview_time": 6000},
+            {"start_time": -1},
+            {"scale_seconds": 0},
+            {"end_time": 1000 + 25 * 3600, "scale_seconds": 5},
+        ):
+            await client.send_json_auto_id({**message, **invalid})
+            error = await client.receive_json()
+            assert error["success"] is False
+    query.assert_awaited_once()
+
+
+async def test_recording_preview_route_authenticates_and_preserves_ranges(
+    hass: HomeAssistant,
+    hass_access_token: str,
+    hass_client_no_auth: ClientSessionGenerator,
+    aioclient_mock: AiohttpClientMocker,
+    tmp_path: Path,
+) -> None:
+    """The new asset endpoint uses HA auth and streams ranges without encoding."""
+    await _async_setup_api(hass, tmp_path)
+    path = "/api/camera_optics/recordings/preview/camera.front/asset-id"
+    client = await hass_client_no_auth()
+    assert (await client.get(path)).status == 401
+    resource = RecordedMediaResource(
+        url="https://provider.test/existing-preview.mp4",
+        headers={"Authorization": "Bearer private"},
+        content_type="video/mp4",
+        filename="existing-preview.mp4",
+        verify_ssl=True,
+    )
+    resolve = AsyncMock(return_value=resource)
+    runtime = SimpleNamespace(recordings=SimpleNamespace(async_preview=resolve))
+    aioclient_mock.get(
+        resource.url,
+        content=b"video!",
+        status=206,
+        headers={"Content-Range": "bytes 0-5/6", "Content-Length": "6"},
+    )
+    token = hass.auth.async_validate_access_token(hass_access_token)
+    assert token is not None
+    signed = async_sign_path(
+        hass, path, timedelta(minutes=5), refresh_token_id=token.id
+    )
+    with patch(
+        "custom_components.camera_optics.api.recordings.runtime_from_hass",
+        return_value=runtime,
+    ):
+        response = await client.get(signed, headers={"Range": "bytes=0-5"})
+        assert response.status == 206
+        assert await response.read() == b"video!"
+        assert response.headers["Content-Range"] == "bytes 0-5/6"
+    resolve.assert_awaited_once_with("camera.front", "asset-id")
+    assert aioclient_mock.mock_calls[0][3]["Range"] == "bytes=0-5"
+
+
+async def test_recording_timeline_and_signed_previews_enforce_camera_permission(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    """Knowing or signing a preview path does not grant camera access."""
+    await _async_setup_api(hass, tmp_path)
+    user = MockUser().add_to_hass(hass)
+    user.mock_policy({})
+    token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
+    access_token = hass.auth.async_create_access_token(token)
+    resolve = AsyncMock()
+    runtime = SimpleNamespace(
+        recordings=SimpleNamespace(async_preview=resolve, async_timeline=resolve)
+    )
+    with patch(
+        "custom_components.camera_optics.api.recordings.runtime_from_hass",
+        return_value=runtime,
+    ):
+        ws = await hass_ws_client(access_token=access_token)
+        await ws.send_json_auto_id(
+            {
+                "type": "camera_optics/recordings/timeline",
+                "entity_id": "camera.front",
+                "start_time": 1000,
+                "end_time": 5000,
+                "scale_seconds": 10,
+            }
+        )
+        error = await ws.receive_json()
+        assert error["success"] is False
+        assert error["error"]["code"] == "recordings_forbidden"
+        client = await hass_client_no_auth()
+        path = "/api/camera_optics/recordings/preview/camera.front/asset"
+        signed = async_sign_path(
+            hass, path, timedelta(minutes=5), refresh_token_id=token.id
+        )
+        assert (await client.get(signed)).status == 403
+    resolve.assert_not_awaited()
 
 
 def _snapshot(*, suspended: bool = False) -> CameraRuntimeSnapshot:

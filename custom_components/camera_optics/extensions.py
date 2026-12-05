@@ -28,9 +28,15 @@ from .providers.live_connection import (
     LiveSourceProvider,
     TalkCapabilityProvider,
 )
-from .providers.media import RecordedMediaProvider
+from .providers.media import RecordedMediaProvider, RecordedMediaResource
 from .providers.ptz import PtzProvider
-from .providers.recordings import RecordingsProvider
+from .providers.recordings import (
+    RecordingMotionSample,
+    RecordingPreview,
+    RecordingsProvider,
+    RecordingTimelineQuery,
+    RecordingTimelineWindow,
+)
 from .providers.reviews import ReviewsProvider
 from .providers.system_info import SystemInfoProvider
 
@@ -57,8 +63,13 @@ __all__ = [
     "ProviderExportJob",
     "ProviderPreparationError",
     "RecordedMediaProvider",
+    "RecordedMediaResource",
     "PtzProvider",
     "RecordingsProvider",
+    "RecordingMotionSample",
+    "RecordingPreview",
+    "RecordingTimelineQuery",
+    "RecordingTimelineWindow",
     "ReviewsProvider",
     "SendLiveSignalingEvent",
     "TalkCapabilityProvider",
@@ -66,7 +77,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 12
+EXTENSION_API_VERSION = 13
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 

@@ -95,6 +95,54 @@ describe("camera presentation retention", () => {
     vi.restoreAllMocks();
   });
 
+  it("hands the existing live presentation to recording history and restores it across updates", async () => {
+    const { api, hlsVideo } = installHlsSession();
+    const context = new CameraSessionContext();
+    const view = createLiveView(api);
+    view.cameraSession = context;
+    document.body.append(view);
+    await view.updateComplete;
+    await vi.waitFor(() =>
+      expect(presentation(view)?.fallbackVideo).toBe(hlsVideo),
+    );
+    const live = presentation(view);
+    expect(live).toBeDefined();
+    const originalParent = live?.parentElement;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const lease = context.livePresentation?.present("camera.front", host);
+    expect(lease).toBeDefined();
+    expect(lease?.active).toBe(true);
+    expect(host.firstElementChild).toBe(live);
+    view.controlsEnabled = false;
+    view.requestUpdate();
+    await view.updateComplete;
+    expect(host.firstElementChild).toBe(live);
+    expect(live?.controlsEnabled).toBe(false);
+    lease?.release();
+    lease?.release();
+    expect(lease?.active).toBe(false);
+    expect(live?.parentElement).toBe(originalParent);
+    expect(presentation(view)).toBe(live);
+    const replacement = new CameraSessionContext();
+    view.cameraSession = replacement;
+    await view.updateComplete;
+    expect(
+      context.livePresentation?.present("camera.front", host),
+    ).toBeUndefined();
+    expect(context.session).toBeUndefined();
+    const replacementLease = replacement.livePresentation?.present(
+      "camera.front",
+      host,
+    );
+    expect(host.firstElementChild).toBe(live);
+    replacementLease?.release();
+    view.remove();
+    expect(
+      replacement.livePresentation?.present("camera.front", host),
+    ).toBeUndefined();
+  });
+
   it("does not duplicate pending media connections during rapid carousel navigation", async () => {
     const webRtcFactory = vi.fn<ConnectionFactory>(
       async () => new Promise(() => undefined),

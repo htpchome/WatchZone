@@ -6816,22 +6816,24 @@ test("switches activity and recordings through the shared media calendar", async
     "rgb(180, 180, 180)",
   );
   await page.mouse.move(0, 0);
-  await expect(recordings.locator("wzc-media-day-header")).toContainText(
+  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
     "Mon, Nov 9 — Recordings",
   );
   await expect(recordings.locator(".range").first()).toHaveText(
     "10:00 AM – 10:27 AM",
   );
   const previousRecordingDay = recordings.locator(
-    '.day-navigation[slot="previous"]',
+    "wzc-recording-navigation .day:first-child",
   );
-  const nextRecordingDay = recordings.locator('.day-navigation[slot="next"]');
+  const nextRecordingDay = recordings.locator(
+    "wzc-recording-navigation .day:last-child",
+  );
   await expect(previousRecordingDay).toHaveCount(1);
-  await expect(nextRecordingDay).toHaveCount(0);
+  await expect(nextRecordingDay).toBeDisabled();
   const recordingHeaderOffset = await recordings
-    .locator("wzc-media-day-header")
+    .locator("wzc-recording-navigation")
     .evaluate((header) => {
-      const label = header.shadowRoot?.querySelector<HTMLElement>(".label");
+      const label = header.shadowRoot?.querySelector<HTMLElement>(".date");
       if (!label) throw new Error("Media day label was not rendered");
       const headerBounds = header.getBoundingClientRect();
       const labelRange = document.createRange();
@@ -6845,13 +6847,13 @@ test("switches activity and recordings through the shared media calendar", async
     });
   expect(Math.abs(recordingHeaderOffset)).toBeLessThanOrEqual(1);
   await previousRecordingDay.click();
-  await expect(recordings.locator("wzc-media-day-header")).toContainText(
+  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
     "Sun, Nov 8 — Recordings",
   );
-  await expect(previousRecordingDay).toHaveCount(0);
+  await expect(previousRecordingDay).toBeDisabled();
   await expect(nextRecordingDay).toHaveCount(1);
   await nextRecordingDay.click();
-  await expect(recordings.locator("wzc-media-day-header")).toContainText(
+  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
     "Mon, Nov 9 — Recordings",
   );
   expect(
@@ -7307,6 +7309,35 @@ test("switches activity and recordings through the shared media calendar", async
   await segmentAction.click();
   await expect(segmentManager).toHaveCount(0);
   await expect(scrubber).toBeVisible();
+  await recordingDialog
+    .getByRole("button", { name: "Close video player", exact: true })
+    .click();
+  await expect(recordingDialog).toHaveCount(0);
+  await recordings
+    .locator("wzc-recording-navigation")
+    .getByRole("tab", { name: "Timeline", exact: true })
+    .click();
+  const history = recordings.locator("wzc-recording-history");
+  await expect(history.locator("dialog")).toBeVisible();
+  const restoredPosition = await history.evaluate(
+    (element) =>
+      (element as HTMLElement & { request: { initialTimestamp?: number } })
+        .request.initialTimestamp,
+  );
+  expect(restoredPosition).toBeGreaterThanOrEqual(
+    Date.UTC(2026, 10, 8, 10) / 1000,
+  );
+  expect(restoredPosition).toBeLessThan(
+    Date.UTC(2026, 10, 8, 10) / 1000 + 1620,
+  );
+  await expect(history.locator("wzc-recording-navigation .date")).toContainText(
+    "Sun, Nov 8",
+  );
+  await history
+    .locator("wzc-recording-navigation")
+    .getByRole("tab", { name: "Hourly", exact: true })
+    .click();
+  await expect(history).toHaveCount(0);
 });
 
 test("shows and filters mixed-camera persistent exports", async ({ page }) => {

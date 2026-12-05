@@ -57,6 +57,66 @@ describe("recorded media player", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "hidePopover");
   });
 
+  it("opens history at its wall-clock position and reports progress across recording gaps", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    const onProgress = vi.fn();
+    player.api = {
+      callWS: vi.fn().mockResolvedValue({ path: "/clip.mp4" }),
+      resolveUrl: (path: string) => `https://ha.local${path}`,
+    } as unknown as RecordedVideoPlayer["api"];
+    player.hideRecordingTools = true;
+    player.request = {
+      ...request,
+      presentation: "recording",
+      initialTimestamp: 125,
+      onProgress,
+      timeline: {
+        entityId: "camera.front",
+        camera: "front",
+        startTime: 100,
+        endTime: 170,
+        availableStartTime: 100,
+        availableEndTime: 170,
+        selectionStartTime: 100,
+        selectionEndTime: 170,
+        selectionSpans: [
+          { startTime: 100, endTime: 130 },
+          { startTime: 140, endTime: 170 },
+        ],
+        spans: [
+          { startTime: 100, endTime: 130, mediaOffset: 0 },
+          { startTime: 140, endTime: 170, mediaOffset: 30 },
+        ],
+        markers: [],
+      },
+    };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    Object.defineProperty(video, "duration", { configurable: true, value: 60 });
+    await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() => expect(video.currentTime).toBe(25));
+    expect(onProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        timestamp: 125,
+        ready: true,
+        entityId: "camera.front",
+      }),
+    );
+    expect(
+      player.shadowRoot!.querySelector("wzc-recording-scrubber"),
+    ).toBeNull();
+    player.seekToTimestamp(145);
+    expect(video.currentTime).toBe(35);
+    video.dispatchEvent(new Event("timeupdate"));
+    expect(onProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ timestamp: 145 }),
+    );
+  });
+
   it("keeps every recorded-media modal distinct while sharing one video player", async () => {
     const definitions = (
       ["event", "export", "review", "recording"] as const

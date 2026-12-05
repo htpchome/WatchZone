@@ -554,5 +554,13 @@
   "media_player.view_review": "View Review",
   "media_player.download_snapshot": "Download Snapshot",
   "media_player.download_review": "Download Review",
-  "media_player.download_failed": "Unable to download this media."
+  "media_player.download_failed": "Unable to download this media.",
+  "recordings.hourly": "Hourly",
+  "recordings.timeline": "Timeline",
+  "recordings.details": "Details",
+  "recording_history.preview_unavailable": "No preview.",
+  "recording_history.no_recording": "No recording.",
+  "recording_history.live": "Live",
+  "recording_history.motion_unavailable": "No motion data.",
+  "recording_history.load_more": "Load more"
 }
