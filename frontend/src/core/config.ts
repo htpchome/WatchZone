@@ -105,7 +105,6 @@ export interface CardConfig {
   readonly minimal_camera_show_source_label: boolean;
   readonly ptz_overlay_control: PtzOverlayControl;
   readonly recorded_media_player_type: RecordedMediaPlayerType;
-  readonly recorded_media_repackaging: boolean;
   readonly slide_transition: SlideTransition;
   readonly slide_advance_time: SlideAdvanceSeconds;
   readonly start_alert_takeover_on: boolean;
@@ -210,7 +209,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "minimal_camera_show_mute_button",
     "minimal_camera_show_pip_button",
     "minimal_camera_show_source_label",
-    "recorded_media_repackaging",
     "start_alert_takeover_on",
     "use_theme_video_background",
     "view_timelapse_on_thumbnail_hover",
@@ -432,8 +430,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.recorded_media_player_type === "bottom_drawer"
       ? "bottom_drawer"
       : "draggable";
-  normalized.recorded_media_repackaging =
-    source.recorded_media_repackaging === true;
   normalized.slide_transition =
     source.slide_transition === "none" || source.slide_transition === "fade"
       ? source.slide_transition

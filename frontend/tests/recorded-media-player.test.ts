@@ -16,7 +16,6 @@ import type { RecordedSnapshotPlayer } from "../src/features/media-viewer/record
 import type { RecordedVideoPlayer } from "../src/features/media-viewer/recorded-video-player";
 import type { RecordedVideoTransport } from "../src/features/media-viewer/transport-controls";
 import type { RecordedVideoViewer } from "../src/features/media-viewer/recorded-video-viewer";
-import { RecordedMediaPlaybackController } from "../src/features/media-viewer/recorded-media-playback.controller";
 import "../src/features/media-viewer";
 import "../src/features/media-viewer/review-media-dialog";
 import "../src/features/media-viewer/recorded-snapshot-player";
@@ -56,57 +55,6 @@ describe("recorded media player", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
     Reflect.deleteProperty(HTMLDialogElement.prototype, "showPopover");
     Reflect.deleteProperty(HTMLDialogElement.prototype, "hidePopover");
-  });
-
-  it("carries the viewer's opt-in into playback and preserves the media element when disabled", async () => {
-    Object.defineProperty(HTMLDialogElement.prototype, "show", {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    });
-    const load = vi
-      .spyOn(RecordedMediaPlaybackController.prototype, "load")
-      .mockResolvedValue();
-    const viewer = document.createElement(
-      "wzc-recorded-video-viewer",
-    ) as RecordedVideoViewer;
-    viewer.repackagingEnabled = true;
-    viewer.request = {
-      ...request,
-      sources: [
-        ...request.sources,
-        {
-          content_type: "application/vnd.apple.mpegurl",
-          transport: "hls",
-          repackaging_only: true,
-          url: "/repackaged.m3u8",
-        },
-      ],
-    };
-    document.body.append(viewer);
-    await vi.waitFor(() =>
-      expect(load).toHaveBeenCalledWith(
-        expect.any(HTMLVideoElement),
-        expect.objectContaining({ repackagingEnabled: true }),
-      ),
-    );
-    const dialog = viewer.shadowRoot?.querySelector("wzc-review-media-dialog");
-    const player = dialog?.shadowRoot?.querySelector(
-      "wzc-recorded-video-player",
-    ) as RecordedVideoPlayer;
-    const video = player.shadowRoot?.querySelector("video");
-    expect(player.request?.sources.at(-1)?.repackaging_only).toBe(true);
-    load.mockClear();
-    viewer.repackagingEnabled = false;
-    await vi.waitFor(() =>
-      expect(load).toHaveBeenCalledWith(
-        video,
-        expect.objectContaining({ repackagingEnabled: false }),
-      ),
-    );
-    expect(player.shadowRoot?.querySelector("video")).toBe(video);
-    expect(viewer.request.repackagingEnabled).toBeUndefined();
   });
 
   it("keeps every recorded-media modal distinct while sharing one video player", async () => {

@@ -96,7 +96,6 @@ interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
 }
 
 interface RecordedMediaPlayerSettingsOptions extends CommonSectionOptions {
-  readonly onRepackagingChange: (event: Event) => void;
   readonly onPlayerTypeChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -458,20 +457,6 @@ export function renderRecordedMediaPlayerSettings(
       <span class="segmented-setting-description">
         ${localize("editor.recorded_media_player_phone_override")}
       </span>
-    </div>
-    <div class="segmented-setting">
-      <ha-switch
-        data-config-key="recorded_media_repackaging"
-        .checked=${config?.recorded_media_repackaging === true}
-        aria-describedby="recorded-media-repackaging-description"
-        @change=${options.onRepackagingChange}
-        >${localize("editor.recorded_media_repackaging")}</ha-switch
-      >
-      <span
-        id="recorded-media-repackaging-description"
-        class="segmented-setting-description"
-        >${localize("editor.recorded_media_repackaging_description")}</span
-      >
     </div>
   `;
 }

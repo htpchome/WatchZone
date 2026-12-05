@@ -19,7 +19,6 @@ import {
   recordedMediaVariantRequest,
   type RecordedMediaInitialGeometry,
   type RecordedMediaRequest,
-  type RecordedMediaNotice,
 } from "../../core/recorded-media";
 import { ToastManager } from "../../ui/toast/manager";
 import { mediaViewerPresentation } from "./presentation";
@@ -37,7 +36,6 @@ export class RecordedVideoViewer extends LitElement {
     localize: { attribute: false },
     playerType: { attribute: false },
     request: { attribute: false },
-    repackagingEnabled: { attribute: false },
   };
 
   public api?: HomeAssistantApi;
@@ -45,7 +43,6 @@ export class RecordedVideoViewer extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public playerType: RecordedMediaPlayerType = "draggable";
   public request?: RecordedMediaRequest;
-  public repackagingEnabled = false;
 
   private _muteLeaseActive = false;
   private _activeRequest?: RecordedMediaRequest;
@@ -92,16 +89,7 @@ export class RecordedVideoViewer extends LitElement {
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("request")) {
-      this._activeRequest = this.request
-        ? { ...this.request, repackagingEnabled: this.repackagingEnabled }
-        : undefined;
-    } else if (changed.has("repackagingEnabled") && this._activeRequest) {
-      this._activeRequest = {
-        ...this._activeRequest,
-        repackagingEnabled: this.repackagingEnabled,
-      };
-    }
+    if (changed.has("request")) this._activeRequest = this.request;
     if (changed.has("request") || changed.has("playerType")) {
       const nextTag = this.request
         ? mediaViewerPresentation(this.request.presentation, this.playerType)
@@ -112,12 +100,7 @@ export class RecordedVideoViewer extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (
-      !changed.has("request") &&
-      !changed.has("playerType") &&
-      !changed.has("repackagingEnabled")
-    )
-      return;
+    if (!changed.has("request") && !changed.has("playerType")) return;
     void this._loadPresentation();
     this._syncLiveMute();
   }
@@ -137,7 +120,7 @@ export class RecordedVideoViewer extends LitElement {
     await presentation.load();
     if (
       generation !== this._presentationGeneration ||
-      request !== this._activeRequest ||
+      request !== this.request ||
       playerType !== this.playerType
     ) {
       return;
@@ -254,7 +237,10 @@ export class RecordedVideoViewer extends LitElement {
   };
 
   private readonly _handleNotice = (
-    event: CustomEvent<RecordedMediaNotice>,
+    event: CustomEvent<{
+      readonly message: string;
+      readonly severity: "error" | "success";
+    }>,
   ): void => {
     event.stopPropagation();
     this._toasts[event.detail.severity](event.detail.message, {

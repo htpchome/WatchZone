@@ -329,7 +329,6 @@ export class DashboardCard extends LitElement {
               .api=${this._haApi}
               .localize=${this._localization.localize}
               .initialSize=${this._mediaInitialSize}
-              .repackagingEnabled=${config.recorded_media_repackaging}
               .playerType=${activeRecordedMediaPlayerType(
                 config,
                 CLIENT_PROFILE.isPhone,

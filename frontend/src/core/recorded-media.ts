@@ -10,7 +10,6 @@ export type RecordedMediaTransport = "file" | "hls";
 export interface RecordedMediaSource {
   readonly content_type: string;
   readonly remote_playback_only?: boolean;
-  readonly repackaging_only?: boolean;
   readonly transport: RecordedMediaTransport;
   readonly url: string;
 }
@@ -49,7 +48,6 @@ export interface RecordedMediaActions {
 }
 
 export interface RecordedMediaRequest {
-  readonly repackagingEnabled?: boolean;
   readonly actions?: RecordedMediaActions;
   readonly id: string;
   readonly kind: "snapshot" | "video";
@@ -133,7 +131,7 @@ export interface RecordedMediaExportIntent {
 
 export interface RecordedMediaNotice {
   readonly message: string;
-  readonly severity: "error" | "success" | "warning";
+  readonly severity: "error" | "success";
 }
 
 export function openRecordedMedia(

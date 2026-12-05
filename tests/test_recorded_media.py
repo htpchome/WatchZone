@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
-from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -18,7 +17,6 @@ from custom_components.camera_optics.api.media_proxy import (
     fetch_media_text,
 )
 from custom_components.camera_optics.api.recorded_media import (
-    RecordedMediaView,
     _rewrite_manifest,
     add_remote_playback_source,
     recorded_media_path,
@@ -41,14 +39,6 @@ def test_remote_playback_source_is_explicit_and_frontend_signable() -> None:
     add_remote_playback_source(payload, "camera.front", 100.25, 110.5)
 
     assert payload["playback_sources"] == [
-        {
-            "content_type": "application/x-mpegURL",
-            "repackaging_only": True,
-            "transport": "hls",
-            "url": recorded_media_path(
-                "camera.front", 100.25, 110.5, "repackaged.m3u8"
-            ),
-        },
         {
             "content_type": "application/x-mpegURL",
             "remote_playback_only": True,
@@ -153,7 +143,9 @@ async def test_manifest_fetch_rejects_declared_and_chunked_oversize_responses(
     """A provider cannot bypass the manifest ceiling by omitting its size."""
     url = "https://provider.test/oversize.m3u8"
     payload = b"x" * (_MAX_MEDIA_TEXT_BYTES + 1)
-    headers = {"Content-Length": str(len(payload))} if declared_length else None
+    headers = (
+        {"Content-Length": str(len(payload))} if declared_length else None
+    )
     aioclient_mock.get(url, content=payload, headers=headers)
 
     with pytest.raises(web.HTTPBadGateway):
@@ -163,49 +155,3 @@ async def test_manifest_fetch_rejects_declared_and_chunked_oversize_responses(
             headers={},
             verify_ssl=True,
         )
-
-
-@pytest.mark.parametrize(
-    "asset", ["repackaged.m3u8", "pack-0123456789abcdef-0-media.m4s"]
-)
-async def test_packaging_resources_require_camera_read_permission(hass, asset) -> None:
-    request = _media_request(hass)
-    request[KEY_HASS_USER] = SimpleNamespace(
-        permissions=SimpleNamespace(check_entity=lambda *_args: False)
-    )
-    with pytest.raises(web.HTTPForbidden):
-        await RecordedMediaView().get(request, "camera.front", "100", "120", asset)
-
-
-async def test_packaging_manifest_is_signed_without_processing_media(
-    hass, monkeypatch
-) -> None:
-    request = _media_request(hass)
-    request[KEY_HASS_USER] = SimpleNamespace(
-        permissions=SimpleNamespace(check_entity=lambda *_args: True)
-    )
-    packaging = SimpleNamespace(
-        async_manifest=AsyncMock(
-            return_value=(
-                '#EXTM3U\n#EXT-X-MAP:URI="pack-0123456789abcdef-0-init.mp4"\n'
-                "#EXTINF:10,\npack-0123456789abcdef-0-media.m4s\n#EXT-X-ENDLIST\n"
-            )
-        )
-    )
-    monkeypatch.setattr(
-        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
-        lambda _hass: SimpleNamespace(
-            recorded_media=SimpleNamespace(packaging=packaging)
-        ),
-    )
-    monkeypatch.setattr(
-        "custom_components.camera_optics.api.recorded_media.async_sign_path",
-        lambda _hass, path, _expiration: path + "?authSig=child",
-    )
-    response = await RecordedMediaView().get(
-        request, "camera.front", "100", "120", "repackaged.m3u8"
-    )
-    assert isinstance(response, web.Response)
-    assert response.text.count("?authSig=child") == 2
-    assert "#EXTINF:10," in response.text
-    packaging.async_manifest.assert_awaited_once_with(("camera.front", 100.0, 120.0))

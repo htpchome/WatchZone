@@ -10,10 +10,6 @@ const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
-  supported: true,
-  loadedSources: [] as string[],
-  failedSources: [] as string[],
-  fatalErrors: [] as (() => void)[],
   progressive: false,
   useFetch: true,
   fetchSetup: undefined as
@@ -29,7 +25,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     };
 
     public static isSupported(): boolean {
-      return hlsTestState.supported;
+      return true;
     }
 
     public media: HTMLVideoElement | null = null;
@@ -55,14 +51,6 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
       hlsTestState.preferManagedMediaSource = config.preferManagedMediaSource;
       hlsTestState.progressive = config.progressive;
       hlsTestState.fetchSetup = config.fetchSetup;
-      hlsTestState.fatalErrors.push(() =>
-        this.handlers.get("error")?.forEach((handler) =>
-          handler("error", {
-            fatal: true,
-            error: new Error("Late source failure"),
-          }),
-        ),
-      );
     }
 
     public attachMedia(video: HTMLVideoElement): void {
@@ -76,18 +64,6 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     }
 
     public loadSource(url: string): void {
-      hlsTestState.loadedSources.push(url);
-      if (hlsTestState.failedSources.some((path) => url.includes(path))) {
-        queueMicrotask(() =>
-          this.handlers.get("error")?.forEach((handler) =>
-            handler("error", {
-              fatal: true,
-              error: new Error("Unavailable experimental source"),
-            }),
-          ),
-        );
-        return;
-      }
       const xhr = {
         open: (_method: string, openedUrl: string) => {
           hlsTestState.openedUrls.push(openedUrl);
@@ -140,197 +116,7 @@ describe("RecordedMediaPlaybackController", () => {
     vi.restoreAllMocks();
     hlsTestState.useFetch = true;
     hlsTestState.fetchSetup = undefined;
-    hlsTestState.supported = true;
-    hlsTestState.failedSources.length = 0;
-    hlsTestState.loadedSources.length = 0;
-    hlsTestState.fatalErrors.length = 0;
   });
-
-  it.each(["playing", "paused", "closed"] as const)(
-    "falls back once after a repackaged stream fails while %s and preserves playback state",
-    async (mode) => {
-      const originalPath = "/api/frigate/main/vod/front/index.m3u8";
-      const experimentalPath =
-        "/api/camera_optics/recorded-media/camera.front/100/160/repackaged.m3u8";
-      let releaseOriginal = (): void => undefined;
-      const originalHeld = new Promise<void>((resolve) => {
-        releaseOriginal = resolve;
-      });
-      const api = {
-        callWS: async ({ path }: { path: string }) => {
-          if (path === originalPath && mode === "closed") await originalHeld;
-          return { path: `${path}?authSig=exact` };
-        },
-        resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
-      };
-      const ready = vi.fn();
-      const failed = vi.fn();
-      const fallback = vi.fn();
-      const controller = new RecordedMediaPlaybackController(
-        () => api as never,
-        failed,
-        ready,
-        vi.fn(),
-        fallback,
-      );
-      const video = document.createElement("video");
-      let paused = true;
-      vi.spyOn(video, "paused", "get").mockImplementation(() => paused);
-      vi.spyOn(video, "load").mockImplementation(() => undefined);
-      vi.spyOn(video, "pause").mockImplementation(() => {
-        paused = true;
-      });
-      vi.spyOn(video, "play").mockImplementation(async () => {
-        paused = false;
-      });
-      await controller.load(video, {
-        id: "runtime-repackaging-fallback",
-        kind: "video",
-        presentation: "recording",
-        preferredTransport: "hls",
-        title: "Recording",
-        repackagingEnabled: true,
-        sources: [
-          {
-            content_type: "application/vnd.apple.mpegurl",
-            transport: "hls",
-            url: originalPath,
-          },
-          {
-            content_type: "application/vnd.apple.mpegurl",
-            transport: "hls",
-            url: experimentalPath,
-            repackaging_only: true,
-          },
-        ],
-      });
-      video.currentTime = 42;
-      video.muted = false;
-      video.volume = 0.35;
-      if (mode === "paused") video.pause();
-      const oldError = hlsTestState.fatalErrors[0];
-      oldError();
-      if (mode === "closed") {
-        controller.stop(video);
-        releaseOriginal();
-        await vi.waitFor(() => expect(fallback).toHaveBeenCalledOnce());
-        await Promise.resolve();
-        expect(ready).toHaveBeenCalledOnce();
-      } else {
-        await vi.waitFor(() => expect(ready).toHaveBeenCalledTimes(2));
-        expect(video.currentTime).toBe(42);
-        expect(video.muted).toBe(false);
-        expect(video.volume).toBe(0.35);
-        expect(video.paused).toBe(mode === "paused");
-        expect(
-          hlsTestState.loadedSources.map((url) => new URL(url).pathname),
-        ).toEqual([experimentalPath, originalPath]);
-      }
-      oldError();
-      expect(fallback).toHaveBeenCalledOnce();
-      expect(failed).not.toHaveBeenCalled();
-      controller.stop(video);
-    },
-  );
-
-  it.each([
-    "disabled",
-    "enabled",
-    "failure",
-    "unsupported",
-    "catalyst",
-  ] as const)(
-    "selects repackaged media only when opted in and managed HLS is usable: %s",
-    async (outcome) => {
-      const originalPath = "/api/frigate/main/vod/front/index.m3u8";
-      const experimentalPath =
-        "/api/camera_optics/recorded-media/camera.front/100/110/repackaged.m3u8";
-      const signedPaths: string[] = [];
-      const api = {
-        callWS: async ({ path }: { path: string }) => {
-          signedPaths.push(path);
-          return { path: `${path}?authSig=exact` };
-        },
-        resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
-      };
-      const ready = vi.fn();
-      const failed = vi.fn();
-      const fallback = vi.fn();
-      const controller = new RecordedMediaPlaybackController(
-        () => api as never,
-        failed,
-        ready,
-        vi.fn(),
-        fallback,
-      );
-      const video = document.createElement("video");
-      vi.spyOn(video, "load").mockImplementation(() => {
-        queueMicrotask(() => video.dispatchEvent(new Event("loadeddata")));
-      });
-      vi.spyOn(video, "pause").mockImplementation(() => undefined);
-      vi.spyOn(video, "play").mockResolvedValue(undefined);
-      vi.spyOn(video, "canPlayType").mockReturnValue("probably");
-      if (outcome === "failure")
-        hlsTestState.failedSources.push("repackaged.m3u8");
-      if (outcome === "unsupported") hlsTestState.supported = false;
-      if (outcome === "catalyst") {
-        vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-          "Macintosh Home Assistant",
-        );
-      }
-      await controller.load(video, {
-        id: "repackaging-selection",
-        kind: "video",
-        presentation: "review",
-        preferredTransport: "hls",
-        title: "Review",
-        repackagingEnabled: outcome !== "disabled",
-        sources: [
-          {
-            content_type: "application/vnd.apple.mpegurl",
-            transport: "hls",
-            url: originalPath,
-          },
-          {
-            content_type: "application/vnd.apple.mpegurl",
-            transport: "hls",
-            url: experimentalPath,
-            repackaging_only: true,
-          },
-        ],
-      });
-      expect(ready).toHaveBeenCalledOnce();
-      expect(failed).not.toHaveBeenCalled();
-      expect(fallback).toHaveBeenCalledTimes(
-        outcome === "failure" ||
-          outcome === "unsupported" ||
-          outcome === "catalyst"
-          ? 1
-          : 0,
-      );
-      const loadedPaths = hlsTestState.loadedSources.map(
-        (url) => new URL(url).pathname,
-      );
-      expect(loadedPaths).toEqual(
-        outcome === "enabled"
-          ? [experimentalPath]
-          : outcome === "failure"
-            ? [experimentalPath, originalPath]
-            : outcome === "disabled"
-              ? [originalPath]
-              : [],
-      );
-      if (outcome === "disabled" || outcome === "catalyst") {
-        expect(signedPaths).not.toContain(experimentalPath);
-      }
-      if (outcome === "unsupported" || outcome === "catalyst") {
-        expect(video.src).toBe(
-          `https://ha.example${originalPath}?authSig=exact`,
-        );
-      }
-      controller.stop(video);
-    },
-  );
 
   it("prefers managed HLS when both engines are available", () => {
     expect(selectRecordedHlsEngine({ isCatalyst: false }, true, true)).toBe(

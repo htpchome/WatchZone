@@ -14317,26 +14317,6 @@ test("round-trips boolean toggles through defaults before Save", async ({
     const phoneAudioEnabled =
       updatedCameras?.[0]?.start_live_unmuted_phone === true;
 
-    await openSection("recorded-media-player");
-    const packagingSwitch = editor.shadowRoot?.querySelector(
-      '[data-config-key="recorded_media_repackaging"]',
-    ) as HTMLElement & { checked: boolean };
-    const packagingDefault = packagingSwitch.checked;
-    packagingSwitch.checked = true;
-    packagingSwitch.dispatchEvent(new Event("change", { bubbles: true }));
-    await editor.updateComplete;
-    const packagingEnabled =
-      latestDirtyState?.recorded_media_repackaging === true;
-    packagingSwitch.checked = false;
-    packagingSwitch.dispatchEvent(new Event("change", { bubbles: true }));
-    await editor.updateComplete;
-    const packagingDefaultOmitted = !(
-      "recorded_media_repackaging" in (latestDirtyState ?? {})
-    );
-    packagingSwitch.checked = true;
-    packagingSwitch.dispatchEvent(new Event("change", { bubbles: true }));
-    await editor.updateComplete;
-
     await openSection("layout");
     await customElements.whenDefined("wzc-editor-height-selector");
     const heightSettings = editor.shadowRoot?.querySelector(
@@ -14393,10 +14373,6 @@ test("round-trips boolean toggles through defaults before Save", async ({
       pcAudioDefaultOmitted,
       pcAudioEnabled,
       phoneAudioEnabled,
-      packagingDefault,
-      packagingEnabled,
-      packagingDefaultOmitted,
-      savedPackaging: dialog._cardConfig?.recorded_media_repackaging,
       roundedAfterOn,
       savedPhoneAudio: (
         dialog._cardConfig?.cameras as
@@ -14419,10 +14395,6 @@ test("round-trips boolean toggles through defaults before Save", async ({
     pcAudioDefaultOmitted: true,
     pcAudioEnabled: true,
     phoneAudioEnabled: true,
-    packagingDefault: false,
-    packagingEnabled: true,
-    packagingDefaultOmitted: true,
-    savedPackaging: true,
     roundedAfterOn: true,
     savedPhoneAudio: true,
     savedValue: false,
