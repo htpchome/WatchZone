@@ -55,6 +55,7 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_source_label: true,
       ptz_overlay_control: "start_open",
       recorded_media_player_type: "draggable",
+      recorded_media_repackaging: false,
       slide_advance_time: 10,
       slide_transition: "slide",
       start_alert_takeover_on: false,
@@ -139,6 +140,19 @@ describe("CameraOptics card configuration", () => {
     expect(activeRecordedMediaPlayerType(draggable, true)).toBe(
       "bottom_drawer",
     );
+  });
+
+  it("defaults recorded-media repackaging off and validates the explicit opt-in", () => {
+    expect(normalizeCardConfig({}).recorded_media_repackaging).toBe(false);
+    for (const enabled of [false, true]) {
+      expect(
+        normalizeCardConfig({ recorded_media_repackaging: enabled })
+          .recorded_media_repackaging,
+      ).toBe(enabled);
+    }
+    expect(() =>
+      normalizeCardConfig({ recorded_media_repackaging: "true" }),
+    ).toThrow("recorded_media_repackaging must be a boolean");
   });
 
   it("selects physical-phone appearance independently from card width", () => {

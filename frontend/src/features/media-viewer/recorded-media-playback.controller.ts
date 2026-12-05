@@ -35,6 +35,13 @@ let hlsModuleLoad:
 
 export type RecordedHlsEngine = "hls_js" | "native";
 
+interface PlaybackRestoreState {
+  readonly currentTime: number;
+  readonly muted: boolean;
+  readonly volume: number;
+  readonly paused: boolean;
+}
+
 /** Keeps Catalyst native-only while preferring managed HLS elsewhere. */
 export function selectRecordedHlsEngine(
   profile: Pick<ClientProfile, "isCatalyst">,
@@ -68,6 +75,7 @@ export class RecordedMediaPlaybackController {
   private _generation = 0;
   private _hls?: HlsType;
   private _cancelPlaybackStart?: () => void;
+  private _runtimeRepackagingFallback?: () => void;
   private readonly _signedFrigateUrls = new Map<string, string>();
 
   public constructor(
@@ -77,21 +85,41 @@ export class RecordedMediaPlaybackController {
     private readonly _onRemotePlaybackAvailabilityChanged: (
       available: boolean,
     ) => void = () => undefined,
+    private readonly _onRepackagingFallback: () => void = () => undefined,
   ) {}
 
   public async load(
     video: HTMLVideoElement,
     request: RecordedMediaRequest,
+    restore?: PlaybackRestoreState,
   ): Promise<void> {
     const generation = ++this._generation;
+    this._runtimeRepackagingFallback = undefined;
     this._cancelPlaybackStart?.();
     this._clearSource(video);
     setMediaElementMuted(video, true);
     suppressNativePictureInPicture(video);
 
     const sources = orderedSources(request).filter(
-      ({ remote_playback_only }) => !remote_playback_only,
+      ({ remote_playback_only, repackaging_only, transport }) =>
+        !remote_playback_only &&
+        (!repackaging_only ||
+          (request.repackagingEnabled === true && transport === "hls")),
     );
+    let repackagingFallbackReported = false;
+    const reportRepackagingFallback = (): void => {
+      if (repackagingFallbackReported) return;
+      repackagingFallbackReported = true;
+      this._onRepackagingFallback();
+    };
+    if (
+      request.repackagingEnabled &&
+      (request.presentation === "review" ||
+        request.presentation === "recording") &&
+      !sources.some(({ repackaging_only }) => repackaging_only)
+    ) {
+      reportRepackagingFallback();
+    }
     const receiverOnly = request.sources.filter(
       ({ remote_playback_only }) => remote_playback_only,
     );
@@ -99,20 +127,62 @@ export class RecordedMediaPlaybackController {
       receiverOnly.length > 0
         ? receiverOnly
         : request.sources.filter(
-            ({ remote_playback_only, transport }) =>
-              !remote_playback_only && transport === "file",
+            ({ remote_playback_only, repackaging_only, transport }) =>
+              !remote_playback_only &&
+              !repackaging_only &&
+              transport === "file",
           );
     for (const source of sources) {
       if (generation !== this._generation) return;
       try {
         await this._trySource(video, source, generation, remoteSources);
         if (generation !== this._generation) return;
-        await this._startPlayback(video);
+        if (restore) {
+          const duration = Number.isFinite(video.duration)
+            ? video.duration
+            : restore.currentTime;
+          video.currentTime = Math.max(
+            0,
+            Math.min(restore.currentTime, duration),
+          );
+          video.defaultMuted = restore.muted;
+          video.muted = restore.muted;
+          video.volume = restore.volume;
+        }
+        if (restore?.paused) video.pause();
+        else await this._startPlayback(video);
         if (generation !== this._generation) return;
+        if (source.repackaging_only) {
+          this._runtimeRepackagingFallback = () => {
+            if (generation !== this._generation) return;
+            this._runtimeRepackagingFallback = undefined;
+            const state: PlaybackRestoreState = {
+              currentTime: video.currentTime,
+              muted: video.muted,
+              volume: video.volume,
+              paused: video.paused,
+            };
+            reportRepackagingFallback();
+            if (generation !== this._generation) return;
+            void this.load(
+              video,
+              {
+                ...request,
+                repackagingEnabled: false,
+                sources: request.sources.filter(
+                  ({ repackaging_only }) => !repackaging_only,
+                ),
+              },
+              state,
+            );
+          };
+        }
         refreshNativePictureInPictureSuppression(video);
         this._onReady();
         return;
       } catch {
+        if (generation !== this._generation) return;
+        if (source.repackaging_only) reportRepackagingFallback();
         if (generation !== this._generation) return;
         this._clearSource(video);
       }
@@ -122,6 +192,7 @@ export class RecordedMediaPlaybackController {
 
   public stop(video?: HTMLVideoElement): void {
     this._generation += 1;
+    this._runtimeRepackagingFallback = undefined;
     this._cancelPlaybackStart?.();
     if (video) this._clearSource(video);
     else this._destroyHls();
@@ -212,7 +283,7 @@ export class RecordedMediaPlaybackController {
           return { Hls, remoteSources: resolvedRemoteSources };
         },
         (error: unknown) => {
-          if (!nativeSupported) throw error;
+          if (!nativeSupported || source.repackaging_only) throw error;
           return undefined;
         },
       ),
@@ -221,7 +292,7 @@ export class RecordedMediaPlaybackController {
       throw new DOMException("Playback superseded", "AbortError");
     }
     if (!managed) {
-      if (nativeSupported) {
+      if (nativeSupported && !source.repackaging_only) {
         return this._loadNativeSource(video, url, generation);
       }
       throw new Error("HLS playback is unavailable");
@@ -299,7 +370,11 @@ export class RecordedMediaPlaybackController {
       );
     });
     hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (data.fatal && this._hls === hls) this._onError();
+      if (data.fatal && this._hls === hls) {
+        if (this._runtimeRepackagingFallback)
+          this._runtimeRepackagingFallback();
+        else this._onError();
+      }
     });
   }
 
@@ -395,7 +470,12 @@ export async function preloadRecordedMediaPlayback(
   if (
     request.kind !== "video" ||
     detectClientProfile().isCatalyst ||
-    !request.sources.some(({ transport }) => transport === "hls")
+    !request.sources.some(
+      ({ transport, remote_playback_only, repackaging_only }) =>
+        transport === "hls" &&
+        !remote_playback_only &&
+        (!repackaging_only || request.repackagingEnabled === true),
+    )
   ) {
     return;
   }
@@ -414,9 +494,18 @@ function loadHlsModule(): Promise<typeof import("hls.js/dist/hls.light.mjs")> {
 function orderedSources(request: RecordedMediaRequest): RecordedMediaSource[] {
   const sources = [...request.sources];
   if (detectClientProfile().isCatalyst) {
-    return sources.filter(({ transport }) => transport === "hls");
+    return sources.filter(
+      ({ transport, repackaging_only }) =>
+        transport === "hls" && !repackaging_only,
+    );
   }
   return sources.sort((left, right) => {
+    if (request.repackagingEnabled) {
+      const priority =
+        Number(Boolean(right.repackaging_only)) -
+        Number(Boolean(left.repackaging_only));
+      if (priority) return priority;
+    }
     const leftPreferred = left.transport === request.preferredTransport;
     const rightPreferred = right.transport === request.preferredTransport;
     return Number(rightPreferred) - Number(leftPreferred);

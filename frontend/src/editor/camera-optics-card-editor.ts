@@ -489,6 +489,7 @@ export class CardEditor extends LitElement {
             renderRecordedMediaPlayerSettings({
               ...commonSettings,
               onPlayerTypeChange: this._handleRecordedMediaPlayerTypeChange,
+              onRepackagingChange: this._handleRecordedMediaRepackagingChange,
             }),
           )}
         </${accordionItemTag}>`
@@ -1738,6 +1739,20 @@ export class CardEditor extends LitElement {
     );
   };
 
+  private readonly _handleRecordedMediaRepackagingChange = (
+    event: Event,
+  ): void => {
+    if (!this._config) return;
+    const control = event.currentTarget as HTMLElement & { checked: boolean };
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        recorded_media_repackaging: control.checked,
+      }),
+      true,
+    );
+  };
+
   private readonly _handleStageTypeChange = (event: Event): void => {
     if (!this._config) return;
     const input = event.currentTarget as HTMLInputElement;
@@ -1974,7 +1989,9 @@ export class CardEditor extends LitElement {
     if (
       commitConfig &&
       (nestedEdit ||
-        (!this._dirtyContext && nextSignature !== this._baselineSignature))
+        (!this._dirtyContext &&
+          (nextSignature !== this._baselineSignature ||
+            this._lastDispatchedConfigSignature !== "")))
     ) {
       this._dispatchConfigChange(nextConfig);
     }

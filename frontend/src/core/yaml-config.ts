@@ -104,6 +104,8 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (config.recorded_media_player_type === "draggable") {
     delete yaml.recorded_media_player_type;
   }
+  if (!config.recorded_media_repackaging)
+    delete yaml.recorded_media_repackaging;
   if (config.slide_transition === "slide") delete yaml.slide_transition;
   if (config.slide_advance_time === DEFAULT_SLIDE_ADVANCE_SECONDS) {
     delete yaml.slide_advance_time;

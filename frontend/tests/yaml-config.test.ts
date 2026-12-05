@@ -52,6 +52,25 @@ describe("CameraOptics YAML configuration manager", () => {
     });
   });
 
+  it("persists only the recorded-media repackaging opt-in", () => {
+    for (const enabled of [false, true]) {
+      const yaml = toYamlCardConfig(
+        normalizeCardConfig({
+          type: CARD_TYPE,
+          recorded_media_repackaging: enabled,
+        }),
+      );
+      expect(yaml).toEqual(
+        enabled
+          ? { type: CARD_TYPE, recorded_media_repackaging: true }
+          : { type: CARD_TYPE },
+      );
+      expect(normalizeCardConfig(yaml).recorded_media_repackaging).toBe(
+        enabled,
+      );
+    }
+  });
+
   it("persists only the theme video-background opt-in", () => {
     expect(
       toYamlCardConfig(

@@ -6,8 +6,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from ..extensions import ProviderRegistry
-from ..providers.media import RecordedMediaResource
+from ...extensions import ProviderRegistry
+from ...providers.media import RecordedMediaResource
+from .packaging import RecordedMediaPackager
 
 
 class RecordedMediaService:
@@ -16,6 +17,7 @@ class RecordedMediaService:
     def __init__(self, hass: HomeAssistant, providers: ProviderRegistry) -> None:
         self._hass = hass
         self._providers = providers
+        self.packaging = RecordedMediaPackager(hass, self.async_resolve)
 
     async def async_resolve(
         self, entity_id: str, start_time: float, end_time: float, asset: str
@@ -31,3 +33,4 @@ class RecordedMediaService:
 
     async def async_close(self) -> None:
         """Release service resources."""
+        await self.packaging.async_close()

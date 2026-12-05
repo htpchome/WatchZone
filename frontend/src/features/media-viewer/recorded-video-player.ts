@@ -8,6 +8,7 @@ import {
   RECORDED_VIDEO_PLAYER_TAG,
   RECORDED_MEDIA_ERROR_EVENT,
   RECORDED_MEDIA_EXPORT_EVENT,
+  RECORDED_MEDIA_NOTICE_EVENT,
   RECORDING_SEGMENT_MANAGER_EVENT,
   RECORDING_SEGMENT_STATE_EVENT,
   RECORDING_SEGMENT_MANAGER_TAG,
@@ -46,6 +47,7 @@ import type {
   RecordedMediaDimensions,
   RecordedMediaExportIntent,
   RecordedMediaRequest,
+  RecordedMediaNotice,
   RecordingTimeline,
 } from "../../core/recorded-media";
 import { ZoomController } from "../../ui/zoom";
@@ -148,6 +150,17 @@ export class RecordedVideoPlayer extends LitElement {
       this._remotePlaybackSourceAvailable = available;
       this.requestUpdate();
     },
+    () =>
+      this.dispatchEvent(
+        new CustomEvent<RecordedMediaNotice>(RECORDED_MEDIA_NOTICE_EVENT, {
+          bubbles: true,
+          composed: true,
+          detail: {
+            message: this.localize("media_player.repackaging_fallback"),
+            severity: "warning",
+          },
+        }),
+      ),
   );
   private readonly _segment = new RecordingSegmentController(
     () => this.api,

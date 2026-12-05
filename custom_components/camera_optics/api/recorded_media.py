@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import quote
 
 from aiohttp import web
@@ -40,12 +41,20 @@ def add_remote_playback_source(
     start_time: float,
     end_time: float,
 ) -> dict[str, object]:
-    """Add one receiver-only source to an existing serialized media item."""
+    """Add opt-in packaging and receiver-safe sources to a recorded range."""
     sources = payload.get("playback_sources")
     if not isinstance(sources, list):
         return payload
     sources.extend(
         (
+            {
+                "content_type": "application/x-mpegURL",
+                "repackaging_only": True,
+                "transport": "hls",
+                "url": recorded_media_path(
+                    entity_id, start_time, end_time, "repackaged.m3u8"
+                ),
+            },
             {
                 "content_type": "application/x-mpegURL",
                 "remote_playback_only": True,
@@ -94,6 +103,31 @@ class RecordedMediaView(HomeAssistantView):
             raise web.HTTPBadRequest() from err
         if not _valid_range(start, end) or not _valid_asset(asset):
             raise web.HTTPBadRequest()
+        hass = request.app[KEY_HASS]
+        service = runtime_from_hass(hass).recorded_media
+        if asset == "repackaged.m3u8":
+            try:
+                manifest = await service.packaging.async_manifest(
+                    (entity_id, start, end)
+                )
+            except HomeAssistantError as err:
+                raise web.HTTPServiceUnavailable() from err
+            return web.Response(
+                text=_rewrite_manifest(hass, manifest, entity_id, start, end),
+                content_type="application/vnd.apple.mpegurl",
+                headers={"Cache-Control": "no-store"},
+            )
+        if asset.startswith("pack-"):
+            try:
+                result, paths = await service.packaging.async_acquire(
+                    (entity_id, start, end), asset
+                )
+            except HomeAssistantError as err:
+                raise web.HTTPServiceUnavailable() from err
+            try:
+                return await _stream_packaged_media(request, paths)
+            finally:
+                service.packaging.release(result)
         try:
             resource = await runtime_from_hass(
                 request.app[KEY_HASS]
@@ -122,6 +156,32 @@ class RecordedMediaView(HomeAssistantView):
             filename=resource.filename,
             verify_ssl=resource.verify_ssl,
         )
+
+
+async def _stream_packaged_media(
+    request: web.Request, paths: tuple[Path, ...]
+) -> web.StreamResponse:
+    """Send complete small moofs progressively without buffering media in RAM."""
+    if "Range" in request.headers:
+        raise web.HTTPRequestRangeNotSatisfiable()
+    hass = request.app[KEY_HASS]
+    size = await hass.async_add_executor_job(
+        lambda: sum(path.stat().st_size for path in paths)
+    )
+    response = web.StreamResponse(
+        headers={"Cache-Control": "no-store", "Content-Length": str(size)}
+    )
+    response.content_type = "video/mp4"
+    await response.prepare(request)
+    for path in paths:
+        stream = await hass.async_add_executor_job(path.open, "rb")
+        try:
+            while chunk := await hass.async_add_executor_job(stream.read, 64 * 1024):
+                await response.write(chunk)
+        finally:
+            await hass.async_add_executor_job(stream.close)
+    await response.write_eof()
+    return response
 
 
 def _valid_range(start_time: float, end_time: float) -> bool:

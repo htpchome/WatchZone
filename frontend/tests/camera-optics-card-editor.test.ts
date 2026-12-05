@@ -993,6 +993,125 @@ describe("camera-optics-card-editor", () => {
     });
   });
 
+  it.each([false, true])(
+    "previews, reverts, saves, and reopens recorded-media repackaging from %s",
+    async (baseline) => {
+      const states: CardConfig[] = [];
+      const contextHandler = (event: Event) => {
+        (event as ContextRequest).callback?.({
+          setState: (config) => states.push(config),
+        });
+      };
+      document.addEventListener("context-request", contextHandler);
+      try {
+        const config = {
+          type: CARD_TYPE,
+          title: "Repackaging baseline",
+          recorded_media_repackaging: baseline,
+        };
+        const card = document.createElement(
+          "camera-optics-card",
+        ) as DashboardCard;
+        card.preview = true;
+        card.setConfig(config);
+        const dialog = document.createElement(
+          "hui-dialog-edit-card",
+        ) as TestEditCardDialog;
+        dialog._cardConfig = normalizeCardConfig(config);
+        dialog._updateDirtyState = vi.fn();
+        const root = dialog.attachShadow({ mode: "open" });
+        const editor = document.createElement(
+          "camera-optics-card-editor",
+        ) as CardEditor;
+        editor.setConfig(config);
+        const changed = vi.fn();
+        editor.addEventListener("config-changed", changed);
+        const save = document.createElement("button");
+        save.slot = "primaryAction";
+        root.append(editor, save);
+        document.body.append(card, dialog);
+        await Promise.all([editor.updateComplete, card.updateComplete]);
+        await openEditorSection(editor, "recorded-media-player");
+        const originalPreview = card.shadowRoot?.querySelector("ha-card");
+        const querySwitch = (owner: CardEditor) =>
+          owner.shadowRoot?.querySelector(
+            'ha-switch[data-config-key="recorded_media_repackaging"]',
+          ) as HTMLElement & { checked: boolean };
+        expect(querySwitch(editor).checked).toBe(baseline);
+        expect(querySwitch(editor).textContent).toContain(
+          "Five-second packaging (experimental)",
+        );
+        expect(editor.shadowRoot?.textContent).toContain("without transcoding");
+        const setSwitch = async (checked: boolean) => {
+          const control = querySwitch(editor);
+          control.checked = checked;
+          control.dispatchEvent(
+            new Event("change", { bubbles: true, composed: true }),
+          );
+          await Promise.all([editor.updateComplete, card.updateComplete]);
+        };
+        await setSwitch(!baseline);
+        expect(
+          normalizeCardConfig(states.at(-1)).recorded_media_repackaging,
+        ).toBe(!baseline);
+        expect(changed).not.toHaveBeenCalled();
+        expect(card.shadowRoot?.querySelector("ha-card")).toBe(originalPreview);
+        await setSwitch(baseline);
+        expect(
+          normalizeCardConfig(states.at(-1)).recorded_media_repackaging,
+        ).toBe(baseline);
+        await setSwitch(!baseline);
+        save.click();
+        const saved = {
+          type: CARD_TYPE,
+          title: "Repackaging baseline",
+          ...(!baseline ? { recorded_media_repackaging: true } : {}),
+        };
+        expect(dialog._cardConfig).toEqual(saved);
+        expect(dialog._updateDirtyState).toHaveBeenCalledWith(saved);
+        expect(changed).not.toHaveBeenCalled();
+        const reopened = document.createElement(
+          "camera-optics-card-editor",
+        ) as CardEditor;
+        reopened.setConfig(saved);
+        document.body.append(reopened);
+        await reopened.updateComplete;
+        await openEditorSection(reopened, "recorded-media-player");
+        expect(querySwitch(reopened).checked).toBe(!baseline);
+      } finally {
+        document.removeEventListener("context-request", contextHandler);
+      }
+    },
+  );
+
+  it("saves both repackaging switch directions through the public fallback", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    editor.setConfig({ type: CARD_TYPE, title: "Repackaging fallback" });
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    document.body.append(editor);
+    await editor.updateComplete;
+    await openEditorSection(editor, "recorded-media-player");
+    const control = editor.shadowRoot?.querySelector(
+      'ha-switch[data-config-key="recorded_media_repackaging"]',
+    ) as HTMLElement & { checked: boolean };
+    for (const checked of [true, false]) {
+      control.checked = checked;
+      control.dispatchEvent(
+        new Event("change", { bubbles: true, composed: true }),
+      );
+      await editor.updateComplete;
+      expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
+        type: CARD_TYPE,
+        title: "Repackaging fallback",
+        ...(checked ? { recorded_media_repackaging: true } : {}),
+      });
+    }
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
   it("shows system versions and the effective Home Assistant time zone", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",
