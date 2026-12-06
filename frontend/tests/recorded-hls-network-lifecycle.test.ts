@@ -129,6 +129,37 @@ afterEach(() => {
 });
 
 describe("recorded HLS broker lifecycle", () => {
+  it.each([
+    ["export", "video/mp4", true],
+    ["export", 'video/mp4; codecs="avc1.42E01E"', true],
+    ["export", "video/webm", false],
+    ["recording", "video/mp4", false],
+    ["review", "video/mp4", false],
+    ["event", "video/mp4", false],
+  ] as const)(
+    "limits Catalyst native-file experiment to MP4 exports: %s %s",
+    async (presentation, contentType, allowed) => {
+      state.catalyst = true;
+      const view = await setup();
+      await view.controller.load(view.video, {
+        ...request,
+        presentation,
+        preferredTransport: "file",
+        sources: [
+          { transport: "file", content_type: contentType, url: "/export.mp4" },
+        ],
+      });
+      expect(state.openBroker).not.toHaveBeenCalled();
+      expect(state.instances).toHaveLength(0);
+      expect(view.ready).toHaveBeenCalledTimes(allowed ? 1 : 0);
+      expect(view.error).toHaveBeenCalledTimes(allowed ? 0 : 1);
+      expect(view.api.callWS).toHaveBeenCalledTimes(allowed ? 1 : 0);
+      if (allowed)
+        expect(view.video.src).toBe(
+          "https://ha.example/export.mp4?authSig=exact",
+        );
+    },
+  );
   it("waits for isolation, then applies only fragment/playlist loaders with progressive playback", async () => {
     let resolve!: (result: MediaNetworkBroker) => void;
     state.openBroker.mockImplementation(

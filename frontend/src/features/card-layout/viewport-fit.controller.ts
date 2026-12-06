@@ -1,47 +1,31 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { composedParentElement } from "./home-assistant-layout-bridge";
 
 const FIT_BLOCK_SIZE_PROPERTY = "--wzc-fit-viewport-block-size";
-
-function composedParentElement(element: Element): HTMLElement | undefined {
-  if (element.parentElement) return element.parentElement;
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot && root.host instanceof HTMLElement
-    ? root.host
-    : undefined;
-}
 
 function pixels(value: string): number {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function restoredViewportTop(host: HTMLElement): number {
-  let top = host.getBoundingClientRect().top + window.scrollY;
-  let parent = composedParentElement(host);
-  while (
-    parent &&
-    parent !== document.body &&
-    parent !== document.documentElement
-  ) {
-    top += parent.scrollTop;
-    parent = composedParentElement(parent);
-  }
-  return top;
-}
-
-function trailingLayoutSpace(host: HTMLElement): number {
-  let trailing = pixels(getComputedStyle(host).marginBlockEnd);
+/** Restore ancestor scrolling and reserve trailing layout space in one walk. */
+function layoutOffsets(host: HTMLElement): number {
+  let offset =
+    host.getBoundingClientRect().top +
+    window.scrollY +
+    pixels(getComputedStyle(host).marginBlockEnd);
   let parent = composedParentElement(host);
   while (parent && parent !== document.documentElement) {
     const style = getComputedStyle(parent);
-    trailing += pixels(style.paddingBlockEnd);
+    offset += pixels(style.paddingBlockEnd);
     if (parent === document.body) {
-      trailing += pixels(style.marginBlockEnd);
+      offset += pixels(style.marginBlockEnd);
       break;
     }
+    offset += parent.scrollTop;
     parent = composedParentElement(parent);
   }
-  return trailing;
+  return offset;
 }
 
 /** Keeps the card inside the visible viewport from its real HA layout offset. */
@@ -122,10 +106,7 @@ export class ViewportFitController implements ReactiveController {
     const blockSize = Math.max(
       0,
       Math.floor(
-        viewportBottom -
-          restoredViewportTop(this._host) -
-          trailingLayoutSpace(this._host) -
-          browserChromeCompensation,
+        viewportBottom - layoutOffsets(this._host) - browserChromeCompensation,
       ),
     );
     this._blockSize = blockSize;

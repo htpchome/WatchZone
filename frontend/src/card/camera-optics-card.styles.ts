@@ -2,6 +2,8 @@ import { css } from "lit";
 
 import { responsiveWidths } from "../styles/responsive-widths";
 
+// The Companion fit wrapper must stretch its Stage and allow media minima to
+// yield to the fixed window. Each media viewport retains its own scroll owner.
 export const cardStyles = css`
   :host {
     display: block;
@@ -175,6 +177,18 @@ export const cardStyles = css`
 
   .companion-stage-dialog::backdrop {
     background: var(--wzc-card-background);
+  }
+
+  :host(.height-mode-fit-viewport) .companion-stage-dialog {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+    --wzc-stage-flex-track-min: 0px;
+    --wzc-stage-flex-stack-min: 0px;
+    --wzc-stage-flex-content-min: 0px;
+    --wzc-activity-list-min-block-size: 0px;
+    --wzc-recording-list-min-block-size: 0px;
+    --wzc-export-list-min-block-size: 0px;
   }
 
   :host(.companion-landscape-immersive) .companion-stage-dialog {

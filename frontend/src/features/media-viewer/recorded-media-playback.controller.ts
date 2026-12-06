@@ -501,7 +501,15 @@ function loadHlsModule(): Promise<typeof import("hls.js/dist/hls.light.mjs")> {
 function orderedSources(request: RecordedMediaRequest): RecordedMediaSource[] {
   const sources = [...request.sources];
   if (detectClientProfile().isCatalyst) {
-    return sources.filter(({ transport }) => transport === "hls");
+    // Export-only native MP4 experiment. Other Catalyst media stays HLS-only;
+    // files use the existing native video path, never hls.js or MediaSource.
+    return sources.filter(
+      ({ transport, content_type }) =>
+        transport === "hls" ||
+        (request.presentation === "export" &&
+          transport === "file" &&
+          content_type.split(";")[0].trim().toLowerCase() === "video/mp4"),
+    );
   }
   return sources.sort((left, right) => {
     const leftPreferred = left.transport === request.preferredTransport;

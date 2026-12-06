@@ -3,7 +3,7 @@ export const recordingHistoryStyles = css`
   :host {
     display: block;
     block-size: 100%;
-    min-block-size: 12rem;
+    min-block-size: 0;
     min-inline-size: 0;
     color: var(--wzc-color-text-1);
   }
@@ -51,6 +51,7 @@ export const recordingHistoryStyles = css`
   }
 
   .timeline-layout {
+    box-sizing: border-box;
     inline-size: 100%;
     max-inline-size: 36rem;
     margin-inline: auto;
@@ -61,6 +62,7 @@ export const recordingHistoryStyles = css`
     block-size: 100%;
     min-block-size: 0;
     position: relative;
+    padding-block-end: var(--wzc-media-safe-area-underlap);
   }
 
   wzc-timeline {
@@ -70,6 +72,7 @@ export const recordingHistoryStyles = css`
   }
 
   wzc-recording-history-list {
+    --wzc-history-trailing-clearance: var(--wzc-media-safe-area-underlap);
     block-size: 100%;
     min-block-size: 0;
   }
@@ -79,16 +82,18 @@ export const recordingHistoryStyles = css`
     color: var(--wzc-camera-navigation-color);
     box-shadow: var(--wzc-camera-navigation-shadow);
     border-radius: var(--wzc-radius-card);
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: 2.75rem;
-    grid-template-rows: repeat(3, 2.75rem);
-    align-content: end;
+    display: flex;
+    flex-direction: column;
     block-size: 100%;
     box-sizing: border-box;
     gap: 0.25rem;
     min-block-size: 0;
     padding: var(--wzc-camera-navigation-padding);
+    overflow-y: auto;
+  }
+
+  .timeline-tools > :first-child {
+    margin-block-start: auto;
   }
 
   .timeline-note {

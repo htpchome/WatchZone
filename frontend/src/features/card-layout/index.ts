@@ -31,15 +31,18 @@ interface CardLayoutHost extends ReactiveControllerHost, HTMLElement {
 }
 
 const IMMERSIVE_GEOMETRY_PROPERTIES = [
-  "--wzc-immersive-safe-bottom",
-  "--wzc-immersive-safe-left",
-  "--wzc-immersive-safe-right",
-  "--wzc-immersive-safe-top",
-  "--wzc-immersive-viewport-height",
-  "--wzc-immersive-viewport-left",
-  "--wzc-immersive-viewport-top",
-  "--wzc-immersive-viewport-width",
-] as const;
+  ["--wzc-immersive-safe-bottom", "safeBottom"],
+  ["--wzc-immersive-safe-left", "safeLeft"],
+  ["--wzc-immersive-safe-right", "safeRight"],
+  ["--wzc-immersive-safe-top", "safeTop"],
+  ["--wzc-immersive-viewport-height", "viewportHeight"],
+  ["--wzc-immersive-viewport-left", "viewportLeft"],
+  ["--wzc-immersive-viewport-top", "viewportTop"],
+  ["--wzc-immersive-viewport-width", "viewportWidth"],
+] as const satisfies readonly (readonly [
+  string,
+  keyof CompanionLandscapeGeometry,
+])[];
 
 const STAGE_LAYOUT_CLIENT_MODE =
   CLIENT_PROFILE.isCompanionApp && CLIENT_PROFILE.isMobile
@@ -315,20 +318,8 @@ export class CardLayoutController implements ReactiveController {
   private _applyCompanionImmersiveGeometry(
     geometry: CompanionLandscapeGeometry,
   ): void {
-    const values: Readonly<
-      Record<(typeof IMMERSIVE_GEOMETRY_PROPERTIES)[number], number>
-    > = {
-      "--wzc-immersive-safe-bottom": geometry.safeBottom,
-      "--wzc-immersive-safe-left": geometry.safeLeft,
-      "--wzc-immersive-safe-right": geometry.safeRight,
-      "--wzc-immersive-safe-top": geometry.safeTop,
-      "--wzc-immersive-viewport-height": geometry.viewportHeight,
-      "--wzc-immersive-viewport-left": geometry.viewportLeft,
-      "--wzc-immersive-viewport-top": geometry.viewportTop,
-      "--wzc-immersive-viewport-width": geometry.viewportWidth,
-    };
-    for (const property of IMMERSIVE_GEOMETRY_PROPERTIES) {
-      this._host.style.setProperty(property, `${values[property]}px`);
+    for (const [property, key] of IMMERSIVE_GEOMETRY_PROPERTIES) {
+      this._host.style.setProperty(property, `${geometry[key]}px`);
     }
   }
 
@@ -338,7 +329,7 @@ export class CardLayoutController implements ReactiveController {
       "companion-landscape-immersive",
       "companion-rotation-settling",
     );
-    for (const property of IMMERSIVE_GEOMETRY_PROPERTIES) {
+    for (const [property] of IMMERSIVE_GEOMETRY_PROPERTIES) {
       this._host.style.removeProperty(property);
     }
     this._leaveCompanionTopLayer();

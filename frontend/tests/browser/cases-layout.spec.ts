@@ -1,10 +1,39 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const caseName = "Case with a long descriptive title and additional context";
 const exportName =
   "Doorbell " + "recording-with-a-long-unbroken-export-name".repeat(4);
+const exportVideo = readFileSync(
+  new URL("./fixtures/live-presentation.mp4", import.meta.url),
+);
 
-async function installLibrary(page: Page): Promise<void> {
+async function installLibrary(
+  page: Page,
+  options: {
+    companion?: boolean;
+    exportsCount?: number;
+    casesCount?: number;
+  } = {},
+): Promise<void> {
+  if (options.companion) {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value:
+          "Mozilla/5.0 (Linux; Android 15) Home Assistant/2026.9 Mobile/HomeAssistant",
+      });
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        configurable: true,
+        value: 5,
+      });
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: { mobile: true, platform: "Android" },
+      });
+      (window as unknown as { externalAppV2: object }).externalAppV2 = {};
+    });
+  }
   await page.route("**/case-layout-thumbnail.svg*", (route) =>
     route.fulfill({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#567"/></svg>',
@@ -44,6 +73,14 @@ async function installLibrary(page: Page): Promise<void> {
           download_path: "/other.zip",
         },
       ];
+      if (names.casesCount)
+        cases.push(
+          ...Array.from({ length: names.casesCount - 2 }, (_, index) => ({
+            ...cases[0],
+            id: `case-extra-${index}`,
+            name: `Case ${index + 3}`,
+          })),
+        );
       const makeExport = (
         id: string,
         entity: string,
@@ -96,12 +133,25 @@ async function installLibrary(page: Page): Promise<void> {
           "Other server evidence",
         ),
       ];
+      if (names.exportsCount)
+        exports.push(
+          ...Array.from({ length: names.exportsCount - 1 }, (_, index) =>
+            makeExport(
+              `free-${index}`,
+              "camera.driveway",
+              "frigate:house",
+              null,
+              `Export ${index + 2}`,
+            ),
+          ),
+        );
       const messages: string[] = [];
       (
         window as unknown as { caseMutationMessages: string[] }
       ).caseMutationMessages = messages;
       const config = {
         type: "custom:camera-optics-card",
+        ...(names.companion ? { card_height_mode_phone: "fit_viewport" } : {}),
         view_timelapse_on_thumbnail_hover: false,
         cameras: ["driveway", "garage", "backyard"].map((name) => ({
           entity_id: `camera.${name}`,
@@ -261,7 +311,7 @@ async function installLibrary(page: Page): Promise<void> {
         },
       };
     },
-    { caseName, exportName },
+    { caseName, exportName, ...options },
   );
   // Wait for the supplied configuration and HA data to reach the lazy stage.
   await expect(
@@ -271,6 +321,29 @@ async function installLibrary(page: Page): Promise<void> {
     .locator("wzc-activity-stack-navigation")
     .getByRole("button", { name: "Exports" })
     .click();
+}
+
+async function constrainCompanionWindow(page: Page): Promise<void> {
+  await page.locator("camera-optics-card").evaluate((element) => {
+    document.documentElement.style.setProperty(
+      "--safe-area-inset-bottom",
+      "26px",
+    );
+    document.documentElement.style.cssText += ";height:100%;overflow:hidden";
+    document.body.style.cssText =
+      "margin:0;padding:56px 0 26px;box-sizing:border-box;height:100%;overflow:hidden";
+    (element as HTMLElement).style.inlineSize = "390px";
+  });
+  await expect
+    .poll(async () => {
+      const box = (await page
+        .locator("camera-optics-card ha-card")
+        .boundingBox())!;
+      return Math.abs(
+        box.y + box.height - (await page.evaluate(() => innerHeight)),
+      );
+    })
+    .toBeLessThan(1);
 }
 
 async function expectTileGeometry(
@@ -479,3 +552,149 @@ for (const width of [320, 1000]) {
     }
   });
 }
+
+for (const height of [640, 844]) {
+  test(`Android Companion export library renders and reaches its final tile at 390×${height}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await installLibrary(page, {
+      companion: true,
+      exportsCount: 20,
+      casesCount: 20,
+    });
+    await constrainCompanionWindow(page);
+    const library = page.locator("wzc-exports");
+    await expect(library.locator(".tile")).toHaveCount(20);
+    const scroller = library.locator(".scroller");
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await page.screenshot({
+      path: testInfo.outputPath("companion-export-bottom.png"),
+      fullPage: true,
+    });
+    const geometry = await library.evaluate((element) => {
+      const root = element.shadowRoot!;
+      const scroller = root.querySelector(".scroller")!;
+      const last = root.querySelector(".collection")!.lastElementChild!;
+      const box = (element: Element) => {
+        const b = element.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, height: b.height };
+      };
+      return {
+        host: box(element),
+        viewport: box(root.querySelector(".viewport")!),
+        scroller: box(scroller),
+        last: box(last),
+        scrollHeight: scroller.scrollHeight,
+        clientHeight: scroller.clientHeight,
+        scrollTop: scroller.scrollTop,
+        windowHeight: innerHeight,
+      };
+    });
+    await testInfo.attach("export-geometry", {
+      body: JSON.stringify(geometry, null, 2),
+      contentType: "application/json",
+    });
+    expect(
+      geometry.scroller.bottom,
+      JSON.stringify(geometry),
+    ).toBeLessThanOrEqual(height + 1);
+    expect(geometry.last.bottom, JSON.stringify(geometry)).toBeLessThanOrEqual(
+      Math.min(height - 26, geometry.scroller.bottom) + 1,
+    );
+    expect(geometry.last.top).toBeGreaterThanOrEqual(geometry.scroller.top - 1);
+    expect(geometry.scroller.height).toBeGreaterThan(44);
+    expect(errors).toEqual([]);
+    await library.getByRole("tab", { name: "Cases", exact: true }).click();
+    await expect(library.locator(".case-tile")).toHaveCount(20);
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const lastCase = await library.locator(".case-tile").last().boundingBox();
+    expect(lastCase!.y + lastCase!.height).toBeLessThanOrEqual(height - 26 + 1);
+  });
+}
+
+test("Android Companion opens, seeks and closes a native MP4 export in its phone drawer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/case.mp4*", (route) => {
+    const range = route
+      .request()
+      .headers()
+      .range?.match(/^bytes=(\d+)-(\d*)$/);
+    if (!range)
+      return route.fulfill({
+        body: exportVideo,
+        contentType: "video/mp4",
+        headers: { "Accept-Ranges": "bytes" },
+      });
+    const start = Number(range[1]);
+    const end = Math.min(
+      exportVideo.length - 1,
+      range[2] ? Number(range[2]) : exportVideo.length - 1,
+    );
+    return route.fulfill({
+      status: 206,
+      body: exportVideo.subarray(start, end + 1),
+      contentType: "video/mp4",
+      headers: {
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${end}/${exportVideo.length}`,
+      },
+    });
+  });
+  await installLibrary(page, { companion: true });
+  await constrainCompanionWindow(page);
+  await page.locator("wzc-exports .tile-player").first().click();
+  const drawer = page.locator("wzc-recorded-media-bottom-drawer");
+  await expect(drawer.locator("dialog")).toBeVisible();
+  await expect
+    .poll(() =>
+      drawer.locator("dialog").evaluate((element) => {
+        const transform = getComputedStyle(element).transform;
+        return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      }),
+    )
+    .toBe(0);
+  const video = drawer.locator("video");
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.readyState),
+    )
+    .toBeGreaterThanOrEqual(2);
+  const videoBox = (await video.boundingBox())!;
+  expect(videoBox.width).toBeGreaterThan(100);
+  expect(videoBox.height).toBeGreaterThan(100);
+  expect(videoBox.y).toBeGreaterThanOrEqual(0);
+  expect(videoBox.y + videoBox.height).toBeLessThanOrEqual(844);
+  await video.evaluate((element: HTMLVideoElement) => {
+    element.currentTime = 2;
+  });
+  await expect
+    .poll(() =>
+      video.evaluate(
+        (element: HTMLVideoElement) =>
+          !element.seeking &&
+          element.currentTime >= 2 &&
+          element.readyState >= 2,
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.currentTime),
+    )
+    .toBeGreaterThan(2.05);
+  await drawer.locator(".close").click();
+  await expect(drawer.locator("dialog")).toHaveCount(0);
+  await expect(page.locator("wzc-exports .tile")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

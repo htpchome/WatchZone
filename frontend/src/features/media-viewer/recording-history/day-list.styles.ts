@@ -62,7 +62,8 @@ export const recordingDayListStyles = css`
     align-content: start;
     grid-auto-rows: max-content;
     overflow-y: auto;
-    padding: 0.25rem 0.5rem 0.5rem;
+    padding: 0.25rem 0.5rem
+      calc(0.5rem + var(--wzc-history-trailing-clearance, 0px));
   }
 
   .review-list.details {

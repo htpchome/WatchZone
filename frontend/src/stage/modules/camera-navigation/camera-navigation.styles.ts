@@ -2,7 +2,8 @@ import { css } from "lit";
 
 export const cameraNavigationStyles = css`
   :host {
-    display: block;
+    display: grid;
+    grid-template-rows: var(--wzc-camera-navigation-block-size);
     box-sizing: border-box;
     block-size: var(--wzc-camera-navigation-block-size);
     inline-size: 100%;

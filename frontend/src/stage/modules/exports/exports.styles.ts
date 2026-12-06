@@ -139,7 +139,8 @@ export const exportsStyles = css`
     overscroll-behavior-y: auto;
   }
 
-  .collection {
+  .collection,
+  .case-collection {
     box-sizing: border-box;
     display: grid;
     grid-auto-rows: minmax(min-content, max-content);
@@ -154,14 +155,6 @@ export const exportsStyles = css`
   .collection.grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: start;
-  }
-
-  .case-collection {
-    box-sizing: border-box;
-    display: grid;
-    grid-auto-rows: minmax(min-content, max-content);
-    gap: var(--wzc-export-list-gap);
-    padding: var(--wzc-export-list-padding);
   }
 
   .case-tile {

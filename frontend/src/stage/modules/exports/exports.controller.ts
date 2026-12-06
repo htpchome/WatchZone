@@ -42,6 +42,12 @@ export class ExportsController implements ReactiveController {
 
   private _cameras: readonly CameraSelectionItem[] = [];
   private _connected = false;
+  private _casesGeneration = 0;
+  private _casesRequest?: {
+    readonly api: HomeAssistantApi;
+    readonly entityKey: string;
+    readonly generation: number;
+  };
   private readonly _deletedKeys = new Set<string>();
   private _generation = 0;
   private _jobs: readonly ExportJob[] = [];
@@ -67,10 +73,9 @@ export class ExportsController implements ReactiveController {
   }
 
   public hostConnected(): void {
+    const generation = this._generation;
     this._connected = true;
     this._refreshAfterLoad = true;
-    this._lastApi = undefined;
-    this._lastEntityKey = "";
     this._lastFilter = undefined;
     this._lastPlaceableId = "";
     this._lastSelection = undefined;
@@ -78,6 +83,8 @@ export class ExportsController implements ReactiveController {
     window.addEventListener(EXPORTS_CHANGED_EVENT, this._exportsChanged);
     this._syncJobs(this._config().api);
     this._sync();
+    // A retained library still reconciles on entry when its source is unchanged.
+    if (generation === this._generation) void this._load();
   }
 
   public hostDisconnected(): void {
@@ -88,6 +95,8 @@ export class ExportsController implements ReactiveController {
     this._jobsApi = undefined;
     this._jobs = [];
     this._generation += 1;
+    this._casesGeneration += 1;
+    this._casesRequest = undefined;
     this._clearTimer();
     this._unsubscribeFilter?.();
     this._unsubscribeSelection?.();
@@ -163,6 +172,7 @@ export class ExportsController implements ReactiveController {
 
   public addCase(item: ExportCase): void {
     this._generation += 1;
+    this._casesGeneration += 1;
     this.loading = false;
     this.cases = [
       item,
@@ -175,6 +185,7 @@ export class ExportsController implements ReactiveController {
 
   public removeCase(item: ExportCase): void {
     this._generation += 1;
+    this._casesGeneration += 1;
     this.loading = false;
     this.cases = this.cases.filter(
       (value) => value.id !== item.id || value.scope_id !== item.scope_id,
@@ -203,12 +214,19 @@ export class ExportsController implements ReactiveController {
         this._unsubscribeSelection = config.cameraSelection.subscribe(
           config.targetModuleId,
           ({ items }) => {
+            const metadataChanged =
+              items.length !== this._cameras.length ||
+              items.some(
+                (item, index) =>
+                  item.entityId !== this._cameras[index]?.entityId ||
+                  item.label !== this._cameras[index]?.label,
+              );
             this._cameras = items;
-            this._lastApi = this._config().api;
-            this._lastEntityKey = items
-              .map(({ entityId }) => entityId)
-              .join("\n");
-            void this._load();
+            if (!this._syncSource() && metadataChanged) {
+              const { exportFilter, placeableId } = this._config();
+              this._publishFacets(exportFilter, placeableId);
+              this._host.requestUpdate();
+            }
           },
         );
       }
@@ -229,12 +247,25 @@ export class ExportsController implements ReactiveController {
         );
       }
     }
-    const entityKey = this._cameras.map(({ entityId }) => entityId).join("\n");
+    this._syncSource();
+  }
+
+  private _syncSource(): boolean {
+    const config = this._config();
+    const entityKey = this._cameras
+      .map(({ entityId }) => entityId)
+      .sort()
+      .join("\n");
     if (config.api !== this._lastApi || entityKey !== this._lastEntityKey) {
+      this.items = [];
+      this.cases = [];
+      this.caseScopes = [];
       this._lastApi = config.api;
       this._lastEntityKey = entityKey;
       void this._load();
+      return true;
     }
+    return false;
   }
 
   private _syncJobs(api: HomeAssistantApi | undefined): void {
@@ -298,7 +329,11 @@ export class ExportsController implements ReactiveController {
   private async _load(): Promise<void> {
     const { api, exportFilter, placeableId } = this._config();
     const entityIds = this._cameras.map(({ entityId }) => entityId);
+    const generation = ++this._generation;
+    this._clearTimer();
     if (!api || entityIds.length === 0) {
+      this._casesGeneration += 1;
+      this._casesRequest = undefined;
       this.cases = [];
       this.caseScopes = [];
       this.items = [];
@@ -308,16 +343,12 @@ export class ExportsController implements ReactiveController {
       this._host.requestUpdate();
       return;
     }
-    const generation = ++this._generation;
     this.loading = true;
     this._host.requestUpdate();
+    void this._loadCases(api, entityIds);
     try {
-      const casesPromise = listCases(api, entityIds).catch(() => undefined);
       const items = await listExports(api, entityIds);
-      const casesWindow = await casesPromise;
       if (!this._connected || generation !== this._generation) return;
-      this.cases = casesWindow?.items ?? [];
-      this.caseScopes = casesWindow?.scopes ?? [];
       const providerKeys = new Set(
         items.map((item) => exportKey(item.entity_id, item.id)),
       );
@@ -353,6 +384,38 @@ export class ExportsController implements ReactiveController {
       this._clearTimer();
       this._onError();
       this._host.requestUpdate();
+    }
+  }
+
+  private async _loadCases(
+    api: HomeAssistantApi,
+    entityIds: readonly string[],
+  ): Promise<void> {
+    const entityKey = [...entityIds].sort().join("\n");
+    if (
+      this._casesRequest?.api === api &&
+      this._casesRequest.entityKey === entityKey &&
+      this._casesRequest.generation === this._casesGeneration
+    )
+      return;
+    const request = { api, entityKey, generation: ++this._casesGeneration };
+    this._casesRequest = request;
+    try {
+      const casesWindow = await listCases(api, entityIds);
+      if (!this._connected || request.generation !== this._casesGeneration)
+        return;
+      this.cases = casesWindow.items;
+      this.caseScopes = casesWindow.scopes;
+      this._host.requestUpdate();
+    } catch {
+      if (!this._connected || request.generation !== this._casesGeneration)
+        return;
+      // Cases are optional; their discovery must not block the export library.
+      this.cases = [];
+      this.caseScopes = [];
+      this._host.requestUpdate();
+    } finally {
+      if (this._casesRequest === request) this._casesRequest = undefined;
     }
   }
 
