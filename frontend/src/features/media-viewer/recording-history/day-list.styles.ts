@@ -9,6 +9,7 @@ export const recordingDayListStyles = css`
     min-inline-size: 0;
     min-block-size: 0;
     color: var(--wzc-color-text-1);
+    line-height: var(--wzc-line-height-condensed);
   }
   button {
     appearance: none;
@@ -80,7 +81,7 @@ export const recordingDayListStyles = css`
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem;
     block-size: 5.5rem;
     box-sizing: border-box;
     text-align: start;
@@ -90,7 +91,7 @@ export const recordingDayListStyles = css`
   .thumbnail {
     position: relative;
     inline-size: 6rem;
-    block-size: 3.5rem;
+    block-size: 3.375rem;
     border-radius: var(--wzc-radius-medium);
     overflow: hidden;
     flex: none;
@@ -119,7 +120,7 @@ export const recordingDayListStyles = css`
   .event-info {
     display: grid;
     align-content: center;
-    gap: 0.25rem;
+    gap: 0.5rem;
     min-inline-size: 0;
   }
 
@@ -135,11 +136,21 @@ export const recordingDayListStyles = css`
     white-space: nowrap;
   }
 
+  .event-info strong,
+  .detail-heading strong {
+    font-weight: var(--wzc-font-weight-semibold);
+  }
+
+  .zones,
+  .detail-heading > span:nth-child(2) > span {
+    font-size: var(--wzc-font-size-small);
+  }
+
   .object-icon {
     display: inline-grid;
     place-items: center;
-    block-size: 1.5rem;
-    inline-size: 1.5rem;
+    block-size: 1.25rem;
+    inline-size: 1.25rem;
     border-radius: var(--wzc-radius-small);
     background: var(--wzc-activity-detection-color);
     flex: none;
@@ -151,8 +162,8 @@ export const recordingDayListStyles = css`
   }
 
   .object-icon svg {
-    block-size: 1.1rem;
-    inline-size: 1.1rem;
+    block-size: 1rem;
+    inline-size: 1rem;
   }
 
   .detail-heading {
@@ -168,7 +179,7 @@ export const recordingDayListStyles = css`
 
   .detail-heading > span:nth-child(2) {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.5rem;
     flex: 1;
     min-inline-size: 0;
   }
@@ -232,5 +243,12 @@ export const recordingDayListStyles = css`
 
   .load-more {
     color: var(--wzc-color-primary);
+  }
+
+  @media (hover: hover) {
+    .event-tile:hover,
+    .detail-tile:hover {
+      background: var(--wzc-event-tile-hover-background);
+    }
   }
 `;

@@ -99,6 +99,7 @@ async function installRecordings(
     });
     card.style.cssText = `display:block;width:100%;--ha-font-family-body:Arial,sans-serif;--ha-card-background:${options.dark ? "rgb(25,28,31)" : "rgb(245,246,247)"};--primary-text-color:${options.dark ? "#eee" : "#222"};--secondary-text-color:${options.dark ? "#aaa" : "#555"};--primary-color:#008fb7;--text-primary-color:#fff;color-scheme:${options.dark ? "dark" : "light"}`;
     document.body.style.margin = "0";
+    document.body.style.fontFamily = "Arial, sans-serif";
     card.setConfig({
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
@@ -541,7 +542,7 @@ for (const width of [390, 1100]) {
   }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     const recordings = await installRecordings(page, {
-      dark: true,
+      dark: width === 390,
       reviewCount: 20,
     });
     const nav = recordings.locator("wzc-recording-navigation");
@@ -558,8 +559,42 @@ for (const width of [390, 1100]) {
       if (view === "Events") {
         const thumb = list.locator(".thumbnail").first();
         expect((await thumb.boundingBox())!.width).toBe(96);
-        expect((await thumb.boundingBox())!.height).toBe(56);
+        expect((await thumb.boundingBox())!.height).toBe(54);
       }
+      const icon = row.locator(".object-icon");
+      expect((await icon.boundingBox())!.width).toBe(20);
+      expect((await icon.boundingBox())!.height).toBe(20);
+      const content = row.locator(
+        view === "Details" ? ":scope > span:nth-child(2)" : ".event-info",
+      );
+      await expect(content).toHaveCSS("row-gap", "8px");
+      const tile = list
+        .locator(view === "Details" ? ".detail-tile" : ".event-tile")
+        .first();
+      await page.mouse.move(0, 0);
+      const normalBackground = await tile.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      await tile.hover();
+      const hoveredBackground = await tile.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      );
+      expect(hoveredBackground).not.toBe(normalBackground);
+      const expectedHover = await tile.evaluate((element) => {
+        const probe = document.createElement("span");
+        probe.style.backgroundColor =
+          "var(--wzc-recording-tile-hover-background)";
+        element.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      expect(hoveredBackground).toBe(expectedHover);
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: testInfo.outputPath(`${view.toLowerCase()}-spacing.png`),
+        fullPage: true,
+      });
       const scroller = list.locator(".review-list");
       expect(
         await scroller.evaluate(
