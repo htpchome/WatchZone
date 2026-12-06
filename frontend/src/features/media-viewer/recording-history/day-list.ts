@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { RecordingHour } from "../../../api/recordings";
 import { listRecordings } from "../../../api/recordings";
 import { resolvedHomeAssistantTimeZone } from "../../../core/date-time";
@@ -35,6 +36,7 @@ export class RecordingDayList extends LitElement {
     controller: { attribute: false },
     viewer: { type: Boolean },
     playbackTimestamp: { attribute: false },
+    visibleRows: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
@@ -42,6 +44,7 @@ export class RecordingDayList extends LitElement {
   public controller?: RecordingHistoryController;
   public viewer = false;
   public playbackTimestamp?: number;
+  public visibleRows?: number;
   private _expanded = new Set<string>();
   private readonly _owned = new RecordingHistoryController(
     () => this.api,
@@ -169,7 +172,10 @@ export class RecordingDayList extends LitElement {
   }
   private _renderReviews() {
     const history = this.history;
-    return html`<div class="review-list">
+    return html`<div
+      class="review-list ${this.descriptor?.view === "details" ? "details" : ""}"
+      style=${styleMap({ "max-block-size": this.visibleRows === undefined ? undefined : `calc(${this.visibleRows} * var(--wzc-history-row-height) + ${this.visibleRows - 1} * var(--wzc-history-row-gap) + 0.75rem)` })}
+    >
       ${this._opening ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
       ${this._openFailed ? html`<p role="status">${this.localize("media_player.unavailable")}</p>` : nothing}
       ${repeat(

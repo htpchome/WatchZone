@@ -52,15 +52,21 @@ export const recordingDayListStyles = css`
   }
 
   .review-list {
+    --wzc-history-row-height: 5.5rem;
+    --wzc-history-row-gap: 0.5rem;
     box-sizing: border-box;
     display: grid;
-    gap: 0.5rem;
+    gap: var(--wzc-history-row-gap);
     flex: 1;
     min-block-size: 0;
     align-content: start;
     grid-auto-rows: max-content;
     overflow-y: auto;
     padding: 0.25rem 0.5rem 0.5rem;
+  }
+
+  .review-list.details {
+    --wzc-history-row-height: 4.25rem;
   }
 
   .event-tile,
@@ -82,7 +88,7 @@ export const recordingDayListStyles = css`
     align-items: center;
     gap: 0.75rem;
     padding: 0.5rem;
-    block-size: 5.5rem;
+    block-size: var(--wzc-history-row-height);
     box-sizing: border-box;
     text-align: start;
     inline-size: 100%;
@@ -90,8 +96,8 @@ export const recordingDayListStyles = css`
 
   .thumbnail {
     position: relative;
-    inline-size: 6rem;
-    block-size: 3.375rem;
+    inline-size: 8rem;
+    block-size: 4.5rem;
     border-radius: var(--wzc-radius-medium);
     overflow: hidden;
     flex: none;
@@ -120,7 +126,7 @@ export const recordingDayListStyles = css`
   .event-info {
     display: grid;
     align-content: center;
-    gap: 0.5rem;
+    gap: 0.25rem;
     min-inline-size: 0;
   }
 
@@ -171,7 +177,7 @@ export const recordingDayListStyles = css`
     display: flex;
     gap: 0.75rem;
     padding: 0.5rem 0.75rem;
-    block-size: 4.25rem;
+    block-size: var(--wzc-history-row-height);
     box-sizing: border-box;
     inline-size: 100%;
     text-align: start;

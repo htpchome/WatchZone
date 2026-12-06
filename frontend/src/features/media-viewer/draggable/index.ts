@@ -69,6 +69,7 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
       }
     >
       ${this._content.render({
+        historyVisibleRows: 3,
         active: this._active,
         api: this.api,
         close: this.close,

@@ -37,6 +37,7 @@ interface DialogContentOptions {
   readonly api?: HomeAssistantApi;
   readonly close: () => void;
   readonly localize: LocalizeFunction;
+  readonly historyVisibleRows?: number;
   readonly mediaResizeControl?: unknown;
   readonly notices: readonly ToastNotice[];
   readonly onHeaderDoubleClick?: (event: MouseEvent) => void;
@@ -100,6 +101,7 @@ export class RecordedMediaDialogContent {
                 .localize=${options.localize}
                 .descriptor=${request.history}
                 .viewer=${true}
+                .visibleRows=${options.historyVisibleRows}
                 .playbackTimestamp=${this._progress?.requestId === request.id && this._progress.ready ? this._progress.timestamp : undefined}
               ></wzc-recording-history-list>`
             : staticHtml`<${informationTag}

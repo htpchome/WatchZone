@@ -558,8 +558,8 @@ for (const width of [390, 1100]) {
       );
       if (view === "Events") {
         const thumb = list.locator(".thumbnail").first();
-        expect((await thumb.boundingBox())!.width).toBe(96);
-        expect((await thumb.boundingBox())!.height).toBe(54);
+        expect((await thumb.boundingBox())!.width).toBe(128);
+        expect((await thumb.boundingBox())!.height).toBe(72);
       }
       const icon = row.locator(".object-icon");
       expect((await icon.boundingBox())!.width).toBe(20);
@@ -567,7 +567,10 @@ for (const width of [390, 1100]) {
       const content = row.locator(
         view === "Details" ? ":scope > span:nth-child(2)" : ".event-info",
       );
-      await expect(content).toHaveCSS("row-gap", "8px");
+      await expect(content).toHaveCSS(
+        "row-gap",
+        view === "Details" ? "8px" : "4px",
+      );
       const tile = list
         .locator(view === "Details" ? ".detail-tile" : ".event-tile")
         .first();
@@ -711,4 +714,68 @@ test("preview video seeks reuse one completed download without native network ra
   expect(result.width).toBeGreaterThan(0);
   expect(result.height).toBeGreaterThan(0);
   expect(ranges).toEqual([undefined]);
+});
+
+test("draggable history lists show at most three collapsed rows and scroll beneath stable video", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1100, height: 1100 });
+  const recordings = await installRecordings(page, {
+    dark: false,
+    reviewCount: 12,
+    playerType: "draggable",
+  });
+  const nav = recordings.locator("wzc-recording-navigation");
+  for (const view of ["Events", "Details"]) {
+    await nav.getByRole("tab", { name: view, exact: true }).click();
+    const inline = recordings.locator("wzc-recording-history-list");
+    await inline
+      .locator(view === "Details" ? ".detail-heading" : ".event-tile")
+      .last()
+      .click();
+    const modal = page.locator("wzc-recording-media-dialog");
+    await expect(modal.locator("dialog")).toBeVisible();
+    const list = modal.locator("wzc-recording-history-list");
+    const scroller = list.locator(".review-list");
+    const expectedHeight = 3 * (view === "Events" ? 88 : 68) + 2 * 8 + 12;
+    await expect(scroller).toHaveCSS("max-block-size", `${expectedHeight}px`);
+    if (view === "Details")
+      await list.locator('.detail-heading[aria-expanded="true"]').click();
+    await expect
+      .poll(async () => (await scroller.boundingBox())!.height)
+      .toBeLessThanOrEqual(expectedHeight);
+    const bounds = await scroller.boundingBox();
+    const rows = await list
+      .locator(view === "Details" ? ".detail-heading" : ".event-tile")
+      .all();
+    let fullyVisible = 0;
+    for (const row of rows) {
+      const box = (await row.boundingBox())!;
+      if (
+        box.y >= bounds!.y &&
+        box.y + box.height <= bounds!.y + bounds!.height
+      )
+        fullyVisible++;
+    }
+    expect(fullyVisible).toBe(3);
+    const video = modal.locator("wzc-recorded-video-player");
+    const before = (await video.boundingBox())!;
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(
+      await scroller.evaluate((element) => element.scrollTop),
+    ).toBeGreaterThan(0);
+    const after = (await video.boundingBox())!;
+    expect(after.y).toBeCloseTo(before.y, 1);
+    expect(after.height).toBeCloseTo(before.height, 1);
+    await page.screenshot({
+      path: testInfo.outputPath(`${view.toLowerCase()}-three-row-modal.png`),
+      fullPage: true,
+    });
+    await modal
+      .getByRole("button", { name: "Close video player", exact: true })
+      .click();
+    await expect(modal).toHaveCount(0);
+  }
 });
