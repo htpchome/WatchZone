@@ -1,4 +1,9 @@
 import type HlsType from "hls.js";
+import {
+  recordDiagnostic,
+  type DiagnosticEventCode,
+  type DiagnosticEvent,
+} from "../../core/diagnostics";
 import { APP_NAME } from "../../core/constants";
 
 import {
@@ -70,6 +75,8 @@ export function resolveUnsignedFrigatePath(
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
   private _generation = 0;
+  private _diagnosticRequest?: RecordedMediaRequest;
+  private _diagnosticStarted = 0;
   private _loadingGeneration?: number;
   private _transportError?: Error;
   private _hls?: HlsType;
@@ -92,6 +99,9 @@ export class RecordedMediaPlaybackController {
     request: RecordedMediaRequest,
   ): Promise<void> {
     const generation = ++this._generation;
+    this._diagnosticRequest = request;
+    this._diagnosticStarted = performance.now();
+    this.recordDiagnostic("recorded_loading");
     this._loadingGeneration = generation;
     try {
       this._cancelPlaybackStart?.();
@@ -123,21 +133,54 @@ export class RecordedMediaPlaybackController {
           if (this._transportError) throw this._transportError;
           if (generation !== this._generation) return;
           refreshNativePictureInPictureSuppression(video);
+          this.recordDiagnostic("recorded_ready", {
+            transport: source.transport,
+          });
           this._onReady();
           return;
         } catch {
           if (generation !== this._generation) return;
+          this.recordDiagnostic("recorded_source_failed", {
+            transport: source.transport,
+            reason:
+              video.error?.code === 3
+                ? "decode_error"
+                : video.error?.code === 2
+                  ? "network_error"
+                  : "transport_failed",
+          });
           this._clearSource(video);
         }
       }
-      if (generation === this._generation) this._onError();
+      if (generation === this._generation) {
+        this.recordDiagnostic("recorded_failed", {
+          reason: "transport_failed",
+        });
+        this._onError();
+      }
     } finally {
       if (this._loadingGeneration === generation)
         this._loadingGeneration = undefined;
     }
   }
 
+  public recordDiagnostic(
+    event: DiagnosticEventCode,
+    details: Partial<DiagnosticEvent> = {},
+  ): void {
+    const request = this._diagnosticRequest;
+    if (!request) return;
+    recordDiagnostic(this._api(), {
+      event,
+      media: request.presentation,
+      entity_id: request.timeline?.entityId ?? request.history?.entityId,
+      elapsed_ms: performance.now() - this._diagnosticStarted,
+      ...details,
+    });
+  }
+
   public stop(video?: HTMLVideoElement): void {
+    this._diagnosticRequest = undefined;
     this._generation += 1;
     this._cancelPlaybackStart?.();
     if (video) this._clearSource(video);
@@ -458,7 +501,10 @@ export class RecordedMediaPlaybackController {
     this._cancelPlaybackStart?.();
     this._destroyHls();
     // Startup retains normal source fallback; active playback reports one failure.
-    if (this._loadingGeneration !== generation) this._onError();
+    if (this._loadingGeneration !== generation) {
+      this.recordDiagnostic("recorded_failed", { reason: "transport_failed" });
+      this._onError();
+    }
   }
 
   private _destroyHls(): void {

@@ -249,6 +249,7 @@ export const themeTokens = css`
     --wzc-immersive-viewport-width: 100dvw;
     --wzc-media-safe-area-underlap: 0px;
     --wzc-stage-module-gap: 1rem;
+    --wzc-stage-activity-gap: calc(var(--wzc-stage-module-gap) / 2);
     --wzc-card-outer-shadow: var(--wzc-shadow-medium);
     --wzc-media-placeholder-background: var(--wzc-color-surface-secondary);
     --wzc-media-placeholder-color: var(--wzc-color-text-2);

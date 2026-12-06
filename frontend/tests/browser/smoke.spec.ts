@@ -6909,7 +6909,7 @@ test("switches activity and recordings through the shared media calendar", async
           .getPropertyValue("--wzc-activity-list-min-block-size")
           .trim(),
       ),
-  ).toBe("");
+  ).toBe("0px");
   const recordingViewport = recordings.locator(".scroller");
   const recordingOuterViewportBox = await recordings
     .locator(".viewport")
@@ -11979,26 +11979,26 @@ test("keeps browser phone fit viewport stable across edge-to-edge spacing", asyn
 
   expect(result).toEqual({
     contained: {
-      activityListMinimum: "",
+      activityListMinimum: "0px",
       cardHeight: 1144,
       cardTop: 56,
       documentHeight: 1200,
-      exportListMinimum: "",
+      exportListMinimum: "0px",
       fitBlockSize: "1144px",
       mobileStage: true,
-      recordingListMinimum: "",
+      recordingListMinimum: "0px",
       scrollY: 0,
       wrapperPadding: "56px 0px 0px",
     },
     edgeToEdge: {
-      activityListMinimum: "",
+      activityListMinimum: "0px",
       cardHeight: 1200,
       cardTop: 0,
       documentHeight: 1200,
-      exportListMinimum: "",
+      exportListMinimum: "0px",
       fitBlockSize: "1164px",
       mobileStage: true,
-      recordingListMinimum: "",
+      recordingListMinimum: "0px",
       scrollY: 0,
       wrapperPadding: "0px",
     },

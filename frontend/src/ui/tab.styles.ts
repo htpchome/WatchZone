@@ -7,33 +7,6 @@ const navigationGeometryStyles = css`
     --wzc-navigation-icon-size: 1.15rem;
     --wzc-navigation-tab-border-size: 2px;
     --wzc-navigation-line-height: 1.2;
-    --wzc-navigation-tab-leading-inset: calc(
-      (
-          var(--wzc-navigation-control-size) - var(
-              --wzc-navigation-tab-border-size
-            ) - max(
-              var(--wzc-navigation-icon-size),
-              calc(
-                var(--wzc-font-size-medium) * var(--wzc-navigation-line-height)
-              )
-            )
-        ) /
-        2
-    );
-  }
-`;
-
-/** Space the visible navigation content beneath a compound activity toolbar. */
-export const activityNavigationSpacingStyles = css`
-  ${navigationGeometryStyles}
-  :host {
-    box-sizing: border-box;
-    padding-block-start: max(
-      0px,
-      calc(
-        var(--wzc-activity-gap, 0px) - var(--wzc-navigation-leading-inset, 0px)
-      )
-    );
   }
 `;
 

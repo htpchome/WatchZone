@@ -35,6 +35,7 @@ from .const import (
     CONFIG_ENTRY_VERSION,
     DATA_RUNTIME,
     DEFAULT_DIAGNOSTIC_LOGGING,
+    DIAGNOSTICS_STATE_EVENT,
     DOMAIN,
     FRONTEND_URL_BASE,
     LEGACY_PRELOAD_SUBENTRY_TYPE,
@@ -159,6 +160,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     from .api.camera import async_register as async_register_camera_api
     from .api.cases import async_register as async_register_cases_api
+    from .api.diagnostics import async_register as async_register_diagnostics_api
     from .api.events import async_register as async_register_events_api
     from .api.exports import async_register as async_register_exports_api
     from .api.live import async_register as async_register_live_api
@@ -169,6 +171,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .api.system_info import async_register as async_register_system_info_api
     from .api.talk import async_register as async_register_talk_api
 
+    async_register_diagnostics_api(hass)
     async_register_administration_api(hass)
     async_register_bootstrap_status_api(hass)
     async_register_activity_updates_api(hass)
@@ -192,11 +195,12 @@ async def async_setup_entry(
     """Set up the configured CameraOptics application."""
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
-    hls_prewarm = HlsPrewarmService(hass)
+    backend_log = BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry))
+    hls_prewarm = HlsPrewarmService(hass, diagnostics=backend_log)
     stage_designs = StageDesignStore(hass)
     runtime = CameraOpticsRuntime(
         entry_id=entry.entry_id,
-        backend_log=BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry)),
+        backend_log=backend_log,
         activity_updates=ActivityUpdatesService(hass, providers),
         camera_runtime=camera_runtime,
         cases=CasesService(hass, providers),
@@ -231,8 +235,15 @@ async def async_setup_entry(
         await runtime.async_close()
         raise
 
+    backend_log.record(
+        logging.INFO, "integration", "started", "Integration services started"
+    )
     entry.runtime_data = runtime
     hass.data.setdefault(DOMAIN, {})[DATA_RUNTIME] = runtime
+    hass.bus.async_fire(
+        DIAGNOSTICS_STATE_EVENT,
+        {"enabled": backend_log.enabled, "generation": backend_log.capture_generation},
+    )
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     return True
 
@@ -241,8 +252,23 @@ async def _async_entry_updated(
     hass: HomeAssistant, entry: CameraOpticsConfigEntry
 ) -> None:
     """Apply integration settings without reloading frontend resources."""
-    del hass
-    entry.runtime_data.backend_log.set_enabled(_diagnostic_logging_enabled(entry))
+    log = entry.runtime_data.backend_log
+    enabled = _diagnostic_logging_enabled(entry)
+    changed = enabled != log.enabled
+    log.set_enabled(enabled)
+    if changed:
+        hass.bus.async_fire(
+            DIAGNOSTICS_STATE_EVENT,
+            {"enabled": enabled, "generation": log.capture_generation},
+        )
+        if enabled:
+            for status in entry.runtime_data.hls_prewarm.diagnostics():
+                log.record(
+                    logging.INFO,
+                    "preload",
+                    "capture_state",
+                    f"{status.entity_id}: {status.state} when capture enabled",
+                )
     await entry.runtime_data.hls_prewarm.async_set_entities(preloaded_camera_ids(entry))
 
 
@@ -335,6 +361,7 @@ async def async_unload_entry(
     if not domain_data:
         return True
 
+    hass.bus.async_fire(DIAGNOSTICS_STATE_EVENT, {"enabled": False})
     async_remove_panel(hass, ADMINISTRATION_PATH, warn_if_unknown=False)
     await entry.runtime_data.async_close()
     domain_data.pop(DATA_RUNTIME, None)

@@ -129,6 +129,24 @@ const collectEagerGraph = (source, graph = new Set()) => {
 };
 
 const eagerGraph = collectEagerGraph(entry.src);
+const diagnosticsChunk = Object.entries(manifest).find(
+  ([, asset]) => asset.name === "diagnostics",
+);
+if (!diagnosticsChunk || eagerGraph.has(diagnosticsChunk[0])) {
+  throw new Error(
+    "Application diagnostics must remain outside the eager card graph",
+  );
+}
+
+const diagnosticsGzipBytes = gzipSync(
+  await readFile(resolve(frontend, diagnosticsChunk[1].file)),
+).byteLength;
+if (diagnosticsGzipBytes > 4 * 1024) {
+  throw new Error(
+    `Lazy diagnostics exceeds its 4 KiB budget: ${diagnosticsGzipBytes}`,
+  );
+}
+
 for (const [name, asset] of Object.entries({
   editor,
   cameraCapability,

@@ -18,7 +18,7 @@ from ..features.administration import (
     save_preloaded_cameras,
     settings,
 )
-from . import runtime_from_hass
+from . import record_api_success, runtime_from_hass
 
 
 @websocket_command(
@@ -64,6 +64,8 @@ def ws_administration(
             msg["id"], "administration_failed", "Unable to access integration settings"
         )
         return
+    if "preloaded_cameras" in msg or "diagnostic_logging" in msg:
+        record_api_success(hass, msg)
     connection.send_result(msg["id"], result)
 
 

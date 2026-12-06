@@ -21,7 +21,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..features.camera_runtime import snapshot_dict
-from . import ClientVisibleError, runtime_from_hass, send_api_error
+from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
 
 _MAX_RESUME_SECONDS = 31 * 24 * 60 * 60
 _LOGGER = logging.getLogger(__name__)
@@ -74,6 +74,7 @@ async def ws_camera_runtime_subscribe(
         lambda snapshot: send(snapshot_dict(snapshot)),
         initial,
     )
+    record_api_success(hass, msg)
     connection.send_result(msg["id"])
     send(snapshot_dict(initial))
 
@@ -123,6 +124,7 @@ async def ws_camera_runtime_set(
             msg["id"], "camera_runtime_failed", "Unable to change camera state"
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], snapshot_dict(snapshot))
 
 

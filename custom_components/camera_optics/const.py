@@ -2,7 +2,7 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.153"
+VERSION = "0.0.5-dev.154"
 CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"
@@ -22,3 +22,5 @@ ADMINISTRATION_FILENAME = "administration.js"
 ADMINISTRATION_PATH = f"{DOMAIN}-settings"
 ADMINISTRATION_TAG = "wzc-administration"
 ADMINISTRATION_MODULE_URL = f"{FRONTEND_URL_BASE}/{ADMINISTRATION_FILENAME}?v={VERSION}"
+
+DIAGNOSTICS_STATE_EVENT = f"{DOMAIN}_diagnostics_state"

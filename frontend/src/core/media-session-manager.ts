@@ -3,6 +3,7 @@ import type {
   HomeAssistantConnection,
   HomeAssistantConnectionEventListener,
 } from "./home-assistant";
+import { recordDiagnostic } from "./diagnostics";
 import { CLIENT_PROFILE } from "./client-profile";
 import {
   MAX_RETAINED_CAMERA_SESSIONS,
@@ -121,6 +122,7 @@ function setEquals<T>(left: ReadonlySet<T>, right: ReadonlySet<T>): boolean {
 
 class ManagedMediaSession {
   private _api: HomeAssistantApi;
+  private _diagnosticStarted = 0;
   private _connection?: MediaConnection;
   private _abort?: AbortController;
   private _generation = 0;
@@ -362,6 +364,7 @@ class ManagedMediaSession {
     this._abort?.abort();
     const abort = new AbortController();
     this._abort = abort;
+    this._diagnosticStarted = performance.now();
     this._setSnapshot({ state: "connecting" });
     const timing = beginLiveStartupTiming(this.key);
     try {
@@ -493,6 +496,13 @@ class ManagedMediaSession {
       policy.baseDelayMs * 2 ** attempt +
       Math.floor(Math.random() * RECONNECT_JITTER_MS);
     this._snapshot.timing?.setReconnect(attempt + 1, delay);
+    recordDiagnostic(this._api, {
+      event: "live_retry",
+      entity_id: this.entityId,
+      attempt: attempt + 1,
+      elapsed_ms: delay,
+      reason: this._retryCause,
+    });
     this._retryTimer = setTimeout(() => {
       this._retryTimer = undefined;
       if (this.leases > 0 && this._snapshot.state === "failed") {
@@ -622,6 +632,32 @@ class ManagedMediaSession {
   }
 
   private _setSnapshot(snapshot: MediaSessionSnapshot): void {
+    const previous = this._snapshot;
+    if (snapshot.state !== previous.state) {
+      const event = {
+        connecting: "live_connecting",
+        live: "live_connected",
+        parked: "live_parked",
+        failed: "live_failed",
+        closed: "live_closed",
+      } as const;
+      const code = event[snapshot.state as keyof typeof event];
+      if (code)
+        recordDiagnostic(this._api, {
+          event: code,
+          entity_id: this.entityId,
+          transport: snapshot.transport,
+          reason: snapshot.errorCode,
+          elapsed_ms: performance.now() - this._diagnosticStarted,
+        });
+    }
+    if (snapshot.usable && !previous.usable)
+      recordDiagnostic(this._api, {
+        event: "live_playing",
+        entity_id: this.entityId,
+        transport: snapshot.transport,
+        elapsed_ms: performance.now() - this._diagnosticStarted,
+      });
     this._snapshot = snapshot;
     for (const listener of this._listeners) {
       listener(snapshot);

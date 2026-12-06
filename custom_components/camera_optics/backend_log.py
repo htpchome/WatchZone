@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from threading import Lock
 from typing import Final, override
+from uuid import uuid4
 
 _LOGGER_NAMESPACE: Final = "custom_components.camera_optics"
 _MAX_RECORDS: Final = 200
@@ -19,11 +20,15 @@ _MAX_MESSAGE_CHARS: Final = 768
 _MAX_EVENTS_PER_SECOND: Final = 100
 _RECORD_OVERHEAD_BYTES: Final = 256
 
-_URL_PATTERN = re.compile(r"(?i)\b(?:https?|wss?)://[^\s<>'\"]+")
+_URL_PATTERN = re.compile(
+    r"(?i)\b(?:(?:https?|wss?|rtsps?)://|(?:turns?|stuns?):)[^\s<>'\"]+"
+)
 _BEARER_PATTERN = re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]+")
 _SECRET_PATTERN = re.compile(
-    r"(?i)\b(authsig|access_token|token|api_key|password|secret)"
-    r"(\s*[:=]\s*)([^\s,;]+)"
+    r"(?i)\b(authsig|access_token|refresh_token|token|api_key|password|secret|"
+    r"client_secret|private_key|credential|authorization)"
+    r"([\"']?\s*[:=]\s*)"
+    r"(?:\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|[^\s,;}\]]+)"
 )
 _JWT_PATTERN = re.compile(
     r"\beyJ[a-zA-Z0-9_-]{8,}\.[a-zA-Z0-9_-]{8,}"
@@ -69,6 +74,7 @@ class BackendDiagnosticLog(logging.Handler):
         self._state_lock = Lock()
         self._records: deque[tuple[_BufferedRecord, int]] | None = None
         self._enabled = False
+        self._capture_generation = ""
         self._estimated_bytes = 0
         self._sequence = 0
         self._evicted_records = 0
@@ -84,12 +90,19 @@ class BackendDiagnosticLog(logging.Handler):
         with self._state_lock:
             return self._enabled
 
+    @property
+    def capture_generation(self) -> str:
+        """Identify this capture session so stale browser uploads are rejected."""
+        with self._state_lock:
+            return self._capture_generation
+
     def set_enabled(self, enabled: bool) -> None:
         """Enable capture or release all retained diagnostic memory."""
         package_logger = logging.getLogger(_LOGGER_NAMESPACE)
         with self._state_lock:
             if enabled == self._enabled:
                 return
+            self._capture_generation = uuid4().hex
             if enabled:
                 self._records = deque()
                 self._enabled = True

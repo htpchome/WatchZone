@@ -23,7 +23,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
-from . import runtime_from_hass, send_api_error
+from . import record_api_success, runtime_from_hass, send_api_error
 from .recorded_media import add_remote_playback_source
 
 
@@ -68,6 +68,7 @@ async def ws_reviews_dates(
             operation="List review dates",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"dates": dates})
 
 
@@ -105,6 +106,7 @@ async def ws_reviews_get(
             operation="Load review",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         {
@@ -154,7 +156,7 @@ async def ws_reviews_list(
             if not isinstance(selected_date, str) or not isinstance(timezone, str):
                 raise ValueError
             after, day_end = _review_day_bounds(selected_date, timezone)
-        except (ValueError, ZoneInfoNotFoundError):
+        except ValueError, ZoneInfoNotFoundError:
             connection.send_error(
                 msg["id"],
                 "reviews_invalid_query",
@@ -186,6 +188,7 @@ async def ws_reviews_list(
             operation="List reviews",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         {
@@ -270,6 +273,7 @@ async def ws_reviews_set_reviewed(
             operation="Update review",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"reviewed": msg["reviewed"]})
 
 
@@ -307,6 +311,7 @@ async def ws_reviews_tracking_details(
             operation="Load review tracking details",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], asdict(details))
 
 

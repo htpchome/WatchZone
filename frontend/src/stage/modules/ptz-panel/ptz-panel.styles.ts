@@ -1,9 +1,6 @@
 import { css } from "lit";
 
-import { activityNavigationSpacingStyles } from "../../../ui/tab.styles";
-
 export const ptzPanelStyles = css`
-  ${activityNavigationSpacingStyles}
   :host {
     display: none;
     box-sizing: border-box;

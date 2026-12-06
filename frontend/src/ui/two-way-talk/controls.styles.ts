@@ -3,9 +3,11 @@ import { css } from "lit";
 export const twoWayTalkControlsStyles = css`
   :host {
     --wzc-two-way-talk-control-size: var(--wzc-camera-control-size, 2.75rem);
+    box-sizing: border-box;
     display: grid;
     position: relative;
     inline-size: calc(3 * var(--wzc-two-way-talk-control-size));
+    block-size: var(--wzc-two-way-talk-control-size);
     min-block-size: var(--wzc-two-way-talk-control-size);
     place-items: center;
     pointer-events: none;
@@ -13,6 +15,10 @@ export const twoWayTalkControlsStyles = css`
 
   .talk-controls {
     --wzc-two-way-talk-side-color: var(--wzc-talk-panel-color);
+    --wzc-two-way-talk-panel-border-color: var(--wzc-talk-panel-border-color);
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
     display: grid;
     position: relative;
     grid-template-columns: repeat(3, var(--wzc-two-way-talk-control-size));
@@ -20,7 +26,8 @@ export const twoWayTalkControlsStyles = css`
     min-block-size: var(--wzc-two-way-talk-control-size);
     color: var(--wzc-talk-panel-color);
     background: var(--wzc-talk-panel-background);
-    border: 1px solid var(--wzc-talk-panel-border-color);
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--wzc-two-way-talk-panel-border-color);
     border-radius: var(--wzc-radius-pill);
     overflow: visible;
     pointer-events: auto;
@@ -64,7 +71,9 @@ export const twoWayTalkControlsStyles = css`
     --wzc-two-way-talk-side-color: var(--wzc-media-overlay-color);
     color: var(--wzc-media-overlay-color);
     background: var(--wzc-talk-overlay-panel-background);
-    border-color: var(--wzc-talk-overlay-panel-border-color);
+    --wzc-two-way-talk-panel-border-color: var(
+      --wzc-talk-overlay-panel-border-color
+    );
   }
 
   .inactive-button {

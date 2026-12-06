@@ -28,7 +28,7 @@ from ..const import DOMAIN
 from ..features.exports import MAX_EXPORT_TITLE_LENGTH
 from ..plain_text import normalize_plain_text
 from ..providers.exports import ExportMediaKind
-from . import runtime_from_hass, send_api_error
+from . import record_api_success, runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +88,7 @@ async def ws_exports_list(
             else None
         )
         result.append(payload)
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"items": result})
 
 
@@ -121,6 +122,7 @@ async def ws_exports_prepare(
             operation="Prepare export",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"name": name})
 
 
@@ -163,6 +165,7 @@ async def ws_exports_create(
             operation="Create export",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"export_id": export_id, "success": True})
 
 
@@ -202,6 +205,7 @@ async def ws_exports_rename(
             operation="Rename export",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"success": True})
 
 
@@ -236,6 +240,7 @@ async def ws_exports_delete(
             operation="Delete export",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"success": True})
 
 
@@ -271,6 +276,7 @@ async def ws_exports_assign_case(
             operation="Update export case",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"success": True})
 
 
@@ -305,6 +311,7 @@ async def ws_exports_job_status(
             operation="Load export progress",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"], {"supported": job is not None, "job": asdict(job) if job else None}
     )

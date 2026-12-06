@@ -210,6 +210,8 @@ export class RecordedVideoPlayer extends LitElement {
   private _nativePlaybackRate = 1;
   private _paused = true;
   private _playbackLoading = true;
+  private _diagnosticSeekStarted?: number;
+  private _diagnosticBufferStarted?: number;
   private _initialPositionApplied = false;
   private _pendingTimestamp?: number;
   private _remotePlaybackSourceAvailable = false;
@@ -320,7 +322,9 @@ export class RecordedVideoPlayer extends LitElement {
             @durationchange=${this._syncControlState}
             @timeupdate=${this._syncControlState}
             @play=${this._syncControlState}
-            @playing=${this._syncControlState}
+            @playing=${this._handleDiagnosticPlaying}
+            @waiting=${this._handleDiagnosticWaiting}
+            @stalled=${this._handleDiagnosticWaiting}
             @pause=${this._syncControlState}
             @seeking=${this._handleSeeking}
             @seeked=${this._handleSeeked}
@@ -534,6 +538,8 @@ export class RecordedVideoPlayer extends LitElement {
     const video = this._video();
     const request = this.request;
     if (!video || !request) return;
+    this._diagnosticSeekStarted = undefined;
+    this._diagnosticBufferStarted = undefined;
     this._setPlaybackLoading(true);
     this._applyPlaybackRate(video);
     this._syncControlState();
@@ -702,12 +708,36 @@ export class RecordedVideoPlayer extends LitElement {
     this._syncControlState();
   };
 
+  private readonly _handleDiagnosticWaiting = (): void => {
+    if (this._playbackLoading || this._diagnosticBufferStarted !== undefined)
+      return;
+    this._diagnosticBufferStarted = performance.now();
+    this._playback.recordDiagnostic("recorded_buffering");
+  };
+
+  private readonly _handleDiagnosticPlaying = (): void => {
+    if (this._diagnosticBufferStarted !== undefined) {
+      this._playback.recordDiagnostic("recorded_resumed", {
+        elapsed_ms: performance.now() - this._diagnosticBufferStarted,
+      });
+      this._diagnosticBufferStarted = undefined;
+    }
+    this._syncControlState();
+  };
+
   private readonly _handleSeeking = (): void => {
+    this._diagnosticSeekStarted = performance.now();
     this._playback.resumeAfterSeek();
     this._syncControlState();
   };
 
   private readonly _handleSeeked = (): void => {
+    if (this._diagnosticSeekStarted !== undefined) {
+      this._playback.recordDiagnostic("recorded_seeked", {
+        elapsed_ms: performance.now() - this._diagnosticSeekStarted,
+      });
+      this._diagnosticSeekStarted = undefined;
+    }
     this._syncControlState();
     this._emitProgress();
   };

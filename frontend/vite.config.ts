@@ -51,6 +51,7 @@ export default defineConfig(({ mode }) => ({
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
+          if (/\/src\/core\/diagnostics\.ts$/u.test(id)) return "diagnostics";
           if (
             /\/node_modules\/(?:lit\/(?:directives\/repeat|static-html)|lit-html\/(?:directives\/repeat|static))\.js$/u.test(
               id,

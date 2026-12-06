@@ -19,7 +19,7 @@ export default defineConfig({
             if (
               /\/src\/(?:card|editor|stage|providers)\//u.test(id) ||
               /\/src\/features\/(?!administration\/)/u.test(id) ||
-              /\/src\/core\/media-/u.test(id)
+              /\/src\/core\/(?:media-|diagnostics\.ts$)/u.test(id)
             ) {
               this.error(
                 `Administration must not load card or media modules: ${id}`,

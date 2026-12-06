@@ -15,7 +15,7 @@
   "administration.entityUnavailable": "Entity unavailable",
   "administration.noCameras": "No matching cameras.",
   "administration.save": "Save",
-  "administration.logHelp": "Capture CameraOptics backend warnings, errors and lifecycle messages while enabled. This is a bounded, in-memory log, not a complete activity history. Turning it off or restarting Home Assistant clears it. Browser and card logs are not included. Refresh to see the latest snapshot.",
+  "administration.logHelp": "Capture CameraOptics activity from this integration and connected cards: live startup, reconnections, recorded playback, buffering, seeks and backend operations. Capture is bounded and stays in memory. Turning it off or restarting Home Assistant clears the log. Enable capture, reproduce the problem, then Refresh or Download diagnostics. Browser events contain defined codes and timings; signed URLs, raw browser errors and stack traces are excluded.",
   "administration.enableLog": "Enable diagnostic logging",
   "administration.refresh": "Refresh",
   "administration.download": "Download diagnostics",
@@ -25,10 +25,12 @@
   "administration.pending": "Waiting for camera",
   "administration.preloadFailed": "Unable to prepare",
   "administration.nonePreloaded": "No cameras are configured for preloading.",
-  "administration.backendLog": "Backend log",
+  "administration.backendLog": "Activity log",
   "administration.logEnabled": "Capture enabled",
   "administration.logDisabled": "Capture disabled",
   "administration.logLimits": "{count} / {limit} records · {bytes} / {byteLimit} estimated bytes",
   "administration.logDropped": "{evicted} records evicted · {limited} events rate limited",
-  "administration.logEmpty": "No retained messages. An empty log can be normal; messages are only captured while logging is enabled."
+  "administration.logEmpty": "No retained messages. An empty log can be normal; messages are only captured while logging is enabled.",
+  "administration.problemsOnly": "Warnings and errors only",
+  "administration.noMatchingLogs": "No warnings or errors in this snapshot."
 }

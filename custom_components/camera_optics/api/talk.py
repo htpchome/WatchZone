@@ -25,7 +25,7 @@ from mashumaro import MissingField
 from webrtc_models import RTCIceCandidateInit
 
 from ..const import DOMAIN
-from . import ClientVisibleError, runtime_from_hass, send_api_error
+from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -79,6 +79,7 @@ async def ws_talk_capability(
             operation="Load two-way-talk capability",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         {

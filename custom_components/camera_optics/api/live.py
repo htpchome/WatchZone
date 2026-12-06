@@ -26,7 +26,7 @@ from webrtc_models import RTCIceCandidateInit
 
 from ..const import DOMAIN
 from ..providers.live import ProviderPreparationError
-from . import ClientVisibleError, runtime_from_hass, send_api_error
+from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,14 +74,12 @@ async def ws_live_availability_subscribe(
 
         @callback
         def send(online: bool) -> None:
-            connection.send_message(
-                event_message(msg["id"], {"online": online})
-            )
+            connection.send_message(event_message(msg["id"], {"online": online}))
 
-        unsubscribe = (
-            await runtime_from_hass(hass).live_connection.async_subscribe_availability(
-                msg["connection"], entity_id, send
-            )
+        unsubscribe = await runtime_from_hass(
+            hass
+        ).live_connection.async_subscribe_availability(
+            msg["connection"], entity_id, send
         )
     except HomeAssistantError as err:
         send_api_error(
@@ -94,6 +92,7 @@ async def ws_live_availability_subscribe(
         )
         return
     connection.subscriptions[msg["id"]] = unsubscribe
+    record_api_success(hass, msg)
     connection.send_result(msg["id"])
 
 
@@ -138,6 +137,7 @@ async def ws_live_source(
             operation="Resolve live source",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], descriptor)
 
 
@@ -170,6 +170,7 @@ async def ws_live_sources(
             operation="List live sources",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"], [{"key": source.key, "label": source.label} for source in sources]
     )
@@ -210,6 +211,7 @@ async def ws_frigate_hls(
             msg["id"], "frigate_hls_unavailable", "Frigate HLS source timed out"
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"url": url})
 
 
@@ -240,6 +242,7 @@ async def ws_live_camera_ready(
             operation="Check camera readiness",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"ready": ready})
 
 

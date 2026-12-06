@@ -16,6 +16,7 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 
+from ..backend_log import BackendDiagnosticLog
 from ..const import MAX_HLS_PREWARM_CAMERAS, NAME
 
 _HLS_PROVIDER = "hls"
@@ -99,7 +100,10 @@ def _normalize_entities(entity_ids: object) -> tuple[str, ...]:
 class HlsPrewarmService:
     """Own selected-camera HLS keepalive state for one config entry."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(
+        self, hass: HomeAssistant, *, diagnostics: BackendDiagnosticLog | None = None
+    ) -> None:
+        self._diagnostics = diagnostics
         self._hass = hass
         self._selected: tuple[str, ...] = ()
         self._managed: dict[str, _ManagedStream] = {}
@@ -139,6 +143,15 @@ class HlsPrewarmService:
             self._failure_reported.discard(entity_id)
         if self._hass.state is CoreState.running:
             self._schedule_reconcile()
+
+    def _set_state(self, entity_id: str, state: str) -> None:
+        if self._states.get(entity_id) == state:
+            return
+        self._states[entity_id] = state
+        if self._diagnostics is not None:
+            self._diagnostics.record(
+                logging.INFO, "preload", state, f"{entity_id}: {state}"
+            )
 
     def diagnostics(self) -> tuple[HlsPrewarmStatus, ...]:
         """Return bounded, credential-free status in configured order."""
@@ -211,15 +224,15 @@ class HlsPrewarmService:
                 if self._closed:
                     return
                 if entity_id in self._managed:
-                    self._states[entity_id] = "warm"
+                    self._set_state(entity_id, "warm")
                     continue
-                self._states[entity_id] = "warming"
+                self._set_state(entity_id, "warming")
                 try:
                     await self._async_warm(entity_id)
                 except asyncio.CancelledError:
                     raise
                 except _CameraNotReady:
-                    self._states[entity_id] = "pending"
+                    self._set_state(entity_id, "pending")
                     self._failure_reported.discard(entity_id)
                 except Exception:
                     self._states[entity_id] = "failed"
@@ -229,7 +242,7 @@ class HlsPrewarmService:
                         )
                         self._failure_reported.add(entity_id)
                 else:
-                    self._states[entity_id] = "warm"
+                    self._set_state(entity_id, "warm")
                     self._failure_reported.discard(entity_id)
         finally:
             if self._reconcile_task is asyncio.current_task():

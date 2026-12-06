@@ -38,9 +38,8 @@ export const stageRuntimeStyles = css`
   }
 
   .stage-container[data-layout-node$="activity-surface"] {
-    --wzc-activity-gap: var(--wzc-stage-module-gap);
     position: relative;
-    gap: 0;
+    gap: var(--wzc-stage-activity-gap);
   }
 
   [data-stage-presentation="wide-short"]
@@ -122,10 +121,6 @@ export const stageRuntimeStyles = css`
 
   .module-placeholder {
     min-block-size: 100%;
-  }
-
-  .placeable-loading.placeholder-activity {
-    padding-block-start: var(--wzc-activity-gap, 0px);
   }
 
   .activity-skeleton {

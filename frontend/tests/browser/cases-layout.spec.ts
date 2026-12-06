@@ -699,12 +699,13 @@ test("Android Companion opens, seeks and closes a native MP4 export in its phone
   expect(errors).toEqual([]);
 });
 
-for (const [width, gap, font] of [
-  [390, undefined, undefined],
-  [1100, undefined, undefined],
-  [1100, 24, 20],
+for (const [width, gap, font, activityGap] of [
+  [390, undefined, undefined, undefined],
+  [1100, undefined, undefined, undefined],
+  [1100, 24, 20, undefined],
+  [1100, 24, 20, 5],
 ] as const) {
-  test(`activity navigation uses the visible camera-bar gap at ${width}px${gap ? " with theme overrides" : ""}`, async ({
+  test(`activity views share one external Stage gap at ${width}px${gap ? " with theme overrides" : ""}${activityGap !== undefined ? " and an explicit activity gap" : ""}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -719,6 +720,14 @@ for (const [width, gap, font] of [
         { gap, font },
       );
     }
+    if (activityGap !== undefined) {
+      await page.locator("camera-optics-card").evaluate((element, value) => {
+        (element as HTMLElement).style.setProperty(
+          "--wzc-stage-activity-gap",
+          `${value}px`,
+        );
+      }, activityGap);
+    }
     const toolbar = page
       .locator("wzc-activity-stack-navigation .stage-stack-button")
       .first();
@@ -731,32 +740,45 @@ for (const [width, gap, font] of [
       return control!.y - bar!.y - bar!.height;
     };
     const reference = await topGap();
-    const exportLabel = page
-      .locator("wzc-exports .case-tabs .tab")
-      .first()
-      .locator("span")
-      .last();
-    await expect(exportLabel).toBeVisible();
-    const exportGap = async () => {
-      const [label, control] = await Promise.all([
-        exportLabel.boundingBox(),
+    const measure = async (moduleName: string) => {
+      const [module, control] = await Promise.all([
+        page.locator(moduleName).boundingBox(),
         toolbar.boundingBox(),
       ]);
-      return label!.y - control!.y - control!.height;
+      return module!.y - control!.y - control!.height;
     };
-    expect(await exportGap()).toBeCloseTo(reference, 0);
+    await expect(
+      page.locator("wzc-exports .case-tabs .tab").first(),
+    ).toBeVisible();
+    expect(await measure("wzc-exports")).toBeCloseTo(
+      activityGap ?? reference / 2,
+      0,
+    );
+    await expect(page.locator("wzc-exports")).toHaveCSS("padding-top", "0px");
     await page
       .locator("wzc-activity-stack-navigation")
       .getByRole("button", { name: "Recordings" })
       .click();
-    const previous = page
-      .locator("wzc-recording-navigation .day-content")
-      .first();
-    await expect(previous).toBeVisible();
-    const [pill, control] = await Promise.all([
-      previous.boundingBox(),
-      toolbar.boundingBox(),
-    ]);
-    expect(pill!.y - control!.y - control!.height).toBeCloseTo(reference, 0);
+    await expect(
+      page.locator("wzc-recording-navigation .day-content").first(),
+    ).toBeVisible();
+    expect(await measure("wzc-recordings")).toBeCloseTo(
+      activityGap ?? reference / 2,
+      0,
+    );
+    await expect(page.locator("wzc-recordings")).toHaveCSS(
+      "padding-top",
+      "0px",
+    );
+    await page
+      .locator("wzc-activity-stack-navigation")
+      .getByRole("button", { name: "Reviews" })
+      .click();
+    await expect(page.locator("wzc-reviews wzc-activity-list")).toBeVisible();
+    expect(await measure("wzc-reviews")).toBeCloseTo(
+      activityGap ?? reference / 2,
+      0,
+    );
+    await expect(page.locator("wzc-reviews")).toHaveCSS("padding-top", "0px");
   });
 }

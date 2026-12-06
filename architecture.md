@@ -1151,12 +1151,17 @@ rethrow the same error at every layer. Expected failures use typed categories
 and actionable user-safe messages; unexpected failures retain their cause for
 diagnostics without exposing secrets.
 
-The browser console shows one startup banner with application name and version.
-Routine state changes, renders, and successful requests are not logged. Runtime
-diagnostics eventually flow through one small logging service with levels,
-redaction, and duplicate/rate control. Production defaults to actionable
-warnings and errors; temporary direct `console` tracing must not remain in a
-completed change.
+The browser console shows one startup banner with application name and version,
+plus actionable warnings and errors. Routine activity never writes console output.
+Optional application diagnostics use one bounded integration-owned backend buffer.
+A lazy document-scoped frontend collector shares capture policy per Home Assistant
+connection and uploads only allowlisted activity codes and primitive context while
+capture is enabled. Features emit milestones at their owning boundary; they do not
+own separate histories or alter media policy for logging. Read access remains
+administrator-only, browser camera context respects entity permissions, and capture
+identities reject stale uploads after disable/restart. Redaction, duplicate/rate
+control and explicit lifecycle bounds apply centrally; temporary direct tracing
+must not remain in a completed change.
 
 ## 13. Performance contract
 

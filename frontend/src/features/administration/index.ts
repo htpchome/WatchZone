@@ -5,7 +5,14 @@ import {
   APP_NAME,
   INTEGRATION_ID,
 } from "../../core/constants";
-import type { HomeAssistant } from "../../core/home-assistant";
+import {
+  homeAssistantLocale,
+  type HomeAssistant,
+} from "../../core/home-assistant";
+import {
+  homeAssistantDateTimeFormat,
+  homeAssistantHour12,
+} from "../../core/date-time";
 import {
   localizeAdditionalCatalog,
   LocalizationController,
@@ -26,6 +33,7 @@ export class AdministrationPanel extends LitElement {
     narrow: { type: Boolean },
     _section: { state: true },
     _search: { state: true },
+    _problemsOnly: { state: true },
   };
   public static styles = [
     themeTokens,
@@ -39,6 +47,7 @@ export class AdministrationPanel extends LitElement {
   public narrow = false;
   private _section: "cameras" | "diagnostics" = "cameras";
   private _search = "";
+  private _problemsOnly = false;
   private readonly _locale = new LocalizationController(this);
   private readonly _administration = new AdministrationController(this);
 
@@ -269,12 +278,71 @@ export class AdministrationPanel extends LitElement {
                 <p>
                   ${t("administration.logDropped", { evicted: log.evicted_records, limited: log.rate_limited_events })}
                 </p>
-                ${log.records.length ? html`<pre tabindex="0" aria-label=${t("administration.backendLog")}>${JSON.stringify(log.records, null, 2)}</pre>` : html`<p>${t("administration.logEmpty")}</p>`}
+                <label class="logging"
+                  ><input
+                    type="checkbox"
+                    .checked=${this._problemsOnly}
+                    @change=${(event: Event) => {
+                      this._problemsOnly = (
+                        event.target as HTMLInputElement
+                      ).checked;
+                    }}
+                  />${t("administration.problemsOnly")}</label
+                >
+                ${this._renderLog(log.records)}
               `
             : nothing
         }
       </section>
     `;
+  }
+  private _renderLog(
+    records: readonly import("../../api/administration").DiagnosticRecord[],
+  ) {
+    const t = localizeAdditionalCatalog(
+      english,
+      this.hass?.locale?.language ?? this.hass?.language,
+    );
+    const visible = records
+      .filter(
+        (record) =>
+          !this._problemsOnly ||
+          ["WARNING", "ERROR", "CRITICAL"].includes(record.level),
+      )
+      .slice()
+      .reverse();
+    if (!visible.length)
+      return html`<p>
+        ${t(records.length ? "administration.noMatchingLogs" : "administration.logEmpty")}
+      </p>`;
+    const locale = this.hass ? homeAssistantLocale(this.hass) : undefined;
+    const formatter = homeAssistantDateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: homeAssistantHour12(locale),
+    });
+    return html`<ol
+      class="log-list"
+      tabindex="0"
+      aria-label=${t("administration.backendLog")}
+    >
+      ${visible.map(
+        (record) =>
+          html`<li data-level=${record.level}>
+            <div class="log-heading">
+              <span class="log-level">${record.level}</span
+              ><time datetime=${record.last_occurred}
+                >${formatter.format(new Date(record.last_occurred))}</time
+              >${record.repeat_count > 1 ? html`<span>×${record.repeat_count}</span>` : nothing}
+            </div>
+            <p class="log-message">${record.message}</p>
+            <small>${record.category} · ${record.code}</small>
+          </li>`,
+      )}
+    </ol>`;
   }
 }
 

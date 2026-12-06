@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
-from . import ClientVisibleError, runtime_from_hass, send_api_error
+from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
 _DIRECTIONS = ("down", "left", "right", "up", "zoom_in", "zoom_out")
@@ -60,6 +60,7 @@ async def ws_ptz_capability(
             operation="Load PTZ capabilities",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         {
@@ -127,6 +128,7 @@ async def ws_ptz_move(
         )
 
     connection.subscriptions[msg["id"]] = stop
+    record_api_success(hass, msg)
     connection.send_result(msg["id"])
 
 
@@ -170,6 +172,7 @@ async def ws_ptz_preset(
             msg["id"], "ptz_preset_failed", "PTZ preset recall failed"
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"])
 
 

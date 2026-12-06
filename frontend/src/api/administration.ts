@@ -1,6 +1,17 @@
 import { INTEGRATION_ID } from "../core/constants";
 import type { HomeAssistant } from "../core/home-assistant";
 
+export interface DiagnosticRecord {
+  readonly sequence: number;
+  readonly first_occurred: string;
+  readonly last_occurred: string;
+  readonly level: string;
+  readonly category: string;
+  readonly code: string;
+  readonly message: string;
+  readonly repeat_count: number;
+}
+
 export interface BackendDiagnosticLog {
   readonly enabled: boolean;
   readonly record_limit: number;
@@ -8,7 +19,7 @@ export interface BackendDiagnosticLog {
   readonly estimated_bytes: number;
   readonly evicted_records: number;
   readonly rate_limited_events: number;
-  readonly records: readonly Readonly<Record<string, unknown>>[];
+  readonly records: readonly DiagnosticRecord[];
 }
 
 export interface AdministrationSettings {

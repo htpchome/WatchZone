@@ -154,15 +154,45 @@ export const administrationStyles = css`
     gap: 8px;
     margin-top: 20px;
   }
-  pre {
-    max-height: 320px;
+  .log-list {
+    max-height: 400px;
     overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    padding: 12px;
-    background: var(--wzc-color-surface-secondary);
+    overscroll-behavior: contain;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--wzc-color-border);
     border-radius: 8px;
-    font-size: 13px;
+  }
+  .log-list li {
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .log-list li + li {
+    border-top: 1px solid var(--wzc-color-border);
+  }
+  .log-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--wzc-color-text-2);
+  }
+  .log-level {
+    font-weight: 600;
+  }
+  [data-level="WARNING"] .log-level {
+    color: var(--wzc-color-warning);
+  }
+  [data-level="ERROR"] .log-level,
+  [data-level="CRITICAL"] .log-level {
+    color: var(--wzc-color-error);
+  }
+  .log-message {
+    color: var(--wzc-color-text-1);
+    margin: 6px 0;
+    line-height: 1.4;
   }
   [role="alert"] {
     color: var(--wzc-color-error);

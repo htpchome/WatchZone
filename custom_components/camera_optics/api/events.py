@@ -20,7 +20,7 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..providers.events import EventQuery
-from . import runtime_from_hass, send_api_error
+from . import record_api_success, runtime_from_hass, send_api_error
 
 
 @websocket_command(
@@ -57,6 +57,7 @@ async def ws_events_get(
             operation="Load event",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"item": asdict(item) if item else None})
 
 
@@ -102,6 +103,7 @@ async def ws_events_list(
             operation="List events",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"items": [asdict(item) for item in items]})
 
 

@@ -1,10 +1,8 @@
 import { css } from "lit";
 
-import { activityNavigationSpacingStyles } from "../../../ui/tab.styles";
-
 export const reviewsStyles = css`
-  ${activityNavigationSpacingStyles}
   :host {
+    box-sizing: border-box;
     display: block;
     block-size: 100%;
     min-block-size: 0;

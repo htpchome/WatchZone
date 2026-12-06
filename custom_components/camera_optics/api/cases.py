@@ -22,7 +22,7 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from ..const import DOMAIN
 from ..features.cases import MAX_CASE_DESCRIPTION_LENGTH, MAX_CASE_NAME_LENGTH
-from . import runtime_from_hass, send_api_error
+from . import record_api_success, runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
 
 _CASE_METADATA_SCHEMA: dict[Any, Any] = {
@@ -98,6 +98,7 @@ async def ws_cases_list(
             operation="List export cases",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         {
@@ -141,6 +142,7 @@ async def ws_cases_create(
             operation="Create export case",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"item": asdict(item)})
 
 
@@ -173,6 +175,7 @@ async def ws_cases_update(
             operation="Update export case",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"item": asdict(item)})
 
 
@@ -204,6 +207,7 @@ async def ws_cases_delete(
             operation="Remove export case",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], {"success": True})
 
 

@@ -1,6 +1,7 @@
 """CameraOptics Home Assistant API adapters."""
 
 import logging
+from typing import Any
 
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.core import HomeAssistant
@@ -30,9 +31,7 @@ def send_api_error(
     if isinstance(error, ClientVisibleError):
         connection.send_error(message_id, code, str(error))
         return
-    _LOGGER.warning(
-        "%s failed: %s", operation, sanitize_diagnostic_message(str(error))
-    )
+    _LOGGER.warning("%s failed: %s", operation, sanitize_diagnostic_message(str(error)))
     connection.send_error(message_id, code, public_message)
 
 
@@ -42,3 +41,19 @@ def runtime_from_hass(hass: HomeAssistant) -> CameraOpticsRuntime:
     if not isinstance(runtime, CameraOpticsRuntime):
         raise HomeAssistantError(f"{NAME} is not configured")
     return runtime
+
+
+def record_api_success(hass: HomeAssistant, msg: dict[str, Any]) -> None:
+    """Record successful operations without inspecting or retaining their payloads."""
+    runtime = hass.data.get(DOMAIN, {}).get(DATA_RUNTIME)
+    if not isinstance(runtime, CameraOpticsRuntime) or not runtime.backend_log.enabled:
+        return
+    operation = msg["type"].removeprefix(f"{DOMAIN}/")
+    camera = msg.get("entity_id")
+    context = f" · {camera}" if isinstance(camera, str) else ""
+    runtime.backend_log.record(
+        logging.INFO,
+        f"backend.{operation.split('/')[0]}",
+        operation.replace("/", "_"),
+        f"Completed {operation.replace('/', ' / ')}{context}",
+    )

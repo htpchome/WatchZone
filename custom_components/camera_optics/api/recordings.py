@@ -29,7 +29,7 @@ from ..providers.recordings import (
     RecordingSegmentRequest,
     RecordingTimelineQuery,
 )
-from . import runtime_from_hass, send_api_error
+from . import record_api_success, runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
 from .recorded_media import add_remote_playback_source
 
@@ -114,6 +114,7 @@ async def ws_recordings_list(
     payload = asdict(window)
     for item, hour in zip(payload["hours"], window.hours, strict=True):
         add_remote_playback_source(item, entity_id, hour.start_time, hour.end_time)
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], payload)
 
 
@@ -169,6 +170,7 @@ async def ws_recordings_segment(
             operation="Resolve recording segment",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(
         msg["id"],
         add_remote_playback_source(asdict(download), entity_id, start_time, end_time),
@@ -230,6 +232,7 @@ async def ws_recordings_timeline(
             operation="Load recording timeline",
         )
         return
+    record_api_success(hass, msg)
     connection.send_result(msg["id"], asdict(window))
 
 

@@ -1,12 +1,9 @@
 import { css } from "lit";
 
 import { responsiveWidths } from "../../../styles/responsive-widths";
-import { activityNavigationSpacingStyles } from "../../../ui/tab.styles";
 
 export const exportsStyles = css`
-  ${activityNavigationSpacingStyles}
   :host {
-    --wzc-navigation-leading-inset: var(--wzc-navigation-tab-leading-inset);
     box-sizing: border-box;
     display: block;
     block-size: 100%;
