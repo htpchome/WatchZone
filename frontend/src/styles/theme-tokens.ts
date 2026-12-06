@@ -322,7 +322,7 @@ export const themeTokens = css`
     --wzc-round-button-hover-background: var(
       --wzc-neutral-control-hover-background
     );
-    --wzc-camera-control-inline-inset: 0.75rem;
+    --wzc-camera-control-inline-inset: clamp(0.5rem, 4%, 3rem);
     --wzc-camera-side-lane-inline-size: calc(
       var(--wzc-camera-control-inline-inset) + var(--wzc-camera-control-size)
     );

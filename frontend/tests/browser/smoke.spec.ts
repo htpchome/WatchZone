@@ -3521,10 +3521,11 @@ test("keeps minimal camera actions and media controls independent", async ({
     dialogAudio.boundingBox(),
     dialogUnmute.boundingBox(),
   ]);
-  expect(audioBox?.height).toBe(fullscreenBox?.height);
-  expect(audioBox?.width).toBe(fullscreenBox?.width);
-  expect(unmuteBox?.height).toBe(fullscreenBox?.height);
-  expect(unmuteBox?.width).toBe(fullscreenBox?.width);
+  // DOMRect dimensions can differ by floating-point rounding at fluid insets.
+  expect(audioBox?.height).toBeCloseTo(fullscreenBox?.height ?? 0, 3);
+  expect(audioBox?.width).toBeCloseTo(fullscreenBox?.width ?? 0, 3);
+  expect(unmuteBox?.height).toBeCloseTo(fullscreenBox?.height ?? 0, 3);
+  expect(unmuteBox?.width).toBeCloseTo(fullscreenBox?.width ?? 0, 3);
   const [dialogButtonSurface, dialogSourceSurface] = await Promise.all([
     dialogFullscreen.evaluate((element) => {
       const style = getComputedStyle(element);

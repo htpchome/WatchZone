@@ -39,7 +39,6 @@ export const stageRuntimeStyles = css`
 
   .stage-container[data-layout-node$="activity-surface"] {
     position: relative;
-    gap: 0;
   }
 
   [data-stage-presentation="wide-short"]

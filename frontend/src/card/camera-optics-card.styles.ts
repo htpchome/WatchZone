@@ -328,7 +328,6 @@ export const cardStyles = css`
       --wzc-camera-control-icon-size: 1.15rem;
       --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
       --wzc-round-button-size: var(--wzc-camera-control-size);
-      --wzc-camera-control-inline-inset: 0.25rem;
       --wzc-camera-side-lane-inline-size: calc(
         var(--wzc-camera-control-inline-inset) + var(--wzc-camera-control-size)
       );

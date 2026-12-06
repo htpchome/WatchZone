@@ -100,11 +100,11 @@ const minimalCameraComponentStyles = css`
   }
 
   .control-menu.left {
-    inset-inline-start: 0.5rem;
+    inset-inline-start: var(--wzc-camera-control-inline-inset);
   }
 
   .control-menu.right {
-    inset-inline-end: 0.5rem;
+    inset-inline-end: var(--wzc-camera-control-inline-inset);
     flex-direction: row-reverse;
   }
 
