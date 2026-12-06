@@ -18,6 +18,12 @@ runtime[RUNTIME_DIAGNOSTICS_KEY] = Object.freeze({
   version: APP_VERSION,
 });
 
-console.info(APP_NAME, `v${APP_VERSION}`);
+console.info(
+  "%c%s%c v%s",
+  "background:Highlight;color:HighlightText;padding:2px",
+  APP_NAME,
+  "",
+  APP_VERSION,
+);
 
 export { DashboardCard } from "./card/camera-optics-card";

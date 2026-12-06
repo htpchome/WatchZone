@@ -82,9 +82,11 @@ export class TimelineControl extends LitElement {
 
   private _height = 384;
   private _draft?: number;
+  private _draftLive?: boolean;
   private _drag?: Drag;
   private _active = false;
   private _interactionStart?: number;
+  private _interactionStartLive?: boolean;
   private _frame?: number;
   private _wheelTimer?: number;
   private _observer?: ResizeObserver;
@@ -113,22 +115,27 @@ export class TimelineControl extends LitElement {
       this.disabled ||
       ((changed.has("startTime") || changed.has("endTime")) &&
         this._draft !== undefined &&
+        !this._draftLive &&
         (this._draft < this.startTime || this._draft > this.endTime))
     ) {
       this._clearInteraction();
       this._draft = undefined;
+      this._draftLive = undefined;
     } else if (
       !this._active &&
       (changed.has("timestamp") || changed.has("live"))
     ) {
       this._draft = undefined;
+      this._draftLive = undefined;
     }
   }
 
   private _geometry() {
     return timelineGeometry(
       this,
-      this._draft ?? (this.live ? this.endTime : this.timestamp),
+      (this._draftLive ?? this.live)
+        ? this.endTime
+        : (this._draft ?? this.timestamp),
       this.visibleDuration,
       this._height,
     );
@@ -243,7 +250,10 @@ export class TimelineControl extends LitElement {
     );
     return {
       timestamp: geometry.timestamp,
-      live: this.liveAvailable && geometry.timestamp >= geometry.endTime,
+      live:
+        this.liveAvailable &&
+        ((this._draftLive ?? this.live) ||
+          geometry.timestamp >= geometry.endTime),
     };
   }
 
@@ -261,12 +271,15 @@ export class TimelineControl extends LitElement {
     if (this._active) return;
     this._active = true;
     this._draft = this._geometry().timestamp;
+    this._draftLive = this._selection(this._draft).live;
     this._interactionStart = this._draft;
+    this._interactionStartLive = this._draftLive;
     this._emit("start");
   }
 
   private _change(timestamp: number): void {
     this._draft = clamp(timestamp, this.startTime, this.endTime);
+    this._draftLive = this.liveAvailable && timestamp >= this.endTime;
     this.requestUpdate();
     this._frame ??= requestAnimationFrame(() => {
       this._frame = undefined;
@@ -328,8 +341,10 @@ export class TimelineControl extends LitElement {
   private readonly _pointerCancel = (event: PointerEvent): void => {
     if (this._drag?.pointerId !== event.pointerId) return;
     const original = this._interactionStart;
+    const originalLive = this._interactionStartLive;
     this._clearInteraction();
     this._draft = original;
+    this._draftLive = originalLive;
     this.requestUpdate();
     this._emit("cancel");
   };
@@ -344,6 +359,10 @@ export class TimelineControl extends LitElement {
     )
       return;
     event.preventDefault();
+    // Live is a latched endpoint, not a stale wall-clock timestamp. Upward
+    // wheel input cannot leave it while the owner's clock advances.
+    if (event.deltaY < 0 && this._selection(this._geometry().timestamp).live)
+      return;
     this._begin();
     const factor =
       event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this._height : 1;
@@ -393,6 +412,7 @@ export class TimelineControl extends LitElement {
     this._drag = undefined;
     this._active = false;
     this._interactionStart = undefined;
+    this._interactionStartLive = undefined;
     if (this._frame !== undefined) cancelAnimationFrame(this._frame);
     if (this._wheelTimer !== undefined) window.clearTimeout(this._wheelTimer);
     this._frame = undefined;

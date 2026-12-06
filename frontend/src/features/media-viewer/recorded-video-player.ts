@@ -939,7 +939,7 @@ export class RecordedVideoPlayer extends LitElement {
         disabled: !pipSupported,
         icon: "pipPopOut",
         label: this.localize(
-          this._pictureInPictureActive ? "camera.exit_pip" : "camera.enter_pip",
+          this._pictureInPictureActive ? "media_player.exit_pip" : "media_player.enter_pip",
         ),
       },
       {
@@ -960,8 +960,8 @@ export class RecordedVideoPlayer extends LitElement {
         icon: this._fullscreenActive ? "fullscreenExit" : "fullscreen",
         label: this.localize(
           this._fullscreenActive
-            ? "camera.exit_fullscreen"
-            : "camera.enter_fullscreen",
+            ? "media_player.exit_fullscreen"
+            : "media_player.enter_fullscreen",
         ),
       },
       {

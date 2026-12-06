@@ -265,7 +265,7 @@ export class ExportsModule extends LitElement {
                 @click=${this._showExports}
               >
                 <span aria-hidden="true">${renderIcon("export")}</span>
-                <span>${this.localize("exports.header")}</span>
+                <span>${this.localize("navigation.exports")}</span>
               </button>
               <button
                 class="tab"

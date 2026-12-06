@@ -611,7 +611,7 @@ export class MinimalCameraModule extends LitElement {
       <button
         class="control-button round menu-toggle"
         type="button"
-        aria-label=${this.localize("camera.controls_menu")}
+        aria-label=${this.localize("camera.controls")}
         aria-expanded=${String(this._controlsExpanded)}
         @pointerdown=${this._stopControlEvent}
         @click=${this._toggleControlMenu}
@@ -626,8 +626,8 @@ export class MinimalCameraModule extends LitElement {
                 type="button"
                 aria-label=${this.localize(
                   isMediaFullscreenActive(this._activeVideo)
-                    ? "camera.exit_fullscreen"
-                    : "camera.enter_fullscreen",
+                    ? "media_player.exit_fullscreen"
+                    : "media_player.enter_fullscreen",
                 )}
                 @pointerdown=${this._stopControlEvent}
                 @click=${this._toggleFullscreen}
@@ -647,8 +647,8 @@ export class MinimalCameraModule extends LitElement {
                 type="button"
                 aria-label=${this.localize(
                   isPictureInPictureActive(this._activeVideo)
-                    ? "camera.exit_pip"
-                    : "camera.enter_pip",
+                    ? "media_player.exit_pip"
+                    : "media_player.enter_pip",
                 )}
                 @pointerdown=${this._stopControlEvent}
                 @click=${this._togglePictureInPicture}

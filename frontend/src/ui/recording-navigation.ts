@@ -72,11 +72,13 @@ export class RecordingNavigation extends LitElement {
       ?disabled=${!date}
       @click=${() => this._emit({ kind: "day", direction })}
     >
-      <span class="day-circle" aria-hidden="true"
-        >${renderIcon(direction === -1 ? "chevronLeft" : "chevronRight")}</span
-      >
-      <span class="day-label"
-        >${this.localize(direction === -1 ? "navigation.previous" : "navigation.next")}</span
+      <span class="day-content" aria-hidden="true"
+        ><span class="day-circle" aria-hidden="true"
+          >${renderIcon(direction === -1 ? "chevronLeft" : "chevronRight")}</span
+        >
+        <span class="day-label"
+          >${this.localize(direction === -1 ? "navigation.previous" : "navigation.next")}</span
+        ></span
       >
     </button>`;
   }

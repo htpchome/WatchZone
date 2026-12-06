@@ -710,7 +710,7 @@ export class CameraGroupView extends LitElement {
         "error",
         error instanceof Error
           ? error.message
-          : this.localize("camera.fullscreen_failed"),
+          : this.localize("media_player.fullscreen_failed"),
         "camera-fullscreen",
       );
     }

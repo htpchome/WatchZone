@@ -24,7 +24,8 @@ export const recordingHistoryStyles = css`
   }
 
   button:disabled {
-    opacity: var(--wzc-opacity-disabled);
+    opacity: var(--wzc-control-disabled-opacity);
+    color: var(--wzc-color-text-3);
     cursor: default;
   }
 
@@ -47,6 +48,9 @@ export const recordingHistoryStyles = css`
   }
 
   .timeline-layout {
+    inline-size: 100%;
+    max-inline-size: 36rem;
+    margin-inline: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr);

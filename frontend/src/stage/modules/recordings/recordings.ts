@@ -89,7 +89,16 @@ export class RecordingsModule extends LitElement {
       ),
       loading: this._recordings.loading,
     }),
-    subscribe: (listener) => this._recordings.subscribe(listener),
+    subscribe: (listener) => {
+      let activeEntityId = this._recordings.activeEntityId;
+      return this._recordings.subscribe(() => {
+        if (activeEntityId !== this._recordings.activeEntityId) {
+          activeEntityId = this._recordings.activeEntityId;
+          this._lastPosition = undefined;
+        }
+        listener();
+      });
+    },
     selectDate: (date) => this._recordings.selectDate(date),
   };
 

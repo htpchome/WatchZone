@@ -3,6 +3,7 @@ import {
   RECORDING_HISTORY_TAG,
   type RecordingHistoryRequest,
 } from "../src/core/recording-history";
+import { TIMELINE_CHANGE_EVENT } from "../src/core/timeline";
 import { homeAssistantDateKey } from "../src/core/date-time";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import type { RecordingHistory } from "../src/features/media-viewer/recording-history";
@@ -89,5 +90,49 @@ describe("inline history media ownership", () => {
     await Promise.resolve();
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(onPlayback).toHaveBeenCalledWith(undefined);
+  });
+  it("returns a newly selected camera directly to Live instead of midnight", async () => {
+    const { element, onPlayback } = await open();
+    let snapshot = element.request!.binding.snapshot();
+    const listeners = new Set<() => void>();
+    const selectDate = vi.fn((date: string) => {
+      snapshot = { ...snapshot, selectedDate: date };
+      for (const listener of listeners) listener();
+    });
+    element.request = {
+      ...element.request!,
+      binding: {
+        snapshot: () => snapshot,
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        selectDate,
+      },
+    };
+    await element.updateComplete;
+    element.dispatchEvent(
+      new CustomEvent(TIMELINE_CHANGE_EVENT, {
+        detail: {
+          phase: "commit",
+          timestamp: Date.now() / 1000 - 60,
+          live: false,
+        },
+      }),
+    );
+    expect(onPlayback.mock.lastCall?.[0]).toBeDefined();
+    snapshot = {
+      ...snapshot,
+      entityId: "camera.back",
+      selectedDate: "2026-12-04",
+    };
+    for (const listener of listeners) listener();
+    await element.updateComplete;
+    expect(onPlayback).toHaveBeenLastCalledWith(undefined);
+    const rail = element.shadowRoot!.querySelector("wzc-timeline")!;
+    expect(rail.shadowRoot!.querySelector(".time")?.textContent).toBe("Live");
+    expect(selectDate).toHaveBeenLastCalledWith(
+      homeAssistantDateKey(Date.now() / 1000, element.api?.locale),
+    );
   });
 });

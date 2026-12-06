@@ -57,6 +57,23 @@ describe("fixed-playhead timeline geometry", () => {
     ).toBe(true);
   });
 
+  it("labels a one-hour view at five-minute intervals", () => {
+    const geometry = timelineGeometry(
+      { startTime: 0, endTime: 86400 },
+      43200,
+      3600,
+      400,
+    );
+    const ticks = timelineTicks(geometry);
+    expect(ticks.length).toBeGreaterThan(7);
+    expect(
+      ticks
+        .slice(1)
+        .every((timestamp, index) => timestamp - ticks[index] === 300),
+    ).toBe(true);
+    expect(ticks.length).toBeLessThanOrEqual(16);
+  });
+
   it("shows strongest motion per visible pixel row rather than every historical sample", () => {
     const geometry = timelineGeometry(
       { startTime: 0, endTime: 86400 },
@@ -273,6 +290,59 @@ describe("fixed-playhead timeline interaction", () => {
       timestamp: 86399,
       live: false,
     });
+  });
+
+  it("keeps Live latched as the clock advances and ignores upward overscroll", async () => {
+    const { timeline, surface, events } = await fixture();
+    surface.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Home", cancelable: true }),
+    );
+    timeline.endTime += 0.01;
+    await timeline.updateComplete;
+    expect(surface.getAttribute("aria-valuetext")).toBe("Live");
+    const count = events.length;
+    for (let index = 0; index < 5; index++) {
+      timeline.endTime += 0.01;
+      await timeline.updateComplete;
+      const wheel = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+      surface.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(true);
+      flushFrames();
+      vi.advanceTimersByTime(200);
+      await timeline.updateComplete;
+      expect(surface.getAttribute("aria-valuetext")).toBe("Live");
+    }
+    expect(events).toHaveLength(count);
+    surface.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 100, cancelable: true }),
+    );
+    flushFrames();
+    vi.advanceTimersByTime(200);
+    expect(events.at(-1)?.live).toBe(false);
+    expect(events.at(-1)?.timestamp).toBeLessThan(timeline.endTime);
+  });
+
+  it("keeps a dragged Live endpoint latched through settlement when its bound moves", async () => {
+    const { timeline, surface, events } = await fixture();
+    surface.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        button: 0,
+        pointerId: 8,
+        clientY: 200,
+      }),
+    );
+    surface.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 8, clientY: 100000 }),
+    );
+    flushFrames();
+    timeline.endTime += 0.5;
+    await timeline.updateComplete;
+    surface.dispatchEvent(
+      new PointerEvent("pointerup", { pointerId: 8, clientY: 100000 }),
+    );
+    await timeline.updateComplete;
+    expect(events.at(-1)?.live).toBe(true);
+    expect(surface.getAttribute("aria-valuetext")).toBe("Live");
   });
 
   it("preserves the selected timestamp through zoom changes and cancels work on removal", async () => {

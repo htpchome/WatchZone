@@ -85,12 +85,20 @@ async function installRecordings(
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
       recorded_media_player_type: options.playerType ?? "draggable",
-      cameras: [{ entity_id: "camera.front", title: "Front porch" }],
+      cameras: [
+        { entity_id: "camera.front", title: "Front porch" },
+        { entity_id: "camera.back", title: "Back porch" },
+      ],
     });
     card.hass = {
       config: { time_zone: "UTC" },
       locale: { language: "en", time_zone: "server", time_format: "24" },
       states: {
+        "camera.back": {
+          entity_id: "camera.back",
+          state: "streaming",
+          attributes: { friendly_name: "Back porch" },
+        },
         "camera.front": {
           entity_id: "camera.front",
           state: "streaming",
@@ -405,3 +413,66 @@ for (const options of [
     }
   });
 }
+
+test("Live locks upward scrolling, camera changes return Live, and zoom limits look disabled", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1100, height: 1000 });
+  const recordings = await installRecordings(page, { dark: false });
+  const nav = recordings.locator("wzc-recording-navigation");
+  await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
+  const history = recordings.locator("wzc-recording-history");
+  const slider = history.getByRole("slider", { name: "Timeline", exact: true });
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  for (let index = 0; index < 3; index++) {
+    await history.locator("wzc-timeline").evaluate((element) => {
+      (element as HTMLElement & { endTime: number }).endTime += 0.01;
+    });
+    await slider.hover();
+    await page.mouse.wheel(0, -300);
+    await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  }
+  await expect(page.locator("wzc-recording-stage")).toHaveCount(0);
+  const layout = await history.locator(".timeline-layout").boundingBox();
+  const container = await history.boundingBox();
+  expect(layout!.width).toBeLessThanOrEqual(576);
+  expect(
+    Math.abs(
+      layout!.x + layout!.width / 2 - container!.x - container!.width / 2,
+    ),
+  ).toBeLessThan(1);
+  const band = history.locator(".live-boundary");
+  await expect(band).toBeVisible();
+  expect((await band.boundingBox())!.height).toBeGreaterThanOrEqual(50);
+  await nav.getByRole("button", { name: /previous.*day/i }).click();
+  await expect(page.locator("wzc-recording-stage")).toBeVisible();
+  await page
+    .locator("wzc-camera-navigation")
+    .getByRole("tab", { name: "Back porch", exact: true })
+    .click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  await expect(page.locator("wzc-recording-stage")).toHaveCount(0);
+  await expect(nav.locator(".date")).toContainText("Sat, Dec 5");
+  const zoomIn = history.getByRole("button", { name: "Zoom in", exact: true });
+  const zoomOut = history.getByRole("button", {
+    name: "Zoom out",
+    exact: true,
+  });
+  await expect(zoomIn).toBeDisabled();
+  await expect(zoomIn).toHaveCSS("opacity", "0.55");
+  const ticks = await history.locator(".tick").allTextContents();
+  expect(ticks.some((text) => text.includes(":55:"))).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("timeline-live-five-minute.png"),
+    fullPage: true,
+  });
+  for (let index = 0; index < 23; index++) await zoomOut.click();
+  await expect(zoomOut).toBeDisabled();
+  await expect(zoomOut).toHaveCSS("opacity", "0.55");
+  await expect(zoomIn).toBeEnabled();
+  await expect(zoomIn).toHaveCSS("opacity", "1");
+  await page.screenshot({
+    path: testInfo.outputPath("compact-navigation-live-state.png"),
+    fullPage: true,
+  });
+});

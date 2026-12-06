@@ -25,14 +25,12 @@ export const recordingNavigationStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
     min-block-size: 2.75rem;
-    min-inline-size: 0;
+    min-inline-size: 2.75rem;
     padding: 0;
     border: 0;
     border-radius: var(--wzc-radius-pill);
-    background: var(--wzc-color-fill-primary);
-    color: var(--wzc-color-text-2);
+    background: transparent;
     font: inherit;
     font-size: var(--wzc-font-size-medium);
     font-weight: var(--wzc-font-weight-semibold);
@@ -40,29 +38,37 @@ export const recordingNavigationStyles = css`
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .day:first-child {
-    padding-inline-end: 0.75rem;
+  .day-content {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    block-size: 2rem;
+    box-sizing: border-box;
+    padding-inline: 0.25rem 0.65rem;
+    border-radius: var(--wzc-radius-pill);
+    background: var(--wzc-color-primary);
+    color: var(--wzc-color-text-reversed);
   }
-  .day:last-child {
+  .day:last-child .day-content {
     flex-direction: row-reverse;
-    padding-inline-start: 0.75rem;
+    padding-inline: 0.65rem 0.25rem;
   }
   .day-circle {
-    background: var(--wzc-round-button-background);
-    color: var(--wzc-round-button-color);
+    background: var(--wzc-color-text-reversed);
+    color: var(--wzc-color-primary);
     display: grid;
     place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    flex: 0 0 2.75rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    flex: 0 0 1.5rem;
     border-radius: 50%;
   }
   svg {
-    inline-size: 2rem;
-    block-size: 2rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
   }
   .day:disabled {
-    opacity: var(--wzc-opacity-disabled);
+    opacity: var(--wzc-control-disabled-opacity);
     cursor: default;
   }
   .day:focus-visible {
@@ -70,13 +76,12 @@ export const recordingNavigationStyles = css`
     outline-offset: -2px;
   }
   @media (hover: hover) and (pointer: fine) {
-    .day:not(:disabled):hover {
-      background: var(--wzc-color-fill-primary);
-      color: var(--wzc-color-primary);
+    .day:not(:disabled):hover .day-content {
+      background: var(--wzc-color-primary-dark);
     }
   }
-  .day:not(:disabled):active {
-    background: var(--wzc-color-fill-primary);
+  .day:not(:disabled):active .day-content {
+    background: var(--wzc-color-primary-dark);
   }
   .date {
     min-block-size: 1.5rem;
@@ -90,9 +95,15 @@ export const recordingNavigationStyles = css`
     .day-label {
       display: none;
     }
-    .day:first-child,
-    .day:last-child {
-      padding-inline: 0;
+    .day:first-child .day-content,
+    .day:last-child .day-content {
+      inline-size: 2rem;
+      padding: 0;
+      justify-content: center;
+    }
+    .day-circle {
+      background: transparent;
+      color: inherit;
     }
   }
 `;

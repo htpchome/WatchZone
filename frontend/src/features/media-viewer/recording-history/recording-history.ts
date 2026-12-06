@@ -198,7 +198,7 @@ export class RecordingHistory extends LitElement {
           aria-label=${this.localize("camera.live")}
           @click=${this._goLive}
         >
-          ${renderIcon("arrowUp")}
+          ${renderIcon("eye")}
         </button>
         <button
           class="icon-button"
@@ -244,13 +244,20 @@ export class RecordingHistory extends LitElement {
       this._playback = undefined;
       this._playbackHour = undefined;
       this._pendingPlayback = undefined;
-      this._initialSelectionPending = true;
+      this._live = Boolean(cameraChanged && this.view === "timeline");
+      this._initialSelectionPending = !this._live;
       this._railRevision += 1;
-      this._live = false;
-      if (!this._live) this._timestamp = 0;
+      this._scrubbing = false;
+      this._waitingTimestamp = undefined;
+      this._timestamp = this._live ? Date.now() / 1000 : 0;
     }
     if (dayChanged) this._continuityDate = undefined;
     this._history.configure(snapshot, this._timestamp || undefined);
+    if (cameraChanged && this.view === "timeline") {
+      this._goLive();
+      this._loadTimeline();
+      return;
+    }
     if (!snapshot.loading && this._initialSelectionPending && !this._live) {
       this._initialSelectionPending = false;
       const hours = snapshot.hours.filter(

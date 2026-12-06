@@ -130,12 +130,12 @@ export class CameraControls extends LitElement {
           : this.localize("camera.mute")
         : control.action === "fullscreen"
           ? this.fullscreenActive
-            ? this.localize("camera.exit_fullscreen")
-            : this.localize("camera.enter_fullscreen")
+            ? this.localize("media_player.exit_fullscreen")
+            : this.localize("media_player.enter_fullscreen")
           : control.action === "picture_in_picture"
             ? this.pictureInPictureActive
-              ? this.localize("camera.exit_pip")
-              : this.localize("camera.enter_pip")
+              ? this.localize("media_player.exit_pip")
+              : this.localize("media_player.enter_pip")
             : control.action === "snapshot"
               ? this.snapshotPending
                 ? this.localize("camera.saving_snapshot")

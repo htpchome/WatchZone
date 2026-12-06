@@ -129,9 +129,20 @@ export const timelineStyles = css`
   .live-boundary {
     position: absolute;
     inset-inline: 5.35rem 0.5rem;
-    border-block-end: 1px dashed var(--wzc-color-text-3);
-    color: var(--wzc-color-text-2);
-    font-size: 0.8rem;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    block-size: 3.5rem;
+    border: 1px solid var(--wzc-color-primary);
+    border-radius: var(--wzc-radius-medium);
+    background: color-mix(
+      in srgb,
+      var(--wzc-color-primary) 20%,
+      var(--wzc-color-surface)
+    );
+    color: var(--wzc-color-text-1);
+    font-size: var(--wzc-font-size-medium);
+    font-weight: var(--wzc-font-weight-semibold);
     text-align: center;
     transform: translateY(-100%);
   }

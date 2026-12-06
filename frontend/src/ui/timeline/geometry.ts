@@ -82,8 +82,8 @@ const TICK_STEPS = [
 export function timelineTicks(geometry: TimelineGeometry): readonly number[] {
   const bounds = visibleTimelineBounds(geometry);
   const step =
-    TICK_STEPS.find((value) => value >= geometry.duration / 7) ??
-    Math.ceil(geometry.duration / (7 * 3600)) * 3600;
+    TICK_STEPS.find((value) => value >= geometry.duration / 12) ??
+    Math.ceil(geometry.duration / (12 * 3600)) * 3600;
   const ticks: number[] = [];
   for (
     let timestamp = Math.ceil(bounds.startTime / step) * step;

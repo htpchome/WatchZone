@@ -94,8 +94,15 @@ test.afterEach(async ({ page }) => {
 });
 
 test("loads the responsive CameraOptics card shell", async ({ page }) => {
-  const consoleMessages: string[] = [];
-  page.on("console", (message) => consoleMessages.push(message.text()));
+  const consoleMessages: { text: string; arguments: Promise<unknown[]> }[] = [];
+  page.on("console", (message) =>
+    consoleMessages.push({
+      text: message.text(),
+      arguments: Promise.all(
+        message.args().map((argument) => argument.jsonValue()),
+      ),
+    }),
+  );
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
 
@@ -105,12 +112,20 @@ test("loads the responsive CameraOptics card shell", async ({ page }) => {
   );
   await expect(page.locator("camera-optics-card ha-card")).toBeVisible();
   expect(
-    consoleMessages.some(
-      (message) =>
-        message.includes("CameraOptics") &&
-        message.includes(`v${expectedVersion}`),
-    ),
-  ).toBe(true);
+    (
+      await Promise.all(
+        consoleMessages.map(async (message) => {
+          const arguments_ = await message.arguments;
+          return (
+            (message.text.includes("CameraOptics") &&
+              message.text.includes(`v${expectedVersion}`)) ||
+            (arguments_.includes("CameraOptics") &&
+              arguments_.includes(expectedVersion))
+          );
+        }),
+      )
+    ).filter(Boolean),
+  ).toHaveLength(1);
   expect(await page.evaluate(() => window.wzc)).toMatchObject({
     activeCardVersion: expectedVersion,
     build: expectedBuild,

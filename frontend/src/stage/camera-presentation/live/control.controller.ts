@@ -208,7 +208,7 @@ export class CameraLiveControlController implements ReactiveController {
         "error",
         error instanceof Error
           ? error.message
-          : this._options.getLocalize()("camera.fullscreen_failed"),
+          : this._options.getLocalize()("media_player.fullscreen_failed"),
         "camera-fullscreen",
       );
     }

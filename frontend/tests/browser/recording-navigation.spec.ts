@@ -57,7 +57,7 @@ async function installNavigation(page: Page) {
     navigation.style.inlineSize = "900px";
     exports.style.cssText = "inline-size:900px;block-size:400px";
     document.body.style.cssText =
-      "margin:16px;--wzc-font-family:Arial,sans-serif;--wzc-font-size-medium:16px;--wzc-font-size-small:12px;--wzc-font-weight-semibold:600;--wzc-color-primary:rgb(0,130,170);--wzc-color-text-1:rgb(30,30,30);--wzc-color-text-2:rgb(80,80,80);--wzc-color-fill-primary:rgba(0,130,170,.16);--wzc-radius-pill:999px;--wzc-round-button-background:rgb(80,80,80);--wzc-round-button-color:rgb(245,245,245);--wzc-export-list-padding:4px;";
+      "margin:16px;--wzc-font-family:Arial,sans-serif;--wzc-font-size-medium:16px;--wzc-font-size-small:12px;--wzc-font-weight-semibold:600;--wzc-color-primary:rgb(0,130,170);--wzc-color-text-1:rgb(30,30,30);--wzc-color-text-2:rgb(80,80,80);--wzc-color-fill-primary:rgba(0,130,170,.16);--wzc-radius-pill:999px;--wzc-color-text-reversed:rgb(255,255,255);--wzc-color-primary-dark:rgb(0,100,140);--wzc-control-disabled-opacity:.55;--wzc-round-button-background:rgb(80,80,80);--wzc-round-button-color:rgb(245,245,245);--wzc-export-list-padding:4px;";
     document.body.replaceChildren(navigation, exports);
   });
   await expect(page.locator("wzc-recording-navigation .tab")).toHaveCount(4);
@@ -125,6 +125,24 @@ test("day pills use the navigation container threshold and preserve accessible i
       const bounds = (await button.boundingBox())!;
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
+      const visual = (await button.locator(".day-content").boundingBox())!;
+      expect(visual.height).toBe(32);
+      expect(visual.height).toBeLessThan(bounds.height);
+      if (width <= 600) {
+        const icon = (await button.locator(".day-circle").boundingBox())!;
+        expect(visual.width).toBe(32);
+        expect(
+          Math.abs(icon.x + icon.width / 2 - visual.x - visual.width / 2),
+        ).toBeLessThan(0.1);
+      }
+      await expect(button.locator(".day-content")).toHaveCSS(
+        "background-color",
+        "rgb(0, 130, 170)",
+      );
+      await expect(button.locator(".day-content")).toHaveCSS(
+        "color",
+        "rgb(255, 255, 255)",
+      );
     }
   }
   await previous.click();

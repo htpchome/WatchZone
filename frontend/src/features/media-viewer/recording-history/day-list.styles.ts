@@ -25,7 +25,8 @@ export const recordingDayListStyles = css`
   }
 
   button:disabled {
-    opacity: var(--wzc-opacity-disabled);
+    opacity: var(--wzc-control-disabled-opacity);
+    color: var(--wzc-color-text-3);
     cursor: default;
   }
 
