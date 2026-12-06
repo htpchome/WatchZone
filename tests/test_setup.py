@@ -83,12 +83,18 @@ async def test_setup_registers_packaged_frontend(
     card_path.write_text("", encoding="utf-8")
     asset_path = tmp_path / "assets"
     asset_path.mkdir()
+    media_network_path = tmp_path / "media-network"
+    media_network_path.mkdir()
     register = AsyncMock()
     register_view = Mock()
 
     with (
         patch("custom_components.camera_optics._CARD_PATH", card_path),
         patch("custom_components.camera_optics._ASSET_DIRECTORY", asset_path),
+        patch(
+            "custom_components.camera_optics._MEDIA_NETWORK_DIRECTORY",
+            media_network_path,
+        ),
         patch.object(
             hass,
             "http",
@@ -103,6 +109,9 @@ async def test_setup_registers_packaged_frontend(
     paths = register.await_args.args[0]
     assert paths[0].cache_headers is False
     assert paths[1].cache_headers is True
+    assert paths[2].url_path == "/camera_optics/frontend/media-network"
+    assert paths[2].path == str(media_network_path)
+    assert paths[2].cache_headers is False
     assert register_view.call_count == 4
 
 

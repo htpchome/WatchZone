@@ -93,6 +93,7 @@ _LOGGER = logging.getLogger(__name__)
 _FRONTEND_DIRECTORY = Path(__file__).parent / "frontend"
 _CARD_PATH = _FRONTEND_DIRECTORY / CARD_FILENAME
 _ASSET_DIRECTORY = _FRONTEND_DIRECTORY / "assets"
+_MEDIA_NETWORK_DIRECTORY = _FRONTEND_DIRECTORY / "media-network"
 _DATA_RESOURCE_ID = "resource_id"
 _DATA_YAML_RESOURCE = "yaml_resource"
 _DATA_BUILTIN_PROVIDERS = "builtin_providers_registered"
@@ -119,6 +120,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 f"{FRONTEND_URL_BASE}/assets",
                 str(_ASSET_DIRECTORY),
                 True,
+            )
+        )
+    if _MEDIA_NETWORK_DIRECTORY.is_dir():
+        # These stable worker URLs own only this narrow browser-worker scope.
+        # They contain no credentials/media and must update with the integration.
+        static_paths.append(
+            StaticPathConfig(
+                f"{FRONTEND_URL_BASE}/media-network",
+                str(_MEDIA_NETWORK_DIRECTORY),
+                False,
             )
         )
 

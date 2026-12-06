@@ -1,4 +1,5 @@
 import type HlsType from "hls.js";
+import { APP_NAME } from "../../core/constants";
 
 import {
   detectClientProfile,
@@ -24,6 +25,8 @@ import type {
   RecordedMediaRequest,
   RecordedMediaSource,
 } from "../../core/recorded-media";
+import { openMediaNetworkBroker, type MediaNetworkBroker } from "./hls-network";
+import { createHlsNetworkLoader } from "./hls-network/loader";
 
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
 const HLS_MAX_BUFFER_LENGTH_SECONDS = 10;
@@ -32,6 +35,7 @@ const SIGNED_FRIGATE_URL_CACHE_LIMIT = 256;
 const SOURCE_READY_TIMEOUT_MS = 12_000;
 let hlsModuleLoad:
   Promise<typeof import("hls.js/dist/hls.light.mjs")> | undefined;
+let networkFallbackReported = false;
 
 export type RecordedHlsEngine = "hls_js" | "native";
 
@@ -66,7 +70,11 @@ export function resolveUnsignedFrigatePath(
 /** Owns recorded-source selection, startup, fallback, and complete cleanup. */
 export class RecordedMediaPlaybackController {
   private _generation = 0;
+  private _loadingGeneration?: number;
+  private _transportError?: Error;
   private _hls?: HlsType;
+  private _networkBroker?: MediaNetworkBroker;
+  private _networkStartup?: AbortController;
   private _cancelPlaybackStart?: () => void;
   private readonly _signedFrigateUrls = new Map<string, string>();
 
@@ -84,40 +92,49 @@ export class RecordedMediaPlaybackController {
     request: RecordedMediaRequest,
   ): Promise<void> {
     const generation = ++this._generation;
-    this._cancelPlaybackStart?.();
-    this._clearSource(video);
-    setMediaElementMuted(video, true);
-    suppressNativePictureInPicture(video);
+    this._loadingGeneration = generation;
+    try {
+      this._cancelPlaybackStart?.();
+      this._clearSource(video);
+      setMediaElementMuted(video, true);
+      suppressNativePictureInPicture(video);
 
-    const sources = orderedSources(request).filter(
-      ({ remote_playback_only }) => !remote_playback_only,
-    );
-    const receiverOnly = request.sources.filter(
-      ({ remote_playback_only }) => remote_playback_only,
-    );
-    const remoteSources =
-      receiverOnly.length > 0
-        ? receiverOnly
-        : request.sources.filter(
-            ({ remote_playback_only, transport }) =>
-              !remote_playback_only && transport === "file",
-          );
-    for (const source of sources) {
-      if (generation !== this._generation) return;
-      try {
-        await this._trySource(video, source, generation, remoteSources);
+      const sources = orderedSources(request).filter(
+        ({ remote_playback_only }) => !remote_playback_only,
+      );
+      const receiverOnly = request.sources.filter(
+        ({ remote_playback_only }) => remote_playback_only,
+      );
+      const remoteSources =
+        receiverOnly.length > 0
+          ? receiverOnly
+          : request.sources.filter(
+              ({ remote_playback_only, transport }) =>
+                !remote_playback_only && transport === "file",
+            );
+      for (const source of sources) {
         if (generation !== this._generation) return;
-        await this._startPlayback(video);
-        if (generation !== this._generation) return;
-        refreshNativePictureInPictureSuppression(video);
-        this._onReady();
-        return;
-      } catch {
-        if (generation !== this._generation) return;
-        this._clearSource(video);
+        this._transportError = undefined;
+        try {
+          await this._trySource(video, source, generation, remoteSources);
+          if (generation !== this._generation) return;
+          if (this._transportError) throw this._transportError;
+          await this._startPlayback(video);
+          if (this._transportError) throw this._transportError;
+          if (generation !== this._generation) return;
+          refreshNativePictureInPictureSuppression(video);
+          this._onReady();
+          return;
+        } catch {
+          if (generation !== this._generation) return;
+          this._clearSource(video);
+        }
       }
+      if (generation === this._generation) this._onError();
+    } finally {
+      if (this._loadingGeneration === generation)
+        this._loadingGeneration = undefined;
     }
-    if (generation === this._generation) this._onError();
   }
 
   public stop(video?: HTMLVideoElement): void {
@@ -249,7 +266,55 @@ export class RecordedMediaPlaybackController {
     Hls: typeof HlsType,
     remoteSources: readonly RemotePlaybackSourceAlternative[],
   ): Promise<void> {
+    const startup = new AbortController();
+    this._networkStartup = startup;
+    const api = this._api();
+    let broker: MediaNetworkBroker | undefined;
+    if (api) {
+      try {
+        broker = await openMediaNetworkBroker(
+          api,
+          () => {
+            if (
+              generation !== this._generation ||
+              this._networkStartup !== startup
+            )
+              return;
+            this._failHls(
+              generation,
+              new Error("Recorded-media network worker failed."),
+            );
+          },
+          startup.signal,
+        );
+      } catch {
+        if (startup.signal.aborted || generation !== this._generation)
+          throw new DOMException("Playback superseded", "AbortError");
+        if (!networkFallbackReported) {
+          networkFallbackReported = true;
+          console.warn(
+            APP_NAME,
+            "Recorded-media download isolation could not start; using regular HLS playback.",
+          );
+        }
+      }
+    }
+    if (startup.signal.aborted || generation !== this._generation) {
+      broker?.close();
+      throw new DOMException("Playback superseded", "AbortError");
+    }
+    this._networkBroker = broker;
+    const isolatedLoader = broker
+      ? createHlsNetworkLoader(
+          broker,
+          async (requestUrl) =>
+            (await this._signedFrigateRequestUrl(requestUrl)) ?? requestUrl,
+        )
+      : undefined;
     const hls = new Hls({
+      ...(isolatedLoader
+        ? { fLoader: isolatedLoader, pLoader: isolatedLoader }
+        : {}),
       progressive: true,
       maxBufferLength: HLS_MAX_BUFFER_LENGTH_SECONDS,
       maxBufferSize: HLS_MAX_BUFFER_SIZE_BYTES,
@@ -264,7 +329,12 @@ export class RecordedMediaPlaybackController {
       },
     });
     this._hls = hls;
-    const ready = waitForMediaReady(video, generation, () => this._generation);
+    const ready = waitForMediaReady(
+      video,
+      generation,
+      () => this._generation,
+      startup.signal,
+    );
     if (remoteSources.length > 0) {
       hls.on(Hls.Events.MEDIA_ATTACHED, () => {
         if (generation !== this._generation || this._hls !== hls) return;
@@ -299,7 +369,11 @@ export class RecordedMediaPlaybackController {
       );
     });
     hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (data.fatal && this._hls === hls) this._onError();
+      if (data.fatal && this._hls === hls)
+        this._failHls(
+          generation,
+          data.error ?? new Error("HLS playback failed"),
+        );
     });
   }
 
@@ -378,9 +452,22 @@ export class RecordedMediaPlaybackController {
     video.load();
   }
 
+  private _failHls(generation: number, error: Error): void {
+    if (generation !== this._generation) return;
+    this._transportError = error;
+    this._cancelPlaybackStart?.();
+    this._destroyHls();
+    // Startup retains normal source fallback; active playback reports one failure.
+    if (this._loadingGeneration !== generation) this._onError();
+  }
+
   private _destroyHls(): void {
+    this._networkStartup?.abort();
+    this._networkStartup = undefined;
     this._hls?.destroy();
     this._hls = undefined;
+    this._networkBroker?.close();
+    this._networkBroker = undefined;
   }
 }
 
@@ -427,7 +514,12 @@ function waitForMediaReady(
   video: HTMLVideoElement,
   generation: number,
   currentGeneration: () => number,
+  signal?: AbortSignal,
 ): Promise<void> {
+  if (signal?.aborted)
+    return Promise.reject(
+      new DOMException("Playback superseded", "AbortError"),
+    );
   if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
     return Promise.resolve();
   }
@@ -436,6 +528,7 @@ function waitForMediaReady(
       clearTimeout(timeout);
       video.removeEventListener("loadeddata", ready);
       video.removeEventListener("error", failed);
+      signal?.removeEventListener("abort", canceled);
     };
     const ready = (): void => {
       cleanup();
@@ -446,11 +539,16 @@ function waitForMediaReady(
       cleanup();
       reject(video.error ?? new Error("Recorded media failed to load"));
     };
+    const canceled = (): void => {
+      cleanup();
+      reject(new DOMException("Playback superseded", "AbortError"));
+    };
     const timeout = window.setTimeout(() => {
       cleanup();
       reject(new Error("Recorded media timed out"));
     }, SOURCE_READY_TIMEOUT_MS);
     video.addEventListener("loadeddata", ready, { once: true });
     video.addEventListener("error", failed, { once: true });
+    signal?.addEventListener("abort", canceled, { once: true });
   });
 }

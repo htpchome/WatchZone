@@ -16,6 +16,30 @@ const camera = manifest["src/stage/modules/camera/index.ts"];
 const provider = manifest["src/providers/home-assistant/live/index.ts"];
 const webRtcAdapter = manifest["src/providers/home-assistant/live/webrtc.ts"];
 const hlsAdapter = manifest["src/providers/home-assistant/live/hls.ts"];
+const mediaNetworkManifest = JSON.parse(
+  await readFile(resolve(frontend, ".vite/media-network-manifest.json"), "utf8"),
+);
+for (const name of ["isolation", "network"]) {
+  const worker = mediaNetworkManifest[
+    `src/features/media-viewer/hls-network/${name}.worker.ts`
+  ];
+  if (!worker?.isEntry || worker.file !== `media-network/${name}-worker.js`) {
+    throw new Error(`Missing scoped media-network ${name} worker`);
+  }
+}
+for (const asset of Object.values(mediaNetworkManifest)) {
+  if (!asset.file.startsWith("media-network/")) {
+    throw new Error("Media-network workers must remain inside their own scope");
+  }
+  await stat(resolve(frontend, asset.file));
+}
+const isolationWorker = await readFile(
+  resolve(frontend, "media-network/isolation-worker.js"),
+  "utf8",
+);
+if (/\bfetch\s*\(|respondWith|["']fetch["']/u.test(isolationWorker)) {
+  throw new Error("The media-network isolation worker must not intercept fetches");
+}
 
 if (!entry?.isEntry || entry.file !== "camera-optics.js") {
   throw new Error("Vite manifest is missing the stable CameraOptics entry");
