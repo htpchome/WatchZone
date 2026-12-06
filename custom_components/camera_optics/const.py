@@ -2,8 +2,8 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.152"
-CONFIG_ENTRY_VERSION = 2
+VERSION = "0.0.5-dev.153"
+CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"
 
@@ -12,9 +12,7 @@ DEFAULT_DIAGNOSTIC_LOGGING = False
 
 CONF_HLS_PREWARM_CAMERAS = "hls_prewarm_cameras"
 MAX_HLS_PREWARM_CAMERAS = 12
-SUBENTRY_TYPE_CAMERA_PRELOAD = "camera_preload"
-SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD = "camera_preload"
-CAMERA_PRELOAD_TITLE = "Preloaded Cameras"
+LEGACY_PRELOAD_SUBENTRY_TYPE = "camera_preload"
 
 CARD_FILENAME = "camera-optics.js"
 FRONTEND_URL_BASE = f"/{DOMAIN}/frontend"

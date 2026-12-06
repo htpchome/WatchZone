@@ -1,0 +1,15 @@
+{
+  "domain": "camera_optics",
+  "title": "My CameraOptics",
+  "version": 2,
+  "data": {"unrelated": "preserved"},
+  "options": {"diagnostic_logging": true, "unrelated": 42},
+  "subentries_data": [
+    {
+      "subentry_type": "camera_preload",
+      "unique_id": "camera_preload",
+      "title": "My warm cameras",
+      "data": {"hls_prewarm_cameras": ["camera.garage", "camera.hall", "camera.doorbell"]}
+    }
+  ]
+}

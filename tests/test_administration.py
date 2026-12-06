@@ -23,8 +23,8 @@ from custom_components.camera_optics.const import (
     ADMINISTRATION_PATH,
     ADMINISTRATION_TAG,
     CONF_HLS_PREWARM_CAMERAS,
+    CONFIG_ENTRY_VERSION,
     DOMAIN,
-    SUBENTRY_TYPE_CAMERA_PRELOAD,
 )
 from custom_components.camera_optics.features.administration import (
     configured_entry,
@@ -39,31 +39,27 @@ def _entry(hass: HomeAssistant) -> MockConfigEntry:
         domain=DOMAIN,
         title="Renamed integration",
         data={},
-        options={"unrelated": True},
-        subentries_data=[
-            {
-                "subentry_type": SUBENTRY_TYPE_CAMERA_PRELOAD,
-                "unique_id": "camera_preload",
-                "title": "My warm cameras",
-                "data": {CONF_HLS_PREWARM_CAMERAS: ["camera.front"], "unrelated": 42},
-            }
-        ],
+        version=CONFIG_ENTRY_VERSION,
+        options={"unrelated": True, CONF_HLS_PREWARM_CAMERAS: ["camera.front"]},
     )
     entry.add_to_hass(hass)
     return entry
 
 
-def test_settings_preserve_renamed_child_and_unrelated_values(
+def test_settings_preserve_entry_identity_and_unrelated_options(
     hass: HomeAssistant,
 ) -> None:
     entry = _entry(hass)
-    child = entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD)[0]
     save_preloaded_cameras(hass, entry, ["camera.back", "camera.front"])
     save_diagnostic_logging(hass, entry, True)
-    assert child.title == "My warm cameras"
-    assert child.data["unrelated"] == 42
+    assert entry.title == "Renamed integration"
+    assert not entry.subentries
     assert settings(entry)["preloaded_cameras"] == ["camera.back", "camera.front"]
-    assert entry.options == {"unrelated": True, "diagnostic_logging": True}
+    assert entry.options == {
+        "unrelated": True,
+        "diagnostic_logging": True,
+        CONF_HLS_PREWARM_CAMERAS: ["camera.back", "camera.front"],
+    }
     assert configured_entry(hass, entry.entry_id) is entry
     with pytest.raises(HomeAssistantError):
         configured_entry(hass, "missing")
@@ -82,13 +78,13 @@ def test_invalid_selection_does_not_mutate_settings(
     assert settings(entry)["preloaded_cameras"] == ["camera.front"]
 
 
-def test_missing_child_is_recreated_without_options_copy(hass: HomeAssistant) -> None:
+def test_panel_save_never_creates_a_child(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     save_preloaded_cameras(hass, entry, ["camera.front"])
     save_preloaded_cameras(hass, entry, [])
-    assert len(entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD)) == 1
-    assert CONF_HLS_PREWARM_CAMERAS not in entry.options
+    assert not entry.subentries
+    assert entry.options[CONF_HLS_PREWARM_CAMERAS] == []
     assert settings(entry)["preloaded_cameras"] == []
 
 

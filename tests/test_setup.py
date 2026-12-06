@@ -2,7 +2,7 @@
 
 import logging
 from pathlib import Path
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.camera_optics import (
-    _prewarm_camera_ids,
     _register_builtin_providers,
     async_migrate_entry,
     async_setup,
@@ -25,14 +24,16 @@ from custom_components.camera_optics import (
 )
 from custom_components.camera_optics.backend_log import BackendDiagnosticLog
 from custom_components.camera_optics.const import (
-    CAMERA_PRELOAD_TITLE,
     CARD_MODULE_URL,
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    CONFIG_ENTRY_VERSION,
     DATA_RUNTIME,
     DOMAIN,
-    SUBENTRY_TYPE_CAMERA_PRELOAD,
-    SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD,
+)
+from custom_components.camera_optics.features.administration import (
+    preloaded_camera_ids,
+    save_preloaded_cameras,
 )
 from custom_components.camera_optics.providers.frigate import camera as frigate_camera
 from custom_components.camera_optics.providers.frigate import live as frigate_live
@@ -49,7 +50,7 @@ def test_builtin_provider_composition_is_idempotent(hass: HomeAssistant) -> None
     assert first.live_signaling("frigate") is frigate_live
 
 
-async def test_migration_moves_legacy_prewarm_options_to_subentry(
+async def test_migration_preserves_version_one_prewarm_options(
     hass: HomeAssistant,
 ) -> None:
     """Version one entries keep their selected cameras without dual storage."""
@@ -66,13 +67,13 @@ async def test_migration_moves_legacy_prewarm_options_to_subentry(
 
     assert await async_migrate_entry(hass, entry)
 
-    assert entry.version == 2
-    assert entry.options == {"unrelated": True}
-    preload = entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD)
-    assert len(preload) == 1
-    assert preload[0].title == CAMERA_PRELOAD_TITLE
-    assert preload[0].unique_id == SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD
-    assert _prewarm_camera_ids(entry) == ["camera.porch", "camera.garage"]
+    assert entry.version == CONFIG_ENTRY_VERSION
+    assert entry.options == {
+        "unrelated": True,
+        CONF_HLS_PREWARM_CAMERAS: ["camera.porch", "camera.garage"],
+    }
+    assert not entry.subentries
+    assert preloaded_camera_ids(entry) == ["camera.porch", "camera.garage"]
 
 
 async def test_setup_registers_packaged_frontend(
@@ -144,44 +145,29 @@ async def test_entry_adds_and_removes_card_module(hass: HomeAssistant) -> None:
     assert resources.async_items() == []
 
 
-async def test_preload_subentry_update_reconciles_running_service(
-    hass: HomeAssistant,
-) -> None:
-    """Editing the child tile updates one runtime owner without an entry reload."""
+async def test_panel_save_reconciles_running_service(hass: HomeAssistant) -> None:
+    """Panel saves update one runtime owner without reloading the card resource."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={},
-        version=2,
-        subentries_data=[
-            {
-                "subentry_type": SUBENTRY_TYPE_CAMERA_PRELOAD,
-                "data": {CONF_HLS_PREWARM_CAMERAS: ["camera.porch"]},
-                "title": CAMERA_PRELOAD_TITLE,
-                "unique_id": SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD,
-            }
-        ],
+        version=CONFIG_ENTRY_VERSION,
+        options={CONF_HLS_PREWARM_CAMERAS: ["camera.porch"]},
     )
     entry.add_to_hass(hass)
     resources = ResourceStorageCollection(hass, LovelaceStorage(hass, None))
     hass.data[LOVELACE_DATA] = SimpleNamespace(resources=resources)
     assert await async_setup_entry(hass, entry)
-    preload = entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD)[0]
-
-    hass.config_entries.async_update_subentry(
-        entry,
-        preload,
-        data=MappingProxyType(
-            {CONF_HLS_PREWARM_CAMERAS: ["camera.garage", "camera.porch"]}
-        ),
-    )
+    runtime = entry.runtime_data
+    resource_ids = [item["id"] for item in resources.async_items()]
+    save_preloaded_cameras(hass, entry, ["camera.garage", "camera.porch"])
     await hass.async_block_till_done()
-
-    assert [
-        status.entity_id for status in entry.runtime_data.hls_prewarm.diagnostics()
-    ] == [
+    assert [status.entity_id for status in runtime.hls_prewarm.diagnostics()] == [
         "camera.garage",
         "camera.porch",
     ]
+    assert entry.runtime_data is runtime
+    assert [item["id"] for item in resources.async_items()] == resource_ids
+    assert not entry.subentries
 
 
 async def test_option_update_reconciles_and_releases_diagnostic_log(
@@ -356,3 +342,67 @@ async def test_entry_registers_runtime_resource_in_yaml_mode(
 
     assert await async_unload_entry(hass, entry)
     assert resources.async_items() == []
+
+
+@pytest.mark.parametrize(
+    "cameras", [["camera.garage", "camera.hall", "camera.doorbell"], []]
+)
+async def test_migration_retires_renamed_child_without_losing_selection(
+    hass: HomeAssistant, cameras: list[str]
+) -> None:
+    """Schema two's child remains authoritative, including an empty allowlist."""
+    import json
+
+    fixture = json.loads(
+        (Path(__file__).parent / "fixtures/preload-config-entry-v2.json").read_text()
+    )
+    fixture["subentries_data"][0]["data"][CONF_HLS_PREWARM_CAMERAS] = cameras
+    # A stale earlier copy must not override the active schema-two child.
+    fixture["options"][CONF_HLS_PREWARM_CAMERAS] = ["camera.stale"]
+    fixture["subentries_data"].append(
+        {
+            "subentry_type": "unrelated_provider",
+            "unique_id": "provider-1",
+            "title": "Unrelated provider",
+            "data": {"preserved": True},
+        }
+    )
+    entry = MockConfigEntry(**fixture)
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.version == CONFIG_ENTRY_VERSION
+    assert entry.title == "My CameraOptics"
+    assert entry.data == {"unrelated": "preserved"}
+    assert entry.options == {
+        "diagnostic_logging": True,
+        "unrelated": 42,
+        CONF_HLS_PREWARM_CAMERAS: cameras,
+    }
+    assert not entry.get_subentries_of_type("camera_preload")
+    assert len(entry.get_subentries_of_type("unrelated_provider")) == 1
+    # Retry and future panel writes cannot resurrect the child.
+    assert await async_migrate_entry(hass, entry)
+    save_preloaded_cameras(hass, entry, ["camera.front"])
+    assert not entry.get_subentries_of_type("camera_preload")
+    assert preloaded_camera_ids(entry) == ["camera.front"]
+
+
+async def test_migration_retries_after_old_child_removal(hass: HomeAssistant) -> None:
+    """A schema-two entry already copied to options keeps that selection."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        data={},
+        options={CONF_HLS_PREWARM_CAMERAS: ["camera.hall"]},
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert preloaded_camera_ids(entry) == ["camera.hall"]
+    assert entry.version == CONFIG_ENTRY_VERSION
+
+
+async def test_migration_rejects_unknown_future_schema(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, version=CONFIG_ENTRY_VERSION + 1, data={})
+    entry.add_to_hass(hass)
+    assert not await async_migrate_entry(hass, entry)
+    assert entry.options == {}

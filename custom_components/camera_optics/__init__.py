@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from types import MappingProxyType
 from urllib.parse import urlsplit
 
 from homeassistant.components.frontend import async_remove_panel
@@ -18,7 +17,7 @@ from homeassistant.components.lovelace.resources import (
     ResourceYAMLCollection,
 )
 from homeassistant.components.panel_custom import async_register_panel
-from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ID, CONF_TYPE, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
@@ -29,17 +28,16 @@ from .const import (
     ADMINISTRATION_MODULE_URL,
     ADMINISTRATION_PATH,
     ADMINISTRATION_TAG,
-    CAMERA_PRELOAD_TITLE,
     CARD_FILENAME,
     CARD_MODULE_URL,
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    CONFIG_ENTRY_VERSION,
     DATA_RUNTIME,
     DEFAULT_DIAGNOSTIC_LOGGING,
     DOMAIN,
     FRONTEND_URL_BASE,
-    SUBENTRY_TYPE_CAMERA_PRELOAD,
-    SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD,
+    LEGACY_PRELOAD_SUBENTRY_TYPE,
 )
 from .extensions import (
     EXTENSION_API_VERSION,
@@ -48,6 +46,7 @@ from .extensions import (
     get_provider_registry,
 )
 from .features.activity_updates import ActivityUpdatesService
+from .features.administration import preloaded_camera_ids
 from .features.camera_runtime import CameraRuntimeService
 from .features.cases import CasesService
 from .features.events import EventsService
@@ -215,7 +214,7 @@ async def async_setup_entry(
     )
     try:
         await camera_runtime.async_setup()
-        await hls_prewarm.async_setup(_prewarm_camera_ids(entry))
+        await hls_prewarm.async_setup(preloaded_camera_ids(entry))
         await stage_designs.async_setup()
         await _async_register_card_resource(hass)
         await async_register_panel(
@@ -241,10 +240,10 @@ async def async_setup_entry(
 async def _async_entry_updated(
     hass: HomeAssistant, entry: CameraOpticsConfigEntry
 ) -> None:
-    """Reconcile typed child settings without reloading frontend resources."""
+    """Apply integration settings without reloading frontend resources."""
     del hass
     entry.runtime_data.backend_log.set_enabled(_diagnostic_logging_enabled(entry))
-    await entry.runtime_data.hls_prewarm.async_set_entities(_prewarm_camera_ids(entry))
+    await entry.runtime_data.hls_prewarm.async_set_entities(preloaded_camera_ids(entry))
 
 
 def _diagnostic_logging_enabled(entry: ConfigEntry) -> bool:
@@ -254,43 +253,31 @@ def _diagnostic_logging_enabled(entry: ConfigEntry) -> bool:
     )
 
 
-def _prewarm_camera_ids(entry: ConfigEntry) -> list[str]:
-    """Return the singleton camera-preload allowlist."""
-    subentries = entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD)
-    if not subentries:
-        return []
-    selected = subentries[0].data.get(CONF_HLS_PREWARM_CAMERAS, [])
-    return list(selected) if isinstance(selected, list) else []
-
-
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Move legacy prewarm options into the typed child configuration."""
-    if entry.version > 2:
+    """Retire the preload child while preserving the configured camera order."""
+    if entry.version > CONFIG_ENTRY_VERSION:
         return False
+    if entry.version == CONFIG_ENTRY_VERSION:
+        return True
 
-    if entry.version == 1:
-        selected = entry.options.get(CONF_HLS_PREWARM_CAMERAS, [])
-        if not entry.get_subentries_of_type(SUBENTRY_TYPE_CAMERA_PRELOAD):
-            hass.config_entries.async_add_subentry(
-                entry,
-                ConfigSubentry(
-                    data=MappingProxyType(
-                        {
-                            CONF_HLS_PREWARM_CAMERAS: (
-                                list(selected) if isinstance(selected, list) else []
-                            )
-                        }
-                    ),
-                    subentry_type=SUBENTRY_TYPE_CAMERA_PRELOAD,
-                    title=CAMERA_PRELOAD_TITLE,
-                    unique_id=SUBENTRY_UNIQUE_ID_CAMERA_PRELOAD,
-                ),
-            )
-
-        options = dict(entry.options)
-        options.pop(CONF_HLS_PREWARM_CAMERAS, None)
-        hass.config_entries.async_update_entry(entry, options=options, version=2)
-
+    children = entry.get_subentries_of_type(LEGACY_PRELOAD_SUBENTRY_TYPE)
+    selected = (
+        children[0].data.get(CONF_HLS_PREWARM_CAMERAS, [])
+        if children
+        else entry.options.get(CONF_HLS_PREWARM_CAMERAS, [])
+    )
+    # Save the authoritative selection before removing its old owner. Keeping
+    # the old version until removal completes makes an interrupted retry safe.
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            CONF_HLS_PREWARM_CAMERAS: list(selected),
+        },
+    )
+    for child in children:
+        hass.config_entries.async_remove_subentry(entry, child.subentry_id)
+    hass.config_entries.async_update_entry(entry, version=CONFIG_ENTRY_VERSION)
     return True
 
 
