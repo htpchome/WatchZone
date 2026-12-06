@@ -1,0 +1,41 @@
+import { INTEGRATION_ID } from "../core/constants";
+import type { HomeAssistant } from "../core/home-assistant";
+
+export interface BackendDiagnosticLog {
+  readonly enabled: boolean;
+  readonly record_limit: number;
+  readonly estimated_byte_limit: number;
+  readonly estimated_bytes: number;
+  readonly evicted_records: number;
+  readonly rate_limited_events: number;
+  readonly records: readonly Readonly<Record<string, unknown>>[];
+}
+
+export interface AdministrationSettings {
+  readonly entry_id: string;
+  readonly version: string;
+  readonly preloaded_cameras: readonly string[];
+  readonly camera_limit: number;
+  readonly diagnostic_logging: boolean;
+  readonly preload_status: readonly {
+    readonly entity_id: string;
+    readonly state: string;
+  }[];
+  readonly backend_log?: BackendDiagnosticLog;
+}
+
+export function requestAdministration(
+  hass: HomeAssistant,
+  entryId: string,
+  update: {
+    readonly preloaded_cameras?: readonly string[];
+    readonly diagnostic_logging?: boolean;
+    readonly include_diagnostics?: boolean;
+  } = {},
+): Promise<AdministrationSettings> {
+  return hass.callWS<AdministrationSettings>({
+    type: `${INTEGRATION_ID}/administration`,
+    entry_id: entryId,
+    ...update,
+  });
+}

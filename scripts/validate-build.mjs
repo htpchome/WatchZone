@@ -7,6 +7,46 @@ const frontend = resolve(root, "dist/frontend");
 const manifest = JSON.parse(
   await readFile(resolve(frontend, ".vite/manifest.json"), "utf8"),
 );
+const administrationManifest = JSON.parse(
+  await readFile(
+    resolve(frontend, ".vite/administration-manifest.json"),
+    "utf8",
+  ),
+);
+const administration =
+  administrationManifest["src/features/administration/index.ts"];
+if (!administration?.isEntry || administration.file !== "administration.js") {
+  throw new Error("Missing independent administration entry");
+}
+for (const asset of Object.values(administrationManifest)) {
+  await stat(resolve(frontend, asset.file));
+}
+if (
+  Object.keys(manifest).some((source) => source.includes("/administration/"))
+) {
+  throw new Error("Administration must not be part of the card loading graph");
+}
+const administrationEagerFiles = new Set();
+const visitAdministration = (source) => {
+  const asset = administrationManifest[source];
+  if (administrationEagerFiles.has(asset.file)) return;
+  administrationEagerFiles.add(asset.file);
+  for (const imported of asset.imports ?? []) visitAdministration(imported);
+};
+visitAdministration(administration.src);
+const administrationGzipBytes = (
+  await Promise.all(
+    [...administrationEagerFiles].map(
+      async (file) =>
+        gzipSync(await readFile(resolve(frontend, file))).byteLength,
+    ),
+  )
+).reduce((total, size) => total + size, 0);
+if (administrationGzipBytes > 32 * 1024) {
+  throw new Error(
+    `Administration exceeds its independent 32 KiB budget: ${administrationGzipBytes}`,
+  );
+}
 const entry = manifest["src/main.ts"];
 const editor = manifest["src/editor/camera-optics-card-editor.ts"];
 const cameraCapability = manifest["src/editor/camera-capability.controller.ts"];
@@ -17,12 +57,16 @@ const provider = manifest["src/providers/home-assistant/live/index.ts"];
 const webRtcAdapter = manifest["src/providers/home-assistant/live/webrtc.ts"];
 const hlsAdapter = manifest["src/providers/home-assistant/live/hls.ts"];
 const mediaNetworkManifest = JSON.parse(
-  await readFile(resolve(frontend, ".vite/media-network-manifest.json"), "utf8"),
+  await readFile(
+    resolve(frontend, ".vite/media-network-manifest.json"),
+    "utf8",
+  ),
 );
 for (const name of ["isolation", "network"]) {
-  const worker = mediaNetworkManifest[
-    `src/features/media-viewer/hls-network/${name}.worker.ts`
-  ];
+  const worker =
+    mediaNetworkManifest[
+      `src/features/media-viewer/hls-network/${name}.worker.ts`
+    ];
   if (!worker?.isEntry || worker.file !== `media-network/${name}-worker.js`) {
     throw new Error(`Missing scoped media-network ${name} worker`);
   }
@@ -38,7 +82,9 @@ const isolationWorker = await readFile(
   "utf8",
 );
 if (/\bfetch\s*\(|respondWith|["']fetch["']/u.test(isolationWorker)) {
-  throw new Error("The media-network isolation worker must not intercept fetches");
+  throw new Error(
+    "The media-network isolation worker must not intercept fetches",
+  );
 }
 
 if (!entry?.isEntry || entry.file !== "camera-optics.js") {

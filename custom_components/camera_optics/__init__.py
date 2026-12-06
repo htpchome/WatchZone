@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import urlsplit
 
+from homeassistant.components.frontend import async_remove_panel
 from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.components.lovelace.const import (
     CONF_RESOURCE_TYPE_WS,
@@ -16,6 +17,7 @@ from homeassistant.components.lovelace.resources import (
     ResourceStorageCollection,
     ResourceYAMLCollection,
 )
+from homeassistant.components.panel_custom import async_register_panel
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import CONF_ID, CONF_TYPE, CONF_URL
 from homeassistant.core import HomeAssistant
@@ -23,6 +25,10 @@ from homeassistant.helpers.typing import ConfigType
 
 from .backend_log import BackendDiagnosticLog
 from .const import (
+    ADMINISTRATION_FILENAME,
+    ADMINISTRATION_MODULE_URL,
+    ADMINISTRATION_PATH,
+    ADMINISTRATION_TAG,
     CAMERA_PRELOAD_TITLE,
     CARD_FILENAME,
     CARD_MODULE_URL,
@@ -92,6 +98,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _FRONTEND_DIRECTORY = Path(__file__).parent / "frontend"
 _CARD_PATH = _FRONTEND_DIRECTORY / CARD_FILENAME
+_ADMINISTRATION_PATH = _FRONTEND_DIRECTORY / ADMINISTRATION_FILENAME
 _ASSET_DIRECTORY = _FRONTEND_DIRECTORY / "assets"
 _MEDIA_NETWORK_DIRECTORY = _FRONTEND_DIRECTORY / "media-network"
 _DATA_RESOURCE_ID = "resource_id"
@@ -103,9 +110,10 @@ type CameraOpticsConfigEntry = ConfigEntry[CameraOpticsRuntime]
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the packaged frontend's authenticated static routes."""
-    if not _CARD_PATH.is_file():
-        _LOGGER.error("Packaged frontend asset is missing: %s", _CARD_PATH)
-        return False
+    for asset_path in (_CARD_PATH, _ADMINISTRATION_PATH):
+        if not asset_path.is_file():
+            _LOGGER.error("Packaged frontend asset is missing: %s", asset_path)
+            return False
 
     static_paths = [
         StaticPathConfig(
@@ -133,12 +141,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         )
 
+    static_paths.append(
+        StaticPathConfig(
+            f"{FRONTEND_URL_BASE}/{ADMINISTRATION_FILENAME}",
+            str(_ADMINISTRATION_PATH),
+            False,
+        )
+    )
     await hass.http.async_register_static_paths(static_paths)
     hass.data.setdefault(DOMAIN, {})
     _register_builtin_providers(hass)
     from .api.activity_updates import (
         async_register as async_register_activity_updates_api,
     )
+    from .api.administration import async_register as async_register_administration_api
     from .api.bootstrap_status import (
         async_register as async_register_bootstrap_status_api,
     )
@@ -154,6 +170,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .api.system_info import async_register as async_register_system_info_api
     from .api.talk import async_register as async_register_talk_api
 
+    async_register_administration_api(hass)
     async_register_bootstrap_status_api(hass)
     async_register_activity_updates_api(hass)
     async_register_camera_api(hass)
@@ -201,6 +218,16 @@ async def async_setup_entry(
         await hls_prewarm.async_setup(_prewarm_camera_ids(entry))
         await stage_designs.async_setup()
         await _async_register_card_resource(hass)
+        await async_register_panel(
+            hass,
+            frontend_url_path=ADMINISTRATION_PATH,
+            webcomponent_name=ADMINISTRATION_TAG,
+            module_url=ADMINISTRATION_MODULE_URL,
+            require_admin=True,
+            config_panel_domain=DOMAIN,
+            config={"entry_id": entry.entry_id},
+            embed_iframe=False,
+        )
     except BaseException:
         await runtime.async_close()
         raise
@@ -321,6 +348,7 @@ async def async_unload_entry(
     if not domain_data:
         return True
 
+    async_remove_panel(hass, ADMINISTRATION_PATH, warn_if_unknown=False)
     await entry.runtime_data.async_close()
     domain_data.pop(DATA_RUNTIME, None)
 

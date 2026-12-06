@@ -36,8 +36,13 @@ async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:
     assert await async_setup_component(hass, "http", {})
     card_path = tmp_path / "camera-optics.js"
     card_path.write_text("", encoding="utf-8")
+    administration_path = tmp_path / "administration.js"
+    administration_path.write_text("", encoding="utf-8")
     with (
         patch("custom_components.camera_optics._CARD_PATH", card_path),
+        patch(
+            "custom_components.camera_optics._ADMINISTRATION_PATH", administration_path
+        ),
         patch("custom_components.camera_optics._ASSET_DIRECTORY", tmp_path / "assets"),
     ):
         assert await async_setup(hass, {})

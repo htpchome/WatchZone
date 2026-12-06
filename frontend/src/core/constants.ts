@@ -5,6 +5,8 @@ export const CARD_ID = "camera-optics";
 export const APP_VERSION = __APP_VERSION__;
 export const APP_BUILD = __APP_BUILD__;
 
+export const ADMINISTRATION_TAG = `${APP_ID}-administration`;
+
 export const CARD_TAG = `${CARD_ID}-card`;
 export const CARD_TYPE = `custom:${CARD_TAG}`;
 export const CARD_PICKER_PREVIEW_TAG = `${APP_ID}-card-picker-preview`;

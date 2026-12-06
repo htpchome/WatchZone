@@ -2,6 +2,7 @@ import type { ReactiveController } from "lit";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  localizeAdditionalCatalog,
   LocalizationController,
   supportedLanguage,
 } from "../src/core/localization";
@@ -43,5 +44,12 @@ describe("localization", () => {
       }),
     ).toBe("2 de 12 configuradas");
     expect(host.requestUpdate).toHaveBeenCalled();
+  });
+  it("keeps additional entry-point copy out of the card catalog and interpolates fallbacks", () => {
+    const localize = localizeAdditionalCatalog(
+      { "administration.count": "{count} selected" },
+      "es",
+    );
+    expect(localize("administration.count", { count: 3 })).toBe("3 selected");
   });
 });

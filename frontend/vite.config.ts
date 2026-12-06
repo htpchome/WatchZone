@@ -8,6 +8,24 @@ const packageJson = JSON.parse(
 ) as { version: string };
 
 export default defineConfig(({ mode }) => ({
+  plugins: [
+    {
+      name: "independent-administration-entry",
+      generateBundle(_options, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (
+            chunk.type === "chunk" &&
+            Object.keys(chunk.modules).some((id) =>
+              /\/src\/(?:features|locales)\/administration\//u.test(id),
+            )
+          )
+            this.error(
+              "Administration must remain outside the card loading graph",
+            );
+        }
+      },
+    },
+  ],
   define: {
     __APP_BUILD__: JSON.stringify(
       process.env.GITHUB_SHA?.slice(0, 7) ?? "local00",

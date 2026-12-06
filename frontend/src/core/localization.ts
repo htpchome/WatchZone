@@ -133,3 +133,17 @@ export class LocalizationController implements ReactiveController {
     this._changed?.();
   }
 }
+
+/** Extra entry-point copy shares locale loading without enlarging the card catalog. */
+export function localizeAdditionalCatalog<Key extends string>(
+  fallback: Readonly<Record<Key, string>>,
+  language: string | undefined,
+): (key: Key, parameters?: TranslationParameters) => string {
+  const catalog = CATALOGS.get(supportedLanguage(language));
+  return (key, parameters) =>
+    interpolate(
+      (catalog as Readonly<Record<string, string>> | undefined)?.[key] ??
+        fallback[key],
+      parameters,
+    );
+}
