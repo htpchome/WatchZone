@@ -25,8 +25,8 @@ export const recordingNavigationStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    min-block-size: 2.75rem;
-    min-inline-size: 2.75rem;
+    min-block-size: var(--wzc-navigation-control-size);
+    min-inline-size: var(--wzc-navigation-control-size);
     padding: 0;
     border: 0;
     border-radius: var(--wzc-radius-pill);
@@ -42,7 +42,7 @@ export const recordingNavigationStyles = css`
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    block-size: 2rem;
+    block-size: var(--wzc-navigation-pill-size);
     box-sizing: border-box;
     padding-inline: 0.25rem 0.65rem;
     border-radius: var(--wzc-radius-pill);
@@ -97,7 +97,7 @@ export const recordingNavigationStyles = css`
     }
     .day:first-child .day-content,
     .day:last-child .day-content {
-      inline-size: 2rem;
+      inline-size: var(--wzc-navigation-pill-size);
       padding: 0;
       justify-content: center;
     }

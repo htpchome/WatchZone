@@ -38,7 +38,9 @@ export const stageRuntimeStyles = css`
   }
 
   .stage-container[data-layout-node$="activity-surface"] {
+    --wzc-activity-gap: var(--wzc-stage-module-gap);
     position: relative;
+    gap: 0;
   }
 
   [data-stage-presentation="wide-short"]
@@ -122,9 +124,12 @@ export const stageRuntimeStyles = css`
     min-block-size: 100%;
   }
 
+  .placeable-loading.placeholder-activity {
+    padding-block-start: var(--wzc-activity-gap, 0px);
+  }
+
   .activity-skeleton {
     align-content: start;
-    box-sizing: border-box;
     block-size: 100%;
     max-block-size: var(
       --wzc-activity-list-max-block-size,
@@ -173,7 +178,6 @@ export const stageRuntimeStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     block-size: var(--wzc-camera-navigation-block-size);
     min-block-size: var(--wzc-camera-navigation-block-size);
     gap: var(--wzc-camera-navigation-gap);
@@ -183,10 +187,6 @@ export const stageRuntimeStyles = css`
 
   .camera-navigation-skeleton.rounded {
     border-radius: var(--wzc-radius-card);
-  }
-
-  .camera-navigation-skeleton.square {
-    border-radius: 0;
   }
 
   .camera-navigation-skeleton:not(.no-shadows) {

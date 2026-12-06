@@ -1,9 +1,12 @@
 import { css } from "lit";
 
 import { responsiveWidths } from "../../../styles/responsive-widths";
+import { activityNavigationSpacingStyles } from "../../../ui/tab.styles";
 
 export const exportsStyles = css`
+  ${activityNavigationSpacingStyles}
   :host {
+    --wzc-navigation-leading-inset: var(--wzc-navigation-tab-leading-inset);
     box-sizing: border-box;
     display: block;
     block-size: 100%;
@@ -15,16 +18,12 @@ export const exportsStyles = css`
   }
 
   .viewport {
-    --wzc-export-case-navigation-block-size: 3.25rem;
     position: relative;
     container-type: inline-size;
     block-size: 100%;
     inline-size: 100%;
     display: grid;
-    grid-template-rows: var(--wzc-export-case-navigation-block-size) minmax(
-        0,
-        1fr
-      );
+    grid-template-rows: auto minmax(0, 1fr);
     max-block-size: var(
       --wzc-export-list-max-block-size,
       calc(
@@ -52,7 +51,7 @@ export const exportsStyles = css`
     gap: 0.5rem;
     grid-template-columns: minmax(0, 1fr) auto;
     min-inline-size: 0;
-    padding: 0.35rem var(--wzc-export-list-padding);
+    padding-inline: var(--wzc-export-list-padding);
   }
 
   .case-tabs {
@@ -64,16 +63,16 @@ export const exportsStyles = css`
 
   .case-tabs button > span:first-child,
   .case-tabs button > ha-icon {
-    block-size: 1.15rem;
+    block-size: var(--wzc-navigation-icon-size);
     display: grid;
-    flex: 0 0 1.15rem;
-    inline-size: 1.15rem;
+    flex: 0 0 var(--wzc-navigation-icon-size);
+    inline-size: var(--wzc-navigation-icon-size);
     place-items: center;
   }
 
   .case-tabs button > span:last-child,
   .case-add span {
-    line-height: 1.2;
+    line-height: var(--wzc-navigation-line-height);
   }
 
   .case-tabs button svg {
@@ -83,7 +82,7 @@ export const exportsStyles = css`
   }
 
   .case-tabs button > ha-icon {
-    --mdc-icon-size: 1.15rem;
+    --mdc-icon-size: var(--wzc-navigation-icon-size);
   }
 
   .case-control:focus-visible {
@@ -102,11 +101,11 @@ export const exportsStyles = css`
     background: transparent;
     border: 0;
     border-radius: var(--wzc-radius-button);
-    block-size: 2.75rem;
+    block-size: var(--wzc-navigation-control-size);
     color: var(--wzc-color-text-2);
     cursor: pointer;
     display: inline-flex;
-    inline-size: 2.75rem;
+    inline-size: var(--wzc-navigation-control-size);
     justify-content: center;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
@@ -276,11 +275,11 @@ export const exportsStyles = css`
     background: transparent;
     border: 0;
     border-radius: var(--wzc-radius-button);
-    block-size: 2.75rem;
+    block-size: var(--wzc-navigation-control-size);
     color: var(--wzc-color-text-2);
     cursor: pointer;
     display: grid;
-    inline-size: 2.75rem;
+    inline-size: var(--wzc-navigation-control-size);
     padding: 0;
     place-items: center;
   }
@@ -482,12 +481,12 @@ export const exportsStyles = css`
 
   .action {
     flex: 0 0 2.75rem;
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
+    min-inline-size: var(--wzc-navigation-control-size);
+    min-block-size: var(--wzc-navigation-control-size);
     display: grid;
     place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
+    inline-size: var(--wzc-navigation-control-size);
+    block-size: var(--wzc-navigation-control-size);
     padding: 0;
     color: var(--wzc-color-text-2);
     background: transparent;
@@ -579,7 +578,7 @@ export const exportsStyles = css`
   .dialog-content textarea {
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: 2.75rem;
+    min-block-size: var(--wzc-navigation-control-size);
     padding: 0.5rem 0.65rem;
     color: var(--wzc-color-text-1);
     background: var(--wzc-color-background);
@@ -594,8 +593,8 @@ export const exportsStyles = css`
   }
 
   .sheet-close {
-    block-size: 2.75rem;
-    inline-size: 2.75rem;
+    block-size: var(--wzc-navigation-control-size);
+    inline-size: var(--wzc-navigation-control-size);
   }
 
   .dialog-actions {

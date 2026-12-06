@@ -1,7 +1,13 @@
 import { css } from "lit";
 
+import { activityNavigationSpacingStyles } from "../../../ui/tab.styles";
+
 export const recordingsStyles = css`
+  ${activityNavigationSpacingStyles}
   :host {
+    --wzc-navigation-leading-inset: calc(
+      (var(--wzc-navigation-control-size) - var(--wzc-navigation-pill-size)) / 2
+    );
     display: block;
     block-size: 100%;
     min-block-size: 0;

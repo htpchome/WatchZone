@@ -698,3 +698,65 @@ test("Android Companion opens, seeks and closes a native MP4 export in its phone
   await expect(page.locator("wzc-exports .tile")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+for (const [width, gap, font] of [
+  [390, undefined, undefined],
+  [1100, undefined, undefined],
+  [1100, 24, 20],
+] as const) {
+  test(`activity navigation uses the visible camera-bar gap at ${width}px${gap ? " with theme overrides" : ""}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await installLibrary(page);
+    if (gap && font) {
+      await page.locator("camera-optics-card").evaluate(
+        (element, values) => {
+          const host = element as HTMLElement;
+          host.style.setProperty("--wzc-stage-module-gap", `${values.gap}px`);
+          host.style.setProperty("--wzc-font-size-medium", `${values.font}px`);
+        },
+        { gap, font },
+      );
+    }
+    const toolbar = page
+      .locator("wzc-activity-stack-navigation .stage-stack-button")
+      .first();
+    const cameraBar = page.locator("wzc-camera-navigation");
+    const topGap = async () => {
+      const [bar, control] = await Promise.all([
+        cameraBar.boundingBox(),
+        toolbar.boundingBox(),
+      ]);
+      return control!.y - bar!.y - bar!.height;
+    };
+    const reference = await topGap();
+    const exportLabel = page
+      .locator("wzc-exports .case-tabs .tab")
+      .first()
+      .locator("span")
+      .last();
+    await expect(exportLabel).toBeVisible();
+    const exportGap = async () => {
+      const [label, control] = await Promise.all([
+        exportLabel.boundingBox(),
+        toolbar.boundingBox(),
+      ]);
+      return label!.y - control!.y - control!.height;
+    };
+    expect(await exportGap()).toBeCloseTo(reference, 0);
+    await page
+      .locator("wzc-activity-stack-navigation")
+      .getByRole("button", { name: "Recordings" })
+      .click();
+    const previous = page
+      .locator("wzc-recording-navigation .day-content")
+      .first();
+    await expect(previous).toBeVisible();
+    const [pill, control] = await Promise.all([
+      previous.boundingBox(),
+      toolbar.boundingBox(),
+    ]);
+    expect(pill!.y - control!.y - control!.height).toBeCloseTo(reference, 0);
+  });
+}

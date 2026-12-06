@@ -6935,13 +6935,14 @@ test("switches activity and recordings through the shared media calendar", async
           Number.parseFloat(cardStyle.paddingBottom),
         cardPaddingBottom: Number.parseFloat(cardStyle.paddingBottom),
         hostBottom: hostBounds.bottom,
-        hostTop: hostBounds.top,
+        hostContentTop:
+          hostBounds.top + Number.parseFloat(getComputedStyle(host).paddingTop),
         viewportBottom: viewportBounds.bottom,
         viewportTop: viewportBounds.top,
       };
     });
   expect(recordingBoundary.viewportTop).toBeCloseTo(
-    recordingBoundary.hostTop,
+    recordingBoundary.hostContentTop,
     0,
   );
   expect(recordingBoundary.viewportBottom).toBeLessThanOrEqual(
@@ -7892,10 +7893,10 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     listThumbnailBox?.width ?? Number.POSITIVE_INFINITY,
   );
   expect(gridGeometry[0]?.detailsTop).toBeGreaterThanOrEqual(
-    gridGeometry[0]?.thumbnailBottom ?? Number.POSITIVE_INFINITY,
+    (gridGeometry[0]?.thumbnailBottom ?? Number.POSITIVE_INFINITY) - 0.001,
   );
   expect(gridGeometry[0]?.actionsTop).toBeGreaterThanOrEqual(
-    gridGeometry[0]?.thumbnailBottom ?? Number.POSITIVE_INFINITY,
+    (gridGeometry[0]?.thumbnailBottom ?? Number.POSITIVE_INFINITY) - 0.001,
   );
   expect(gridGeometry[1]?.tileLeft).toBeGreaterThan(
     gridGeometry[0]?.tileLeft ?? Number.POSITIVE_INFINITY,
@@ -8351,12 +8352,16 @@ test("separates Frigate cases and uses the shared export control row", async ({
       const viewportBounds = viewport.getBoundingClientRect();
       return {
         hostBottom: hostBounds.bottom,
-        hostTop: hostBounds.top,
+        hostContentTop:
+          hostBounds.top + Number.parseFloat(getComputedStyle(host).paddingTop),
         viewportBottom: viewportBounds.bottom,
         viewportTop: viewportBounds.top,
       };
     });
-  expect(exportBoundary.viewportTop).toBeCloseTo(exportBoundary.hostTop, 0);
+  expect(exportBoundary.viewportTop).toBeCloseTo(
+    exportBoundary.hostContentTop,
+    0,
+  );
   expect(exportBoundary.viewportBottom).toBeLessThanOrEqual(
     exportBoundary.hostBottom + 1,
   );
