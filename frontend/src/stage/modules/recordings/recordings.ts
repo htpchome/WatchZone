@@ -3,6 +3,9 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
 import type { RecordingHour } from "../../../api/recordings";
+import type { ReviewItem } from "../../../api/reviews";
+import { ActivityFilterController } from "../../activity/activity-filter.controller";
+import type { ActivityFilterContext } from "../../activity/activity-filter-context";
 import {
   formatHomeAssistantDateKey,
   formatHomeAssistantEventDate,
@@ -40,11 +43,14 @@ import type { MediaDateContext } from "../../media-date-context";
 import { RecordingsController } from "./recordings.controller";
 import { recordingsStyles } from "./recordings.styles";
 
+const EMPTY_HISTORY_REVIEWS: readonly ReviewItem[] = [];
+
 /** Active-camera recordings grouped into provider-normalized hourly ranges. */
 export class RecordingsModule extends LitElement {
   public static properties = {
     anchor: { attribute: false },
     api: { attribute: false },
+    activityFilter: { attribute: false },
     cameraSelection: { attribute: false },
     cameraSession: { attribute: false },
     localize: { attribute: false },
@@ -55,6 +61,7 @@ export class RecordingsModule extends LitElement {
   };
 
   public api?: HomeAssistantApi;
+  public activityFilter?: ActivityFilterContext;
   public anchor?: HTMLElement;
   public cameraSelection?: CameraSelectionContext;
   public cameraSession?: CameraSessionContext;
@@ -74,6 +81,23 @@ export class RecordingsModule extends LitElement {
   private _historyLoad?: Promise<void>;
   private _historyGeneration = 0;
   private _lastPosition?: { entityId: string; timestamp: number };
+  private _historyReviews: readonly ReviewItem[] = EMPTY_HISTORY_REVIEWS;
+  private _historyReviewsScope = "";
+  private _publishedHistoryFilter?: {
+    context: ActivityFilterContext;
+    entityId: string;
+    reviews: readonly ReviewItem[];
+    available: boolean;
+  };
+  private readonly _filter = new ActivityFilterController(
+    this,
+    () => this.activityFilter,
+    () => this.mediaDate,
+    () => this.cameraSelection,
+    () => this.targetModuleId,
+    () => this.api?.locale,
+    "reviews",
+  );
   private readonly _historyBinding: RecordingHistoryBinding = {
     snapshot: () => ({
       entityId: this._historyEntityId,
@@ -199,6 +223,14 @@ export class RecordingsModule extends LitElement {
                   .view=${this._view}
                   .roundedCorners=${this.roundedCorners}
                   .shadows=${this.shadows}
+                  .includeReview=${(review: ReviewItem) =>
+                    this._filter.includesReview({
+                      classification: review.classification,
+                      labels: [...review.labels, ...review.sub_labels],
+                      reviewed: review.reviewed,
+                      startTime: review.start_time,
+                      zones: review.zones,
+                    })}
                 ></wzc-recording-history>`
               : html`<div class="history-content loading" role="status">
                   ${this.localize("recordings.loading")}
@@ -226,6 +258,7 @@ export class RecordingsModule extends LitElement {
   };
 
   protected willUpdate(): void {
+    this._publishHistoryFilters();
     if (this.cameraSession === this._subscribedCameraSession) return;
     this._unsubscribeCameraSession?.();
     this._playbackContext?.release(this);
@@ -285,6 +318,12 @@ export class RecordingsModule extends LitElement {
         binding: this._historyBinding,
         initialTimestamp: timestamp,
         initialView: view,
+        onReviews: (reviews) => {
+          this._historyReviews = reviews;
+          const snapshot = this._historyBinding.snapshot();
+          this._historyReviewsScope = `${snapshot.entityId}:${snapshot.selectedDate}`;
+          this._publishHistoryFilters();
+        },
         onPlayback: (state) => this._presentPlayback(state),
         onPosition: (entityId, timestamp) => {
           if (this._recordings.activeEntityIds.includes(entityId))
@@ -302,6 +341,45 @@ export class RecordingsModule extends LitElement {
       });
       this.requestUpdate();
     }
+  }
+
+  private _publishHistoryFilters(): void {
+    const entityId = this._recordings.activeEntityId;
+    if (!entityId || !this.activityFilter) return;
+    const available = this._view === "details" || this._view === "events";
+    const snapshot = this._historyBinding.snapshot();
+    const reviews =
+      available &&
+      this._historyReviewsScope ===
+        `${snapshot.entityId}:${snapshot.selectedDate}`
+        ? this._historyReviews
+        : EMPTY_HISTORY_REVIEWS;
+    const previous = this._publishedHistoryFilter;
+    if (
+      previous?.context === this.activityFilter &&
+      previous.entityId === entityId &&
+      previous.reviews === reviews &&
+      previous.available === available
+    )
+      return;
+    this._publishedHistoryFilter = {
+      context: this.activityFilter,
+      entityId,
+      reviews,
+      available,
+    };
+    this.activityFilter.publishReviews(
+      entityId,
+      reviews.map((review) => ({
+        classification: review.classification,
+        id: review.id,
+        labels: [...review.labels, ...review.sub_labels],
+        relatedEventIds: review.related_event_ids,
+        reviewed: review.reviewed,
+        zones: review.zones,
+      })),
+      available,
+    );
   }
 
   private _presentPlayback(state: RecordingStagePlayback | undefined): void {
@@ -334,6 +412,9 @@ export class RecordingsModule extends LitElement {
       this._subscribedCameraSession = undefined;
       this._playbackState = undefined;
       this._historyRequest = undefined;
+      this._historyReviews = EMPTY_HISTORY_REVIEWS;
+      this._historyReviewsScope = "";
+      this._publishedHistoryFilter = undefined;
       this._playbackContext?.release(this);
       this._playbackContext = undefined;
       this._presentedEntityId = undefined;

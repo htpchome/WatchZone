@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import type { RecordingHour, RecordingPreview } from "../../../api/recordings";
+import type { ReviewItem } from "../../../api/reviews";
 import {
   homeAssistantDateTimeFormat,
   homeAssistantHour12,
@@ -41,12 +42,14 @@ export class RecordingHistory extends LitElement {
     view: { attribute: false },
     roundedCorners: { type: Boolean, attribute: false },
     shadows: { type: Boolean, attribute: false },
+    includeReview: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
   public request?: RecordingHistoryRequest;
   public roundedCorners = true;
   public shadows = true;
+  public includeReview?: (review: ReviewItem) => boolean;
   public view: Exclude<RecordingView, "hourly"> = "timeline";
   private _snapshot?: RecordingHistorySnapshot;
   private _continuityDate?: string;
@@ -67,6 +70,7 @@ export class RecordingHistory extends LitElement {
   private readonly _history = new RecordingHistoryController(
     () => this.api,
     () => {
+      this.request?.onReviews?.(this._history.reviews);
       if (this._scrubbing) this._updatePreview();
       this._resumePendingPlayback();
       this.requestUpdate();
@@ -141,6 +145,7 @@ export class RecordingHistory extends LitElement {
           .api=${this.api}
           .localize=${this.localize}
           .controller=${this._history}
+          .includeReview=${this.includeReview}
           .descriptor=${{ entityId: this._snapshot.entityId, cameraLabel: this._snapshot.cameraLabel, selectedDate: this._snapshot.selectedDate, view: this.view, roundedCorners: this.roundedCorners, shadows: this.shadows }}
         ></wzc-recording-history-list>`;
   }
@@ -198,7 +203,7 @@ export class RecordingHistory extends LitElement {
           ?disabled=${this._visibleDuration <= 3600}
           @click=${() => this._zoom(-3600)}
         >
-          +
+          ${renderIcon("plus")}
         </button>
         <button
           class="icon-button"
@@ -208,7 +213,7 @@ export class RecordingHistory extends LitElement {
           ?disabled=${this._visibleDuration >= 24 * 3600}
           @click=${() => this._zoom(3600)}
         >
-          −
+          ${renderIcon("minus")}
         </button>
       </div>
       ${this._history.timeline && this._history.timeline.motion_status !== "ready" ? html`<span class="timeline-note">${this.localize("recording_history.motion_unavailable")}</span>` : nothing}

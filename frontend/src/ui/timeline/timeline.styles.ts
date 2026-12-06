@@ -89,6 +89,19 @@ export const timelineStyles = css`
     transform: translate(-50%, -50%);
   }
 
+  .center-tick {
+    position: absolute;
+    inset-inline-start: 50%;
+    inline-size: 0.75rem;
+    border-block-start: 1px solid var(--wzc-color-text-3);
+    opacity: 0.45;
+    transform: translate(-50%, -50%);
+  }
+
+  .center-tick.major {
+    inline-size: 1.25rem;
+  }
+
   .marker {
     position: absolute;
     inset-inline-start: 5.35rem;

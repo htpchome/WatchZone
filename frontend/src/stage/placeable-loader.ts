@@ -57,7 +57,7 @@ function recordingsStackAccessories(config: unknown) {
   const source = stackConfig(config);
   return {
     calendar: "recordings" as const,
-    filter: "disabled" as const,
+    filter: "activity" as const,
     targetModuleId: source.targetModuleId,
   };
 }

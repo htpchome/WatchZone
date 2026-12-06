@@ -16,9 +16,14 @@ let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   RecordingsModuleConfig,
-  "cameraSelection" | "cameraSession" | "mediaDate"
+  "activityFilter" | "cameraSelection" | "cameraSession" | "mediaDate"
 > = {
-  contextKeys: ["cameraSelection", "cameraSession", "mediaDate"],
+  contextKeys: [
+    "activityFilter",
+    "cameraSelection",
+    "cameraSession",
+    "mediaDate",
+  ],
   type: RECORDINGS_MODULE_TYPE,
   validateConfig(value) {
     if (typeof value !== "object" || value === null) {
@@ -44,6 +49,7 @@ export const moduleDefinition: ModuleDefinition<
   updateElement(element, config, context) {
     const recordings = element as RecordingsModule;
     recordings.api = context.api;
+    recordings.activityFilter = context.activityFilter;
     recordings.anchor = context.card;
     recordings.cameraSelection = context.cameraSelection;
     recordings.cameraSession = context.cameraSession;

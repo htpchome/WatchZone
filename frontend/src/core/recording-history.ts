@@ -1,6 +1,7 @@
 import { APP_ID } from "./constants";
 import type { RecordingHour, RecordingPreview } from "../api/recordings";
 import type { RecordedMediaRequest } from "./recorded-media";
+import type { ReviewItem } from "../api/reviews";
 
 export const RECORDING_HISTORY_LIST_TAG = `${APP_ID}-recording-history-list`;
 export const RECORDING_HISTORY_TAG = `${APP_ID}-recording-history`;
@@ -41,6 +42,7 @@ export interface RecordingHistoryRequest {
   readonly initialView: Exclude<RecordingView, "hourly">;
   readonly onPlayback: (state: RecordingStagePlayback | undefined) => void;
   readonly onPosition?: (entityId: string, timestamp: number) => void;
+  readonly onReviews?: (reviews: readonly ReviewItem[]) => void;
 }
 
 export type RecordingNavigationIntent =

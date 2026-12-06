@@ -17,6 +17,8 @@ export interface ActivityEventFacet {
 }
 
 export interface ActivityFilterState {
+  /** The active presentation can temporarily have no filterable content. */
+  readonly available?: boolean;
   readonly classification: ActivityClassificationFilter;
   readonly events: readonly ActivityEventFacet[];
   readonly labels: readonly string[];
@@ -98,9 +100,10 @@ export class ActivityFilterContext {
   public publishReviews(
     entityId: string,
     reviews: readonly ActivityReviewFacet[],
+    available = true,
   ): void {
     this._activate(entityId);
-    this._update(entityId, { reviews });
+    this._update(entityId, { reviews, available });
   }
 
   public mergeReviews(
@@ -119,7 +122,7 @@ export class ActivityFilterContext {
     events: readonly ActivityEventFacet[],
   ): void {
     this._activate(entityId);
-    this._update(entityId, { events });
+    this._update(entityId, { events, available: true });
   }
 
   public subscribe(
@@ -160,12 +163,7 @@ function sameState(
   previous: ActivityFilterState,
   next: ActivityFilterState,
 ): boolean {
-  return (
-    previous.classification === next.classification &&
-    previous.events === next.events &&
-    previous.labels === next.labels &&
-    previous.reviews === next.reviews &&
-    previous.reviewStatus === next.reviewStatus &&
-    previous.zones === next.zones
+  return (Object.keys(next) as (keyof ActivityFilterState)[]).every(
+    (key) => previous[key] === next[key],
   );
 }

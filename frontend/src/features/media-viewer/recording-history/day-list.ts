@@ -37,6 +37,7 @@ export class RecordingDayList extends LitElement {
     viewer: { type: Boolean },
     playbackTimestamp: { attribute: false },
     visibleRows: { attribute: false },
+    includeReview: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
@@ -45,6 +46,7 @@ export class RecordingDayList extends LitElement {
   public viewer = false;
   public playbackTimestamp?: number;
   public visibleRows?: number;
+  public includeReview?: (review: ReviewItem) => boolean;
   private _expanded = new Set<string>();
   private readonly _owned = new RecordingHistoryController(
     () => this.api,
@@ -172,6 +174,9 @@ export class RecordingDayList extends LitElement {
   }
   private _renderReviews() {
     const history = this.history;
+    const reviews = this.includeReview
+      ? history.reviews.filter(this.includeReview)
+      : history.reviews;
     return html`<div
       class="review-list ${this.descriptor?.view === "details" ? "details" : ""}"
       style=${styleMap({ "max-block-size": this.visibleRows === undefined ? undefined : `calc(${this.visibleRows} * var(--wzc-history-row-height) + ${this.visibleRows - 1} * var(--wzc-history-row-gap) + 0.75rem)` })}
@@ -179,7 +184,7 @@ export class RecordingDayList extends LitElement {
       ${this._opening ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
       ${this._openFailed ? html`<p role="status">${this.localize("media_player.unavailable")}</p>` : nothing}
       ${repeat(
-        history.reviews,
+        reviews,
         (review) => review.id,
         (review) =>
           this.descriptor?.view === "details"
@@ -187,7 +192,7 @@ export class RecordingDayList extends LitElement {
             : this._renderEvent(review),
       )}
       ${history.reviewsLoading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
-      ${!history.reviewsLoading && !history.reviews.length && !history.reviewsFailed ? html`<p>${this.localize("reviews.empty")}</p>` : nothing}
+      ${!history.reviewsLoading && !reviews.length && !history.reviewsFailed ? html`<p>${this.localize("reviews.empty")}</p>` : nothing}
       ${
         history.reviewsFailed
           ? html`<p role="status">${this.localize("reviews.load_failed")}</p>

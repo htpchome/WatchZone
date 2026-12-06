@@ -150,6 +150,8 @@ export class TimelineControl extends LitElement {
     const timeLabel = value.live
       ? this.liveLabel
       : this.formatTime(value.timestamp);
+    const ticks = timelineTicks(geometry);
+    const majorTicks = new Set(ticks);
     const markers = this.markers.filter(
       (marker) =>
         marker.timestamp <= bounds.endTime &&
@@ -197,7 +199,7 @@ export class TimelineControl extends LitElement {
             style=${`top: ${timelineY(span.endTime, geometry)}px; height: ${((span.endTime - span.startTime) / geometry.duration) * geometry.height}px`}
           ></span>`,
       )}
-      ${timelineTicks(geometry).map(
+      ${ticks.map(
         (timestamp) =>
           html`<span
             class="tick"
@@ -219,6 +221,16 @@ export class TimelineControl extends LitElement {
           >`,
       )}
       <div class="motion-area" aria-hidden="true">
+        ${timelineTicks(
+          geometry,
+          Math.max(12, Math.min(60, Math.floor(geometry.height / 6))),
+        ).map(
+          (timestamp) =>
+            html`<span
+              class=${`center-tick${majorTicks.has(timestamp) ? " major" : ""}`}
+              style=${`top: ${timelineY(timestamp, geometry)}px`}
+            ></span>`,
+        )}
         ${visibleTimelineMotion(this.motion, geometry).map(
           (sample) =>
             html`<span

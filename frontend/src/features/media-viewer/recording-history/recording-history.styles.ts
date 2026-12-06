@@ -38,6 +38,9 @@ export const recordingHistoryStyles = css`
     block-size: 2.75rem;
     font-size: 1.6rem;
     flex: none;
+    box-sizing: border-box;
+    padding: 0;
+    line-height: 1;
   }
 
   .icon-button svg,
@@ -72,19 +75,20 @@ export const recordingHistoryStyles = css`
   }
 
   .timeline-tools {
-    background: var(--wzc-color-surface);
-    border-radius: var(--wzc-radius-button);
+    background: var(--wzc-camera-navigation-background);
+    color: var(--wzc-camera-navigation-color);
+    box-shadow: var(--wzc-camera-navigation-shadow);
+    border-radius: var(--wzc-radius-card);
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 2.75rem;
+    grid-template-columns: 2.75rem;
     grid-template-rows: repeat(3, 2.75rem);
     align-content: end;
     block-size: 100%;
     box-sizing: border-box;
     gap: 0.25rem;
     min-block-size: 0;
-    padding-block: 0;
-    padding-inline-end: 0.5rem;
+    padding: var(--wzc-camera-navigation-padding);
   }
 
   .timeline-note {

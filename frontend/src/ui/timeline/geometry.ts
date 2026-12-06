@@ -79,15 +79,18 @@ const TICK_STEPS = [
   1, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600,
 ];
 
-export function timelineTicks(geometry: TimelineGeometry): readonly number[] {
+export function timelineTicks(
+  geometry: TimelineGeometry,
+  divisions = 12,
+): readonly number[] {
   const bounds = visibleTimelineBounds(geometry);
   const step =
-    TICK_STEPS.find((value) => value >= geometry.duration / 12) ??
-    Math.ceil(geometry.duration / (12 * 3600)) * 3600;
+    TICK_STEPS.find((value) => value >= geometry.duration / divisions) ??
+    Math.ceil(geometry.duration / (divisions * 3600)) * 3600;
   const ticks: number[] = [];
   for (
     let timestamp = Math.ceil(bounds.startTime / step) * step;
-    timestamp <= bounds.endTime && ticks.length < 16;
+    timestamp <= bounds.endTime && ticks.length < divisions + 4;
     timestamp += step
   )
     ticks.push(timestamp);

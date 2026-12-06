@@ -174,6 +174,12 @@ const ICONS = {
       },
     ],
   },
+  plus: {
+    paths: [{ d: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6Z" }],
+  },
+  minus: {
+    paths: [{ d: "M5 11h14v2H5Z" }],
+  },
   arrowUp: {
     paths: [{ d: "M12 3 3 12h6v9h6v-9h6Z" }],
   },

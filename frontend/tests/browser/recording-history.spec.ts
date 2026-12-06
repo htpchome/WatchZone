@@ -12,6 +12,7 @@ async function installRecordings(
     phone?: boolean;
     playerType?: "draggable" | "bottom_drawer";
     reviewCount?: number;
+    mixedReviews?: boolean;
   },
 ) {
   await page.addInitScript(
@@ -137,7 +138,18 @@ async function installRecordings(
           return {
             items: Array.from(
               { length: options.reviewCount ?? 2 },
-              (_, index) => review(`review-${index + 1}`, 1 + index * 4),
+              (_, index) => ({
+                ...review(`review-${index + 1}`, 1 + index * 4),
+                ...(options.mixedReviews && index === 1
+                  ? {
+                      classification: "detection",
+                      labels: ["car"],
+                      sub_labels: ["DeliveryDriver"],
+                      zones: ["Driveway"],
+                      reviewed: true,
+                    }
+                  : {}),
+              }),
             ),
           };
         if (message.type === "camera_optics/reviews/tracking_details")
@@ -277,6 +289,41 @@ for (const width of [390, 1100]) {
             current.y + current.height - 1,
           );
           await expect(timeline.locator(".time")).not.toHaveText("");
+          const tools = recordings.locator(".timeline-tools");
+          const surface = await page
+            .locator("wzc-camera-navigation .bar")
+            .evaluate((element) => {
+              const style = getComputedStyle(element);
+              return {
+                background: style.backgroundColor,
+                shadow: style.boxShadow,
+                radius: style.borderRadius,
+              };
+            });
+          await expect(tools).toHaveCSS("background-color", surface.background);
+          await expect(tools).toHaveCSS("box-shadow", surface.shadow);
+          await expect(tools).toHaveCSS("border-radius", surface.radius);
+          const toolBox = (await tools.boundingBox())!;
+          for (const button of await tools.getByRole("button").all()) {
+            const box = (await button.boundingBox())!;
+            expect(
+              Math.abs(box.x + box.width / 2 - toolBox.x - toolBox.width / 2),
+            ).toBeLessThan(0.6);
+            const glyph = (await button.locator("svg").boundingBox())!;
+            expect(
+              Math.abs(glyph.x + glyph.width / 2 - box.x - box.width / 2),
+            ).toBeLessThan(0.6);
+            expect(
+              Math.abs(glyph.y + glyph.height / 2 - box.y - box.height / 2),
+            ).toBeLessThan(0.6);
+          }
+          const centerTicks = timeline.locator(".center-tick");
+          expect(await centerTicks.count()).toBeGreaterThan(10);
+          await expect(centerTicks.first()).toHaveCSS(
+            "border-top-width",
+            "1px",
+          );
+          await expect(centerTicks.first()).toHaveCSS("opacity", "0.45");
         }
       }
       await nav.getByRole("button", { name: /previous.*day/i }).click();
@@ -299,6 +346,65 @@ for (const width of [390, 1100]) {
     });
   }
 }
+
+test("recording Details and Events share activity filters while Hourly and Timeline stay disabled", async ({
+  page,
+}) => {
+  const recordings = await installRecordings(page, {
+    dark: false,
+    mixedReviews: true,
+  });
+  const nav = recordings.locator("wzc-recording-navigation");
+  const filter = page.locator("wzc-activity-filter");
+  const trigger = filter.getByRole("button", { name: "Open activity filters" });
+  await expect(trigger).toBeDisabled();
+  await nav.getByRole("tab", { name: "Details", exact: true }).click();
+  const list = recordings.locator("wzc-recording-history-list");
+  await expect(list.locator(".detail-heading")).toHaveCount(2);
+  await expect(trigger).toBeEnabled();
+  await trigger.click();
+  await filter.getByText("Detections", { exact: true }).click();
+  await expect(list.locator(".detail-heading")).toHaveCount(1);
+  await filter.getByText("DeliveryDriver", { exact: true }).click();
+  await filter.getByText("Driveway", { exact: true }).click();
+  await filter.getByText("Reviewed", { exact: true }).click();
+  await expect(list.locator(".detail-heading")).toHaveCount(1);
+  await trigger.click();
+  await nav.getByRole("tab", { name: "Events", exact: true }).click();
+  await expect(list.locator(".event-tile")).toHaveCount(1);
+  await trigger.click();
+  await filter.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(list.locator(".event-tile")).toHaveCount(2);
+  await trigger.click();
+  await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
+  await expect(trigger).toBeDisabled();
+  await nav.getByRole("tab", { name: "Details", exact: true }).click();
+  await expect(trigger).toBeEnabled();
+  await trigger.click();
+  await filter.getByText("person", { exact: true }).click();
+  await expect(list.locator(".detail-heading")).toHaveCount(1);
+  await trigger.click();
+  await page
+    .locator("wzc-camera-navigation")
+    .getByRole("tab", { name: "Back porch", exact: true })
+    .click();
+  await expect(list.locator(".detail-heading")).toHaveCount(2);
+  await trigger.click();
+  await expect(filter.locator('input[value="all"]').first()).toBeChecked();
+  await trigger.click();
+  await nav.getByRole("tab", { name: "Hourly", exact: true }).click();
+  await expect(trigger).toBeDisabled();
+  const modules = page.getByRole("navigation", {
+    name: "Activity modules",
+    exact: true,
+  });
+  await modules.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(trigger).toBeEnabled();
+  await modules
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(trigger).toBeDisabled();
+});
 
 for (const options of [
   {

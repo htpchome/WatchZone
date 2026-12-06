@@ -97,8 +97,8 @@ export class ActivityFilter extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("disabled") && this.disabled && this._open) {
+  protected updated(): void {
+    if ((this.disabled || this._state.available === false) && this._open) {
       this._requestClose(false);
     }
     this._syncSelection();
@@ -116,7 +116,7 @@ export class ActivityFilter extends LitElement {
       <button
         class=${`filter-trigger wzc-toolbar-icon-button${selected ? " selected" : ""}`}
         type="button"
-        ?disabled=${this.disabled}
+        ?disabled=${this.disabled || this._state.available === false}
         aria-expanded=${this._open ? "true" : "false"}
         aria-haspopup="dialog"
         aria-label=${this.localize("filter.open")}
