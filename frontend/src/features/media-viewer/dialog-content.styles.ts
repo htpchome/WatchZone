@@ -109,6 +109,7 @@ export const recordedMediaDialogContentStyles = css`
   .history-body > wzc-recording-history-list {
     min-inline-size: 0;
     min-block-size: 6rem;
+    block-size: auto;
   }
 
   wzc-toast-region {

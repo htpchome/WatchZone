@@ -21,7 +21,7 @@ import {
 } from "../../../core/date-time";
 import { homeAssistantNumberFormat } from "../../../core/number-format";
 import { renderIcon } from "../../../ui/icons";
-import { formatRecordingDuration } from "../../../ui/recording-duration";
+import { objectIcon, renderObjectIcon } from "../../../ui/icons/objects";
 import { RecordingHistoryController } from "./controller";
 import { recordingDayListStyles } from "./day-list.styles";
 
@@ -34,12 +34,14 @@ export class RecordingDayList extends LitElement {
     descriptor: { attribute: false },
     controller: { attribute: false },
     viewer: { type: Boolean },
+    playbackTimestamp: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
   public descriptor?: RecordedMediaDayHistory;
   public controller?: RecordingHistoryController;
   public viewer = false;
+  public playbackTimestamp?: number;
   private _expanded = new Set<string>();
   private readonly _owned = new RecordingHistoryController(
     () => this.api,
@@ -193,7 +195,7 @@ export class RecordingDayList extends LitElement {
   }
 
   private _renderEvent(review: ReviewItem) {
-    const icon = this._objectIcon(review.labels);
+    const icon = objectIcon(review.labels);
     return html`<button
       class="event-tile ${review.classification} ${this.viewer && this.descriptor?.selectedReviewId === review.id ? "selected" : ""}"
       aria-current=${this.viewer && this.descriptor?.selectedReviewId === review.id ? "true" : nothing}
@@ -201,13 +203,17 @@ export class RecordingDayList extends LitElement {
       type="button"
       @click=${() => this._open(review, review.start_time)}
     >
-      ${review.thumbnail_url ? html`<img src=${this.api?.resolveUrl(review.thumbnail_url)} alt="" loading="lazy" />` : nothing}
+      <span class="thumbnail"
+        >${review.thumbnail_url ? html`<img src=${this.api?.resolveUrl(review.thumbnail_url)} alt="" loading="lazy" />` : nothing}<span
+          class="duration"
+          >${this._reviewDuration(review)}</span
+        ></span
+      >
       <span class="event-info"
-        ><strong
-          >${icon ? html`<span class="object-icon">${renderIcon(icon)}</span>` : nothing}${this._formatTime(review.start_time)}</strong
-        ><span>${review.labels.join(", ")}</span
-        ><span>${this._reviewDuration(review)}</span
-        >${review.zones.length ? html`<span>${review.zones.join(", ")}</span>` : nothing}</span
+        ><span class="object-icon" title=${review.labels.join(", ")}
+          >${renderObjectIcon(icon)}</span
+        ><strong>${this._formatTime(review.start_time)}</strong
+        >${review.zones.length ? html`<span class="zones">${this.localize("media_player.zone")}: ${review.zones.join(", ")}</span>` : nothing}</span
       >
     </button>`;
   }
@@ -217,6 +223,21 @@ export class RecordingDayList extends LitElement {
     const details = this.history.details.get(review.id);
     const count =
       details?.objects.length ?? new Set(review.related_event_ids).size;
+    const activeTime =
+      this.viewer &&
+      this.descriptor?.selectedReviewId === review.id &&
+      this.playbackTimestamp !== undefined
+        ? details?.objects
+            .flatMap((object) => object.events)
+            .reduce<number | undefined>(
+              (active, event) =>
+                event.timestamp <= this.playbackTimestamp! &&
+                (active === undefined || event.timestamp > active)
+                  ? event.timestamp
+                  : active,
+              undefined,
+            )
+        : undefined;
     return html`<article
       class="detail-tile ${review.classification} ${this.viewer && this.descriptor?.selectedReviewId === review.id ? "selected" : ""}"
     >
@@ -230,8 +251,13 @@ export class RecordingDayList extends LitElement {
       >
         <span class="severity"></span
         ><span
-          ><strong>${this._formatTime(review.start_time)}</strong
-          ><span>${review.labels.join(", ")}</span>
+          ><strong
+            >${this._formatTime(review.start_time)}<span
+              class="object-icon"
+              title=${review.labels.join(", ")}
+              >${renderObjectIcon(objectIcon(review.labels))}</span
+            ></strong
+          >
           <span
             >${this.localize(count === 1 ? "reviews.tracking_object_count_one" : "reviews.tracking_object_count", { count: homeAssistantNumberFormat(this.api?.locale).format(count) })}
             · ${this._reviewDuration(review)}</span
@@ -261,7 +287,7 @@ export class RecordingDayList extends LitElement {
                     <h3>
                       ${object.label}${object.sub_label ? ` · ${object.sub_label}` : ""}
                     </h3>
-                    ${object.events.map((event) => html`<button class="tracking-event" type="button" @click=${() => this._open(review, event.timestamp)}><span>${this._trackingLabel(event, object.label)}${event.score !== null ? html`<span class="tracking-score" title=${this.localize("reviews.tracking_score")}> · ${homeAssistantNumberFormat(this.api?.locale, { style: "percent", maximumFractionDigits: 0 }).format(event.score)}</span>` : nothing}</span><time>${this._formatTime(event.timestamp)}</time></button>`)}
+                    ${object.events.map((event) => html`<button class="tracking-event ${event.timestamp === activeTime ? "playing" : ""}" aria-current=${event.timestamp === activeTime ? "time" : nothing} type="button" @click=${() => this._open(review, event.timestamp)}><span>${this._trackingLabel(event, object.label)}${event.score !== null ? html`<span class="tracking-score" title=${this.localize("reviews.tracking_score")}> · ${homeAssistantNumberFormat(this.api?.locale, { style: "percent", maximumFractionDigits: 0 }).format(event.score)}</span>` : nothing}</span><time>${this._formatTime(event.timestamp)}</time></button>`)}
                   </section>`,
               )}
               ${details && !details.objects.length ? html`<p>${this.localize("reviews.tracking_empty")}</p>` : nothing}
@@ -272,13 +298,20 @@ export class RecordingDayList extends LitElement {
   }
 
   private _reviewDuration(review: ReviewItem): string {
-    return review.end_time === null
-      ? this.localize("media_player.in_progress")
-      : formatRecordingDuration(
-          review.end_time - review.start_time,
-          this.api?.locale,
-          this.localize,
-        );
+    if (review.end_time === null)
+      return this.localize("media_player.in_progress");
+    const seconds = Math.max(
+      0,
+      Math.round(review.end_time - review.start_time),
+    );
+    const minutes = homeAssistantNumberFormat(this.api?.locale, {
+      useGrouping: false,
+    }).format(Math.floor(seconds / 60));
+    const remainder = homeAssistantNumberFormat(this.api?.locale, {
+      minimumIntegerDigits: 2,
+      useGrouping: false,
+    }).format(seconds % 60);
+    return `${minutes}:${remainder}`;
   }
 
   private _trackingLabel(event: ReviewTrackingEvent, label: string): string {
@@ -286,18 +319,6 @@ export class RecordingDayList extends LitElement {
       label,
       zones: event.zones.join(", "),
     });
-  }
-
-  private _objectIcon(
-    labels: readonly string[],
-  ): "car" | "account" | undefined {
-    if (
-      labels.some((label) =>
-        ["car", "bus", "truck", "motorcycle"].includes(label),
-      )
-    )
-      return "car";
-    return labels.includes("person") ? "account" : undefined;
   }
 
   private _toggleDetails(review: ReviewItem): void {

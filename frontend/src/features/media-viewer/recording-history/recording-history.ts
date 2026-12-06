@@ -21,6 +21,7 @@ import {
   type RecordingView,
 } from "../../../core/recording-history";
 import { renderIcon } from "../../../ui/icons";
+import { objectIcon } from "../../../ui/icons/objects";
 import {
   TIMELINE_CHANGE_EVENT,
   type TimelineChangeDetail,
@@ -94,9 +95,9 @@ export class RecordingHistory extends LitElement {
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("request")) {
       if (changed.has("view")) {
-        if (this.view !== "timeline" || this._live)
-          this.request?.onPlayback(undefined);
-        else this._publishPlayback();
+        if (this.view !== "timeline") this.request?.onPlayback(undefined);
+        else if (this._live) this._goLive();
+        else this._syncSnapshot();
       }
       return;
     }
@@ -143,17 +144,6 @@ export class RecordingHistory extends LitElement {
           .descriptor=${{ entityId: this._snapshot.entityId, cameraLabel: this._snapshot.cameraLabel, selectedDate: this._snapshot.selectedDate, view: this.view, roundedCorners: this.roundedCorners, shadows: this.shadows }}
         ></wzc-recording-history-list>`;
   }
-  private _objectIcon(
-    labels: readonly string[],
-  ): "car" | "account" | undefined {
-    if (
-      labels.some((label) =>
-        ["car", "bus", "truck", "motorcycle"].includes(label),
-      )
-    )
-      return "car";
-    return labels.includes("person") ? "account" : undefined;
-  }
   private _renderTimeline() {
     const snapshot = this._snapshot!;
     const bounds = this._bounds();
@@ -167,7 +157,7 @@ export class RecordingHistory extends LitElement {
           timestamp: marker.start_time,
           endTime: marker.end_time,
           classification: marker.classification,
-          icon: this._objectIcon(review?.labels ?? []),
+          objectIcon: objectIcon(review?.labels ?? []),
           label:
             review?.labels.join(", ") ||
             this.localize(`reviews.${marker.classification}`),
@@ -244,7 +234,7 @@ export class RecordingHistory extends LitElement {
       this._playback = undefined;
       this._playbackHour = undefined;
       this._pendingPlayback = undefined;
-      this._live = Boolean(cameraChanged && this.view === "timeline");
+      this._live = Boolean(cameraChanged);
       this._initialSelectionPending = !this._live;
       this._railRevision += 1;
       this._scrubbing = false;
@@ -258,7 +248,12 @@ export class RecordingHistory extends LitElement {
       this._loadTimeline();
       return;
     }
-    if (!snapshot.loading && this._initialSelectionPending && !this._live) {
+    if (
+      this.view === "timeline" &&
+      !snapshot.loading &&
+      this._initialSelectionPending &&
+      !this._live
+    ) {
       this._initialSelectionPending = false;
       const hours = snapshot.hours.filter(
         (hour) =>
@@ -278,6 +273,7 @@ export class RecordingHistory extends LitElement {
       }
     }
     this._resumePendingPlayback();
+    if (this.view === "timeline" && !this._live) this._publishPlayback();
     this._loadTimeline();
     this.requestUpdate();
   };

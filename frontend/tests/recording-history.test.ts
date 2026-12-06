@@ -186,4 +186,72 @@ describe("recording history requests and preview lifetime", () => {
     expect(changed).toHaveBeenCalledTimes(1);
     preview.disconnect();
   });
+  it("fetches one bounded preview asset, decodes from a blob and maps compressed time to wall time", async () => {
+    const fetchPreview = vi
+      .fn()
+      .mockImplementation(async () => new Response(new Uint8Array([1, 2, 3])));
+    const createObjectURL = vi.fn().mockReturnValue("blob:preview");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("fetch", fetchPreview);
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+    const canvas = document.createElement("canvas");
+    const drawImage = vi.fn();
+    vi.spyOn(canvas, "getContext").mockReturnValue({
+      drawImage,
+    } as unknown as CanvasRenderingContext2D);
+    const videos: HTMLVideoElement[] = [];
+    let currentTime = 0;
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (
+      this: HTMLVideoElement,
+    ) {
+      videos.push(this);
+      Object.defineProperties(this, {
+        duration: { configurable: true, value: 120 },
+        readyState: { configurable: true, value: 2 },
+        videoWidth: { configurable: true, value: 320 },
+        videoHeight: { configurable: true, value: 180 },
+        currentTime: {
+          configurable: true,
+          get: () => currentTime,
+          set: (time: number) => {
+            currentTime = time;
+            queueMicrotask(() => this.dispatchEvent(new Event("seeked")));
+          },
+        },
+      });
+      queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata")));
+    });
+    const changed = vi.fn();
+    const decoder = new RecordingPreviewDecoder(
+      () =>
+        ({
+          callWS: async () => ({ path: "/signed-preview" }),
+          resolveUrl: (path: string) => path,
+        }) as unknown as HomeAssistantApi,
+      () => canvas,
+      changed,
+    );
+    const preview: RecordingPreview = {
+      ...imagePreview,
+      kind: "video",
+      content_type: "video/mp4",
+      start_time: 100,
+      end_time: 3700,
+    };
+    await decoder.show(preview, 1000);
+    expect(videos[0]!.src).toBe("blob:preview");
+    expect(currentTime).toBe(30);
+    expect(changed).toHaveBeenLastCalledWith({
+      loading: false,
+      timestamp: 1000,
+    });
+    decoder.cancel();
+    await decoder.show(preview, 1900);
+    expect(currentTime).toBe(60);
+    expect(fetchPreview).toHaveBeenCalledOnce();
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    decoder.disconnect();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+  });
 });

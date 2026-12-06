@@ -1,6 +1,8 @@
 import type { RecordingPreview } from "../../../api/recordings";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 
+const MAX_PREVIEW_BYTES = 16 * 1024 * 1024;
+
 /** One bounded preview decoder. Superseded frames can never repaint the canvas. */
 export class RecordingPreviewDecoder {
   private _generation = 0;
@@ -10,6 +12,12 @@ export class RecordingPreviewDecoder {
   private _videoUrl?: string;
   private _pending?: { preview: RecordingPreview; timestamp: number };
   private _running?: Promise<void>;
+  private _asset?: {
+    path: string;
+    value: Promise<string>;
+    abort: AbortController;
+    url?: string;
+  };
   private readonly _signed = new Map<
     string,
     { expires: number; value: Promise<string> }
@@ -50,7 +58,11 @@ export class RecordingPreviewDecoder {
     this._abort = abort;
     const generation = this._generation;
     try {
-      const url = await this._url(preview.url);
+      const signed = await this._url(preview.url);
+      const url =
+        preview.kind === "video"
+          ? await this._videoAsset(preview.url, signed)
+          : signed;
       if (abort.signal.aborted) return;
       let source: CanvasImageSource;
       let actualTime: number;
@@ -81,7 +93,9 @@ export class RecordingPreviewDecoder {
         const offset = Math.max(
           0,
           Math.min(
-            timestamp - preview.start_time,
+            ((timestamp - preview.start_time) /
+              (preview.end_time - preview.start_time)) *
+              video.duration,
             Math.max(0, video.duration - 0.05),
           ),
         );
@@ -94,7 +108,10 @@ export class RecordingPreviewDecoder {
           await ready;
         }
         source = video;
-        actualTime = preview.start_time + video.currentTime;
+        actualTime =
+          preview.start_time +
+          (video.currentTime / video.duration) *
+            (preview.end_time - preview.start_time);
       }
       if (generation !== this._generation || abort.signal.aborted) return;
       const canvas = this._canvas();
@@ -142,7 +159,62 @@ export class RecordingPreviewDecoder {
     this._video = undefined;
     this._videoPath = undefined;
     this._videoUrl = undefined;
+    this._releaseAsset();
     this._signed.clear();
+  }
+
+  private _releaseAsset(): void {
+    this._asset?.abort.abort();
+    if (this._asset?.url) URL.revokeObjectURL(this._asset.url);
+    this._asset = undefined;
+  }
+
+  /** Decode a bounded, completed preview locally: native seeks never cancel HA range requests. */
+  private _videoAsset(path: string, signedUrl: string): Promise<string> {
+    if (this._asset?.path === path) return this._asset.value;
+    this._releaseAsset();
+    const abort = new AbortController();
+    const asset = {
+      path,
+      abort,
+      value: Promise.resolve(""),
+      url: undefined as string | undefined,
+    };
+    this._asset = asset;
+    asset.value = (async () => {
+      const timeout = window.setTimeout(() => abort.abort(), 10_000);
+      try {
+        const response = await fetch(signedUrl, { signal: abort.signal });
+        if (!response.ok || !response.body)
+          throw new Error("Preview unavailable");
+        const reader = response.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let size = 0;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > MAX_PREVIEW_BYTES)
+              throw new Error("Preview exceeds memory limit");
+            chunks.push(new Uint8Array(value));
+          }
+        } finally {
+          await reader.cancel();
+        }
+        if (abort.signal.aborted) throw new Error("Preview superseded");
+        asset.url = URL.createObjectURL(
+          new Blob(chunks, { type: "video/mp4" }),
+        );
+        return asset.url;
+      } catch (error) {
+        if (this._asset === asset) this._releaseAsset();
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    })();
+    return asset.value;
   }
 
   private async _url(path: string): Promise<string> {

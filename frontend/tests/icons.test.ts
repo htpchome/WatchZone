@@ -2,6 +2,7 @@ import { render } from "lit";
 import { describe, expect, it } from "vitest";
 
 import { renderIcon } from "../src/ui/icons";
+import { objectIcon, renderObjectIcon } from "../src/ui/icons/objects";
 
 describe("CameraOptics icon registry", () => {
   it("renders the required Picture-in-Picture pop-out geometry safely", () => {
@@ -41,5 +42,46 @@ describe("CameraOptics icon registry", () => {
       "0 0 24 24",
     );
     expect(host.querySelector("path")?.getAttribute("d")).toBe(path);
+  });
+});
+
+describe("shared object icon registry", () => {
+  it.each([
+    "airplane",
+    "bear",
+    "bicycle",
+    "bird",
+    "boat",
+    "bus",
+    "car",
+    "cat",
+    "cow",
+    "deer",
+    "dog",
+    "elephant",
+    "horse",
+    "motorcycle",
+    "person",
+    "sheep",
+    "train",
+    "truck",
+    "unknown",
+  ])("renders %s in its upstream viewBox", (label) => {
+    const host = document.createElement("div");
+    render(renderObjectIcon(objectIcon([label])), host);
+    expect(host.querySelector("svg")?.getAttribute("viewBox")).toBeTruthy();
+    expect(
+      host.querySelector("path")?.getAttribute("d")?.length,
+    ).toBeGreaterThan(10);
+  });
+  it("normalizes verified labels and uses the walking-person geometry", () => {
+    expect(objectIcon(["person-verified", "person"])).toBe("person");
+    expect(objectIcon(["school_bus"])).toBe("bus");
+    expect(objectIcon(["unrecognized thing"])).toBe("unknown");
+    const host = document.createElement("div");
+    render(renderObjectIcon("person"), host);
+    expect(host.querySelector("svg")?.getAttribute("viewBox")).toBe(
+      "0 0 16 16",
+    );
   });
 });

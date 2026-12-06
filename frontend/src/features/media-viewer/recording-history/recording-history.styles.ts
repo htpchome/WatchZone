@@ -66,6 +66,11 @@ export const recordingHistoryStyles = css`
     inline-size: 100%;
   }
 
+  wzc-recording-history-list {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .timeline-tools {
     background: var(--wzc-color-surface);
     border-radius: var(--wzc-radius-button);

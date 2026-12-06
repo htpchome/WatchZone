@@ -1,7 +1,9 @@
 import { css } from "lit";
 export const recordingDayListStyles = css`
   :host {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
     font-family: var(--wzc-font-family);
     font-size: var(--wzc-font-size-medium);
     min-inline-size: 0;
@@ -52,9 +54,12 @@ export const recordingDayListStyles = css`
     box-sizing: border-box;
     display: grid;
     gap: 0.5rem;
-    max-block-size: 100%;
+    flex: 1;
+    min-block-size: 0;
+    align-content: start;
+    grid-auto-rows: max-content;
     overflow-y: auto;
-    padding: 0.5rem;
+    padding: 0.25rem 0.5rem 0.5rem;
   }
 
   .event-tile,
@@ -73,26 +78,49 @@ export const recordingDayListStyles = css`
 
   .event-tile {
     display: flex;
+    align-items: center;
     gap: 0.75rem;
-    padding: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    block-size: 5.5rem;
+    box-sizing: border-box;
     text-align: start;
     inline-size: 100%;
   }
 
-  .event-tile img {
-    aspect-ratio: 16 / 9;
-    border-radius: var(--wzc-radius-button);
-    inline-size: min(30%, 8rem);
-    object-fit: cover;
+  .thumbnail {
+    position: relative;
+    inline-size: 6rem;
+    block-size: 3.5rem;
+    border-radius: var(--wzc-radius-medium);
+    overflow: hidden;
     flex: none;
+    background: var(--wzc-color-surface);
+  }
+
+  .thumbnail img {
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 0;
+    object-fit: cover;
+  }
+
+  .duration {
+    position: absolute;
+    inset-inline-end: 0.15rem;
+    inset-block-end: 0.15rem;
+    padding: 0.1rem 0.2rem;
+    border-radius: var(--wzc-radius-small);
+    background: var(--wzc-media-overlay-background);
+    color: var(--wzc-media-overlay-color);
+    font-size: var(--wzc-font-size-small);
+    line-height: 1.1;
   }
 
   .event-info {
     display: grid;
     align-content: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
   }
 
   .event-info > span,
@@ -100,17 +128,31 @@ export const recordingDayListStyles = css`
     color: var(--wzc-color-text-2);
   }
 
-  .event-info strong {
-    align-items: center;
-    display: flex;
-    gap: 0.35rem;
+  .event-info strong,
+  .zones {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .object-icon,
-  .object-icon svg {
-    block-size: 1.25rem;
-    inline-size: 1.25rem;
+  .object-icon {
+    display: inline-grid;
+    place-items: center;
+    block-size: 1.5rem;
+    inline-size: 1.5rem;
+    border-radius: var(--wzc-radius-small);
+    background: var(--wzc-activity-detection-color);
     flex: none;
+  }
+
+  .event-info > .object-icon,
+  .detail-heading span .object-icon {
+    color: var(--wzc-badge-detection-color);
+  }
+
+  .object-icon svg {
+    block-size: 1.1rem;
+    inline-size: 1.1rem;
   }
 
   .detail-heading {
@@ -118,6 +160,8 @@ export const recordingDayListStyles = css`
     display: flex;
     gap: 0.75rem;
     padding: 0.5rem 0.75rem;
+    block-size: 4.25rem;
+    box-sizing: border-box;
     inline-size: 100%;
     text-align: start;
   }
@@ -127,7 +171,12 @@ export const recordingDayListStyles = css`
     gap: 0.25rem;
     flex: 1;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+  }
+
+  .detail-heading strong {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .severity {
@@ -158,7 +207,17 @@ export const recordingDayListStyles = css`
     justify-content: space-between;
     text-align: start;
     inline-size: 100%;
-    padding: 0.25rem 0;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .tracking-event.playing {
+    background: var(--wzc-color-fill-primary);
+    color: var(--wzc-color-primary);
+    border-radius: var(--wzc-radius-small);
+  }
+
+  .tracking-event.playing time {
+    color: inherit;
   }
 
   .tracking-event > span {

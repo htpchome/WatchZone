@@ -3,6 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 
 import { TIMELINE_CHANGE_EVENT, TIMELINE_TAG } from "../../core/timeline";
 import { renderIcon, type IconName } from "../icons";
+import { renderObjectIcon, type ObjectIconName } from "../icons/objects";
 import {
   clamp,
   timelineGeometry,
@@ -26,6 +27,7 @@ export interface TimelineMarker {
   readonly endTime?: number;
   readonly label: string;
   readonly icon?: IconName;
+  readonly objectIcon?: ObjectIconName;
   readonly classification?: "alert" | "detection";
 }
 
@@ -213,7 +215,7 @@ export class TimelineControl extends LitElement {
             aria-hidden="true"
             title=${marker.label}
             style=${`top: ${timelineY(marker.endTime ?? marker.timestamp, geometry)}px; height: ${Math.max(3, (((marker.endTime ?? marker.timestamp) - marker.timestamp) / geometry.duration) * geometry.height)}px`}
-            >${marker.icon ? html`<span class="marker-icon">${renderIcon(marker.icon)}</span>` : nothing}</span
+            >${marker.objectIcon || marker.icon ? html`<span class="marker-icon">${marker.objectIcon ? renderObjectIcon(marker.objectIcon) : renderIcon(marker.icon!)}</span>` : nothing}</span
           >`,
       )}
       <div class="motion-area" aria-hidden="true">

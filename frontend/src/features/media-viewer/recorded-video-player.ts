@@ -482,7 +482,6 @@ export class RecordedVideoPlayer extends LitElement {
   protected firstUpdated(): void {
     this._observeMediaPresentation();
     this._syncMediaCapabilities();
-    void this._loadRequest();
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -514,7 +513,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("request") && changed.get("request") !== undefined) {
+    if (changed.has("request")) {
       if (
         sameHistoryRecording(
           changed.get("request") as RecordedMediaRequest | undefined,
@@ -939,7 +938,9 @@ export class RecordedVideoPlayer extends LitElement {
         disabled: !pipSupported,
         icon: "pipPopOut",
         label: this.localize(
-          this._pictureInPictureActive ? "media_player.exit_pip" : "media_player.enter_pip",
+          this._pictureInPictureActive
+            ? "media_player.exit_pip"
+            : "media_player.enter_pip",
         ),
       },
       {

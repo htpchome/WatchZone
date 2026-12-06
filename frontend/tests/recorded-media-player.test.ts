@@ -58,6 +58,22 @@ describe("recorded media player", () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "hidePopover");
   });
 
+  it("loads the first source assigned after a source-free scrub preview mounted", async () => {
+    const load = vi
+      .spyOn(RecordedMediaPlaybackController.prototype, "load")
+      .mockResolvedValue();
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    document.body.append(player);
+    await player.updateComplete;
+    expect(load).not.toHaveBeenCalled();
+    player.request = request;
+    await player.updateComplete;
+    expect(load).toHaveBeenCalledOnce();
+    expect(load.mock.calls[0]![1]).toBe(request);
+  });
+
   it("opens history at its wall-clock position and reports progress across recording gaps", async () => {
     const player = document.createElement(
       "wzc-recorded-video-player",

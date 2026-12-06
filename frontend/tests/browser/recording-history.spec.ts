@@ -11,6 +11,7 @@ async function installRecordings(
     dark: boolean;
     phone?: boolean;
     playerType?: "draggable" | "bottom_drawer";
+    reviewCount?: number;
   },
 ) {
   await page.addInitScript(
@@ -29,9 +30,26 @@ async function installRecordings(
     },
     { phone: options.phone },
   );
-  await page.route("**/history-recording.mp4*", (route) =>
-    route.fulfill({ body: recording, contentType: "video/mp4" }),
-  );
+  await page.route("**/history-recording.mp4*", (route) => {
+    const headers = route.request().headers();
+    const range = headers["range"]?.match(/^bytes=(\d+)-(\d*)$/);
+    if (!range)
+      return route.fulfill({ body: recording, contentType: "video/mp4" });
+    const start = Number(range[1]);
+    const end = Math.min(
+      recording.length - 1,
+      range[2] ? Number(range[2]) : recording.length - 1,
+    );
+    return route.fulfill({
+      status: 206,
+      body: recording.subarray(start, end + 1),
+      contentType: "video/mp4",
+      headers: {
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${end}/${recording.length}`,
+      },
+    });
+  });
   await page.route("**/history-thumbnail.svg*", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
@@ -115,7 +133,12 @@ async function installRecordings(
         if (message.type === "camera_optics/reviews/dates")
           return { dates: ["2026-12-04", "2026-12-05"] };
         if (message.type === "camera_optics/reviews/list")
-          return { items: [review("review-1", 1), review("review-2", 5)] };
+          return {
+            items: Array.from(
+              { length: options.reviewCount ?? 2 },
+              (_, index) => review(`review-${index + 1}`, 1 + index * 4),
+            ),
+          };
         if (message.type === "camera_optics/reviews/tracking_details")
           return {
             review_id: message.review_id,
@@ -135,6 +158,15 @@ async function installRecordings(
                     area: 1,
                     area_percentage: 1,
                     ratio: 1,
+                  },
+                  {
+                    kind: "left",
+                    timestamp: start + 4,
+                    zones: [],
+                    score: null,
+                    area: null,
+                    area_percentage: null,
+                    ratio: null,
                   },
                 ],
               },
@@ -343,8 +375,34 @@ for (const options of [
         return { mediaBottom: media.bottom, listTop: list.top };
       });
       expect(layout.listTop).toBeGreaterThanOrEqual(layout.mediaBottom - 1);
-      if (view === "Details")
+      if (view === "Details") {
         await expect(modalList.locator(".tracking")).toBeVisible();
+        await expect(player.locator(".loading-presentation")).toHaveCount(0);
+        await player.evaluate((element) => {
+          const player = element as unknown as {
+            pause(): void;
+            seekToTimestamp(timestamp: number): void;
+          };
+          player.pause();
+          player.seekToTimestamp(Date.UTC(2026, 11, 5, 15, 0, 2) / 1000 + 0.2);
+        });
+        await expect(
+          modalList.locator('.tracking-event[aria-current="time"]'),
+        ).toContainText("entered Porch");
+        await player
+          .locator("video")
+          .evaluate((video: HTMLVideoElement) => video.play());
+        await expect(
+          modalList.locator('.tracking-event[aria-current="time"]'),
+        ).toContainText("person left");
+        await player.locator("video").evaluate((video: HTMLVideoElement) => {
+          video.pause();
+          video.currentTime = 2.2;
+        });
+        await expect(
+          modalList.locator('.tracking-event[aria-current="time"]'),
+        ).toContainText("entered Porch");
+      }
       const originalDialog = await modal.locator("dialog").elementHandle();
       const originalVideo = await player.locator("video").elementHandle();
       await player.locator("video").evaluate((video) => {
@@ -475,4 +533,147 @@ test("Live locks upward scrolling, camera changes return Live, and zoom limits l
     path: testInfo.outputPath("compact-navigation-live-state.png"),
     fullPage: true,
   });
+});
+
+for (const width of [390, 1100]) {
+  test(`compact history rows scroll independently at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const recordings = await installRecordings(page, {
+      dark: true,
+      reviewCount: 20,
+    });
+    const nav = recordings.locator("wzc-recording-navigation");
+    for (const view of ["Details", "Events"]) {
+      await nav.getByRole("tab", { name: view, exact: true }).click();
+      const list = recordings.locator("wzc-recording-history-list");
+      const row = list
+        .locator(view === "Details" ? ".detail-heading" : ".event-tile")
+        .first();
+      await expect(row).toBeVisible();
+      expect((await row.boundingBox())!.height).toBe(
+        view === "Details" ? 68 : 88,
+      );
+      if (view === "Events") {
+        const thumb = list.locator(".thumbnail").first();
+        expect((await thumb.boundingBox())!.width).toBe(96);
+        expect((await thumb.boundingBox())!.height).toBe(56);
+      }
+      const scroller = list.locator(".review-list");
+      expect(
+        await scroller.evaluate(
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
+      ).toBe(true);
+      await scroller.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      expect(
+        await scroller.evaluate((element) => element.scrollTop),
+      ).toBeGreaterThan(0);
+      await page.screenshot({
+        path: testInfo.outputPath(`${view.toLowerCase()}-compact-scroll.png`),
+        fullPage: true,
+      });
+    }
+  });
+}
+
+test("first scrub loads its first source and camera changes through Details return Timeline to Live", async ({
+  page,
+}) => {
+  const recordings = await installRecordings(page, { dark: false });
+  const nav = recordings.locator("wzc-recording-navigation");
+  await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
+  const rail = recordings.locator("wzc-timeline");
+  await rail.evaluate((element) =>
+    element.dispatchEvent(
+      new CustomEvent("wzc-timeline-change", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          phase: "change",
+          timestamp: Date.UTC(2026, 11, 5, 15, 0, 3) / 1000,
+          live: false,
+        },
+      }),
+    ),
+  );
+  await expect(page.locator("wzc-recording-stage")).toBeVisible();
+  await expect(page.locator("wzc-recording-stage canvas")).toBeVisible();
+  await rail.evaluate((element) =>
+    element.dispatchEvent(
+      new CustomEvent("wzc-timeline-change", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          phase: "commit",
+          timestamp: Date.UTC(2026, 11, 5, 15, 0, 3) / 1000,
+          live: false,
+        },
+      }),
+    ),
+  );
+  const video = page.locator("wzc-recording-stage video");
+  await expect
+    .poll(() =>
+      video.evaluate(
+        (element: HTMLVideoElement) =>
+          element.readyState >= 2 && !element.paused,
+      ),
+    )
+    .toBe(true);
+  await expect(
+    page.locator("wzc-recording-stage .loading-presentation"),
+  ).toHaveCount(0);
+  await nav.getByRole("tab", { name: "Details", exact: true }).click();
+  await page.getByRole("tab", { name: "Back porch", exact: true }).click();
+  await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
+  await expect(recordings.locator("wzc-timeline .time")).toHaveText("Live");
+  await expect(page.locator("wzc-recording-stage")).toHaveCount(0);
+});
+
+test("preview video seeks reuse one completed download without native network ranges", async ({
+  page,
+}) => {
+  const ranges: (string | undefined)[] = [];
+  await page.route("**/local-preview.mp4", (route) => {
+    ranges.push(route.request().headers()["range"]);
+    return route.fulfill({ body: recording, contentType: "video/mp4" });
+  });
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const path = "/src/features/media-viewer/recording-stage/preview.ts";
+    const { RecordingPreviewDecoder } = await import(path);
+    const canvas = document.createElement("canvas");
+    document.body.append(canvas);
+    const frames: number[] = [];
+    const decoder = new RecordingPreviewDecoder(
+      () => ({
+        callWS: async () => ({ path: "/local-preview.mp4" }),
+        resolveUrl: (path: string) => path,
+      }),
+      () => canvas,
+      (state: { timestamp?: number }) => {
+        if (state.timestamp !== undefined) frames.push(state.timestamp);
+      },
+    );
+    const preview = {
+      id: "hour",
+      kind: "video",
+      url: "/local-preview.mp4",
+      content_type: "video/mp4",
+      start_time: 100,
+      end_time: 3700,
+    };
+    for (const timestamp of [1000, 1900, 2800, 1000])
+      await decoder.show(preview, timestamp);
+    decoder.disconnect();
+    return { frames, width: canvas.width, height: canvas.height };
+  });
+  expect(result.frames).toEqual([1000, 1900, 2800, 1000]);
+  expect(result.width).toBeGreaterThan(0);
+  expect(result.height).toBeGreaterThan(0);
+  expect(ranges).toEqual([undefined]);
 });

@@ -91,6 +91,48 @@ describe("inline history media ownership", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(onPlayback).toHaveBeenCalledWith(undefined);
   });
+  it.each(["details", "events"] as const)(
+    "starts Live after changing cameras in %s then entering Timeline",
+    async (view) => {
+      const { element, onPlayback } = await open();
+      let snapshot = element.request!.binding.snapshot();
+      const listeners = new Set<() => void>();
+      element.request = {
+        ...element.request!,
+        binding: {
+          snapshot: () => snapshot,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+          selectDate: (date) => {
+            snapshot = { ...snapshot, selectedDate: date };
+            for (const listener of listeners) listener();
+          },
+        },
+      };
+      await element.updateComplete;
+      element.view = view;
+      await element.updateComplete;
+      snapshot = {
+        ...snapshot,
+        entityId: "camera.back",
+        selectedDate: "2026-12-04",
+        loading: true,
+      };
+      for (const listener of listeners) listener();
+      await element.updateComplete;
+      element.view = "timeline";
+      await element.updateComplete;
+      expect(onPlayback).toHaveBeenLastCalledWith(undefined);
+      const rail = element.shadowRoot!.querySelector("wzc-timeline")!;
+      expect(rail.shadowRoot!.querySelector(".time")?.textContent).toBe("Live");
+      expect(snapshot.selectedDate).toBe(
+        homeAssistantDateKey(Date.now() / 1000, element.api?.locale),
+      );
+    },
+  );
+
   it("returns a newly selected camera directly to Live instead of midnight", async () => {
     const { element, onPlayback } = await open();
     let snapshot = element.request!.binding.snapshot();

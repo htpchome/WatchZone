@@ -9,7 +9,11 @@ import {
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { LocalizeFunction } from "../../core/localization";
-import type { RecordedMediaRequest } from "../../core/recorded-media";
+import {
+  RECORDED_MEDIA_PROGRESS_EVENT,
+  type RecordedMediaRequest,
+  type RecordedMediaProgress,
+} from "../../core/recorded-media";
 import type { ToastNotice } from "../../ui/toast/manager";
 import type { RecordedVideoPlayer } from "./recorded-video-player";
 import {
@@ -26,6 +30,7 @@ const snapshotPlayerTag = unsafeStatic(RECORDED_SNAPSHOT_PLAYER_TAG);
 const playerTag = unsafeStatic(RECORDED_VIDEO_PLAYER_TAG);
 const informationTag = unsafeStatic(RECORDED_MEDIA_INFORMATION_TAG);
 const recordingSegmentStateEvent = unsafeStatic(RECORDING_SEGMENT_STATE_EVENT);
+const progressEvent = unsafeStatic(RECORDED_MEDIA_PROGRESS_EVENT);
 
 interface DialogContentOptions {
   readonly active: boolean;
@@ -45,11 +50,13 @@ interface DialogContentOptions {
 /** Owns presentation-independent recorded-media dialog content and state. */
 export class RecordedMediaDialogContent {
   private _segmentSelectionActive = false;
+  private _progress?: RecordedMediaProgress;
 
   public constructor(private readonly _host: LitElement) {}
 
   public reset(): void {
     this._segmentSelectionActive = false;
+    this._progress = undefined;
   }
 
   public render(options: DialogContentOptions): unknown {
@@ -82,7 +89,7 @@ export class RecordedMediaDialogContent {
           )}</span
         >
       </div>
-      <div class=${request?.history ? "body history-body" : "body"}>
+      <div class=${request?.history ? "body history-body" : "body"} @${progressEvent}=${this._handleProgress}>
         <div class="media-container">
           ${this._renderMedia(options)}
         </div>
@@ -93,6 +100,7 @@ export class RecordedMediaDialogContent {
                 .localize=${options.localize}
                 .descriptor=${request.history}
                 .viewer=${true}
+                .playbackTimestamp=${this._progress?.requestId === request.id && this._progress.ready ? this._progress.timestamp : undefined}
               ></wzc-recording-history-list>`
             : staticHtml`<${informationTag}
           class="media-information" .locale=${options.api?.locale} .localize=${options.localize} .request=${request}
@@ -124,6 +132,13 @@ export class RecordedMediaDialogContent {
       </div>
     `;
   }
+
+  private readonly _handleProgress = (
+    event: CustomEvent<RecordedMediaProgress>,
+  ): void => {
+    this._progress = event.detail;
+    this._host.requestUpdate();
+  };
 
   public get mediaSurface(): HTMLElement | null {
     return this._host.renderRoot.querySelector<HTMLElement>(".media-surface");
