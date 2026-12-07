@@ -347,6 +347,7 @@ class CameraGroupsService:
                     record.unmapped_count,
                     scope_id,
                     scope.record.name,
+                    provider_name=scope.record.provider_name,
                 )
             else:
                 continue
@@ -371,6 +372,7 @@ class CameraGroupsService:
                 ),
                 can_manage and scope.available,
                 scope.available,
+                scope.record.provider_name,
             )
             for scope in self._scopes.values()
             if scope.record.id in scope_ids

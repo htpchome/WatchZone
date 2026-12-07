@@ -150,6 +150,7 @@ export class ActivityList extends LitElement {
     localize: { attribute: false },
     presentation: { reflect: true },
     resolveUrl: { attribute: false },
+    reviewTiles: { attribute: false, type: Boolean },
     roundedCorners: { attribute: false, type: Boolean },
     selectedDate: { attribute: false },
     shadows: { attribute: false, type: Boolean },
@@ -170,6 +171,7 @@ export class ActivityList extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public presentation: ActivityListPresentation = "standard";
   public resolveUrl?: (path: string) => string;
+  public reviewTiles = false;
   public roundedCorners = true;
   public selectedDate?: string;
   public shadows = true;
@@ -279,6 +281,7 @@ export class ActivityList extends LitElement {
       class=${[
         "viewport",
         this.presentation,
+        this.reviewTiles ? "reviews" : "",
         this.roundedCorners ? "" : "square",
         this.shadows ? "" : "no-shadows",
       ]
@@ -675,8 +678,64 @@ export class ActivityList extends LitElement {
     });
   }
 
+  private _syncReviewStateLayout(tiles: readonly HTMLElement[]): void {
+    const controls = tiles.flatMap((tile) => {
+      const state = tile.querySelector<HTMLElement>(".review-state");
+      return state ? [{ state, tile }] : [];
+    });
+    // Reset together, measure together, then settle together within the existing
+    // list-level frame. Widening restores the label without intermediate paint.
+    for (const { state } of controls) state.classList.remove("icon-only");
+    if (!this.reviewTiles || this.presentation === "compact-dense") return;
+    const hitBox = (element: HTMLElement) => {
+      const box = element.getBoundingClientRect();
+      const pseudo = getComputedStyle(element, "::before");
+      const width = Math.max(
+        box.width,
+        Number.parseFloat(pseudo.minInlineSize) || 0,
+      );
+      const height = Math.max(
+        box.height,
+        Number.parseFloat(pseudo.minBlockSize) || 0,
+      );
+      return {
+        left: box.x + (box.width - width) / 2,
+        right: box.x + (box.width + width) / 2,
+        top: box.y + (box.height - height) / 2,
+        bottom: box.y + (box.height + height) / 2,
+      };
+    };
+    const collapsed: HTMLElement[] = [];
+    for (const { state, tile } of controls) {
+      const label = state.querySelector<HTMLElement>(".review-state-label");
+      if (
+        !label ||
+        getComputedStyle(label).display === "none" ||
+        state.getBoundingClientRect().width === 0
+      )
+        continue;
+      const stateBox = hitBox(state);
+      const overlaps = [
+        ...tile.querySelectorAll<HTMLElement>(".analysis-title, .review-info"),
+      ].some((action) => {
+        if (action.getBoundingClientRect().width === 0) return false;
+        const box = hitBox(action);
+        return (
+          stateBox.left < box.right &&
+          stateBox.right > box.left &&
+          stateBox.top < box.bottom &&
+          stateBox.bottom > box.top
+        );
+      });
+      if (overlaps) collapsed.push(state);
+    }
+    for (const state of collapsed) state.classList.add("icon-only");
+  }
+
   private _syncBadgeLayout(): void {
-    for (const tile of this.renderRoot.querySelectorAll<HTMLElement>(".tile")) {
+    const tiles = [...this.renderRoot.querySelectorAll<HTMLElement>(".tile")];
+    this._syncReviewStateLayout(tiles);
+    for (const tile of tiles) {
       const lane = tile.querySelector<HTMLElement>(".badges");
       if (!lane) continue;
       const badges = [
@@ -737,15 +796,30 @@ export class ActivityList extends LitElement {
   }
 
   private _renderDetails(item: ActivityListItem, start: Date) {
+    const combinedTimestamp =
+      this.reviewTiles && this.presentation !== "compact-dense";
+    const time = html`<div
+      class=${combinedTimestamp ? "metadata timestamp-time" : "metadata"}
+    >
+      <span class="metadata-icon">${renderIcon("clock")}</span>
+      <span>${formatHomeAssistantTime(start, this.locale)}</span>
+    </div>`;
+    const date = html`<div
+      class=${combinedTimestamp ? "metadata timestamp-date" : "metadata"}
+    >
+      ${
+        combinedTimestamp
+          ? null
+          : html`<span class="metadata-icon">${renderIcon("calendar")}</span>`
+      }
+      <span>${formatHomeAssistantEventDate(start, this.locale)}</span>
+    </div>`;
     return html`<div class="details">
-      <div class="metadata">
-        <span class="metadata-icon">${renderIcon("clock")}</span>
-        <span>${formatHomeAssistantTime(start, this.locale)}</span>
-      </div>
-      <div class="metadata">
-        <span class="metadata-icon">${renderIcon("calendar")}</span>
-        <span>${formatHomeAssistantEventDate(start, this.locale)}</span>
-      </div>
+      ${
+        combinedTimestamp
+          ? html`<div class="metadata timestamp">${time}${date}</div>`
+          : html`${time}${date}`
+      }
       ${
         this.displayZone && item.zones.length > 0
           ? html`<div class="metadata zone">

@@ -50,6 +50,48 @@ describe("activity list media failures", () => {
     ).not.toBeNull();
   });
 
+  it("combines Review time and date without changing Event metadata", async () => {
+    const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
+    list.listKey = "reviews.list";
+    list.items = [
+      { ...item("timestamp"), zones: ["Front porch"], reviewed: false },
+    ];
+    document.body.append(list);
+    await list.updateComplete;
+
+    expect(list.shadowRoot?.querySelector(".metadata.timestamp")).toBeNull();
+    list.reviewTiles = true;
+    await list.updateComplete;
+
+    const timestamp = list.shadowRoot?.querySelector(".metadata.timestamp");
+    expect(list.shadowRoot?.querySelector(".viewport.reviews")).not.toBeNull();
+    expect(timestamp?.querySelector(".timestamp-time")).not.toBeNull();
+    expect(timestamp?.querySelector(".timestamp-date")).not.toBeNull();
+    expect(
+      list.shadowRoot?.querySelector(".metadata.zone")?.textContent,
+    ).toContain("Front porch");
+    expect(list.shadowRoot?.querySelector(".review-state")).not.toBeNull();
+
+    list.presentation = "compact-dense";
+    await list.updateComplete;
+    expect(list.shadowRoot?.querySelector(".metadata.timestamp")).toBeNull();
+    expect(
+      list.shadowRoot?.querySelectorAll(".details > .metadata:not(.zone)")
+        .length,
+    ).toBe(2);
+
+    list.listKey = "events.list";
+    list.reviewTiles = false;
+    await list.updateComplete;
+
+    expect(list.shadowRoot?.querySelector(".viewport.reviews")).toBeNull();
+    expect(list.shadowRoot?.querySelector(".metadata.timestamp")).toBeNull();
+    expect(
+      list.shadowRoot?.querySelectorAll(".details > .metadata:not(.zone)")
+        .length,
+    ).toBe(2);
+  });
+
   it("sizes its natural viewport between three and five loaded rows", async () => {
     const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
     list.presentation = "compact";

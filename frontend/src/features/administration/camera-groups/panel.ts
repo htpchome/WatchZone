@@ -25,6 +25,7 @@ import {
 } from "../../../api/camera-groups";
 import type { SortableReorderDetail } from "../../../ui/sortable-list";
 import { renderIcon } from "../../../ui/icons";
+import { cameraGroupLabel } from "../../../ui/camera-group-label";
 import { ToastManager } from "../../../ui/toast/manager";
 import { cameraGroupsPanelStyles } from "./panel.styles";
 
@@ -173,6 +174,7 @@ export class CameraGroupsPanel extends LitElement {
     const draft = this._draft;
     const scope = result?.scopes.find((item) => item.id === draft?.scopeId);
     const group = result?.groups.find((item) => item.id === draft?.id);
+    const removing = result?.groups.find((item) => item.id === this._deleteId);
     const available = this._eligibleMembers.filter(
       (id) => !draft?.entityIds.includes(id),
     );
@@ -195,7 +197,7 @@ export class CameraGroupsPanel extends LitElement {
                   (group) =>
                     html`<div class="group-tile" role="listitem">
                       <div class="copy">
-                        <strong>${group.name}</strong
+                        <strong>${this._groupLabel(group)}</strong
                         ><small class="source"
                           >${this._sourceName(group)} ·
                           ${this.localize("camera_groups.camera_count", { count: group.entity_ids.length })}${group.unmapped_count ? ` · ${this.localize("camera_groups.unmapped_count", { count: group.unmapped_count })}` : ""}</small
@@ -205,8 +207,8 @@ export class CameraGroupsPanel extends LitElement {
                         class="wzc-icon-button"
                         type="button"
                         ?disabled=${this._pending || !result.can_manage || !group.can_edit}
-                        title=${this.localize("camera_groups.edit", { name: group.name })}
-                        aria-label=${this.localize("camera_groups.edit", { name: group.name })}
+                        title=${this.localize("camera_groups.edit", { name: this._groupLabel(group) })}
+                        aria-label=${this.localize("camera_groups.edit", { name: this._groupLabel(group) })}
                         @click=${() => this._edit(group)}
                       >
                         ${renderIcon("edit")}
@@ -215,8 +217,8 @@ export class CameraGroupsPanel extends LitElement {
                         class="wzc-icon-button"
                         type="button"
                         ?disabled=${this._pending || !result.can_manage || !group.can_edit}
-                        title=${this.localize("camera_groups.remove", { name: group.name })}
-                        aria-label=${this.localize("camera_groups.remove", { name: group.name })}
+                        title=${this.localize("camera_groups.remove", { name: this._groupLabel(group) })}
+                        aria-label=${this.localize("camera_groups.remove", { name: this._groupLabel(group) })}
                         @click=${() => {
                           this._deleteId = group.id;
                         }}
@@ -250,9 +252,13 @@ export class CameraGroupsPanel extends LitElement {
       ${
         this._deleteId
           ? html`<div class="confirm">
-              <span
-                >${this.localize("camera_groups.remove_confirm", { name: result?.groups.find((group) => group.id === this._deleteId)?.name ?? "" })}</span
-              ><button
+              <div class="confirm-copy">
+                <span
+                  >${this.localize("camera_groups.remove_confirm", { name: removing ? this._groupLabel(removing) : "" })}</span
+                >
+                ${removing?.source === "provider" ? html`<strong class="source-removal-warning">${this.localize("camera_groups.remove_source_warning", { provider: removing.provider_name ?? this.localize("camera_groups.provider_source"), source: this._sourceName(removing) })}</strong>` : nothing}
+              </div>
+              <button
                 type="button"
                 class="wzc-button"
                 ?disabled=${this._pending}
@@ -417,6 +423,14 @@ export class CameraGroupsPanel extends LitElement {
   private _cameraName(id: string): string {
     const friendly = this.hass?.states[id]?.attributes.friendly_name;
     return typeof friendly === "string" ? friendly : id;
+  }
+  private _groupLabel(group: CameraGroup): string {
+    return cameraGroupLabel(
+      group,
+      this._result?.groups ?? [],
+      this.localize("camera_groups.custom_source", { app: APP_NAME }),
+      this.localize("camera_groups.provider_source"),
+    );
   }
   private _sourceName(group: CameraGroup): string {
     return group.source === "custom"

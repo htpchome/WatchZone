@@ -31,6 +31,7 @@ function harness(canManage = true) {
         id: "provider:doors",
         name: "Doors",
         source: "provider",
+        provider_name: "Frigate",
         scope_id: "scope:one",
         scope_name: "Security",
         entity_ids: ["camera.two"],
@@ -192,7 +193,7 @@ describe("shared camera group panel", () => {
     const { panel, callWS } = await mount();
     (
       panel.shadowRoot!.querySelector(
-        '[aria-label="Edit Doors"]',
+        '[aria-label="Edit Doors (Frigate)"]',
       ) as HTMLButtonElement
     ).click();
     await panel.updateComplete;
@@ -240,6 +241,9 @@ describe("shared camera group panel", () => {
     ).click();
     await panel.updateComplete;
     expect(callWS).toHaveBeenCalledTimes(1);
+    expect(
+      panel.shadowRoot!.querySelector(".source-removal-warning"),
+    ).toBeNull();
     action(panel, "Remove group").click();
     await vi.waitFor(() =>
       expect(callWS).toHaveBeenCalledWith({
@@ -249,6 +253,38 @@ describe("shared camera group panel", () => {
       }),
     );
   });
+  it("warns that native deletion removes the source group before submitting it", async () => {
+    const { panel, callWS } = await mount();
+    (
+      panel.shadowRoot!.querySelector(
+        '[aria-label="Remove Doors (Frigate)"]',
+      ) as HTMLButtonElement
+    ).click();
+    await panel.updateComplete;
+    expect(
+      panel.shadowRoot!.querySelector(".source-removal-warning")?.textContent,
+    ).toContain("This also removes the group from Frigate (Security).");
+    expect(callWS).toHaveBeenCalledTimes(1);
+    action(panel, "Cancel").click();
+    await panel.updateComplete;
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(panel.shadowRoot!.querySelector(".confirm")).toBeNull();
+    (
+      panel.shadowRoot!.querySelector(
+        '[aria-label="Remove Doors (Frigate)"]',
+      ) as HTMLButtonElement
+    ).click();
+    await panel.updateComplete;
+    action(panel, "Remove group").click();
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/camera_groups/delete",
+        revision: 3,
+        group_id: "provider:doors",
+      }),
+    );
+  });
+
   it("retains the editable draft and centralizes failed-save errors", async () => {
     const { panel, callWS } = await mount();
     callWS.mockImplementation(async (message) => {
@@ -375,7 +411,7 @@ describe("shared camera group panel", () => {
     })) as CameraGroupListResult;
     (
       panel.shadowRoot!.querySelector(
-        '[aria-label="Edit Doors"]',
+        '[aria-label="Edit Doors (Frigate)"]',
       ) as HTMLButtonElement
     ).click();
     await panel.updateComplete;

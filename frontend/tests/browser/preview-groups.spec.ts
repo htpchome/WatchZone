@@ -19,8 +19,9 @@ const groups: CameraGroup[] = [
     id: "provider:back",
     name: "Back",
     source: "provider",
+    provider_name: "Frigate",
     scope_id: "instance",
-    scope_name: "Frigate",
+    scope_name: "Home NVR",
     entity_ids: ["camera.preview_2", "camera.preview_1"],
     unmapped_count: 0,
     can_edit: true,
@@ -77,7 +78,9 @@ for (const phone of [false, true])
       preview.locator('[data-entity-id="camera.not_configured"]'),
     ).toHaveCount(0);
     await preview.getByRole("button", { name: "Front", exact: true }).click();
-    await picker.getByRole("radio", { name: "Back", exact: true }).click();
+    await picker
+      .getByRole("radio", { name: "Back (Frigate)", exact: true })
+      .click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(first).toHaveAttribute("data-preserved", "yes");
     await expect(
@@ -96,7 +99,9 @@ for (const phone of [false, true])
       ).previewFixture;
       fixture.groups = [];
     });
-    await preview.getByRole("button", { name: "Back", exact: true }).click();
+    await preview
+      .getByRole("button", { name: "Back (Frigate)", exact: true })
+      .click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(8);
     await expect(preview.locator(".group-trigger")).toHaveCount(0);
     await expect(first).toHaveAttribute("data-preserved", "yes");
@@ -141,12 +146,14 @@ for (const phone of [false, true])
     const picker = preview.getByRole("dialog", { name: "Choose camera group" });
     await expect(picker.getByRole("radio")).toHaveCount(2);
     await expect(
-      picker.getByRole("radio", { name: "Back", exact: true }),
+      picker.getByRole("radio", { name: "Back (Frigate)", exact: true }),
     ).toBeVisible();
     await expect(
       picker.getByRole("radio", { name: "Front", exact: true }),
     ).toHaveCount(0);
-    await picker.getByRole("radio", { name: "Back", exact: true }).click();
+    await picker
+      .getByRole("radio", { name: "Back (Frigate)", exact: true })
+      .click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
       "data-entity-id",
@@ -175,7 +182,7 @@ for (const phone of [false, true])
       picker.getByRole("radio", { name: "Front", exact: true }),
     ).toBeVisible();
     await expect(
-      picker.getByRole("radio", { name: "Back", exact: true }),
+      picker.getByRole("radio", { name: "Back (Frigate)", exact: true }),
     ).toHaveCount(0);
   });
 

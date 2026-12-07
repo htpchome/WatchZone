@@ -74,6 +74,7 @@ async function openGroupsEditor(
                 id: "provider:two",
                 name: "Doors",
                 source: "provider",
+                provider_name: "Frigate",
                 scope_id: "frigate:one",
                 scope_name: "Home NVR",
                 entity_ids: ["camera.two"],
@@ -159,9 +160,12 @@ for (const width of [390, 1100])
     expect(options.options.map((option) => option.label).join(" ")).toMatch(
       /Yard/,
     );
-    expect(options.options.map((option) => option.label).join(" ")).toMatch(
-      /Doors/,
-    );
+    expect(
+      options.options.find((option) => option.value === "provider:two")?.label,
+    ).toContain("Doors (Frigate)");
+    expect(
+      options.options.find((option) => option.value === "custom:one")?.label,
+    ).not.toContain("Frigate");
     await expect(section.locator("#preview-groups-label")).toBeVisible();
     await expect(
       section.locator('a[href="/camera_optics-settings"]'),

@@ -7,12 +7,14 @@ export interface CameraGroup {
   readonly source: "custom" | "provider";
   readonly scope_id?: string;
   readonly scope_name?: string;
+  readonly provider_name?: string | null;
   readonly entity_ids: readonly string[];
   readonly unmapped_count: number;
   readonly can_edit: boolean;
 }
 
 export interface CameraGroupScope {
+  readonly provider_name?: string | null;
   readonly id: string;
   readonly name: string;
   readonly entity_id: string;

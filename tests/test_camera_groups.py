@@ -77,8 +77,8 @@ def _service(hass: HomeAssistant):
     front = registry.async_get_or_create("camera", "group_test", "front").entity_id
     rear = registry.async_get_or_create("camera", "group_test", "rear").entity_id
     garage = registry.async_get_or_create("camera", "group_test", "garage").entity_id
-    first = CameraGroupScope("first", "Server", (front, rear))
-    second = CameraGroupScope("second", "Server", (garage,))
+    first = CameraGroupScope("first", "Server", (front, rear), "Test Provider")
+    second = CameraGroupScope("second", "Server", (garage,), "Test Provider")
     provider = GroupProvider({front: first, rear: first, garage: second})
     providers = ProviderRegistry()
     provider.unregister = providers.register(
@@ -101,6 +101,7 @@ async def test_custom_groups_persist_once_and_reject_stale_edits(hass):
     window = await service.async_list([front], {front, rear}, True)
     assert window.groups[0].id == group_id
     assert window.groups[0].name == "Home"
+    assert window.groups[0].provider_name is None
     assert window.groups[0].entity_ids == (front, rear)
     with pytest.raises(CameraGroupsConflict):
         await service.async_save(0, "Stale", [front], group_id=group_id)
@@ -120,6 +121,8 @@ async def test_native_scope_isolation_and_all_authorized_members(hass):
     first = next(item for item in window.groups if item.scope_id == "first")
     assert first.entity_ids == (front, rear)
     assert first.unmapped_count == 1
+    assert first.provider_name == "Test Provider"
+    assert window.scopes[0].provider_name == "Test Provider"
     with pytest.raises(HomeAssistantError, match="another group source"):
         await service.async_save(
             window.revision, "Outside", [garage], group_id=first.id
@@ -373,6 +376,10 @@ async def test_frigate_group_writes_are_immediately_visible_through_api_cache(
         Mock(return_value=SimpleNamespace(request=AsyncMock(side_effect=request))),
     )
     provider = FrigateCameraGroupsProvider()
+    scope = await provider.async_group_scope(Mock(), "camera.front")
+    assert scope.provider_name == "Frigate"
+    assert scope.name == "Home"
+    assert scope.id == "frigate:entry"
     initial = await provider.async_list_groups(Mock(), "camera.front")
     assert initial[0].entity_ids == ("camera.front", "camera.rear")
     await provider.async_save_group(

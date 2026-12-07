@@ -13,6 +13,7 @@ class CameraGroupScope:
     id: str
     name: str
     entity_ids: tuple[str, ...]
+    provider_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

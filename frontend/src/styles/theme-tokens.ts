@@ -409,11 +409,12 @@ export const themeTokens = css`
       var(--wzc-media-tile-background) 92%,
       black
     );
+    --wzc-review-tile-block-size: 6.3rem;
     --wzc-event-tile-block-size: 7.2rem;
     --wzc-event-tile-background: var(--wzc-media-tile-background);
     --wzc-event-tile-hover-background: var(--wzc-media-tile-hover-background);
     --wzc-event-tile-border-color: var(--wzc-color-border);
-    --wzc-event-tile-border-width: var(--ha-card-border-width, 0);
+    --wzc-event-tile-border-width: var(--ha-card-border-width, 0px);
     --wzc-event-tile-radius: var(--wzc-radius-card);
     --wzc-event-tile-shadow: var(--wzc-shadow-small);
     --wzc-event-tile-gap: 0.65rem;

@@ -2,6 +2,23 @@ import { css } from "lit";
 
 import { responsiveWidths } from "../../styles/responsive-widths";
 
+const reviewStateIconProperties = css`
+  --wzc-review-state-block-size: 1.25rem;
+  --wzc-review-state-border-radius: var(--wzc-radius-pill);
+  --wzc-review-state-gap: 0;
+  --wzc-review-state-inline-size: 1.25rem;
+  --wzc-review-state-justify-content: center;
+  --wzc-review-state-label-display: none;
+  --wzc-review-state-min-block-size: 1.25rem;
+  --wzc-review-state-padding: 0;
+  border: 0;
+`;
+
+const reviewStateIndicatorIconProperties = css`
+  block-size: 1.25rem;
+  inline-size: 1.25rem;
+`;
+
 export const activityListStyles = css`
   :host {
     container-name: activity-list;
@@ -60,6 +77,36 @@ export const activityListStyles = css`
     --wzc-review-state-margin-block-start: 0.15rem;
     --wzc-review-state-min-block-size: 1.25rem;
     --wzc-review-state-padding: 0;
+  }
+
+  .viewport.reviews:not(.compact-dense) {
+    --wzc-event-tile-block-size: var(--wzc-review-tile-block-size);
+    --wzc-event-metadata-safety-inline-size: 9rem;
+    --wzc-review-state-padding: 0.09rem 0.1rem;
+    --wzc-review-state-gap: 0.0625rem;
+    --wzc-event-thumbnail-inline-size: calc(
+      (
+          var(--wzc-event-tile-block-size) - 2 *
+            var(--wzc-event-tile-border-width)
+        ) *
+        16 / 9
+    );
+  }
+
+  .reviews:not(.compact-dense) .badges {
+    padding-block-start: calc(var(--wzc-event-content-padding) + 0.4rem);
+  }
+
+  .reviews .timestamp > .metadata {
+    margin-block-start: 0;
+  }
+
+  .timestamp-time {
+    flex-shrink: 0;
+  }
+
+  .timestamp-date {
+    min-inline-size: 0;
   }
 
   .viewport.compact-dense .metadata.zone {
@@ -378,6 +425,14 @@ export const activityListStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  .review-state.icon-only {
+    ${reviewStateIconProperties}
+  }
+
+  .review-state.icon-only .review-state-indicator {
+    ${reviewStateIndicatorIconProperties}
+  }
+
   .review-state::before {
     content: "";
     inset: 50% auto auto 50%;
@@ -535,6 +590,11 @@ export const activityListStyles = css`
   .export-status {
     border: 1px solid currentcolor;
     font-weight: var(--wzc-font-weight-semibold);
+  }
+
+  .reviews:not(.compact-dense) .export-status {
+    block-size: 1.5rem;
+    padding-block: 0.1rem;
   }
 
   .export-status.progress {
@@ -780,6 +840,17 @@ export const activityListStyles = css`
         minmax(0, max-content) minmax(0, 1fr) 0;
     }
 
+    .reviews:not(.compact-dense) .tile {
+      column-gap: 0.15rem;
+      grid-template-columns:
+        var(--wzc-event-thumbnail-inline-size)
+        minmax(0, max-content) minmax(0, 1fr) 0;
+    }
+
+    .reviews:not(.compact-dense) .details {
+      grid-column: 2 / 4;
+    }
+
     .badges wzc-badge {
       flex: 0 0 auto;
     }
@@ -794,20 +865,11 @@ export const activityListStyles = css`
   /* Two thirds of the canonical 480px compact width: tiles below 320px. */
   @container activity-tile (max-width: calc(${responsiveWidths.compact} * 2 / 3 - 1px)) {
     .review-state {
-      --wzc-review-state-block-size: 1.25rem;
-      --wzc-review-state-border-radius: var(--wzc-radius-pill);
-      --wzc-review-state-gap: 0;
-      --wzc-review-state-inline-size: 1.25rem;
-      --wzc-review-state-justify-content: center;
-      --wzc-review-state-label-display: none;
-      --wzc-review-state-min-block-size: 1.25rem;
-      --wzc-review-state-padding: 0;
-      border: 0;
+      ${reviewStateIconProperties}
     }
 
     .review-state-indicator {
-      block-size: 1.25rem;
-      inline-size: 1.25rem;
+      ${reviewStateIndicatorIconProperties}
     }
   }
 `;

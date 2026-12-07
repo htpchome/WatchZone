@@ -595,5 +595,6 @@
   "editor.preview_highlight_help": "Outline cameras when alerts, detections, or both are active.",
   "editor.preview_takeover_help": "Open an active camera automatically, then return to Preview when activity ends.",
   "editor.preview_meta_help": "Show camera names and linked light controls below each preview.",
-  "editor.preview_snapshot_help": "Refresh snapshots at this interval while a camera is not playing live."
+  "editor.preview_snapshot_help": "Refresh snapshots at this interval while a camera is not playing live.",
+  "camera_groups.provider_source": "External source"
 }

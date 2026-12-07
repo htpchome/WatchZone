@@ -18,6 +18,7 @@ const groups: readonly CameraGroup[] = [
     id: "provider:two",
     name: "Back",
     source: "provider",
+    provider_name: "Frigate",
     scope_name: "Home NVR",
     entity_ids: ["camera.back"],
     unmapped_count: 0,
@@ -66,7 +67,7 @@ describe("Preview settings presentation", () => {
     expect(selector.selector.select.multiple).toBe(true);
     expect(
       selector.selector.select.options.map((option) => option.label),
-    ).toEqual(["Front", "Back"]);
+    ).toEqual(["Front", "Back (Frigate)"]);
     selector.dispatchEvent(
       new CustomEvent("value-changed", {
         detail: { value: ["provider:two", "custom:one"] },

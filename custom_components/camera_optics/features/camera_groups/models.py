@@ -29,6 +29,7 @@ class CameraGroupItem:
     scope_id: str | None = None
     scope_name: str | None = None
     can_edit: bool = False
+    provider_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,7 @@ class CameraGroupsScopeItem:
     entity_ids: tuple[str, ...]
     can_manage: bool
     available: bool = True
+    provider_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

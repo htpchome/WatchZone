@@ -352,6 +352,7 @@ export class ReviewsModule extends LitElement {
         .hasMore=${this._activity.hasMore}
         .items=${items}
         .listKey=${"reviews.list"}
+        .reviewTiles=${true}
         .loading=${this._activity.loading}
         .loadingKey=${"reviews.loading"}
         .locale=${this.api?.locale}

@@ -105,7 +105,7 @@ const moduleLoaders = {
   [REVIEWS_MODULE_TYPE]: {
     load: () => import("./modules/reviews").then(getModuleDefinition),
     navigation: { icon: "reviews", labelKey: "navigation.reviews" },
-    placeholder: "activity",
+    placeholder: "review-activity",
     stackAccessories: activityStackAccessories,
   },
   [CAMERA_MODULE_TYPE]: {

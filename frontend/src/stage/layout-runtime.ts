@@ -46,6 +46,7 @@ import type {
   PlaceableContextBindings,
   PlaceablePreparation,
   PlaceableRuntimeContext,
+  PlaceableLoaderRegistration,
 } from "./placeable";
 
 import {
@@ -63,7 +64,7 @@ interface PlaceableRecord {
   entityRefs: ReadonlyMap<string, HomeAssistantEntity | undefined>;
   generation: number;
   node: PlaceableNode;
-  placeholder?: "activity" | "camera" | "camera-navigation" | "control";
+  placeholder?: PlaceableLoaderRegistration["placeholder"];
   preparation?: PlaceablePreparation;
   status: "error" | "idle" | "loading" | "ready";
   visible: boolean;
@@ -597,11 +598,18 @@ export class LayoutRuntime implements ReactiveController {
     const status = html`<span class="visually-hidden">
       ${this._localize("layout.preparing_module")}
     </span>`;
-    if (record.placeholder === "activity") {
+    if (
+      record.placeholder === "activity" ||
+      record.placeholder === "review-activity"
+    ) {
       return html`<div
         class=${[
           "module-placeholder",
           "activity-skeleton",
+          record.placeholder === "review-activity" &&
+          this._layoutProfile?.presentation !== "wide-short"
+            ? "review-skeleton"
+            : "",
           config.shadows === false ? "no-shadows" : "",
         ]
           .filter(Boolean)

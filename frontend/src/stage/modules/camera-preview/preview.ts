@@ -172,7 +172,7 @@ export class CameraPreviewModule extends LitElement {
                   }}
                 >
                   <span
-                    >${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME })) : this.localize("camera_groups.all")}</span
+                    >${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME }), this.localize("camera_groups.provider_source")) : this.localize("camera_groups.all")}</span
                   >${renderIcon("chevronDown")}
                 </button>
               `
@@ -272,6 +272,7 @@ export class CameraPreviewModule extends LitElement {
                 group,
                 this._groups.groups,
                 this.localize("camera_groups.custom_source", { app: APP_NAME }),
+                this.localize("camera_groups.provider_source"),
               ),
             })),
           ]} @${groupSelectionEvent}=${(

@@ -152,6 +152,10 @@ export const stageRuntimeStyles = css`
     padding: 0 var(--wzc-event-list-padding) var(--wzc-event-list-padding);
   }
 
+  .activity-skeleton.review-skeleton {
+    --wzc-event-tile-block-size: var(--wzc-review-tile-block-size);
+  }
+
   .activity-skeleton-row {
     display: block;
     block-size: var(--wzc-event-tile-block-size);

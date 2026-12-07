@@ -163,8 +163,15 @@ export const cameraGroupsPanelStyles = css`
     border: 1px solid var(--wzc-color-border-danger);
     border-radius: var(--wzc-radius-medium);
   }
-  .confirm span {
+  .confirm-copy {
     flex: 1 1 12rem;
+    display: grid;
+    gap: 0.35rem;
+    overflow-wrap: anywhere;
+  }
+  .source-removal-warning {
+    color: var(--wzc-color-text-1);
+    font-weight: var(--wzc-font-weight-semibold);
   }
   .hint {
     margin: 0;

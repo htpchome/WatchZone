@@ -4104,14 +4104,6 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(neutralReviewActionColors).not.toContain("rgb(219, 68, 55)");
   expect(neutralReviewActionColors).not.toContain("rgb(255, 166, 0)");
   expect(neutralReviewActionColors).not.toContain("rgb(67, 160, 71)");
-  const analysisTopBeforeExport = await analysisTitle.evaluate((element) => {
-    const tile = element.closest(".tile");
-    if (!tile)
-      throw new Error("Expected the AI title inside an activity tile.");
-    return (
-      element.getBoundingClientRect().top - tile.getBoundingClientRect().top
-    );
-  });
   const standardTileLayout = await analysisTitle.evaluate((element) => {
     const tile = element.closest(".tile");
     const thumbnail = tile?.querySelector(".thumbnail-wrap");
@@ -4138,12 +4130,16 @@ test("keeps activity content in an independently scrolling viewport", async ({
     const asideBounds = aside.getBoundingClientRect();
     const actionBounds = actions.getBoundingClientRect();
     const analysisBounds = element.getBoundingClientRect();
-    const metadataRows = details.querySelectorAll(".metadata");
-    const firstMetadataBounds = metadataRows[0]?.getBoundingClientRect();
-    const secondMetadataBounds = metadataRows[1]?.getBoundingClientRect();
-    if (!firstMetadataBounds || !secondMetadataBounds) {
-      throw new Error("Expected adjacent activity metadata rows.");
-    }
+    const timestamp = details.querySelector<HTMLElement>(".timestamp");
+    const time = timestamp?.querySelector<HTMLElement>(".timestamp-time");
+    const date = timestamp?.querySelector<HTMLElement>(".timestamp-date");
+    if (!timestamp || !time || !date)
+      throw new Error("Expected one Review timestamp row.");
+    const timeBounds = time.getBoundingClientRect();
+    const dateBounds = date.getBoundingClientRect();
+    const timestampText = [
+      ...timestamp.querySelectorAll<HTMLElement>(".metadata > span:last-child"),
+    ];
     return {
       actionsAfterAside: actionBounds.left >= asideBounds.right,
       actionCenterDelta: Math.abs(
@@ -4159,11 +4155,29 @@ test("keeps activity content in an independently scrolling viewport", async ({
       analysisStart: analysisBounds.left - detailBounds.left,
       asideAfterDetails: asideBounds.left >= detailBounds.right,
       badgeInset: badgeBounds.top - tileBounds.top,
+      badgePadding:
+        Number.parseFloat(getComputedStyle(badges).paddingBlockStart) +
+        Number.parseFloat(getComputedStyle(tile).borderTopWidth),
+      heightRem:
+        tileBounds.height /
+        Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+      thumbnailRatio: thumbnailBounds.width / thumbnailBounds.height,
+      timestampSameRow:
+        Math.abs(
+          timeBounds.top +
+            timeBounds.height / 2 -
+            dateBounds.top -
+            dateBounds.height / 2,
+        ) < 1,
+      timestampOrdered: timeBounds.right <= dateBounds.left + 1,
+      timestampUnclipped:
+        timestampText.length === 2 &&
+        timestampText.every((text) => text.scrollWidth <= text.clientWidth + 1),
+      timestampIconCount: timestamp.querySelectorAll(".metadata-icon").length,
       contentBelowBadges:
         detailBounds.top >= badgeBounds.bottom &&
         analysisBounds.top >= badgeBounds.bottom &&
         actionBounds.top >= badgeBounds.bottom,
-      metadataRowGap: secondMetadataBounds.top - firstMetadataBounds.bottom,
       standard: tile.classList.contains("standard"),
       thumbnailBottom: Math.abs(thumbnailBounds.bottom - tileBounds.bottom),
       thumbnailTop: Math.abs(thumbnailBounds.top - tileBounds.top),
@@ -4172,10 +4186,20 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(standardTileLayout.standard).toBe(true);
   expect(standardTileLayout.thumbnailTop).toBeLessThanOrEqual(1);
   expect(standardTileLayout.thumbnailBottom).toBeLessThanOrEqual(1);
-  expect(standardTileLayout.badgeInset).toBeGreaterThanOrEqual(13);
-  expect(standardTileLayout.analysisGap).toBeGreaterThanOrEqual(5);
+  expect(standardTileLayout.badgeInset).toBeGreaterThan(0);
+  expect(standardTileLayout.badgeInset).toBeCloseTo(
+    standardTileLayout.badgePadding,
+    1,
+  );
+  expect(standardTileLayout.heightRem).toBeCloseTo(6.3, 1);
+  expect(standardTileLayout.thumbnailRatio).toBeCloseTo(16 / 9, 2);
+  // The shorter Review row retains at least a quarter-rem below its badge lane.
+  expect(standardTileLayout.analysisGap).toBeGreaterThanOrEqual(4);
   expect(standardTileLayout.contentBelowBadges).toBe(true);
-  expect(standardTileLayout.metadataRowGap).toBeGreaterThanOrEqual(1);
+  expect(standardTileLayout.timestampSameRow).toBe(true);
+  expect(standardTileLayout.timestampOrdered).toBe(true);
+  expect(standardTileLayout.timestampUnclipped).toBe(true);
+  expect(standardTileLayout.timestampIconCount).toBe(1);
   expect(standardTileLayout.asideAfterDetails).toBe(true);
   expect(standardTileLayout.actionsAfterAside).toBe(true);
   expect(standardTileLayout.actionCenterDelta).toBeLessThanOrEqual(1);
@@ -4310,18 +4334,13 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(narrowTileLayout.height).toBeCloseTo(mediumTileLayout.height, 0);
 
   await page.setViewportSize({ height: 844, width: 495 });
-  await expect(
-    page.locator("wzc-reviews .badges .badge-summary:not([hidden])").first(),
-  ).toContainText("more");
   const compactTileLayout = await analysisTitle.evaluate((element) => {
     const tile = element.closest(".tile");
     const actions = tile?.querySelector<HTMLElement>(".actions");
     const badges = tile?.querySelector<HTMLElement>(".badges");
     const details = tile?.querySelector<HTMLElement>(".details");
     const list = (element.getRootNode() as ShadowRoot).host;
-    const summary = badges?.querySelector<HTMLElement>(
-      ".badge-summary:not([hidden])",
-    );
+    const summary = badges?.querySelector<HTMLElement>(".badge-summary");
     if (!tile || !actions || !badges || !details || !list || !summary) {
       throw new Error("Expected the complete compact activity-tile grid.");
     }
@@ -4329,7 +4348,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
       ...badges.querySelectorAll<HTMLElement>("wzc-badge[data-badge-index]"),
     ];
     const visiblePrimary = primaryBadges.filter((badge) => !badge.hidden);
-    const collapsedCount = Number(summary.textContent?.match(/\d+/)?.[0] ?? 0);
+    const collapsedCount = summary.hidden
+      ? 0
+      : Number(summary.textContent?.match(/\d+/)?.[0] ?? 0);
     const metadata = [...details.querySelectorAll<HTMLElement>(".metadata")];
     const reviewState = details.querySelector<HTMLElement>(".review-state");
     return {
@@ -4343,6 +4364,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
           reviewState.scrollWidth <= reviewState.clientWidth + 1),
       height: tile.getBoundingClientRect().height,
       primaryBadgeCount: visiblePrimary.length,
+      summaryHidden: summary.hidden,
       summaryText: summary.textContent?.trim(),
       summaryVariant: summary.getAttribute("variant"),
       titleDisplay: getComputedStyle(element.querySelector("span")!).display,
@@ -4356,7 +4378,12 @@ test("keeps activity content in an independently scrolling viewport", async ({
     compactTileLayout.totalBadgeCount,
   );
   expect(compactTileLayout.badgeLaneFits).toBe(true);
-  expect(compactTileLayout.summaryText).toMatch(/^\+\d+ more$/);
+  if (!compactTileLayout.summaryHidden)
+    expect(compactTileLayout.summaryText).toMatch(/^\+\d+ more$/);
+  else
+    expect(compactTileLayout.primaryBadgeCount).toBe(
+      compactTileLayout.totalBadgeCount,
+    );
   expect(compactTileLayout.summaryVariant).toBe("neutral");
   expect(compactTileLayout.detailsUnclipped).toBe(true);
   expect(compactTileLayout.titleDisplay).toBe("none");
@@ -4766,6 +4793,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
   });
   expect(confirmColors.foreground).not.toBe(confirmColors.background);
   await exportDialog.locator("input").fill("Resident at garage");
+  const exportTileBefore = await analysisTitle.evaluate((element) => {
+    const tile = element.closest(".tile")!.getBoundingClientRect();
+    return { top: tile.top, height: tile.height };
+  });
   await confirmExport.click();
   await expect(exportDialog).not.toBeVisible();
   await expect
@@ -4786,28 +4817,40 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const exportPresentation = await page
     .locator("wzc-reviews .export-status.success")
     .evaluate((status) => {
-      const analysis = status
-        .closest(".review-aside")
-        ?.querySelector(".analysis-title");
-      if (!analysis)
-        throw new Error("Expected the AI title beside export state.");
-      const tile = status.closest(".tile");
-      if (!tile) throw new Error("Expected the export state inside a tile.");
+      const tile = status.closest(".tile")!;
+      const analysis = tile.querySelector(".analysis-title")!;
+      const tileBounds = tile.getBoundingClientRect();
+      const aiBounds = analysis.getBoundingClientRect();
+      const statusBounds = status.getBoundingClientRect();
+      const badges = [
+        ...tile.querySelectorAll<HTMLElement>(".badges wzc-badge"),
+      ].filter((badge) => !badge.hidden);
+      const overlap = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+        Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1;
       return {
-        analysisHeight: analysis.getBoundingClientRect().height,
-        analysisTop:
-          analysis.getBoundingClientRect().top -
-          tile.getBoundingClientRect().top,
-        statusHeight: status.getBoundingClientRect().height,
+        tileTop: tileBounds.top,
+        tileHeight: tileBounds.height,
+        analysisHeight: aiBounds.height,
+        statusHeight: statusBounds.height,
+        statusBelowAnalysis: statusBounds.top >= aiBounds.bottom - 1,
+        contentContained:
+          aiBounds.top >= tileBounds.top - 1 &&
+          statusBounds.bottom <= tileBounds.bottom + 1,
+        badgesUnobscured: badges.every(
+          (badge) =>
+            !overlap(badge.getBoundingClientRect(), aiBounds) &&
+            !overlap(badge.getBoundingClientRect(), statusBounds),
+        ),
       };
     });
-  expect(exportPresentation.analysisTop).toBeCloseTo(
-    analysisTopBeforeExport,
-    0,
-  );
-  expect(exportPresentation.statusHeight).toBeCloseTo(
-    exportPresentation.analysisHeight,
-    0,
+  expect(exportPresentation.tileTop).toBeCloseTo(exportTileBefore.top, 0);
+  expect(exportPresentation.tileHeight).toBeCloseTo(exportTileBefore.height, 0);
+  expect(exportPresentation.statusBelowAnalysis).toBe(true);
+  expect(exportPresentation.contentContained).toBe(true);
+  expect(exportPresentation.badgesUnobscured).toBe(true);
+  expect(exportPresentation.statusHeight).toBeLessThanOrEqual(
+    exportPresentation.analysisHeight + 1,
   );
   await page
     .locator("wzc-reviews wzc-activity-list")
@@ -4848,9 +4891,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
         statusHeight: status.getBoundingClientRect().height,
       };
     });
-  expect(progressPresentation.statusHeight).toBeCloseTo(
-    progressPresentation.analysisHeight,
-    0,
+  expect(progressPresentation.statusHeight).toBeGreaterThan(0);
+  expect(progressPresentation.statusHeight).toBeLessThanOrEqual(
+    progressPresentation.analysisHeight + 1,
   );
   expect(progressPresentation.spinnerHeight).toBeLessThanOrEqual(16);
   await analysisTitle.click();

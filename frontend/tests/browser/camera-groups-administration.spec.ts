@@ -15,6 +15,7 @@ const groups: CameraGroup[] = [
     id: "provider:doors",
     name: "Doors",
     source: "provider",
+    provider_name: "Frigate",
     scope_id: "frigate:one",
     scope_name: "Home NVR",
     entity_ids: ["camera.c1", "camera.c0"],
@@ -39,6 +40,19 @@ for (const width of [390, 1100])
     await expect(
       panel.getByRole("button", { name: "Edit Yard", exact: true }),
     ).toBeVisible();
+    await panel
+      .getByRole("button", { name: "Remove Yard", exact: true })
+      .click();
+    await expect(panel.locator(".confirm")).toContainText(
+      "Cameras and recordings will remain available",
+    );
+    await expect(panel.locator(".confirm")).not.toContainText(
+      "This also removes",
+    );
+    await panel
+      .locator(".confirm")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
     await expect(
       panel.getByRole("button", { name: "Save group order", exact: true }),
     ).toHaveCount(0);
@@ -116,7 +130,7 @@ for (const width of [390, 1100])
       });
     await expect(form).toHaveCount(0);
     await panel
-      .getByRole("button", { name: "Edit Doors", exact: true })
+      .getByRole("button", { name: "Edit Doors (Frigate)", exact: true })
       .click();
     await form.getByLabel("Group name", { exact: true }).evaluate((element) => {
       (element as HTMLElement & { value: string }).value = "Entrances";
@@ -126,16 +140,25 @@ for (const width of [390, 1100])
       .getByRole("button", { name: "Save to Home NVR", exact: true })
       .click();
     await expect(
-      panel.getByRole("button", { name: "Edit Entrances", exact: true }),
+      panel.getByRole("button", {
+        name: "Edit Entrances (Frigate)",
+        exact: true,
+      }),
     ).toBeVisible();
     await panel
-      .getByRole("button", { name: "Remove Entrances", exact: true })
+      .getByRole("button", { name: "Remove Entrances (Frigate)", exact: true })
       .click();
+    await expect(panel.locator(".confirm")).toContainText(
+      "This also removes the group from Frigate (Home NVR).",
+    );
     await panel
       .getByRole("button", { name: "Remove group", exact: true })
       .click();
     await expect(
-      panel.getByRole("button", { name: "Edit Entrances", exact: true }),
+      panel.getByRole("button", {
+        name: "Edit Entrances (Frigate)",
+        exact: true,
+      }),
     ).toHaveCount(0);
     await panel
       .getByRole("button", { name: "Add camera group", exact: true })

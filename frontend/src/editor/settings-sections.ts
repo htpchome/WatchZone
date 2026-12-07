@@ -220,6 +220,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       group,
       options.groups,
       localize("camera_groups.custom_source", { app: APP_NAME }),
+      localize("camera_groups.provider_source"),
     ),
   }));
   const selected =

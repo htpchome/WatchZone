@@ -90,6 +90,7 @@ export async function openAdministration(
                 ? {
                     scope_id: message.scope_id as string,
                     scope_name: "Home NVR",
+                    provider_name: "Frigate",
                   }
                 : {}),
               entity_ids: message.entity_ids as string[],

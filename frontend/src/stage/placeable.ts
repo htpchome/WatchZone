@@ -86,7 +86,7 @@ export interface PlaceableLoaderRegistration {
     readonly labelKey: TranslationKey;
   };
   readonly placeholder?:
-    "activity" | "camera" | "camera-navigation" | "control";
+    "activity" | "review-activity" | "camera" | "camera-navigation" | "control";
   readonly stackAccessories?: (
     config: unknown,
   ) => StageStackAccessoryConfiguration | undefined;

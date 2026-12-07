@@ -115,7 +115,10 @@ class FrigateCameraGroupsProvider:
     ) -> CameraGroupScope:
         source = await _source(hass, entity_id)
         return CameraGroupScope(
-            f"frigate:{source.entry_id}", source.name, tuple(source.cameras)
+            f"frigate:{source.entry_id}",
+            source.name,
+            tuple(source.cameras),
+            provider_name="Frigate",
         )
 
     async def async_list_groups(
