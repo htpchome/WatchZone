@@ -14,12 +14,22 @@ const ICONS = {
   viewGrid: {
     paths: [{ d: "M3 3h8v8H3V3m10 0h8v8h-8V3M3 13h8v8H3v-8m10 0h8v8h-8v-8Z" }],
   },
-  viewList: {
+  viewGridPlus: {
     paths: [
       {
-        d: "M3 4h4v4H3V4m6 0h12v4H9V4M3 10h4v4H3v-4m6 0h12v4H9v-4M3 16h4v4H3v-4m6 0h12v4H9v-4Z",
+        d: "m13 3v8h8v-8h-8m-10 18h8v-8h-8v8m0-18v8h8v-8h-8m10 13h3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z",
       },
     ],
+  },
+  viewGridMinus: {
+    paths: [
+      {
+        d: "m3 3v8h8v-8h-8zm10 0v8h8v-8h-8zm-10 10v8h8v-8h-8zm10 3v2h0.43164 2.5684 2 3v-2h-0.37305-2.627-2-2.5508-0.44922z",
+      },
+    ],
+  },
+  viewList: {
+    paths: [{ d: "M3 5H21V9H3V5M3 10H21V14H3V10M3 15H21V19H3V15Z" }],
   },
   alertCircle: {
     paths: [

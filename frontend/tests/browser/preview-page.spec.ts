@@ -3,7 +3,18 @@ import { installPreview } from "./preview-fixture";
 import type { CameraSelectionContext } from "../../src/stage/camera-selection-context";
 
 async function showFullWidth(preview: Locator): Promise<void> {
-  await preview.getByRole("button", { name: "List view", exact: true }).click();
+  const toggle = preview.getByRole("button", {
+    name: "List view",
+    exact: true,
+  });
+  if (await toggle.count()) await toggle.click();
+  else {
+    const fewer = preview.getByRole("button", {
+      name: "Fewer columns",
+      exact: true,
+    });
+    while (await fewer.isEnabled()) await fewer.click();
+  }
   await expect(preview.locator(".tiles")).not.toHaveClass(/grid/);
 }
 
@@ -84,9 +95,15 @@ for (const scenario of [
     expect(maxRight).toBeLessThanOrEqual(scenario.width + 1);
     await showFullWidth(preview);
     await expect.poll(columns).toBe(1);
-    await preview
-      .getByRole("button", { name: "Grid view", exact: true })
-      .click();
+    if (scenario.phone)
+      await preview
+        .getByRole("button", { name: "Grid view", exact: true })
+        .click();
+    else
+      for (let count = 1; count < scenario.columns; count++)
+        await preview
+          .getByRole("button", { name: "More columns", exact: true })
+          .click();
     await expect.poll(columns).toBe(scenario.columns);
     await tiles.last().scrollIntoViewIfNeeded();
     await expect(tiles.last()).toBeInViewport();

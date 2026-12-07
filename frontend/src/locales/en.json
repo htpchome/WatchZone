@@ -30,6 +30,8 @@
   "preview.title": "Camera Preview",
   "preview.grid": "Grid view",
   "preview.list": "List view",
+  "preview.fewer_columns": "Fewer columns",
+  "preview.more_columns": "More columns",
   "preview.empty": "No cameras configured.",
   "preview.snapshot_unavailable": "Snapshot unavailable",
   "preview.live_unavailable": "Live unavailable",

@@ -7853,9 +7853,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     name: "Show exports as grid",
   });
   await expect(collection).toHaveClass(/\blist\b/);
-  await expect(layoutToggle.locator("ha-icon")).toHaveAttribute(
-    "icon",
-    "mdi:view-grid",
+  await expect(layoutToggle.locator("svg path")).toHaveAttribute(
+    "d",
+    "M3 3h8v8H3V3m10 0h8v8h-8V3M3 13h8v8H3v-8m10 0h8v8h-8v-8Z",
   );
   const listThumbnailBox = await exports
     .locator(".thumbnail")
@@ -7866,9 +7866,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   const listToggle = exports.getByRole("button", {
     name: "Show exports as list",
   });
-  await expect(listToggle.locator("ha-icon")).toHaveAttribute(
-    "icon",
-    "mdi:view-list",
+  await expect(listToggle.locator("svg path")).toHaveAttribute(
+    "d",
+    "M3 5H21V9H3V5M3 10H21V14H3V10M3 15H21V19H3V15Z",
   );
   await expect(
     exports.getByRole("button", { name: "Download export" }).first(),
@@ -8447,15 +8447,8 @@ test("separates Frigate cases and uses the shared export control row", async ({
   expect(controlGeometry.layoutEndGap).toBeLessThanOrEqual(5);
   expect(controlGeometry.iconCenter).toBeCloseTo(controlGeometry.addCenter, 0);
   expect(controlGeometry.textCenter).toBeCloseTo(controlGeometry.addCenter, 0);
-  await expect
-    .poll(() =>
-      layout
-        .locator("ha-icon")
-        .evaluate((icon) =>
-          getComputedStyle(icon).getPropertyValue("--mdc-icon-size").trim(),
-        ),
-    )
-    .toBe("1.5rem");
+  await expect(layout.locator("svg")).toHaveCSS("inline-size", "24px");
+  await expect(layout.locator("svg")).toHaveCSS("block-size", "24px");
 
   await exports.evaluate(async (element) => {
     (element as HTMLElement).style.inlineSize = "320px";

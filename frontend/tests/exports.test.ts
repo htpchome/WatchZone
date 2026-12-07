@@ -192,16 +192,16 @@ describe("exports module", () => {
     const collection = module.shadowRoot?.querySelector("#exports-collection");
     expect(layoutToggle?.title).toBe("Show exports as grid");
     expect(layoutToggle?.getAttribute("aria-pressed")).toBe("false");
-    expect(layoutToggle?.querySelector("ha-icon")?.getAttribute("icon")).toBe(
-      "mdi:view-grid",
+    expect(layoutToggle?.querySelector("svg path")?.getAttribute("d")).toBe(
+      "M3 3h8v8H3V3m10 0h8v8h-8V3M3 13h8v8H3v-8m10 0h8v8h-8v-8Z",
     );
     expect(collection?.classList.contains("list")).toBe(true);
     layoutToggle?.click();
     await module.updateComplete;
     expect(layoutToggle?.title).toBe("Show exports as list");
     expect(layoutToggle?.getAttribute("aria-pressed")).toBe("true");
-    expect(layoutToggle?.querySelector("ha-icon")?.getAttribute("icon")).toBe(
-      "mdi:view-list",
+    expect(layoutToggle?.querySelector("svg path")?.getAttribute("d")).toBe(
+      "M3 5H21V9H3V5M3 10H21V14H3V10M3 15H21V19H3V15Z",
     );
     expect(collection?.classList.contains("grid")).toBe(true);
     layoutToggle?.click();

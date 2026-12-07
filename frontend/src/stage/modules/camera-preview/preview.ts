@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { renderIcon } from "../../../ui/icons";
 import {
   CAMERA_PREVIEW_TAG,
@@ -52,6 +53,7 @@ export class CameraPreviewModule extends LitElement {
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
     _grid: { state: true },
+    _columns: { state: true },
     _refreshRevision: { state: true },
   };
   public cameras: readonly CameraConfig[] = [];
@@ -67,6 +69,7 @@ export class CameraPreviewModule extends LitElement {
   public roundedCorners = true;
   public shadows = true;
   private _grid = true;
+  private _columns = 3;
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
   private readonly _observed = new Set<Element>();
@@ -107,6 +110,8 @@ export class CameraPreviewModule extends LitElement {
 
   protected render() {
     const hidden = document.visibilityState !== "visible";
+    const phone = CLIENT_PROFILE.isPhone;
+    const columns = phone ? (this._grid ? 2 : 1) : this._columns;
     return staticHtml`<section
       class="viewport"
       aria-label=${this.localize("preview.title")}
@@ -114,21 +119,53 @@ export class CameraPreviewModule extends LitElement {
       <header class="toolbar">
         <h2>${this.localize("preview.title")}</h2>
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
-        <button
-          class="wzc-toolbar-icon-button"
-          type="button"
-          aria-label=${this.localize(this._grid ? "preview.list" : "preview.grid")}
-          title=${this.localize(this._grid ? "preview.list" : "preview.grid")}
-          aria-pressed=${String(this._grid)}
-          @click=${() => {
-            this._grid = !this._grid;
-          }}
-        >
-          ${renderIcon(this._grid ? "viewList" : "viewGrid")}
-        </button>
+        ${
+          phone
+            ? html`
+                <button
+                  class="wzc-toolbar-icon-button"
+                  type="button"
+                  aria-label=${this.localize(this._grid ? "preview.list" : "preview.grid")}
+                  title=${this.localize(this._grid ? "preview.list" : "preview.grid")}
+                  aria-pressed=${String(this._grid)}
+                  @click=${() => {
+                    this._grid = !this._grid;
+                  }}
+                >
+                  ${renderIcon(this._grid ? "viewList" : "viewGrid")}
+                </button>
+              `
+            : html`
+                <button
+                  class="wzc-toolbar-icon-button"
+                  type="button"
+                  aria-label=${this.localize("preview.fewer_columns")}
+                  title=${this.localize("preview.fewer_columns")}
+                  ?disabled=${columns <= 1}
+                  @click=${() => {
+                    this._columns = Math.max(1, this._columns - 1);
+                  }}
+                >
+                  ${renderIcon("viewGridMinus")}
+                </button>
+                <button
+                  class="wzc-toolbar-icon-button"
+                  type="button"
+                  aria-label=${this.localize("preview.more_columns")}
+                  title=${this.localize("preview.more_columns")}
+                  ?disabled=${columns >= 5}
+                  @click=${() => {
+                    this._columns = Math.min(5, this._columns + 1);
+                  }}
+                >
+                  ${renderIcon("viewGridPlus")}
+                </button>
+              `
+        }
       </header>
       <div
-        class=${`tiles${this._grid ? " grid" : ""}${CLIENT_PROFILE.isPhone ? " phone" : ""}${this.roundedCorners ? "" : " square"}${this.shadows ? "" : " no-shadows"}`}
+        style=${styleMap({ "--wzc-preview-columns": String(columns) })}
+        class=${`tiles${columns > 1 ? " grid" : ""}${this.roundedCorners ? "" : " square"}${this.shadows ? "" : " no-shadows"}`}
         @${previewSelectionEvent}=${this._selectCamera}
       >
         ${repeat(

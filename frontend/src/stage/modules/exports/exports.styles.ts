@@ -108,7 +108,10 @@ export const exportsStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
-  .case-control ha-icon {
+  .case-control ha-icon,
+  .case-control svg {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     display: block;
     flex: 0 0 1.5rem;
     --mdc-icon-size: 1.5rem;

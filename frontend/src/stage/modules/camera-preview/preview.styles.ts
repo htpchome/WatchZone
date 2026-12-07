@@ -1,5 +1,4 @@
 import { css } from "lit";
-import { responsiveWidths } from "../../../styles/responsive-widths";
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const cameraPreviewStyles = css`
@@ -40,7 +39,10 @@ export const cameraPreviewStyles = css`
   }
   .tiles {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(
+      var(--wzc-preview-columns, 3),
+      minmax(0, 1fr)
+    );
     align-content: start;
     gap: var(--wzc-stage-module-gap);
     overflow: auto;
@@ -51,12 +53,6 @@ export const cameraPreviewStyles = css`
     padding: 2px 2px calc(2px + var(--wzc-card-scroll-edge-clearance, 0px));
     scrollbar-gutter: stable;
   }
-  .tiles.grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  }
-  .tiles.grid.phone {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .tiles.square > * {
     --wzc-live-radius: 0px;
   }
@@ -66,10 +62,5 @@ export const cameraPreviewStyles = css`
   .empty {
     color: var(--wzc-color-text-2);
     padding: 1rem;
-  }
-  @container (width < ${responsiveWidths.narrow}) {
-    .tiles.grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 `;

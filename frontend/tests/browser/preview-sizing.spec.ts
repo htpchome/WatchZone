@@ -21,12 +21,19 @@ async function geometry(preview: Locator) {
   });
 }
 
-test("standard Preview toggles fluid grid and list without replacing cameras", async ({
+test("standard Preview steps through one to five columns without replacing cameras", async ({
   page,
 }) => {
   await installPreview(page, 1100);
   const preview = page.locator("wzc-camera-preview");
-  const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
+  const fewer = preview.getByRole("button", {
+    name: "Fewer columns",
+    exact: true,
+  });
+  const more = preview.getByRole("button", {
+    name: "More columns",
+    exact: true,
+  });
   await page.locator("camera-optics-card").evaluate((element) => {
     const fixture = (
       window as unknown as {
@@ -58,15 +65,17 @@ test("standard Preview toggles fluid grid and list without replacing cameras", a
     );
   const created = await firstFactoryCount();
   expect(created).toBeGreaterThan(0);
-  const layouts = ["grid", "list", "grid"];
+  const counts = [3, 4, 5, 4, 3, 2, 1, 2, 3];
   const measurements: Awaited<ReturnType<typeof geometry>>[] = [];
-  for (const [index, layout] of layouts.entries()) {
-    await expect(control).toHaveAccessibleName(
-      layout === "grid" ? "List view" : "Grid view",
-    );
+  for (const [index, count] of counts.entries()) {
+    await expect(fewer).toHaveAttribute("title", "Fewer columns");
+    await expect(more).toHaveAttribute("title", "More columns");
+    await expect(fewer).toBeEnabled({ enabled: count > 1 });
+    await expect(more).toBeEnabled({ enabled: count < 5 });
     const value = await geometry(preview);
     expect(value.width / value.height).toBeCloseTo(16 / 9, 2);
     expect(value.overflow).toBeLessThanOrEqual(1);
+    expect(value.columns).toBe(count);
     measurements.push(value);
     expect(
       await preview.evaluate((element) => {
@@ -83,13 +92,14 @@ test("standard Preview toggles fluid grid and list without replacing cameras", a
       }),
     ).toBe(true);
     expect(await firstFactoryCount()).toBe(created);
-    if (index < layouts.length - 1) await control.click();
+    if (index < counts.length - 1)
+      await (counts[index + 1] > count ? more : fewer).click();
   }
-  expect(measurements[0].columns).toBe(3);
-  expect(measurements[1].columns).toBe(1);
-  expect(measurements[1].width).toBeGreaterThan(measurements[0].width);
-  expect(measurements[2].width).toBeCloseTo(measurements[0].width, 1);
-  await control.click();
+  expect(measurements[2].width).toBeLessThan(measurements[0].width);
+  expect(measurements[6].width).toBeGreaterThan(measurements[0].width);
+  expect(measurements[8].width).toBeCloseTo(measurements[0].width, 1);
+  await fewer.click();
+  await fewer.click();
   const last = preview.locator("[data-entity-id]").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -102,6 +112,9 @@ for (const width of [390, 844])
     await installPreview(page, width, true, width === 844 ? 390 : 900);
     const preview = page.locator("wzc-camera-preview");
     const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
+    await expect(
+      preview.getByRole("button", { name: /^(More|Fewer) columns$/ }),
+    ).toHaveCount(0);
     await expect(control).toHaveAccessibleName("List view");
     expect((await geometry(preview)).columns).toBe(2);
     await control.click();
@@ -114,17 +127,26 @@ for (const width of [390, 844])
     expect((await geometry(preview)).columns).toBe(2);
   });
 
-test("standard layouts stay inside a narrow card", async ({ page }) => {
+test("standard column choices stay inside a narrow card", async ({ page }) => {
   await installPreview(page, 320);
   const preview = page.locator("wzc-camera-preview");
-  const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
-  for (let step = 0; step < 2; step++) {
+  const fewer = preview.getByRole("button", {
+    name: "Fewer columns",
+    exact: true,
+  });
+  const more = preview.getByRole("button", {
+    name: "More columns",
+    exact: true,
+  });
+  await fewer.click();
+  await fewer.click();
+  for (let count = 1; count <= 5; count++) {
     const value = await geometry(preview);
-    expect(value.columns).toBe(step === 0 ? 2 : 1);
+    expect(value.columns).toBe(count);
     expect(value.left).toBeGreaterThanOrEqual(value.gridLeft - 1);
     expect(value.right).toBeLessThanOrEqual(value.gridRight + 1);
     expect(value.overflow).toBeLessThanOrEqual(1);
     expect(value.width / value.height).toBeCloseTo(16 / 9, 2);
-    await control.click();
+    if (count < 5) await more.click();
   }
 });

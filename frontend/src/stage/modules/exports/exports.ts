@@ -319,10 +319,7 @@ export class ExportsModule extends LitElement {
       aria-pressed=${this._layout === "grid"}
       @click=${this._toggleLayout}
     >
-      <ha-icon
-        icon=${this._layout === "list" ? "mdi:view-grid" : "mdi:view-list"}
-        aria-hidden="true"
-      ></ha-icon>
+      ${renderIcon(this._layout === "list" ? "viewGrid" : "viewList")}
     </button>`;
   }
 
