@@ -2,7 +2,7 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.159"
+VERSION = "0.0.5-dev.160"
 CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"

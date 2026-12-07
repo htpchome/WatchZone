@@ -54,6 +54,7 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
       preview_page: {
+        include_groups: true,
         live: "alert",
         highlight: "both",
         takeover: "off",

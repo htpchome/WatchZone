@@ -1,8 +1,5 @@
 import { INTEGRATION_ID } from "../core/constants";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConnection,
-} from "../core/home-assistant";
+import type { HomeAssistantApi } from "../core/home-assistant";
 
 export interface CameraGroup {
   readonly id: string;
@@ -44,26 +41,6 @@ export interface CameraGroupMutationResult {
   readonly id?: string;
 }
 
-// A successful shared-data write invalidates active readers in this HA realm.
-// Listeners own their lifecycle; this holds no card, timer or media session.
-const readers = new WeakMap<HomeAssistantConnection, Set<() => void>>();
-
-export function subscribeCameraGroupChanges(
-  api: HomeAssistantApi,
-  listener: () => void,
-): () => void {
-  let listeners = readers.get(api.identity);
-  if (!listeners) {
-    listeners = new Set();
-    readers.set(api.identity, listeners);
-  }
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) readers.delete(api.identity);
-  };
-}
-
 export async function listCameraGroups(
   api: HomeAssistantApi,
   entityIds: readonly string[],
@@ -86,15 +63,13 @@ export async function listCameraGroups(
 
 async function mutate(
   api: HomeAssistantApi,
-  action: "save" | "delete" | "reorder",
+  action: "save" | "delete",
   values: Readonly<Record<string, unknown>>,
 ): Promise<CameraGroupMutationResult> {
   const result = await api.callWS<CameraGroupMutationResult>({
     ...values,
     type: `${INTEGRATION_ID}/camera_groups/${action}`,
   });
-  for (const listener of readers.get(api.identity) ?? [])
-    queueMicrotask(listener);
   return result;
 }
 
@@ -112,12 +87,4 @@ export function deleteCameraGroup(
   id: string,
 ): Promise<CameraGroupMutationResult> {
   return mutate(api, "delete", { revision, group_id: id });
-}
-
-export function reorderCameraGroups(
-  api: HomeAssistantApi,
-  revision: number,
-  groupIds: readonly string[],
-): Promise<CameraGroupMutationResult> {
-  return mutate(api, "reorder", { revision, group_ids: groupIds });
 }

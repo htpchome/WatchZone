@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
-import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { CameraGroup } from "../../src/api/camera-groups";
 
 const groups: CameraGroup[] = [
@@ -9,8 +8,8 @@ const groups: CameraGroup[] = [
     name: "Front",
     source: "custom",
     entity_ids: [
-      "camera.preview_1",
       "camera.preview_3",
+      "camera.preview_1",
       "camera.not_configured",
     ],
     unmapped_count: 0,
@@ -22,7 +21,7 @@ const groups: CameraGroup[] = [
     source: "provider",
     scope_id: "instance",
     scope_name: "Frigate",
-    entity_ids: ["camera.preview_1", "camera.preview_2"],
+    entity_ids: ["camera.preview_2", "camera.preview_1"],
     unmapped_count: 0,
     can_edit: true,
   },
@@ -66,6 +65,10 @@ for (const phone of [false, true])
     ).toHaveCount(0);
     await picker.getByRole("radio", { name: "Front", exact: true }).click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
+    await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
+      "data-entity-id",
+      "camera.preview_3",
+    );
     await expect(first).toHaveAttribute("data-preserved", "yes");
     await expect(
       preview.locator('[data-entity-id="camera.preview_3"]'),
@@ -80,23 +83,45 @@ for (const phone of [false, true])
     await expect(
       preview.locator('[data-entity-id="camera.preview_2"]'),
     ).toBeVisible();
+    await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
+      "data-entity-id",
+      "camera.preview_2",
+    );
 
-    // A group write from the editor invalidates this active reader in the same
-    // connection realm. Removing the selected group returns to All safely.
-    await preview.evaluate(async (element) => {
+    // Administration is independently bundled. Opening the picker refreshes
+    // backend changes; removing the selected group returns safely to All.
+    await page.evaluate(() => {
       const fixture = (
         window as unknown as { previewFixture: { groups: unknown[] } }
       ).previewFixture;
       fixture.groups = [];
-      const apiPath = "/src/api/camera-groups.ts";
-      const { deleteCameraGroup } = await import(apiPath);
-      await deleteCameraGroup(
-        (element as HTMLElement & { api: HomeAssistantApi }).api,
-        1,
-        "provider:back",
-      );
     });
+    await preview.getByRole("button", { name: "Back", exact: true }).click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(8);
     await expect(preview.locator(".group-trigger")).toHaveCount(0);
     await expect(first).toHaveAttribute("data-preserved", "yes");
+  });
+
+for (const phone of [false, true])
+  test(`Preview card group opt-out avoids discovery and preserves configured camera order (${phone ? "phone" : "standard"})`, async ({
+    page,
+  }) => {
+    await installPreview(page, phone ? 390 : 1100, phone, 900, {
+      groups,
+      includeGroups: false,
+    });
+    const preview = page.locator("wzc-camera-preview");
+    await expect(preview.locator("wzc-preview-tile")).toHaveCount(8);
+    await expect(preview.locator(".group-trigger")).toHaveCount(0);
+    await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
+      "data-entity-id",
+      "camera.preview_1",
+    );
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { previewFixture: { groupCalls: string[] } })
+            .previewFixture.groupCalls,
+      ),
+    ).toEqual([]);
   });

@@ -1,9 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import {
-  listCameraGroups,
-  subscribeCameraGroupChanges,
-  type CameraGroup,
-} from "../../../api/camera-groups";
+import { listCameraGroups, type CameraGroup } from "../../../api/camera-groups";
 import type { CameraConfig } from "../../../core/config";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 
@@ -15,7 +11,7 @@ export class PreviewGroupsController implements ReactiveController {
   private _entityIds: readonly string[] = [];
   private _key = "";
   private _generation = 0;
-  private _unsubscribe?: () => void;
+  private _configured = false;
   private _connected = false;
 
   public constructor(
@@ -32,8 +28,7 @@ export class PreviewGroupsController implements ReactiveController {
   public hostDisconnected(): void {
     this._connected = false;
     this._generation++;
-    this._unsubscribe?.();
-    this._unsubscribe = undefined;
+    this._configured = false;
   }
 
   public configure(
@@ -44,12 +39,11 @@ export class PreviewGroupsController implements ReactiveController {
     if (
       this._api?.identity === api?.identity &&
       this._key === key &&
-      this._unsubscribe
+      this._configured
     )
       return;
     this._generation++;
-    this._unsubscribe?.();
-    this._unsubscribe = undefined;
+    this._configured = false;
     if (this._api?.identity !== api?.identity) {
       this.groups = [];
       this.selectedId = "";
@@ -57,10 +51,12 @@ export class PreviewGroupsController implements ReactiveController {
     this._api = api;
     this._entityIds = entityIds;
     this._key = key;
-    if (!this._connected || !api) return;
-    this._unsubscribe = subscribeCameraGroupChanges(api, () => {
-      void this.refresh();
-    });
+    if (!this._connected || !api) {
+      this.groups = [];
+      this.selectedId = "";
+      return;
+    }
+    this._configured = true;
     void this.refresh();
   }
 
@@ -97,7 +93,12 @@ export class PreviewGroupsController implements ReactiveController {
   public filter(cameras: readonly CameraConfig[]): readonly CameraConfig[] {
     const selected = this.selected;
     if (!selected) return cameras;
-    const members = new Set(selected.entity_ids);
-    return cameras.filter(({ entity_id }) => members.has(entity_id));
+    const configured = new Map(
+      cameras.map((camera) => [camera.entity_id, camera]),
+    );
+    return selected.entity_ids.flatMap((id) => {
+      const camera = configured.get(id);
+      return camera ? [camera] : [];
+    });
   }
 }

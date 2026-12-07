@@ -9,7 +9,11 @@ export async function installPreview(
   width: number,
   phone = false,
   height = 900,
-  options: { realMedia?: boolean; groups?: readonly CameraGroup[] } = {},
+  options: {
+    realMedia?: boolean;
+    groups?: readonly CameraGroup[];
+    includeGroups?: boolean;
+  } = {},
 ) {
   await page.setViewportSize({ width, height });
   if (phone)
@@ -63,6 +67,7 @@ export async function installPreview(
       }));
       const fixture = {
         groups: options.groups ?? [],
+        groupCalls: [] as string[],
         config: {} as Record<string, unknown>,
         serviceCalls: [] as unknown[],
         created: [] as string[],
@@ -198,6 +203,8 @@ export async function installPreview(
         callWS: async (message: { type: string }) => {
           if (message.type === "camera_optics/live/camera/ready")
             return { ready: false };
+          if (message.type.startsWith("camera_optics/camera_groups/"))
+            fixture.groupCalls.push(message.type);
           if (message.type === "camera_optics/camera_groups/list")
             return {
               revision: 0,
@@ -218,6 +225,9 @@ export async function installPreview(
         card_height_mode: "fit_viewport",
         card_height_mode_phone: "fit_viewport",
         cameras,
+        ...(options.includeGroups === false
+          ? { preview_page: { include_groups: false } }
+          : {}),
       };
       card.setConfig(fixture.config);
     }, options);

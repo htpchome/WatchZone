@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { buttonBaseStyles } from "../../ui/controls/button.styles";
+import { buttonBaseStyles } from "../../../ui/controls/button.styles";
 
 export const cameraGroupsPanelStyles = css`
   ${buttonBaseStyles}
@@ -29,6 +29,38 @@ export const cameraGroupsPanelStyles = css`
     gap: 0.5rem;
     margin-block: 0.65rem;
   }
+  .catalog {
+    display: grid;
+    gap: var(--wzc-sortable-gap);
+  }
+  .group-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.35rem 0.25rem 0.65rem;
+    border: 1px solid var(--wzc-sortable-border-color);
+    border-radius: var(--wzc-sortable-radius);
+    background: var(--wzc-sortable-background);
+  }
+  .members {
+    --wzc-sortable-tile-min-block-size: 2.75rem;
+    --wzc-sortable-tile-padding: 0 0.35rem;
+  }
+  .member-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--wzc-font-size-medium);
+  }
+  .member-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
   .copy {
     display: grid;
     min-inline-size: 0;
@@ -79,10 +111,48 @@ export const cameraGroupsPanelStyles = css`
     margin: 0;
     font-size: var(--wzc-font-size-medium);
   }
-  ha-input,
-  ha-selector {
-    inline-size: 100%;
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
   }
+  .field {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.3rem;
+    font-size: var(--wzc-font-size-small);
+  }
+  input,
+  select {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding: 0.5rem;
+    border: 1px solid var(--wzc-color-border-control);
+    border-radius: var(--wzc-radius-medium);
+    background: var(--wzc-color-surface);
+    color: var(--wzc-color-text-1);
+    font: inherit;
+  }
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
+  }
+  input:disabled,
+  select:disabled {
+    opacity: var(--wzc-control-disabled-opacity, 0.55);
+    cursor: not-allowed;
+  }
+  .wzc-button {
+    min-block-size: 2.75rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--wzc-color-border-control);
+    border-radius: var(--wzc-radius-medium);
+    background: var(--wzc-color-surface);
+    color: var(--wzc-color-text-1);
+  }
+
   .confirm {
     display: flex;
     flex-wrap: wrap;

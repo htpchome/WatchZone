@@ -67,6 +67,36 @@ describe("Preview group selection", () => {
     controller.hostDisconnected();
   });
 
+  it("uses per-group membership order without replacing camera objects", async () => {
+    const { controller, client } = setup();
+    vi.mocked(client.callWS).mockResolvedValue({
+      ...result,
+      groups: [
+        {
+          ...result.groups[0],
+          entity_ids: ["camera.back", "camera.front", "camera.outside_card"],
+        },
+      ],
+    });
+    controller.configure(client, ["camera.front", "camera.back"]);
+    await vi.waitFor(() => expect(controller.groups).toHaveLength(1));
+    const cameras = [
+      createDefaultCameraConfig("camera.front"),
+      createDefaultCameraConfig("camera.back"),
+    ];
+    controller.select("custom:front");
+    const ordered = controller.filter(cameras);
+    expect(ordered).toEqual([cameras[1], cameras[0]]);
+    expect(ordered[0]).toBe(cameras[1]);
+    controller.configure(undefined, ["camera.front", "camera.back"]);
+    expect(controller.groups).toEqual([]);
+    expect(controller.filter(cameras)).toBe(cameras);
+    const calls = vi.mocked(client.callWS).mock.calls.length;
+    await controller.refresh();
+    expect(client.callWS).toHaveBeenCalledTimes(calls);
+    controller.hostDisconnected();
+  });
+
   it("ignores stale requests and late disconnect completions", async () => {
     const { controller, client, failed, host } = setup();
     let old: ((value: CameraGroupListResult) => void) | undefined;

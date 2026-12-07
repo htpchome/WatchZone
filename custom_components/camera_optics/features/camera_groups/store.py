@@ -7,7 +7,6 @@ from homeassistant.helpers.storage import Store
 from ...const import DOMAIN
 from .models import (
     MAX_GROUPS,
-    MAX_ORDER,
     CameraGroupItem,
     normalize_entities,
     normalize_name,
@@ -15,7 +14,7 @@ from .models import (
 
 
 class CameraGroupStore:
-    """Persist validated custom groups and global order; never contact providers."""
+    """Persist validated custom groups and member order; never contact providers."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
@@ -23,13 +22,12 @@ class CameraGroupStore:
             hass, 1, f"{DOMAIN}.camera_groups", atomic_writes=True
         )
 
-    async def async_load(self) -> tuple[int, dict[str, CameraGroupItem], list[str]]:
+    async def async_load(self) -> tuple[int, dict[str, CameraGroupItem]]:
         revision_value = 0
         custom_groups: dict[str, CameraGroupItem] = {}
-        saved_order: list[str] = []
         stored = await self._store.async_load() or {}
         if not isinstance(stored, dict):
-            return revision_value, custom_groups, saved_order
+            return revision_value, custom_groups
         revision = stored.get("revision")
         if (
             isinstance(revision, int)
@@ -62,23 +60,14 @@ class CameraGroupStore:
                 except HomeAssistantError:
                     continue
                 custom_groups[item.id] = item
-        order = stored.get("order", [])
-        if isinstance(order, list):
-            saved_order = list(
-                dict.fromkeys(
-                    item
-                    for item in order[:MAX_ORDER]
-                    if isinstance(item, str) and len(item) <= 1000
-                )
-            )
+        # Old releases stored an app-wide group-tile order. Group membership
+        # order remains in entity_ids; the obsolete tile-order field is ignored.
 
-        return revision_value, custom_groups, saved_order
+        return revision_value, custom_groups
 
     async def async_save(
-        self, revision: int, custom: dict[str, CameraGroupItem], order: list[str]
+        self, revision: int, custom: dict[str, CameraGroupItem]
     ) -> None:
-        if len(order) > MAX_ORDER:
-            raise HomeAssistantError("Shared camera group order limit reached")
         if self._hass.state is CoreState.stopping:
             raise HomeAssistantError(
                 "Camera groups cannot be saved while Home Assistant is stopping"
@@ -89,7 +78,6 @@ class CameraGroupStore:
                 {"id": item.id, "name": item.name, "entity_ids": list(item.entity_ids)}
                 for item in custom.values()
             ],
-            "order": order,
         }
         await self._store.async_save(payload)
         # HA logs some atomic-write failures instead of raising. Its public

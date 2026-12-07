@@ -14,11 +14,6 @@ export const cardEditorStyles = css`
   [hidden] {
     display: none !important;
   }
-  .editor-tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin-block-end: 0.75rem;
-  }
 
   ha-input,
   ha-selector {
@@ -31,6 +26,9 @@ export const cardEditorStyles = css`
     color: var(--wzc-color-text-2);
     background: var(--wzc-color-fill-primary);
     border-radius: var(--wzc-radius-small);
+  }
+  .editor-guidance a {
+    color: var(--wzc-color-primary);
   }
 
   ha-selector {

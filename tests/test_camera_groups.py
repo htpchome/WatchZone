@@ -132,22 +132,6 @@ async def test_native_scope_isolation_and_all_authorized_members(hass):
     assert len(provider.groups["second"]) == 1
 
 
-async def test_order_is_shared_across_custom_native_and_partial_catalogs(hass):
-    service, provider, (front, rear, garage) = _service(hass)
-    revision, custom = await service.async_save(0, "Home", [front])
-    window = await service.async_list([front, garage], {front, rear, garage}, True)
-    ids = [item.id for item in window.groups]
-    revision = await service.async_reorder(revision, list(reversed(ids)))
-    reordered = await service.async_list([front, garage], {front, rear, garage}, True)
-    assert [item.id for item in reordered.groups] == list(reversed(ids))
-    assert (
-        provider.saved == []
-    )  # Mixed app order never rewrites Frigate's native order.
-    await service.async_reorder(revision, [custom, ids[1]])
-    final = await service.async_list([front, garage], {front, rear, garage}, True)
-    assert set(item.id for item in final.groups) == set(ids)
-
-
 async def test_external_native_changes_invalidate_optimistic_revision(hass):
     service, provider, (front, rear, _) = _service(hass)
     window = await service.async_list([front], {front, rear}, True)
@@ -185,10 +169,15 @@ async def test_failed_storage_keeps_custom_revision_and_membership(hass):
 
 
 @pytest.mark.parametrize(
-    "members", [[], ["camera.front"], ["camera.front", "camera.rear"]]
+    ("members", "expected"),
+    [
+        ([], ["birdseye", "not_in_ha"]),
+        (["camera.front"], ["front", "birdseye", "not_in_ha"]),
+        (["camera.rear", "camera.front"], ["rear", "birdseye", "front", "not_in_ha"]),
+    ],
 )
 async def test_frigate_targeted_save_preserves_metadata_and_unmapped_members(
-    monkeypatch, members
+    monkeypatch, members, expected
 ):
     source = _Source(
         "http://frigate",
@@ -199,7 +188,7 @@ async def test_frigate_targeted_save_preserves_metadata_and_unmapped_members(
     )
     groups = {
         "Outside": {
-            "cameras": ["front", "birdseye", "not_in_ha"],
+            "cameras": ["front", "birdseye", "rear", "not_in_ha"],
             "icon": "LuHouse",
             "order": 7,
         },
@@ -224,14 +213,8 @@ async def test_frigate_targeted_save_preserves_metadata_and_unmapped_members(
     params = request.call_args.kwargs["params"]
     assert request.call_args.args[2:4] == ("PUT", "api/config/set")
     assert request.call_args.kwargs["json_body"] == {"requires_restart": 0}
-    assert params == [
-        ("camera_groups.Outside.cameras", name)
-        for name in [
-            *("front" if member == "camera.front" else "rear" for member in members),
-            "birdseye",
-            "not_in_ha",
-        ]
-    ]
+    assert params == [("camera_groups.Outside.cameras", name) for name in expected]
+    assert saved.entity_ids == tuple(members)
     assert groups["Outside"]["icon"] == "LuHouse"
     assert groups["Other"]["cameras"] == ["rear"]
     assert saved.unmapped_count == 2
@@ -405,20 +388,6 @@ async def test_anchor_reassigned_instance_cannot_redirect_existing_group_write(h
     provider.async_list_groups.assert_not_called()
 
 
-async def test_global_order_preserves_undiscovered_native_slots_after_reload(hass):
-    service, _, (front, rear, garage) = _service(hass)
-    revision, custom = await service.async_save(0, "Home", [front])
-    initial = await service.async_list([front, garage], {front, rear, garage}, True)
-    native = [group.id for group in initial.groups if group.source == "provider"]
-    revision = await service.async_reorder(revision, [native[1], custom, native[0]])
-    restored, _, _ = _service(hass)
-    await restored.async_setup()
-    partial = await restored.async_list([front], {front, rear, garage}, True)
-    await restored.async_reorder(partial.revision, [native[0], custom])
-    complete = await restored.async_list([front, garage], {front, rear, garage}, True)
-    assert [group.id for group in complete.groups] == [native[1], native[0], custom]
-
-
 async def test_group_members_validate_existence_and_preserve_missing_saved_members(
     hass,
 ):
@@ -459,14 +428,16 @@ async def test_ha_swallowed_atomic_write_failure_never_advances_group_revision(
     assert window.groups == ()
 
 
-async def test_local_custom_edits_and_mixed_order_do_not_query_native_servers(hass):
+async def test_local_custom_member_reordering_does_not_query_native_servers(hass):
     service, provider, (front, rear, _) = _service(hass)
-    native = await service.async_list([front], {front, rear}, True)
+    await service.async_list([front], {front, rear}, True)
     provider.async_list_groups = AsyncMock(
         side_effect=AssertionError("Unrelated native network work")
     )
     revision, custom = await service.async_save(0, "Home", [front])
-    revision = await service.async_reorder(revision, [custom, native.groups[0].id])
+    revision, _ = await service.async_save(
+        revision, "Home", [rear, front], group_id=custom
+    )
     await service.async_delete(revision, custom)
     provider.async_list_groups.assert_not_called()
 
@@ -477,18 +448,6 @@ async def test_context_catalog_never_depends_on_another_cards_previous_discovery
     window = await service.async_list([front], {front, rear, garage}, True)
     assert [group.scope_id for group in window.groups] == ["first"]
     assert [scope.id for scope in window.scopes] == ["first"]
-
-
-async def test_confirmed_external_native_deletion_prunes_only_its_order_slot(hass):
-    service, provider, (front, rear, garage) = _service(hass)
-    initial = await service.async_list([front, garage], {front, rear, garage}, True)
-    ids = [group.id for group in initial.groups]
-    await service.async_reorder(initial.revision, ids)
-    provider.groups["first"] = []
-    await service.async_list([front], {front, rear, garage}, True)
-    stored = service._store._store.async_save.call_args.args[0]
-    assert ids[0] not in stored["order"]
-    assert ids[1] in stored["order"]
 
 
 async def test_all_cameras_api_discovers_every_authorized_instance(hass, monkeypatch):
@@ -510,15 +469,136 @@ async def test_all_cameras_api_discovers_every_authorized_instance(hass, monkeyp
     }
 
 
-async def test_first_native_discovery_after_reload_prunes_deleted_persisted_ids(hass):
+async def test_custom_member_order_is_shared_persisted_and_revision_guarded(hass):
     service, _, (front, rear, garage) = _service(hass)
-    initial = await service.async_list([front, garage], {front, rear, garage}, True)
-    ids = [group.id for group in initial.groups]
-    await service.async_reorder(initial.revision, ids)
-    restored, provider, _ = _service(hass)
+    revision, group_id = await service.async_save(0, "Home", [front, rear, garage])
+    updated_revision, _ = await service.async_save(
+        revision, "Home", [garage, front, rear], group_id=group_id
+    )
+    window = await service.async_list([], {front, rear, garage}, True)
+    assert window.groups[0].entity_ids == (garage, front, rear)
+    assert updated_revision == revision + 1
+    with pytest.raises(CameraGroupsConflict):
+        await service.async_save(
+            revision, "Home", [front, rear, garage], group_id=group_id
+        )
+    restored, _, _ = _service(hass)
     await restored.async_setup()
-    provider.groups["first"] = []
-    await restored.async_list([front], {front, rear, garage}, True)
-    stored = restored._store._store.async_save.call_args.args[0]
-    assert ids[0] not in stored["order"]
-    assert ids[1] in stored["order"]
+    shared = await restored.async_list([], {front, rear, garage}, True)
+    assert shared.groups[0].entity_ids == (garage, front, rear)
+    stored = service._store._store.async_save.call_args.args[0]
+    assert "order" not in stored
+
+
+async def test_legacy_group_tile_order_is_ignored_without_discarding_member_order(hass):
+    service, _, (front, rear, _) = _service(hass)
+    await service._store._store.async_save(
+        {
+            "revision": 7,
+            "groups": [
+                {"id": "custom:home", "name": "Home", "entity_ids": [rear, front]}
+            ],
+            "order": ["provider:obsolete", "custom:home"],
+        }
+    )
+    restored, _, _ = _service(hass)
+    await restored.async_setup()
+    window = await restored.async_list([], {front, rear}, True)
+    assert window.revision == 7
+    assert window.groups[0].entity_ids == (rear, front)
+    await restored.async_save(7, "Renamed", [rear, front], group_id="custom:home")
+    assert "order" not in restored._store._store.async_save.call_args.args[0]
+
+
+async def test_native_members_list_uses_source_group_order_not_ha_registry_order(
+    monkeypatch,
+):
+    source = _Source(
+        "http://frigate",
+        Mock(),
+        "entry",
+        "Home",
+        {"camera.front": "front", "camera.rear": "rear"},
+    )
+    groups = {
+        "Outside": {
+            "cameras": ["rear", "birdseye", "front"],
+            "icon": "LuHouse",
+            "order": 7,
+        }
+    }
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups._source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups._groups",
+        AsyncMock(return_value=groups),
+    )
+    records = await FrigateCameraGroupsProvider().async_list_groups(
+        Mock(), "camera.front"
+    )
+    assert records[0].entity_ids == ("camera.rear", "camera.front")
+    assert records[0].unmapped_count == 1
+    assert records[0].order == 7
+
+
+async def test_external_native_member_reordering_invalidates_stale_editor(hass):
+    service, provider, (front, rear, _) = _service(hass)
+    initial = await service.async_list([front], {front, rear}, True)
+    provider.groups["first"][0] = replace(
+        provider.groups["first"][0], entity_ids=(rear, front)
+    )
+    with pytest.raises(CameraGroupsConflict):
+        await service.async_save(
+            initial.revision, "Outside", [front, rear], group_id=initial.groups[0].id
+        )
+    assert not provider.saved
+    current = await service.async_list([front], {front, rear}, True)
+    assert current.groups[0].entity_ids == (rear, front)
+
+
+async def test_native_reordering_keeps_existing_group_name_and_other_settings(
+    monkeypatch,
+):
+    source = _Source(
+        "http://frigate",
+        Mock(),
+        "entry",
+        "Home",
+        {"camera.front": "front", "camera.rear": "rear"},
+    )
+    groups = {
+        "Front Yard": {
+            "cameras": ["front", "birdseye", "rear"],
+            "icon": "LuHouse",
+            "order": 7,
+        }
+    }
+    request = AsyncMock(return_value={"success": True})
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups._source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups._groups",
+        AsyncMock(return_value=groups),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups.async_request_json",
+        request,
+    )
+    saved = await FrigateCameraGroupsProvider().async_save_group(
+        Mock(),
+        "camera.front",
+        "Front Yard",
+        "Front Yard",
+        ("camera.rear", "camera.front"),
+    )
+    assert saved.id == "Front Yard"
+    assert saved.entity_ids == ("camera.rear", "camera.front")
+    assert request.call_args.kwargs["params"] == [
+        ("camera_groups.Front Yard.cameras", "rear"),
+        ("camera_groups.Front Yard.cameras", "birdseye"),
+        ("camera_groups.Front Yard.cameras", "front"),
+    ]

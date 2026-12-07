@@ -10,7 +10,6 @@ MAX_GROUPS = 128
 MAX_GROUP_MEMBERS = 256
 MAX_GROUP_NAME = 80
 MAX_SCOPES = 32
-MAX_ORDER = MAX_GROUPS * (MAX_SCOPES + 1)
 
 
 class CameraGroupsConflict(HomeAssistantError):

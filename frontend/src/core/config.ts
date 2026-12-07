@@ -42,6 +42,7 @@ export type PreviewCameraLiveMode = "detection" | "alert" | "both" | "always";
 export type PreviewSnapshotInterval = 5 | 10 | 30 | 60;
 
 export interface PreviewPageConfig {
+  readonly include_groups: boolean;
   readonly live: PreviewCameraLiveMode;
   readonly highlight: ActivityHighlightMode;
   readonly takeover: AlertTakeoverMode;
@@ -50,6 +51,7 @@ export interface PreviewPageConfig {
 }
 
 export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
+  include_groups: true,
   live: "alert",
   highlight: "both",
   takeover: "off",
@@ -979,8 +981,10 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
       throw new Error(`${APP_NAME} preview_page.${key} is invalid.`);
     }
   }
-  if (source.show_meta !== undefined && typeof source.show_meta !== "boolean") {
-    throw new Error(`${APP_NAME} preview_page.show_meta must be a boolean.`);
+  for (const key of ["show_meta", "include_groups"] as const) {
+    if (source[key] !== undefined && typeof source[key] !== "boolean") {
+      throw new Error(`${APP_NAME} preview_page.${key} must be a boolean.`);
+    }
   }
   return Object.fromEntries(
     Object.entries(DEFAULT_PREVIEW_PAGE_CONFIG).map(([key, fallback]) => [

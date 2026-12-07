@@ -87,7 +87,10 @@ def _record(name: str, raw: object, source: _Source) -> ProviderCameraGroup | No
         id=name,
         name=name,
         entity_ids=tuple(
-            entity for entity, camera in source.cameras.items() if camera in members
+            entity
+            for camera in dict.fromkeys(members)
+            for entity, native_camera in source.cameras.items()
+            if native_camera == camera
         ),
         unmapped_count=sum(camera not in known for camera in members),
         order=order if isinstance(order, int) and not isinstance(order, bool) else 0,
@@ -138,7 +141,8 @@ class FrigateCameraGroupsProvider:
     ) -> ProviderCameraGroup:
         source = await _source(hass, entity_id)
         groups = await _groups(hass, source)
-        name = "_".join(name.split())
+        # Reordering members must not rename an existing hand-authored key.
+        name = name if name == group_id else "_".join(name.split())
         if (
             not name
             or "." in name
@@ -157,12 +161,14 @@ class FrigateCameraGroupsProvider:
         if not isinstance(raw, dict):
             raise HomeAssistantError("Native camera group is invalid")
         known = set(source.cameras.values())
-        preserved = [
-            camera for camera in _members(raw.get("cameras")) if camera not in known
-        ]
-        members = list(
-            dict.fromkeys([source.cameras[entity] for entity in entity_ids] + preserved)
-        )
+        requested = iter(dict.fromkeys(source.cameras[entity] for entity in entity_ids))
+        members: list[str] = []
+        for camera in _members(raw.get("cameras")):
+            if camera not in known:
+                members.append(camera)
+            elif (replacement := next(requested, None)) is not None:
+                members.append(replacement)
+        members.extend(requested)
         # Preserve icon/order and native members (including Birdseye) absent
         # from HA's entity map. Only group fields are targeted, never full config.
         next_group = {**raw, "cameras": members}

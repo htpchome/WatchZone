@@ -82,6 +82,23 @@ describe("Preview Page configuration", () => {
     }
   });
 
+  it("round-trips the card-specific group opt-out independently of shared data", () => {
+    const config = normalizeCardConfig({
+      preview_page: { include_groups: false },
+    });
+    expect(toYamlCardConfig(config).preview_page).toEqual({
+      include_groups: false,
+    });
+    expect(
+      normalizeCardConfig(toYamlCardConfig(config)).preview_page.include_groups,
+    ).toBe(false);
+    expect(
+      toYamlCardConfig(
+        normalizeCardConfig({ preview_page: { include_groups: true } }),
+      ).preview_page,
+    ).toBeUndefined();
+  });
+
   it.each([
     null,
     [],
@@ -91,6 +108,7 @@ describe("Preview Page configuration", () => {
     { highlight: "alert" },
     { takeover: "detection" },
     { show_meta: "false" },
+    { include_groups: "true" },
     { snapshot_interval: "10" },
     { snapshot_interval: 0 },
     { snapshot_interval: 15 },

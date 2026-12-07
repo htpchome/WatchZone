@@ -50,8 +50,20 @@ if (administrationGzipBytes > 32 * 1024) {
 const entry = manifest["src/main.ts"];
 const editor = manifest["src/editor/camera-optics-card-editor.ts"];
 const cameraCapability = manifest["src/editor/camera-capability.controller.ts"];
-const cameraGroups = manifest["src/features/camera-groups/index.ts"];
-const cameraGroupsPanel = manifest["src/features/camera-groups/panel.ts"];
+const cameraGroups =
+  administrationManifest["src/features/administration/camera-groups/index.ts"];
+const cameraGroupsPanel =
+  administrationManifest["src/features/administration/camera-groups/panel.ts"];
+if (
+  !cameraGroups?.isDynamicEntry ||
+  !cameraGroupsPanel?.isDynamicEntry ||
+  administrationEagerFiles.has(cameraGroups.file) ||
+  administrationEagerFiles.has(cameraGroupsPanel.file)
+) {
+  throw new Error(
+    "Camera group management must remain lazy within administration",
+  );
+}
 const sortableList = manifest["src/ui/sortable-list/index.ts"];
 const toastRegion = manifest["src/ui/toast/region.ts"];
 const camera = manifest["src/stage/modules/camera/index.ts"];
@@ -98,8 +110,6 @@ if (!entry?.isEntry || entry.file !== "camera-optics.js") {
 for (const [name, asset] of Object.entries({
   editor,
   cameraCapability,
-  cameraGroups,
-  cameraGroupsPanel,
   sortableList,
   toastRegion,
   camera,
@@ -167,8 +177,6 @@ if (diagnosticsGzipBytes > 4 * 1024) {
 for (const [name, asset] of Object.entries({
   editor,
   cameraCapability,
-  cameraGroups,
-  cameraGroupsPanel,
   sortableList,
   toastRegion,
   camera,

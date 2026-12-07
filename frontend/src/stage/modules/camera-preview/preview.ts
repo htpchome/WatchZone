@@ -150,7 +150,7 @@ export class CameraPreviewModule extends LitElement {
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("settings")) this._startSnapshotTimer();
     this._groups.configure(
-      this.api,
+      this.settings.include_groups === false ? undefined : this.api,
       this.cameras.map(({ entity_id }) => entity_id),
     );
     if (!this._groups.groups.length) this._groupMenuOpen = false;

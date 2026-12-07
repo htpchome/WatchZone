@@ -20,7 +20,6 @@ from ...providers.camera_groups import (
 )
 from .models import (
     MAX_GROUPS,
-    MAX_ORDER,
     MAX_SCOPES,
     CameraGroupItem,
     CameraGroupsConflict,
@@ -51,23 +50,6 @@ def _native_id(scope: str, native: str) -> str:
     return f"provider:{token}"
 
 
-def _native_scope(group_id: str) -> str | None:
-    if not group_id.startswith("provider:"):
-        return None
-    try:
-        token = group_id.removeprefix("provider:")
-        value = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
-    except ValueError, UnicodeDecodeError:
-        return None
-    return (
-        value[0]
-        if isinstance(value, list)
-        and len(value) == 2
-        and all(isinstance(item, str) for item in value)
-        else None
-    )
-
-
 class CameraGroupsService:
     """One integration-owned catalog; no frontend/card-owned persistence."""
 
@@ -78,13 +60,12 @@ class CameraGroupsService:
         self._lock = asyncio.Lock()
         self._revision = 0
         self._custom: dict[str, CameraGroupItem] = {}
-        self._order: list[str] = []
         self._scopes: dict[str, _Scope] = {}
         self._native: dict[str, tuple[str, ProviderCameraGroup]] = {}
         self._initialized_scopes: set[str] = set()
 
     async def async_setup(self) -> None:
-        self._revision, self._custom, self._order = await self._store.async_load()
+        self._revision, self._custom = await self._store.async_load()
 
     async def async_list(
         self, entity_ids: list[str], allowed: set[str], can_manage: bool
@@ -136,8 +117,7 @@ class CameraGroupsService:
                     **self._custom,
                     group_id: CameraGroupItem(group_id, name, "custom", members),
                 }
-                order = list(dict.fromkeys([*self._order, group_id]))
-                await self._commit(custom, order)
+                await self._commit(custom)
                 return self._revision, group_id
             native = self._native.get(group_id) if group_id is not None else None
             if group_id is not None and native is None:
@@ -164,10 +144,7 @@ class CameraGroupsService:
             if group_id:
                 self._native.pop(group_id, None)
             self._native[saved_id] = (scope.record.id, record)
-            order = [saved_id if item == group_id else item for item in self._order]
-            if saved_id not in order:
-                order.append(saved_id)
-            await self._commit_native(order, previous_native)
+            await self._commit_native(previous_native)
             return self._revision, saved_id
 
     async def async_delete(self, expected_revision: int, group_id: str) -> int:
@@ -195,35 +172,10 @@ class CameraGroupsService:
             else:
                 raise HomeAssistantError("Camera group no longer exists")
             try:
-                await self._commit(
-                    custom, [item for item in self._order if item != group_id]
-                )
+                await self._commit(custom)
             except BaseException:
                 self._native = previous_native
                 raise
-            return self._revision
-
-    async def async_reorder(self, expected_revision: int, group_ids: list[str]) -> int:
-        async with self._lock:
-            self._check_revision(expected_revision)
-            if (
-                len(group_ids) > MAX_ORDER
-                or len(set(group_ids)) != len(group_ids)
-                or any(
-                    item not in self._custom and item not in self._native
-                    for item in group_ids
-                )
-            ):
-                raise HomeAssistantError("Camera group order is invalid")
-            # A card sees a subset of instances. Reorder those slots while
-            # retaining all other cards' groups and their relative positions.
-            selected = set(group_ids)
-            iterator = iter(group_ids)
-            order = [
-                next(iterator) if item in selected else item
-                for item in self._effective_order()
-            ]
-            await self._commit(self._custom, order)
             return self._revision
 
     async def _discover(self, entity_ids: list[str]) -> set[str]:
@@ -274,7 +226,6 @@ class CameraGroupsService:
         previous_native = dict(self._native)
         initialized = set(self._initialized_scopes)
         changed = False
-        removed_ids: set[str] = set()
         semaphore = asyncio.Semaphore(4)
 
         async def read(
@@ -303,15 +254,8 @@ class CameraGroupsService:
             after = {
                 _native_id(scope_id, item.id): item for item in records[:MAX_GROUPS]
             }
-            persisted = {
-                group_id
-                for group_id in self._order
-                if _native_scope(group_id) == scope_id
-            }
-            missing = (set(before) | persisted) - set(after)
-            if missing or (scope_id in self._initialized_scopes and before != after):
+            if scope_id in self._initialized_scopes and before != after:
                 changed = True
-                removed_ids.update(missing)
             self._initialized_scopes.add(scope_id)
             self._native = {
                 key: item for key, item in self._native.items() if item[0] != scope_id
@@ -319,14 +263,7 @@ class CameraGroupsService:
             self._native.update({key: (scope_id, item) for key, item in after.items()})
         if changed:
             try:
-                await self._commit_native(
-                    [
-                        item
-                        for item in self._effective_order()
-                        if item not in removed_ids
-                    ],
-                    previous_native,
-                )
+                await self._commit_native(previous_native)
             except BaseException:
                 self._initialized_scopes = initialized
                 raise
@@ -345,26 +282,27 @@ class CameraGroupsService:
                 "Camera groups changed in another editor; refresh before saving"
             )
 
-    def _effective_order(self) -> list[str]:
-        # Undiscovered instance IDs retain their slots after HA restarts or
-        # when another card edits only its own subset of the global catalog.
-        order = list(self._order)
-        order.extend(item for item in self._custom if item not in order)
-        order.extend(
-            key
-            for key, _ in sorted(
-                self._native.items(),
-                key=lambda item: (item[1][1].order, item[1][1].name.casefold()),
-            )
-            if key not in order
+    def _group_ids(self) -> list[str]:
+        """Group titles have deterministic order; members keep their own order."""
+        custom = sorted(
+            self._custom, key=lambda key: (self._custom[key].name.casefold(), key)
         )
-        return order
+        native = sorted(
+            self._native,
+            key=lambda key: (
+                self._scopes[self._native[key][0]].record.name.casefold(),
+                self._native[key][1].order,
+                self._native[key][1].name.casefold(),
+                key,
+            ),
+        )
+        return [*custom, *native]
 
     def _window(
         self, allowed: set[str], can_manage: bool, scope_ids: set[str]
     ) -> CameraGroupsWindow:
         groups: list[CameraGroupItem] = []
-        for group_id in self._effective_order():
+        for group_id in self._group_ids():
             if group_id in self._custom:
                 item = self._custom[group_id]
             elif group_id in self._native:
@@ -412,10 +350,10 @@ class CameraGroupsService:
         return CameraGroupsWindow(self._revision, can_manage, tuple(groups), scopes)
 
     async def _commit_native(
-        self, order: list[str], previous: dict[str, tuple[str, ProviderCameraGroup]]
+        self, previous: dict[str, tuple[str, ProviderCameraGroup]]
     ) -> None:
         try:
-            await self._commit(self._custom, order)
+            await self._commit(self._custom)
         except BaseException:
             # A remote write may already have succeeded. Keep the old local
             # view so the next fresh read detects that change and invalidates
@@ -423,11 +361,8 @@ class CameraGroupsService:
             self._native = previous
             raise
 
-    async def _commit(
-        self, custom: dict[str, CameraGroupItem], order: list[str]
-    ) -> None:
+    async def _commit(self, custom: dict[str, CameraGroupItem]) -> None:
         revision = self._revision + 1
-        await self._store.async_save(revision, custom, order)
+        await self._store.async_save(revision, custom)
         self._custom = custom
-        self._order = order
         self._revision = revision

@@ -20,7 +20,6 @@ from ..const import DOMAIN
 from ..features.camera_groups import (
     MAX_GROUP_MEMBERS,
     MAX_GROUP_NAME,
-    MAX_ORDER,
     CameraGroupsConflict,
 )
 from . import record_api_success, runtime_from_hass, send_api_error
@@ -186,41 +185,6 @@ async def ws_camera_groups_delete(
     connection.send_result(msg["id"], {"revision": revision})
 
 
-@websocket_command(
-    {
-        vol.Required("type"): f"{_PREFIX}/reorder",
-        vol.Required("revision"): _REVISION,
-        vol.Required("group_ids"): vol.All([_ID], vol.Length(max=MAX_ORDER)),
-    }
-)
-@async_response
-async def ws_camera_groups_reorder(
-    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """Change app-wide presentation order without rewriting native group order."""
-    if not _admin(connection, msg):
-        return
-    try:
-        revision = await runtime_from_hass(hass).camera_groups.async_reorder(
-            msg["revision"], msg["group_ids"]
-        )
-    except CameraGroupsConflict as err:
-        connection.send_error(msg["id"], "camera_groups_conflict", str(err))
-        return
-    except HomeAssistantError as err:
-        send_api_error(
-            connection,
-            msg["id"],
-            "camera_groups_reorder_failed",
-            "Unable to reorder camera groups",
-            err,
-            operation="Reorder camera groups",
-        )
-        return
-    record_api_success(hass, msg)
-    connection.send_result(msg["id"], {"revision": revision})
-
-
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the typed shared-group API."""
@@ -228,6 +192,5 @@ def async_register(hass: HomeAssistant) -> None:
         ws_camera_groups_list,
         ws_camera_groups_save,
         ws_camera_groups_delete,
-        ws_camera_groups_reorder,
     ):
         async_register_command(hass, handler)

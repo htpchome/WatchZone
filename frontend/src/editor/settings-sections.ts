@@ -7,9 +7,11 @@ import type {
   RecordedMediaPlayerType,
 } from "../core/config";
 import {
+  APP_NAME,
   DEFAULT_EVENT_HISTORY_DAYS,
   EDITOR_GENERAL_INFO_TAG,
   EDITOR_HEIGHT_SELECTOR_TAG,
+  INTEGRATION_ID,
   MAX_CARD_TITLE_LENGTH,
   MAX_EVENT_HISTORY_DAYS,
   MIN_EVENT_HISTORY_DAYS,
@@ -200,6 +202,25 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
   const { config, localize, onPreviewChange } = options;
   const preview = config?.preview_page;
   return html`
+    <div class="boolean-row">
+      <ha-switch
+        class="boolean-option row-boolean-option"
+        data-setting="preview-include-groups"
+        aria-label=${localize("editor.preview_include_groups")}
+        .checked=${preview?.include_groups !== false}
+        @change=${booleanControlValueChanged}
+        @value-changed=${(event: ValueChangedEvent) => onPreviewChange("include_groups", event.detail.value)}
+        ><span class="boolean-label"
+          >${localize("editor.preview_include_groups")}</span
+        ></ha-switch
+      >
+    </div>
+    <p class="editor-guidance">
+      ${localize("editor.preview_include_groups_help", { app: APP_NAME })}
+      <a href=${`/${INTEGRATION_ID}-settings`} target="_blank" rel="noopener"
+        >${localize("editor.manage_groups")}</a
+      >
+    </p>
     ${renderActivityClassificationMode(
       "preview-live",
       localize("editor.preview_camera_live"),

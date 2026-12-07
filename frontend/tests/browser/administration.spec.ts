@@ -1,100 +1,6 @@
+import { openAdministration } from "./administration-fixture";
 import { expect, test, type Page } from "@playwright/test";
-import type { HomeAssistant } from "../../src/core/home-assistant";
-import type {
-  AdministrationSettings,
-  DiagnosticRecord,
-} from "../../src/api/administration";
-
-async function openPanel(
-  page: Page,
-  width = 1100,
-  records: readonly DiagnosticRecord[] = [],
-) {
-  await page.setViewportSize({ width, height: 740 });
-  await page.route("**/administration-fixture*", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{height:100%;margin:0;font:16px sans-serif}</style></head><body><script type="module" src="/@vite/client"></script><script type="module" src="/src/features/administration/index.ts"></script></body></html>',
-    }),
-  );
-  await page.goto("/administration-fixture?config_entry=entry-1");
-  await page.waitForFunction(() => !!customElements.get("wzc-administration"));
-  await page.evaluate((records) => {
-    const panel = document.createElement(
-      "wzc-administration",
-    ) as HTMLElement & { hass: HomeAssistant };
-    const settings: AdministrationSettings = {
-      entry_id: "entry-1",
-      version: "test",
-      preloaded_cameras: ["camera.c0"],
-      camera_limit: 12,
-      diagnostic_logging: records.length > 0,
-      preload_status: [{ entity_id: "camera.c0", state: "pending" }],
-    };
-    const fixture = {
-      calls: [] as Record<string, unknown>[],
-      settings,
-      fail: false,
-      records,
-    };
-    (
-      window as unknown as { administrationFixture: typeof fixture }
-    ).administrationFixture = fixture;
-    panel.hass = {
-      states: Object.fromEntries(
-        Array.from({ length: 16 }, (_, i) => [
-          `camera.c${i}`,
-          {
-            entity_id: `camera.c${i}`,
-            state: "idle",
-            attributes: { friendly_name: `Camera ${i}` },
-          },
-        ]),
-      ),
-      connection: { subscribeMessage: async () => () => undefined },
-      callWS: async <T>(
-        message: Readonly<Record<string, unknown>>,
-      ): Promise<T> => {
-        fixture.calls.push({ ...message });
-        if (fixture.fail) throw new Error("Not available");
-        if (message.preloaded_cameras)
-          fixture.settings = {
-            ...fixture.settings,
-            preloaded_cameras: message.preloaded_cameras as string[],
-          };
-        if (typeof message.diagnostic_logging === "boolean")
-          fixture.settings = {
-            ...fixture.settings,
-            diagnostic_logging: message.diagnostic_logging,
-          };
-        return {
-          ...fixture.settings,
-          ...(message.include_diagnostics
-            ? {
-                backend_log: {
-                  enabled: fixture.settings.diagnostic_logging,
-                  record_limit: 200,
-                  estimated_byte_limit: 196608,
-                  estimated_bytes: 0,
-                  evicted_records: 0,
-                  rate_limited_events: 0,
-                  records: fixture.records,
-                },
-              }
-            : {}),
-        } as T;
-      },
-      callService: async <T>() => undefined as T,
-      hassUrl: (path) => path,
-      language: "en",
-    };
-    document.body.append(panel);
-  }, records);
-  await expect(
-    page.getByRole("heading", { name: "Preloaded Cameras" }),
-  ).toBeVisible();
-  return page.locator("wzc-administration");
-}
+import type { DiagnosticRecord } from "../../src/api/administration";
 
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
@@ -104,7 +10,7 @@ test("isolated panel saves settings and bounds camera selection", async ({
 }) => {
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
-  await openPanel(page);
+  await openAdministration(page);
   expect(
     await page.evaluate(
       () => customElements.get("camera-optics-card") === undefined,
@@ -131,7 +37,7 @@ test("isolated panel saves settings and bounds camera selection", async ({
 test("phone panel reaches final camera and diagnostics while retaining drafts", async ({
   page,
 }) => {
-  const panel = await openPanel(page, 390);
+  const panel = await openAdministration(page, 390);
   await camera(page, 1).check();
   await camera(page, 15).scrollIntoViewIfNeeded();
   await expect(camera(page, 15)).toBeInViewport();
@@ -169,7 +75,7 @@ test("phone panel reaches final camera and diagnostics while retaining drafts", 
 });
 
 test("failed saves retain selections and support retry", async ({ page }) => {
-  await openPanel(page);
+  await openAdministration(page);
   await camera(page, 1).check();
   await page.evaluate(() => {
     (
@@ -226,7 +132,7 @@ for (const width of [390, 1100]) {
         repeat_count: 1,
       },
     ];
-    const panel = await openPanel(page, width, records);
+    const panel = await openAdministration(page, width, records);
     await page.getByRole("tab", { name: "Diagnostics", exact: true }).click();
     const log = page.getByRole("list", { name: "Activity log" });
     await expect(log).toBeVisible();

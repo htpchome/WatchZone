@@ -1,12 +1,15 @@
 import { html, LitElement, nothing } from "lit";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
   ADMINISTRATION_TAG,
+  CAMERA_GROUPS_PANEL_TAG,
   APP_NAME,
   INTEGRATION_ID,
 } from "../../core/constants";
 import {
   homeAssistantLocale,
+  createHomeAssistantApi,
   type HomeAssistant,
 } from "../../core/home-assistant";
 import {
@@ -24,6 +27,8 @@ import english from "../../locales/administration/en.json";
 import { AdministrationController } from "./administration.controller";
 import { administrationStyles } from "./administration.styles";
 
+const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
+
 /** A separate HA panel: no card, Stage, provider, or media-session dependencies. */
 export class AdministrationPanel extends LitElement {
   public static properties = {
@@ -32,6 +37,8 @@ export class AdministrationPanel extends LitElement {
     route: { attribute: false },
     narrow: { type: Boolean },
     _section: { state: true },
+    _groupsLoaded: { state: true },
+    _groupsFailed: { state: true },
     _search: { state: true },
     _problemsOnly: { state: true },
   };
@@ -45,7 +52,10 @@ export class AdministrationPanel extends LitElement {
   public panel?: { config?: { entry_id?: string } };
   public route?: { path?: string };
   public narrow = false;
-  private _section: "cameras" | "diagnostics" = "cameras";
+  private _section: "cameras" | "groups" | "diagnostics" = "cameras";
+  private _groupsLoaded = false;
+  private _groupsFailed = false;
+  private _groupsLoading?: Promise<void>;
   private _search = "";
   private _problemsOnly = false;
   private readonly _locale = new LocalizationController(this);
@@ -103,7 +113,7 @@ export class AdministrationPanel extends LitElement {
       </header>
       <main>
         <nav role="tablist" aria-label=${t("administration.title")}>
-          ${(["cameras", "diagnostics"] as const).map(
+          ${(["cameras", "groups", "diagnostics"] as const).map(
             (section) => html`
               <button
                 class="wzc-button tab"
@@ -112,11 +122,12 @@ export class AdministrationPanel extends LitElement {
                 aria-selected=${this._section === section}
                 @click=${() => {
                   this._section = section;
+                  if (section === "groups") this._loadGroups();
                   if (section === "diagnostics" && !state.settings?.backend_log)
                     void state.refresh(true);
                 }}
               >
-                ${t(section === "cameras" ? "administration.cameras" : "administration.diagnostics")}
+                ${t(section === "cameras" ? "administration.cameras" : section === "groups" ? "administration.groups" : "administration.diagnostics")}
               </button>
             `,
           )}
@@ -139,12 +150,50 @@ export class AdministrationPanel extends LitElement {
                     : nothing
                 }
               `
-            : this._section === "cameras"
-              ? this._renderCameras()
-              : this._renderDiagnostics()
+            : this._section === "groups"
+              ? this._renderGroups()
+              : this._section === "cameras"
+                ? this._renderCameras()
+                : this._renderDiagnostics()
         }
       </main>
     `;
+  }
+
+  private _loadGroups(): void {
+    if (this._groupsLoaded || this._groupsLoading) return;
+    this._groupsFailed = false;
+    this._groupsLoading = import("./camera-groups")
+      .then((module) => module.ensureCameraGroupsPanel())
+      .then(() => {
+        this._groupsLoaded = true;
+      })
+      .catch(() => {
+        this._groupsFailed = true;
+      })
+      .finally(() => {
+        this._groupsLoading = undefined;
+        if (this.isConnected) this.requestUpdate();
+      });
+  }
+
+  private _renderGroups() {
+    const t = localizeAdditionalCatalog(
+      english,
+      this.hass?.locale?.language ?? this.hass?.language,
+    );
+    if (this._groupsLoaded)
+      return staticHtml`
+      <${cameraGroupsPanelTag}
+        .hass=${this.hass}
+        .api=${this.hass ? createHomeAssistantApi(this.hass) : undefined}
+        .localize=${t}
+        .active=${true}
+      ></${cameraGroupsPanelTag}>`;
+    return html`<p role=${this._groupsFailed ? "alert" : "status"}>
+        ${t(this._groupsFailed ? "camera_groups.load_failed" : "camera_groups.loading")}
+      </p>
+      ${this._groupsFailed ? html`<button class="wzc-button" @click=${this._loadGroups}>${t("administration.retry")}</button>` : nothing}`;
   }
 
   private _renderCameras() {

@@ -20,8 +20,8 @@ export const sortableTileStyles = css`
     align-items: center;
     gap: 0.65rem;
     box-sizing: border-box;
-    min-block-size: 3.5rem;
-    padding: 0.45rem 0.65rem;
+    min-block-size: var(--wzc-sortable-tile-min-block-size, 3.5rem);
+    padding: var(--wzc-sortable-tile-padding, 0.45rem 0.65rem);
     color: var(--wzc-sortable-color);
     background: var(--wzc-sortable-background);
     border: 1px solid var(--wzc-sortable-border-color);

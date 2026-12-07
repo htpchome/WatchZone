@@ -17,7 +17,7 @@ class CameraGroupScope:
 
 @dataclass(frozen=True, slots=True)
 class ProviderCameraGroup:
-    """A native group without exposing provider configuration to clients."""
+    """A native group with entity_ids in its persisted member order."""
 
     id: str
     name: str
@@ -48,7 +48,7 @@ class CameraGroupsProvider(Protocol):
         name: str,
         entity_ids: tuple[str, ...],
     ) -> ProviderCameraGroup:
-        """Create or update, preserving native metadata and unmapped members."""
+        """Save ordered members, preserving native metadata and unmapped members."""
 
     async def async_delete_group(
         self, hass: HomeAssistant, entity_id: str, group_id: str

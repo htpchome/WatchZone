@@ -33,7 +33,6 @@ import {
   ACCORDION_TAG,
   ACCORDION_TOGGLE_EVENT,
   CARD_TYPE,
-  CAMERA_GROUPS_PANEL_TAG,
   EDITOR_PREVIEW_DRAFT_EVENT,
   EDITOR_TAG,
   EDITOR_TEXT_PREVIEW_DELAY_MS,
@@ -86,8 +85,6 @@ import {
 } from "./interaction-settings-section";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
-import { tabStyles } from "../ui/tab.styles";
-import type { CameraGroupsPanel } from "../features/camera-groups";
 import { booleanControlStyles } from "./boolean-control.styles";
 
 interface InputElement extends HTMLElement {
@@ -149,7 +146,6 @@ const DEFAULT_LIGHT_ICON = "mdi:lightbulb";
 
 const accordionTag = unsafeStatic(ACCORDION_TAG);
 const accordionItemTag = unsafeStatic(ACCORDION_ITEM_TAG);
-const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const EDITOR_STATUS_KEY = "draft";
 
@@ -177,10 +173,6 @@ export class CardEditor extends LitElement {
       "type" in config &&
       config.type === CARD_TYPE,
   );
-  private _editorTab: "settings" | "camera-groups" = "settings";
-  private _groupsLoaded = false;
-  private _groupsLoadFailed = false;
-  private _groupsLoading?: Promise<void>;
   private _baseline?: CardConfig;
   private _baselineSignature = "";
   private _config?: CardConfig;
@@ -228,13 +220,6 @@ export class CardEditor extends LitElement {
     const firstAssignment = !this._hass;
     this._hass = value;
     this._themeProfile.setHomeAssistant(value);
-    const groups = this.renderRoot?.querySelector<CameraGroupsPanel>(
-      CAMERA_GROUPS_PANEL_TAG,
-    );
-    if (groups) {
-      groups.hass = value;
-      groups.api = createHomeAssistantApi(value);
-    }
     this._localization.setLanguage(value.locale?.language ?? value.language);
     const selectors = this.renderRoot?.querySelectorAll("ha-selector") as
       NodeListOf<SelectorElement> | undefined;
@@ -365,11 +350,6 @@ export class CardEditor extends LitElement {
         mode="inline"
         .notices=${this._toasts.notices}
       ></${toastRegionTag}>
-      <div class="editor-tabs" role="tablist" aria-label=${this._t("editor.settings_tab")}>
-        <button class="tab" type="button" role="tab" id="settings-tab" aria-controls="settings-panel" aria-selected=${String(this._editorTab === "settings")} tabindex=${this._editorTab === "settings" ? 0 : -1} @keydown=${this._handleEditorTabKey} @click=${() => this._selectEditorTab("settings")}>${this._t("editor.settings_tab")}</button>
-        <button class="tab" type="button" role="tab" id="camera-groups-tab" aria-controls="camera-groups-panel" aria-selected=${String(this._editorTab === "camera-groups")} tabindex=${this._editorTab === "camera-groups" ? 0 : -1} @keydown=${this._handleEditorTabKey} @click=${() => this._selectEditorTab("camera-groups")}>${this._t("camera_groups.title")}</button>
-      </div>
-      <div id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" ?hidden=${this._editorTab !== "settings"}>
       <${accordionTag} data-s>
         <${accordionItemTag}
           heading=${this._t("editor.camera_settings")}
@@ -559,56 +539,9 @@ export class CardEditor extends LitElement {
         </${accordionItemTag}>`
         }
       </${accordionTag}>
-      </div>
-      <div id="camera-groups-panel" role="tabpanel" aria-labelledby="camera-groups-tab" ?hidden=${this._editorTab !== "camera-groups"}>
-        ${this._groupsLoaded ? staticHtml`<${cameraGroupsPanelTag} .active=${this._editorTab === "camera-groups"} .api=${this._hass ? createHomeAssistantApi(this._hass) : undefined} .hass=${this._hass} .entityIds=${this._config?.cameras.map((camera) => camera.entity_id) ?? []} .localize=${this._localization.localize}></${cameraGroupsPanelTag}>` : this._editorTab === "camera-groups" ? (this._groupsLoadFailed ? html`<ha-button @click=${() => this._selectEditorTab("camera-groups")}>${this._t("camera_groups.retry")}</ha-button>` : html`<p role="status">${this._t("camera_groups.loading")}</p>`) : nothing}
-      </div>
       ${this._renderCameraDialog()}
       ${this._renderRemoveCameraDialog()}
     `;
-  }
-
-  private readonly _handleEditorTabKey = (event: KeyboardEvent): void => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const tab =
-      event.key === "Home"
-        ? "settings"
-        : event.key === "End"
-          ? "camera-groups"
-          : this._editorTab === "settings"
-            ? "camera-groups"
-            : "settings";
-    this._selectEditorTab(tab);
-    this.renderRoot
-      .querySelector<HTMLElement>(
-        tab === "settings" ? "#settings-tab" : "#camera-groups-tab",
-      )
-      ?.focus();
-  };
-
-  private _selectEditorTab(tab: "settings" | "camera-groups"): void {
-    this._editorTab = tab;
-    this.requestUpdate();
-    if (tab !== "camera-groups" || this._groupsLoaded || this._groupsLoading)
-      return;
-    this._groupsLoadFailed = false;
-    this._groupsLoading = import("../features/camera-groups")
-      .then((module) => module.ensureCameraGroupsPanel())
-      .then(() => {
-        this._groupsLoaded = true;
-        if (this.isConnected) this.requestUpdate();
-      })
-      .catch(() => {
-        this._groupsLoadFailed = true;
-        if (this.isConnected) {
-          this._toasts.error(this._t("camera_groups.load_failed"));
-          this.requestUpdate();
-        }
-      })
-      .finally(() => {
-        this._groupsLoading = undefined;
-      });
   }
 
   private _settingsSections?: typeof import("./settings-sections");
@@ -2214,12 +2147,7 @@ export class CardEditor extends LitElement {
     return yaml as YamlCardConfig;
   }
 
-  static styles = [
-    themeTokens,
-    tabStyles,
-    booleanControlStyles,
-    cardEditorStyles,
-  ];
+  static styles = [themeTokens, booleanControlStyles, cardEditorStyles];
 }
 
 function eventString(event: ValueChangedEvent): string {

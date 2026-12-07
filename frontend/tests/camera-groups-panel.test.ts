@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ensureCameraGroupsPanel } from "../src/features/camera-groups";
-import type { CameraGroupsPanel } from "../src/features/camera-groups";
+import { ensureCameraGroupsPanel } from "../src/features/administration/camera-groups";
+import type { CameraGroupsPanel } from "../src/features/administration/camera-groups";
+import english from "../src/locales/administration/en.json";
+import { localizeAdditionalCatalog } from "../src/core/localization";
 import type { CameraGroupListResult } from "../src/api/camera-groups";
 import type {
   HomeAssistant,
@@ -9,12 +11,8 @@ import type {
 } from "../src/core/home-assistant";
 import {
   CAMERA_GROUPS_PANEL_TAG,
-  CARD_TYPE,
-  EDITOR_TAG,
   SORTABLE_REORDER_EVENT,
 } from "../src/core/constants";
-import type { CardEditor } from "../src/editor/camera-optics-card-editor";
-import type { SortableTile } from "../src/ui/sortable-list";
 
 function harness(canManage = true) {
   let result: CameraGroupListResult = {
@@ -87,14 +85,13 @@ async function mount(canManage = true) {
   const panel = document.createElement(
     CAMERA_GROUPS_PANEL_TAG,
   ) as CameraGroupsPanel;
+  panel.localize = localizeAdditionalCatalog(english, "en");
   panel.api = fixture.api;
   panel.hass = fixture.hass;
   panel.entityIds = ["camera.one", "camera.two"];
   document.body.append(panel);
   await vi.waitFor(() =>
-    expect(
-      panel.shadowRoot?.querySelectorAll("wzc-sortable-tile"),
-    ).toHaveLength(2),
+    expect(panel.shadowRoot?.querySelectorAll(".group-tile")).toHaveLength(2),
   );
   return { ...fixture, panel };
 }
@@ -103,13 +100,15 @@ function action(
   label: string,
 ): HTMLElement & { disabled: boolean } {
   const element = [
-    ...panel.shadowRoot!.querySelectorAll<HTMLElement>("ha-button"),
+    ...panel.shadowRoot!.querySelectorAll<HTMLElement>("button.wzc-button"),
   ].find((node) => node.textContent?.trim() === label);
   expect(element, `action ${label}`).toBeDefined();
   return element as HTMLElement & { disabled: boolean };
 }
 async function setName(panel: CameraGroupsPanel, name: string) {
-  const input = panel.shadowRoot!.querySelector("ha-input") as HTMLElement & {
+  const input = panel.shadowRoot!.querySelector(
+    "input[type=text]",
+  ) as HTMLElement & {
     value: string;
   };
   input.value = name;
@@ -117,13 +116,29 @@ async function setName(panel: CameraGroupsPanel, name: string) {
   await panel.updateComplete;
 }
 async function setMembers(panel: CameraGroupsPanel, ids: string[]) {
-  panel
-    .shadowRoot!.querySelectorAll("ha-selector")[1]
-    .dispatchEvent(
-      new CustomEvent("value-changed", { detail: { value: ids } }),
-    );
-  await panel.updateComplete;
+  const current = [
+    ...panel.shadowRoot!.querySelectorAll("[data-members] wzc-sortable-tile"),
+  ].map((tile) => tile.getAttribute("item-key")!);
+  for (const id of current.filter((id) => !ids.includes(id))) {
+    (
+      panel.shadowRoot!.querySelector(
+        `[data-members] [item-key="${id}"] button`,
+      ) as HTMLButtonElement
+    ).click();
+    await panel.updateComplete;
+  }
+  for (const id of ids.filter((id) => !current.includes(id))) {
+    const select = panel.shadowRoot!.querySelector<HTMLSelectElement>(
+      "[data-member-picker]",
+    )!;
+    select.value = id;
+    select.dispatchEvent(new Event("change"));
+    await panel.updateComplete;
+    action(panel, "Add camera").click();
+    await panel.updateComplete;
+  }
 }
+
 beforeEach(async () => {
   await ensureCameraGroupsPanel();
 });
@@ -140,7 +155,7 @@ describe("shared camera group panel", () => {
       all_cameras: true,
     });
     expect(panel.shadowRoot!.textContent).toContain(
-      "cancelling the card editor does not undo",
+      "Removing a group does not remove its cameras",
     );
     action(panel, "Add camera group").click();
     await panel.updateComplete;
@@ -184,7 +199,7 @@ describe("shared camera group panel", () => {
     expect(action(panel, "Save to Security").disabled).toBe(true);
     expect(panel.shadowRoot!.textContent).toContain("will be preserved");
     const source = panel.shadowRoot!.querySelector(
-      "ha-selector",
+      "[data-source-picker]",
     ) as HTMLElement & { disabled: boolean };
     expect(source.disabled).toBe(true);
     await setName(panel, "Entrances");
@@ -201,48 +216,21 @@ describe("shared camera group panel", () => {
       }),
     );
   });
-  it("previews mixed group order without writing until explicitly saved", async () => {
-    const { panel, callWS } = await mount();
-    panel.shadowRoot!.querySelector("wzc-sortable-list")!.dispatchEvent(
-      new CustomEvent(SORTABLE_REORDER_EVENT, {
-        detail: { itemKey: "custom:yard", fromIndex: 0, toIndex: 1 },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await panel.updateComplete;
-    expect(callWS).toHaveBeenCalledTimes(1);
-    expect(
-      [...panel.shadowRoot!.querySelectorAll("wzc-sortable-tile")].map((tile) =>
-        tile.getAttribute("item-key"),
-      ),
-    ).toEqual(["provider:doors", "custom:yard"]);
-    action(panel, "Save group order").click();
-    await vi.waitFor(() =>
-      expect(callWS).toHaveBeenCalledWith({
-        type: "camera_optics/camera_groups/reorder",
-        revision: 3,
-        group_ids: ["provider:doors", "custom:yard"],
-      }),
-    );
-  });
-  it("disables handles and mutation controls for read-only users", async () => {
+  it("disables management for read-only users and exposes no global sorter", async () => {
     const { panel, callWS } = await mount(false);
-    const tiles = [
-      ...panel.shadowRoot!.querySelectorAll<SortableTile>("wzc-sortable-tile"),
-    ];
-    await Promise.all(tiles.map((tile) => tile.updateComplete));
-    expect(
-      tiles.every((tile) => tile.shadowRoot!.querySelector("button")!.disabled),
-    ).toBe(true);
+    expect(panel.shadowRoot!.querySelector("wzc-sortable-list")).toBeNull();
     expect(action(panel, "Add camera group").hasAttribute("disabled")).toBe(
       true,
     );
+    expect(
+      panel.shadowRoot!.querySelector('[aria-label="Edit Yard"]'),
+    ).toHaveProperty("disabled", true);
     action(panel, "Add camera group").click();
     await panel.updateComplete;
     expect(panel.shadowRoot!.querySelector("form")).toBeNull();
     expect(callWS).toHaveBeenCalledTimes(1);
   });
+
   it("requires confirmation before removing a group", async () => {
     const { panel, callWS } = await mount();
     (
@@ -289,34 +277,6 @@ describe("shared camera group panel", () => {
     expect(panel.shadowRoot!.querySelector("form")).not.toBeNull();
     expect(panel.shadowRoot!.textContent).not.toContain("signed URL secret");
   });
-  it("preserves unsaved ordering during refresh and resets it only on request", async () => {
-    const { panel, callWS } = await mount();
-    panel.shadowRoot!.querySelector("wzc-sortable-list")!.dispatchEvent(
-      new CustomEvent(SORTABLE_REORDER_EVENT, {
-        detail: { itemKey: "custom:yard", fromIndex: 0, toIndex: 1 },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await panel.updateComplete;
-    action(panel, "Reload groups").click();
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
-    await panel.updateComplete;
-    expect(
-      panel
-        .shadowRoot!.querySelector("wzc-sortable-tile")!
-        .getAttribute("item-key"),
-    ).toBe("provider:doors");
-    action(panel, "Reset order").click();
-    await panel.updateComplete;
-    expect(
-      panel
-        .shadowRoot!.querySelector("wzc-sortable-tile")!
-        .getAttribute("item-key"),
-    ).toBe("custom:yard");
-    expect(callWS).toHaveBeenCalledTimes(2);
-  });
-
   it("discards an unsaved group when the Home Assistant connection identity changes", async () => {
     const { panel, callWS } = await mount();
     action(panel, "Add camera group").click();
@@ -381,6 +341,7 @@ describe("shared camera group panel", () => {
       CAMERA_GROUPS_PANEL_TAG,
     ) as CameraGroupsPanel;
     panel.active = false;
+    panel.localize = localizeAdditionalCatalog(english, "en");
     panel.api = fixture.api;
     panel.hass = fixture.hass;
     panel.entityIds = ["camera.one"];
@@ -435,7 +396,7 @@ describe("shared camera group panel", () => {
     action(panel, "Reload groups").click();
     await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
     await panel.updateComplete;
-    expect(panel.shadowRoot!.querySelector("ha-input")).toHaveProperty(
+    expect(panel.shadowRoot!.querySelector("input[type=text]")).toHaveProperty(
       "value",
       "My unsaved name",
     );
@@ -448,7 +409,7 @@ describe("shared camera group panel", () => {
     );
     action(panel, "Reopen latest group").click();
     await panel.updateComplete;
-    expect(panel.shadowRoot!.querySelector("ha-input")).toHaveProperty(
+    expect(panel.shadowRoot!.querySelector("input[type=text]")).toHaveProperty(
       "value",
       "Doors",
     );
@@ -492,193 +453,94 @@ describe("shared camera group panel", () => {
     await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(3));
   });
 
-  it("blocks an old pending order after another editor reorders the groups", async () => {
-    const fixture = harness();
-    const original = fixture.callWS.getMockImplementation()!;
-    const initial = (await original({
-      type: "camera_optics/camera_groups/list",
-    })) as CameraGroupListResult;
-    let listing: CameraGroupListResult = {
-      ...initial,
-      groups: [
-        ...initial.groups,
-        {
-          id: "custom:three",
-          name: "Third group",
-          source: "custom",
-          entity_ids: [],
-          unmapped_count: 0,
-          can_edit: true,
-        },
-      ],
-    };
-    fixture.callWS.mockImplementation(async (message) => {
-      if (message.type.endsWith("/list")) return listing;
-      listing = { ...listing, revision: 5 };
-      return { revision: 5 };
-    });
-    const panel = document.createElement(
-      CAMERA_GROUPS_PANEL_TAG,
-    ) as CameraGroupsPanel;
-    panel.api = fixture.api;
-    panel.hass = fixture.hass;
-    document.body.append(panel);
+  it("shows a concrete custom destination label and maps it to custom storage", async () => {
+    const { panel, callWS } = await mount();
+    action(panel, "Add camera group").click();
+    await panel.updateComplete;
+    const destination = panel.shadowRoot!.querySelector<HTMLSelectElement>(
+      "[data-source-picker]",
+    )!;
+    expect(destination.value).toBe("custom");
+    expect(destination.selectedOptions[0].textContent?.trim()).toBe(
+      "CameraOptics custom group",
+    );
+    destination.value = "scope:one";
+    destination.dispatchEvent(new Event("change"));
+    await panel.updateComplete;
+    destination.value = "custom";
+    destination.dispatchEvent(new Event("change"));
+    await panel.updateComplete;
+    await setName(panel, "Custom again");
+    action(panel, "Save custom group").click();
     await vi.waitFor(() =>
-      expect(
-        panel.shadowRoot!.querySelectorAll("wzc-sortable-tile"),
-      ).toHaveLength(3),
-    );
-    const reorder = () =>
-      panel.shadowRoot!.querySelector("wzc-sortable-list")!.dispatchEvent(
-        new CustomEvent(SORTABLE_REORDER_EVENT, {
-          detail: { itemKey: "custom:yard", fromIndex: 0, toIndex: 1 },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    reorder();
-    await panel.updateComplete;
-    listing = {
-      ...listing,
-      revision: 4,
-      groups: [listing.groups[0], listing.groups[2], listing.groups[1]],
-    };
-    action(panel, "Reload groups").click();
-    await vi.waitFor(() => expect(fixture.callWS).toHaveBeenCalledTimes(2));
-    await panel.updateComplete;
-    expect(action(panel, "Save group order").hasAttribute("disabled")).toBe(
-      true,
-    );
-    await vi.waitFor(() =>
-      expect(panel.shadowRoot!.textContent).toContain(
-        "Groups changed elsewhere",
-      ),
-    );
-    action(panel, "Save group order").click();
-    await panel.updateComplete;
-    expect(fixture.callWS).toHaveBeenCalledTimes(2);
-    action(panel, "Reset order").click();
-    await panel.updateComplete;
-    expect(
-      [...panel.shadowRoot!.querySelectorAll("wzc-sortable-tile")].map((tile) =>
-        tile.getAttribute("item-key"),
-      ),
-    ).toEqual(["custom:yard", "custom:three", "provider:doors"]);
-    reorder();
-    await panel.updateComplete;
-    expect(action(panel, "Save group order").hasAttribute("disabled")).toBe(
-      false,
-    );
-    action(panel, "Save group order").click();
-    await vi.waitFor(() =>
-      expect(fixture.callWS).toHaveBeenCalledWith({
-        type: "camera_optics/camera_groups/reorder",
-        revision: 4,
-        group_ids: ["custom:three", "custom:yard", "provider:doors"],
+      expect(callWS).toHaveBeenCalledWith({
+        type: "camera_optics/camera_groups/save",
+        revision: 3,
+        name: "Custom again",
+        entity_ids: [],
       }),
     );
   });
 
-  it("retains a pending order and its position when an owned native rename returns a new ID", async () => {
+  it("reorders short member tiles within one group and saves their exact order", async () => {
     const { panel, callWS } = await mount();
-    const original = callWS.getMockImplementation()!;
-    let listing = (await original({
-      type: "camera_optics/camera_groups/list",
-    })) as CameraGroupListResult;
-    callWS.mockImplementation(async (message) => {
-      if (message.type.endsWith("/list")) return listing;
-      if (message.type.endsWith("/save")) {
-        listing = {
-          ...listing,
-          revision: 4,
-          groups: listing.groups.map((group) =>
-            group.id === "provider:doors"
-              ? { ...group, id: "provider:entrances", name: "Entrances" }
-              : group,
-          ),
-        };
-        return { revision: 4, id: "provider:entrances" };
-      }
-      listing = { ...listing, revision: 5 };
-      return { revision: 5 };
-    });
-    panel.shadowRoot!.querySelector("wzc-sortable-list")!.dispatchEvent(
+    (
+      panel.shadowRoot!.querySelector(
+        '[aria-label="Edit Yard"]',
+      ) as HTMLButtonElement
+    ).click();
+    await panel.updateComplete;
+    await setMembers(panel, ["camera.one", "camera.two", "camera.three"]);
+    const list = panel.shadowRoot!.querySelector("[data-members]")!;
+    list.dispatchEvent(
       new CustomEvent(SORTABLE_REORDER_EVENT, {
-        detail: { itemKey: "custom:yard", fromIndex: 0, toIndex: 1 },
+        detail: { itemKey: "camera.one", fromIndex: 0, toIndex: 2 },
         bubbles: true,
         composed: true,
       }),
     );
     await panel.updateComplete;
-    (
-      panel.shadowRoot!.querySelector(
-        '[aria-label="Edit Doors"]',
-      ) as HTMLButtonElement
-    ).click();
-    await panel.updateComplete;
-    await setName(panel, "Entrances");
-    action(panel, "Save to Security").click();
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(3));
-    await panel.updateComplete;
     expect(
-      [...panel.shadowRoot!.querySelectorAll("wzc-sortable-tile")].map((tile) =>
+      [...list.querySelectorAll("wzc-sortable-tile")].map((tile) =>
         tile.getAttribute("item-key"),
       ),
-    ).toEqual(["provider:entrances", "custom:yard"]);
-    expect(action(panel, "Save group order").hasAttribute("disabled")).toBe(
-      false,
-    );
-    action(panel, "Save group order").click();
+    ).toEqual(["camera.two", "camera.three", "camera.one"]);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(panel.shadowRoot!.textContent).not.toContain("Save group order");
+    action(panel, "Save custom group").click();
     await vi.waitFor(() =>
       expect(callWS).toHaveBeenCalledWith({
-        type: "camera_optics/camera_groups/reorder",
-        revision: 4,
-        group_ids: ["provider:entrances", "custom:yard"],
+        type: "camera_optics/camera_groups/save",
+        revision: 3,
+        group_id: "custom:yard",
+        name: "Yard",
+        entity_ids: ["camera.two", "camera.three", "camera.one"],
       }),
     );
   });
 
-  it("retains Settings DOM and its dirty-state lifecycle across the lazy groups tab", async () => {
-    await import("../src/editor/camera-optics-card-editor");
-    const fixture = harness();
-    const editor = document.createElement(EDITOR_TAG) as CardEditor;
-    editor.setConfig({
-      type: CARD_TYPE,
-      cameras: [{ entity_id: "camera.one" }],
-    });
-    editor.hass = fixture.hass;
-    const changed = vi.fn();
-    editor.addEventListener("config-changed", changed);
-    document.body.append(editor);
-    await editor.updateComplete;
-    const settings = editor.shadowRoot!.querySelector("[data-s]");
-    expect(fixture.callWS).not.toHaveBeenCalled();
+  it("removes membership without deleting a camera and restores the no-op save state", async () => {
+    const { panel, callWS } = await mount();
     (
-      editor.shadowRoot!.querySelector(
-        "#camera-groups-tab",
+      panel.shadowRoot!.querySelector(
+        '[aria-label="Edit Yard"]',
       ) as HTMLButtonElement
     ).click();
-    await vi.waitFor(() =>
-      expect(
-        editor.shadowRoot!.querySelector(CAMERA_GROUPS_PANEL_TAG),
-      ).not.toBeNull(),
+    await panel.updateComplete;
+    await setMembers(panel, ["camera.one", "camera.two"]);
+    expect(action(panel, "Save custom group").hasAttribute("disabled")).toBe(
+      false,
     );
-    expect(editor.shadowRoot!.querySelector("[data-s]")).toBe(settings);
-    expect(
-      editor
-        .shadowRoot!.querySelector("#settings-panel")!
-        .hasAttribute("hidden"),
-    ).toBe(true);
     (
-      editor.shadowRoot!.querySelector("#settings-tab") as HTMLButtonElement
+      panel.shadowRoot!.querySelector(
+        '[aria-label="Remove two from group"]',
+      ) as HTMLButtonElement
     ).click();
-    await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelector("[data-s]")).toBe(settings);
-    expect(
-      editor
-        .shadowRoot!.querySelector("#settings-panel")!
-        .hasAttribute("hidden"),
-    ).toBe(false);
-    expect(changed).not.toHaveBeenCalled();
+    await panel.updateComplete;
+    expect(action(panel, "Save custom group").hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(panel.hass!.states["camera.two"]).toBeDefined();
   });
 });
