@@ -134,7 +134,7 @@ for (const scenario of [
         (await rows.first().boundingBox())!.y,
       );
     } else {
-      await expect(tile.locator(".timestamp .metadata-icon")).toHaveCount(1);
+      await expect(tile.locator(".timestamp .metadata-icon")).toHaveCount(2);
       const time = (await tile.locator(".timestamp-time").boundingBox())!;
       const date = (await tile.locator(".timestamp-date").boundingBox())!;
       expect(time.width).toBeGreaterThan(0);
@@ -162,6 +162,26 @@ for (const scenario of [
           value.scroll,
           `Full timestamp text remains readable: ${value.text}`,
         ).toBeLessThanOrEqual(value.client + 1);
+    }
+    if (!dense) {
+      await expect(tile.locator(".review-footer .review-state")).toHaveCount(1);
+      const centers = await tile
+        .locator(".review-footer button")
+        .evaluateAll((controls) =>
+          controls.map((control) => {
+            const box = control.getBoundingClientRect();
+            return box.top + box.height / 2;
+          }),
+        );
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(
+        1,
+      );
+      const footer = (await tile.locator(".review-footer").boundingBox())!;
+      expect(box.y + box.height - footer.y - footer.height).toBeLessThanOrEqual(
+        4,
+      );
+    } else {
+      await expect(tile.locator(".review-footer")).toHaveCount(0);
     }
     const content = await tile.evaluate((element) => {
       const box = element.getBoundingClientRect();

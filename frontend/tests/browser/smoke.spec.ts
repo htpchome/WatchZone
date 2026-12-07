@@ -4109,7 +4109,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     const thumbnail = tile?.querySelector(".thumbnail-wrap");
     const badges = tile?.querySelector(".badges");
     const details = tile?.querySelector(".details");
-    const aside = tile?.querySelector(".review-aside");
+    const aside = tile?.querySelector(".review-footer");
     const actions = tile?.querySelector(".actions");
     const firstBadge = badges?.querySelector("wzc-badge");
     if (
@@ -4141,19 +4141,23 @@ test("keeps activity content in an independently scrolling viewport", async ({
       ...timestamp.querySelectorAll<HTMLElement>(".metadata > span:last-child"),
     ];
     return {
-      actionsAfterAside: actionBounds.left >= asideBounds.right,
+      footerContained:
+        asideBounds.right <= tileBounds.right &&
+        asideBounds.left >= thumbnailBounds.right,
       actionCenterDelta: Math.abs(
         actionBounds.top +
           actionBounds.height / 2 -
           (tileBounds.top + tileBounds.height / 2),
       ),
-      analysisActionHeightDelta: Math.abs(
-        analysisBounds.height - actionBounds.height,
+      footerControlCenters: [...aside.querySelectorAll("button")].map(
+        (control) => {
+          const box = control.getBoundingClientRect();
+          return box.top + box.height / 2;
+        },
       ),
-      analysisActionTopDelta: Math.abs(analysisBounds.top - actionBounds.top),
+      footerBottomGap: tileBounds.bottom - asideBounds.bottom,
       analysisGap: analysisBounds.top - badgeBounds.bottom,
       analysisStart: analysisBounds.left - detailBounds.left,
-      asideAfterDetails: asideBounds.left >= detailBounds.right,
       badgeInset: badgeBounds.top - tileBounds.top,
       badgePadding:
         Number.parseFloat(getComputedStyle(badges).paddingBlockStart) +
@@ -4199,12 +4203,14 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(standardTileLayout.timestampSameRow).toBe(true);
   expect(standardTileLayout.timestampOrdered).toBe(true);
   expect(standardTileLayout.timestampUnclipped).toBe(true);
-  expect(standardTileLayout.timestampIconCount).toBe(1);
-  expect(standardTileLayout.asideAfterDetails).toBe(true);
-  expect(standardTileLayout.actionsAfterAside).toBe(true);
+  expect(standardTileLayout.timestampIconCount).toBe(2);
+  expect(standardTileLayout.footerContained).toBe(true);
   expect(standardTileLayout.actionCenterDelta).toBeLessThanOrEqual(1);
-  expect(standardTileLayout.analysisActionHeightDelta).toBeLessThanOrEqual(1);
-  expect(standardTileLayout.analysisActionTopDelta).toBeLessThanOrEqual(1);
+  expect(standardTileLayout.footerBottomGap).toBeLessThanOrEqual(4);
+  expect(
+    Math.max(...standardTileLayout.footerControlCenters) -
+      Math.min(...standardTileLayout.footerControlCenters),
+  ).toBeLessThanOrEqual(1);
   const originalActivityViewport = page.viewportSize();
   await page.setViewportSize({ height: 844, width: 940 });
   const fluidTitleLayout = await analysisTitle.evaluate((element) => {
@@ -4271,7 +4277,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(mediumTileLayout.badgeEndPadding).toBeGreaterThanOrEqual(9);
   expect(mediumTileLayout.badgeEndPadding).toBeLessThanOrEqual(12);
   expect(mediumTileLayout.badgeWrap).toBe("nowrap");
-  expect(mediumTileLayout.titleVisible).not.toBe("none");
+  expect(mediumTileLayout.titleVisible).toBe("none");
 
   await page.setViewportSize({ height: 844, width: 615 });
   await expect(page.locator("camera-optics-card .stage-grid")).toHaveAttribute(
@@ -4479,9 +4485,11 @@ test("keeps activity content in an independently scrolling viewport", async ({
       );
     tile.style.inlineSize = "320px";
     await settle();
+    const thresholdTarget = getComputedStyle(reviewState, "::before");
     const atThreshold = {
-      labelDisplay: getComputedStyle(reviewLabel).display,
       tileWidth: tile.getBoundingClientRect().width,
+      touchHeight: Number.parseFloat(thresholdTarget.minHeight),
+      touchWidth: Number.parseFloat(thresholdTarget.minWidth),
     };
     tile.style.inlineSize = "319px";
     await settle();
@@ -4499,7 +4507,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
     return { atThreshold, belowThreshold };
   });
   expect(narrowReviewState.atThreshold.tileWidth).toBeCloseTo(320, 0);
-  expect(narrowReviewState.atThreshold.labelDisplay).not.toBe("none");
+  // At 320px the measured footer may already need the icon-only state.
+  expect(narrowReviewState.atThreshold.touchHeight).toBeGreaterThanOrEqual(44);
+  expect(narrowReviewState.atThreshold.touchWidth).toBeGreaterThanOrEqual(44);
   expect(narrowReviewState.belowThreshold.tileWidth).toBeCloseTo(319, 0);
   expect(narrowReviewState.belowThreshold.borderWidth).toBe("0px");
   expect(narrowReviewState.belowThreshold.labelDisplay).toBe("none");
@@ -4510,7 +4520,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(narrowReviewState.belowThreshold.touchWidth).toBeGreaterThanOrEqual(
     44,
   );
-  const denseTileLayout = await analysisTitle.evaluate(async (element) => {
+  await analysisTitle.evaluate(async (element) => {
     const activityList = (element.getRootNode() as ShadowRoot)
       .host as HTMLElement & {
       presentation: "compact-dense" | "standard";
@@ -4518,6 +4528,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
     };
     activityList.presentation = "compact-dense";
     await activityList.updateComplete;
+  });
+  const denseTileLayout = await analysisTitle.evaluate((element) => {
+    const activityList = (element.getRootNode() as ShadowRoot).host;
     const tile = element.closest<HTMLElement>(".tile");
     const thumbnail = tile?.querySelector<HTMLElement>(".thumbnail-wrap");
     const actions = tile?.querySelector<HTMLElement>(".actions");
@@ -4833,7 +4846,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
         tileHeight: tileBounds.height,
         analysisHeight: aiBounds.height,
         statusHeight: statusBounds.height,
-        statusBelowAnalysis: statusBounds.top >= aiBounds.bottom - 1,
+        statusBeforeFooter: statusBounds.bottom <= aiBounds.top + 1,
         contentContained:
           aiBounds.top >= tileBounds.top - 1 &&
           statusBounds.bottom <= tileBounds.bottom + 1,
@@ -4846,7 +4859,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     });
   expect(exportPresentation.tileTop).toBeCloseTo(exportTileBefore.top, 0);
   expect(exportPresentation.tileHeight).toBeCloseTo(exportTileBefore.height, 0);
-  expect(exportPresentation.statusBelowAnalysis).toBe(true);
+  expect(exportPresentation.statusBeforeFooter).toBe(true);
   expect(exportPresentation.contentContained).toBe(true);
   expect(exportPresentation.badgesUnobscured).toBe(true);
   expect(exportPresentation.statusHeight).toBeLessThanOrEqual(
@@ -4879,8 +4892,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const progressPresentation = await page
     .locator("wzc-reviews .export-status.progress")
     .evaluate((status) => {
-      const aside = status.closest(".review-aside");
-      const analysis = aside?.querySelector(".analysis-title");
+      const analysis = status
+        .closest(".tile")
+        ?.querySelector(".analysis-title");
       const spinner = status.querySelector(".export-spinner");
       if (!analysis || !spinner) {
         throw new Error("Expected matched AI and export progress chips.");

@@ -97,7 +97,9 @@ export const activityListStyles = css`
     padding-block-start: calc(var(--wzc-event-content-padding) + 0.4rem);
   }
 
+  .reviews .timestamp,
   .reviews .timestamp > .metadata {
+    gap: 0.0625rem;
     margin-block-start: 0;
   }
 
@@ -107,6 +109,66 @@ export const activityListStyles = css`
 
   .timestamp-date {
     min-inline-size: 0;
+  }
+
+  .review-footer {
+    align-items: center;
+    block-size: 1.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1.25rem;
+    inset-block-end: 0.12rem;
+    inset-inline-start: calc(
+      var(--wzc-event-thumbnail-inline-size) + var(--wzc-event-tile-gap)
+    );
+    inset-inline-end: var(--wzc-event-action-margin);
+    min-inline-size: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 2;
+  }
+
+  .review-footer .review-state {
+    justify-self: start;
+    max-inline-size: none;
+    margin-block-start: 0;
+    margin-inline-end: auto;
+  }
+
+  .review-footer-actions {
+    align-items: center;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 1.25rem;
+    margin-inline-start: auto;
+  }
+
+  .reviews:not(.compact-dense)
+    .review-footer
+    :is(.analysis-title, .review-info) {
+    background: transparent;
+    block-size: 1.5rem;
+    border: 0;
+    flex: 0 0 auto;
+    inline-size: 1.5rem;
+    inset: auto;
+    justify-content: center;
+    padding: 0;
+    position: relative;
+  }
+
+  .reviews:not(.compact-dense) .review-footer .analysis-title::before {
+    inset: 50% auto auto 50%;
+    min-inline-size: 2.75rem;
+    transform: translate(-50%, -50%);
+  }
+
+  .review-footer .analysis-title ha-icon {
+    --mdc-icon-size: 1.25rem;
+  }
+
+  .review-footer .analysis-title span {
+    display: none;
   }
 
   .viewport.compact-dense .metadata.zone {
@@ -841,7 +903,8 @@ export const activityListStyles = css`
     }
 
     .reviews:not(.compact-dense) .tile {
-      column-gap: 0.15rem;
+      --wzc-event-tile-gap: 0.15rem;
+      column-gap: var(--wzc-event-tile-gap);
       grid-template-columns:
         var(--wzc-event-thumbnail-inline-size)
         minmax(0, max-content) minmax(0, 1fr) 0;

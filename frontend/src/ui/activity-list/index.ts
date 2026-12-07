@@ -483,20 +483,14 @@ export class ActivityList extends LitElement {
       ${this._renderBadges(item.cameraBadgeLabel, objectLabels, typeBadge)}
       ${this._renderDetails(item, start)} ${this._renderReviewAside(item)}
       ${
-        !item.inProgress && item.trackingAvailable
-          ? html`<button
-              class="review-info wzc-icon-button"
-              type="button"
-              title=${this.localize("reviews.open_tracking_details")}
-              aria-label=${this.localize("reviews.open_tracking_details")}
-              @click=${(event: MouseEvent) => {
-                event.stopPropagation();
-                this._dispatch({ kind: "open_tracking", item });
-              }}
-            >
-              ${renderIcon("informationOutline")}
-            </button>`
-          : null
+        this._usesReviewFooter
+          ? html`<div class="review-footer">
+              ${this._renderReviewState(item)}
+              <span class="review-footer-actions">
+                ${this._renderAnalysis(item)} ${this._renderTracking(item)}
+              </span>
+            </div>`
+          : this._renderTracking(item)
       }
       ${
         item.inProgress
@@ -586,35 +580,58 @@ export class ActivityList extends LitElement {
     </span>`;
   }
 
-  private _renderReviewAside(item: ActivityListItem) {
+  private get _usesReviewFooter(): boolean {
+    return this.reviewTiles && this.presentation !== "compact-dense";
+  }
+
+  private _renderTracking(item: ActivityListItem) {
+    return !item.inProgress && item.trackingAvailable
+      ? html`<button
+          class="review-info wzc-icon-button"
+          type="button"
+          title=${this.localize("reviews.open_tracking_details")}
+          aria-label=${this.localize("reviews.open_tracking_details")}
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            this._dispatch({ kind: "open_tracking", item });
+          }}
+        >
+          ${renderIcon("informationOutline")}
+        </button>`
+      : null;
+  }
+
+  private _renderAnalysis(item: ActivityListItem) {
     const analysisTitle =
       item.analysisTitle && item.analysisDescription
         ? item.analysisTitle
         : undefined;
-    if (!analysisTitle && !item.exportStatus) return null;
+    return analysisTitle
+      ? html`<button
+          class="analysis-title wzc-icon-button"
+          type="button"
+          title=${this.localize("reviews.open_ai_analysis", {
+            title: analysisTitle,
+          })}
+          aria-label=${this.localize("reviews.open_ai_analysis", {
+            title: analysisTitle,
+          })}
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            this._dispatch({ kind: "open_analysis", item });
+          }}
+        >
+          <ha-icon icon="mdi:creation"></ha-icon>
+          <span>${analysisTitle}</span>
+        </button>`
+      : null;
+  }
+
+  private _renderReviewAside(item: ActivityListItem) {
+    const analysis = this._usesReviewFooter ? null : this._renderAnalysis(item);
+    if (!analysis && !item.exportStatus) return null;
     return html`<div class="review-aside">
-      ${
-        analysisTitle
-          ? html`<button
-              class="analysis-title wzc-icon-button"
-              type="button"
-              title=${this.localize("reviews.open_ai_analysis", {
-                title: analysisTitle,
-              })}
-              aria-label=${this.localize("reviews.open_ai_analysis", {
-                title: analysisTitle,
-              })}
-              @click=${(event: MouseEvent) => {
-                event.stopPropagation();
-                this._dispatch({ kind: "open_analysis", item });
-              }}
-            >
-              <ha-icon icon="mdi:creation"></ha-icon>
-              <span>${analysisTitle}</span>
-            </button>`
-          : null
-      }
-      ${this._renderExportStatus(item)}
+      ${analysis} ${this._renderExportStatus(item)}
     </div>`;
   }
 
@@ -807,11 +824,7 @@ export class ActivityList extends LitElement {
     const date = html`<div
       class=${combinedTimestamp ? "metadata timestamp-date" : "metadata"}
     >
-      ${
-        combinedTimestamp
-          ? null
-          : html`<span class="metadata-icon">${renderIcon("calendar")}</span>`
-      }
+      <span class="metadata-icon">${renderIcon("calendar")}</span>
       <span>${formatHomeAssistantEventDate(start, this.locale)}</span>
     </div>`;
     return html`<div class="details">
@@ -828,44 +841,42 @@ export class ActivityList extends LitElement {
             </div>`
           : null
       }
-      ${
-        item.reviewed !== undefined
-          ? html`<button
-              class=${`review-state ${item.reviewed ? "reviewed" : "unreviewed"}`}
-              type="button"
-              ?disabled=${item.reviewStatePending === true}
-              title=${this.localize(
-                item.reviewed
-                  ? "reviews.mark_unreviewed"
-                  : "reviews.mark_reviewed",
-              )}
-              aria-label=${this.localize(
-                item.reviewed
-                  ? "reviews.mark_unreviewed"
-                  : "reviews.mark_reviewed",
-              )}
-              aria-pressed=${item.reviewed ? "true" : "false"}
-              @click=${(event: MouseEvent) => {
-                event.stopPropagation();
-                this._dispatch({ kind: "toggle_reviewed", item });
-              }}
-            >
-              <span class="review-state-indicator" aria-hidden="true">
-                ${renderIcon(
-                  item.reviewed
-                    ? "checkCircleOutline"
-                    : "checkboxMarkedCirclePlusOutline",
-                )}
-              </span>
-              <span class="review-state-label"
-                >${this.localize(
-                  item.reviewed ? "reviews.reviewed" : "reviews.not_reviewed",
-                )}</span
-              >
-            </button>`
-          : null
-      }
+      ${this._usesReviewFooter ? null : this._renderReviewState(item)}
     </div>`;
+  }
+
+  private _renderReviewState(item: ActivityListItem) {
+    return item.reviewed !== undefined
+      ? html`<button
+          class=${`review-state ${item.reviewed ? "reviewed" : "unreviewed"}`}
+          type="button"
+          ?disabled=${item.reviewStatePending === true}
+          title=${this.localize(
+            item.reviewed ? "reviews.mark_unreviewed" : "reviews.mark_reviewed",
+          )}
+          aria-label=${this.localize(
+            item.reviewed ? "reviews.mark_unreviewed" : "reviews.mark_reviewed",
+          )}
+          aria-pressed=${item.reviewed ? "true" : "false"}
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            this._dispatch({ kind: "toggle_reviewed", item });
+          }}
+        >
+          <span class="review-state-indicator" aria-hidden="true">
+            ${renderIcon(
+              item.reviewed
+                ? "checkCircleOutline"
+                : "checkboxMarkedCirclePlusOutline",
+            )}
+          </span>
+          <span class="review-state-label"
+            >${this.localize(
+              item.reviewed ? "reviews.reviewed" : "reviews.not_reviewed",
+            )}</span
+          >
+        </button>`
+      : null;
   }
 
   private readonly _handleScroll = (): void => {
