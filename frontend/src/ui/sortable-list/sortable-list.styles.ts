@@ -67,6 +67,11 @@ export const sortableTileStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  .handle:disabled {
+    cursor: not-allowed;
+    opacity: var(--wzc-control-disabled-opacity, 0.55);
+  }
+
   .handle:active {
     cursor: grabbing;
   }

@@ -1,9 +1,12 @@
 import { css } from "lit";
+import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const cameraPreviewStyles = css`
   ${toolbarIconButtonStyles}
+  ${anchoredPopoverSurfaceStyles}
   :host {
+    position: relative;
     box-sizing: border-box;
     display: block;
     block-size: 100%;
@@ -36,6 +39,47 @@ export const cameraPreviewStyles = css`
     margin: 0;
     font-size: var(--wzc-font-size-body, 0.875rem);
     font-weight: 600;
+  }
+  .group-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: var(--wzc-stage-stack-button-size);
+    max-inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--wzc-color-primary);
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .group-trigger span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .group-trigger svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex: none;
+  }
+  .group-trigger:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
+  }
+  .group-popover .group-options::part(container) {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .group-popover .group-options::part(option) {
+    flex: none;
+    min-block-size: 2.75rem;
+    text-align: start;
   }
   .tiles {
     display: grid;

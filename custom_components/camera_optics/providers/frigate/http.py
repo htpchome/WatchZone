@@ -2,25 +2,38 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from .source import FrigateSource
+from ..frigate_integration import FrigateClient
+
+
+class FrigateRequestSource(Protocol):
+    """Authenticated instance identity required for a provider HTTP request."""
+
+    @property
+    def base_url(self) -> str: ...
+
+    @property
+    def client(self) -> FrigateClient: ...
+
 
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
 
 
 async def async_request(
     hass: HomeAssistant,
-    source: FrigateSource,
+    source: FrigateRequestSource,
     method: str,
     path: str,
     *,
     json_body: object | None = None,
-    params: dict[str, str] | None = None,
+    params: dict[str, str] | list[tuple[str, str]] | None = None,
     accepted_errors: set[int] | None = None,
 ) -> ClientResponse:
     """Perform one authenticated Frigate request with bounded I/O."""
@@ -48,12 +61,12 @@ async def async_request(
 
 async def async_request_json(
     hass: HomeAssistant,
-    source: FrigateSource,
+    source: FrigateRequestSource,
     method: str,
     path: str,
     *,
     json_body: object | None = None,
-    params: dict[str, str] | None = None,
+    params: dict[str, str] | list[tuple[str, str]] | None = None,
 ) -> object:
     """Perform one Frigate request and consume a JSON response."""
     response = await async_request(

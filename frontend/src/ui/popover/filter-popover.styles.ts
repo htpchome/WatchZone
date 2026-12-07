@@ -1,8 +1,10 @@
 import { css } from "lit";
+import { anchoredPopoverSurfaceStyles } from "./surface.styles";
 
 import { toolbarIconButtonStyles } from "../controls/toolbar-icon-button.styles";
 
 const filterPopoverPrivateStyles = css`
+  ${anchoredPopoverSurfaceStyles}
   :host {
     display: block;
     margin-inline-start: auto;
@@ -23,22 +25,6 @@ const filterPopoverPrivateStyles = css`
   .reset:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 2px;
-  }
-  .popover {
-    backdrop-filter: var(--wzc-activity-popover-backdrop-filter);
-    background: var(--wzc-activity-popover-background);
-    border: 1px solid var(--wzc-activity-popover-border-color);
-    border-radius: var(--wzc-activity-popover-radius);
-    box-shadow: var(--wzc-activity-popover-shadow);
-    color: var(--wzc-color-text-1);
-    inline-size: min(20rem, calc(100vw - 2rem));
-    inset: auto;
-    margin: 0;
-    max-block-size: calc(100dvh - 2rem);
-    overflow-y: auto;
-    padding: 0.75rem;
-    position: fixed;
-    z-index: 11;
   }
   .popover.wzc-phone-bottom-sheet {
     --wzc-bottom-sheet-edge-padding: 0.75rem;

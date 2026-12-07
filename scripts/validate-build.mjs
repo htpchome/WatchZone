@@ -50,6 +50,8 @@ if (administrationGzipBytes > 32 * 1024) {
 const entry = manifest["src/main.ts"];
 const editor = manifest["src/editor/camera-optics-card-editor.ts"];
 const cameraCapability = manifest["src/editor/camera-capability.controller.ts"];
+const cameraGroups = manifest["src/features/camera-groups/index.ts"];
+const cameraGroupsPanel = manifest["src/features/camera-groups/panel.ts"];
 const sortableList = manifest["src/ui/sortable-list/index.ts"];
 const toastRegion = manifest["src/ui/toast/region.ts"];
 const camera = manifest["src/stage/modules/camera/index.ts"];
@@ -96,6 +98,8 @@ if (!entry?.isEntry || entry.file !== "camera-optics.js") {
 for (const [name, asset] of Object.entries({
   editor,
   cameraCapability,
+  cameraGroups,
+  cameraGroupsPanel,
   sortableList,
   toastRegion,
   camera,
@@ -163,6 +167,8 @@ if (diagnosticsGzipBytes > 4 * 1024) {
 for (const [name, asset] of Object.entries({
   editor,
   cameraCapability,
+  cameraGroups,
+  cameraGroupsPanel,
   sortableList,
   toastRegion,
   camera,
@@ -186,14 +192,26 @@ const eagerGzipBytes = (
     ),
   )
 ).reduce((total, size) => total + size, 0);
-const previewGzipBytes = (
-  await Promise.all(
-    [cameraPreview, cameraPreviewImplementation].map(
-      async (asset) =>
-        gzipSync(await readFile(resolve(frontend, asset.file))).byteLength,
-    ),
-  )
-).reduce((total, size) => total + size, 0);
+async function ownedGzipBytes(assets) {
+  return (
+    await Promise.all(
+      assets.map(
+        async (asset) =>
+          gzipSync(await readFile(resolve(frontend, asset.file))).byteLength,
+      ),
+    )
+  ).reduce((total, size) => total + size, 0);
+}
+const groupsGzipBytes = await ownedGzipBytes([cameraGroups, cameraGroupsPanel]);
+if (groupsGzipBytes > 8 * 1024) {
+  throw new Error(
+    `Lazy camera group editor exceeds its 8 KiB owned-code budget: ${groupsGzipBytes}`,
+  );
+}
+const previewGzipBytes = await ownedGzipBytes([
+  cameraPreview,
+  cameraPreviewImplementation,
+]);
 if (previewGzipBytes > 8 * 1024) {
   throw new Error(
     `Lazy Preview exceeds its 8 KiB owned-code budget: ${previewGzipBytes}`,

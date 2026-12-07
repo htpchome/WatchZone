@@ -299,6 +299,7 @@ async def test_runtime_close_continues_after_service_failure(
         live_connection=Mock(),
         stage_designs=Mock(),
         system_info=Mock(),
+        camera_groups=Mock(),
         **services,
     )
 

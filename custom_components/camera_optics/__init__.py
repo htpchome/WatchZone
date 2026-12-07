@@ -48,6 +48,7 @@ from .extensions import (
 )
 from .features.activity_updates import ActivityUpdatesService
 from .features.administration import preloaded_camera_ids
+from .features.camera_groups import CameraGroupsService
 from .features.camera_runtime import CameraRuntimeService
 from .features.cases import CasesService
 from .features.events import EventsService
@@ -69,6 +70,7 @@ from .providers.frigate.activity_updates import (
 from .providers.frigate.availability import (
     live_availability as frigate_live_availability,
 )
+from .providers.frigate.camera_groups import camera_groups as frigate_camera_groups
 from .providers.frigate.capabilities import talk_capability as frigate_talk_capability
 from .providers.frigate.cases import cases as frigate_cases
 from .providers.frigate.events import events as frigate_events
@@ -159,6 +161,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         async_register as async_register_bootstrap_status_api,
     )
     from .api.camera import async_register as async_register_camera_api
+    from .api.camera_groups import async_register as async_register_camera_groups_api
     from .api.cases import async_register as async_register_cases_api
     from .api.diagnostics import async_register as async_register_diagnostics_api
     from .api.events import async_register as async_register_events_api
@@ -177,6 +180,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_activity_updates_api(hass)
     async_register_camera_api(hass)
     async_register_cases_api(hass)
+    async_register_camera_groups_api(hass)
     async_register_events_api(hass)
     async_register_exports_api(hass)
     async_register_live_api(hass)
@@ -204,6 +208,7 @@ async def async_setup_entry(
         activity_updates=ActivityUpdatesService(hass, providers),
         camera_runtime=camera_runtime,
         cases=CasesService(hass, providers),
+        camera_groups=CameraGroupsService(hass, providers),
         hls_prewarm=hls_prewarm,
         live_signaling=LiveSignalingService(hass, providers),
         live_connection=LiveConnectionService(hass, providers),
@@ -220,6 +225,7 @@ async def async_setup_entry(
         await camera_runtime.async_setup()
         await hls_prewarm.async_setup(preloaded_camera_ids(entry))
         await stage_designs.async_setup()
+        await runtime.camera_groups.async_setup()
         await _async_register_card_resource(hass)
         await async_register_panel(
             hass,
@@ -345,6 +351,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             exports=frigate_exports,
             export_jobs=frigate_export_jobs,
             cases=frigate_cases,
+            camera_groups=frigate_camera_groups,
             reviews=frigate_reviews,
             system_info=frigate_system_info,
         )

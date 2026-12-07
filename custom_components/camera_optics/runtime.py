@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from .backend_log import BackendDiagnosticLog
 from .features.activity_updates import ActivityUpdatesService
+from .features.camera_groups import CameraGroupsService
 from .features.camera_runtime import CameraRuntimeService
 from .features.cases import CasesService
 from .features.events import EventsService
@@ -31,6 +32,7 @@ class CameraOpticsRuntime:
     activity_updates: ActivityUpdatesService
     camera_runtime: CameraRuntimeService
     cases: CasesService
+    camera_groups: CameraGroupsService
     hls_prewarm: HlsPrewarmService
     live_signaling: LiveSignalingService
     live_connection: LiveConnectionService

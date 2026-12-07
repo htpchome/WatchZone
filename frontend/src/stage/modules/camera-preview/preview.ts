@@ -5,9 +5,13 @@ import { styleMap } from "lit/directives/style-map.js";
 import { renderIcon } from "../../../ui/icons";
 import {
   CAMERA_PREVIEW_TAG,
+  APP_NAME,
   PREVIEW_TILE_TAG,
   PREVIEW_CAMERA_SELECT_EVENT,
   ACTIVITY_TAKEOVER_TOGGLE_TAG,
+  SEGMENTED_CONTROL_TAG,
+  SEGMENTED_CONTROL_VALUE_EVENT,
+  TOAST_REGION_TAG,
 } from "../../../core/constants";
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
@@ -32,10 +36,32 @@ import type { StageLiveActivityContext } from "../../live-activity-context";
 import "../../activity/activity-takeover-toggle";
 import "./preview-tile";
 import { cameraPreviewStyles } from "./preview.styles";
+import type { CameraGroup } from "../../../api/camera-groups";
+import { PreviewGroupsController } from "./preview-groups.controller";
+import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
+import { ToastManager } from "../../../ui/toast/manager";
+import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
+import "../../../ui/segmented-control";
+import type { SegmentedControlValueDetail } from "../../../ui/segmented-control";
+
+function groupLabel(
+  group: CameraGroup,
+  groups: readonly CameraGroup[],
+  sourceFallback: string,
+): string {
+  return groups.some(
+    (other) => other.id !== group.id && other.name === group.name,
+  )
+    ? `${group.name} · ${group.scope_name ?? sourceFallback}`
+    : group.name;
+}
 
 const tileTag = unsafeStatic(PREVIEW_TILE_TAG);
 const takeoverTag = unsafeStatic(ACTIVITY_TAKEOVER_TOGGLE_TAG);
 const previewSelectionEvent = unsafeStatic(PREVIEW_CAMERA_SELECT_EVENT);
+const segmentedTag = unsafeStatic(SEGMENTED_CONTROL_TAG);
+const groupSelectionEvent = unsafeStatic(SEGMENTED_CONTROL_VALUE_EVENT);
+const toastTag = unsafeStatic(TOAST_REGION_TAG);
 
 /** Preview owns the camera collection; Stage owns page navigation and geometry. */
 export class CameraPreviewModule extends LitElement {
@@ -54,6 +80,7 @@ export class CameraPreviewModule extends LitElement {
     shadows: { attribute: false },
     _grid: { state: true },
     _columns: { state: true },
+    _groupMenuOpen: { state: true },
     _refreshRevision: { state: true },
   };
   public cameras: readonly CameraConfig[] = [];
@@ -70,6 +97,27 @@ export class CameraPreviewModule extends LitElement {
   public shadows = true;
   private _grid = true;
   private _columns = 3;
+  private _groupMenuOpen = false;
+  private readonly _toasts = new ToastManager(this);
+  private readonly _groups = new PreviewGroupsController(this, () => {
+    this._toasts.error(this.localize("camera_groups.load_failed"), {
+      key: "groups-load",
+    });
+  });
+  private readonly _groupInteraction = new PopoverInteractionController(
+    this,
+    () => this._groupMenuOpen,
+    (open) => {
+      this._groupMenuOpen = open;
+    },
+    ".group-trigger",
+  );
+  private readonly _groupPopover = new AnchoredPopoverController(
+    this,
+    () => this._groupMenuOpen,
+    ".group-trigger",
+    ".group-popover",
+  );
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
   private readonly _observed = new Set<Element>();
@@ -101,6 +149,11 @@ export class CameraPreviewModule extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("settings")) this._startSnapshotTimer();
+    this._groups.configure(
+      this.api,
+      this.cameras.map(({ entity_id }) => entity_id),
+    );
+    if (!this._groups.groups.length) this._groupMenuOpen = false;
     getMediaSessionManager().setCameraRetentionPreference(
       this,
       this.cameras.map((camera) => camera.entity_id),
@@ -112,12 +165,33 @@ export class CameraPreviewModule extends LitElement {
     const hidden = document.visibilityState !== "visible";
     const phone = CLIENT_PROFILE.isPhone;
     const columns = phone ? (this._grid ? 2 : 1) : this._columns;
+    const cameras = this._groups.filter(this.cameras);
     return staticHtml`<section
       class="viewport"
       aria-label=${this.localize("preview.title")}
     >
       <header class="toolbar">
-        <h2>${this.localize("preview.title")}</h2>
+        <h2>${
+          this._groups.groups.length
+            ? html`
+                <button
+                  type="button"
+                  class="group-trigger"
+                  aria-haspopup="dialog"
+                  aria-expanded=${String(this._groupMenuOpen)}
+                  aria-controls="preview-group-picker"
+                  @click=${() => {
+                    this._groupMenuOpen = !this._groupMenuOpen;
+                    if (this._groupMenuOpen) void this._groups.refresh();
+                  }}
+                >
+                  <span
+                    >${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME })) : this.localize("camera_groups.all")}</span
+                  >${renderIcon("chevronDown")}
+                </button>
+              `
+            : this.localize("preview.title")
+        }</h2>
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
         ${
           phone
@@ -169,7 +243,7 @@ export class CameraPreviewModule extends LitElement {
         @${previewSelectionEvent}=${this._selectCamera}
       >
         ${repeat(
-          this.cameras,
+          cameras,
           (camera) => camera.entity_id,
           (camera) => {
             const label = this._label(camera);
@@ -193,8 +267,41 @@ export class CameraPreviewModule extends LitElement {
             return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${this.settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize}></${tileTag}>`;
           },
         )}
-        ${this.cameras.length === 0 ? html`<div class="empty">${this.localize("preview.empty")}</div>` : nothing}
+        ${cameras.length === 0 ? html`<div class="empty">${this.localize("preview.empty")}</div>` : nothing}
       </div>
+      ${
+        this._groupMenuOpen
+          ? staticHtml`
+        <div id="preview-group-picker" class="popover group-popover" popover="auto" role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
+          event: Event,
+        ) => {
+          if ((event as ToggleEvent).newState === "closed")
+            this._groupMenuOpen = false;
+        }}>
+          <${segmentedTag} class="group-options" mode="radio" .label=${this.localize("camera_groups.select")} .value=${this._groups.selectedId} .options=${[
+            { value: "", label: this.localize("camera_groups.all") },
+            ...this._groups.groups.map((group) => ({
+              value: group.id,
+              label: groupLabel(
+                group,
+                this._groups.groups,
+                this.localize("camera_groups.custom_source", { app: APP_NAME }),
+              ),
+            })),
+          ]} @${groupSelectionEvent}=${(
+            event: CustomEvent<SegmentedControlValueDetail>,
+          ) => {
+            this._groups.select(event.detail.value);
+            this._groupMenuOpen = false;
+            this.renderRoot
+              .querySelector<HTMLButtonElement>(".group-trigger")
+              ?.focus();
+          }}></${segmentedTag}>
+        </div>
+      `
+          : nothing
+      }
+      <${toastTag} .notices=${this._toasts.notices}></${toastTag}>
     </section>`;
   }
 

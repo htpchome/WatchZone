@@ -31,6 +31,7 @@ export interface SortableReorderDetail {
 
 export class SortableTile extends LitElement {
   public static properties = {
+    disabled: { reflect: true, type: Boolean },
     dragging: { reflect: true, type: Boolean },
     settling: { reflect: true, type: Boolean },
     settleLifted: {
@@ -47,6 +48,7 @@ export class SortableTile extends LitElement {
     localize: { attribute: false },
   };
 
+  public disabled = false;
   public dragging = false;
   public settling = false;
   public settleLifted = false;
@@ -158,6 +160,7 @@ export class SortableTile extends LitElement {
         aria-label=${this.localize("sortable.reorder")}
         aria-keyshortcuts="ArrowUp ArrowDown"
         aria-pressed=${this.dragging ? "true" : "false"}
+        ?disabled=${this.disabled}
         @pointerdown=${this._handlePointerDown}
         @pointermove=${this._handlePointerMove}
         @pointerup=${this._handlePointerUp}
@@ -183,7 +186,8 @@ export class SortableTile extends LitElement {
   }
 
   private readonly _handlePointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this._pointerId !== undefined) return;
+    if (this.disabled || event.button !== 0 || this._pointerId !== undefined)
+      return;
     event.preventDefault();
     event.stopPropagation();
     this._displacementMotion.cancel();
@@ -226,7 +230,8 @@ export class SortableTile extends LitElement {
   };
 
   private readonly _handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    if (this.disabled || (event.key !== "ArrowUp" && event.key !== "ArrowDown"))
+      return;
     event.preventDefault();
     this.dispatchEvent(
       new CustomEvent<SortableReorderDetail>(SORTABLE_KEYBOARD_MOVE_EVENT, {

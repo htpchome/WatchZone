@@ -1,0 +1,103 @@
+import type { ReactiveController, ReactiveControllerHost } from "lit";
+import {
+  listCameraGroups,
+  subscribeCameraGroupChanges,
+  type CameraGroup,
+} from "../../../api/camera-groups";
+import type { CameraConfig } from "../../../core/config";
+import type { HomeAssistantApi } from "../../../core/home-assistant";
+
+/** Visible group discovery and selection; provider/storage work stays backend-owned. */
+export class PreviewGroupsController implements ReactiveController {
+  public groups: readonly CameraGroup[] = [];
+  public selectedId = "";
+  private _api?: HomeAssistantApi;
+  private _entityIds: readonly string[] = [];
+  private _key = "";
+  private _generation = 0;
+  private _unsubscribe?: () => void;
+  private _connected = false;
+
+  public constructor(
+    private readonly _host: ReactiveControllerHost,
+    private readonly _onError: () => void,
+  ) {
+    _host.addController(this);
+  }
+
+  public hostConnected(): void {
+    this._connected = true;
+  }
+
+  public hostDisconnected(): void {
+    this._connected = false;
+    this._generation++;
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+  }
+
+  public configure(
+    api: HomeAssistantApi | undefined,
+    entityIds: readonly string[],
+  ): void {
+    const key = JSON.stringify(entityIds);
+    if (
+      this._api?.identity === api?.identity &&
+      this._key === key &&
+      this._unsubscribe
+    )
+      return;
+    this._generation++;
+    this._unsubscribe?.();
+    this._unsubscribe = undefined;
+    if (this._api?.identity !== api?.identity) {
+      this.groups = [];
+      this.selectedId = "";
+    }
+    this._api = api;
+    this._entityIds = entityIds;
+    this._key = key;
+    if (!this._connected || !api) return;
+    this._unsubscribe = subscribeCameraGroupChanges(api, () => {
+      void this.refresh();
+    });
+    void this.refresh();
+  }
+
+  public async refresh(): Promise<void> {
+    const api = this._api;
+    if (!api || !this._connected) return;
+    const generation = ++this._generation;
+    try {
+      const result = await listCameraGroups(api, this._entityIds);
+      if (!this._connected || generation !== this._generation) return;
+      const configured = new Set(this._entityIds);
+      this.groups = result.groups.filter((group) =>
+        group.entity_ids.some((id) => configured.has(id)),
+      );
+      if (!this.groups.some(({ id }) => id === this.selectedId))
+        this.selectedId = "";
+      this._host.requestUpdate();
+    } catch {
+      if (!this._connected || generation !== this._generation) return;
+      this._onError();
+    }
+  }
+
+  public select(id: string): void {
+    if (id && !this.groups.some((group) => group.id === id)) return;
+    this.selectedId = id;
+    this._host.requestUpdate();
+  }
+
+  public get selected(): CameraGroup | undefined {
+    return this.groups.find(({ id }) => id === this.selectedId);
+  }
+
+  public filter(cameras: readonly CameraConfig[]): readonly CameraConfig[] {
+    const selected = this.selected;
+    if (!selected) return cameras;
+    const members = new Set(selected.entity_ids);
+    return cameras.filter(({ entity_id }) => members.has(entity_id));
+  }
+}

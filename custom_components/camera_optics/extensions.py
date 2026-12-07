@@ -10,6 +10,11 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 from .providers.activity_updates import ActivityUpdatesProvider
 from .providers.camera import CameraRuntimeProvider, CameraRuntimeState
+from .providers.camera_groups import (
+    CameraGroupScope,
+    CameraGroupsProvider,
+    ProviderCameraGroup,
+)
 from .providers.cases import CaseRecord, CaseRequest, CaseScope, CasesProvider
 from .providers.events import EventsProvider
 from .providers.export_jobs import ExportJobsProvider, ProviderExportJob
@@ -44,6 +49,9 @@ __all__ = [
     "EXTENSION_API_VERSION",
     "ActivityUpdatesProvider",
     "CameraRuntimeProvider",
+    "CameraGroupScope",
+    "CameraGroupsProvider",
+    "ProviderCameraGroup",
     "CameraRuntimeState",
     "CaseRecord",
     "CaseRequest",
@@ -77,7 +85,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 13
+EXTENSION_API_VERSION = 14
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 
@@ -103,6 +111,7 @@ class ProviderExtension:
     exports: ExportsProvider | None = None
     export_jobs: ExportJobsProvider | None = None
     cases: CasesProvider | None = None
+    camera_groups: CameraGroupsProvider | None = None
     recordings: RecordingsProvider | None = None
     recorded_media: RecordedMediaProvider | None = None
     reviews: ReviewsProvider | None = None
@@ -233,6 +242,11 @@ class ProviderRegistry:
         """Resolve one platform's optional export-case capability."""
         extension = self._platforms.get(platform)
         return extension.cases if extension else None
+
+    def camera_groups(self, platform: str) -> CameraGroupsProvider | None:
+        """Resolve one entity platform's optional native grouping capability."""
+        extension = self._platforms.get(platform)
+        return extension.camera_groups if extension else None
 
     def recordings(self, platform: str) -> RecordingsProvider | None:
         """Resolve one platform's optional recordings capability."""

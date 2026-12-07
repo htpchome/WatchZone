@@ -11,6 +11,15 @@ export const cardEditorStyles = css`
     background: transparent;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+  .editor-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin-block-end: 0.75rem;
+  }
+
   ha-input,
   ha-selector {
     inline-size: 100%;

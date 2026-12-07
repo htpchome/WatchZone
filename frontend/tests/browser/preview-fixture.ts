@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import type { CameraGroup } from "../../src/api/camera-groups";
 import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { MediaSessionRequest } from "../../src/core/media-session-manager";
 
@@ -8,7 +9,7 @@ export async function installPreview(
   width: number,
   phone = false,
   height = 900,
-  options: { realMedia?: boolean } = {},
+  options: { realMedia?: boolean; groups?: readonly CameraGroup[] } = {},
 ) {
   await page.setViewportSize({ width, height });
   if (phone)
@@ -40,7 +41,8 @@ export async function installPreview(
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
   await page
     .locator("camera-optics-card")
-    .evaluate(async (element, realMedia) => {
+    .evaluate(async (element, options) => {
+      const realMedia = options.realMedia === true;
       const card = element as HTMLElement & {
         hass: unknown;
         setConfig(config: unknown): void;
@@ -60,6 +62,7 @@ export async function installPreview(
           : {}),
       }));
       const fixture = {
+        groups: options.groups ?? [],
         config: {} as Record<string, unknown>,
         serviceCalls: [] as unknown[],
         created: [] as string[],
@@ -195,6 +198,15 @@ export async function installPreview(
         callWS: async (message: { type: string }) => {
           if (message.type === "camera_optics/live/camera/ready")
             return { ready: false };
+          if (message.type === "camera_optics/camera_groups/list")
+            return {
+              revision: 0,
+              can_manage: true,
+              groups: fixture.groups,
+              scopes: [],
+            };
+          if (message.type.startsWith("camera_optics/camera_groups/"))
+            return { revision: 1 };
           if (message.type.endsWith("/dates")) return { dates: [] };
           if (message.type.endsWith("/list")) return { items: [] };
           return undefined;
@@ -208,7 +220,7 @@ export async function installPreview(
         cameras,
       };
       card.setConfig(fixture.config);
-    }, options.realMedia === true);
+    }, options);
   await expect(page.locator("wzc-camera")).toBeVisible();
   await page
     .locator("wzc-camera-navigation")
