@@ -67,8 +67,7 @@ export const exportsStyles = css`
     place-items: center;
   }
 
-  .case-tabs button > span:last-child,
-  .case-add span {
+  .case-tabs button > span:last-child {
     line-height: var(--wzc-navigation-line-height);
   }
 
@@ -115,15 +114,6 @@ export const exportsStyles = css`
     display: block;
     flex: 0 0 1.5rem;
     --mdc-icon-size: 1.5rem;
-  }
-
-  .case-add {
-    background: var(--wzc-case-action-background);
-    color: var(--wzc-color-primary);
-    gap: 0.4rem;
-    inline-size: auto;
-    padding-inline: 0.75rem;
-    white-space: nowrap;
   }
 
   .case-control:hover {
@@ -456,6 +446,10 @@ export const exportsStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .export-compact-name {
+    display: none;
+  }
+
   .metadata {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -644,18 +638,13 @@ export const exportsStyles = css`
       gap: 0.1rem;
     }
 
-    .case-add {
-      gap: 0.25rem;
-      padding-inline: 0.5rem;
-    }
-
     .collection.grid {
       grid-template-columns: minmax(0, 1fr);
     }
 
     .list .tile,
     .case-tile {
-      grid-template-columns: 5rem minmax(0, 1fr);
+      grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
       grid-template-rows: auto auto;
       block-size: auto;
     }
@@ -663,23 +652,44 @@ export const exportsStyles = css`
     .case-thumbnail,
     .list .thumbnail {
       grid-column: 1;
-      grid-row: 1 / -1;
-      block-size: 100%;
+      grid-row: 1;
+      align-self: center;
+      aspect-ratio: 16 / 9;
+      block-size: auto;
+      inline-size: 100%;
+      min-block-size: 0;
     }
 
     .list .details,
     .case-details {
-      align-content: start;
+      align-content: center;
       gap: 0.2rem;
-      padding: 0.45rem 0.65rem 0.2rem;
+      padding: 0.4rem 0.6rem;
+    }
+
+    .title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+
+    .compact-name .export-name,
+    .provider-name {
+      display: none;
+    }
+
+    .export-compact-name {
+      display: inline;
     }
 
     .list .actions,
     .case-tile .case-item-actions {
-      grid-column: 2;
+      grid-column: 1 / -1;
+      grid-row: 2;
       justify-content: end;
       gap: 0;
-      padding: 0.1rem 0.35rem 0.35rem;
+      padding: 0.1rem 0.35rem 0.2rem;
     }
 
     .case-chevron {

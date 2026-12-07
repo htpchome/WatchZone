@@ -60,4 +60,25 @@ describe("activity popover placement", () => {
       }),
     ).toMatchObject({ left: 404, placement: "right", top: 84 });
   });
+  it("aligns thumbnail previews to the left and prefers space above", () => {
+    expect(
+      anchoredPopoverGeometry(
+        { ...trigger, left: 20, right: 120, top: 350, bottom: 410 },
+        { ...popover, width: 150, height: 100 },
+        { height: 800, left: 0, top: 0, width: 390 },
+        { alignment: "start", preferredPlacement: "above", viewportMargin: 0 },
+      ),
+    ).toMatchObject({ left: 20, top: 246, placement: "above" });
+  });
+
+  it("keeps a left-aligned preview inside the visible viewport", () => {
+    expect(
+      anchoredPopoverGeometry(
+        { ...trigger, left: 300, right: 380, top: 350, bottom: 410 },
+        { ...popover, width: 150, height: 100 },
+        { height: 800, left: 0, top: 0, width: 390 },
+        { alignment: "start", preferredPlacement: "above", viewportMargin: 0 },
+      ),
+    ).toMatchObject({ left: 240, top: 246, placement: "above" });
+  });
 });

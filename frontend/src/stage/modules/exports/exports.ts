@@ -56,6 +56,21 @@ import { ExportsController } from "./exports.controller";
 import { exportsStyles } from "./exports.styles";
 import { tabStyles } from "../../../ui/tab.styles";
 
+/** Condense an exact generated camera/time-range name without hiding custom names. */
+function compactExportTitle(
+  name: string,
+  camera: string,
+  label: string,
+): string {
+  const prefix = `${camera} `;
+  const range = name.startsWith(prefix) ? name.slice(prefix.length) : "";
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(
+    range,
+  )
+    ? label
+    : name;
+}
+
 /** Mixed-camera persistent export library. */
 export class ExportsModule extends LitElement {
   public static properties = {
@@ -287,17 +302,16 @@ export class ExportsModule extends LitElement {
         ${
           casesSupported
             ? html`<button
-                class="case-control case-add"
+                class="case-control case-add wzc-icon-button"
                 type="button"
                 title=${this.localize("cases.add")}
                 aria-label=${this.localize("cases.add")}
                 @click=${this._beginCreateCase}
               >
                 <ha-icon
-                  icon="mdi:folder-plus-outline"
+                  icon="mdi:briefcase-plus-outline"
                   aria-hidden="true"
                 ></ha-icon>
-                <span>${this.localize("cases.add")}</span>
               </button>`
             : nothing
         }
@@ -476,6 +490,7 @@ export class ExportsModule extends LitElement {
     const stalled = isExportStalled(item);
     const camera = this._exports.cameraLabel(item.entity_id, item.camera);
     const title = this.localize("exports.open", { title: item.name });
+    const compactTitle = compactExportTitle(item.name, item.camera, camera);
     return html`<article
       class="tile"
       @click=${(event: MouseEvent) => this._activateTile(event, item)}
@@ -535,7 +550,12 @@ export class ExportsModule extends LitElement {
         }
       </div>
       <div class="details">
-        <span class="title">${item.name}</span>
+        <span
+          class=${compactTitle === item.name ? "title" : "title compact-name"}
+          title=${item.name}
+          ><span class="export-name">${item.name}</span
+          >${compactTitle === item.name ? nothing : html`<span class="export-compact-name">${compactTitle}</span>`}</span
+        >
         <span class="metadata"
           >${camera} ·
           ${formatHomeAssistantEventDate(

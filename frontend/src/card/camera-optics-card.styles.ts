@@ -168,6 +168,8 @@ export const cardStyles = css`
     color: inherit;
     background: transparent;
     border: 0;
+    /* Structural autofocus target; interactive descendants own focus rings. */
+    outline: none;
   }
 
   .companion-stage-dialog::backdrop {

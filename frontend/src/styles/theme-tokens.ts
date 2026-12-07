@@ -534,9 +534,13 @@ export const themeTokens = css`
     --wzc-recording-scrubber-control-border: var(--wzc-color-border-control);
     --wzc-recording-scrubber-focus: var(--wzc-color-primary);
     --wzc-recording-scrubber-hover: var(--wzc-color-fill-primary);
-    --wzc-recording-scrubber-preview-surface: var(--wzc-color-surface);
-    --wzc-recording-scrubber-preview-border: var(--wzc-color-border);
-    --wzc-recording-scrubber-preview-shadow: var(--wzc-shadow-medium);
+    --wzc-media-preview-surface: var(--wzc-color-surface);
+    --wzc-media-preview-border: var(--wzc-color-border);
+    --wzc-media-preview-shadow: var(--wzc-shadow-medium);
+    --wzc-media-preview-radius: 0.45rem;
+    --wzc-recording-scrubber-preview-surface: var(--wzc-media-preview-surface);
+    --wzc-recording-scrubber-preview-border: var(--wzc-media-preview-border);
+    --wzc-recording-scrubber-preview-shadow: var(--wzc-media-preview-shadow);
     --wzc-recording-scrubber-track: #b9efbd;
     --wzc-recording-scrubber-gap: #dddddd;
     --wzc-recording-scrubber-gap-stripe: #b93745;
@@ -546,7 +550,7 @@ export const themeTokens = css`
     --wzc-recording-scrubber-pointer-outline: #6b6b6b;
     --wzc-recording-scrubber-pointer-text: #252525;
     --wzc-recording-scrubber-tick: rgb(37 37 37 / 22%);
-    --wzc-recording-scrubber-radius: 0.45rem;
+    --wzc-recording-scrubber-radius: var(--wzc-media-preview-radius);
     --wzc-recording-scrubber-track-block-size: 2rem;
     --wzc-recording-segment-excluded: #d9ad91;
     --wzc-recording-segment-selected: #83df9a;

@@ -8031,6 +8031,8 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       metadataBottom: metadataRect.bottom,
       metadataWhiteSpace: getComputedStyle(metadata).whiteSpace,
       thumbnailHeight: thumbnailRect.height,
+      thumbnailWidth: thumbnailRect.width,
+      tileLeft: tileRect.left,
       thumbnailRight: thumbnailRect.right,
       titleBottom: titleRect.bottom,
       titleHeight: titleRect.height,
@@ -8041,17 +8043,17 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       tileScrollWidth: tile.scrollWidth,
     };
   });
-  expect(compactGeometry.thumbnailHeight).toBeCloseTo(
-    compactGeometry.tileHeight,
-    0,
-  );
+  expect(
+    compactGeometry.thumbnailWidth / compactGeometry.thumbnailHeight,
+  ).toBeCloseTo(16 / 9, 1);
+  expect(
+    compactGeometry.thumbnailWidth / compactGeometry.tileWidth,
+  ).toBeCloseTo(0.42, 1);
   expect(compactGeometry.detailsLeft).toBeCloseTo(
     compactGeometry.thumbnailRight,
     0,
   );
-  expect(compactGeometry.actionsLeft).toBeGreaterThanOrEqual(
-    compactGeometry.thumbnailRight,
-  );
+  expect(compactGeometry.actionsLeft).toBeCloseTo(compactGeometry.tileLeft, 0);
   expect(compactGeometry.actionsBottom).toBeLessThanOrEqual(
     compactGeometry.tileBottom + 0.5,
   );
@@ -8454,8 +8456,9 @@ test("separates Frigate cases and uses the shared export control row", async ({
     "rgba(0, 0, 0, 0)",
   );
   await expect(casesTab).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
-  await expect(addCase).toHaveText("Add Case");
-  await expect(addCase).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(addCase).toHaveAccessibleName("Add Case");
+  await expect(addCase.locator("span")).toHaveCount(0);
+  await expect(addCase).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   for (const control of [exportTab, casesTab, addCase, layout]) {
     await expect(control).toHaveCSS("cursor", "pointer");
   }
@@ -8470,14 +8473,12 @@ test("separates Frigate cases and uses the shared export control row", async ({
     const addControl = navigation.querySelector(".case-add");
     const layoutControl = navigation.querySelector(".layout-toggle");
     const addIcon = addControl?.querySelector("ha-icon");
-    const addText = addControl?.querySelector("span");
     if (
       !exportControl ||
       !caseControl ||
       !addControl ||
       !layoutControl ||
-      !addIcon ||
-      !addText
+      !addIcon
     ) {
       throw new Error("Export navigation controls were not rendered");
     }
@@ -8487,7 +8488,6 @@ test("separates Frigate cases and uses the shared export control row", async ({
     const addBounds = addControl.getBoundingClientRect();
     const layoutBounds = layoutControl.getBoundingClientRect();
     const iconBounds = addIcon.getBoundingClientRect();
-    const textBounds = addText.getBoundingClientRect();
     return {
       addBeforeLayout: addBounds.right <= layoutBounds.left,
       addCenter: addBounds.top + addBounds.height / 2,
@@ -8495,7 +8495,6 @@ test("separates Frigate cases and uses the shared export control row", async ({
       exportBeforeCase: exportBounds.right <= caseBounds.left,
       iconCenter: iconBounds.top + iconBounds.height / 2,
       layoutEndGap: bounds.right - layoutBounds.right,
-      textCenter: textBounds.top + textBounds.height / 2,
     };
   });
   expect(controlGeometry.exportBeforeCase).toBe(true);
@@ -8503,7 +8502,6 @@ test("separates Frigate cases and uses the shared export control row", async ({
   expect(controlGeometry.addBeforeLayout).toBe(true);
   expect(controlGeometry.layoutEndGap).toBeLessThanOrEqual(5);
   expect(controlGeometry.iconCenter).toBeCloseTo(controlGeometry.addCenter, 0);
-  expect(controlGeometry.textCenter).toBeCloseTo(controlGeometry.addCenter, 0);
   await expect(layout.locator("svg")).toHaveCSS("inline-size", "24px");
   await expect(layout.locator("svg")).toHaveCSS("block-size", "24px");
 

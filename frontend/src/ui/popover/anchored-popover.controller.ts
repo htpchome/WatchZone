@@ -12,6 +12,13 @@ export interface AnchoredPopoverGeometry {
   readonly top: number;
 }
 
+export interface AnchoredPopoverOptions {
+  readonly alignment?: "start" | "end";
+  readonly preferredPlacement?: "above" | "below";
+  readonly widthScale?: number;
+  readonly viewportMargin?: number;
+}
+
 interface Rectangle {
   readonly bottom: number;
   readonly height: number;
@@ -37,9 +44,10 @@ export class AnchoredPopoverController implements ReactiveController {
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
     private readonly _open: () => boolean,
-    private readonly _triggerSelector: string,
+    private readonly _triggerSelector: string | (() => HTMLElement | null),
     private readonly _popoverSelector = ".popover",
     private readonly _positioned: () => boolean = () => true,
+    private readonly _options: AnchoredPopoverOptions = {},
   ) {
     _host.addController(this);
   }
@@ -110,9 +118,12 @@ export class AnchoredPopoverController implements ReactiveController {
 
   private _position(): void {
     const popover = this._popover;
-    const trigger = this._host.shadowRoot?.querySelector<HTMLElement>(
-      this._triggerSelector,
-    );
+    const trigger =
+      typeof this._triggerSelector === "function"
+        ? this._triggerSelector()
+        : this._host.shadowRoot?.querySelector<HTMLElement>(
+            this._triggerSelector,
+          );
     if (
       !popover ||
       !trigger ||
@@ -122,8 +133,11 @@ export class AnchoredPopoverController implements ReactiveController {
       return;
     }
     const visualViewport = window.visualViewport;
+    const triggerBounds = trigger.getBoundingClientRect();
+    if (this._options.widthScale !== undefined)
+      popover.style.inlineSize = `${Math.min(triggerBounds.width * this._options.widthScale, Math.max(0, (visualViewport?.width ?? window.innerWidth) - 2 * (this._options.viewportMargin ?? VIEWPORT_MARGIN)))}px`;
     const geometry = anchoredPopoverGeometry(
-      trigger.getBoundingClientRect(),
+      triggerBounds,
       popover.getBoundingClientRect(),
       {
         height: visualViewport?.height ?? window.innerHeight,
@@ -131,6 +145,7 @@ export class AnchoredPopoverController implements ReactiveController {
         top: visualViewport?.offsetTop ?? 0,
         width: visualViewport?.width ?? window.innerWidth,
       },
+      this._options,
     );
     popover.dataset.placement = geometry.placement;
     popover.style.left = `${geometry.left}px`;
@@ -144,20 +159,33 @@ export function anchoredPopoverGeometry(
   trigger: Rectangle,
   popover: Rectangle,
   viewport: ViewportRectangle,
+  options: AnchoredPopoverOptions = {},
 ): AnchoredPopoverGeometry {
-  const viewportLeft = viewport.left + VIEWPORT_MARGIN;
-  const viewportTop = viewport.top + VIEWPORT_MARGIN;
-  const viewportRight = viewport.left + viewport.width - VIEWPORT_MARGIN;
-  const viewportBottom = viewport.top + viewport.height - VIEWPORT_MARGIN;
+  const margin = options.viewportMargin ?? VIEWPORT_MARGIN;
+  const viewportLeft = viewport.left + margin;
+  const viewportTop = viewport.top + margin;
+  const viewportRight = viewport.left + viewport.width - margin;
+  const viewportBottom = viewport.top + viewport.height - margin;
   const below = Math.max(0, viewportBottom - trigger.bottom - POPOVER_GAP);
   const above = Math.max(0, trigger.top - POPOVER_GAP - viewportTop);
   const right = Math.max(0, viewportRight - trigger.right - POPOVER_GAP);
   const left = Math.max(0, trigger.left - POPOVER_GAP - viewportLeft);
   const clampedLeft = clamp(
-    trigger.right - popover.width,
+    options.alignment === "start"
+      ? trigger.left
+      : trigger.right - popover.width,
     viewportLeft,
     viewportRight - popover.width,
   );
+
+  if (options.preferredPlacement === "above" && popover.height <= above) {
+    return {
+      left: clampedLeft,
+      maxHeight: above,
+      placement: "above",
+      top: trigger.top - POPOVER_GAP - popover.height,
+    };
+  }
 
   if (popover.height <= below) {
     return {

@@ -401,9 +401,34 @@ export const activityListStyles = css`
     object-position: center;
   }
 
-  .hover-preview {
-    inset: 0;
-    position: absolute;
+  .thumbnail-preview {
+    background: var(--wzc-media-preview-surface);
+    border: 1px solid var(--wzc-media-preview-border);
+    border-radius: var(--wzc-media-preview-radius);
+    box-shadow: var(--wzc-media-preview-shadow);
+    box-sizing: border-box;
+    color: var(--wzc-color-text-1);
+    inset: auto;
+    margin: 0;
+    overflow: hidden;
+    padding: 0;
+    pointer-events: none;
+    position: fixed;
+  }
+
+  .thumbnail-preview img {
+    aspect-ratio: 16 / 9;
+    display: block;
+    inline-size: 100%;
+    object-fit: cover;
+  }
+
+  .preview-label {
+    display: block;
+    padding: 0.25rem 0.4rem;
+    font-family: var(--wzc-font-family);
+    font-size: var(--wzc-font-size-small);
+    font-weight: var(--wzc-font-weight-semibold);
   }
 
   .placeholder {

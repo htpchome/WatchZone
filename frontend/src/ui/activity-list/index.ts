@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyValues } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
@@ -36,6 +36,7 @@ import { ScrollTopVisibilityController } from "../scroll-top";
 import { activityActionStyles } from "./action.styles";
 import { activityListStyles } from "./activity-list.styles";
 import { buttonBaseStyles } from "../controls/button.styles";
+import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
 import { ThumbnailPreviewPressController } from "./thumbnail-preview-press.controller";
 
 export type ActivityClassification = "alert" | "detection";
@@ -202,6 +203,24 @@ export class ActivityList extends LitElement {
       deactivate: (itemId) => this._clearHoverPreview(itemId),
     },
   );
+  private readonly _previewPopover = new AnchoredPopoverController(
+    this,
+    () => Boolean(this._hoveredPreviewId),
+    () =>
+      this._hoveredPreviewId
+        ? this.renderRoot.querySelector<HTMLElement>(
+            `[data-activity-id="${CSS.escape(this._hoveredPreviewId)}"] .thumbnail-wrap`,
+          )
+        : null,
+    ".thumbnail-preview",
+    () => true,
+    {
+      alignment: "start",
+      preferredPlacement: "above",
+      widthScale: 1.5,
+      viewportMargin: 0,
+    },
+  );
   private _virtualFrame?: number;
   private _windowEnd = VIRTUALIZATION_THRESHOLD;
   private _windowStart = 0;
@@ -250,6 +269,7 @@ export class ActivityList extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._hoveredPreviewId = undefined;
     this._badgeResizeObserver?.disconnect();
     if (this._badgeLayoutFrame !== undefined)
       cancelAnimationFrame(this._badgeLayoutFrame);
@@ -278,43 +298,61 @@ export class ActivityList extends LitElement {
         ? {}
         : { "--wzc-activity-list-natural-rows": String(naturalRows) };
     return html`<section
-      class=${[
-        "viewport",
-        this.presentation,
-        this.reviewTiles ? "reviews" : "",
-        this.roundedCorners ? "" : "square",
-        this.shadows ? "" : "no-shadows",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      aria-label=${this.localize(this.listKey)}
-      aria-busy=${this.loading ? "true" : "false"}
-      style=${styleMap(naturalRowStyle)}
-    >
-      <wzc-media-day-header .label=${dayLabel}></wzc-media-day-header>
-      <div class="scroller" @scroll=${this._handleScroll}>
-        ${
-          this.loading && this.items.length === 0
-            ? html`<div class="list skeleton-list" aria-hidden="true">
-                  ${Array.from(
-                    { length: 5 },
-                    () => html`<span class="skeleton-row"></span>`,
-                  )}
-                </div>
-                <span class="visually-hidden">
-                  ${this.localize(this.loadingKey)}
-                </span>`
-            : this.items.length === 0
-              ? html`<div class="empty">${this.localize(this.emptyKey)}</div>`
-              : html`${this._renderList(groups)}${this._unloadedSpace(groups)}`
-        }
-      </div>
-      <wzc-scroll-top
-        .label=${this.localize("common.top")}
-        ?hidden=${!this._scrollTopVisibility.visible}
-        @click=${this._scrollToTop}
-      ></wzc-scroll-top>
-    </section>`;
+        class=${[
+          "viewport",
+          this.presentation,
+          this.reviewTiles ? "reviews" : "",
+          this.roundedCorners ? "" : "square",
+          this.shadows ? "" : "no-shadows",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        aria-label=${this.localize(this.listKey)}
+        aria-busy=${this.loading ? "true" : "false"}
+        style=${styleMap(naturalRowStyle)}
+      >
+        <wzc-media-day-header .label=${dayLabel}></wzc-media-day-header>
+        <div class="scroller" @scroll=${this._handleScroll}>
+          ${
+            this.loading && this.items.length === 0
+              ? html`<div class="list skeleton-list" aria-hidden="true">
+                    ${Array.from(
+                      { length: 5 },
+                      () => html`<span class="skeleton-row"></span>`,
+                    )}
+                  </div>
+                  <span class="visually-hidden">
+                    ${this.localize(this.loadingKey)}
+                  </span>`
+              : this.items.length === 0
+                ? html`<div class="empty">${this.localize(this.emptyKey)}</div>`
+                : html`${this._renderList(groups)}${this._unloadedSpace(groups)}`
+          }
+        </div>
+        <wzc-scroll-top
+          .label=${this.localize("common.top")}
+          ?hidden=${!this._scrollTopVisibility.visible}
+          @click=${this._scrollToTop}
+        ></wzc-scroll-top>
+      </section>
+      ${this._renderHoverPreview()}`;
+  }
+
+  private _renderHoverPreview() {
+    const item = this.items.find(({ id }) => id === this._hoveredPreviewId);
+    const url = item?.hoverPreviewUrl;
+    if (!item || !url || this._failedMedia.has(mediaKey(item, url)))
+      return nothing;
+    const label = `${item.typeBadge?.label ?? item.cameraLabel} · ${formatHomeAssistantTime(new Date(item.startTime * 1000), this.locale)}`;
+    return html`<div class="thumbnail-preview" popover="manual" role="status">
+      <img
+        class="hover-preview"
+        src=${this.resolveUrl?.(url) ?? url}
+        alt=""
+        @error=${(event: Event) => this._mediaFailed(event, item, url)}
+      />
+      <span class="preview-label">${label}</span>
+    </div>`;
   }
 
   private _renderList(groups: readonly ActivityDayGroup[]) {
@@ -398,7 +436,6 @@ export class ActivityList extends LitElement {
         url !== null && !this._failedMedia.has(mediaKey(item, url)),
     );
     const snapshotUrl = item.snapshotUrl;
-    const hoverPreviewUrl = item.hoverPreviewUrl;
     const durationStart = item.mediaStartTime ?? item.startTime;
     const durationEnd = item.mediaEndTime ?? item.endTime ?? Date.now() / 1000;
     const duration = Math.max(1, Math.round(durationEnd - durationStart));
@@ -460,20 +497,6 @@ export class ActivityList extends LitElement {
             : html`<div class="placeholder" aria-hidden="true">
                 ${renderIcon("account")}
               </div>`
-        }
-        ${
-          hoverPreviewUrl &&
-          this._hoveredPreviewId === item.id &&
-          !this._failedMedia.has(mediaKey(item, hoverPreviewUrl))
-            ? html`<img
-                class="thumbnail hover-preview"
-                src=${this.resolveUrl?.(hoverPreviewUrl) ?? hoverPreviewUrl}
-                alt=""
-                aria-hidden="true"
-                @error=${(event: Event) =>
-                  this._mediaFailed(event, item, hoverPreviewUrl)}
-              />`
-            : null
         }
         <span class="duration">${formatDuration(duration, this.locale)}</span>
         ${
@@ -885,6 +908,10 @@ export class ActivityList extends LitElement {
 
   private readonly _handleScroll = (): void => {
     this._touchPreview.cancel();
+    if (this._hoveredPreviewId !== undefined) {
+      this._hoveredPreviewId = undefined;
+      this.requestUpdate();
+    }
     this._scrollTopVisibility.sync(
       this.renderRoot.querySelector<HTMLElement>(".scroller"),
     );

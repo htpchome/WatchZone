@@ -12,6 +12,7 @@ async function installLibrary(
   page: Page,
   options: {
     companion?: boolean;
+    exportName?: string;
     exportsCount?: number;
     casesCount?: number;
   } = {},
@@ -782,3 +783,46 @@ for (const [width, gap, font, activityGap] of [
     await expect(page.locator("wzc-reviews")).toHaveCSS("padding-top", "0px");
   });
 }
+
+test("phone exports keep a wide proportional image and compact toolbar in portrait and landscape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const generatedName = "driveway 2026-11-28 14:49:22 2026-11-28 14:50:10";
+  await installLibrary(page, { companion: true, exportName: generatedName });
+  const exports = page.locator("wzc-exports");
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    const tile = exports
+      .locator(".tile")
+      .filter({ hasText: generatedName })
+      .first();
+    await expect(tile).toBeVisible();
+    await expect(
+      page.locator("camera-optics-card .stage-grid"),
+    ).toHaveAttribute(
+      "data-stage-variant",
+      size.width > size.height ? "default" : "phone",
+    );
+    await expectTileGeometry(tile, true);
+    await expect(tile.locator(".export-compact-name")).toHaveText("driveway");
+    await expect(tile.locator(".export-name")).toBeHidden();
+    await expect(tile.locator(".provider-name")).toBeHidden();
+    await expect
+      .poll(async () => {
+        const thumb = (await tile.locator(".thumbnail").boundingBox())!;
+        const bounds = (await tile.boundingBox())!;
+        return Math.abs(thumb.width / bounds.width - 0.42);
+      })
+      .toBeLessThan(0.02);
+    const thumb = (await tile.locator(".thumbnail").boundingBox())!;
+    expect(thumb.width / thumb.height).toBeCloseTo(16 / 9, 1);
+    const add = exports.getByRole("button", { name: "Add Case", exact: true });
+    await expect(add).toBeVisible();
+    expect((await add.boundingBox())!.width).toBeLessThanOrEqual(48);
+    await expect(add.locator("span")).toHaveCount(0);
+  }
+});
