@@ -555,6 +555,61 @@ describe("camera presentation retention", () => {
     expect(closeMse).toHaveBeenCalledOnce();
   });
 
+  it.each(["inactive", "identity"])(
+    "keeps shared WebRTC attached after previous consumer %s changes",
+    async (change) => {
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+      const stream = { getTracks: () => [] } as unknown as MediaStream;
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      const factory = vi.fn<ConnectionFactory>(async () => ({
+        stream,
+        video,
+        transport: "webrtc",
+        close: vi.fn(),
+      }));
+      installTestMediaSessionManager(
+        new MediaSessionManager(
+          factory,
+          vi.fn<ConnectionFactory>(async () => ({ close: vi.fn() })),
+        ),
+      );
+      const api = createApi();
+      const first = createLiveView(api);
+      document.body.append(first);
+      await vi.waitFor(() =>
+        expect(presentation(first)?.webRtcVideo).toBe(video),
+      );
+      video.dispatchEvent(new Event("loadeddata"));
+      await vi.waitFor(() =>
+        expect(presentation(first)?.selected).toBe("webrtc"),
+      );
+      const current = createLiveView(api);
+      document.body.append(current);
+      await vi.waitFor(() =>
+        expect(
+          presentation(current)?.shadowRoot?.querySelector(
+            ".webrtc-host video",
+          ),
+        ).toBe(video),
+      );
+      if (change === "inactive") {
+        first.active = false;
+        first.connect = false;
+      } else first.entityId = undefined;
+      await first.updateComplete;
+      await presentation(first)?.updateComplete;
+      await current.updateComplete;
+      await presentation(current)?.updateComplete;
+      expect(presentation(current)?.selected).toBe("webrtc");
+      expect(
+        presentation(current)?.shadowRoot?.querySelector(".webrtc-host video"),
+      ).toBe(video);
+      expect(video.isConnected).toBe(true);
+      expect(factory).toHaveBeenCalledOnce();
+    },
+  );
+
   it("reattaches the same verified WebRTC player without restarting HLS", async () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const stream = { getTracks: () => [] } as unknown as MediaStream;

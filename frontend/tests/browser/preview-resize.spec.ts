@@ -307,3 +307,64 @@ test("Preview keeps decoded stills and retained live pixels through repeated vie
   }
   expect(await creations()).toBe(baseline);
 });
+
+test("Preview paints every live camera after grid reflow and offscreen return", async ({
+  page,
+}) => {
+  const { installPreview } = await import("./preview-fixture");
+  await installPreview(page, 1100, false, 900, { realMedia: true });
+  await page.locator("camera-optics-card").evaluate((element) => {
+    const fixture = (
+      window as unknown as {
+        previewFixture: { config: Record<string, unknown> };
+      }
+    ).previewFixture;
+    (element as HTMLElement & { setConfig(value: unknown): void }).setConfig({
+      ...fixture.config,
+      preview_page: { live: "always" },
+    });
+  });
+  const tiles = page.locator("wzc-camera-preview wzc-preview-tile");
+  for (const width of [1100, 390, 1700, 600, 1100]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (let index = 0; index < (await tiles.count()); index++) {
+      const tile = tiles.nth(index);
+      await tile.locator(".picture").scrollIntoViewIfNeeded();
+      const presentation = tile.locator("wzc-camera-live");
+      await expect(presentation.locator(".viewport")).not.toHaveAttribute(
+        "tabindex",
+      );
+      await expect(presentation.locator(".viewport")).not.toHaveAttribute(
+        "aria-keyshortcuts",
+      );
+      await expect(presentation.locator(".media-surface")).toHaveCSS(
+        "transform",
+        "none",
+      );
+      await expect(presentation.locator(".media-surface")).toHaveCSS(
+        "will-change",
+        "auto",
+      );
+      await expect
+        .poll(() =>
+          tile.locator("video").evaluateAll((elements) =>
+            elements.some((element) => {
+              const video = element as HTMLVideoElement;
+              return (
+                video.readyState >= 2 &&
+                video.isConnected &&
+                !video.closest(".candidate") &&
+                getComputedStyle(video).opacity !== "0"
+              );
+            }),
+          ),
+        )
+        .toBe(true);
+      const pixel = await paintedPixel(page, tile.locator(".picture"));
+      expect(
+        pixel.slice(0, 3).every((value) => value >= 245),
+        `camera ${index + 1} is not white at ${width}px`,
+      ).toBe(false);
+    }
+  }
+});

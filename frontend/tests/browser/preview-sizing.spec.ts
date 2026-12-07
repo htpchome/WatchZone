@@ -21,13 +21,12 @@ async function geometry(preview: Locator) {
   });
 }
 
-test("standard Preview cycles larger 16:9 tiles through five sizes without replacing cameras", async ({
+test("standard Preview toggles fluid grid and list without replacing cameras", async ({
   page,
 }) => {
   await installPreview(page, 1100);
   const preview = page.locator("wzc-camera-preview");
-  const grid = preview.locator(".tiles");
-  const control = preview.locator("[data-preview-size-control]");
+  const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
   await page.locator("camera-optics-card").evaluate((element) => {
     const fixture = (
       window as unknown as {
@@ -59,25 +58,11 @@ test("standard Preview cycles larger 16:9 tiles through five sizes without repla
     );
   const created = await firstFactoryCount();
   expect(created).toBeGreaterThan(0);
-  const sizes = ["small", "medium", "large", "extra_large", "full", "small"];
-  const labels = [
-    "Small",
-    "Medium",
-    "Large",
-    "Extra large",
-    "Full width",
-    "Small",
-  ];
+  const layouts = ["grid", "list", "grid"];
   const measurements: Awaited<ReturnType<typeof geometry>>[] = [];
-  for (const [index, size] of sizes.entries()) {
-    await expect(grid).toHaveAttribute("data-size", size);
-    await expect(control).toHaveAttribute(
-      "aria-label",
-      `Preview size: ${labels[index]}. Switch to ${labels[(index + 1) % 5]}.`,
-    );
-    await expect(control).toHaveAttribute(
-      "title",
-      (await control.getAttribute("aria-label")) ?? "",
+  for (const [index, layout] of layouts.entries()) {
+    await expect(control).toHaveAccessibleName(
+      layout === "grid" ? "List view" : "Grid view",
     );
     const value = await geometry(preview);
     expect(value.width / value.height).toBeCloseTo(16 / 9, 2);
@@ -98,18 +83,13 @@ test("standard Preview cycles larger 16:9 tiles through five sizes without repla
       }),
     ).toBe(true);
     expect(await firstFactoryCount()).toBe(created);
-    if (index < sizes.length - 1) await control.click();
+    if (index < layouts.length - 1) await control.click();
   }
   expect(measurements[0].columns).toBe(3);
-  expect(measurements[1].columns).toBe(3);
-  expect(measurements[1].width).toBeGreaterThan(measurements[0].width + 20);
-  expect(measurements[2].columns).toBe(2);
-  expect(measurements[3].columns).toBe(2);
-  expect(measurements[3].width).toBeGreaterThan(measurements[2].width + 60);
-  expect(measurements[4].columns).toBe(1);
-  expect(measurements[4].width).toBeGreaterThan(measurements[3].width);
-  expect(measurements[5].width).toBeCloseTo(measurements[0].width, 1);
-  for (let step = 0; step < 4; step++) await control.click();
+  expect(measurements[1].columns).toBe(1);
+  expect(measurements[1].width).toBeGreaterThan(measurements[0].width);
+  expect(measurements[2].width).toBeCloseTo(measurements[0].width, 1);
+  await control.click();
   const last = preview.locator("[data-entity-id]").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -121,7 +101,7 @@ for (const width of [390, 844])
   }) => {
     await installPreview(page, width, true, width === 844 ? 390 : 900);
     const preview = page.locator("wzc-camera-preview");
-    const control = preview.locator("[data-preview-size-control]");
+    const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
     await expect(control).toHaveAccessibleName("List view");
     expect((await geometry(preview)).columns).toBe(2);
     await control.click();
@@ -134,15 +114,13 @@ for (const width of [390, 844])
     expect((await geometry(preview)).columns).toBe(2);
   });
 
-test("standard sizing stays inside a narrow card at every size", async ({
-  page,
-}) => {
+test("standard layouts stay inside a narrow card", async ({ page }) => {
   await installPreview(page, 320);
   const preview = page.locator("wzc-camera-preview");
-  const control = preview.locator("[data-preview-size-control]");
-  for (let step = 0; step < 5; step++) {
+  const control = preview.getByRole("button", { name: /^(List|Grid) view$/ });
+  for (let step = 0; step < 2; step++) {
     const value = await geometry(preview);
-    expect(value.columns).toBe(1);
+    expect(value.columns).toBe(step === 0 ? 2 : 1);
     expect(value.left).toBeGreaterThanOrEqual(value.gridLeft - 1);
     expect(value.right).toBeLessThanOrEqual(value.gridRight + 1);
     expect(value.overflow).toBeLessThanOrEqual(1);

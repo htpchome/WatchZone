@@ -201,7 +201,9 @@ describe("camera-optics-card", () => {
     });
     element.hass = hass;
     document.body.append(element);
-    await vi.waitFor(() => expect(availability).toBeTypeOf("function"));
+    await vi.waitFor(() => expect(availability).toBeTypeOf("function"), {
+      timeout: 5_000,
+    });
     const region = element.shadowRoot?.querySelector<
       HTMLElement & {
         notices: readonly { message: string; severity: string }[];

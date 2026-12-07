@@ -3,12 +3,8 @@ import { installPreview } from "./preview-fixture";
 import type { CameraSelectionContext } from "../../src/stage/camera-selection-context";
 
 async function showFullWidth(preview: Locator): Promise<void> {
-  for (let step = 0; step < 5; step++) {
-    if ((await preview.locator(".tiles").getAttribute("data-size")) === "full")
-      return;
-    await preview.locator("[data-preview-size-control]").click();
-  }
-  await expect(preview.locator(".tiles")).toHaveAttribute("data-size", "full");
+  await preview.getByRole("button", { name: "List view", exact: true }).click();
+  await expect(preview.locator(".tiles")).not.toHaveClass(/grid/);
 }
 
 for (const scenario of [
@@ -88,7 +84,9 @@ for (const scenario of [
     expect(maxRight).toBeLessThanOrEqual(scenario.width + 1);
     await showFullWidth(preview);
     await expect.poll(columns).toBe(1);
-    await preview.locator("[data-preview-size-control]").click();
+    await preview
+      .getByRole("button", { name: "Grid view", exact: true })
+      .click();
     await expect.poll(columns).toBe(scenario.columns);
     await tiles.last().scrollIntoViewIfNeeded();
     await expect(tiles.last()).toBeInViewport();

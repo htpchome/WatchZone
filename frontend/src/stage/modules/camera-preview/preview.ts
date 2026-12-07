@@ -35,13 +35,6 @@ import { cameraPreviewStyles } from "./preview.styles";
 const tileTag = unsafeStatic(PREVIEW_TILE_TAG);
 const takeoverTag = unsafeStatic(ACTIVITY_TAKEOVER_TOGGLE_TAG);
 const previewSelectionEvent = unsafeStatic(PREVIEW_CAMERA_SELECT_EVENT);
-const PREVIEW_SIZES = [
-  "small",
-  "medium",
-  "large",
-  "extra_large",
-  "full",
-] as const;
 
 /** Preview owns the camera collection; Stage owns page navigation and geometry. */
 export class CameraPreviewModule extends LitElement {
@@ -59,7 +52,6 @@ export class CameraPreviewModule extends LitElement {
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
     _grid: { state: true },
-    _sizeIndex: { state: true },
     _refreshRevision: { state: true },
   };
   public cameras: readonly CameraConfig[] = [];
@@ -75,7 +67,6 @@ export class CameraPreviewModule extends LitElement {
   public roundedCorners = true;
   public shadows = true;
   private _grid = true;
-  private _sizeIndex = 0;
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
   private readonly _observed = new Set<Element>();
@@ -116,16 +107,6 @@ export class CameraPreviewModule extends LitElement {
 
   protected render() {
     const hidden = document.visibilityState !== "visible";
-    const size = PREVIEW_SIZES[this._sizeIndex] ?? "small";
-    const nextSize =
-      PREVIEW_SIZES[(this._sizeIndex + 1) % PREVIEW_SIZES.length] ?? "small";
-    const grid = CLIENT_PROFILE.isPhone ? this._grid : size !== "full";
-    const sizeLabel = CLIENT_PROFILE.isPhone
-      ? this.localize(this._grid ? "preview.list" : "preview.grid")
-      : this.localize("preview.size_control", {
-          current: this.localize(`preview.size_${size}`),
-          next: this.localize(`preview.size_${nextSize}`),
-        });
     return staticHtml`<section
       class="viewport"
       aria-label=${this.localize("preview.title")}
@@ -136,18 +117,18 @@ export class CameraPreviewModule extends LitElement {
         <button
           class="wzc-toolbar-icon-button"
           type="button"
-          data-preview-size-control
-          aria-label=${sizeLabel}
-          title=${sizeLabel}
-          aria-pressed=${CLIENT_PROFILE.isPhone ? String(this._grid) : nothing}
-          @click=${this._cycleSize}
+          aria-label=${this.localize(this._grid ? "preview.list" : "preview.grid")}
+          title=${this.localize(this._grid ? "preview.list" : "preview.grid")}
+          aria-pressed=${String(this._grid)}
+          @click=${() => {
+            this._grid = !this._grid;
+          }}
         >
-          ${renderIcon(CLIENT_PROFILE.isPhone && this._grid ? "viewList" : "viewGrid")}
+          ${renderIcon(this._grid ? "viewList" : "viewGrid")}
         </button>
       </header>
       <div
-        data-size=${CLIENT_PROFILE.isPhone ? (this._grid ? "grid" : "full") : size}
-        class=${`tiles${grid ? " grid" : ""}${CLIENT_PROFILE.isPhone ? " phone" : ""}${this.roundedCorners ? "" : " square"}${this.shadows ? "" : " no-shadows"}`}
+        class=${`tiles${this._grid ? " grid" : ""}${CLIENT_PROFILE.isPhone ? " phone" : ""}${this.roundedCorners ? "" : " square"}${this.shadows ? "" : " no-shadows"}`}
         @${previewSelectionEvent}=${this._selectCamera}
       >
         ${repeat(
@@ -257,11 +238,6 @@ export class CameraPreviewModule extends LitElement {
     getMediaSessionManager().clearCameraActivity(this);
     super.disconnectedCallback();
   }
-
-  private readonly _cycleSize = (): void => {
-    if (CLIENT_PROFILE.isPhone) this._grid = !this._grid;
-    else this._sizeIndex = (this._sizeIndex + 1) % PREVIEW_SIZES.length;
-  };
 
   private _label(camera: CameraConfig): string {
     const friendly =

@@ -129,7 +129,7 @@ export class PreviewTile extends LitElement {
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
           .active=${this.visible && this.live} .available=${this.visible && this.live && !this._session.failed}
-          .controlsEnabled=${false} .overlayInteractionEnabled=${false}
+          .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
           .idleSourceLabel=${!this.live || this._session.failed ? this.localize("preview.snapshot") : undefined}
           .lowLatencyHls=${this._session.effectiveLowLatencyHls}

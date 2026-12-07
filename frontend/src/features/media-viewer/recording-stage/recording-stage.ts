@@ -54,7 +54,7 @@ export class RecordingStage extends LitElement {
   );
   private get _player(): RecordedVideoPlayer | undefined {
     return (
-      this.renderRoot.querySelector<RecordedVideoPlayer>(
+      this.renderRoot?.querySelector<RecordedVideoPlayer>(
         RECORDED_VIDEO_PLAYER_TAG,
       ) ?? undefined
     );

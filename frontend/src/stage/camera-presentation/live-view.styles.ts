@@ -75,6 +75,9 @@ export const cameraLiveViewStyles = css`
        the shared display-zoom gesture. */
     touch-action: pan-y;
     user-select: none;
+  }
+
+  .media-surface.zoomable {
     will-change: transform;
   }
 

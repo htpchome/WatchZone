@@ -88,6 +88,7 @@ export class CameraLivePresentation extends LitElement {
     active: { attribute: false, type: Boolean },
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
+    displayZoomEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
     failed: { attribute: false, type: Boolean },
@@ -165,6 +166,7 @@ export class CameraLivePresentation extends LitElement {
   public active = true;
   public available = false;
   public controlsEnabled = true;
+  public displayZoomEnabled = true;
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
   public failed = false;
@@ -272,7 +274,8 @@ export class CameraLivePresentation extends LitElement {
   };
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("active")) this._zoom.setActive(this.active);
+    if (changed.has("active") || changed.has("displayZoomEnabled"))
+      this._zoom.setActive(this.active && this.displayZoomEnabled);
     if (changed.has("posterUrl")) {
       this._posterDimensions = undefined;
       this._posterFailed = false;
@@ -316,11 +319,19 @@ export class CameraLivePresentation extends LitElement {
     return staticHtml`
       <div
         class="viewport"
-        tabindex="0"
-        aria-label=${this.localize("camera.live_view_zoom", {
-          percent: Math.round(this._zoom.scale * 100),
-        })}
-        aria-keyshortcuts="Enter Space + - 0 Escape ArrowLeft ArrowRight ArrowUp ArrowDown"
+        tabindex=${this.displayZoomEnabled ? "0" : nothing}
+        aria-label=${
+          this.displayZoomEnabled
+            ? this.localize("camera.live_view_zoom", {
+                percent: Math.round(this._zoom.scale * 100),
+              })
+            : nothing
+        }
+        aria-keyshortcuts=${
+          this.displayZoomEnabled
+            ? "Enter Space + - 0 Escape ArrowLeft ArrowRight ArrowUp ArrowDown"
+            : nothing
+        }
         @pointerenter=${this._handlePointerEnter}
         @pointerleave=${this._handlePointerLeave}
         @pointerdown=${this._handlePointerDown}
@@ -330,7 +341,7 @@ export class CameraLivePresentation extends LitElement {
         @focusin=${this._handleFocusIn}
         @focusout=${this._handleFocusOut}
       >
-        <div class="media-surface">
+        <div class=${this.displayZoomEnabled ? "media-surface zoomable" : "media-surface"}>
           ${
             this.suspended
               ? renderCameraSuspendedPresentation(this.localize)
@@ -435,8 +446,11 @@ export class CameraLivePresentation extends LitElement {
     const viewport =
       this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined;
     this._zoom.attach(
-      viewport,
-      this.renderRoot.querySelector<HTMLElement>(".media-surface") ?? undefined,
+      this.displayZoomEnabled ? viewport : undefined,
+      this.displayZoomEnabled
+        ? (this.renderRoot.querySelector<HTMLElement>(".media-surface") ??
+            undefined)
+        : undefined,
     );
     this._overlay.attach(viewport);
     const gestureLocked = this._zoom.pannable;
