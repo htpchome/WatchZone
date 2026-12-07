@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityPopoverGeometry } from "../src/stage/activity/activity-popover.controller";
+import { anchoredPopoverGeometry } from "../src/ui/popover/anchored-popover.controller";
 
 const trigger = {
   bottom: 84,
@@ -22,7 +22,7 @@ const popover = {
 describe("activity popover placement", () => {
   it("prefers the space below its trigger", () => {
     expect(
-      activityPopoverGeometry(trigger, popover, {
+      anchoredPopoverGeometry(trigger, popover, {
         height: 600,
         left: 0,
         top: 0,
@@ -34,7 +34,7 @@ describe("activity popover placement", () => {
   it("moves above only when the space below is insufficient", () => {
     const lowTrigger = { ...trigger, bottom: 540, top: 500 };
     expect(
-      activityPopoverGeometry(lowTrigger, popover, {
+      anchoredPopoverGeometry(lowTrigger, popover, {
         height: 600,
         left: 0,
         top: 0,
@@ -52,7 +52,7 @@ describe("activity popover placement", () => {
       top: 180,
     };
     expect(
-      activityPopoverGeometry(centerTrigger, popover, {
+      anchoredPopoverGeometry(centerTrigger, popover, {
         height: 400,
         left: 0,
         top: 0,

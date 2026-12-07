@@ -94,6 +94,7 @@ export const ACTIVITY_CALENDAR_COMPONENT_TYPE = "activity_calendar";
 export const ACTIVITY_CALENDAR_COMPONENT_TAG = `${APP_ID}-activity-calendar-control`;
 export const LIGHT_COMPONENT_TYPE = "light_control";
 export const LIGHT_TAG = `${APP_ID}-light-control`;
+export const LIGHT_CONTROLS_TAG = `${APP_ID}-light-controls`;
 export const PANEL_TAG = `${APP_ID}-panel`;
 export const EVENTS_TAG = `${APP_ID}-events`;
 export const EXPORTS_TAG = `${APP_ID}-exports`;

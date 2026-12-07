@@ -163,6 +163,25 @@ describe("page-shared live activity", () => {
     f.session.disconnect();
   });
 
+  it("restores the main policy after a manual camera override finishes its later queue", async () => {
+    const f = setup();
+    const preview = f.bind("preview");
+    await vi.waitFor(() => expect(f.notifications.size).toBe(2));
+    f.notify("camera.one", "ongoing", "new");
+    f.session.detach(preview.owner);
+    const camera = f.bind("camera");
+    f.session.userSelected("camera.two");
+    f.notify("camera.one", "fresh", "new");
+    expect(camera.value.onTakeover).toHaveBeenLastCalledWith("camera.one");
+    f.notify("camera.one", "fresh", "end");
+    expect(camera.value.onTakeover).toHaveBeenLastCalledWith("camera.two");
+    expect(f.navigation.openPreview).not.toHaveBeenCalled();
+    expect(f.session.takeoverMode).toBe("off");
+    f.session.update();
+    expect(f.session.controller.takeoverEnabled).toBe(false);
+    f.session.disconnect();
+  });
+
   for (const change of ["api", "cameras"] as const)
     it(`invalidates Preview continuation when ${change} changes`, async () => {
       const f = setup();

@@ -11,7 +11,7 @@ import {
 } from "../ui/bottom-sheet";
 import { PopoverInteractionController } from "../ui/popover/interaction.controller";
 import { exportFilterStyles } from "./export-filter.styles";
-import { ActivityPopoverController } from "./activity";
+import { AnchoredPopoverController } from "../ui/popover/anchored-popover.controller";
 import type {
   ExportFilterContext,
   ExportFilterState,
@@ -44,7 +44,7 @@ export class ExportFilter extends LitElement {
   private _subscribedContext?: ExportFilterContext;
   private _subscribedScope = "";
   private _unsubscribe?: () => void;
-  private readonly _popover = new ActivityPopoverController(
+  private readonly _popover = new AnchoredPopoverController(
     this,
     () => this._open,
     ".filter-trigger",

@@ -3,12 +3,12 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 const POPOVER_GAP = 4;
 const VIEWPORT_MARGIN = 16;
 
-export type ActivityPopoverPlacement = "above" | "below" | "left" | "right";
+export type AnchoredPopoverPlacement = "above" | "below" | "left" | "right";
 
-export interface ActivityPopoverGeometry {
+export interface AnchoredPopoverGeometry {
   readonly left: number;
   readonly maxHeight: number;
-  readonly placement: ActivityPopoverPlacement;
+  readonly placement: AnchoredPopoverPlacement;
   readonly top: number;
 }
 
@@ -28,8 +28,8 @@ interface ViewportRectangle {
   readonly width: number;
 }
 
-/** Keeps an activity popover in the top layer and attached to its trigger. */
-export class ActivityPopoverController implements ReactiveController {
+/** Keeps an anchored popover in the top layer and attached to its trigger. */
+export class AnchoredPopoverController implements ReactiveController {
   private _listening = false;
   private _popover?: HTMLElement;
   private _positionFrame?: number;
@@ -122,7 +122,7 @@ export class ActivityPopoverController implements ReactiveController {
       return;
     }
     const visualViewport = window.visualViewport;
-    const geometry = activityPopoverGeometry(
+    const geometry = anchoredPopoverGeometry(
       trigger.getBoundingClientRect(),
       popover.getBoundingClientRect(),
       {
@@ -139,12 +139,12 @@ export class ActivityPopoverController implements ReactiveController {
   }
 }
 
-/** Pure placement policy shared by the filter and calendar popovers. */
-export function activityPopoverGeometry(
+/** Pure placement policy shared by the filter, calendar and light popovers. */
+export function anchoredPopoverGeometry(
   trigger: Rectangle,
   popover: Rectangle,
   viewport: ViewportRectangle,
-): ActivityPopoverGeometry {
+): AnchoredPopoverGeometry {
   const viewportLeft = viewport.left + VIEWPORT_MARGIN;
   const viewportTop = viewport.top + VIEWPORT_MARGIN;
   const viewportRight = viewport.left + viewport.width - VIEWPORT_MARGIN;

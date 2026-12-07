@@ -17,7 +17,7 @@ import {
 import type { CameraSelectionContext } from "../camera-selection-context";
 import type { MediaDateContext } from "../media-date-context";
 import { activityCalendarStyles } from "./activity-calendar.styles";
-import { ActivityPopoverController } from "./activity-popover.controller";
+import { AnchoredPopoverController } from "../../ui/popover/anchored-popover.controller";
 
 interface CalendarMonth {
   readonly month: number;
@@ -67,7 +67,7 @@ export class ActivityCalendar extends LitElement {
   private _unsubscribeAvailability?: () => void;
   private _unsubscribeCameraSelection?: () => void;
   private _availableDays: readonly string[] = [];
-  private readonly _popover = new ActivityPopoverController(
+  private readonly _popover = new AnchoredPopoverController(
     this,
     () => this._open,
     ".calendar-trigger",

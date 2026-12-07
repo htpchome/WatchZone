@@ -1,15 +1,13 @@
 import { css } from "lit";
-import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const previewTileStyles = css`
-  ${toolbarIconButtonStyles}
   :host {
     display: block;
     min-inline-size: 0;
   }
   .tile {
     position: relative;
-    overflow: hidden;
+    overflow: visible;
     border-radius: var(--wzc-live-radius);
     background: var(--wzc-color-surface-secondary);
     box-shadow: var(--wzc-live-shadow);
@@ -18,19 +16,27 @@ export const previewTileStyles = css`
     position: relative;
     aspect-ratio: var(--wzc-camera-stage-aspect-ratio, 16 / 9);
     background: var(--wzc-camera-stage);
+    overflow: hidden;
+    border-radius: inherit;
   }
-  .picture::after {
+  .has-meta .picture {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .tile::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
+    z-index: 3;
+    box-sizing: border-box;
     border: var(--wzc-camera-activity-outline-width) solid transparent;
     border-radius: inherit;
   }
-  .alert .picture::after {
+  .tile.alert::after {
     border-color: var(--wzc-camera-alert-outline-color);
   }
-  .detection .picture::after {
+  .tile.detection::after {
     border-color: var(--wzc-camera-detection-outline-color);
   }
   .presentation {
@@ -38,6 +44,7 @@ export const previewTileStyles = css`
     --wzc-camera-overlay-grid-columns: 0 repeat(3, minmax(0, 1fr)) 0;
     --wzc-live-shadow: none;
     --wzc-live-radius: 0;
+    --wzc-live-source-grid-area: 1 / 1 / 2 / -1;
     position: absolute;
     inset: 0;
     block-size: 100%;
@@ -55,14 +62,6 @@ export const previewTileStyles = css`
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
-  .open-camera:active {
-    background: var(--wzc-media-overlay-hover-background);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .open-camera:hover {
-      background: var(--wzc-media-overlay-hover-background);
-    }
-  }
   .open-camera:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -3px;
@@ -72,8 +71,8 @@ export const previewTileStyles = css`
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-block-size: 2.75rem;
-    block-size: 2.75rem;
+    min-block-size: 2rem;
+    block-size: 2rem;
     padding-inline: 0.75rem 0.25rem;
   }
   .name {
@@ -88,23 +87,13 @@ export const previewTileStyles = css`
   }
   .lights {
     display: flex;
-    flex: 0 1 auto;
-    max-inline-size: 60%;
+    align-items: center;
+    flex: 0 0 auto;
     min-inline-size: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .lights::-webkit-scrollbar {
-    display: none;
-  }
-  .lights > button {
-    flex: 0 0 2.75rem;
-  }
-  .light {
-    --wzc-toolbar-icon-button-size: 2.75rem;
-    --wzc-toolbar-icon-button-icon-size: 1.25rem;
-    --wzc-toolbar-icon-button-color: var(--wzc-color-text-2);
-    --wzc-toolbar-icon-button-active-color: var(--wzc-color-primary);
+    block-size: 2rem;
+    overflow: visible;
+    position: relative;
+    z-index: 4;
   }
   .status {
     position: absolute;
@@ -117,8 +106,5 @@ export const previewTileStyles = css`
     color: var(--wzc-media-overlay-color);
     font-size: 0.75rem;
     pointer-events: none;
-  }
-  ha-icon {
-    --mdc-icon-size: 1.25rem;
   }
 `;

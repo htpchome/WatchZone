@@ -89,6 +89,7 @@ export class CameraLivePresentation extends LitElement {
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
+    idleSourceLabel: { attribute: false },
     failed: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
     lowLatencyHls: { attribute: false, type: Boolean },
@@ -165,6 +166,7 @@ export class CameraLivePresentation extends LitElement {
   public available = false;
   public controlsEnabled = true;
   public externalOverlayVisible = false;
+  public idleSourceLabel?: string;
   public failed = false;
   public fallbackVideo?: HTMLVideoElement;
   public lowLatencyHls = true;
@@ -294,15 +296,19 @@ export class CameraLivePresentation extends LitElement {
 
   protected render() {
     const sourceLabel =
-      mediaTransportLabel(this.transport, this.lowLatencyHls) ?? "HLS";
+      mediaTransportLabel(this.transport, this.lowLatencyHls) ??
+      this.idleSourceLabel ??
+      "HLS";
     const connecting =
       !this.suspended && this.available && !this.failed && !this.selected;
     const resolvedSource = Boolean(
       !this.suspended && this.selected && this.transport,
     );
+    const idleSource =
+      !this.suspended && !this.available && Boolean(this.idleSourceLabel);
     const sourceVisible = Boolean(
       connecting ||
-      (resolvedSource &&
+      ((resolvedSource || idleSource) &&
         (this.externalOverlayVisible ||
           this._overlay.sourceVisible ||
           this._overlay.visible)),
@@ -342,7 +348,7 @@ export class CameraLivePresentation extends LitElement {
           }
         </div>
         ${
-          connecting || resolvedSource
+          connecting || resolvedSource || idleSource
             ? staticHtml`<${badgeTag}
                 class=${
                   sourceVisible
@@ -356,15 +362,17 @@ export class CameraLivePresentation extends LitElement {
                 aria-live="polite"
                 aria-hidden=${sourceVisible ? "false" : "true"}
                 aria-label=${
-                  resolvedSource
-                    ? this.localize("camera.live_source", {
-                        source: sourceLabel,
-                      })
+                  !connecting
+                    ? idleSource
+                      ? sourceLabel
+                      : this.localize("camera.live_source", {
+                          source: sourceLabel,
+                        })
                     : this.localize("camera.connecting_label")
                 }
               >
                 ${
-                  resolvedSource
+                  !connecting
                     ? sourceLabel
                     : html`<span
                           class="connection-spinner"

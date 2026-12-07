@@ -154,7 +154,7 @@ export const cameraLiveViewStyles = css`
   }
 
   .source-indicator {
-    grid-area: top;
+    grid-area: var(--wzc-live-source-grid-area, top);
     align-self: start;
     justify-self: end;
     z-index: 1;

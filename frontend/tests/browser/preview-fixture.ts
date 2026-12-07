@@ -1,0 +1,218 @@
+import { readFileSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import type { HomeAssistantApi } from "../../src/core/home-assistant";
+import type { MediaSessionRequest } from "../../src/core/media-session-manager";
+
+export async function installPreview(
+  page: Page,
+  width: number,
+  phone = false,
+  height = 900,
+  options: { realMedia?: boolean } = {},
+) {
+  await page.setViewportSize({ width, height });
+  if (phone)
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: { mobile: true, platform: "Android" },
+      });
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        configurable: true,
+        value: 5,
+      });
+    });
+  await page.route("**/preview-still.svg*", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#567"/></svg>',
+    }),
+  );
+  if (options.realMedia) {
+    const recording = readFileSync(
+      new URL("./fixtures/live-presentation.mp4", import.meta.url),
+    );
+    await page.route("**/preview-live.mp4", (route) =>
+      route.fulfill({ body: recording, contentType: "video/mp4" }),
+    );
+  }
+  await page.goto("/");
+  await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
+  await page
+    .locator("camera-optics-card")
+    .evaluate(async (element, realMedia) => {
+      const card = element as HTMLElement & {
+        hass: unknown;
+        setConfig(config: unknown): void;
+      };
+      const cameras = Array.from({ length: 8 }, (_, index) => ({
+        entity_id: `camera.preview_${index + 1}`,
+        title: `Camera ${index + 1}`,
+        ...(index === 0
+          ? {
+              additional_camera: {
+                entity_id: "camera.preview_2",
+                layout: "side_by_side",
+              },
+              group_name: "Group A/B",
+              lights: [{ entity_id: "light.porch" }],
+            }
+          : {}),
+      }));
+      const fixture = {
+        config: {} as Record<string, unknown>,
+        serviceCalls: [] as unknown[],
+        created: [] as string[],
+        parked: [] as string[],
+        activity: new Map<string, (value: unknown) => void>(),
+        activitySubscriberSets: new Map<
+          string,
+          Set<(value: unknown) => void>
+        >(),
+      };
+      (window as unknown as { previewFixture: typeof fixture }).previewFixture =
+        fixture;
+      const managerPath = "/src/core/media-session-manager.ts";
+      const { getMediaSessionManager } = await import(managerPath);
+      const manager = getMediaSessionManager();
+      manager.setCameraMuted("camera.preview_3", false);
+      const acquire = manager.acquire.bind(manager);
+      manager.acquire = (request: MediaSessionRequest) =>
+        acquire({
+          ...request,
+          factory: async (
+            _api: HomeAssistantApi,
+            _entityId: string,
+            signal: AbortSignal,
+          ) => {
+            fixture.created.push(request.entityId);
+            const video = document.createElement("video");
+            video.muted = true;
+            if (realMedia && request.key.includes(":hls:")) {
+              video.playsInline = true;
+              video.loop = true;
+              await new Promise<void>((resolve, reject) => {
+                video.addEventListener("loadeddata", () => resolve(), {
+                  once: true,
+                });
+                video.addEventListener(
+                  "error",
+                  () => reject(new Error("Fixture video failed")),
+                  { once: true },
+                );
+                signal.addEventListener(
+                  "abort",
+                  () => reject(new DOMException("Aborted", "AbortError")),
+                  { once: true },
+                );
+                video.src = "/preview-live.mp4";
+                video.load();
+              });
+            } else {
+              video.play = async () => undefined;
+              video.pause = () => undefined;
+            }
+            return {
+              video,
+              transport: "hls_native",
+              close: () => {
+                video.pause();
+                video.removeAttribute("src");
+                video.remove();
+              },
+              park: () => {
+                fixture.parked.push(request.entityId);
+                video.pause();
+              },
+              resume: () => {
+                void video.play().catch(() => undefined);
+              },
+            };
+          },
+        });
+      card.hass = {
+        locale: { language: "en" },
+        states: {
+          ...Object.fromEntries(
+            cameras.map(({ entity_id, title }) => [
+              entity_id,
+              {
+                entity_id,
+                state: "streaming",
+                attributes: {
+                  friendly_name: title,
+                  entity_picture: `/preview-still.svg?camera=${entity_id}`,
+                },
+              },
+            ]),
+          ),
+          "light.porch": {
+            entity_id: "light.porch",
+            state: "off",
+            attributes: { friendly_name: "Porch" },
+          },
+        },
+        connection: {
+          subscribeMessage: async (
+            callback: (value: unknown) => void,
+            message: { entity_id?: string; kind?: string; type: string },
+          ) => {
+            if (message.type === "camera_optics/activity/subscribe") {
+              const key = `${message.entity_id}:${message.kind}`;
+              let subscribers = fixture.activitySubscriberSets.get(key);
+              if (!subscribers) {
+                subscribers = new Set();
+                fixture.activitySubscriberSets.set(key, subscribers);
+                const listeners = subscribers;
+                fixture.activity.set(key, (notification) => {
+                  for (const listener of [...listeners]) listener(notification);
+                });
+              }
+              subscribers.add(callback);
+              const listeners = subscribers;
+              return () => {
+                listeners.delete(callback);
+                if (listeners.size === 0) {
+                  fixture.activitySubscriberSets.delete(key);
+                  fixture.activity.delete(key);
+                }
+              };
+            }
+            if (message.type === "camera_optics/camera/runtime/subscribe")
+              callback({
+                entity_id: message.entity_id,
+                supported: false,
+                available: true,
+                suspended: false,
+              });
+            return () => undefined;
+          },
+        },
+        hassUrl: (path: string) => path,
+        callService: async (...args: unknown[]) => {
+          fixture.serviceCalls.push(args);
+        },
+        callWS: async (message: { type: string }) => {
+          if (message.type === "camera_optics/live/camera/ready")
+            return { ready: false };
+          if (message.type.endsWith("/dates")) return { dates: [] };
+          if (message.type.endsWith("/list")) return { items: [] };
+          return undefined;
+        },
+      };
+      fixture.config = {
+        type: "custom:camera-optics-card",
+        camera_switcher_overlay: true,
+        card_height_mode: "fit_viewport",
+        card_height_mode_phone: "fit_viewport",
+        cameras,
+      };
+      card.setConfig(fixture.config);
+    }, options.realMedia === true);
+  await expect(page.locator("wzc-camera")).toBeVisible();
+  await page
+    .locator("wzc-camera-navigation")
+    .getByRole("tab", { name: "All", exact: true })
+    .click();
+  await expect(page.locator("wzc-camera-preview")).toBeVisible();
+}

@@ -22,7 +22,7 @@ import type {
   ActivityReviewStatusFilter,
 } from "./activity-filter-context";
 import { activityFilterStyles } from "./activity-filter.styles";
-import { ActivityPopoverController } from "./activity-popover.controller";
+import { AnchoredPopoverController } from "../../ui/popover/anchored-popover.controller";
 
 const EMPTY_STATE: ActivityFilterState = {
   classification: "all",
@@ -61,7 +61,7 @@ export class ActivityFilter extends LitElement {
   private _subscribedTarget = "";
   private _unsubscribeFilter?: () => void;
   private _unsubscribeSelection?: () => void;
-  private readonly _popover = new ActivityPopoverController(
+  private readonly _popover = new AnchoredPopoverController(
     this,
     () => this._open,
     ".filter-trigger",

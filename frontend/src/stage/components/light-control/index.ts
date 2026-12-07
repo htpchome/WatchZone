@@ -5,14 +5,12 @@ import {
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
 import type { ComponentDefinition } from "../../placeable";
+import type { LightControlReference } from "../../../ui/light-controls";
 import type { LightControlComponent } from "./light-control";
 
 export interface CameraLightConfig {
   readonly cameraEntityId: string;
-  readonly lights: readonly {
-    readonly entityId: string;
-    readonly icon?: string;
-  }[];
+  readonly lights: readonly LightControlReference[];
 }
 
 export interface LightControlComponentConfig {

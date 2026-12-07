@@ -4,6 +4,7 @@ import {
   CAMERA_LIVE_PRESENTATION_TAG,
   PREVIEW_TILE_TAG,
   PREVIEW_CAMERA_SELECT_EVENT,
+  LIGHT_CONTROLS_TAG,
 } from "../../../core/constants";
 import type { CameraConfig } from "../../../core/config";
 import {
@@ -11,7 +12,7 @@ import {
   type HomeAssistant,
   type HomeAssistantApi,
 } from "../../../core/home-assistant";
-import { dispatchHomeAssistantAction } from "../../../core/home-assistant-actions";
+import "../../../ui/light-controls";
 import {
   englishLocalize,
   type LocalizeFunction,
@@ -21,8 +22,10 @@ import { CameraLiveSessionController } from "../../camera-presentation/live/sess
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import "../../camera-presentation/live/presentation";
 import { previewTileStyles } from "./preview-tile.styles";
+import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 
 const presentationTag = unsafeStatic(CAMERA_LIVE_PRESENTATION_TAG);
+const lightControlsTag = unsafeStatic(LIGHT_CONTROLS_TAG);
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
 
 /** One physical camera. Session ownership and playback remain in shared media. */
@@ -52,11 +55,13 @@ export class PreviewTile extends LitElement {
   public refreshRevision = 0;
   public localize: LocalizeFunction = englishLocalize;
   private _poster?: string;
+  private _retiredPoster?: string;
   private _snapshotFailed = false;
   private _snapshotRequest?: AbortController;
   private _snapshotTimeout?: ReturnType<typeof setTimeout>;
   private _snapshotSource?: string;
   private _snapshotIdentity?: string;
+  private readonly _sourceOverlay = new MediaOverlayVisibilityController(this);
   private readonly _runtime = new CameraRuntimeController(this);
   private readonly _session = new CameraLiveSessionController(this, {
     getInitialMuted: () => true,
@@ -67,13 +72,15 @@ export class PreviewTile extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (!this.isConnected) return;
+    this._sourceOverlay.setActive(this.visible);
     const camera = this.camera;
     const source = cameraImageUrl(this.hass, camera?.entity_id);
     const sourceChanged =
       this._snapshotIdentity !== camera?.entity_id ||
       this._snapshotSource !== source;
     if (sourceChanged) {
-      this._clearSnapshot();
+      if (this._snapshotIdentity !== camera?.entity_id) this._clearSnapshot();
+      else this._abortSnapshot();
       this._snapshotIdentity = camera?.entity_id;
       this._snapshotSource = source;
     }
@@ -107,15 +114,25 @@ export class PreviewTile extends LitElement {
           changed.has("refreshRevision")))
     )
       void this._refreshSnapshot(source);
-    if (!this.visible) this._snapshotRequest?.abort();
+    if (!this.visible) this._abortSnapshot();
   }
 
   protected render() {
-    return html`<article class=${`tile ${this.classification ?? ""}`}>
+    return html`<article
+      class=${`tile ${this.classification ?? ""}${this.showMeta ? " has-meta" : ""}`}
+      @pointerenter=${this._sourceOverlay.handlePointerEnter}
+      @pointerleave=${this._sourceOverlay.handlePointerLeave}
+      @pointerdown=${this._sourceOverlay.handlePointerDown}
+      @focusin=${this._sourceOverlay.handleFocusIn}
+      @focusout=${this._sourceOverlay.handleFocusOut}
+    >
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
           .active=${this.visible && this.live} .available=${this.visible && this.live && !this._session.failed}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false}
+          .externalOverlayVisible=${this._sourceOverlay.visible}
+          .idleSourceLabel=${!this.live || this._session.failed ? this.localize("preview.snapshot") : undefined}
+          .lowLatencyHls=${this._session.effectiveLowLatencyHls}
           .posterUrl=${this._poster} .muted=${true} .localize=${this.localize}
           .failed=${this._session.failed} .suspended=${this._runtime.snapshot?.suspended === true}
           .fallbackVideo=${this._session.fallbackVideo} .webRtcMedia=${this._session.webRtcVideo}
@@ -137,23 +154,14 @@ export class PreviewTile extends LitElement {
           ? html`<div class="metadata">
               <span class="name" title=${this.label}>${this.label}</span>
               <div class="lights">
-                ${this.camera?.lights.map((light) => {
-                  const entity = this.hass?.states[light.entity_id];
-                  const name = String(
-                    entity?.attributes.friendly_name ?? light.entity_id,
-                  );
-                  const on = entity?.state === "on";
-                  return html`<button
-                    class=${`wzc-toolbar-icon-button light${on ? " active" : ""}`}
-                    type="button"
-                    aria-label=${this.localize(on ? "light.turn_off" : "light.turn_on", { name })}
-                    aria-pressed=${String(on)}
-                    ?disabled=${!entity || ["unavailable", "unknown"].includes(entity.state)}
-                    @click=${() => dispatchHomeAssistantAction(this, { action: "toggle" }, light.entity_id, "tap")}
-                  >
-                    <ha-icon .icon=${light.icon ?? "mdi:lightbulb"}></ha-icon>
-                  </button>`;
-                })}
+                ${
+                  this.camera?.lights.length
+                    ? staticHtml`<${lightControlsTag}
+                  .lights=${this.camera.lights.map(({ entity_id, icon }) => ({ entityId: entity_id, icon }))}
+                  .hass=${this.hass} .localize=${this.localize} presentation="metadata"
+                ></${lightControlsTag}>`
+                    : nothing
+                }
               </div>
             </div>`
           : nothing
@@ -187,6 +195,7 @@ export class PreviewTile extends LitElement {
       this._snapshotFailed = true;
       request.abort();
     }, SNAPSHOT_REQUEST_TIMEOUT_MS);
+    let candidate: string | undefined;
     try {
       const response = await fetch(source, {
         cache: "no-store",
@@ -200,14 +209,48 @@ export class PreviewTile extends LitElement {
         this._snapshotSource !== source
       )
         return;
-      const previous = this._poster;
-      this._poster = URL.createObjectURL(blob);
+      // A rapid visibility/source change can cancel a previous request while
+      // its committed image is still reaching the child. Finish that handoff
+      // before allocating another candidate URL.
+      await this._retirePosterAfterCommit();
+      if (
+        request.signal.aborted ||
+        !this.isConnected ||
+        this._snapshotSource !== source
+      )
+        return;
+      candidate = URL.createObjectURL(blob);
+      const decoded = new Image();
+      const abortDecode = () => decoded.removeAttribute("src");
+      request.signal.addEventListener("abort", abortDecode, { once: true });
+      decoded.src = candidate;
+      try {
+        await decoded.decode();
+        if (!decoded.naturalWidth || !decoded.naturalHeight)
+          throw new Error("Snapshot unavailable");
+      } finally {
+        request.signal.removeEventListener("abort", abortDecode);
+        decoded.removeAttribute("src");
+      }
+      if (
+        request.signal.aborted ||
+        !this.isConnected ||
+        this._snapshotSource !== source
+      )
+        return;
+      this._revokeRetiredPoster();
+      this._retiredPoster = this._poster;
+      this._poster = candidate;
+      candidate = undefined;
       this._snapshotFailed = false;
-      if (previous) URL.revokeObjectURL(previous);
+      // Keep the currently painted URL alive until the child has committed the
+      // decoded replacement. Source/credential refresh never clears a good still.
+      await this._retirePosterAfterCommit();
     } catch {
       if (!request.signal.aborted && this.isConnected)
         this._snapshotFailed = true;
     } finally {
+      if (candidate) URL.revokeObjectURL(candidate);
       if (this._snapshotRequest === request) {
         clearTimeout(this._snapshotTimeout);
         this._snapshotTimeout = undefined;
@@ -216,11 +259,32 @@ export class PreviewTile extends LitElement {
     }
   }
 
-  private _clearSnapshot(): void {
+  private _abortSnapshot(): void {
     clearTimeout(this._snapshotTimeout);
     this._snapshotTimeout = undefined;
     this._snapshotRequest?.abort();
     this._snapshotRequest = undefined;
+  }
+
+  private async _retirePosterAfterCommit(): Promise<void> {
+    const retired = this._retiredPoster;
+    if (!retired) return;
+    await this.updateComplete;
+    const presentation = this.renderRoot.querySelector<LitElement>(
+      CAMERA_LIVE_PRESENTATION_TAG,
+    );
+    await presentation?.updateComplete;
+    if (this._retiredPoster === retired) this._revokeRetiredPoster();
+  }
+
+  private _revokeRetiredPoster(): void {
+    if (this._retiredPoster) URL.revokeObjectURL(this._retiredPoster);
+    this._retiredPoster = undefined;
+  }
+
+  private _clearSnapshot(): void {
+    this._abortSnapshot();
+    this._revokeRetiredPoster();
     if (this._poster) URL.revokeObjectURL(this._poster);
     this._poster = undefined;
     this._snapshotFailed = false;

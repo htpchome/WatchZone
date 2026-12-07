@@ -135,6 +135,7 @@ export class SharedLiveActivitySession {
       this._returnToPreview = false;
       return this._navigation.openPreview();
     }
+    this._continuation = undefined;
     return this._binding?.context().onTakeoverEnd?.(returnEntityId) ?? false;
   };
 }

@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-export const lightControlStyles = css`
+export const lightControlsStyles = css`
   :host {
     display: block;
     position: relative;
@@ -25,6 +25,51 @@ export const lightControlStyles = css`
     --wzc-round-button-hover-background: var(
       --wzc-neutral-control-hover-background
     );
+  }
+
+  :host([presentation="metadata"]) {
+    block-size: 2.75rem;
+    --wzc-light-panel-inline-size: min(9rem, calc(100vw - 2rem));
+  }
+  :host([presentation="metadata"]) .light-button {
+    --wzc-round-button-size: 2.75rem;
+    --wzc-overlay-control-min-size: 2.75rem;
+    --wzc-round-button-icon-size: 1.25rem;
+    background: transparent;
+    box-shadow: none;
+  }
+  :host([presentation="metadata"]) .light-disc {
+    position: absolute;
+    inset: 0.375rem;
+    border-radius: 50%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--wzc-capability-control-background);
+    box-shadow: inset 0 0 0 1px var(--wzc-capability-control-border-color);
+  }
+  :host([presentation="metadata"]) .dimmer-panel {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    transform: none;
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+  .dimmer-panel[popover]:not(:popover-open) {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :host([presentation="metadata"]) .light-button:hover:not(:disabled) {
+      background: transparent;
+    }
+    :host([presentation="metadata"])
+      .light-button:hover:not(:disabled)
+      .light-disc {
+      background: var(--wzc-capability-control-hover-background);
+    }
+  }
+  :host([presentation="metadata"]) .light-button:active:not(:disabled) {
+    background: transparent;
   }
 
   .light-layer {
