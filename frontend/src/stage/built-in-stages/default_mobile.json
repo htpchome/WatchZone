@@ -12,7 +12,7 @@
           {
             "grid": {
               "column": 1,
-              "columnSpan": 5,
+              "columnSpan": 1,
               "row": 1,
               "rowSpan": 1
             },
@@ -101,13 +101,13 @@
               "columns": 1,
               "id": "default-camera-surface",
               "kind": "container",
-              "rows": ["content", "content"]
+              "rows": ["fraction", "content"]
             }
           },
           {
             "grid": {
-              "column": 6,
-              "columnSpan": 3,
+              "column": 2,
+              "columnSpan": 1,
               "row": 1,
               "rowSpan": 1
             },
@@ -256,7 +256,7 @@
             }
           }
         ],
-        "columns": 8,
+        "columns": 2,
         "id": "default-layout-root",
         "kind": "container",
         "rows": ["fraction"]

@@ -187,6 +187,7 @@ export const cardStyles = css`
   }
 
   :host(.companion-landscape-immersive) .companion-stage-dialog {
+    --wzc-media-safe-area-underlap: 0px;
     position: fixed !important;
     top: var(--wzc-immersive-viewport-top, 0px) !important;
     left: var(--wzc-immersive-viewport-left, 0px) !important;
@@ -198,10 +199,21 @@ export const cardStyles = css`
     margin: 0 !important;
     overflow: hidden;
     overscroll-behavior: none;
-    padding-block: var(--wzc-immersive-safe-top, 0px)
-      var(--wzc-immersive-safe-bottom, 0px);
-    padding-inline: var(--wzc-immersive-safe-left, 0px)
-      var(--wzc-immersive-safe-right, 0px);
+    padding-block: calc(
+        var(--wzc-immersive-safe-top, 0px) + var(--wzc-stage-landscape-padding)
+      )
+      max(
+        var(--wzc-immersive-safe-bottom, 0px),
+        var(--wzc-stage-landscape-padding)
+      );
+    padding-inline: max(
+        var(--wzc-immersive-safe-left, 0px),
+        var(--wzc-stage-landscape-padding)
+      )
+      max(
+        var(--wzc-immersive-safe-right, 0px),
+        var(--wzc-stage-landscape-padding)
+      );
     background: var(--wzc-card-background);
   }
 
@@ -210,6 +222,37 @@ export const cardStyles = css`
     block-size: 100% !important;
     height: 100% !important;
     min-block-size: 0;
+    container-type: size;
+  }
+
+  /* This built-in two-surface composition sizes the camera from the allocated
+     height, bounded by the space needed for the activity surface. Container
+     units read the fixed shell, never rendered media or list content. */
+  :host(.companion-landscape-immersive)
+    .stage-grid[data-stage-design$=":default-mobile-stage"][data-stage-presentation="wide-short"] {
+    block-size: 100%;
+    min-block-size: 0;
+    grid-template-columns:
+      minmax(
+        0,
+        min(
+          calc(
+            (
+                100cqb - var(--wzc-camera-navigation-block-size) - var(
+                    --wzc-stage-module-gap
+                  )
+              ) *
+              var(--wzc-camera-stage-aspect-ratio)
+          ),
+          calc(
+            100cqi - min(
+                50cqi,
+                var(--wzc-stage-landscape-activity-min-inline-size)
+              ) - var(--wzc-stage-module-gap)
+          )
+        )
+      )
+      minmax(0, 1fr);
   }
 
   .companion-rotation-cover {

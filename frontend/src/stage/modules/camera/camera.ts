@@ -1,4 +1,4 @@
-import { LitElement } from "lit";
+import { LitElement, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -101,6 +101,11 @@ export class CameraModule extends LitElement {
     preview: { attribute: false, type: Boolean },
     roundedCorners: { attribute: false, type: Boolean },
     shadowStyle: { attribute: false },
+    stageConstrained: {
+      attribute: "stage-constrained",
+      reflect: true,
+      type: Boolean,
+    },
     slideAdvanceSeconds: { attribute: false },
     transition: { attribute: false },
     startAlertTakeoverOn: { attribute: false, type: Boolean },
@@ -161,6 +166,7 @@ export class CameraModule extends LitElement {
   public preview = false;
   public roundedCorners = true;
   public shadowStyle: CameraShadowStyle = "medium";
+  public stageConstrained = false;
   public slideAdvanceSeconds: SlideAdvanceSeconds = 10;
   public transition: SlideTransition = "slide";
   public startAlertTakeoverOn = false;
@@ -234,8 +240,7 @@ export class CameraModule extends LitElement {
       heightRatio: DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
       resized: false,
     };
-    this.style.removeProperty("block-size");
-    this.style.removeProperty("aspect-ratio");
+    this._applyStageSize();
     this.requestUpdate();
   }
 
@@ -310,7 +315,8 @@ export class CameraModule extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected willUpdate(): void {
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("stageConstrained")) this._applyStageSize();
     this._activeIndex = Math.max(
       0,
       Math.min(this._carouselItems.length - 1, this._activeIndex),
@@ -381,8 +387,8 @@ export class CameraModule extends LitElement {
                     .mode=${this._groupMode(item)}
                     .presentationId=${item.id}
                     .preview=${this.preview}
-                    .stageHeightRatio=${this._stageSize.heightRatio}
-                    .stageResized=${this._stageSize.resized}
+                    .stageHeightRatio=${this.stageConstrained ? DEFAULT_CAMERA_STAGE_HEIGHT_RATIO : this._stageSize.heightRatio}
+                    .stageResized=${!this.stageConstrained && this._stageSize.resized}
                     @camera-group-cycle=${this._handleGroupCycle}
                     @camera-group-mode=${this._handleGroupMode}
                   ></${cameraGroupViewTag}>`
@@ -406,8 +412,8 @@ export class CameraModule extends LitElement {
               }
               .preview=${this.preview}
               .posterUrl=${item.cameras[0].posterUrl}
-              .stageHeightRatio=${this._stageSize.heightRatio}
-              .stageResized=${this._stageSize.resized}
+              .stageHeightRatio=${this.stageConstrained ? DEFAULT_CAMERA_STAGE_HEIGHT_RATIO : this._stageSize.heightRatio}
+              .stageResized=${!this.stageConstrained && this._stageSize.resized}
               .startUnmutedPcTablet=${item.cameras[0].startUnmutedPcTablet}
               .startUnmutedPhone=${item.cameras[0].startUnmutedPhone}
             ></${cameraViewTag}>
@@ -842,18 +848,26 @@ export class CameraModule extends LitElement {
     this._carousel.setNativeFullscreenActive(event.detail.active);
   };
 
-  private readonly _handleStageSizeChange = (
-    event: CustomEvent<CameraStageSizeChangeDetail>,
-  ): void => {
-    event.stopPropagation();
-    this._stageSize = event.detail;
-    if (this._stageSize.resized) {
+  private _applyStageSize(): void {
+    if (this.stageConstrained) {
+      this.style.blockSize = "100%";
+      this.style.removeProperty("aspect-ratio");
+    } else if (this._stageSize.resized) {
       this.style.blockSize = "auto";
       this.style.aspectRatio = String(1 / this._stageSize.heightRatio);
     } else {
       this.style.removeProperty("block-size");
       this.style.removeProperty("aspect-ratio");
     }
+  }
+
+  private readonly _handleStageSizeChange = (
+    event: CustomEvent<CameraStageSizeChangeDetail>,
+  ): void => {
+    event.stopPropagation();
+    if (this.stageConstrained) return;
+    this._stageSize = event.detail;
+    this._applyStageSize();
     if (event.detail.transient !== true) this.requestUpdate();
   };
 

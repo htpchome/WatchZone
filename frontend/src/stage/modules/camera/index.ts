@@ -1,4 +1,5 @@
 import { CAMERA_MODULE_TYPE, CAMERA_TAG } from "../../../core/constants";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { cameraImageUrl } from "../../../core/home-assistant";
 import { englishLocalize } from "../../../core/localization";
 import type { MediaRetentionPreference } from "../../../core/media-retention-policy";
@@ -111,8 +112,13 @@ function updateCameraElement(
   camera.preview = context.preview === true;
   camera.activityHighlightMode = config.activityHighlightMode;
   camera.retentionPreference = config.retentionPreference;
-  camera.roundedCorners = config.roundedCorners;
-  camera.shadowStyle = config.shadowStyle;
+  const companionLandscape =
+    CLIENT_PROFILE.isCompanionApp &&
+    CLIENT_PROFILE.isMobile &&
+    context.stagePresentation === "wide-short";
+  camera.stageConstrained = companionLandscape;
+  camera.roundedCorners = companionLandscape || config.roundedCorners;
+  camera.shadowStyle = companionLandscape ? "medium" : config.shadowStyle;
   camera.slideAdvanceSeconds = config.slideAdvanceSeconds;
   camera.transition = config.transition;
   camera.startAlertTakeoverOn = config.startAlertTakeoverOn;

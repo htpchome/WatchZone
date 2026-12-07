@@ -19,6 +19,10 @@ export const cameraStyles = css`
     display: block;
   }
 
+  :host([stage-constrained]) {
+    --wzc-stage-resize-handle-visibility: hidden;
+  }
+
   .camera-carousel {
     position: relative;
     display: grid;
