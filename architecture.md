@@ -714,7 +714,12 @@ Mandatory behavior:
   resource budgets.
 - Returning to a dashboard reattaches retained sessions without renegotiation
   when the connection remains healthy.
-- Only the selected camera acquires frontend transport leases. Selecting a
+- The focused-camera presentation acquires frontend transport leases only for
+  its selected camera. The user-selected Preview Stage may acquire normal
+  muted leases for its visible cameras according to its configured live policy;
+  off-screen and snapshot-only tiles release those leases into the same
+  document manager and retention profiles. Preview owns no parallel pool or
+  eviction policy. Selecting a
   camera starts it immediately or reuses its healthy retained session; it does
   not wait behind background camera startup. Backend HLS pre-warming is a
   separate server policy and does not create browser transports.

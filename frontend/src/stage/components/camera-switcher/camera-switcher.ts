@@ -13,6 +13,7 @@ import type {
   CameraSelectionState,
 } from "../../camera-selection-context";
 import { OverlayInteractionController } from "../../overlay-interaction.controller";
+import type { StageNavigationContext } from "../../stage-navigation-context";
 import { cameraSwitcherStyles } from "./camera-switcher.styles";
 import {
   motionDurations,
@@ -27,6 +28,7 @@ const MENU_ID = "camera-switcher-options";
 export class CameraSwitcherComponent extends LitElement {
   public static properties = {
     cameraSelection: { attribute: false },
+    stageNavigation: { attribute: false },
     cameraSession: { attribute: false },
     localize: { attribute: false },
     targetModuleId: { attribute: false },
@@ -45,6 +47,7 @@ export class CameraSwitcherComponent extends LitElement {
   private _renderedOpen?: boolean;
 
   public cameraSelection?: CameraSelectionContext;
+  public stageNavigation?: StageNavigationContext;
   public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
   public targetModuleId = "";
@@ -78,7 +81,11 @@ export class CameraSwitcherComponent extends LitElement {
   }
 
   protected render() {
-    if (this._selectionState.items.length <= 1 || !this._activeCamera) {
+    if (
+      (this._selectionState.items.length <= 1 &&
+        !this.stageNavigation?.previewAvailable) ||
+      !this._activeCamera
+    ) {
       return nothing;
     }
     const active = this._selectionState.items.find(
@@ -121,6 +128,7 @@ export class CameraSwitcherComponent extends LitElement {
               role="listbox"
               aria-label=${this.localize("camera.switcher")}
             >
+              ${this.stageNavigation?.previewAvailable ? html`<button class="option wzc-media-overlay-button" type="button" role="option" aria-selected="false" @click=${this._openPreview}>${this.localize("camera.all")}</button>` : nothing}
               ${this._selectionState.items.map(
                 ({ entityId, label }) =>
                   html`<button
@@ -194,6 +202,11 @@ export class CameraSwitcherComponent extends LitElement {
       },
     );
   }
+
+  private readonly _openPreview = (): void => {
+    this._close();
+    this.stageNavigation?.openPreview();
+  };
 
   private readonly _toggle = (): void => {
     if (this._open) this._close();

@@ -245,6 +245,38 @@ describe("layout composition", () => {
     ]);
   });
 
+  it("adds camera preview after the unchanged Full Stage landing pages", () => {
+    const config = normalizeCardConfig({
+      cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.side" }],
+    });
+    const set = createBuiltInStageSet(config);
+    expect(set.flow).toEqual({
+      default: ["wzc:default-stage", "wzc:default-preview-stage"],
+      phone: ["wzc:default-mobile-stage", "wzc:default-preview-stage"],
+    });
+    const preview = set.designs.find(
+      ({ id }) => id === "wzc:default-preview-stage",
+    )!;
+    expect(preview.profiles).toEqual(["standard", "mobile"]);
+    for (const variant of Object.values(preview.variants)) {
+      expect(collectModuleTypes(variant!.root)).toEqual([
+        "camera-navigation",
+        "camera_preview",
+      ]);
+      const module = findModule(variant!.root, "camera_preview");
+      expect(module.config).toEqual({
+        cameras: config.cameras,
+        preview_page: config.preview_page,
+        mobile_data_saving: false,
+        camera_rounded_corners: true,
+        camera_shadows: true,
+      });
+      expect(
+        findModule(variant!.root, "camera-navigation").config,
+      ).toMatchObject({ targetModuleId: module.id });
+    }
+  });
+
   it("omits Events from every built-in Full Stage variant", () => {
     const stageSet = createBuiltInStageSet(
       normalizeCardConfig({ camera_entity: "camera.front" }),
@@ -920,6 +952,77 @@ describe("layout composition", () => {
       container.querySelector(".stage-grid")?.getAttribute("data-stage-design"),
     ).toBe(second.id);
     expect(runtime.showStage("missing-stage")).toBe(false);
+  });
+
+  it("routes preview camera intent through Stage and delivers a physical A/B selection after mount", async () => {
+    const stageSet = createBuiltInStageSet(
+      normalizeCardConfig({
+        cameras: [
+          {
+            entity_id: "camera.main",
+            group_name: "Group A/B",
+            additional_camera: {
+              entity_id: "camera.secondary",
+              layout: "side_by_side",
+            },
+          },
+          { entity_id: "camera.secondary" },
+        ],
+      }),
+    );
+    let navigation:
+      | import("../src/stage/stage-navigation-context").StageNavigationContext
+      | undefined;
+    const physical = vi.fn();
+    const definition = (type: string): ModuleDefinition => ({
+      type,
+      contextKeys: ["stageNavigation", "cameraSelection"],
+      createElement: () => document.createElement("article"),
+      define: async () => undefined,
+      getEntityIds: () => [],
+      validateConfig: (value) => value,
+      updateElement: (element, _config, context) => {
+        navigation = context.stageNavigation;
+        if (type === "camera")
+          context.cameraSelection.publish(
+            context.placeableId,
+            element,
+            { items: [] },
+            vi.fn(),
+            undefined,
+            undefined,
+            undefined,
+            physical,
+          );
+      },
+    });
+    const loader = new PlaceableLoader(
+      Object.fromEntries(
+        [
+          "camera",
+          "camera_preview",
+          "camera-navigation",
+          "toolbar",
+          "reviews",
+          "recordings",
+          "exports",
+        ].map((type) => [type, { load: async () => definition(type) }]),
+      ),
+    );
+    const host = new RuntimeHost();
+    const runtime = new LayoutRuntime(host, loader, new PlaceableLoader({}));
+    runtime.setLayoutProfile(stageLayoutProfile(1024, 768));
+    runtime.setStageSet(stageSet.designs, stageSet.flow);
+    host.connect();
+    await vi.waitFor(() => expect(navigation?.previewAvailable).toBe(true));
+    expect(navigation!.openPreview()).toBe(true);
+    await vi.waitFor(() => expect(navigation?.previewActive).toBe(true));
+    expect(navigation!.openCamera("camera.missing")).toBe(false);
+    expect(navigation!.openCamera("camera.secondary")).toBe(true);
+    await vi.waitFor(() =>
+      expect(physical).toHaveBeenCalledWith("camera.secondary", false),
+    );
+    await vi.waitFor(() => expect(navigation?.previewActive).toBe(false));
   });
 
   it("loads referenced module types once and preserves elements by node ID", async () => {

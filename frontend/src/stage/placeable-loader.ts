@@ -2,6 +2,7 @@ import {
   CAMERA_NAVIGATION_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
+  CAMERA_PREVIEW_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
   EVENTS_MODULE_TYPE,
@@ -88,6 +89,11 @@ function stackConfig(config: unknown): {
 }
 
 const moduleLoaders = {
+  [CAMERA_PREVIEW_MODULE_TYPE]: {
+    load: () =>
+      import("./modules/camera-preview/index").then(getModuleDefinition),
+    placeholder: "activity",
+  },
   [TOOLBAR_MODULE_TYPE]: {
     load: () => import("./modules/toolbar").then(getModuleDefinition),
     placeholder: "control",

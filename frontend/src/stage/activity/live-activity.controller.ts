@@ -4,22 +4,23 @@ import {
   activityClassificationModeIncludes,
   type ActivityHighlightMode,
   type AlertTakeoverMode,
-} from "../../../core/config";
+} from "../../core/config";
 import {
   ACTIVITY_FALLBACK_RECONCILE_INTERVAL_MS,
   ACTIVITY_UPDATE_SUBSCRIBE_RETRY_MS,
-} from "../../../core/constants";
-import type { HomeAssistantApi } from "../../../core/home-assistant";
-import type { ReviewItem } from "../../../api/reviews";
-import { listRecentReviewStates } from "../../../api/reviews";
+} from "../../core/constants";
+import type { HomeAssistantApi } from "../../core/home-assistant";
+import type { ReviewItem } from "../../api/reviews";
+import { listRecentReviewStates } from "../../api/reviews";
 import {
   subscribeActivityUpdates,
   type ActivityUpdateNotification,
-} from "../../../api/activity-updates";
+} from "../../api/activity-updates";
 
 export type LiveActivityClassification = "alert" | "detection";
 
-interface LiveActivityHighlightContext {
+export interface LiveActivityHighlightContext {
+  readonly preserveSuppression?: boolean;
   readonly activeEntityId?: string;
   readonly api?: HomeAssistantApi;
   readonly entityIds: readonly string[];
@@ -117,6 +118,18 @@ export class LiveActivityHighlightController implements ReactiveController {
       );
   }
 
+  /** Query activity independently from the outline's alert-priority display. */
+  public hasActivity(
+    entityId: string,
+    classification?: LiveActivityClassification,
+  ): boolean {
+    const reviews = this._activeReviews.get(entityId);
+    if (!reviews) return false;
+    return classification
+      ? hasClassification(reviews, classification)
+      : reviews.size > 0;
+  }
+
   /** A direct user choice cancels only the current takeover, not the feature. */
   public userSelected(entityId: string): void {
     if (!this._currentTakeover) return;
@@ -124,6 +137,15 @@ export class LiveActivityHighlightController implements ReactiveController {
     this._returnCameraPinned = true;
     this._suppressCurrentReviews();
     this._currentTakeover = undefined;
+    this._host.requestUpdate();
+  }
+
+  /** Manual page navigation suppresses the ongoing queue, but permits new activity. */
+  public suppressCurrentActivity(): void {
+    this._suppressCurrentReviews();
+    this._currentTakeover = undefined;
+    this._returnEntityId = undefined;
+    this._returnCameraPinned = false;
     this._host.requestUpdate();
   }
 
@@ -182,7 +204,7 @@ export class LiveActivityHighlightController implements ReactiveController {
     this._startTakeoverEnabled = context.startTakeoverEnabled;
     this.takeoverEnabled =
       context.takeoverMode !== "off" && context.startTakeoverEnabled;
-    this._suppressedReviews.clear();
+    if (!context.preserveSuppression) this._suppressedReviews.clear();
     if (this.takeoverEnabled) this._beginTakeover(this._nextEligibleReview());
     this._host.requestUpdate();
   }

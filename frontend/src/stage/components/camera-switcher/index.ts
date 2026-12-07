@@ -14,9 +14,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const componentDefinition: ComponentDefinition<
   CameraSwitcherConfig,
-  "cameraSelection" | "cameraSession"
+  "cameraSelection" | "cameraSession" | "stageNavigation"
 > = {
-  contextKeys: ["cameraSelection", "cameraSession"],
+  contextKeys: ["cameraSelection", "cameraSession", "stageNavigation"],
   type: CAMERA_SWITCHER_COMPONENT_TYPE,
   createElement: () => document.createElement(CAMERA_SWITCHER_TAG),
   define: () =>
@@ -25,6 +25,7 @@ export const componentDefinition: ComponentDefinition<
   updateElement(element, config, context) {
     const switcher = element as CameraSwitcherComponent;
     switcher.cameraSelection = context.cameraSelection;
+    switcher.stageNavigation = context.stageNavigation;
     switcher.cameraSession = context.cameraSession;
     switcher.localize = context.localize ?? englishLocalize;
     switcher.targetModuleId = config.targetModuleId;

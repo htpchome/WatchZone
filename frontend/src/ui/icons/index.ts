@@ -11,6 +11,16 @@ interface IconDefinition {
 }
 
 const ICONS = {
+  viewGrid: {
+    paths: [{ d: "M3 3h8v8H3V3m10 0h8v8h-8V3M3 13h8v8H3v-8m10 0h8v8h-8v-8Z" }],
+  },
+  viewList: {
+    paths: [
+      {
+        d: "M3 4h4v4H3V4m6 0h12v4H9V4M3 10h4v4H3v-4m6 0h12v4H9v-4M3 16h4v4H3v-4m6 0h12v4H9v-4Z",
+      },
+    ],
+  },
   alertCircle: {
     paths: [
       {

@@ -1,0 +1,65 @@
+import {
+  CAMERA_PREVIEW_MODULE_TYPE,
+  CAMERA_PREVIEW_TAG,
+  CARD_TYPE,
+} from "../../../core/constants";
+import {
+  normalizeCardConfig,
+  type CameraConfig,
+  type PreviewPageConfig,
+} from "../../../core/config";
+import type { ModuleDefinition } from "../../placeable";
+import type { CameraPreviewModule } from "./preview";
+
+export interface CameraPreviewConfig {
+  readonly cameras: readonly CameraConfig[];
+  readonly preview_page: PreviewPageConfig;
+  readonly mobile_data_saving: boolean;
+  readonly camera_rounded_corners: boolean;
+  readonly camera_shadows: boolean;
+}
+
+let definitionPromise: Promise<void> | undefined;
+
+export const moduleDefinition: ModuleDefinition<
+  CameraPreviewConfig,
+  "cameraSelection" | "stageNavigation" | "liveActivity"
+> = {
+  contextKeys: ["cameraSelection", "stageNavigation", "liveActivity"],
+  type: CAMERA_PREVIEW_MODULE_TYPE,
+  validateConfig(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error("Camera Preview configuration must be an object.");
+    const config = normalizeCardConfig({ ...value, type: CARD_TYPE });
+    return {
+      cameras: config.cameras,
+      preview_page: config.preview_page,
+      mobile_data_saving: config.mobile_data_saving === true,
+      camera_rounded_corners: config.camera_rounded_corners,
+      camera_shadows: config.camera_shadows,
+    };
+  },
+  getEntityIds: ({ cameras }) =>
+    cameras.flatMap((camera) => [
+      camera.entity_id,
+      ...camera.lights.map((light) => light.entity_id),
+    ]),
+  define: () =>
+    (definitionPromise ??= import("./preview").then(() => undefined)),
+  createElement: () => document.createElement(CAMERA_PREVIEW_TAG),
+  updateElement(element, config, context) {
+    const preview = element as CameraPreviewModule;
+    preview.api = context.api;
+    preview.hass = context.hass;
+    if (context.localize) preview.localize = context.localize;
+    preview.cameras = config.cameras;
+    preview.settings = config.preview_page;
+    preview.mobileDataSaving = config.mobile_data_saving;
+    preview.roundedCorners = config.camera_rounded_corners;
+    preview.shadows = config.camera_shadows;
+    preview.selection = context.cameraSelection;
+    preview.navigation = context.stageNavigation;
+    preview.liveActivity = context.liveActivity;
+    preview.placeableId = context.placeableId;
+  },
+};

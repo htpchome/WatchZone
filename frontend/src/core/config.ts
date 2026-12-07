@@ -14,6 +14,7 @@ import { normalizePlainText, sanitizePlainTextInput } from "./plain-text";
 import {
   DEFAULT_FULL_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
+  DEFAULT_PREVIEW_STAGE_ID,
   defaultStageFlow,
   type AvailableStageType,
   type ConfiguredStageFlow,
@@ -37,6 +38,24 @@ export type AdditionalCameraLayout = "side_by_side" | "stacked";
 export type MinimalCameraMenuPosition = "top_left" | "top_right";
 export type CardHeightMode = "auto" | "fit_viewport" | "fill_container";
 export type RecordedMediaPlayerType = "draggable" | "bottom_drawer";
+export type PreviewCameraLiveMode = "detection" | "alert" | "both" | "always";
+export type PreviewSnapshotInterval = 5 | 10 | 30 | 60;
+
+export interface PreviewPageConfig {
+  readonly live: PreviewCameraLiveMode;
+  readonly highlight: ActivityHighlightMode;
+  readonly takeover: AlertTakeoverMode;
+  readonly show_meta: boolean;
+  readonly snapshot_interval: PreviewSnapshotInterval;
+}
+
+export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
+  live: "alert",
+  highlight: "both",
+  takeover: "off",
+  show_meta: true,
+  snapshot_interval: 10,
+};
 
 export type HomeAssistantAction =
   | "assist"
@@ -103,6 +122,7 @@ export interface CardConfig {
   readonly minimal_camera_show_mute_button: boolean;
   readonly minimal_camera_show_pip_button: boolean;
   readonly minimal_camera_show_source_label: boolean;
+  readonly preview_page: PreviewPageConfig;
   readonly ptz_overlay_control: PtzOverlayControl;
   readonly recorded_media_player_type: RecordedMediaPlayerType;
   readonly slide_transition: SlideTransition;
@@ -323,6 +343,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   const normalized: Record<string, unknown> = {
     ...source,
     cameras,
+    preview_page: normalizePreviewPageConfig(source.preview_page),
     stage_flow: stageFlow,
     stage_type: stageType,
     tap_action: tapAction,
@@ -873,6 +894,19 @@ function normalizeStageFlowEntries(
       `${APP_NAME} ${profile} stage flow contains duplicate IDs.`,
     );
   }
+  const defaultId =
+    profile === "phone" ? DEFAULT_MOBILE_FULL_STAGE_ID : DEFAULT_FULL_STAGE_ID;
+  if (ids.includes(defaultId)) {
+    return [
+      ...ids.filter((id) => id !== DEFAULT_PREVIEW_STAGE_ID),
+      DEFAULT_PREVIEW_STAGE_ID,
+    ];
+  }
+  if (ids.includes(DEFAULT_PREVIEW_STAGE_ID)) {
+    throw new Error(
+      `${APP_NAME} Preview requires the default Full Stage landing page.`,
+    );
+  }
   return ids;
 }
 
@@ -923,4 +957,35 @@ export function activityClassificationModeIncludes(
     (mode === "alerts" && classification === "alert") ||
     (mode === "detections" && classification === "detection")
   );
+}
+
+function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
+  if (value === undefined) return { ...DEFAULT_PREVIEW_PAGE_CONFIG };
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`${APP_NAME} preview_page must be an object.`);
+  }
+  const source = value as Record<string, unknown>;
+  const choices = {
+    live: ["detection", "alert", "both", "always"],
+    highlight: ["off", "alerts", "detections", "both"],
+    takeover: ["off", "alerts", "detections", "both"],
+    snapshot_interval: [5, 10, 30, 60],
+  };
+  for (const [key, allowed] of Object.entries(choices)) {
+    if (
+      source[key] !== undefined &&
+      !(allowed as readonly unknown[]).includes(source[key])
+    ) {
+      throw new Error(`${APP_NAME} preview_page.${key} is invalid.`);
+    }
+  }
+  if (source.show_meta !== undefined && typeof source.show_meta !== "boolean") {
+    throw new Error(`${APP_NAME} preview_page.show_meta must be a boolean.`);
+  }
+  return Object.fromEntries(
+    Object.entries(DEFAULT_PREVIEW_PAGE_CONFIG).map(([key, fallback]) => [
+      key,
+      source[key] ?? fallback,
+    ]),
+  ) as unknown as PreviewPageConfig;
 }

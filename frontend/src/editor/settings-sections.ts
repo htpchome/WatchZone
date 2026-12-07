@@ -1,7 +1,11 @@
 import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
-import type { CardConfig, RecordedMediaPlayerType } from "../core/config";
+import type {
+  CardConfig,
+  PreviewPageConfig,
+  RecordedMediaPlayerType,
+} from "../core/config";
 import {
   DEFAULT_EVENT_HISTORY_DAYS,
   EDITOR_GENERAL_INFO_TAG,
@@ -146,6 +150,7 @@ function renderActivityClassificationMode(
   localize: LocalizeFunction,
   value: string,
   onChange: (event: CustomEvent<SegmentedControlValueDetail>) => void,
+  choices?: readonly SegmentedControlOption[],
 ) {
   return html`<div class="segmented-setting">
     <span class="segmented-setting-label">${label}</span>
@@ -156,7 +161,8 @@ function renderActivityClassificationMode(
       mode="radio"
       .label=${label}
       .options=${
-        [
+        choices ??
+        ([
           {
             label: localize("editor.alert_detection_takeover_off"),
             value: "off",
@@ -173,12 +179,98 @@ function renderActivityClassificationMode(
             label: localize("editor.alert_detection_takeover_both"),
             value: "both",
           },
-        ] satisfies readonly SegmentedControlOption[]
+        ] satisfies readonly SegmentedControlOption[])
       }
       .value=${value}
       @wzc-segmented-control-value=${onChange}
     ></wzc-segmented-control>
   </div>`;
+}
+
+interface PreviewPageSettingsOptions {
+  readonly config?: CardConfig;
+  readonly localize: LocalizeFunction;
+  readonly onPreviewChange: (
+    key: keyof PreviewPageConfig,
+    value: unknown,
+  ) => void;
+}
+
+export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
+  const { config, localize, onPreviewChange } = options;
+  const preview = config?.preview_page;
+  return html`
+    ${renderActivityClassificationMode(
+      "preview-live",
+      localize("editor.preview_camera_live"),
+      localize,
+      preview?.live ?? "alert",
+      (event) => onPreviewChange("live", event.detail.value),
+      [
+        {
+          label: localize("editor.preview_live_detection"),
+          value: "detection",
+        },
+        { label: localize("editor.preview_live_alert"), value: "alert" },
+        {
+          label: localize("editor.alert_detection_takeover_both"),
+          value: "both",
+        },
+        { label: localize("editor.preview_live_always"), value: "always" },
+      ],
+    )}
+    ${renderActivityClassificationMode(
+      "preview-highlight",
+      localize("editor.preview_highlight"),
+      localize,
+      preview?.highlight ?? "both",
+      (event) => onPreviewChange("highlight", event.detail.value),
+      [
+        { label: localize("filter.alerts"), value: "alerts" },
+        { label: localize("filter.detections"), value: "detections" },
+        {
+          label: localize("editor.alert_detection_takeover_both"),
+          value: "both",
+        },
+        { label: localize("preview.none"), value: "off" },
+      ],
+    )}
+    ${renderActivityClassificationMode(
+      "preview-takeover",
+      localize("editor.preview_takeover"),
+      localize,
+      preview?.takeover ?? "off",
+      (event) => onPreviewChange("takeover", event.detail.value),
+    )}
+    <div class="boolean-row">
+      <ha-switch
+        class="boolean-option row-boolean-option"
+        data-setting="preview-show-meta"
+        aria-label=${localize("editor.preview_show_meta")}
+        .checked=${preview?.show_meta !== false}
+        @change=${booleanControlValueChanged}
+        @value-changed=${(event: ValueChangedEvent) => onPreviewChange("show_meta", event.detail.value)}
+        ><span class="boolean-label"
+          >${localize("editor.preview_show_meta")}</span
+        ></ha-switch
+      >
+    </div>
+    ${renderActivityClassificationMode(
+      "preview-snapshot-interval",
+      localize("editor.preview_snapshot_interval"),
+      localize,
+      String(preview?.snapshot_interval ?? 10),
+      (event) =>
+        onPreviewChange("snapshot_interval", Number(event.detail.value)),
+      [5, 10, 30, 60].map((seconds) => ({
+        label:
+          seconds === 60
+            ? localize("editor.preview_one_minute")
+            : localize("editor.preview_seconds", { seconds }),
+        value: String(seconds),
+      })),
+    )}
+  `;
 }
 
 export function renderGeneralSettings(options: GeneralSettingsOptions) {

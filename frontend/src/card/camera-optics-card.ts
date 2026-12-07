@@ -52,7 +52,6 @@ import { themeTokens } from "../styles/theme-tokens";
 import { ThemeProfileController } from "../core/theme-profile";
 import { stageRuntimeStyles } from "../stage/layout-runtime.styles";
 import { ToastManager } from "../ui/toast/manager";
-import { createBuiltInStageSet } from "../stage/built-in-stages/catalog";
 import { LayoutRuntime } from "../stage/layout-runtime";
 import { cardStyles } from "./camera-optics-card.styles";
 import {
@@ -72,6 +71,7 @@ const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const recordedVideoViewerTag = unsafeStatic(RECORDED_VIDEO_VIEWER_TAG);
 const cardPickerPreviewTag = unsafeStatic(CARD_PICKER_PREVIEW_TAG);
 const exportNameDialogTag = unsafeStatic(EXPORT_NAME_DIALOG_TAG);
+let stageCatalog: typeof import("../stage/built-in-stages/catalog") | undefined;
 let statusModule: Promise<typeof import("../api/status")> | undefined;
 const USES_COMPANION_STAGE_DIALOG =
   CLIENT_PROFILE.isCompanionApp && CLIENT_PROFILE.isMobile;
@@ -89,6 +89,7 @@ interface PendingRecordedExport {
 export class DashboardCard extends LitElement {
   public static readonly appVersion = APP_VERSION;
 
+  private _layoutLoad?: Promise<void>;
   private _config: CardConfig = normalizeCardConfig({});
   private _hass?: HomeAssistant;
   private _rawHaApi?: HomeAssistantApi;
@@ -565,8 +566,26 @@ export class DashboardCard extends LitElement {
   }
 
   private _syncLayout(config: CardConfig): void {
+    if (!stageCatalog) {
+      this._layoutLoad ??= import("../stage/built-in-stages/catalog")
+        .then((catalog) => {
+          stageCatalog = catalog;
+          this._layoutLoad = undefined;
+          if (this.isConnected && !this._cardPickerPreview)
+            this._syncLayout(this._previewConfig ?? this._config);
+        })
+        .catch(() => {
+          this._layoutLoad = undefined;
+          if (this.isConnected)
+            this._toasts.error(
+              this._localization.localize("layout.unable_to_load"),
+              { key: "stage-catalog" },
+            );
+        });
+      return;
+    }
     this._layoutRuntime.setFlowProfile(USES_MOBILE_STAGE ? "phone" : "default");
-    const { designs, flow } = createBuiltInStageSet(
+    const { designs, flow } = stageCatalog.createBuiltInStageSet(
       activeDeviceAppearanceConfig(config, CLIENT_PROFILE.isPhone),
     );
     this._layoutRuntime.setStageSet(designs, flow);

@@ -3,6 +3,39 @@ import { describe, expect, it, vi } from "vitest";
 import { CameraSelectionContext } from "../src/stage/camera-selection-context";
 
 describe("camera selection context", () => {
+  it("carries one physical camera selection across an unmounted page", () => {
+    const context = new CameraSelectionContext();
+    const physical = vi.fn();
+    context.requestPhysical("camera", "camera.secondary");
+    // Navigation connects before Camera and resubscribes during its first update.
+    const transientNavigation = context.subscribe("camera", vi.fn());
+    transientNavigation();
+    context.publish(
+      "camera",
+      {},
+      { items: [] },
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      physical,
+    );
+    expect(physical).toHaveBeenCalledExactlyOnceWith("camera.secondary", false);
+    context.publish(
+      "camera",
+      {},
+      { items: [] },
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      physical,
+    );
+    expect(physical).toHaveBeenCalledOnce();
+    context.requestPhysical("camera", "camera.front");
+    expect(physical).toHaveBeenLastCalledWith("camera.front", false);
+  });
+
   it("coordinates one camera module without leaking into another", () => {
     const context = new CameraSelectionContext();
     const firstListener = vi.fn();

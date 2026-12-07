@@ -1,3 +1,5 @@
+import type { StageLiveActivityContext } from "./live-activity-context";
+import type { StageNavigationContext } from "./stage-navigation-context";
 import type { CameraSessionContext } from "./camera-session-context";
 import type { CameraSelectionContext } from "./camera-selection-context";
 import type { ActivityFilterContext } from "./activity";
@@ -31,6 +33,8 @@ export interface PlaceableContextBindings {
   readonly auxiliaryPresentation: AuxiliaryPresentationContext;
   readonly cameraSelection: CameraSelectionContext;
   readonly cameraSession: CameraSessionContext;
+  readonly stageNavigation: StageNavigationContext;
+  readonly liveActivity: StageLiveActivityContext;
   readonly exportFilter: ExportFilterContext;
   readonly mediaDate: MediaDateContext;
   readonly moduleStackNavigation: ModuleStackNavigationContext;

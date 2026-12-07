@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import type { ReviewItem } from "../src/api/reviews";
 import type { ActivityUpdateNotification } from "../src/api/activity-updates";
-import { LiveActivityHighlightController } from "../src/stage/modules/camera/activity-highlight.controller";
+import { LiveActivityHighlightController } from "../src/stage/activity/live-activity.controller";
 
 const mocks = vi.hoisted(() => ({
   subscribe: vi.fn(),
@@ -27,6 +27,64 @@ describe("live activity highlight controller", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
+  });
+
+  it("queries overlapping classifications without coupling live policy to outline priority", async () => {
+    let notify:
+      ((notification: ActivityUpdateNotification) => void) | undefined;
+    mocks.subscribe.mockImplementation(
+      async (
+        _api: HomeAssistantApi,
+        _entityId: string,
+        _kind: string,
+        callback: (notification: ActivityUpdateNotification) => void,
+      ) => {
+        notify = callback;
+        return () => undefined;
+      },
+    );
+    const controller = new LiveActivityHighlightController(
+      new TestHost(),
+      () => ({
+        api: { identity: {} } as HomeAssistantApi,
+        entityIds: ["camera.front"],
+        highlightMode: "both",
+        onTakeover: () => undefined,
+        startTakeoverEnabled: false,
+        takeoverMode: "off",
+      }),
+    );
+    controller.hostConnected();
+    await vi.waitFor(() => expect(notify).toBeTypeOf("function"));
+    for (const classification of ["detection", "alert"] as const)
+      notify?.({
+        cameraName: "front",
+        classification,
+        id: classification,
+        phase: "new",
+        topic: "reviews",
+      });
+    expect(controller.classifications.get("camera.front")).toBe("alert");
+    expect(controller.hasActivity("camera.front", "detection")).toBe(true);
+    expect(controller.hasActivity("camera.front", "alert")).toBe(true);
+    expect(controller.hasActivity("camera.front")).toBe(true);
+    notify?.({
+      cameraName: "front",
+      id: "alert",
+      phase: "end",
+      topic: "reviews",
+    });
+    expect(controller.hasActivity("camera.front", "alert")).toBe(false);
+    expect(controller.hasActivity("camera.front", "detection")).toBe(true);
+    notify?.({
+      cameraName: "front",
+      id: "detection",
+      phase: "end",
+      topic: "reviews",
+    });
+    expect(controller.hasActivity("camera.front")).toBe(false);
+    expect(controller.hasActivity("camera.other")).toBe(false);
+    controller.hostDisconnected();
   });
 
   it("shows draft activity immediately, promotes it, and clears it on end", async () => {

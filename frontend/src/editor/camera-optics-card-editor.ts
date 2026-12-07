@@ -18,6 +18,7 @@ import {
   type FrigateFallbackTransport,
   type LiveConnectionType,
   type MinimalCameraMenuPosition,
+  type PreviewPageConfig,
   type PtzOverlayControl,
   type RecordedMediaPlayerType,
   type SlideAdvanceSeconds,
@@ -51,7 +52,7 @@ import {
 import { LocalizationController } from "../core/localization";
 import { ThemeProfileController } from "../core/theme-profile";
 import { toYamlCardConfig, type YamlCardConfig } from "../core/yaml-config";
-import { defaultStageFlow } from "../core/stage";
+import { DEFAULT_PREVIEW_STAGE_ID, defaultStageFlow } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
 import { renderIcon } from "../ui/icons";
@@ -82,15 +83,6 @@ import {
   renderInteractionSettings,
   type OptionalInteractionName,
 } from "./interaction-settings-section";
-import {
-  renderGeneralSettings,
-  renderLayoutSettings,
-  renderLiveMediaPlayerSettings,
-  renderMobileAndTouchSettings,
-  renderMinimalCameraSettings,
-  renderRecordedMediaPlayerSettings,
-  renderReviewSettings,
-} from "./settings-sections";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
 import { booleanControlStyles } from "./boolean-control.styles";
@@ -135,6 +127,7 @@ type EditorSectionKey =
   | "live-media-player"
   | "mobile-and-touch"
   | "minimal-camera-configuration"
+  | "preview-page"
   | "recorded-media-player"
   | "reviews"
   | "stage-management";
@@ -382,8 +375,8 @@ export class CardEditor extends LitElement {
           item-key="general"
           .icon=${"settings"}
         >
-          ${this._renderSection("general", () =>
-            renderGeneralSettings({
+          ${this._renderSettingsSection("general", (settings) =>
+            settings.renderGeneralSettings({
               ...commonSettings,
               onTitleChange: this._handleTitleChange,
               onTitleInput: this._handleTitleInput,
@@ -411,13 +404,16 @@ export class CardEditor extends LitElement {
           item-key="minimal-camera-configuration"
           .icon=${"camera"}
         >
-          ${this._renderSection("minimal-camera-configuration", () =>
-            renderMinimalCameraSettings({
-              ...commonSettings,
-              onActivityHighlightModeChange:
-                this._handleActivityHighlightModeChange,
-              onMenuPositionChange: this._handleMinimalCameraMenuPositionChange,
-            }),
+          ${this._renderSettingsSection(
+            "minimal-camera-configuration",
+            (settings) =>
+              settings.renderMinimalCameraSettings({
+                ...commonSettings,
+                onActivityHighlightModeChange:
+                  this._handleActivityHighlightModeChange,
+                onMenuPositionChange:
+                  this._handleMinimalCameraMenuPositionChange,
+              }),
           )}
         </${accordionItemTag}>`
             : null
@@ -427,8 +423,8 @@ export class CardEditor extends LitElement {
           item-key="mobile-and-touch"
           .icon=${"tune"}
         >
-          ${this._renderSection("mobile-and-touch", () =>
-            renderMobileAndTouchSettings({
+          ${this._renderSettingsSection("mobile-and-touch", (settings) =>
+            settings.renderMobileAndTouchSettings({
               ...commonSettings,
             }),
           )}
@@ -465,8 +461,8 @@ export class CardEditor extends LitElement {
           item-key="live-media-player"
           .icon=${"play"}
         >
-          ${this._renderSection("live-media-player", () =>
-            renderLiveMediaPlayerSettings({
+          ${this._renderSettingsSection("live-media-player", (settings) =>
+            settings.renderLiveMediaPlayerSettings({
               ...commonSettings,
               onActivityHighlightModeChange:
                 this._handleActivityHighlightModeChange,
@@ -479,6 +475,23 @@ export class CardEditor extends LitElement {
         </${accordionItemTag}>`
         }
         ${
+          this._config?.stage_type === "full"
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.preview_page")}
+          item-key="preview-page"
+          .icon=${"camera"}
+        >
+          ${this._renderSettingsSection("preview-page", (settings) =>
+            settings.renderPreviewPageSettings({
+              config: this._config,
+              localize: this._localization.localize,
+              onPreviewChange: this._handlePreviewPageChange,
+            }),
+          )}
+        </${accordionItemTag}>`
+            : null
+        }
+        ${
           minimal
             ? null
             : staticHtml`<${accordionItemTag}
@@ -486,8 +499,8 @@ export class CardEditor extends LitElement {
           item-key="recorded-media-player"
           .icon=${"events"}
         >
-          ${this._renderSection("recorded-media-player", () =>
-            renderRecordedMediaPlayerSettings({
+          ${this._renderSettingsSection("recorded-media-player", (settings) =>
+            settings.renderRecordedMediaPlayerSettings({
               ...commonSettings,
               onPlayerTypeChange: this._handleRecordedMediaPlayerTypeChange,
             }),
@@ -502,8 +515,8 @@ export class CardEditor extends LitElement {
           item-key="reviews"
           .icon=${"reviews"}
         >
-          ${this._renderSection("reviews", () =>
-            renderReviewSettings({
+          ${this._renderSettingsSection("reviews", (settings) =>
+            settings.renderReviewSettings({
               ...commonSettings,
               onActivityThumbnailOutlineModeChange:
                 this._handleActivityThumbnailOutlineModeChange,
@@ -520,8 +533,8 @@ export class CardEditor extends LitElement {
           item-key="layout"
           .icon=${"rulerSquare"}
         >
-          ${this._renderSection("layout", () =>
-            renderLayoutSettings(commonSettings),
+          ${this._renderSettingsSection("layout", (settings) =>
+            settings.renderLayoutSettings(commonSettings),
           )}
         </${accordionItemTag}>`
         }
@@ -529,6 +542,27 @@ export class CardEditor extends LitElement {
       ${this._renderCameraDialog()}
       ${this._renderRemoveCameraDialog()}
     `;
+  }
+
+  private _settingsSections?: typeof import("./settings-sections");
+  private _settingsSectionsLoad?: Promise<void>;
+
+  private _renderSettingsSection(
+    key: EditorSectionKey,
+    renderSection: (settings: typeof import("./settings-sections")) => unknown,
+  ): unknown {
+    if (this._openSection !== key) return nothing;
+    if (this._settingsSections) return renderSection(this._settingsSections);
+    this._settingsSectionsLoad ??= import("./settings-sections")
+      .then((module) => {
+        this._settingsSections = module;
+        if (this.isConnected) this.requestUpdate();
+      })
+      .catch(() => {
+        if (this.isConnected)
+          this._toasts.error(this._t("editor.settings_load_failed"));
+      });
+    return nothing;
   }
 
   private _renderSection(
@@ -1724,6 +1758,20 @@ export class CardEditor extends LitElement {
     this._applyDraft(normalizeCardConfig(next), true);
   };
 
+  private readonly _handlePreviewPageChange = (
+    key: keyof PreviewPageConfig,
+    value: unknown,
+  ): void => {
+    if (!this._config) return;
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        preview_page: { ...this._config.preview_page, [key]: value },
+      }),
+      true,
+    );
+  };
+
   private readonly _handleRecordedMediaPlayerTypeChange = (
     event: CustomEvent<SegmentedControlValueDetail>,
   ): void => {
@@ -1834,7 +1882,7 @@ export class CardEditor extends LitElement {
         ? current
         : [...current, input.value]
       : current.filter((id) => id !== input.value);
-    if (next.length === 0) {
+    if (!next.some((id) => id !== DEFAULT_PREVIEW_STAGE_ID)) {
       input.checked = true;
       return;
     }

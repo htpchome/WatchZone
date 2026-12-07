@@ -1,6 +1,9 @@
 import type { CardConfig } from "../../core/config";
 import { cameraPresentationItems } from "../../core/camera-groups";
-import type { AvailableStageType } from "../../core/stage";
+import {
+  DEFAULT_PREVIEW_STAGE_ID,
+  type AvailableStageType,
+} from "../../core/stage";
 import {
   APP_ID,
   REVIEWS_MODULE_TYPE,
@@ -8,6 +11,7 @@ import {
   CAMERA_SWITCHER_COMPONENT_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
+  CAMERA_PREVIEW_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
   EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
@@ -37,6 +41,7 @@ import {
   type StageVariant,
   type StageVariantName,
 } from "../layout";
+import previewStageJson from "./default-preview.json";
 import defaultStageJson from "./default.json";
 import defaultMobileStageJson from "./default_mobile.json";
 import standardCameraStageJson from "./standard_camera.json";
@@ -56,6 +61,7 @@ export interface BuiltInStageOption {
 const sourceTemplates = [
   validateStageDesign(defaultStageJson),
   validateStageDesign(defaultMobileStageJson),
+  validateStageDesign(previewStageJson),
   validateStageDesign(standardCameraStageJson),
   validateStageDesign(minimalCameraStageJson),
 ] as const;
@@ -70,6 +76,7 @@ export function builtInStageOptions(
   return sourceTemplates
     .filter(
       (template) =>
+        template.id !== DEFAULT_PREVIEW_STAGE_ID &&
         template.stageType === stageType &&
         template.profiles.includes(stageProfile),
     )
@@ -288,6 +295,18 @@ function hydrateModule(
       ),
     };
   }
+  if (node.moduleType === CAMERA_PREVIEW_MODULE_TYPE) {
+    return {
+      ...node,
+      config: {
+        cameras: config.cameras,
+        preview_page: config.preview_page,
+        mobile_data_saving: config.mobile_data_saving,
+        camera_rounded_corners: config.camera_rounded_corners,
+        camera_shadows: config.camera_shadows,
+      },
+    };
+  }
   if (node.moduleType === MINIMAL_CAMERA_MODULE_TYPE) {
     const first = cameraPresentationItems(config.cameras)[0]?.cameras[0];
     if (!first) return undefined;
@@ -425,7 +444,8 @@ function hydrateCameraComponent(
     return configuredPtzCameras(config).length > 0 ? node : undefined;
   }
   if (node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE) {
-    return config.camera_switcher_overlay && config.cameras.length > 1
+    return config.camera_switcher_overlay &&
+      (config.stage_type === "full" || config.cameras.length > 1)
       ? node
       : undefined;
   }

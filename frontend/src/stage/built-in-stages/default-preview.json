@@ -1,0 +1,90 @@
+{
+  "id": "default-preview-stage",
+  "name": "Preview",
+  "profiles": ["standard", "mobile"],
+  "revision": 0,
+  "schemaVersion": 4,
+  "stageType": "full",
+  "variants": {
+    "default": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {
+                "targetModuleId": "default-preview-module"
+              },
+              "id": "default-preview-navigation",
+              "kind": "module",
+              "moduleType": "camera-navigation"
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 2,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "default-preview-module",
+              "kind": "module",
+              "moduleType": "camera_preview"
+            }
+          }
+        ],
+        "columns": 12,
+        "rows": ["content", "fraction"],
+        "id": "default-preview-root",
+        "kind": "container"
+      }
+    },
+    "phone": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {
+                "targetModuleId": "default-preview-module"
+              },
+              "id": "default-preview-navigation",
+              "kind": "module",
+              "moduleType": "camera-navigation"
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 2,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "default-preview-module",
+              "kind": "module",
+              "moduleType": "camera_preview"
+            }
+          }
+        ],
+        "columns": 12,
+        "rows": ["content", "fraction"],
+        "id": "default-preview-root",
+        "kind": "container"
+      }
+    }
+  }
+}

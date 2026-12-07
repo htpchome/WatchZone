@@ -132,8 +132,10 @@ async function allocation(module: Locator) {
       );
     const surface = slot.closest('[data-layout-node$="activity-surface"]')!;
     return {
-      top: rect.top,
-      bottom: rect.bottom,
+      // Native browser scrolling may move the viewport while clicking tabs.
+      // Compare the shared allocation in document coordinates.
+      top: rect.top + window.scrollY,
+      bottom: rect.bottom + window.scrollY,
       moduleHeight: rect.height,
       slotHeight: bottom - top,
       viewportHeight: inner.height,

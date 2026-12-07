@@ -55,6 +55,11 @@ export const stageRuntimeStyles = css`
     --wzc-export-list-min-block-size: 0px;
   }
 
+  .stage-flex-module {
+    contain: var(--wzc-stage-flex-containment, none);
+    min-block-size: 0;
+  }
+
   .stage-stack {
     contain: var(--wzc-stage-flex-containment, none);
     display: grid;

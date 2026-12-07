@@ -7,6 +7,12 @@ import {
 } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
+import {
+  CAMERA_MODULE_TYPE,
+  CAMERA_PREVIEW_MODULE_TYPE,
+} from "../core/constants";
+import { StageLiveActivityRegistry } from "./live-activity-context";
+import type { StageNavigationContext } from "./stage-navigation-context";
 import { CameraSessionContext } from "./camera-session-context";
 import { CameraSelectionContext } from "./camera-selection-context";
 import { ActivityFilterContext } from "./activity/activity-filter-context";
@@ -70,6 +76,7 @@ export class LayoutRuntime implements ReactiveController {
     () => this._publishActiveModuleStacks(),
   );
   private _connected = false;
+  private readonly _liveActivity: StageLiveActivityRegistry;
   private readonly _cameraSelection = new CameraSelectionContext();
   private readonly _cameraSession = new CameraSessionContext();
   private readonly _exportFilter = new ExportFilterContext();
@@ -85,6 +92,12 @@ export class LayoutRuntime implements ReactiveController {
   private _flow?: StageFlow;
   private _flowName: StageVariantName = "default";
   private _layoutProfile?: StageLayoutProfile;
+  private _stageNavigation: StageNavigationContext = {
+    previewAvailable: false,
+    previewActive: false,
+    openPreview: () => this._openPreview(),
+    openCamera: (entityId) => this._openCamera(entityId),
+  };
   private readonly _records = new Map<string, PlaceableRecord>();
   private readonly _activeStackModules = new Map<string, string>();
   private _variantName: StageVariantName = "default";
@@ -95,6 +108,10 @@ export class LayoutRuntime implements ReactiveController {
     private readonly _componentLoader: PlaceableLoader = componentLoader,
     private readonly _showError?: (message: string, key: string) => void,
   ) {
+    this._liveActivity = new StageLiveActivityRegistry(_host, {
+      openCamera: (entityId) => this._openCamera(entityId, true),
+      openPreview: () => this._openPreview(false),
+    });
     _host.addController(this);
   }
 
@@ -149,6 +166,17 @@ export class LayoutRuntime implements ReactiveController {
       const validatedFlow = validateStageFlow(flow, catalog);
       this._catalog = catalog;
       this._flow = validatedFlow;
+      this._liveActivity.retain(
+        new Set(
+          [...catalog.values()].flatMap((design) =>
+            Object.values(design.variants).flatMap((variant) =>
+              collectModules(variant?.root.children ?? [])
+                .filter((node) => node.moduleType === CAMERA_MODULE_TYPE)
+                .map((node) => node.id),
+            ),
+          ),
+        ),
+      );
       this._designError = undefined;
       if (this._layoutProfile)
         this._variantName = this._layoutProfile.variantName;
@@ -162,6 +190,7 @@ export class LayoutRuntime implements ReactiveController {
     } catch (error) {
       this._catalog = undefined;
       this._flow = undefined;
+      this._liveActivity.retain(new Set());
       this._designError = messageFrom(
         error,
         this._localize("layout.unable_to_load"),
@@ -179,6 +208,7 @@ export class LayoutRuntime implements ReactiveController {
   public clearStageSet(): void {
     this._catalog = undefined;
     this._flow = undefined;
+    this._liveActivity.retain(new Set());
     this._designError = undefined;
     this._removeMissingRecords(new Set());
     this._host.requestUpdate();
@@ -230,13 +260,7 @@ export class LayoutRuntime implements ReactiveController {
         ${this._localize("layout.no_modules")}
       </div>`;
     }
-    const rows = variant.root.rows
-      .map((size) =>
-        size === "content"
-          ? "max-content"
-          : "minmax(var(--wzc-stage-flex-track-min,0px),1fr)",
-      )
-      .join(" ");
+    const rows = gridRows(variant.root);
     return html`<div
       class="stage-grid"
       data-layout-node=${variant.root.id}
@@ -248,7 +272,7 @@ export class LayoutRuntime implements ReactiveController {
       ${repeat(
         variant.root.children,
         ({ node }) => node.id,
-        (placement) => this._renderPlacement(placement),
+        (placement) => this._renderPlacement(placement, variant.root.rows),
       )}
     </div>`;
   }
@@ -268,6 +292,13 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   private _syncActiveVariant(): void {
+    const preview = this._findPage(CAMERA_PREVIEW_MODULE_TYPE);
+    this._stageNavigation = {
+      previewAvailable: !!preview,
+      previewActive: preview?.stageId === this._activeStageId(),
+      openPreview: () => this._openPreview(),
+      openCamera: (entityId) => this._openCamera(entityId),
+    };
     const variant = this._activeVariant();
     if (!variant) {
       this._moduleStackNavigation.retain(new Set());
@@ -285,8 +316,51 @@ export class LayoutRuntime implements ReactiveController {
     this._host.requestUpdate();
   }
 
+  private _findPage(moduleType: string) {
+    for (const stageId of this._flow?.[this._flowName] ?? []) {
+      const design = this._catalog?.get(stageId);
+      const variant =
+        design?.variants[this._variantName] ??
+        design?.variants.default ??
+        design?.variants.phone;
+      const module = collectModules(variant?.root.children ?? []).find(
+        (node) => node.moduleType === moduleType,
+      );
+      if (module) return { stageId, module };
+    }
+    return undefined;
+  }
+
+  private _openPreview(manual = true): boolean {
+    if (manual) {
+      const camera = this._findPage(CAMERA_MODULE_TYPE);
+      if (camera) this._liveActivity.channel(camera.module.id).userNavigated();
+    }
+    const page = this._findPage(CAMERA_PREVIEW_MODULE_TYPE);
+    return !!page && this.showStage(page.stageId);
+  }
+
+  private _openCamera(entityId: string, takeover = false): boolean {
+    const page = this._findPage(CAMERA_MODULE_TYPE);
+    const cameras = (
+      page?.module.config as
+        { cameras?: readonly { entityId: string }[] } | undefined
+    )?.cameras;
+    if (
+      !page ||
+      !Array.isArray(cameras) ||
+      !cameras.some((camera) => camera?.entityId === entityId)
+    )
+      return false;
+    if (!takeover)
+      this._liveActivity.channel(page.module.id).userNavigated(entityId);
+    this._cameraSelection.requestPhysical(page.module.id, entityId, takeover);
+    return this.showStage(page.stageId);
+  }
+
   private _renderPlacement(
     placement: StagePlacement,
+    rowSizing: StageContainerNode["rows"],
   ): TemplateResult | typeof nothing {
     const { column, columnSpan, row, rowSpan } = placement.grid;
     const placementStyle = `grid-column:${column}/span ${columnSpan};grid-row:${row}/span ${rowSpan}`;
@@ -298,7 +372,11 @@ export class LayoutRuntime implements ReactiveController {
     }
     return this._renderRecord(
       placement.node,
-      "stage-placement",
+      rowSizing
+        .slice(row - 1, row - 1 + rowSpan)
+        .every((size) => size === "fraction")
+        ? "stage-placement stage-flex-module"
+        : "stage-placement",
       placementStyle,
     );
   }
@@ -307,13 +385,7 @@ export class LayoutRuntime implements ReactiveController {
     node: StageContainerNode,
     placementStyle: string,
   ): TemplateResult {
-    const rows = node.rows
-      .map((size) =>
-        size === "content"
-          ? "max-content"
-          : "minmax(var(--wzc-stage-flex-track-min,0px),1fr)",
-      )
-      .join(" ");
+    const rows = gridRows(node);
     return html`<div
       class="stage-placement stage-container"
       data-layout-node=${node.id}
@@ -322,7 +394,7 @@ export class LayoutRuntime implements ReactiveController {
       ${repeat(
         node.children,
         ({ node: child }) => child.id,
-        (child) => this._renderPlacement(child),
+        (child) => this._renderPlacement(child, node.rows),
       )}
     </div>`;
   }
@@ -637,11 +709,21 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   private _runtimeContext(record: PlaceableRecord): PlaceableRuntimeContext {
+    const activity = this._liveActivity;
+    const activityOwnerId =
+      record.node.kind === "module" &&
+      record.node.moduleType === CAMERA_PREVIEW_MODULE_TYPE
+        ? (this._findPage(CAMERA_MODULE_TYPE)?.module.id ?? record.node.id)
+        : record.node.id;
     const bindings: PlaceableContextBindings = {
       activityFilter: this._activityFilter,
       auxiliaryPresentation: this._auxiliaryPresentation,
       cameraSelection: this._cameraSelection,
       cameraSession: this._cameraSession,
+      stageNavigation: this._stageNavigation,
+      get liveActivity() {
+        return activity.channel(activityOwnerId);
+      },
       exportFilter: this._exportFilter,
       mediaDate: this._mediaDate,
       moduleStackNavigation: this._moduleStackNavigation,
@@ -725,6 +807,19 @@ function findStack(
     }
   }
   return undefined;
+}
+
+/** Stack sizing cannot impose an activity minimum on independent modules. */
+function gridRows(node: StageContainerNode): string {
+  const minimum =
+    collectStacks(node.children).length > 0
+      ? "var(--wzc-stage-flex-track-min,0px)"
+      : "0px";
+  return node.rows
+    .map((size) =>
+      size === "content" ? "max-content" : `minmax(${minimum},1fr)`,
+    )
+    .join(" ");
 }
 
 function collectStacks(

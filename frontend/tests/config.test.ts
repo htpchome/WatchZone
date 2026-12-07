@@ -53,6 +53,13 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_mute_button: true,
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
+      preview_page: {
+        live: "alert",
+        highlight: "both",
+        takeover: "off",
+        show_meta: true,
+        snapshot_interval: 10,
+      },
       ptz_overlay_control: "start_open",
       recorded_media_player_type: "draggable",
       slide_advance_time: 10,
@@ -60,8 +67,8 @@ describe("CameraOptics card configuration", () => {
       start_alert_takeover_on: false,
       use_theme_video_background: false,
       stage_flow: {
-        default: ["default-stage"],
-        phone: ["default-mobile-stage"],
+        default: ["default-stage", "default-preview-stage"],
+        phone: ["default-mobile-stage", "default-preview-stage"],
       },
       stage_type: "full",
       tap_action: { action: "more-info" },
@@ -195,8 +202,8 @@ describe("CameraOptics card configuration", () => {
         },
       }).stage_flow,
     ).toEqual({
-      default: ["default-stage"],
-      phone: ["default-mobile-stage"],
+      default: ["default-stage", "default-preview-stage"],
+      phone: ["default-mobile-stage", "default-preview-stage"],
     });
     expect(normalizeCardConfig({ stage_type: "camera_only" })).toMatchObject({
       stage_flow: {

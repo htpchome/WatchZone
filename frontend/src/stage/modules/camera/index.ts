@@ -50,9 +50,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   CameraModuleConfig,
-  "cameraSelection" | "cameraSession"
+  "cameraSelection" | "cameraSession" | "liveActivity"
 > = {
-  contextKeys: ["cameraSelection", "cameraSession"],
+  contextKeys: ["cameraSelection", "cameraSession", "liveActivity"],
   type: CAMERA_MODULE_TYPE,
   validateConfig: validateCameraConfig,
   getEntityIds: ({ cameras }) => cameras.map(({ entityId }) => entityId),
@@ -91,7 +91,9 @@ function preloadPoster(url: string): void {
 function updateCameraElement(
   camera: CameraModule,
   config: CameraModuleConfig,
-  context: PlaceableRuntimeContext<"cameraSelection" | "cameraSession">,
+  context: PlaceableRuntimeContext<
+    "cameraSelection" | "cameraSession" | "liveActivity"
+  >,
 ): void {
   const friendlyNames = cameraFriendlyNames(camera);
   const activeEntityIds = new Set(
@@ -103,6 +105,7 @@ function updateCameraElement(
   camera.api = context.api;
   camera.alertTakeoverMode = config.alertTakeoverMode;
   camera.cameraSelection = context.cameraSelection;
+  camera.liveActivity = context.liveActivity;
   camera.cameraSession = context.cameraSession;
   camera.localize = context.localize ?? englishLocalize;
   camera.preview = context.preview === true;

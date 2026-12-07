@@ -1645,7 +1645,7 @@ test("keeps camera navigation module and carousel selection bidirectional", asyn
   });
 
   const navigation = page.locator("wzc-camera-navigation");
-  const buttons = navigation.locator("button");
+  const buttons = navigation.locator('button[data-value^="camera."]');
   await expect(buttons).toHaveCount(2);
   await expect(buttons.nth(0)).toHaveText("Front Door");
   await expect(buttons.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -1885,7 +1885,7 @@ test("cycles a grouped camera from combined to each member and back", async ({
   });
 
   const button = card
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .filter({ hasText: "Group A/B" });
   const group = card.locator("wzc-camera-group-view");
   const leadingIcon = button.locator(".option-leading-icon");
@@ -2079,10 +2079,10 @@ test("keeps selected PC side-by-side and stacked groups combined", async ({
   );
   const carouselSlides = card.locator("wzc-camera .swiper-slide");
   const hallButton = card
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .filter({ hasText: "Hall" });
   const sideButton = card
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .filter({ hasText: "Side Pair" });
   await expect(carouselSlides).toHaveCount(3);
   await sideButton.click();
@@ -2104,7 +2104,7 @@ test("keeps selected PC side-by-side and stacked groups combined", async ({
   );
 
   await card
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .filter({ hasText: "Stack Pair" })
     .click();
   await expect(activeGroup.locator(".feeds")).toHaveClass(/stacked/);
@@ -2151,7 +2151,7 @@ test("keeps both grouped phone cameras in the physical swipe sequence", async ({
   const carousel = card.locator("wzc-camera .camera-carousel");
   const views = card.locator("wzc-camera wzc-camera-view");
   const button = card
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .filter({ hasText: "Group A/B" });
   const leadingIcon = button.locator(".option-leading-icon");
   await expect(carousel.locator(".swiper-slide")).toHaveCount(3);
@@ -2224,7 +2224,9 @@ test("releases grouped overlay and resize interaction before selecting another c
 
   const camera = card.locator("wzc-camera");
   const group = camera.locator("wzc-camera-group-view");
-  const navigation = card.locator("wzc-camera-navigation button");
+  const navigation = card.locator(
+    'wzc-camera-navigation button[data-value^="camera."]',
+  );
   await group.hover();
   await expect(group.locator(".feed-actions").first()).toHaveClass(/visible/);
   const groupViewports = group.locator("wzc-camera-live .viewport");
@@ -2536,7 +2538,9 @@ test("keeps grouped interaction alive across slide alert takeover", async ({
     };
   });
 
-  const navigation = card.locator("wzc-camera-navigation button");
+  const navigation = card.locator(
+    'wzc-camera-navigation button[data-value^="camera."]',
+  );
   const hallButton = navigation.filter({ hasText: "Hall" });
   await hallButton.click();
   await expect(hallButton).toHaveAttribute("aria-selected", "true");
@@ -2903,7 +2907,9 @@ test("uses readable camera navigation labels before HA state is available", asyn
     });
   });
 
-  const buttons = page.locator("wzc-camera-navigation button");
+  const buttons = page.locator(
+    'wzc-camera-navigation button[data-value^="camera."]',
+  );
   await expect(buttons).toHaveCount(2);
   await expect(buttons.nth(0)).toHaveText("Hall");
   await expect(buttons.nth(1)).toHaveText("Front Door");
@@ -2931,7 +2937,9 @@ test("advances the authoritative camera selection through slideshow controls", a
     });
   });
 
-  const navigation = page.locator("wzc-camera-navigation button");
+  const navigation = page.locator(
+    'wzc-camera-navigation button[data-value^="camera."]',
+  );
   await expect(page.locator("wzc-camera .camera-carousel")).toHaveClass(
     /swiper-fade/,
     { timeout: 10_000 },
@@ -3176,7 +3184,9 @@ test("filters live-video highlights by review classification", async ({
   });
   await expect(carousel).not.toHaveClass(/activity-(alert|detection)/);
 
-  const cameraButtons = page.locator("wzc-camera-navigation button");
+  const cameraButtons = page.locator(
+    'wzc-camera-navigation button[data-value^="camera."]',
+  );
   await expect(
     cameraButtons.nth(0).locator(".option-indicator.warning"),
   ).toHaveCount(0);
@@ -6396,7 +6406,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   await expect(mediaDialog).toBeHidden();
 
   await page
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .nth(1)
     .evaluate((button: HTMLButtonElement) => button.click());
   await expect(activityList).toContainText("back_yard");
@@ -7818,7 +7828,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
   });
 
   await expect(
-    page.locator("wzc-camera-navigation button[role='tab']"),
+    page.locator(
+      'wzc-camera-navigation button[role="tab"][data-value^="camera."]',
+    ),
   ).toHaveCount(2);
   const navigation = page.locator("wzc-activity-stack-navigation nav");
   const exportsButton = navigation.getByRole("button", { name: "Exports" });
@@ -8794,7 +8806,9 @@ test("restores camera navigation after an inner-dashboard detach", async ({
 
   const card = page.locator("camera-optics-card");
   const navigation = card.locator("wzc-camera-navigation");
-  await expect(navigation.locator("button")).toHaveCount(2);
+  await expect(navigation.locator('button[data-value^="camera."]')).toHaveCount(
+    2,
+  );
 
   await card.evaluate((element) => {
     const parent = element.parentNode;
@@ -8806,15 +8820,16 @@ test("restores camera navigation after an inner-dashboard detach", async ({
     marker.remove();
   });
 
-  await expect(navigation.locator("button")).toHaveCount(2);
+  await expect(navigation.locator('button[data-value^="camera."]')).toHaveCount(
+    2,
+  );
   await expect(navigation.locator('button[aria-selected="true"]')).toHaveText(
     "Front Door",
   );
-  await navigation.locator("button").nth(1).click();
-  await expect(navigation.locator("button").nth(1)).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await navigation.locator('button[data-value^="camera."]').nth(1).click();
+  await expect(
+    navigation.locator('button[data-value^="camera."]').nth(1),
+  ).toHaveAttribute("aria-selected", "true");
 });
 
 test("keeps the camera switcher overlay in tandem with camera navigation", async ({
@@ -8893,7 +8908,9 @@ test("keeps the HA pre-editor wrapper stable with bounded navigation observation
       ],
     });
   });
-  await expect(card.locator("wzc-camera-navigation button")).toHaveCount(2);
+  await expect(
+    card.locator('wzc-camera-navigation button[data-value^="camera."]'),
+  ).toHaveCount(2);
 
   const result = await card.evaluate(async (element) => {
     const wrapper = document.createElement("div");
@@ -9078,7 +9095,7 @@ test("pages camera navigation without partial camera labels", async ({
     label: button.getAttribute("aria-label"),
   }));
   const initialNextCount = initialNext.count;
-  expect(initialNextCount).toBe(8 - firstPageValues.length);
+  expect(initialNextCount).toBe(9 - firstPageValues.length);
   expect(initialNext.label).toBe(`Show ${initialNextCount} later cameras`);
   await expect(viewport).toHaveCSS("overflow", "hidden");
   await expect(viewport).toHaveCSS("touch-action", "pan-y");
@@ -13225,13 +13242,14 @@ test("editor uses exclusive accordions and shared draft status", async ({
   );
   const reviews = editor.locator('wzc-accordion-item[item-key="reviews"]');
   const layout = editor.locator('wzc-accordion-item[item-key="layout"]');
-  await expect(items).toHaveCount(8);
+  await expect(items).toHaveCount(9);
   await expect(items.locator(".heading")).toHaveText([
     "Camera Settings",
     "General Settings",
     "Stage Management",
     "Mobile and Touch",
     "Live Media Player",
+    "Preview Page",
     "Recorded Media Player",
     "Reviews",
     "Layout Settings",
@@ -15911,7 +15929,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
   expect(hiddenRightRailHit).toBe(false);
   await expect(connectionIndicator).toHaveText("WebRTC");
   await page
-    .locator("wzc-camera-navigation button")
+    .locator('wzc-camera-navigation button[data-value^="camera."]')
     .first()
     .dispatchEvent("pointerdown", {
       isPrimary: true,

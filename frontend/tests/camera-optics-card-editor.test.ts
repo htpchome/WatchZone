@@ -72,6 +72,7 @@ async function openEditorSection(
     details.dispatchEvent(new Event("toggle"));
     await Promise.all([editor.updateComplete, item.updateComplete]);
   }
+  await vi.waitFor(() => expect(item.children.length).toBeGreaterThan(0));
   return item;
 }
 
@@ -196,6 +197,7 @@ describe("camera-optics-card-editor", () => {
       "Stage Management",
       "Mobile and Touch",
       "Live Media Player",
+      "Preview Page",
       "Recorded Media Player",
       "Reviews",
       "Layout Settings",

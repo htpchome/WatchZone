@@ -30,6 +30,7 @@ export interface CameraSelectionState {
 
 type SelectionListener = (state: CameraSelectionState) => void;
 type SelectionHandler = (entityId: string) => void;
+type PhysicalSelectionHandler = (entityId: string, takeover?: boolean) => void;
 type TakeoverToggleHandler = () => void;
 type SlideshowToggleHandler = () => void;
 
@@ -38,6 +39,8 @@ interface SelectionChannel {
   readonly listeners: Set<SelectionListener>;
   owner?: object;
   select?: SelectionHandler;
+  selectPhysical?: PhysicalSelectionHandler;
+  pendingPhysical?: { readonly entityId: string; readonly takeover: boolean };
   toggleTakeover?: TakeoverToggleHandler;
   toggleSlideshow?: SlideshowToggleHandler;
   state: CameraSelectionState;
@@ -57,6 +60,7 @@ export class CameraSelectionContext {
     toggleTakeover?: TakeoverToggleHandler,
     activate?: SelectionHandler,
     toggleSlideshow?: SlideshowToggleHandler,
+    selectPhysical?: PhysicalSelectionHandler,
   ): void {
     const channel = this._channel(targetId);
     channel.owner = owner;
@@ -64,9 +68,14 @@ export class CameraSelectionContext {
     channel.toggleTakeover = toggleTakeover;
     channel.activate = activate;
     channel.toggleSlideshow = toggleSlideshow;
-    if (sameState(channel.state, state)) return;
-    channel.state = state;
-    for (const listener of channel.listeners) listener(state);
+    channel.selectPhysical = selectPhysical;
+    const pending = channel.pendingPhysical;
+    channel.pendingPhysical = undefined;
+    if (!sameState(channel.state, state)) {
+      channel.state = state;
+      for (const listener of channel.listeners) listener(state);
+    }
+    if (pending) selectPhysical?.(pending.entityId, pending.takeover);
   }
 
   public clear(targetId: string, owner: object): void {
@@ -74,6 +83,7 @@ export class CameraSelectionContext {
     if (!channel || channel.owner !== owner) return;
     channel.owner = undefined;
     channel.select = undefined;
+    channel.selectPhysical = undefined;
     channel.toggleTakeover = undefined;
     channel.activate = undefined;
     channel.toggleSlideshow = undefined;
@@ -81,7 +91,8 @@ export class CameraSelectionContext {
       channel.state = EMPTY_STATE;
       for (const listener of channel.listeners) listener(EMPTY_STATE);
     }
-    if (channel.listeners.size === 0) this._channels.delete(targetId);
+    if (channel.listeners.size === 0 && !channel.pendingPhysical)
+      this._channels.delete(targetId);
   }
 
   public select(targetId: string, entityId: string): boolean {
@@ -92,6 +103,17 @@ export class CameraSelectionContext {
     }
     channel.select(entityId);
     return true;
+  }
+
+  /** Carries a physical-camera intent across a Stage page mount. */
+  public requestPhysical(
+    targetId: string,
+    entityId: string,
+    takeover = false,
+  ): void {
+    const channel = this._channel(targetId);
+    if (channel.selectPhysical) channel.selectPhysical(entityId, takeover);
+    else channel.pendingPhysical = { entityId, takeover };
   }
 
   public activate(targetId: string, entityId: string): boolean {
@@ -130,6 +152,7 @@ export class CameraSelectionContext {
       channel.listeners.delete(listener);
       if (
         !channel.owner &&
+        !channel.pendingPhysical &&
         channel.listeners.size === 0 &&
         this._channels.get(targetId) === channel
       ) {

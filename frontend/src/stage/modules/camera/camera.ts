@@ -41,7 +41,8 @@ import { cameraStyles } from "./camera.styles";
 import { CameraCarouselController } from "./carousel.controller";
 import type { DeepLinkController } from "../../../features/deep-links";
 import type { ReviewItem } from "../../../api/reviews";
-import { LiveActivityHighlightController } from "./activity-highlight.controller";
+import { PageLiveActivityController } from "../../activity/page-live-activity.controller";
+import type { StageLiveActivityContext } from "../../live-activity-context";
 import {
   DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
   type CameraStageSizeChangeDetail,
@@ -91,6 +92,7 @@ export class CameraModule extends LitElement {
     alertTakeoverMode: { attribute: false },
     cameraSession: { attribute: false },
     cameraSelection: { attribute: false },
+    liveActivity: { attribute: false },
     cameras: { attribute: false },
     groups: { attribute: false },
     activityHighlightMode: { attribute: false },
@@ -123,7 +125,7 @@ export class CameraModule extends LitElement {
     this,
     (index, settled) => this._select(index, settled),
   );
-  private readonly _activityHighlight = new LiveActivityHighlightController(
+  private readonly _activityHighlight = new PageLiveActivityController(
     this,
     () => ({
       activeEntityId: this._activeEntityId,
@@ -135,6 +137,8 @@ export class CameraModule extends LitElement {
       startTakeoverEnabled: this.startAlertTakeoverOn,
       takeoverMode: this.alertTakeoverMode,
     }),
+    () => this.liveActivity,
+    "camera",
   );
   private readonly _slideshow = new CameraSlideshowController(this, () => ({
     advance: this._advanceSlideshow,
@@ -148,6 +152,7 @@ export class CameraModule extends LitElement {
   public alertTakeoverMode: AlertTakeoverMode = "both";
   public cameraSession?: CameraSessionContext;
   public cameraSelection?: CameraSelectionContext;
+  public liveActivity?: StageLiveActivityContext;
   public cameras: readonly CameraItemConfig[] = [];
   public groups: readonly CameraGroupConfig[] = [];
   public activityHighlightMode: ActivityHighlightMode = "both";
@@ -591,6 +596,19 @@ export class CameraModule extends LitElement {
     this._carousel.select(index);
   }
 
+  private readonly _requestPhysicalEntity = (
+    entityId: string,
+    takeover = false,
+  ): void => {
+    // A page intent may arrive before the first carousel geometry exists.
+    // Lit's completed update includes the carousel's initial observe call.
+    void this.updateComplete.then(() => {
+      if (!this.isConnected) return;
+      if (takeover) this._takeoverEntity(entityId);
+      else this._selectPhysicalEntity(entityId);
+    });
+  };
+
   private _selectPhysicalEntity(entityId: string): boolean {
     return CLIENT_PROFILE.isPhone
       ? this._selectPhonePhysicalEntity(entityId)
@@ -738,7 +756,7 @@ export class CameraModule extends LitElement {
   }
 
   private _publishSelection(): void {
-    if (!this.cameraSelection || !this.selectionId) return;
+    if (!this.isConnected || !this.cameraSelection || !this.selectionId) return;
     this.cameraSelection.publish(
       this.selectionId,
       this,
@@ -774,13 +792,15 @@ export class CameraModule extends LitElement {
         slideshowEnabled: this._slideshow.enabled,
         slideshowHeld: this._slideshow.held,
         slideshowRemainingSeconds: this._slideshow.remainingSeconds,
-        takeoverAvailable: this.alertTakeoverMode !== "off",
+        takeoverAvailable:
+          this._activityHighlight.effectiveTakeoverMode !== "off",
         takeoverEnabled: this._activityHighlight.takeoverEnabled,
       },
       this._selectEntity,
       () => this._activityHighlight.toggleTakeover(),
       this._activateEntity,
       () => this._slideshow.toggle(),
+      this._requestPhysicalEntity,
     );
   }
 

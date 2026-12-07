@@ -38,6 +38,7 @@ export const cardStyles = css`
     --wzc-activity-list-max-block-size: none;
     --wzc-recording-list-max-block-size: none;
     --wzc-export-list-max-block-size: none;
+    --wzc-preview-max-block-size: none;
     --wzc-activity-list-min-block-size: 0px;
     --wzc-recording-list-min-block-size: 0px;
     --wzc-export-list-min-block-size: 0px;

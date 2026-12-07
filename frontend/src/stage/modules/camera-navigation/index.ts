@@ -16,9 +16,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   CameraNavigationConfig,
-  "cameraSelection"
+  "cameraSelection" | "stageNavigation"
 > = {
-  contextKeys: ["cameraSelection"],
+  contextKeys: ["cameraSelection", "stageNavigation"],
   type: CAMERA_NAVIGATION_MODULE_TYPE,
   createElement: () => document.createElement(CAMERA_NAVIGATION_TAG),
   define: () =>
@@ -27,6 +27,7 @@ export const moduleDefinition: ModuleDefinition<
   updateElement(element, config, context) {
     const navigation = element as CameraNavigationModule;
     navigation.cameraSelection = context.cameraSelection;
+    navigation.stageNavigation = context.stageNavigation;
     navigation.localize = context.localize ?? englishLocalize;
     navigation.roundedCorners = config.roundedCorners;
     navigation.shadows = config.shadows;

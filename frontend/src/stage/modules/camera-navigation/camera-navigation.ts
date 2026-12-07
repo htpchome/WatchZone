@@ -9,6 +9,7 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
+import type { StageNavigationContext } from "../../stage-navigation-context";
 import { cameraNavigationStyles } from "./camera-navigation.styles";
 import type {
   SegmentedControlOption,
@@ -18,10 +19,13 @@ import "../../../ui/segmented-control";
 import { renderIcon } from "../../../ui/icons";
 import { CameraNavigationOverflowController } from "./overflow.controller";
 
+const ALL_VALUE = "preview:all";
+
 /** Standalone camera-navigation module backed by shared camera selection. */
 export class CameraNavigationModule extends LitElement {
   public static properties = {
     cameraSelection: { attribute: false },
+    stageNavigation: { attribute: false },
     localize: { attribute: false },
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
@@ -33,6 +37,7 @@ export class CameraNavigationModule extends LitElement {
   private readonly _overflow = new CameraNavigationOverflowController(this);
 
   public cameraSelection?: CameraSelectionContext;
+  public stageNavigation?: StageNavigationContext;
   public localize: LocalizeFunction = englishLocalize;
   public roundedCorners = true;
   public shadows = true;
@@ -57,9 +62,10 @@ export class CameraNavigationModule extends LitElement {
 
   protected render() {
     if (this._state.items.length === 0) return nothing;
-    const selectedValue =
-      this._state.activeSelectionId ?? this._state.activeEntityId ?? "";
-    const options: readonly SegmentedControlOption[] = this._state.items.map(
+    const selectedValue = this.stageNavigation?.previewActive
+      ? ALL_VALUE
+      : (this._state.activeSelectionId ?? this._state.activeEntityId ?? "");
+    const options: SegmentedControlOption[] = this._state.items.map(
       ({ activity, entityId, label, position }) => ({
         accessibleLabel: activity
           ? this.localize(`camera.activity_${activity}`, {
@@ -83,6 +89,8 @@ export class CameraNavigationModule extends LitElement {
         value: entityId,
       }),
     );
+    if (this.stageNavigation?.previewAvailable)
+      options.unshift({ label: this.localize("camera.all"), value: ALL_VALUE });
     const visibleOptions = options.slice(
       this._overflow.startIndex,
       this._overflow.endIndex,
@@ -172,13 +180,17 @@ export class CameraNavigationModule extends LitElement {
   }
 
   protected updated(): void {
-    const selectedValue =
-      this._state.activeSelectionId ?? this._state.activeEntityId ?? "";
+    const selectedValue = this.stageNavigation?.previewActive
+      ? ALL_VALUE
+      : (this._state.activeSelectionId ?? this._state.activeEntityId ?? "");
     this._overflow.observe(
       this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined,
       this.renderRoot.querySelector<HTMLElement>(".measurement") ?? undefined,
       selectedValue,
-      this._state.items.map(({ entityId }) => entityId),
+      [
+        ...(this.stageNavigation?.previewAvailable ? [ALL_VALUE] : []),
+        ...this._state.items.map(({ entityId }) => entityId),
+      ],
     );
   }
 
@@ -201,7 +213,9 @@ export class CameraNavigationModule extends LitElement {
   private readonly _select = (
     event: CustomEvent<SegmentedControlValueDetail>,
   ): void => {
-    this.cameraSelection?.activate(this.targetModuleId, event.detail.value);
+    if (event.detail.value === ALL_VALUE) this.stageNavigation?.openPreview();
+    else
+      this.cameraSelection?.activate(this.targetModuleId, event.detail.value);
   };
 
   static styles = cameraNavigationStyles;

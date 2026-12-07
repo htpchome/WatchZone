@@ -53,6 +53,9 @@ const cameraCapability = manifest["src/editor/camera-capability.controller.ts"];
 const sortableList = manifest["src/ui/sortable-list/index.ts"];
 const toastRegion = manifest["src/ui/toast/region.ts"];
 const camera = manifest["src/stage/modules/camera/index.ts"];
+const cameraPreview = manifest["src/stage/modules/camera-preview/index.ts"];
+const cameraPreviewImplementation =
+  manifest["src/stage/modules/camera-preview/preview.ts"];
 const provider = manifest["src/providers/home-assistant/live/index.ts"];
 const webRtcAdapter = manifest["src/providers/home-assistant/live/webrtc.ts"];
 const hlsAdapter = manifest["src/providers/home-assistant/live/hls.ts"];
@@ -96,6 +99,8 @@ for (const [name, asset] of Object.entries({
   sortableList,
   toastRegion,
   camera,
+  cameraPreview,
+  cameraPreviewImplementation,
   provider,
   webRtcAdapter,
   hlsAdapter,
@@ -129,6 +134,14 @@ const collectEagerGraph = (source, graph = new Set()) => {
 };
 
 const eagerGraph = collectEagerGraph(entry.src);
+const stageCatalog = Object.entries(manifest).find(
+  ([, asset]) => asset.name === "catalog",
+);
+if (!stageCatalog || eagerGraph.has(stageCatalog[0])) {
+  throw new Error(
+    "The built-in Stage catalog must remain outside the eager card graph",
+  );
+}
 const diagnosticsChunk = Object.entries(manifest).find(
   ([, asset]) => asset.name === "diagnostics",
 );
@@ -153,6 +166,8 @@ for (const [name, asset] of Object.entries({
   sortableList,
   toastRegion,
   camera,
+  cameraPreview,
+  cameraPreviewImplementation,
   provider,
   webRtcAdapter,
   hlsAdapter,
@@ -171,6 +186,19 @@ const eagerGzipBytes = (
     ),
   )
 ).reduce((total, size) => total + size, 0);
+const previewGzipBytes = (
+  await Promise.all(
+    [cameraPreview, cameraPreviewImplementation].map(
+      async (asset) =>
+        gzipSync(await readFile(resolve(frontend, asset.file))).byteLength,
+    ),
+  )
+).reduce((total, size) => total + size, 0);
+if (previewGzipBytes > 8 * 1024) {
+  throw new Error(
+    `Lazy Preview exceeds its 8 KiB owned-code budget: ${previewGzipBytes}`,
+  );
+}
 const eagerGzipBudgetKiB = 50;
 const eagerGzipBudgetBytes = eagerGzipBudgetKiB * 1024;
 if (eagerGzipBytes > eagerGzipBudgetBytes) {

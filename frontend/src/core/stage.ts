@@ -1,3 +1,4 @@
+export const DEFAULT_PREVIEW_STAGE_ID = "default-preview-stage";
 export const DEFAULT_FULL_STAGE_ID = "default-stage";
 export const DEFAULT_MOBILE_FULL_STAGE_ID = "default-mobile-stage";
 export const DEFAULT_CAMERA_ONLY_STAGE_ID = "standard-camera-stage";
@@ -16,8 +17,8 @@ export function defaultStageFlow(
 ): ConfiguredStageFlow {
   if (stageType === "full") {
     return {
-      default: [DEFAULT_FULL_STAGE_ID],
-      phone: [DEFAULT_MOBILE_FULL_STAGE_ID],
+      default: [DEFAULT_FULL_STAGE_ID, DEFAULT_PREVIEW_STAGE_ID],
+      phone: [DEFAULT_MOBILE_FULL_STAGE_ID, DEFAULT_PREVIEW_STAGE_ID],
     };
   }
   const stageId =

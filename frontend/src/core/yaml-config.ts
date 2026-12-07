@@ -1,4 +1,8 @@
-import type { CameraConfig, CardConfig } from "./config";
+import {
+  DEFAULT_PREVIEW_PAGE_CONFIG,
+  type CameraConfig,
+  type CardConfig,
+} from "./config";
 import {
   CARD_TYPE,
   DEFAULT_CARD_TITLE,
@@ -98,6 +102,17 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (!config.use_theme_video_background) {
     delete yaml.use_theme_video_background;
   }
+  const preview = Object.fromEntries(
+    Object.entries(config.preview_page).filter(
+      ([key, value]) =>
+        value !==
+        DEFAULT_PREVIEW_PAGE_CONFIG[
+          key as keyof typeof DEFAULT_PREVIEW_PAGE_CONFIG
+        ],
+    ),
+  );
+  if (Object.keys(preview).length) yaml.preview_page = preview;
+  else delete yaml.preview_page;
   if (config.ptz_overlay_control === "start_open") {
     delete yaml.ptz_overlay_control;
   }
