@@ -17,6 +17,7 @@ import { renderIcon } from "../../../ui/icons";
 import { RecordedMediaDialogContent } from "../dialog-content";
 import { recordedMediaDialogContentStyles } from "../dialog-content.styles";
 import { recordedMediaHeading } from "../media-information";
+import { MediaViewerPresentationController } from "../presentation.controller";
 import { draggableDialogStyles } from "./draggable.styles";
 
 /** Draggable non-modal shell for ephemeral recorded-media playback. */
@@ -35,6 +36,9 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
   public notices: readonly ToastNotice[] = [];
   public request?: RecordedMediaRequest;
 
+  private readonly _layer = new MediaViewerPresentationController(this, () =>
+    this._clampDialog(),
+  );
   protected _active = false;
   private _presentation?: "dialog" | "popover";
   private readonly _content = new RecordedMediaDialogContent(this);
@@ -53,6 +57,7 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
     readonly startY: number;
   };
   public disconnectedCallback(): void {
+    this._layer.deactivate();
     window.removeEventListener("resize", this._clampDialog);
     this._removeDocumentListeners();
     this._clearPointerInteractions();
@@ -110,6 +115,7 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
   }
 
   public close = (): void => {
+    this._layer.deactivate();
     this._removeDocumentListeners();
     this._clearPointerInteractions();
     const dialog = this._dialog();
@@ -150,6 +156,7 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
         });
       }
     }
+    this._layer.activate(dialog);
     window.addEventListener("resize", this._clampDialog);
     document.addEventListener("click", this._handleDocumentClick, true);
     document.addEventListener("keydown", this._handleDocumentKeyDown);

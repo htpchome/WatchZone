@@ -38,6 +38,7 @@ interface DialogContentOptions {
   readonly close: () => void;
   readonly localize: LocalizeFunction;
   readonly historyVisibleRows?: number;
+  readonly headerHandle?: unknown;
   readonly mediaResizeControl?: unknown;
   readonly notices: readonly ToastNotice[];
   readonly onHeaderDoubleClick?: (event: MouseEvent) => void;
@@ -69,8 +70,10 @@ export class RecordedMediaDialogContent {
         @pointermove=${options.onHeaderPointerMove}
         @pointerup=${options.onHeaderPointerUp}
         @pointercancel=${options.onHeaderPointerCancel}
+        @lostpointercapture=${options.onHeaderPointerCancel}
         @dblclick=${options.onHeaderDoubleClick}
       >
+        ${options.headerHandle}
         <button
           class="close"
           type="button"
@@ -173,24 +176,14 @@ export class RecordedMediaDialogContent {
         >${options.mediaResizeControl}</${snapshotPlayerTag}>
       `;
     }
-    return request.timeline
-      ? staticHtml`<${playerTag}
-          class="media-surface"
-          .api=${options.api}
-          .localize=${options.localize}
-          .request=${request}
-          .hideRecordingTools=${Boolean(request.history)}
-          @${recordingSegmentStateEvent}=${this._handleSegmentState}
-          >${options.mediaResizeControl}</${playerTag}
-        >`
-      : staticHtml`<${playerTag}
-          class="media-surface"
-          .api=${options.api}
-          .localize=${options.localize}
-          .request=${request}
-          .hideRecordingTools=${Boolean(request.history)}
-          @${recordingSegmentStateEvent}=${this._handleSegmentState}
-        ></${playerTag}>${options.mediaResizeControl}`;
+    return staticHtml`<${playerTag}
+      class="media-surface"
+      .api=${options.api}
+      .localize=${options.localize}
+      .request=${request}
+      .hideRecordingTools=${Boolean(request.history)}
+      @${recordingSegmentStateEvent}=${this._handleSegmentState}
+      >${options.mediaResizeControl}</${playerTag}>`;
   }
 
   private readonly _toggleSegmentSelection = (): void => {

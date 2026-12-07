@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+import { CARD_PRESENTATION_CHANGE_EVENT } from "../../core/constants";
 import { CLIENT_PROFILE } from "../../core/client-profile";
 import {
   activeCardHeightMode,
@@ -309,6 +310,7 @@ export class CardLayoutController implements ReactiveController {
     await this._host.updateComplete;
     if (transaction !== this._companionTransaction) return;
     this._host.classList.remove("companion-rotation-settling");
+    this._host.dispatchEvent(new Event(CARD_PRESENTATION_CHANGE_EVENT));
     this._scheduleMeasure();
   }
 

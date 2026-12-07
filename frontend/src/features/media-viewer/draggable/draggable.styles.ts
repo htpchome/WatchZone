@@ -48,15 +48,6 @@ export const draggableDialogStyles = css`
     touch-action: none;
   }
 
-  .history-body {
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
-  }
-
-  .history-body > wzc-recording-history-list {
-    min-block-size: 0;
-  }
-
   .footer-actions {
     padding-inline-end: calc(
       var(--wzc-recorded-media-resize-handle-size) + 0.4rem

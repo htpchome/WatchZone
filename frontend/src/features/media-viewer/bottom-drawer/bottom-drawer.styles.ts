@@ -61,35 +61,32 @@ export const bottomDrawerStyles = css`
     pointer-events: none;
   }
 
-  .drawer-handle {
-    background: transparent;
-    box-sizing: border-box;
+  .header {
     cursor: grab;
+    display: grid;
     flex: none;
-    inline-size: 100%;
-    min-block-size: 1.5rem;
-    padding: 0.45rem 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    min-block-size: 0;
+    padding: 0.5rem 0.5rem 0.125rem;
+    position: relative;
     touch-action: none;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
   }
 
-  .drawer-handle::before {
-    background: var(--wzc-color-border);
-    border-radius: 999px;
-    content: "";
-    display: block;
-    block-size: 0.25rem;
-    inline-size: 2.5rem;
-    margin: auto;
-  }
-
-  .drawer-handle:active {
+  .header:active {
     cursor: grabbing;
   }
 
-  .header {
-    flex: none;
+  .drawer-handle {
+    background: var(--wzc-color-border);
+    border-radius: var(--wzc-radius-pill);
+    block-size: 0.25rem;
+    inline-size: 2.5rem;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 50%;
+    pointer-events: none;
+    position: absolute;
+    transform: translateX(-50%);
   }
 
   .body {

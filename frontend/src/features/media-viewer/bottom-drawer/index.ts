@@ -1,7 +1,8 @@
 import { html, LitElement } from "lit";
 
+import { CLIENT_PROFILE } from "../../../core/client-profile";
+
 import {
-  CARD_TAG,
   RECORDED_MEDIA_BOTTOM_DRAWER_TAG,
   RECORDED_MEDIA_DIMENSIONS_EVENT,
   RECORDED_VIDEO_CLOSE_EVENT,
@@ -34,6 +35,7 @@ import type { ToastNotice } from "../../../ui/toast/manager";
 import { RecordedMediaDialogContent } from "../dialog-content";
 import { recordedMediaDialogContentStyles } from "../dialog-content.styles";
 import { recordedMediaHeading } from "../media-information";
+import { MediaViewerPresentationController } from "../presentation.controller";
 import { bottomDrawerStyles } from "./bottom-drawer.styles";
 
 interface DrawerGesture {
@@ -52,12 +54,6 @@ const MIN_CLOSE_DISTANCE_PX = 72;
 const CLOSE_DISTANCE_RATIO = 0.25;
 const MAX_CLOSE_DISTANCE_PX = 180;
 
-function composedParent(element: Element): Element | undefined {
-  if (element.parentElement) return element.parentElement;
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.host : undefined;
-}
-
 /** Non-blocking recorded-media shell that enters from the bottom edge. */
 export class RecordedMediaBottomDrawer extends LitElement {
   public static properties = {
@@ -74,6 +70,9 @@ export class RecordedMediaBottomDrawer extends LitElement {
   public notices: readonly ToastNotice[] = [];
   public request?: RecordedMediaRequest;
 
+  private readonly _layer = new MediaViewerPresentationController(this, () =>
+    this._syncGeometry(),
+  );
   private _active = false;
   private _closing = false;
   private readonly _content = new RecordedMediaDialogContent(this);
@@ -95,6 +94,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
   private readonly _motion = new OwnedMotion();
   private _offset = 0;
   private _pendingOffset = 0;
+  private _portraitWidth?: number;
   private _presentation?: "dialog" | "popover";
   private _transitionGeneration = 0;
 
@@ -129,20 +129,19 @@ export class RecordedMediaBottomDrawer extends LitElement {
       }
       @cancel=${this._preventCancel}
     >
-      <div
-        class="drawer-handle"
-        aria-hidden="true"
-        @pointerdown=${this._startGesture}
-        @pointermove=${this._moveGesture}
-        @pointerup=${this._finishGesture}
-        @pointercancel=${this._cancelGestureEvent}
-        @lostpointercapture=${this._cancelGestureEvent}
-      ></div>
       ${this._content.render({
         active: this._active,
         api: this.api,
         close: this.close,
         localize: this.localize,
+        headerHandle: html`<div
+          class="drawer-handle"
+          aria-hidden="true"
+        ></div>`,
+        onHeaderPointerDown: this._startGesture,
+        onHeaderPointerMove: this._moveGesture,
+        onHeaderPointerUp: this._finishGesture,
+        onHeaderPointerCancel: this._cancelGestureEvent,
         mediaResizeControl: this._renderMediaResizeHandle(),
         notices: this.notices,
         onHeaderDoubleClick: this._toggleExpandedWidth,
@@ -191,6 +190,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       dialog.show();
       this._presentation = "dialog";
     }
+    this._layer.activate(dialog);
     dialog.focus({ preventScroll: true });
     this._captureMediaResizeBoundary();
     this._addViewportListeners();
@@ -354,7 +354,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
     if (this._dragFrame !== undefined) cancelAnimationFrame(this._dragFrame);
     this._dragFrame = undefined;
     const gesture = this._gesture;
-    const handle = this.renderRoot.querySelector<HTMLElement>(".drawer-handle");
+    const handle = this.renderRoot.querySelector<HTMLElement>(".header");
     if (gesture && handle?.hasPointerCapture(gesture.pointerId)) {
       handle.releasePointerCapture(gesture.pointerId);
     }
@@ -369,10 +369,14 @@ export class RecordedMediaBottomDrawer extends LitElement {
     const viewportLeft = viewport?.offsetLeft ?? 0;
     const viewportWidth = viewport?.width ?? window.innerWidth;
     const viewportHeight = viewport?.height ?? window.innerHeight;
-    const cardRect = this._ownerCard()?.getBoundingClientRect();
-    const desiredWidth = this._expanded
-      ? RESPONSIVE_WIDTHS.extraWide
-      : Math.max(cardRect?.width ?? viewportWidth, RESPONSIVE_WIDTHS.medium);
+    const cardRect = this._layer.ownerCard?.getBoundingClientRect();
+    if (CLIENT_PROFILE.isPhone && viewportWidth <= viewportHeight)
+      this._portraitWidth = viewportWidth;
+    const desiredWidth = CLIENT_PROFILE.isPhone
+      ? (this._portraitWidth ?? Math.min(viewportWidth, viewportHeight))
+      : this._expanded
+        ? RESPONSIVE_WIDTHS.extraWide
+        : Math.max(cardRect?.width ?? viewportWidth, RESPONSIVE_WIDTHS.medium);
     const width = Math.min(desiredWidth, viewportWidth);
     const desiredLeft = cardRect
       ? cardRect.left + (cardRect.width - width) / 2
@@ -389,21 +393,12 @@ export class RecordedMediaBottomDrawer extends LitElement {
     );
     dialog.style.setProperty(
       "--wzc-recorded-media-drawer-open-height",
-      `${viewportHeight * 0.82}px`,
+      `${CLIENT_PROFILE.isPhone && viewportWidth > viewportHeight ? viewportHeight : viewportHeight * 0.82}px`,
     );
+    this._mediaResizeBoundary = undefined;
+    this._mediaResizeChromeHeight = undefined;
     if (this._presentation) this._captureMediaResizeBoundary();
   };
-
-  private _ownerCard(): HTMLElement | undefined {
-    let current = composedParent(this);
-    while (current) {
-      if (current instanceof HTMLElement && current.localName === CARD_TAG) {
-        return current;
-      }
-      current = composedParent(current);
-    }
-    return undefined;
-  }
 
   private _addViewportListeners(): void {
     window.addEventListener("resize", this._syncGeometry);
@@ -422,6 +417,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
   }
 
   private _dismiss(): void {
+    this._layer.deactivate();
     const dialog = this._dialog();
     const presentation = this._presentation;
     this._presentation = undefined;
@@ -465,6 +461,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
 
   private readonly _toggleExpandedWidth = (event: MouseEvent): void => {
     event.preventDefault();
+    if (CLIENT_PROFILE.isPhone) return;
     this._expanded = !this._expanded;
     this._syncGeometry();
   };

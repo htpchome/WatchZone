@@ -102,10 +102,6 @@ export const recordedMediaDialogContentStyles = css`
     inline-size: 100%;
   }
 
-  .history-body {
-    --wzc-recorded-media-viewport-max-block-size: 45dvh;
-  }
-
   .history-body > wzc-recording-history-list {
     min-inline-size: 0;
     min-block-size: 6rem;

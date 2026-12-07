@@ -10,6 +10,7 @@ export async function installRecordings(
   options: {
     dark: boolean;
     phone?: boolean;
+    phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer";
     reviewCount?: number;
     hourCount?: number;
@@ -17,12 +18,12 @@ export async function installRecordings(
   },
 ) {
   await page.addInitScript(
-    ({ phone }) => {
+    ({ phone, phonePlatform }) => {
       Date.now = () => Date.UTC(2026, 11, 5, 16);
       if (phone) {
         Object.defineProperty(navigator, "userAgentData", {
           configurable: true,
-          value: { mobile: true, platform: "Android" },
+          value: { mobile: true, platform: phonePlatform ?? "Android" },
         });
         Object.defineProperty(navigator, "maxTouchPoints", {
           configurable: true,
@@ -30,7 +31,7 @@ export async function installRecordings(
         });
       }
     },
-    { phone: options.phone },
+    { phone: options.phone, phonePlatform: options.phonePlatform },
   );
   await page.route("**/history-recording.mp4*", (route) => {
     const headers = route.request().headers();
