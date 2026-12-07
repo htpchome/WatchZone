@@ -27,7 +27,7 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
-import { CLIENT_PROFILE } from "../../../core/client-profile";
+import { PreviewGridController } from "./preview-grid.controller";
 import { getMediaSessionManager } from "../../../core/media-session-manager";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { StageNavigationContext } from "../../stage-navigation-context";
@@ -36,25 +36,13 @@ import type { StageLiveActivityContext } from "../../live-activity-context";
 import "../../activity/activity-takeover-toggle";
 import "./preview-tile";
 import { cameraPreviewStyles } from "./preview.styles";
-import type { CameraGroup } from "../../../api/camera-groups";
+import { cameraGroupLabel as groupLabel } from "../../../ui/camera-group-label";
 import { PreviewGroupsController } from "./preview-groups.controller";
 import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
 import { ToastManager } from "../../../ui/toast/manager";
 import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
 import "../../../ui/segmented-control";
 import type { SegmentedControlValueDetail } from "../../../ui/segmented-control";
-
-function groupLabel(
-  group: CameraGroup,
-  groups: readonly CameraGroup[],
-  sourceFallback: string,
-): string {
-  return groups.some(
-    (other) => other.id !== group.id && other.name === group.name,
-  )
-    ? `${group.name} · ${group.scope_name ?? sourceFallback}`
-    : group.name;
-}
 
 const tileTag = unsafeStatic(PREVIEW_TILE_TAG);
 const takeoverTag = unsafeStatic(ACTIVITY_TAKEOVER_TOGGLE_TAG);
@@ -78,8 +66,6 @@ export class CameraPreviewModule extends LitElement {
     mobileDataSaving: { attribute: false },
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
-    _grid: { state: true },
-    _columns: { state: true },
     _groupMenuOpen: { state: true },
     _refreshRevision: { state: true },
   };
@@ -95,8 +81,7 @@ export class CameraPreviewModule extends LitElement {
   public mobileDataSaving = false;
   public roundedCorners = true;
   public shadows = true;
-  private _grid = true;
-  private _columns = 3;
+  private readonly _grid = new PreviewGridController(this);
   private _groupMenuOpen = false;
   private readonly _toasts = new ToastManager(this);
   private readonly _groups = new PreviewGroupsController(this, () => {
@@ -150,8 +135,9 @@ export class CameraPreviewModule extends LitElement {
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("settings")) this._startSnapshotTimer();
     this._groups.configure(
-      this.settings.include_groups === false ? undefined : this.api,
+      this.settings.camera_groups?.length === 0 ? undefined : this.api,
       this.cameras.map(({ entity_id }) => entity_id),
+      this.settings.camera_groups,
     );
     if (!this._groups.groups.length) this._groupMenuOpen = false;
     getMediaSessionManager().setCameraRetentionPreference(
@@ -163,8 +149,8 @@ export class CameraPreviewModule extends LitElement {
 
   protected render() {
     const hidden = document.visibilityState !== "visible";
-    const phone = CLIENT_PROFILE.isPhone;
-    const columns = phone ? (this._grid ? 2 : 1) : this._columns;
+    const columns = this._grid.columns;
+    const { toggle, maxColumns } = this._grid.profile;
     const cameras = this._groups.filter(this.cameras);
     return staticHtml`<section
       class="viewport"
@@ -194,19 +180,19 @@ export class CameraPreviewModule extends LitElement {
         }</h2>
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
         ${
-          phone
+          toggle
             ? html`
                 <button
                   class="wzc-toolbar-icon-button"
                   type="button"
-                  aria-label=${this.localize(this._grid ? "preview.list" : "preview.grid")}
-                  title=${this.localize(this._grid ? "preview.list" : "preview.grid")}
-                  aria-pressed=${String(this._grid)}
+                  aria-label=${this.localize(columns > 1 ? "preview.list" : "preview.grid")}
+                  title=${this.localize(columns > 1 ? "preview.list" : "preview.grid")}
+                  aria-pressed=${String(columns > 1)}
                   @click=${() => {
-                    this._grid = !this._grid;
+                    this._grid.setColumns(columns > 1 ? 1 : 2);
                   }}
                 >
-                  ${renderIcon(this._grid ? "viewList" : "viewGrid")}
+                  ${renderIcon(columns > 1 ? "viewList" : "viewGrid")}
                 </button>
               `
             : html`
@@ -217,7 +203,7 @@ export class CameraPreviewModule extends LitElement {
                   title=${this.localize("preview.fewer_columns")}
                   ?disabled=${columns <= 1}
                   @click=${() => {
-                    this._columns = Math.max(1, this._columns - 1);
+                    this._grid.setColumns(columns - 1);
                   }}
                 >
                   ${renderIcon("viewGridMinus")}
@@ -227,9 +213,9 @@ export class CameraPreviewModule extends LitElement {
                   type="button"
                   aria-label=${this.localize("preview.more_columns")}
                   title=${this.localize("preview.more_columns")}
-                  ?disabled=${columns >= 5}
+                  ?disabled=${columns >= maxColumns}
                   @click=${() => {
-                    this._columns = Math.min(5, this._columns + 1);
+                    this._grid.setColumns(columns + 1);
                   }}
                 >
                   ${renderIcon("viewGridPlus")}

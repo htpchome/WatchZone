@@ -35,10 +35,13 @@ async def async_request(
     json_body: object | None = None,
     params: dict[str, str] | list[tuple[str, str]] | None = None,
     accepted_errors: set[int] | None = None,
+    bypass_cache: bool = False,
 ) -> ClientResponse:
     """Perform one authenticated Frigate request with bounded I/O."""
     session: ClientSession = async_get_clientsession(hass)
     headers = await source.client.get_auth_headers()
+    if bypass_cache:
+        headers = {**headers, "X-Cache-Bypass": "1"}
     response: ClientResponse | None = None
     try:
         response = await session.request(
@@ -67,10 +70,17 @@ async def async_request_json(
     *,
     json_body: object | None = None,
     params: dict[str, str] | list[tuple[str, str]] | None = None,
+    bypass_cache: bool = False,
 ) -> object:
     """Perform one Frigate request and consume a JSON response."""
     response = await async_request(
-        hass, source, method, path, json_body=json_body, params=params
+        hass,
+        source,
+        method,
+        path,
+        json_body=json_body,
+        params=params,
+        bypass_cache=bypass_cache,
     )
     return await async_consume_json(response)
 

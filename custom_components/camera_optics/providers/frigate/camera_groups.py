@@ -58,7 +58,11 @@ async def _source(hass: HomeAssistant, entity_id: str) -> _Source:
 
 
 async def _groups(hass: HomeAssistant, source: _Source) -> dict[str, Any]:
-    config = await async_request_json(hass, source, "GET", "api/config")
+    # Frigate's nginx caches API GETs for five seconds, including config.
+    # Its supported bypass is required for read-after-write and revision checks.
+    config = await async_request_json(
+        hass, source, "GET", "api/config", bypass_cache=True
+    )
     groups = config.get("camera_groups") if isinstance(config, dict) else None
     if not isinstance(groups, dict):
         raise HomeAssistantError("Native camera groups are not available")

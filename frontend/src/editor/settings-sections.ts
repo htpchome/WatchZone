@@ -17,6 +17,8 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../core/constants";
 import type { HomeAssistant } from "../core/home-assistant";
+import type { CameraGroup } from "../api/camera-groups";
+import { cameraGroupLabel } from "../ui/camera-group-label";
 import type { LocalizeFunction } from "../core/localization";
 import type {
   SegmentedControlOption,
@@ -33,6 +35,10 @@ export type BooleanConfigFlag =
   | "camera_rounded_corners_phone"
   | "camera_shadows"
   | "camera_shadows_phone"
+  | "preview_camera_rounded_corners"
+  | "preview_camera_rounded_corners_phone"
+  | "preview_camera_shadows"
+  | "preview_camera_shadows_phone"
   | "camera_switcher_overlay"
   | "display_event_type_badges"
   | "display_object_badges"
@@ -153,9 +159,11 @@ function renderActivityClassificationMode(
   value: string,
   onChange: (event: CustomEvent<SegmentedControlValueDetail>) => void,
   choices?: readonly SegmentedControlOption[],
+  description?: string,
 ) {
   return html`<div class="segmented-setting">
     <span class="segmented-setting-label">${label}</span>
+    ${description ? html`<span class="segmented-setting-description">${description}</span>` : null}
     <wzc-segmented-control
       class="editor-segmented-control"
       data-setting=${dataSetting}
@@ -191,6 +199,11 @@ function renderActivityClassificationMode(
 
 interface PreviewPageSettingsOptions {
   readonly config?: CardConfig;
+  readonly hass?: HomeAssistant;
+  readonly groups: readonly CameraGroup[];
+  readonly groupsLoading: boolean;
+  readonly groupsFailed: boolean;
+  readonly onRetryGroups: () => void;
   readonly localize: LocalizeFunction;
   readonly onPreviewChange: (
     key: keyof PreviewPageConfig,
@@ -201,26 +214,62 @@ interface PreviewPageSettingsOptions {
 export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
   const { config, localize, onPreviewChange } = options;
   const preview = config?.preview_page;
+  const groupOptions = options.groups.map((group) => ({
+    value: group.id,
+    label: cameraGroupLabel(
+      group,
+      options.groups,
+      localize("camera_groups.custom_source", { app: APP_NAME }),
+    ),
+  }));
+  const selected =
+    preview?.camera_groups ?? options.groups.map((group) => group.id);
+  const known = new Set(groupOptions.map((group) => group.value));
+  for (const id of selected)
+    if (!known.has(id))
+      groupOptions.push({
+        value: id,
+        label: localize("editor.preview_group_unavailable", { id }),
+      });
+  const allowed = new Set(groupOptions.map((group) => group.value));
   return html`
-    <div class="boolean-row">
-      <ha-switch
-        class="boolean-option row-boolean-option"
-        data-setting="preview-include-groups"
-        aria-label=${localize("editor.preview_include_groups")}
-        .checked=${preview?.include_groups !== false}
-        @change=${booleanControlValueChanged}
-        @value-changed=${(event: ValueChangedEvent) => onPreviewChange("include_groups", event.detail.value)}
-        ><span class="boolean-label"
-          >${localize("editor.preview_include_groups")}</span
-        ></ha-switch
+    <div class="segmented-setting">
+      <span class="segmented-setting-label" id="preview-groups-label"
+        >${localize("editor.preview_camera_groups")}</span
       >
+      <span class="segmented-setting-description"
+        >${localize("editor.preview_groups_help")}
+        <a href=${`/${INTEGRATION_ID}-settings`} target="_blank" rel="noopener"
+          >${localize("editor.manage_groups")}</a
+        ></span
+      >
+      <ha-selector
+        data-setting="preview-camera-groups"
+        aria-labelledby="preview-groups-label"
+        .hass=${options.hass}
+        .selector=${{ select: { multiple: true, mode: "dropdown", options: groupOptions } }}
+        .value=${selected}
+        .disabled=${options.groupsLoading}
+        @value-changed=${(event: ValueChangedEvent) => {
+          if (options.groupsLoading || !Array.isArray(event.detail.value))
+            return;
+          const next = [
+            ...new Set(
+              event.detail.value.filter(
+                (id): id is string => typeof id === "string" && allowed.has(id),
+              ),
+            ),
+          ];
+          if (
+            next.length === selected.length &&
+            next.every((id) => selected.includes(id))
+          )
+            return;
+          onPreviewChange("camera_groups", next);
+        }}
+      ></ha-selector>
+      ${options.groupsLoading ? html`<span class="segmented-setting-description" role="status">${localize("editor.preview_groups_loading")}</span>` : options.groupsFailed ? html`<ha-button @click=${options.onRetryGroups}>${localize("editor.preview_groups_retry")}</ha-button>` : null}
     </div>
-    <p class="editor-guidance">
-      ${localize("editor.preview_include_groups_help", { app: APP_NAME })}
-      <a href=${`/${INTEGRATION_ID}-settings`} target="_blank" rel="noopener"
-        >${localize("editor.manage_groups")}</a
-      >
-    </p>
     ${renderActivityClassificationMode(
       "preview-live",
       localize("editor.preview_camera_live"),
@@ -239,6 +288,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
         },
         { label: localize("editor.preview_live_always"), value: "always" },
       ],
+      localize("editor.preview_live_help"),
     )}
     ${renderActivityClassificationMode(
       "preview-highlight",
@@ -255,6 +305,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
         },
         { label: localize("preview.none"), value: "off" },
       ],
+      localize("editor.preview_highlight_help"),
     )}
     ${renderActivityClassificationMode(
       "preview-takeover",
@@ -262,18 +313,25 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       localize,
       preview?.takeover ?? "off",
       (event) => onPreviewChange("takeover", event.detail.value),
+      undefined,
+      localize("editor.preview_takeover_help"),
     )}
-    <div class="boolean-row">
-      <ha-switch
-        class="boolean-option row-boolean-option"
-        data-setting="preview-show-meta"
-        aria-label=${localize("editor.preview_show_meta")}
-        .checked=${preview?.show_meta !== false}
-        @change=${booleanControlValueChanged}
-        @value-changed=${(event: ValueChangedEvent) => onPreviewChange("show_meta", event.detail.value)}
-        ><span class="boolean-label"
-          >${localize("editor.preview_show_meta")}</span
-        ></ha-switch
+    <div class="segmented-setting">
+      <div class="boolean-row">
+        <ha-switch
+          class="boolean-option row-boolean-option"
+          data-setting="preview-show-meta"
+          aria-label=${localize("editor.preview_show_meta")}
+          .checked=${preview?.show_meta !== false}
+          @change=${booleanControlValueChanged}
+          @value-changed=${(event: ValueChangedEvent) => onPreviewChange("show_meta", event.detail.value)}
+          ><span class="boolean-label segmented-setting-label"
+            >${localize("editor.preview_show_meta")}</span
+          ></ha-switch
+        >
+      </div>
+      <span class="segmented-setting-description"
+        >${localize("editor.preview_meta_help")}</span
       >
     </div>
     ${renderActivityClassificationMode(
@@ -290,6 +348,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
             : localize("editor.preview_seconds", { seconds }),
         value: String(seconds),
       })),
+      localize("editor.preview_snapshot_help"),
     )}
   `;
 }

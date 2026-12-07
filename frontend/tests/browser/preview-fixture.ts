@@ -13,6 +13,7 @@ export async function installPreview(
     realMedia?: boolean;
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
+    cameraGroups?: readonly string[] | null;
   } = {},
 ) {
   await page.setViewportSize({ width, height });
@@ -225,9 +226,11 @@ export async function installPreview(
         card_height_mode: "fit_viewport",
         card_height_mode_phone: "fit_viewport",
         cameras,
-        ...(options.includeGroups === false
-          ? { preview_page: { include_groups: false } }
-          : {}),
+        ...(options.cameraGroups !== undefined
+          ? { preview_page: { camera_groups: options.cameraGroups } }
+          : options.includeGroups === false
+            ? { preview_page: { include_groups: false } }
+            : {}),
       };
       card.setConfig(fixture.config);
     }, options);

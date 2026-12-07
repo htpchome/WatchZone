@@ -71,8 +71,8 @@ export const previewTileStyles = css`
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-block-size: 2rem;
-    block-size: 2rem;
+    min-block-size: 36px;
+    block-size: 36px;
     padding-inline: 0.75rem 0.25rem;
   }
   .name {
@@ -90,7 +90,7 @@ export const previewTileStyles = css`
     align-items: center;
     flex: 0 0 auto;
     min-inline-size: 0;
-    block-size: 2rem;
+    block-size: 36px;
     overflow: visible;
     position: relative;
     z-index: 4;

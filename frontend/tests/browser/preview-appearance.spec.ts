@@ -6,7 +6,7 @@ test("Preview hover reveals only its source badge and uses one top-right badge f
 }) => {
   await installPreview(page, 1100);
   const tile = page.locator(
-    'wzc-preview-tile[data-entity-id="camera.preview_3"]',
+    'wzc-preview-tile[data-entity-id="camera.preview_1"]',
   );
   const picture = tile.locator(".picture");
   const badge = tile.locator("wzc-camera-live .source-indicator");
@@ -56,7 +56,7 @@ test("Preview activity outline includes its compact metadata without changing ti
     'wzc-preview-tile[data-entity-id="camera.preview_3"]',
   );
   const before = await tile.boundingBox();
-  expect((await tile.locator(".metadata").boundingBox())!.height).toBe(32);
+  expect((await tile.locator(".metadata").boundingBox())!.height).toBe(36);
   await page.evaluate(() => {
     const fixture = (
       window as unknown as {
@@ -94,5 +94,65 @@ test("Preview activity outline includes its compact metadata without changing ti
   });
   const after = await tile.boundingBox();
   expect(after).toEqual(before);
-  expect((await tile.locator(".metadata").boundingBox())!.height).toBe(32);
+  expect((await tile.locator(".metadata").boundingBox())!.height).toBe(36);
 });
+
+for (const phone of [false, true])
+  test(`Preview corners and shadows have independent true defaults (${phone ? "phone" : "standard"})`, async ({
+    page,
+  }) => {
+    await installPreview(page, phone ? 390 : 1100, phone);
+    const preview = page.locator("wzc-camera-preview");
+    const grid = preview.locator(".tiles");
+    const tile = preview.locator("wzc-preview-tile").first();
+    await tile.evaluate((element) =>
+      element.setAttribute("data-original-preview-tile", "yes"),
+    );
+    const paint = () =>
+      tile.locator(".tile").evaluate((element) => ({
+        radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
+        shadow: getComputedStyle(element).boxShadow,
+      }));
+    await expect(grid).not.toHaveClass(/square|no-shadows/);
+    expect((await paint()).radius).toBeGreaterThan(0);
+    expect((await paint()).shadow).not.toBe("none");
+    await page.locator("camera-optics-card").evaluate((element, phone) => {
+      const fixture = (
+        window as unknown as {
+          previewFixture: { config: Record<string, unknown> };
+        }
+      ).previewFixture;
+      const suffix = phone ? "_phone" : "";
+      fixture.config = {
+        ...fixture.config,
+        [`camera_rounded_corners${suffix}`]: false,
+        [`camera_shadows${suffix}`]: false,
+      };
+      (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
+        fixture.config,
+      );
+    }, phone);
+    await expect(grid).not.toHaveClass(/square|no-shadows/);
+    expect((await paint()).radius).toBeGreaterThan(0);
+    expect((await paint()).shadow).not.toBe("none");
+    await page.locator("camera-optics-card").evaluate((element, phone) => {
+      const fixture = (
+        window as unknown as {
+          previewFixture: { config: Record<string, unknown> };
+        }
+      ).previewFixture;
+      const suffix = phone ? "_phone" : "";
+      fixture.config = {
+        ...fixture.config,
+        [`preview_camera_rounded_corners${suffix}`]: false,
+        [`preview_camera_shadows${suffix}`]: false,
+      };
+      (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
+        fixture.config,
+      );
+    }, phone);
+    await expect(grid).toHaveClass(/square/);
+    await expect(grid).toHaveClass(/no-shadows/);
+    expect(await paint()).toEqual({ radius: 0, shadow: "none" });
+    await expect(tile).toHaveAttribute("data-original-preview-tile", "yes");
+  });

@@ -583,7 +583,17 @@
   "camera_groups.custom_source": "{app} custom group",
   "camera_groups.load_failed": "Unable to load camera groups.",
   "editor.settings_tab": "Settings",
-  "editor.preview_include_groups": "Include backend camera groups",
-  "editor.preview_include_groups_help": "Create, edit, remove and reorder cameras within groups under Settings → Devices & services → {app} → Configure → Camera Groups. Group changes are shared across cards.",
-  "editor.manage_groups": "Manage camera groups"
+  "editor.manage_groups": "Manage camera groups",
+  "editor.preview_camera_rounded_corners": "Preview Camera Rounded Corners",
+  "editor.preview_camera_shadows": "Preview Camera Shadows",
+  "editor.preview_camera_groups": "Camera Groups",
+  "editor.preview_groups_help": "Select the shared groups this card should show.",
+  "editor.preview_groups_loading": "Loading camera groups…",
+  "editor.preview_groups_retry": "Reload camera groups",
+  "editor.preview_group_unavailable": "Unavailable group ({id})",
+  "editor.preview_live_help": "Play live video for the selected activity; otherwise refresh snapshots.",
+  "editor.preview_highlight_help": "Outline cameras when alerts, detections, or both are active.",
+  "editor.preview_takeover_help": "Open an active camera automatically, then return to Preview when activity ends.",
+  "editor.preview_meta_help": "Show camera names and linked light controls below each preview.",
+  "editor.preview_snapshot_help": "Refresh snapshots at this interval while a camera is not playing live."
 }

@@ -118,6 +118,8 @@ async function setBooleanSelector(
                       "edge_to_edge_phone",
                       "camera_rounded_corners",
                       "camera_shadows",
+                      "preview_camera_rounded_corners",
+                      "preview_camera_shadows",
                       "camera_bar_rounded_corners",
                       "camera_bar_shadows",
                       "event_rounded_corners",
@@ -1830,6 +1832,105 @@ describe("camera-optics-card-editor", () => {
     }
 
     document.removeEventListener("context-request", contextHandler);
+  });
+
+  it("saves and cancels independent Preview appearance with default-on Standard and Mobile rows", async () => {
+    const states: CardConfig[] = [];
+    const handler = (event: Event) =>
+      (event as ContextRequest).callback?.({
+        setState: (value) => states.push(value),
+      });
+    document.addEventListener("context-request", handler);
+    const baseline = normalizeCardConfig({
+      type: CARD_TYPE,
+      camera_rounded_corners: false,
+      camera_shadows: false,
+    });
+    const dialog = document.createElement(
+      "hui-dialog-edit-card",
+    ) as TestEditCardDialog;
+    dialog._cardConfig = baseline;
+    dialog._updateDirtyState = vi.fn();
+    const root = dialog.attachShadow({ mode: "open" });
+    const save = document.createElement("button");
+    save.slot = "primaryAction";
+    let editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    editor.setConfig(baseline);
+    const changes = vi.fn();
+    editor.addEventListener("config-changed", changes);
+    root.append(editor, save);
+    document.body.append(dialog);
+    await editor.updateComplete;
+    await openEditorSection(editor, "layout");
+    const matrix = editor.shadowRoot!.querySelector(
+      "wzc-editor-height-selector",
+    )!;
+    await matrix.updateComplete;
+    const rows = [
+      ...matrix.shadowRoot!.querySelectorAll(".appearance-label"),
+    ].map((row) => row.textContent?.trim());
+    expect(
+      rows.slice(
+        rows.indexOf("Camera Shadows"),
+        rows.indexOf("Camera Shadows") + 3,
+      ),
+    ).toEqual([
+      "Camera Shadows",
+      "Preview Camera Rounded Corners",
+      "Preview Camera Shadows",
+    ]);
+    const keys = [
+      "preview_camera_rounded_corners",
+      "preview_camera_rounded_corners_phone",
+      "preview_camera_shadows",
+      "preview_camera_shadows_phone",
+    ] as const;
+    for (const key of keys) {
+      expect(
+        queryBooleanSelector(editor, `[data-config-key="${key}"]`)?.checked,
+      ).toBe(true);
+      await setBooleanSelector(editor, `[data-config-key="${key}"]`, false);
+    }
+    expect(changes).not.toHaveBeenCalled();
+    expect(states.at(-1)).toMatchObject(
+      Object.fromEntries(keys.map((key) => [key, false])),
+    );
+    save.click();
+    const saved = dialog._cardConfig!;
+    expect(saved).toMatchObject({
+      camera_rounded_corners: false,
+      camera_shadows: false,
+      ...Object.fromEntries(keys.map((key) => [key, false])),
+    });
+    editor.remove();
+    editor = document.createElement("camera-optics-card-editor") as CardEditor;
+    editor.setConfig(saved);
+    root.prepend(editor);
+    await editor.updateComplete;
+    for (const key of keys)
+      await setBooleanSelector(editor, `[data-config-key="${key}"]`, true);
+    editor.remove();
+    expect(dialog._cardConfig).toBe(saved);
+    editor = document.createElement("camera-optics-card-editor") as CardEditor;
+    editor.setConfig(saved);
+    root.prepend(editor);
+    await editor.updateComplete;
+    for (const key of keys) {
+      await openEditorSection(editor, "layout");
+      expect(
+        queryBooleanSelector(editor, `[data-config-key="${key}"]`)?.checked,
+      ).toBe(false);
+      await setBooleanSelector(editor, `[data-config-key="${key}"]`, true);
+    }
+    save.click();
+    for (const key of keys) expect(dialog._cardConfig).not.toHaveProperty(key);
+    expect(dialog._cardConfig).toMatchObject({
+      camera_rounded_corners: false,
+      camera_shadows: false,
+    });
+    document.removeEventListener("context-request", handler);
   });
 
   it("edits per-camera audio defaults inside the camera dialog", async () => {

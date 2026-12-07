@@ -42,6 +42,13 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   }
   if (config.camera_shadows !== false) delete yaml.camera_shadows;
   if (!config.camera_shadows_phone) delete yaml.camera_shadows_phone;
+  for (const key of [
+    "preview_camera_rounded_corners",
+    "preview_camera_rounded_corners_phone",
+    "preview_camera_shadows",
+    "preview_camera_shadows_phone",
+  ] as const)
+    if (config[key] !== false) delete yaml[key];
   if (!config.camera_switcher_overlay) delete yaml.camera_switcher_overlay;
   if (config.camera_bar_rounded_corners !== false) {
     delete yaml.camera_bar_rounded_corners;

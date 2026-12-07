@@ -42,7 +42,7 @@ export type PreviewCameraLiveMode = "detection" | "alert" | "both" | "always";
 export type PreviewSnapshotInterval = 5 | 10 | 30 | 60;
 
 export interface PreviewPageConfig {
-  readonly include_groups: boolean;
+  readonly camera_groups: readonly string[] | null;
   readonly live: PreviewCameraLiveMode;
   readonly highlight: ActivityHighlightMode;
   readonly takeover: AlertTakeoverMode;
@@ -51,7 +51,7 @@ export interface PreviewPageConfig {
 }
 
 export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
-  include_groups: true,
+  camera_groups: null,
   live: "alert",
   highlight: "both",
   takeover: "off",
@@ -107,6 +107,10 @@ export interface CardConfig {
   readonly camera_rounded_corners_phone: boolean;
   readonly camera_shadows: boolean;
   readonly camera_shadows_phone: boolean;
+  readonly preview_camera_rounded_corners: boolean;
+  readonly preview_camera_rounded_corners_phone: boolean;
+  readonly preview_camera_shadows: boolean;
+  readonly preview_camera_shadows_phone: boolean;
   readonly display_event_type_badges: boolean;
   readonly display_object_badges: boolean;
   readonly display_zone: boolean;
@@ -217,6 +221,10 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "camera_rounded_corners_phone",
     "camera_shadows",
     "camera_shadows_phone",
+    "preview_camera_rounded_corners",
+    "preview_camera_rounded_corners_phone",
+    "preview_camera_shadows",
+    "preview_camera_shadows_phone",
     "camera_switcher_overlay",
     "display_event_type_badges",
     "display_object_badges",
@@ -391,6 +399,13 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "camera_rounded_corners",
   );
   normalized.camera_shadows = moduleAppearanceValue(source, "camera_shadows");
+  for (const key of [
+    "preview_camera_rounded_corners",
+    "preview_camera_rounded_corners_phone",
+    "preview_camera_shadows",
+    "preview_camera_shadows_phone",
+  ] as const)
+    normalized[key] = source[key] !== false;
   normalized.camera_bar_rounded_corners =
     source.camera_bar_rounded_corners !== false;
   normalized.camera_bar_rounded_corners_phone =
@@ -986,10 +1001,36 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
       throw new Error(`${APP_NAME} preview_page.${key} must be a boolean.`);
     }
   }
-  return Object.fromEntries(
-    Object.entries(DEFAULT_PREVIEW_PAGE_CONFIG).map(([key, fallback]) => [
-      key,
-      source[key] ?? fallback,
-    ]),
-  ) as unknown as PreviewPageConfig;
+  const selected = source.camera_groups;
+  if (
+    selected !== undefined &&
+    selected !== null &&
+    (!Array.isArray(selected) ||
+      selected.length > 4224 ||
+      selected.some(
+        (id) =>
+          typeof id !== "string" ||
+          id.length > 1024 ||
+          !/^(custom|provider):[A-Za-z0-9:_-]+$/.test(id),
+      ))
+  )
+    throw new Error(
+      `${APP_NAME} preview_page.camera_groups must be null or an array of group IDs.`,
+    );
+  return {
+    ...Object.fromEntries(
+      Object.entries(DEFAULT_PREVIEW_PAGE_CONFIG).map(([key, fallback]) => [
+        key,
+        source[key] ?? fallback,
+      ]),
+    ),
+    camera_groups:
+      selected === undefined
+        ? source.include_groups === false
+          ? []
+          : null
+        : selected === null
+          ? null
+          : [...new Set(selected as string[])],
+  } as unknown as PreviewPageConfig;
 }

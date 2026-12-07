@@ -21,6 +21,8 @@ const APPEARANCE_KEYS = [
   "outer_padding",
   "camera_rounded_corners",
   "camera_shadows",
+  "preview_camera_rounded_corners",
+  "preview_camera_shadows",
   "camera_bar_rounded_corners",
   "camera_bar_shadows",
   "event_rounded_corners",

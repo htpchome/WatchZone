@@ -25,6 +25,7 @@ from .models import (
     CameraGroupsConflict,
     CameraGroupsScopeItem,
     CameraGroupsWindow,
+    NativeGroupAliases,
     normalize_entities,
     normalize_name,
 )
@@ -63,9 +64,10 @@ class CameraGroupsService:
         self._scopes: dict[str, _Scope] = {}
         self._native: dict[str, tuple[str, ProviderCameraGroup]] = {}
         self._initialized_scopes: set[str] = set()
+        self._aliases: NativeGroupAliases = {}
 
     async def async_setup(self) -> None:
-        self._revision, self._custom = await self._store.async_load()
+        self._revision, self._custom, self._aliases = await self._store.async_load()
 
     async def async_list(
         self, entity_ids: list[str], allowed: set[str], can_manage: bool
@@ -139,12 +141,17 @@ class CameraGroupsService:
                 name,
                 members,
             )
-            saved_id = _native_id(scope.record.id, record.id)
+            aliases = dict(self._aliases)
+            if native:
+                aliases.pop((scope.record.id, native[1].id), None)
+            saved_id = group_id or self._identity(scope.record.id, record.id, aliases)
+            if saved_id != _native_id(scope.record.id, record.id):
+                aliases[(scope.record.id, record.id)] = saved_id
             previous_native = dict(self._native)
             if group_id:
                 self._native.pop(group_id, None)
             self._native[saved_id] = (scope.record.id, record)
-            await self._commit_native(previous_native)
+            await self._commit_native(previous_native, aliases)
             return self._revision, saved_id
 
     async def async_delete(self, expected_revision: int, group_id: str) -> int:
@@ -154,6 +161,7 @@ class CameraGroupsService:
                 await self._refresh({native_before[0]})
             self._check_revision(expected_revision)
             previous_native = dict(self._native)
+            aliases = dict(self._aliases)
             if group_id in self._custom:
                 custom = {
                     key: item for key, item in self._custom.items() if key != group_id
@@ -168,11 +176,12 @@ class CameraGroupsService:
                     self._hass, scope.anchor, native[1].id
                 )
                 self._native.pop(group_id)
+                aliases.pop((scope.record.id, native[1].id), None)
                 custom = self._custom
             else:
                 raise HomeAssistantError("Camera group no longer exists")
             try:
-                await self._commit(custom)
+                await self._commit(custom, aliases)
             except BaseException:
                 self._native = previous_native
                 raise
@@ -224,6 +233,7 @@ class CameraGroupsService:
 
     async def _refresh(self, scope_ids: set[str]) -> None:
         previous_native = dict(self._native)
+        aliases = dict(self._aliases)
         initialized = set(self._initialized_scopes)
         changed = False
         semaphore = asyncio.Semaphore(4)
@@ -251,8 +261,15 @@ class CameraGroupsService:
                 for key, (owner, item) in self._native.items()
                 if owner == scope_id
             }
+            records = records[:MAX_GROUPS]
+            current_keys = {item.id for item in records}
+            aliases = {
+                key: value
+                for key, value in aliases.items()
+                if key[0] != scope_id or key[1] in current_keys
+            }
             after = {
-                _native_id(scope_id, item.id): item for item in records[:MAX_GROUPS]
+                self._identity(scope_id, item.id, aliases): item for item in records
             }
             if scope_id in self._initialized_scopes and before != after:
                 changed = True
@@ -261,12 +278,24 @@ class CameraGroupsService:
                 key: item for key, item in self._native.items() if item[0] != scope_id
             }
             self._native.update({key: (scope_id, item) for key, item in after.items()})
-        if changed:
+        if changed or aliases != self._aliases:
             try:
-                await self._commit_native(previous_native)
+                await self._commit_native(previous_native, aliases)
             except BaseException:
                 self._initialized_scopes = initialized
                 raise
+
+    @staticmethod
+    def _identity(scope: str, native: str, aliases: NativeGroupAliases) -> str:
+        key = (scope, native)
+        if group_id := aliases.get(key):
+            return group_id
+        group_id = _native_id(scope, native)
+        # A recreated old source key must not steal a renamed group's identity.
+        if group_id in aliases.values():
+            group_id = f"provider:{uuid4().hex}"
+            aliases[key] = group_id
+        return group_id
 
     def _scope(self, scope_id: str | None) -> _Scope:
         scope = self._scopes.get(scope_id or "")
@@ -350,10 +379,12 @@ class CameraGroupsService:
         return CameraGroupsWindow(self._revision, can_manage, tuple(groups), scopes)
 
     async def _commit_native(
-        self, previous: dict[str, tuple[str, ProviderCameraGroup]]
+        self,
+        previous: dict[str, tuple[str, ProviderCameraGroup]],
+        aliases: NativeGroupAliases | None = None,
     ) -> None:
         try:
-            await self._commit(self._custom)
+            await self._commit(self._custom, aliases)
         except BaseException:
             # A remote write may already have succeeded. Keep the old local
             # view so the next fresh read detects that change and invalidates
@@ -361,8 +392,14 @@ class CameraGroupsService:
             self._native = previous
             raise
 
-    async def _commit(self, custom: dict[str, CameraGroupItem]) -> None:
+    async def _commit(
+        self,
+        custom: dict[str, CameraGroupItem],
+        aliases: NativeGroupAliases | None = None,
+    ) -> None:
         revision = self._revision + 1
-        await self._store.async_save(revision, custom)
+        aliases = self._aliases if aliases is None else aliases
+        await self._store.async_save(revision, custom, aliases)
         self._custom = custom
+        self._aliases = aliases
         self._revision = revision

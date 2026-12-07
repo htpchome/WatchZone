@@ -105,6 +105,10 @@ export const cardEditorStyles = css`
     margin-block-start: 0.75rem;
   }
 
+  .segmented-setting > .boolean-row {
+    margin-block-start: 0;
+  }
+
   .segmented-setting-label {
     font-size: var(--wzc-font-size-small);
     font-weight: var(--wzc-font-weight-medium);
@@ -114,6 +118,10 @@ export const cardEditorStyles = css`
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
     line-height: var(--wzc-line-height-normal);
+  }
+
+  .segmented-setting-description a {
+    color: var(--wzc-color-primary);
   }
 
   .stage-type-setting,

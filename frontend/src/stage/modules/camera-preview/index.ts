@@ -15,8 +15,8 @@ export interface CameraPreviewConfig {
   readonly cameras: readonly CameraConfig[];
   readonly preview_page: PreviewPageConfig;
   readonly mobile_data_saving: boolean;
-  readonly camera_rounded_corners: boolean;
-  readonly camera_shadows: boolean;
+  readonly preview_camera_rounded_corners: boolean;
+  readonly preview_camera_shadows: boolean;
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -35,8 +35,8 @@ export const moduleDefinition: ModuleDefinition<
       cameras: config.cameras,
       preview_page: config.preview_page,
       mobile_data_saving: config.mobile_data_saving === true,
-      camera_rounded_corners: config.camera_rounded_corners,
-      camera_shadows: config.camera_shadows,
+      preview_camera_rounded_corners: config.preview_camera_rounded_corners,
+      preview_camera_shadows: config.preview_camera_shadows,
     };
   },
   getEntityIds: ({ cameras }) =>
@@ -55,8 +55,8 @@ export const moduleDefinition: ModuleDefinition<
     preview.cameras = config.cameras;
     preview.settings = config.preview_page;
     preview.mobileDataSaving = config.mobile_data_saving;
-    preview.roundedCorners = config.camera_rounded_corners;
-    preview.shadows = config.camera_shadows;
+    preview.roundedCorners = config.preview_camera_rounded_corners;
+    preview.shadows = config.preview_camera_shadows;
     preview.selection = context.cameraSelection;
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;

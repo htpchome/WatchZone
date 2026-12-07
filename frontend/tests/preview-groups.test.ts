@@ -97,6 +97,39 @@ describe("Preview group selection", () => {
     controller.hostDisconnected();
   });
 
+  it("shows only card-selected backend groups and immediately clears excluded selection", async () => {
+    const { controller, client } = setup();
+    controller.configure(
+      client,
+      ["camera.front", "camera.other"],
+      ["custom:front"],
+    );
+    await vi.waitFor(() =>
+      expect(controller.groups.map((group) => group.id)).toEqual([
+        "custom:front",
+      ]),
+    );
+    controller.select("custom:front");
+    controller.configure(
+      client,
+      ["camera.front", "camera.other"],
+      ["custom:other", "custom:missing"],
+    );
+    expect(controller.selectedId).toBe("");
+    expect(controller.groups).toEqual([]);
+    await vi.waitFor(() =>
+      expect(controller.groups.map((group) => group.id)).toEqual([
+        "custom:other",
+      ]),
+    );
+    const calls = vi.mocked(client.callWS).mock.calls.length;
+    controller.configure(client, ["camera.front", "camera.other"], []);
+    await controller.refresh();
+    expect(controller.groups).toEqual([]);
+    expect(client.callWS).toHaveBeenCalledTimes(calls);
+    controller.hostDisconnected();
+  });
+
   it("ignores stale requests and late disconnect completions", async () => {
     const { controller, client, failed, host } = setup();
     let old: ((value: CameraGroupListResult) => void) | undefined;

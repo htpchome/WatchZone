@@ -28,19 +28,19 @@ export const lightControlsStyles = css`
   }
 
   :host([presentation="metadata"]) {
-    block-size: 2.75rem;
+    block-size: 36px;
     --wzc-light-panel-inline-size: min(9rem, calc(100vw - 2rem));
   }
   :host([presentation="metadata"]) .light-button {
-    --wzc-round-button-size: 2.75rem;
-    --wzc-overlay-control-min-size: 2.75rem;
+    --wzc-round-button-size: 36px;
+    --wzc-overlay-control-min-size: 36px;
     --wzc-round-button-icon-size: 1.25rem;
     background: transparent;
     box-shadow: none;
   }
   :host([presentation="metadata"]) .light-disc {
     position: absolute;
-    inset: 0.375rem;
+    inset: 2px;
     border-radius: 50%;
     overflow: hidden;
     isolation: isolate;

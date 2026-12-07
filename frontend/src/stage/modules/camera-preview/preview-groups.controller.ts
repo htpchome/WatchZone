@@ -9,6 +9,7 @@ export class PreviewGroupsController implements ReactiveController {
   public selectedId = "";
   private _api?: HomeAssistantApi;
   private _entityIds: readonly string[] = [];
+  private _allowedIds: readonly string[] | null = null;
   private _key = "";
   private _generation = 0;
   private _configured = false;
@@ -34,8 +35,9 @@ export class PreviewGroupsController implements ReactiveController {
   public configure(
     api: HomeAssistantApi | undefined,
     entityIds: readonly string[],
+    allowedIds: readonly string[] | null = null,
   ): void {
-    const key = JSON.stringify(entityIds);
+    const key = JSON.stringify([entityIds, allowedIds]);
     if (
       this._api?.identity === api?.identity &&
       this._key === key &&
@@ -50,8 +52,10 @@ export class PreviewGroupsController implements ReactiveController {
     }
     this._api = api;
     this._entityIds = entityIds;
+    this._allowedIds = allowedIds;
+    this._setGroups(this.groups);
     this._key = key;
-    if (!this._connected || !api) {
+    if (!this._connected || !api || allowedIds?.length === 0) {
       this.groups = [];
       this.selectedId = "";
       return;
@@ -62,22 +66,29 @@ export class PreviewGroupsController implements ReactiveController {
 
   public async refresh(): Promise<void> {
     const api = this._api;
-    if (!api || !this._connected) return;
+    if (!api || !this._connected || this._allowedIds?.length === 0) return;
     const generation = ++this._generation;
     try {
       const result = await listCameraGroups(api, this._entityIds);
       if (!this._connected || generation !== this._generation) return;
-      const configured = new Set(this._entityIds);
-      this.groups = result.groups.filter((group) =>
-        group.entity_ids.some((id) => configured.has(id)),
-      );
-      if (!this.groups.some(({ id }) => id === this.selectedId))
-        this.selectedId = "";
+      this._setGroups(result.groups);
       this._host.requestUpdate();
     } catch {
       if (!this._connected || generation !== this._generation) return;
       this._onError();
     }
+  }
+
+  private _setGroups(groups: readonly CameraGroup[]): void {
+    const configured = new Set(this._entityIds);
+    const allowed = this._allowedIds ? new Set(this._allowedIds) : undefined;
+    this.groups = groups.filter(
+      (group) =>
+        (!allowed || allowed.has(group.id)) &&
+        group.entity_ids.some((id) => configured.has(id)),
+    );
+    if (!this.groups.some(({ id }) => id === this.selectedId))
+      this.selectedId = "";
   }
 
   public select(id: string): void {

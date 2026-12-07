@@ -108,7 +108,7 @@ for (const phone of [false, true])
   }) => {
     await installPreview(page, phone ? 390 : 1100, phone, 900, {
       groups,
-      includeGroups: false,
+      cameraGroups: [],
     });
     const preview = page.locator("wzc-camera-preview");
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(8);
@@ -125,3 +125,73 @@ for (const phone of [false, true])
       ),
     ).toEqual([]);
   });
+
+for (const phone of [false, true])
+  test(`Preview offers only this card's chosen backend groups (${phone ? "phone" : "standard"})`, async ({
+    page,
+  }) => {
+    await installPreview(page, phone ? 390 : 1100, phone, 900, {
+      groups,
+      cameraGroups: ["provider:back", "custom:temporarily_missing"],
+    });
+    const preview = page.locator("wzc-camera-preview");
+    await preview
+      .getByRole("button", { name: "All cameras", exact: true })
+      .click();
+    const picker = preview.getByRole("dialog", { name: "Choose camera group" });
+    await expect(picker.getByRole("radio")).toHaveCount(2);
+    await expect(
+      picker.getByRole("radio", { name: "Back", exact: true }),
+    ).toBeVisible();
+    await expect(
+      picker.getByRole("radio", { name: "Front", exact: true }),
+    ).toHaveCount(0);
+    await picker.getByRole("radio", { name: "Back", exact: true }).click();
+    await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
+    await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
+      "data-entity-id",
+      "camera.preview_2",
+    );
+    await page.locator("camera-optics-card").evaluate((element) => {
+      const fixture = (
+        window as unknown as {
+          previewFixture: { config: Record<string, unknown> };
+        }
+      ).previewFixture;
+      fixture.config = {
+        ...fixture.config,
+        preview_page: { camera_groups: ["custom:front"] },
+      };
+      (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
+        fixture.config,
+      );
+    });
+    await expect(preview.locator("wzc-preview-tile")).toHaveCount(8);
+    await preview
+      .getByRole("button", { name: "All cameras", exact: true })
+      .click();
+    await expect(picker.getByRole("radio")).toHaveCount(2);
+    await expect(
+      picker.getByRole("radio", { name: "Front", exact: true }),
+    ).toBeVisible();
+    await expect(
+      picker.getByRole("radio", { name: "Back", exact: true }),
+    ).toHaveCount(0);
+  });
+
+test("Legacy group opt-out still skips backend discovery", async ({ page }) => {
+  await installPreview(page, 1100, false, 900, {
+    groups,
+    includeGroups: false,
+  });
+  await expect(page.locator("wzc-camera-preview .group-trigger")).toHaveCount(
+    0,
+  );
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { previewFixture: { groupCalls: string[] } })
+          .previewFixture.groupCalls,
+    ),
+  ).toEqual([]);
+});

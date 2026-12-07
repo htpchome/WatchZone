@@ -19,9 +19,9 @@ async function showFullWidth(preview: Locator): Promise<void> {
 }
 
 for (const scenario of [
-  { width: 390, height: 900, phone: true, columns: 2 },
-  { width: 844, height: 390, phone: true, columns: 2 },
-  { width: 1100, height: 900, phone: false, columns: 3 },
+  { width: 390, height: 900, phone: true },
+  { width: 844, height: 390, phone: true },
+  { width: 1100, height: 900, phone: false },
 ]) {
   test(`Preview separates physical cameras and contains both layouts at ${scenario.width}px`, async ({
     page,
@@ -86,7 +86,10 @@ for (const scenario of [
         (element) =>
           getComputedStyle(element).gridTemplateColumns.split(" ").length,
       );
-    await expect.poll(columns).toBe(scenario.columns);
+    const availableWidth = (await preview.boundingBox())!.width;
+    const defaultColumns =
+      availableWidth < 1024 ? 2 : availableWidth < 1280 ? 3 : 4;
+    await expect.poll(columns).toBe(defaultColumns);
     const maxRight = await tiles.evaluateAll((elements) =>
       Math.max(
         ...elements.map((element) => element.getBoundingClientRect().right),
@@ -95,16 +98,20 @@ for (const scenario of [
     expect(maxRight).toBeLessThanOrEqual(scenario.width + 1);
     await showFullWidth(preview);
     await expect.poll(columns).toBe(1);
-    if (scenario.phone)
+    if (
+      await preview
+        .getByRole("button", { name: "Grid view", exact: true })
+        .count()
+    )
       await preview
         .getByRole("button", { name: "Grid view", exact: true })
         .click();
     else
-      for (let count = 1; count < scenario.columns; count++)
+      for (let count = 1; count < defaultColumns; count++)
         await preview
           .getByRole("button", { name: "More columns", exact: true })
           .click();
-    await expect.poll(columns).toBe(scenario.columns);
+    await expect.poll(columns).toBe(defaultColumns);
     await tiles.last().scrollIntoViewIfNeeded();
     await expect(tiles.last()).toBeInViewport();
     await tiles

@@ -37,6 +37,10 @@ for (const width of [390, 1100]) {
     page,
   }) => {
     await installPreview(page, width, width === 390);
+    if (width === 1100)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "14px";
+      });
     const preview = page.locator("wzc-camera-preview");
     const tile = preview.locator('[data-entity-id="camera.preview_1"]');
     const light = tile.locator("wzc-light-controls");
@@ -44,12 +48,22 @@ for (const width of [390, 1100]) {
     await updateLight(page, "on");
     await expect(button).toHaveAttribute("data-light-level", "50");
     await expect(button).toHaveAccessibleName("Turn off Porch");
-    const target = await button.boundingBox();
-    expect(target?.width).toBeGreaterThan(43.9);
-    expect(target?.height).toBeGreaterThan(43.9);
-    expect(
-      (await light.locator(".light-disc").boundingBox())?.width,
-    ).toBeCloseTo(32, 0);
+    const target = (await button.boundingBox())!;
+    const disc = (await light.locator(".light-disc").boundingBox())!;
+    const metadata = (await tile.locator(".metadata").boundingBox())!;
+    expect(target.width).toBeCloseTo(36, 1);
+    expect(target.height).toBeCloseTo(36, 1);
+    expect(disc.width).toBeCloseTo(32, 1);
+    expect(disc.height).toBeCloseTo(32, 1);
+    expect(disc.x - target.x).toBeCloseTo(2, 1);
+    expect(disc.y - target.y).toBeCloseTo(2, 1);
+    expect(target.x + target.width - disc.x - disc.width).toBeCloseTo(2, 1);
+    expect(target.y + target.height - disc.y - disc.height).toBeCloseTo(2, 1);
+    expect(metadata.height).toBeCloseTo(36, 1);
+    expect(target.y).toBeGreaterThanOrEqual(metadata.y - 1);
+    expect(target.y + target.height).toBeLessThanOrEqual(
+      metadata.y + metadata.height + 1,
+    );
     await button.click();
     await expect
       .poll(() => serviceCalls(page))
@@ -119,6 +133,43 @@ for (const width of [390, 1100]) {
     });
     await expect(panel).toHaveCount(0);
     await expect(preview).toBeVisible();
+    await page.locator("camera-optics-card").evaluate((element) => {
+      const fixture = (
+        window as unknown as {
+          previewFixture: {
+            config: Record<string, unknown> & {
+              cameras: Record<string, unknown>[];
+            };
+          };
+        }
+      ).previewFixture;
+      fixture.config = {
+        ...fixture.config,
+        cameras: fixture.config.cameras.map((camera) =>
+          camera.entity_id === "camera.preview_8"
+            ? { ...camera, lights: [{ entity_id: "light.porch" }] }
+            : camera,
+        ),
+      };
+      (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
+        fixture.config,
+      );
+    });
+    const last = preview.locator('[data-entity-id="camera.preview_8"]');
+    await last.scrollIntoViewIfNeeded();
+    const lastButton = last.locator(".light-button");
+    await expect(lastButton).toBeInViewport();
+    const finalMetadata = (await last.locator(".metadata").boundingBox())!;
+    const finalControl = (await lastButton.boundingBox())!;
+    expect(finalMetadata.height).toBeCloseTo(36, 1);
+    expect(finalControl.y + finalControl.height).toBeLessThanOrEqual(
+      finalMetadata.y + finalMetadata.height + 1,
+    );
+    expect(
+      await last
+        .locator(".metadata")
+        .evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1);
   });
 }
 

@@ -302,8 +302,8 @@ function hydrateModule(
         cameras: config.cameras,
         preview_page: config.preview_page,
         mobile_data_saving: config.mobile_data_saving,
-        camera_rounded_corners: config.camera_rounded_corners,
-        camera_shadows: config.camera_shadows,
+        preview_camera_rounded_corners: config.preview_camera_rounded_corners,
+        preview_camera_shadows: config.preview_camera_shadows,
       },
     };
   }

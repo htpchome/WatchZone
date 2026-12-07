@@ -10,6 +10,9 @@ MAX_GROUPS = 128
 MAX_GROUP_MEMBERS = 256
 MAX_GROUP_NAME = 80
 MAX_SCOPES = 32
+MAX_NATIVE_IDENTITIES = MAX_GROUPS * MAX_SCOPES
+
+type NativeGroupAliases = dict[tuple[str, str], str]
 
 
 class CameraGroupsConflict(HomeAssistantError):

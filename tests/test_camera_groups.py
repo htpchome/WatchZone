@@ -1,5 +1,7 @@
 """Shared camera groups retain provider ownership and authorized projections."""
 
+from ast import literal_eval
+from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -126,10 +128,51 @@ async def test_native_scope_isolation_and_all_authorized_members(hass):
         window.revision, "Renamed", [rear], group_id=first.id
     )
     assert provider.saved == [(front, "outside", (rear,))]
-    assert new_id != first.id
+    assert new_id == first.id
     await service.async_delete(revision, new_id)
     assert provider.deleted == [(front, "Renamed")]
     assert len(provider.groups["second"]) == 1
+
+
+async def test_native_rename_keeps_selected_identity_across_restart_and_recreation(
+    hass,
+):
+    service, provider, (front, rear, _) = _service(hass)
+    initial = await service.async_list([front], {front, rear}, True)
+    selected = initial.groups[0].id
+    revision, saved_id = await service.async_save(
+        initial.revision, "Renamed", [rear, front], group_id=selected
+    )
+    assert saved_id == selected
+    refreshed = await service.async_list([front], {front, rear}, True)
+    assert refreshed.revision == revision
+    assert [(item.id, item.name, item.entity_ids) for item in refreshed.groups] == [
+        (selected, "Renamed", (rear, front))
+    ]
+    restored = CameraGroupsService(hass, service._providers)
+    await restored.async_setup()
+    loaded = await restored.async_list([front], {front, rear}, True)
+    assert loaded.groups[0].id == selected
+    # Recreating the old native key cannot steal the existing selected identity.
+    provider.groups["first"].append(ProviderCameraGroup("outside", "Outside", (front,)))
+    recreated = await restored.async_list([front], {front, rear}, True)
+    assert len({item.id for item in recreated.groups}) == 2
+    assert (
+        next(item for item in recreated.groups if item.name == "Renamed").id == selected
+    )
+    again = CameraGroupsService(hass, service._providers)
+    await again.async_setup()
+    assert (
+        await again.async_list([front], {front, rear}, True)
+    ).groups == recreated.groups
+    # A rename outside CameraOptics has no trusted identity correlation.
+    provider.groups["first"] = [
+        replace(item, id="External", name="External") if item.id == "Renamed" else item
+        for item in provider.groups["first"]
+    ]
+    external = await again.async_list([front], {front, rear}, True)
+    assert selected not in {item.id for item in external.groups}
+    assert ("first", "Renamed") not in again._aliases
 
 
 async def test_external_native_changes_invalidate_optimistic_revision(hass):
@@ -255,6 +298,96 @@ async def test_frigate_rename_preserves_icon_order_and_rejects_foreign_members(
         ("camera_groups.Renamed.icon", "LuHouse"),
         ("camera_groups.Renamed.order", "7"),
     ]
+
+
+async def test_frigate_group_writes_are_immediately_visible_through_api_cache(
+    monkeypatch,
+):
+    """Model Frigate's five-second nginx GET cache, not a fake UI update."""
+    auth = {"Authorization": "Bearer test"}
+    source = _Source(
+        "http://frigate",
+        SimpleNamespace(
+            get_auth_headers=AsyncMock(return_value=auth), validate_ssl=True
+        ),
+        "entry",
+        "Home",
+        {"camera.front": "front", "camera.rear": "rear"},
+    )
+    groups = {
+        "Outside": {
+            "cameras": ["front", "birdseye", "rear"],
+            "icon": "LuHouse",
+            "order": 7,
+        }
+    }
+    cached = deepcopy(groups)
+    writes = []
+
+    async def request(method, url, **kwargs):
+        assert kwargs["headers"]["Authorization"] == "Bearer test"
+        if method == "GET":
+            assert url.path == "/api/config"
+            payload = {
+                "camera_groups": deepcopy(
+                    groups if kwargs["headers"].get("X-Cache-Bypass") else cached
+                )
+            }
+        else:
+            assert method == "PUT" and url.path == "/api/config/set"
+            assert kwargs["json"] == {"requires_restart": 0}
+            params = kwargs["params"]
+            pairs = list(params.items()) if isinstance(params, dict) else params
+            writes.extend(pairs)
+            camera_lists = {}
+            for key, value in pairs:
+                parts = key.split(".")
+                assert parts[0] == "camera_groups"
+                if len(parts) == 2:
+                    assert value == ""
+                    groups.pop(parts[1])
+                elif parts[2] == "cameras":
+                    camera_lists.setdefault(parts[1], []).append(value)
+                else:
+                    groups.setdefault(parts[1], {})[parts[2]] = (
+                        int(value) if parts[2] == "order" else value
+                    )
+            for name, members in camera_lists.items():
+                groups.setdefault(name, {})["cameras"] = (
+                    literal_eval(members[0]) if len(members) == 1 else members
+                )
+            payload = {"success": True}
+        return SimpleNamespace(
+            status=200,
+            raise_for_status=Mock(),
+            json=AsyncMock(return_value=payload),
+            release=Mock(),
+        )
+
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.camera_groups._source",
+        AsyncMock(return_value=source),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.http.async_get_clientsession",
+        Mock(return_value=SimpleNamespace(request=AsyncMock(side_effect=request))),
+    )
+    provider = FrigateCameraGroupsProvider()
+    initial = await provider.async_list_groups(Mock(), "camera.front")
+    assert initial[0].entity_ids == ("camera.front", "camera.rear")
+    await provider.async_save_group(
+        Mock(), "camera.front", "Outside", "Renamed", ("camera.rear", "camera.front")
+    )
+    refreshed = await provider.async_list_groups(Mock(), "camera.front")
+    assert [item.name for item in refreshed] == ["Renamed"]
+    assert refreshed[0].entity_ids == ("camera.rear", "camera.front")
+    assert groups["Renamed"]["cameras"] == ["rear", "birdseye", "front"]
+    assert groups["Renamed"]["icon"] == "LuHouse"
+    assert groups["Renamed"]["order"] == 7
+    await provider.async_delete_group(Mock(), "camera.front", "Renamed")
+    assert await provider.async_list_groups(Mock(), "camera.front") == ()
+    assert all(key.startswith("camera_groups.") for key, _ in writes)
+    assert auth == {"Authorization": "Bearer test"}
 
 
 def _connection(admin=True, allowed=True):

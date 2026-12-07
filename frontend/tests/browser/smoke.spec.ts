@@ -13321,7 +13321,31 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const appearanceRow = layout.locator(
     "wzc-editor-height-selector .appearance-row",
   );
-  await expect(appearanceRow).toHaveCount(10);
+  await expect(appearanceRow.locator('[role="rowheader"]')).toHaveText([
+    "Edge-to-edge on mobile phones",
+    "Card Rounded Corners",
+    "Card Shadow",
+    "Card Padding",
+    "Camera Rounded Corners",
+    "Camera Shadows",
+    "Preview Camera Rounded Corners",
+    "Preview Camera Shadows",
+    "Camera Bar Rounded Corners",
+    "Camera Bar Shadows",
+    "Activity Tile Rounded Corners",
+    "Activity Tile Shadows",
+  ]);
+  for (const key of [
+    "preview_camera_rounded_corners",
+    "preview_camera_shadows",
+  ]) {
+    await expect(
+      appearanceRow.locator(`[data-config-key="${key}"]`),
+    ).toHaveJSProperty("checked", true);
+    await expect(
+      appearanceRow.locator(`[data-config-key="${key}_phone"]`),
+    ).toHaveJSProperty("checked", true);
+  }
   await expect(appearanceRow.first()).toHaveCSS(
     "border-top-color",
     reviewDividerColor,

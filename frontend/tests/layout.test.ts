@@ -9,6 +9,7 @@ import { LayoutRuntime } from "../src/stage/layout-runtime";
 import { PlaceableLoader } from "../src/stage/placeable-loader";
 import type { MediaDateContext } from "../src/stage/media-date-context";
 import { normalizeCardConfig } from "../src/core/config";
+import { activeDeviceAppearanceConfig } from "../src/features/card-layout";
 import {
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
   DEFAULT_ACTIVITY_TOOLBAR_MODULE_NODE_ID,
@@ -268,12 +269,37 @@ describe("layout composition", () => {
         cameras: config.cameras,
         preview_page: config.preview_page,
         mobile_data_saving: false,
-        camera_rounded_corners: true,
-        camera_shadows: true,
+        preview_camera_rounded_corners: true,
+        preview_camera_shadows: true,
       });
       expect(
         findModule(variant!.root, "camera-navigation").config,
       ).toMatchObject({ targetModuleId: module.id });
+    }
+  });
+
+  it("hydrates Preview appearance from its own device choices without inheriting Camera", () => {
+    const config = normalizeCardConfig({
+      camera_rounded_corners: false,
+      camera_shadows: true,
+      camera_rounded_corners_phone: true,
+      camera_shadows_phone: false,
+      preview_camera_rounded_corners: true,
+      preview_camera_shadows: false,
+      preview_camera_rounded_corners_phone: false,
+      preview_camera_shadows_phone: true,
+    });
+    for (const phone of [false, true]) {
+      const stage = createBuiltInStageSet(
+        activeDeviceAppearanceConfig(config, phone),
+      ).designs.find(({ id }) => id === "wzc:default-preview-stage")!;
+      for (const variant of Object.values(stage.variants))
+        expect(
+          findModule(variant!.root, "camera_preview").config,
+        ).toMatchObject({
+          preview_camera_rounded_corners: !phone,
+          preview_camera_shadows: phone,
+        });
     }
   });
 

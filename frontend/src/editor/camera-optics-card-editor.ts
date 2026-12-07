@@ -71,6 +71,7 @@ import {
   updateDirtyState,
 } from "./dirty-state";
 import { HomeAssistantEditorBridge } from "./home-assistant-editor-bridge";
+import type { PreviewGroupsEditorController } from "./preview-groups.controller";
 import type { CameraCapabilityController } from "./camera-capability.controller";
 import { renderCameraDialog, renderRemoveCameraDialog } from "./camera-dialog";
 import {
@@ -205,6 +206,9 @@ export class CardEditor extends LitElement {
   private _lastDispatchedConfigSignature = "";
   private _draftStatusChanged?: boolean;
   private readonly _toasts = new ToastManager(this);
+  private _previewGroups?: PreviewGroupsEditorController;
+  private _previewGroupsLoad?: Promise<void>;
+  private _previewGroupsLoadFailed = false;
   private _capabilities?: CameraCapabilityController;
   private _capabilitiesLoad?: Promise<CameraCapabilityController>;
   private readonly _localization = new LocalizationController(this, () => {
@@ -220,6 +224,7 @@ export class CardEditor extends LitElement {
     const firstAssignment = !this._hass;
     this._hass = value;
     this._themeProfile.setHomeAssistant(value);
+    this._syncPreviewGroups();
     this._localization.setLanguage(value.locale?.language ?? value.language);
     const selectors = this.renderRoot?.querySelectorAll("ha-selector") as
       NodeListOf<SelectorElement> | undefined;
@@ -306,6 +311,7 @@ export class CardEditor extends LitElement {
   }
 
   protected updated(): void {
+    this._syncPreviewGroups();
     const cameraDialog = this.renderRoot.querySelector<HTMLDialogElement>(
       ".camera-editor-dialog",
     );
@@ -484,6 +490,22 @@ export class CardEditor extends LitElement {
           ${this._renderSettingsSection("preview-page", (settings) =>
             settings.renderPreviewPageSettings({
               config: this._config,
+              hass: this._hass,
+              groups: this._previewGroups?.groups ?? [],
+              groupsLoading: !this._previewGroups
+                ? !this._previewGroupsLoadFailed
+                : this._previewGroups.loading,
+              groupsFailed:
+                this._previewGroupsLoadFailed ||
+                (this._previewGroups?.failed ?? false),
+              onRetryGroups: () => {
+                if (this._previewGroups) this._previewGroups.retry();
+                else {
+                  this._previewGroupsLoadFailed = false;
+                  this._syncPreviewGroups();
+                  this.requestUpdate();
+                }
+              },
               localize: this._localization.localize,
               onPreviewChange: this._handlePreviewPageChange,
             }),
@@ -544,6 +566,45 @@ export class CardEditor extends LitElement {
     `;
   }
 
+  private _syncPreviewGroups(): void {
+    const active =
+      this._openSection === "preview-page" &&
+      this._config?.stage_type === "full";
+    this._previewGroups?.configure(
+      this._hass ? createHomeAssistantApi(this._hass) : undefined,
+      this._config?.cameras.map((camera) => camera.entity_id) ?? [],
+      active,
+    );
+    if (
+      !active ||
+      this._previewGroups ||
+      this._previewGroupsLoad ||
+      this._previewGroupsLoadFailed ||
+      !this.isConnected
+    )
+      return;
+    this._previewGroupsLoad = import("./preview-groups.controller")
+      .then(({ PreviewGroupsEditorController }) => {
+        this._previewGroups = new PreviewGroupsEditorController(this, () =>
+          this._toasts.error(this._t("camera_groups.load_failed")),
+        );
+        if (this.isConnected) {
+          this._syncPreviewGroups();
+          this.requestUpdate();
+        }
+      })
+      .catch(() => {
+        this._previewGroupsLoadFailed = true;
+        if (this.isConnected) {
+          this._toasts.error(this._t("camera_groups.load_failed"));
+          this.requestUpdate();
+        }
+      })
+      .finally(() => {
+        this._previewGroupsLoad = undefined;
+      });
+  }
+
   private _settingsSections?: typeof import("./settings-sections");
   private _settingsSectionsLoad?: Promise<void>;
 
@@ -584,6 +645,7 @@ export class CardEditor extends LitElement {
         ? undefined
         : this._openSection;
     if (next === this._openSection) return;
+    if (next === "preview-page") this._previewGroupsLoadFailed = false;
     this._openSection = next;
     this.requestUpdate();
   };
