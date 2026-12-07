@@ -1,12 +1,12 @@
 const SETTLE_INTERVAL_MS = 64;
-const SAFE_AREA_WAIT_MS = 240;
+const MINIMUM_SETTLE_MS = 240;
 
 function pixels(value: string): number {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export interface CompanionLandscapeGeometry {
+export interface CompanionStageGeometry {
   readonly safeBottom: number;
   readonly safeLeft: number;
   readonly safeRight: number;
@@ -17,7 +17,7 @@ export interface CompanionLandscapeGeometry {
   readonly viewportWidth: number;
 }
 
-/** Waits for one stable Companion landscape geometry and safe-area snapshot. */
+/** Waits for one stable Companion orientation geometry and safe-area snapshot. */
 export class CompanionRotationSettlement {
   private _signature?: string;
   private _startedAt = 0;
@@ -30,11 +30,12 @@ export class CompanionRotationSettlement {
 
   public start(
     boundary: HTMLElement,
-    settled: (geometry: CompanionLandscapeGeometry) => void,
+    portrait: boolean,
+    settled: (geometry: CompanionStageGeometry) => void,
   ): void {
     this.cancel();
     this._startedAt = performance.now();
-    this._measure(boundary, settled);
+    this._measure(boundary, portrait, settled);
   }
 
   public cancel(): void {
@@ -46,7 +47,8 @@ export class CompanionRotationSettlement {
 
   private _measure(
     boundary: HTMLElement,
-    settled: (geometry: CompanionLandscapeGeometry) => void,
+    portrait: boolean,
+    settled: (geometry: CompanionStageGeometry) => void,
   ): void {
     this._timer = undefined;
     if (!this._startedAt || !boundary.isConnected) return;
@@ -59,7 +61,7 @@ export class CompanionRotationSettlement {
     );
     const mirroredInlineInset = Math.max(reportedLeft, reportedRight);
     const viewport = window.visualViewport;
-    const geometry: CompanionLandscapeGeometry = {
+    const geometry: CompanionStageGeometry = {
       safeBottom: pixels(
         style.getPropertyValue("--wzc-safe-area-inset-bottom"),
       ),
@@ -71,11 +73,12 @@ export class CompanionRotationSettlement {
       viewportTop: viewport?.offsetTop ?? 0,
       viewportWidth: viewport?.width ?? window.innerWidth,
     };
-    const signature = `${boundary.getBoundingClientRect().width}:${this._host.getBoundingClientRect().left}:${geometry.viewportLeft}:${geometry.viewportTop}:${geometry.viewportWidth}:${geometry.viewportHeight}:${geometry.safeLeft}:${geometry.safeRight}:${geometry.safeTop}:${geometry.safeBottom}`;
+    const hostBounds = this._host.getBoundingClientRect();
+    const signature = `${boundary.getBoundingClientRect().width}:${hostBounds.left}:${hostBounds.top}:${hostBounds.height}:${style.getPropertyValue("--wzc-fit-viewport-block-size")}:${geometry.viewportLeft}:${geometry.viewportTop}:${geometry.viewportWidth}:${geometry.viewportHeight}:${geometry.safeLeft}:${geometry.safeRight}:${geometry.safeTop}:${geometry.safeBottom}`;
     if (
+      geometry.viewportWidth <= geometry.viewportHeight === portrait &&
       signature === this._signature &&
-      (mirroredInlineInset > 0 ||
-        performance.now() - this._startedAt >= SAFE_AREA_WAIT_MS)
+      performance.now() - this._startedAt >= MINIMUM_SETTLE_MS
     ) {
       this.cancel();
       settled(geometry);
@@ -83,7 +86,7 @@ export class CompanionRotationSettlement {
     }
     this._signature = signature;
     this._timer = window.setTimeout(
-      () => this._measure(boundary, settled),
+      () => this._measure(boundary, portrait, settled),
       SETTLE_INTERVAL_MS,
     );
   }

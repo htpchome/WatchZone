@@ -12554,11 +12554,9 @@ test("commits delayed Android landscape safe area with the Stage", async ({
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect
     .poll(() => stageDialog.evaluate((dialog) => dialog.matches(":modal")))
-    .toBe(true);
-  await expect(card.locator(".companion-rotation-cover")).toHaveCSS(
-    "display",
-    "block",
-  );
+    .toBe(false);
+  await expect(card).not.toHaveClass(/companion-landscape-immersive/);
+  await expect(card.locator(".companion-rotation-cover")).toHaveCount(0);
   await card.evaluate((element) => {
     const host = element as HTMLElement;
     host.style.setProperty("--safe-area-inset-right", "26px");

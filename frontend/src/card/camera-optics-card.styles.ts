@@ -255,18 +255,6 @@ export const cardStyles = css`
       minmax(0, 1fr);
   }
 
-  .companion-rotation-cover {
-    display: none;
-  }
-
-  :host(.companion-rotation-settling) .companion-rotation-cover {
-    position: absolute;
-    inset: 0;
-    z-index: 2147483000;
-    display: block;
-    background: var(--wzc-card-background);
-  }
-
   .card-toast {
     z-index: 8;
   }

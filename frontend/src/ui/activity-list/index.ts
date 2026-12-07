@@ -356,15 +356,19 @@ export class ActivityList extends LitElement {
       }))
       .filter(({ index }) => index >= start && index < end);
     const hasDayHeading = group.startIndex > 0;
-    const headingHeight = hasDayHeading
-      ? this._dayHeaderHeight + this._dayHeaderGap()
-      : 0;
-    const groupHeight =
-      headingHeight + group.items.length * (this._rowHeight + this._rowGap);
+    const headingSize = hasDayHeading
+      ? "var(--wzc-media-day-header-block-size) + var(--wzc-media-day-header-gap) +"
+      : "";
     return html`<section
       class=${virtualized ? "day-group virtualized" : "day-group"}
       data-date=${group.dateKey}
-      style=${styleMap(virtualized ? { blockSize: `${groupHeight}px` } : {})}
+      style=${styleMap(
+        virtualized
+          ? {
+              blockSize: `calc(${headingSize} ${group.items.length} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap)))`,
+            }
+          : {},
+      )}
     >
       ${
         hasDayHeading
@@ -410,7 +414,7 @@ export class ActivityList extends LitElement {
       style=${styleMap(
         virtualized
           ? {
-              transform: `translateY(${localIndex * (this._rowHeight + this._rowGap)}px)`,
+              transform: `translateY(calc(${localIndex} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap))))`,
             }
           : {},
       )}
@@ -1001,11 +1005,10 @@ export class ActivityList extends LitElement {
   }
 
   private _dayHeaderGap(): number {
-    return (
-      Number.parseFloat(
-        getComputedStyle(this).getPropertyValue("--wzc-media-day-header-gap"),
-      ) || 0
-    );
+    const list = this.renderRoot.querySelector<HTMLElement>(".list");
+    return list
+      ? Number.parseFloat(getComputedStyle(list).marginBlockStart) || 0
+      : 0;
   }
 
   private _scheduleVirtualWindowSync(): void {
@@ -1034,9 +1037,7 @@ export class ActivityList extends LitElement {
       Math.round(tile.getBoundingClientRect().height * 100) / 100;
     const nextDayHeaderHeight =
       Math.round(dayHeader.getBoundingClientRect().height * 100) / 100;
-    const nextRowGap = group.classList.contains("virtualized")
-      ? this._rowGap
-      : Number.parseFloat(getComputedStyle(group).rowGap) || 0;
+    const nextRowGap = Number.parseFloat(getComputedStyle(group).rowGap) || 0;
     if (nextRowHeight <= 0 || nextDayHeaderHeight <= 0) return;
     const stride = nextRowHeight + nextRowGap;
     const overscan = stride * VIRTUALIZATION_OVERSCAN_ROWS;

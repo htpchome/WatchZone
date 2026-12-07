@@ -28,6 +28,7 @@ export class CameraCarouselController implements ReactiveController {
   private _slideCount = 0;
   private _interactionLocked = false;
   private _nativeFullscreenActive = false;
+  private _syncingGeometry = false;
   private _resizeFrame?: number;
   private _resizeObserver?: ResizeObserver;
   private _swiper?: Swiper;
@@ -36,7 +37,7 @@ export class CameraCarouselController implements ReactiveController {
   private _transition: SlideTransition = "slide";
 
   public constructor(
-    private readonly _host: ReactiveControllerHost,
+    private readonly _host: ReactiveControllerHost & HTMLElement,
     private readonly _onSelectionChanged?: (
       index: number,
       settled: boolean,
@@ -69,6 +70,19 @@ export class CameraCarouselController implements ReactiveController {
       ) {
         this._swiper.slideTo(this._activeIndex, 0, false);
       }
+      const generation = this._generation;
+      queueMicrotask(() => {
+        if (generation !== this._generation) return;
+        const swiper = this._swiper;
+        if (
+          container &&
+          swiper &&
+          !swiper.destroyed &&
+          (swiper.width !== container.clientWidth ||
+            swiper.height !== container.clientHeight)
+        )
+          this._syncSlideGeometry();
+      });
       return;
     }
     this._transition = transition;
@@ -158,7 +172,7 @@ export class CameraCarouselController implements ReactiveController {
     this._slideCount = slideCount;
     this._syncInteractionClass();
     if (container) {
-      this._observeSize(container);
+      this._observeSize();
       void this._initialize(container, generation);
     }
   }
@@ -185,6 +199,7 @@ export class CameraCarouselController implements ReactiveController {
         noSwipingClass: "swiper-no-swiping",
         on: {
           slideChange: (swiper) => {
+            if (this._syncingGeometry) return;
             const selectionChanged = swiper.activeIndex !== this._activeIndex;
             // Camera-bar selection updates the requested index before Swiper
             // performs its zero-duration DOM synchronization. That internal
@@ -462,23 +477,42 @@ export class CameraCarouselController implements ReactiveController {
     this._boundaryElements.clear();
   }
 
-  private _observeSize(container: HTMLElement): void {
+  private _observeSize(): void {
     this._syncNavigationSize();
     if (typeof ResizeObserver === "undefined") return;
     this._resizeObserver = new ResizeObserver(() => {
       this._scheduleResizeSync();
     });
-    this._resizeObserver.observe(container);
+    this._resizeObserver.observe(this._host);
   }
 
   private _scheduleResizeSync(): void {
     if (this._nativeFullscreenActive || this._resizeFrame !== undefined) return;
     this._resizeFrame = requestAnimationFrame(() => {
       this._resizeFrame = undefined;
-      if (this._nativeFullscreenActive) return;
-      this._swiper?.update();
+      this._syncSlideGeometry();
       this._syncNavigationSize();
     });
+  }
+
+  private _syncSlideGeometry(): void {
+    if (this._nativeFullscreenActive) return;
+    const swiper = this._swiper;
+    if (swiper && !swiper.destroyed) {
+      const selected = this._activeIndex;
+      const interrupted =
+        this._animations.size > 0 || this._boundaryTarget !== undefined;
+      this._syncingGeometry = true;
+      try {
+        if (interrupted) this._cancelAnimations();
+        swiper.updateSize();
+        swiper.updateSlides();
+        swiper.slideTo(selected, 0, false);
+      } finally {
+        this._syncingGeometry = false;
+      }
+      if (interrupted) this._onSelectionChanged?.(selected, true);
+    }
   }
 
   private _syncNavigationSize(): void {

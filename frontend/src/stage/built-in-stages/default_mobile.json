@@ -101,7 +101,7 @@
               "columns": 1,
               "id": "default-camera-surface",
               "kind": "container",
-              "rows": ["fraction", "content"]
+              "rows": ["content", "content"]
             }
           },
           {
@@ -259,7 +259,7 @@
         "columns": 2,
         "id": "default-layout-root",
         "kind": "container",
-        "rows": ["fraction"]
+        "rows": ["content"]
       }
     },
     "phone": {

@@ -352,14 +352,6 @@ export class DashboardCard extends LitElement {
           mode="overlay"
           .notices=${this._toasts.notices}
         ></${toastRegionTag}>`}
-      ${
-        USES_COMPANION_STAGE_DIALOG
-          ? staticHtml`<div
-              aria-hidden="true"
-              class="companion-rotation-cover"
-            ></div>`
-          : null
-      }
     </div>`;
   }
 

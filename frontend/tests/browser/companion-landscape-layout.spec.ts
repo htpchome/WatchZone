@@ -1,4 +1,116 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const pageErrors = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const errors: string[] = [];
+  pageErrors.set(page, errors);
+  page.on("pageerror", (error) => errors.push(error.message));
+});
+test.afterEach(({ page }) => {
+  expect(pageErrors.get(page)).toEqual([]);
+});
+
+async function configureCard(card: Locator, inset = 0) {
+  await card.evaluate((element, inset) => {
+    const host = element as HTMLElement & {
+      setConfig(value: unknown): void;
+      hass: unknown;
+    };
+    host.style.setProperty("--safe-area-inset-left", `${inset}px`);
+    host.style.setProperty("--safe-area-inset-right", "0px");
+    host.style.setProperty("--safe-area-inset-bottom", "12px");
+    host.setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.back" }],
+      camera_rounded_corners_phone: false,
+      camera_shadows_phone: false,
+    });
+    host.hass = {
+      states: {},
+      connection: { subscribeMessage: async () => () => undefined },
+      hassUrl: (path: string) => path,
+      callService: async () => undefined,
+      callWS: async ({ type }: { type: string }) => {
+        const now = Math.floor(Date.now() / 1000);
+        if (type === "camera_optics/reviews/list")
+          return {
+            items: Array.from({ length: 50 }, (_, index) => ({
+              id: `review-${index}`,
+              camera: "front",
+              classification: "detection",
+              start_time: now - 600 - index * 60,
+              end_time: now - 570 - index * 60,
+              media_start_time: now - 600 - index * 60,
+              media_end_time: now - 570 - index * 60,
+              labels: ["person"],
+              sub_labels: [],
+              zones: [],
+              reviewed: false,
+              revision: "1",
+              related_event_ids: [],
+              playback_sources: [],
+              preferred_transport: "file",
+              thumbnail_url: null,
+              snapshot_url: null,
+              preview_url: null,
+              clip_url: null,
+            })),
+          };
+        if (type === "camera_optics/recordings/list") {
+          const midnight = new Date();
+          midnight.setUTCHours(0, 0, 0, 0);
+          const base = midnight.getTime() / 1000;
+          return {
+            days: [midnight.toISOString().slice(0, 10)],
+            hours: Array.from({ length: 8 }, (_, index) => ({
+              id: `hour-${index}`,
+              camera: "front",
+              duration: 3600,
+              start_time: base + index * 3600,
+              end_time: base + (index + 1) * 3600,
+              timeline_start_time: base + index * 3600,
+              timeline_end_time: base + (index + 1) * 3600,
+              selection_start_time: base + index * 3600,
+              selection_end_time: base + (index + 1) * 3600,
+              selection_spans: [],
+              spans: [],
+              markers: [],
+              playback_sources: [],
+              preferred_transport: "file",
+              revision: "1",
+              download_url: "/fixture.mp4",
+            })),
+          };
+        }
+        if (type === "camera_optics/exports/list")
+          return {
+            items: Array.from({ length: 8 }, (_, index) => ({
+              id: `export-${index}`,
+              camera: "front",
+              entity_id: "camera.front",
+              name: `Export ${index}`,
+              created_time: now - index * 60,
+              case_id: null,
+              case_scope_id: null,
+              in_progress: false,
+              provider_name: "Test",
+              revision: "1",
+              thumbnail_path: null,
+              video_path: "/fixture.mp4",
+              download_path: "/fixture.mp4",
+            })),
+          };
+        return {
+          ready: false,
+          items: [],
+          scopes: [],
+          dates: [],
+          sources: [],
+        };
+      },
+    };
+  }, inset);
+}
 
 for (const scenario of [
   { platform: "iphone", width: 844, height: 390, inset: 20 },
@@ -39,105 +151,7 @@ for (const scenario of [
       () => !!customElements.get("camera-optics-card"),
     );
     const card = page.locator("camera-optics-card");
-    await card.evaluate((element, inset) => {
-      const host = element as HTMLElement & {
-        setConfig(value: unknown): void;
-        hass: unknown;
-      };
-      host.style.setProperty("--safe-area-inset-left", `${inset}px`);
-      host.style.setProperty("--safe-area-inset-right", "0px");
-      host.style.setProperty("--safe-area-inset-bottom", "12px");
-      host.setConfig({
-        type: "custom:camera-optics-card",
-        cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.back" }],
-        camera_rounded_corners_phone: false,
-        camera_shadows_phone: false,
-      });
-      host.hass = {
-        states: {},
-        connection: { subscribeMessage: async () => () => undefined },
-        hassUrl: (path: string) => path,
-        callService: async () => undefined,
-        callWS: async ({ type }: { type: string }) => {
-          const now = Math.floor(Date.now() / 1000);
-          if (type === "camera_optics/reviews/list")
-            return {
-              items: Array.from({ length: 12 }, (_, index) => ({
-                id: `review-${index}`,
-                camera: "front",
-                classification: "detection",
-                start_time: now - 600 - index * 60,
-                end_time: now - 570 - index * 60,
-                media_start_time: now - 600 - index * 60,
-                media_end_time: now - 570 - index * 60,
-                labels: ["person"],
-                sub_labels: [],
-                zones: [],
-                reviewed: false,
-                revision: "1",
-                related_event_ids: [],
-                playback_sources: [],
-                preferred_transport: "file",
-                thumbnail_url: null,
-                snapshot_url: null,
-                preview_url: null,
-                clip_url: null,
-              })),
-            };
-          if (type === "camera_optics/recordings/list") {
-            const midnight = new Date();
-            midnight.setUTCHours(0, 0, 0, 0);
-            const base = midnight.getTime() / 1000;
-            return {
-              days: [midnight.toISOString().slice(0, 10)],
-              hours: Array.from({ length: 8 }, (_, index) => ({
-                id: `hour-${index}`,
-                camera: "front",
-                duration: 3600,
-                start_time: base + index * 3600,
-                end_time: base + (index + 1) * 3600,
-                timeline_start_time: base + index * 3600,
-                timeline_end_time: base + (index + 1) * 3600,
-                selection_start_time: base + index * 3600,
-                selection_end_time: base + (index + 1) * 3600,
-                selection_spans: [],
-                spans: [],
-                markers: [],
-                playback_sources: [],
-                preferred_transport: "file",
-                revision: "1",
-                download_url: "/fixture.mp4",
-              })),
-            };
-          }
-          if (type === "camera_optics/exports/list")
-            return {
-              items: Array.from({ length: 8 }, (_, index) => ({
-                id: `export-${index}`,
-                camera: "front",
-                entity_id: "camera.front",
-                name: `Export ${index}`,
-                created_time: now - index * 60,
-                case_id: null,
-                case_scope_id: null,
-                in_progress: false,
-                provider_name: "Test",
-                revision: "1",
-                thumbnail_path: null,
-                video_path: "/fixture.mp4",
-                download_path: "/fixture.mp4",
-              })),
-            };
-          return {
-            ready: false,
-            items: [],
-            scopes: [],
-            dates: [],
-            sources: [],
-          };
-        },
-      };
-    }, scenario.inset);
+    await configureCard(card, scenario.inset);
     const stage = card.locator(".stage-grid");
     const camera = card.locator("wzc-camera");
     await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
@@ -214,6 +228,19 @@ for (const scenario of [
           bottom: a.bottom,
           otherBottom: b.bottom,
           shellHeight: shell.height,
+          navigationHeight: n.height,
+          cameraHeight: v.height,
+          cameraRatio: v.width / v.height,
+          carouselRatio:
+            carousel.getBoundingClientRect().width /
+            carousel.getBoundingClientRect().height,
+          viewRatio:
+            video
+              .shadowRoot!.querySelector(".camera-view")!
+              .getBoundingClientRect().width /
+            video
+              .shadowRoot!.querySelector(".camera-view")!
+              .getBoundingClientRect().height,
           expectedWidth: Math.min(wanted, cap),
           width: a.width,
           activityWidth: b.width,
@@ -247,10 +274,15 @@ for (const scenario of [
       );
       const scroller = module.locator(".scroller");
       await expect(module.locator(".tile").first()).toBeVisible();
+      if (name === "Reviews")
+        await expect(module.locator(".list")).toHaveClass(/virtualized/);
       await scroller.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
-      const last = module.locator(".tile").last();
+      const last =
+        name === "Reviews"
+          ? module.locator('[data-activity-id="review-49"]')
+          : module.locator(".tile").last();
       await expect(last).toBeVisible();
       const lastBox = (await last.boundingBox())!;
       const scrollBox = (await scroller.boundingBox())!;
@@ -260,7 +292,14 @@ for (const scenario of [
       const m = await metrics();
       expect(m.top).toBeGreaterThanOrEqual(16);
       expect(m.top).toBeCloseTo(m.otherTop, 0);
-      expect(m.height).toBeCloseTo(m.shellHeight, 0);
+      expect(m.cameraRatio).toBeCloseTo(16 / 9, 3);
+      expect(m.carouselRatio).toBeCloseTo(16 / 9, 3);
+      expect(m.viewRatio).toBeCloseTo(16 / 9, 3);
+      expect(m.height).toBeCloseTo(
+        m.cameraHeight + m.navigationHeight + m.gap,
+        0,
+      );
+      expect(m.height).toBeLessThanOrEqual(m.shellHeight + 1);
       expect(m.bottom).toBeCloseTo(m.otherBottom, 0);
       expect(m.bottom).toBeLessThanOrEqual(scenario.height - 12);
       expect(m.navBottom).toBeCloseTo(m.bottom, 0);
@@ -302,7 +341,7 @@ for (const scenario of [
     ).toBe(true);
     if (browserName === "chromium")
       await page.screenshot({
-        path: `/tmp/dev164-${scenario.platform}-${scenario.width}.png`,
+        path: `/tmp/dev165-${scenario.platform}-${scenario.width}.png`,
       });
     await page.setViewportSize({
       width: scenario.height,
@@ -317,5 +356,259 @@ for (const scenario of [
     await expect(camera.locator(".camera-carousel")).toHaveClass(
       /camera-shadow-none/,
     );
+  });
+}
+
+for (const platform of ["iphone", "android"] as const) {
+  test(`settles ${platform} rotation without early promotion or stale commits`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((platform) => {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        get: () =>
+          platform === "iphone"
+            ? "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Home Assistant/2026.9 Mobile/HomeAssistant, like Safari"
+            : "Mozilla/5.0 (Linux; Android 15; Mobile) Home Assistant/2026.9",
+      });
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        get: () => ({
+          mobile: true,
+          platform: platform === "android" ? "Android" : "iOS",
+        }),
+      });
+      const nativeMatch = window.matchMedia.bind(window);
+      const orientation = nativeMatch("(orientation: portrait)");
+      let forced: boolean | undefined;
+      Object.defineProperty(orientation, "matches", {
+        get: () => forced ?? nativeMatch("(orientation: portrait)").matches,
+      });
+      window.matchMedia = (query) =>
+        query === "(orientation: portrait)" ? orientation : nativeMatch(query);
+      Object.assign(window, {
+        setTestOrientation: (portrait: boolean) => {
+          forced = portrait;
+          const event = new Event("change");
+          Object.defineProperty(event, "matches", { value: portrait });
+          orientation.dispatchEvent(event);
+        },
+      });
+    }, platform);
+    await page.goto("/");
+    await page.waitForFunction(
+      () => !!customElements.get("camera-optics-card"),
+    );
+    const card = page.locator("camera-optics-card");
+    await configureCard(card, 20);
+    const stage = card.locator(".stage-grid");
+    const dialog = card.locator(".companion-stage-dialog");
+    await expect(stage).toHaveAttribute("data-stage-variant", "phone");
+    await card
+      .locator("wzc-camera-navigation")
+      .getByRole("tab", { name: "Back", exact: true })
+      .click();
+    await expect(card.locator("wzc-camera .camera-carousel")).not.toHaveClass(
+      /camera-carousel-transitioning/,
+    );
+    const orient = (portrait: boolean) =>
+      page.evaluate((value) => {
+        (
+          window as unknown as { setTestOrientation(value: boolean): void }
+        ).setTestOrientation(value);
+      }, portrait);
+    // Native orientation can arrive before the viewport dimensions change.
+    await orient(false);
+    await page.waitForTimeout(150);
+    await expect(stage).toHaveAttribute("data-stage-variant", "phone");
+    await expect(card).not.toHaveClass(/companion-landscape-immersive/);
+    expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
+      false,
+    );
+    await expect(card.locator(".companion-rotation-cover")).toHaveCount(0);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(stage).toHaveAttribute("data-stage-variant", "default");
+    await expect(card).not.toHaveClass(/companion-rotation-settling/);
+    expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
+      true,
+    );
+    const camera = (await card.locator("wzc-camera").boundingBox())!;
+    expect(camera.width / camera.height).toBeCloseTo(16 / 9, 3);
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      const lag = { width: 844, height: 390 };
+      Object.defineProperty(viewport, "width", {
+        configurable: true,
+        get: () => lag.width,
+      });
+      Object.defineProperty(viewport, "height", {
+        configurable: true,
+        get: () => lag.height,
+      });
+      const frames: Array<{
+        profile?: string;
+        ready: boolean;
+        height: number;
+        tileHeight: number;
+        overlap: boolean;
+        camera: string;
+        alignment: number;
+      }> = [];
+      let running = true;
+      const sample = () => {
+        const host = document.querySelector("camera-optics-card")!;
+        const stage =
+          host.shadowRoot?.querySelector<HTMLElement>(".stage-grid");
+        const list = host.shadowRoot
+          ?.querySelector("wzc-reviews")
+          ?.shadowRoot?.querySelector("wzc-activity-list")?.shadowRoot;
+        const scroll = list?.querySelector<HTMLElement>(".scroller");
+        const tiles = [
+          ...(list?.querySelectorAll<HTMLElement>(".tile") ?? []),
+        ].map((tile) => tile.getBoundingClientRect());
+        const cameraRoot =
+          host.shadowRoot?.querySelector("wzc-camera")?.shadowRoot;
+        const active = cameraRoot?.querySelector<HTMLElement>(
+          '.swiper-slide[aria-hidden="false"]',
+        );
+        const activeView = active?.querySelector(".camera-view") as
+          (HTMLElement & { entityId?: string }) | null;
+        const cameraBounds = cameraRoot
+          ?.querySelector(".camera-carousel")
+          ?.getBoundingClientRect();
+        if (stage && scroll && tiles.length)
+          frames.push({
+            profile: stage.dataset.stagePresentation,
+            ready: !host.classList.contains("companion-rotation-settling"),
+            height: scroll.getBoundingClientRect().height,
+            tileHeight: tiles[0].height,
+            overlap: tiles
+              .slice(1)
+              .some((box, index) => box.top < tiles[index].bottom - 1),
+            camera: activeView?.entityId ?? "",
+            alignment:
+              active && cameraBounds
+                ? Math.abs(
+                    active.getBoundingClientRect().left - cameraBounds.left,
+                  )
+                : Infinity,
+          });
+        if (running) requestAnimationFrame(() => setTimeout(sample, 0));
+      };
+      Object.assign(window, {
+        rotationFrames: frames,
+        setLagViewport: (height: number) => {
+          lag.width = 390;
+          lag.height = height;
+          viewport.dispatchEvent(new Event("resize"));
+        },
+        stopRotationFrames: () => {
+          running = false;
+          delete (viewport as unknown as Record<string, unknown>).width;
+          delete (viewport as unknown as Record<string, unknown>).height;
+          viewport.dispatchEvent(new Event("resize"));
+        },
+      });
+      requestAnimationFrame(() => setTimeout(sample, 0));
+    });
+    await orient(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const height of [500, 650, 844]) {
+      await page.evaluate(
+        (height) =>
+          (
+            window as unknown as { setLagViewport(height: number): void }
+          ).setLagViewport(height),
+        height,
+      );
+      await page.waitForTimeout(80);
+      if (height !== 844)
+        await expect(stage).toHaveAttribute("data-stage-variant", "default");
+    }
+    await expect(stage).toHaveAttribute("data-stage-variant", "phone");
+    await expect(card).not.toHaveClass(/companion-rotation-settling/);
+    const portraitFrames = await page.evaluate(async () => {
+      for (let frame = 0; frame < 10; frame++)
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+      const win = window as unknown as {
+        rotationFrames: Array<{
+          profile?: string;
+          ready: boolean;
+          height: number;
+          tileHeight: number;
+          overlap: boolean;
+          camera: string;
+          alignment: number;
+        }>;
+        stopRotationFrames(): void;
+      };
+      win.stopRotationFrames();
+      return win.rotationFrames.filter(
+        (frame) => frame.profile === "compact" && frame.ready,
+      );
+    });
+    expect(portraitFrames.length).toBeGreaterThanOrEqual(6);
+    expect(
+      portraitFrames.every((frame) => !frame.overlap),
+      JSON.stringify(portraitFrames),
+    ).toBe(true);
+    expect(
+      portraitFrames.every((frame) => frame.camera === "camera.back"),
+    ).toBe(true);
+    expect(
+      portraitFrames.every((frame) => frame.alignment <= 1),
+      JSON.stringify(portraitFrames),
+    ).toBe(true);
+    expect(
+      Math.max(...portraitFrames.map((frame) => frame.height)) -
+        Math.min(...portraitFrames.map((frame) => frame.height)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.max(...portraitFrames.map((frame) => frame.tileHeight)) -
+        Math.min(...portraitFrames.map((frame) => frame.tileHeight)),
+    ).toBeLessThanOrEqual(1);
+    await orient(false);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(stage).toHaveAttribute("data-stage-variant", "default");
+    await expect(card).not.toHaveClass(/companion-rotation-settling/);
+    // A retained card must settle a fresh viewport when HA reattaches it.
+    await card.evaluate((element) => {
+      Object.assign(window, { detachedRotationCard: element });
+      element.remove();
+    });
+    await page.evaluate(() => {
+      const element = (
+        window as unknown as { detachedRotationCard: HTMLElement }
+      ).detachedRotationCard;
+      if (
+        element
+          .shadowRoot!.querySelector(".companion-stage-dialog")!
+          .matches(":modal")
+      )
+        throw new Error("Detached Stage must leave the top layer.");
+      document.body.append(element);
+    });
+    await expect(card).toHaveClass(/companion-landscape-immersive/);
+    await expect(card).not.toHaveClass(/companion-rotation-settling/);
+    expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
+      true,
+    );
+    // Supersede pending work twice before the viewport completes its turn.
+    await orient(true);
+    await orient(false);
+    await orient(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(stage).toHaveAttribute("data-stage-variant", "phone");
+    await page.waitForTimeout(400);
+    await expect(card).not.toHaveClass(
+      /companion-landscape-immersive|companion-rotation-settling/,
+    );
+    expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
+      false,
+    );
+    await expect(card.locator(".companion-rotation-cover")).toHaveCount(0);
   });
 }

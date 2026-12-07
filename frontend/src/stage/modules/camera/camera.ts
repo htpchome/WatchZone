@@ -850,8 +850,8 @@ export class CameraModule extends LitElement {
 
   private _applyStageSize(): void {
     if (this.stageConstrained) {
-      this.style.blockSize = "100%";
-      this.style.removeProperty("aspect-ratio");
+      this.style.blockSize = "auto";
+      this.style.aspectRatio = "var(--wzc-camera-stage-aspect-ratio)";
     } else if (this._stageSize.resized) {
       this.style.blockSize = "auto";
       this.style.aspectRatio = String(1 / this._stageSize.heightRatio);
