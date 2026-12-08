@@ -126,6 +126,7 @@ class ManagedMediaSession {
   private _connection?: MediaConnection;
   private _abort?: AbortController;
   private _generation = 0;
+  private _resumeGeneration = 0;
   public leases = 0;
   private _options: MediaConnectionOptions = { initialMuted: true };
   private _documentHidden = false;
@@ -521,6 +522,7 @@ class ManagedMediaSession {
       this._setSnapshot(this._snapshot);
       return;
     }
+    this._resumeGeneration += 1;
     if (discard) {
       this.close();
       return;
@@ -548,13 +550,18 @@ class ManagedMediaSession {
     const connection = this._connection;
     if (!connection) return;
     const generation = this._generation;
+    const resumeGeneration = ++this._resumeGeneration;
     let proven = this._snapshot.usable === true;
     this._setSnapshot({
       ...this._snapshot,
       state: "connecting",
     });
     const settle = (error?: unknown): void => {
-      if (generation !== this._generation || connection !== this._connection)
+      if (
+        generation !== this._generation ||
+        resumeGeneration !== this._resumeGeneration ||
+        connection !== this._connection
+      )
         return;
       if (error) {
         this._closeConnection();

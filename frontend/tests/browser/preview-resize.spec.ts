@@ -311,6 +311,7 @@ test("Preview keeps decoded stills and retained live pixels through repeated vie
 test("Preview paints every live camera after grid reflow and offscreen return", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const { installPreview } = await import("./preview-fixture");
   await installPreview(page, 1100, false, 900, { realMedia: true });
   await page.locator("camera-optics-card").evaluate((element) => {

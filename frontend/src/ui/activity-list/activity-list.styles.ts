@@ -143,9 +143,7 @@ export const activityListStyles = css`
     margin-inline-start: auto;
   }
 
-  .reviews:not(.compact-dense)
-    .review-footer
-    :is(.analysis-title, .review-info) {
+  .reviews:not(.compact-dense) .review-footer .review-info {
     background: transparent;
     block-size: 1.5rem;
     border: 0;
@@ -155,20 +153,6 @@ export const activityListStyles = css`
     justify-content: center;
     padding: 0;
     position: relative;
-  }
-
-  .reviews:not(.compact-dense) .review-footer .analysis-title::before {
-    inset: 50% auto auto 50%;
-    min-inline-size: 2.75rem;
-    transform: translate(-50%, -50%);
-  }
-
-  .review-footer .analysis-title ha-icon {
-    --mdc-icon-size: 1.25rem;
-  }
-
-  .review-footer .analysis-title span {
-    display: none;
   }
 
   .viewport.compact-dense .metadata.zone {

@@ -204,7 +204,24 @@ export class CardLayoutController implements ReactiveController {
     this._scheduleMeasure();
   };
 
-  private readonly _scheduleMeasure = (): void => {
+  private readonly _scheduleMeasure = (event?: Event): void => {
+    if (
+      event?.type === "resize" &&
+      this._companionPortraitQuery &&
+      this._sizeBoundary
+    ) {
+      const portrait = this._companionPortraitQuery.matches;
+      if (
+        this._committedCompanionPortrait !== undefined &&
+        this._committedCompanionPortrait !== portrait &&
+        this._companionPendingPortrait !== portrait
+      )
+        this._beginCompanionSettlement(portrait);
+      if (this._companionPendingPortrait !== undefined)
+        void this._companionSettlement?.then((controller) =>
+          controller.refresh(),
+        );
+    }
     if (this._resizeFrame !== undefined)
       cancelAnimationFrame(this._resizeFrame);
     this._resizeFrame = requestAnimationFrame(() => {
@@ -227,10 +244,6 @@ export class CardLayoutController implements ReactiveController {
       if (bounds.width <= 0 || availableBlockSize <= 0) return;
       if (this._companionPortraitQuery) {
         const portrait = this._companionPortraitQuery.matches;
-        if (this._companionPendingPortrait !== undefined)
-          void this._companionSettlement?.then((controller) =>
-            controller.refresh(),
-          );
         if (
           !this._canUseCompanionTopLayer() &&
           bounds.width <= PHONE_STAGE_MAX_INLINE_SIZE

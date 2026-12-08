@@ -636,6 +636,52 @@ describe("MediaSessionManager", () => {
     manager.closeAll();
   });
 
+  it("ignores an abandoned resume failure after a second page handoff", async () => {
+    let failFirstResume!: (error: Error) => void;
+    let finishSecondResume!: () => void;
+    const close = vi.fn();
+    const resume = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            failFirstResume = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishSecondResume = resolve;
+          }),
+      );
+    const factory = vi.fn<ConnectionFactory>(async () => ({
+      stream: createStream(),
+      video: document.createElement("video"),
+      park: vi.fn(),
+      close,
+      resume,
+    }));
+    const manager = new MediaSessionManager(factory);
+    const api = createApi();
+    const first = manager.acquireHomeAssistant(api, "camera.front");
+    await vi.waitFor(() => expect(first.getSnapshot().state).toBe("live"));
+    first.markUsable();
+    first.release();
+    const preview = manager.acquireHomeAssistant(api, "camera.front");
+    preview.release();
+    const returned = manager.acquireHomeAssistant(api, "camera.front");
+    finishSecondResume();
+    await vi.waitFor(() => expect(returned.getSnapshot().state).toBe("live"));
+    failFirstResume(new Error("Abandoned presentation stopped advancing"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(close).not.toHaveBeenCalled();
+    expect(factory).toHaveBeenCalledOnce();
+    expect(returned.getSnapshot().state).toBe("live");
+    returned.release();
+    manager.closeAll();
+  });
+
   it("keeps a retained player ineligible until resume proves a fresh frame", async () => {
     let finishResume!: () => void;
     const resume = vi.fn(

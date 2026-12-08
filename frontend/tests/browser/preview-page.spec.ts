@@ -645,3 +645,88 @@ for (const mode of ["auto", "fill_container", "fit_viewport"] as const) {
     );
   });
 }
+
+test("retains a playing camera through repeated Preview round trips", async ({
+  page,
+}) => {
+  await installPreview(page, 1100, false, 900, {
+    realMedia: true,
+    validateResume: true,
+  });
+  const target = page.locator(
+    'wzc-camera-preview [data-entity-id="camera.preview_3"]',
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as {
+            previewFixture: { activity: Map<string, unknown> };
+          }
+        ).previewFixture.activity.has("camera.preview_3:reviews"),
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        previewFixture: {
+          activity: Map<string, (notification: unknown) => void>;
+        };
+      }
+    ).previewFixture.activity.get("camera.preview_3:reviews")?.({
+      cameraName: "preview_3",
+      classification: "alert",
+      id: "retention-review",
+      phase: "new",
+      topic: "reviews",
+    }),
+  );
+  await expect
+    .poll(() =>
+      target
+        .locator("video")
+        .evaluateAll((elements) =>
+          elements.some(
+            (element) => (element as HTMLVideoElement).currentTime > 0,
+          ),
+        ),
+    )
+    .toBe(true);
+  const createdFor = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            previewFixture: { created: string[] };
+          }
+        ).previewFixture.created.filter((id) => id === "camera.preview_3")
+          .length,
+    );
+  const originalCount = await createdFor();
+  for (let index = 0; index < 2; index += 1) {
+    await target.getByRole("button", { name: "Camera 3", exact: true }).click();
+    await expect(page.locator("wzc-camera")).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("wzc-camera video")
+          .evaluateAll((elements) =>
+            elements.some(
+              (element) =>
+                (element as HTMLVideoElement).currentTime > 0 &&
+                !(element as HTMLVideoElement).paused,
+            ),
+          ),
+      )
+      .toBe(true);
+    await page.waitForTimeout(4500);
+    expect(await createdFor()).toBe(originalCount);
+    await page
+      .locator("wzc-camera-navigation")
+      .getByRole("tab", { name: "All", exact: true })
+      .click();
+    await expect(target).toBeVisible();
+    expect(await createdFor()).toBe(originalCount);
+  }
+});

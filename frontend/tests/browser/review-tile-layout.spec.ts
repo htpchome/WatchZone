@@ -116,6 +116,17 @@ for (const scenario of [
     );
     const tile = list.locator('[data-activity-id="item-0"]');
     const dense = scenario.presentation === "compact-dense";
+    if (!dense && scenario.width > 600) {
+      await expect(tile.locator(".analysis-title span")).toBeVisible();
+      await expect(tile.locator(".analysis-title span")).toHaveText(
+        "Package delivered",
+      );
+      expect(
+        (await tile.locator(".analysis-title").boundingBox())!.width,
+      ).toBeGreaterThan(44);
+    } else {
+      await expect(tile.locator(".analysis-title span")).toBeHidden();
+    }
     const expectedHeight = (dense ? 5.4 : 6.3) * 16;
     const box = (await tile.boundingBox())!;
     expect(box.height).toBeCloseTo(expectedHeight, 1);

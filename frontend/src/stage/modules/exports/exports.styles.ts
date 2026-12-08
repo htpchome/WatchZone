@@ -351,6 +351,21 @@ export const exportsStyles = css`
     user-select: none;
   }
 
+  .list .thumbnail {
+    align-self: stretch;
+    block-size: auto;
+  }
+
+  .list .thumbnail img,
+  .case-thumbnail img {
+    position: absolute;
+    inset: 0;
+  }
+
+  .case-thumbnail {
+    position: relative;
+  }
+
   .grid .thumbnail {
     aspect-ratio: 16 / 9;
     block-size: auto;
@@ -451,10 +466,6 @@ export const exportsStyles = css`
   }
 
   ha-dropdown:not(:defined) > ha-dropdown-item {
-    display: none;
-  }
-
-  .export-compact-name {
     display: none;
   }
 
@@ -661,8 +672,7 @@ export const exportsStyles = css`
     .list .thumbnail {
       grid-column: 1;
       grid-row: 1 / -1;
-      align-self: center;
-      aspect-ratio: 16 / 9;
+      align-self: stretch;
       block-size: auto;
       inline-size: 100%;
       min-block-size: 0;
@@ -675,20 +685,8 @@ export const exportsStyles = css`
       padding: 0.4rem 0.6rem;
     }
 
-    .title {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-    }
-
-    .compact-name .export-name,
     .provider-name {
       display: none;
-    }
-
-    .export-compact-name {
-      display: inline;
     }
 
     .list .actions,
@@ -700,8 +698,7 @@ export const exportsStyles = css`
       padding: 0;
     }
 
-    .list .expanded-action,
-    .compact-camera-prefix {
+    .list .expanded-action {
       display: none;
     }
 

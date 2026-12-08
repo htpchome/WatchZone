@@ -514,7 +514,7 @@ export class ActivityList extends LitElement {
           ? html`<div class="review-footer">
               ${this._renderReviewState(item)}
               <span class="review-footer-actions">
-                ${this._renderAnalysis(item)} ${this._renderTracking(item)}
+                ${this._renderTracking(item)}
               </span>
             </div>`
           : this._renderTracking(item)
@@ -655,7 +655,7 @@ export class ActivityList extends LitElement {
   }
 
   private _renderReviewAside(item: ActivityListItem) {
-    const analysis = this._usesReviewFooter ? null : this._renderAnalysis(item);
+    const analysis = this._renderAnalysis(item);
     if (!analysis && !item.exportStatus) return null;
     return html`<div class="review-aside">
       ${analysis} ${this._renderExportStatus(item)}

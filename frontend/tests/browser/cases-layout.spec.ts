@@ -784,7 +784,7 @@ for (const [width, gap, font, activityGap] of [
   });
 }
 
-test("phone exports keep a wide proportional image and compact toolbar in portrait and landscape", async ({
+test("phone exports preserve the saved title and full-height thumbnail through rotation", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -811,8 +811,8 @@ test("phone exports keep a wide proportional image and compact toolbar in portra
       /companion-rotation-settling/,
     );
     await expectTileGeometry(tile, true);
-    await expect(tile.locator(".export-compact-name")).toHaveText("driveway");
-    await expect(tile.locator(".export-name")).toBeHidden();
+    await expect(tile.locator(".title")).toHaveText(generatedName);
+    await expect(tile.locator(".title")).toBeVisible();
     await expect(tile.locator(".provider-name")).toBeHidden();
     await expect
       .poll(async () => {
@@ -822,13 +822,21 @@ test("phone exports keep a wide proportional image and compact toolbar in portra
       })
       .toBeLessThan(0.02);
     const thumb = (await tile.locator(".thumbnail").boundingBox())!;
-    expect(thumb.width / thumb.height).toBeCloseTo(16 / 9, 1);
+    const bounds = (await tile.boundingBox())!;
+    expect(Math.abs(thumb.y - bounds.y)).toBeLessThan(1);
+    expect(Math.abs(thumb.height - bounds.height)).toBeLessThan(1);
+    expect(
+      await tile
+        .locator(".title")
+        .evaluate(
+          (element) => element.scrollHeight <= element.clientHeight + 1,
+        ),
+    ).toBe(true);
     const add = exports.getByRole("button", { name: "Add Case", exact: true });
     await expect(add).toBeVisible();
     expect((await add.boundingBox())!.width).toBeLessThanOrEqual(48);
     await expect(add.locator("span")).toHaveCount(0);
-    expect((await tile.boundingBox())!.height).toBeLessThan(115);
-    await expect(tile.locator(".compact-camera-prefix")).toBeHidden();
+
     await expect(
       tile.getByRole("button", { name: "More export actions" }),
     ).toBeVisible();

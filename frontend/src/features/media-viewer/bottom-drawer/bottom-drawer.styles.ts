@@ -18,20 +18,20 @@ export const bottomDrawerStyles = css`
     block-size: min(
       var(--wzc-recorded-media-drawer-open-height, 82dvh),
       calc(
-        var(--wzc-recorded-media-drawer-viewport-height, 100dvh) - env(
-            safe-area-inset-top,
-            0px
-          ) -
+        min(
+            var(--wzc-recorded-media-drawer-viewport-height, 100dvh),
+            100dvh
+          ) - env(safe-area-inset-top, 0px) -
           0.5rem
       )
     );
     inset: auto auto 0 0;
     margin: 0;
     max-block-size: calc(
-      var(--wzc-recorded-media-drawer-viewport-height, 100dvh) - env(
-          safe-area-inset-top,
-          0px
-        ) -
+      min(
+          var(--wzc-recorded-media-drawer-viewport-height, 100dvh),
+          100dvh
+        ) - env(safe-area-inset-top, 0px) -
         0.5rem
     );
     max-inline-size: 100vw;

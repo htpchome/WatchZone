@@ -11,6 +11,7 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    validateResume?: boolean;
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
     cameraGroups?: readonly string[] | null;
@@ -38,9 +39,30 @@ export async function installPreview(
     const recording = readFileSync(
       new URL("./fixtures/live-presentation.mp4", import.meta.url),
     );
-    await page.route("**/preview-live.mp4", (route) =>
-      route.fulfill({ body: recording, contentType: "video/mp4" }),
-    );
+    await page.route("**/preview-live.mp4", (route) => {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(
+        route.request().headers()["range"] ?? "",
+      );
+      if (!range)
+        return route.fulfill({
+          body: recording,
+          contentType: "video/mp4",
+          headers: { "Accept-Ranges": "bytes" },
+        });
+      const start = Number(range[1]);
+      const end = range[2]
+        ? Math.min(Number(range[2]), recording.length - 1)
+        : recording.length - 1;
+      return route.fulfill({
+        status: 206,
+        body: recording.subarray(start, end + 1),
+        contentType: "video/mp4",
+        headers: {
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${start}-${end}/${recording.length}`,
+        },
+      });
+    });
   }
   await page.goto("/");
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
@@ -48,6 +70,8 @@ export async function installPreview(
     .locator("camera-optics-card")
     .evaluate(async (element, options) => {
       const realMedia = options.realMedia === true;
+      const playbackPath = "/src/core/media-playback.ts";
+      const { resumeMediaElement } = await import(playbackPath);
       const card = element as HTMLElement & {
         hass: unknown;
         setConfig(config: unknown): void;
@@ -97,6 +121,8 @@ export async function installPreview(
             fixture.created.push(request.entityId);
             const video = document.createElement("video");
             video.muted = true;
+            video.defaultMuted = true;
+            video.autoplay = true;
             if (realMedia && request.key.includes(":hls:")) {
               video.playsInline = true;
               video.loop = true;
@@ -134,6 +160,12 @@ export async function installPreview(
                 video.pause();
               },
               resume: () => {
+                if (
+                  options.validateResume &&
+                  realMedia &&
+                  request.key.includes(":hls:")
+                )
+                  return resumeMediaElement(video);
                 void video.play().catch(() => undefined);
               },
             };

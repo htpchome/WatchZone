@@ -4277,7 +4277,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(mediumTileLayout.badgeEndPadding).toBeGreaterThanOrEqual(9);
   expect(mediumTileLayout.badgeEndPadding).toBeLessThanOrEqual(12);
   expect(mediumTileLayout.badgeWrap).toBe("nowrap");
-  expect(mediumTileLayout.titleVisible).toBe("none");
+  expect(mediumTileLayout.titleVisible).not.toBe("none");
 
   await page.setViewportSize({ height: 844, width: 615 });
   await expect(page.locator("camera-optics-card .stage-grid")).toHaveAttribute(
@@ -4846,7 +4846,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
         tileHeight: tileBounds.height,
         analysisHeight: aiBounds.height,
         statusHeight: statusBounds.height,
-        statusBeforeFooter: statusBounds.bottom <= aiBounds.top + 1,
+        statusAvoidsAnalysis: !overlap(statusBounds, aiBounds),
         contentContained:
           aiBounds.top >= tileBounds.top - 1 &&
           statusBounds.bottom <= tileBounds.bottom + 1,
@@ -4859,7 +4859,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     });
   expect(exportPresentation.tileTop).toBeCloseTo(exportTileBefore.top, 0);
   expect(exportPresentation.tileHeight).toBeCloseTo(exportTileBefore.height, 0);
-  expect(exportPresentation.statusBeforeFooter).toBe(true);
+  expect(exportPresentation.statusAvoidsAnalysis).toBe(true);
   expect(exportPresentation.contentContained).toBe(true);
   expect(exportPresentation.badgesUnobscured).toBe(true);
   expect(exportPresentation.statusHeight).toBeLessThanOrEqual(
@@ -8045,9 +8045,10 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
       tileScrollWidth: tile.scrollWidth,
     };
   });
-  expect(
-    compactGeometry.thumbnailWidth / compactGeometry.thumbnailHeight,
-  ).toBeCloseTo(16 / 9, 1);
+  expect(compactGeometry.thumbnailHeight).toBeCloseTo(
+    compactGeometry.tileHeight,
+    0,
+  );
   expect(
     compactGeometry.thumbnailWidth / compactGeometry.tileWidth,
   ).toBeCloseTo(0.42, 1);
