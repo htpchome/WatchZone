@@ -81,10 +81,9 @@ export class ActivityTakeoverToggle extends LitElement {
       : this.localize("camera.alert_takeover_unavailable");
     if (this.presentation === "overlay") {
       if (!this._activeCamera) return nothing;
-      const overlayVisible = this._activeCamera.overlayVisible;
-      const visible = enabled || overlayVisible;
+      const visible = this._activeCamera.overlayVisible;
       return html`<button
-        class=${["overlay-toggle", "wzc-media-overlay-button", visible ? "visible" : "", enabled ? "active" : "", enabled && !overlayVisible ? "dimmed" : ""].filter(Boolean).join(" ")}
+        class=${["overlay-toggle", "wzc-media-overlay-button", visible ? "visible" : "", enabled ? "active" : ""].filter(Boolean).join(" ")}
         type="button"
         ?disabled=${!available}
         ?inert=${!visible}

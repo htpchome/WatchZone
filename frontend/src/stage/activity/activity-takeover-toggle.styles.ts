@@ -38,10 +38,6 @@ export const activityTakeoverToggleStyles = [
       background: var(--wzc-media-overlay-hover-background);
     }
 
-    .overlay-toggle.active.dimmed {
-      opacity: var(--wzc-media-overlay-dimmed-opacity);
-    }
-
     .overlay-toggle.visible:disabled {
       cursor: not-allowed;
       opacity: var(--wzc-control-disabled-opacity);

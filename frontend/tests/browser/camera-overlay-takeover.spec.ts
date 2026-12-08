@@ -83,6 +83,15 @@ for (const scenario of [
     await overlay.click();
     await expect(overlay).toHaveAttribute("aria-pressed", "true");
     await expect(toolbar).toHaveAttribute("aria-pressed", "true");
+    await viewport.hover();
+    await page.mouse.move(0, 899);
+    await expect(overlay).toBeHidden();
+    await expect(overlay).toHaveAttribute("aria-hidden", "true");
+    await expect(overlay).toHaveAttribute("inert", "");
+    await expect(overlay).toHaveAttribute("aria-pressed", "true");
+    await viewport.hover();
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute("aria-pressed", "true");
     if (!scenario.phone && scenario.width === 480) {
       const original = await overlay.elementHandle();
       await page.setViewportSize({ width: 481, height: 900 });
@@ -90,6 +99,7 @@ for (const scenario of [
       await expect(toolbar).toBeVisible();
       await expect(toolbar).toHaveAttribute("aria-pressed", "true");
       await page.setViewportSize({ width: 480, height: 900 });
+      await viewport.hover();
       await expect(overlay).toBeVisible();
       await expect(overlay).toHaveAttribute("aria-pressed", "true");
       expect(
