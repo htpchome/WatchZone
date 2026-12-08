@@ -5,6 +5,7 @@ import {
   CAMERA_CONTROLS_TAG,
   MEDIA_CONTROL_EVENT,
   MEDIA_CONTROLS_TAG,
+  PTZ_TAG,
 } from "../../core/constants";
 import {
   englishLocalize,
@@ -16,6 +17,7 @@ import type {
   MediaControlEventDetail,
 } from "../../ui/media-overlay/controls";
 import "../../ui/media-overlay/controls";
+import type { CameraSessionContext } from "../camera-session-context";
 import { cameraControlsStyles } from "./controls-overlay.styles";
 
 const mediaControlsTag = unsafeStatic(MEDIA_CONTROLS_TAG);
@@ -56,9 +58,12 @@ function iconName(
 
 export class CameraControls extends LitElement {
   public static properties = {
+    cameraSession: { attribute: false },
+    entityId: { attribute: false },
     fullscreenActive: { attribute: false, type: Boolean },
     fullscreenSupported: { attribute: false, type: Boolean },
     muted: { attribute: false, type: Boolean },
+    mediaAvailable: { attribute: false, type: Boolean },
     localize: { attribute: false },
     pictureInPictureActive: { attribute: false, type: Boolean },
     pictureInPictureSupported: { attribute: false, type: Boolean },
@@ -69,9 +74,36 @@ export class CameraControls extends LitElement {
     visible: { reflect: true, type: Boolean },
   };
 
+  public cameraSession?: CameraSessionContext;
+  public entityId?: string;
+  private _actionContext?: CameraSessionContext;
+  private _unsubscribeActions?: () => void;
+
+  protected willUpdate(): void {
+    if (this._actionContext === this.cameraSession) return;
+    this._unsubscribeActions?.();
+    this._actionContext = this.cameraSession;
+    this._unsubscribeActions = this.cameraSession?.subscribeOverlayActions(() =>
+      this.requestUpdate(),
+    );
+  }
+
+  public disconnectedCallback(): void {
+    this._unsubscribeActions?.();
+    this._unsubscribeActions = undefined;
+    this._actionContext = undefined;
+    super.disconnectedCallback();
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
   public fullscreenActive = false;
   public fullscreenSupported = false;
   public muted = true;
+  public mediaAvailable = true;
   public localize: LocalizeFunction = englishLocalize;
   public pictureInPictureActive = false;
   public pictureInPictureSupported = false;
@@ -84,9 +116,16 @@ export class CameraControls extends LitElement {
   protected render() {
     const controls = CONTROLS.filter(
       (control) =>
+        (this.mediaAvailable || this.suspended) &&
         (control.action !== "suspend" || this.suspendSupported) &&
         (!this.suspended || control.action === "suspend"),
-    ).map((control) => this._controlDescriptor(control));
+    ).map((control): MediaControlDescriptor =>
+      this._controlDescriptor(control),
+    );
+    if (!this.suspended)
+      controls.push(
+        ...(this.cameraSession?.overlayActions(this.entityId) ?? []),
+      );
     return staticHtml`<${mediaControlsTag}
       .controls=${controls}
       .label=${this.localize("camera.controls")}
@@ -159,10 +198,17 @@ export class CameraControls extends LitElement {
   }
 
   private readonly _handleControl = (
-    event: CustomEvent<MediaControlEventDetail<CameraControlAction>>,
+    event: CustomEvent<
+      MediaControlEventDetail<CameraControlAction | typeof PTZ_TAG>
+    >,
   ): void => {
     event.stopPropagation();
-    this._dispatch(event.detail.action);
+    const action = this.cameraSession
+      ?.overlayActions(this.entityId)
+      .find((control) => control.action === event.detail.action);
+    if (action) action.activate();
+    else if (event.detail.action !== PTZ_TAG)
+      this._dispatch(event.detail.action);
   };
 
   private _dispatch(action: CameraControlAction): void {

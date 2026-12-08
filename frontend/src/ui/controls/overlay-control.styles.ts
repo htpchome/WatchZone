@@ -185,6 +185,11 @@ export const mediaOverlayControlButtonStyles = [
       min-block-size: 0;
     }
 
+    .control-button.toggle-active {
+      background: var(--wzc-media-overlay-active-background);
+      color: var(--wzc-media-overlay-active-color);
+    }
+
     .control-button svg {
       block-size: var(--wzc-control-icon-size);
       fill: currentcolor;

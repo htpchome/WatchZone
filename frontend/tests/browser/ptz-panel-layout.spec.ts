@@ -166,3 +166,109 @@ for (const platform of ["iOS", "Android"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("PTZ uses the square media rail and retains only its active toggle", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const contextPath = "/src/stage/camera-session-context.ts";
+    const ptzPath = "/src/stage/components/ptz/ptz.ts";
+    const controlsPath = "/src/stage/camera-presentation/controls-overlay.ts";
+    const tokensPath = "/src/styles/theme-tokens.ts";
+    const [{ CameraSessionContext }, { themeTokens }] = await Promise.all([
+      import(contextPath),
+      import(tokensPath),
+      import(ptzPath),
+      import(controlsPath),
+    ]);
+    const host = document.createElement("div");
+    host.id = "ptz-rail-fixture";
+    host.style.cssText = "position:fixed;inset:40px;container-type:inline-size";
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent =
+      themeTokens.cssText +
+      "wzc-camera-controls {position:absolute;right:0;top:0;width:44px;height:100%} wzc-ptz {position:absolute;right:70px;bottom:0}";
+    const context = new CameraSessionContext();
+    const controls = document.createElement(
+      "wzc-camera-controls",
+    ) as HTMLElement & {
+      cameraSession: unknown;
+      entityId: string;
+      visible: boolean;
+    };
+    controls.cameraSession = context;
+    controls.entityId = "camera.front";
+    controls.visible = true;
+    const ptz = document.createElement("wzc-ptz") as HTMLElement & {
+      cameraSession: unknown;
+      initialState: string;
+      cameras: unknown;
+      api: unknown;
+    };
+    ptz.cameraSession = context;
+    ptz.initialState = "closed";
+    ptz.cameras = [{ entityId: "camera.front", provider: "home_assistant" }];
+    ptz.api = {
+      identity: {},
+      callWS: async () => ({
+        supported: true,
+        pan: true,
+        tilt: true,
+        focus: false,
+        zoom: false,
+        presets: [],
+      }),
+      resolveUrl: (path: string) => path,
+      subscribeMessage: async () => () => undefined,
+    };
+    root.append(style, controls, ptz);
+    document.body.replaceChildren(host);
+    context.publish(
+      {},
+      {
+        available: true,
+        connection: "home_assistant",
+        entityId: "camera.front",
+        muted: true,
+        overlayVisible: true,
+        holdOverlay: () => () => undefined,
+        revealOverlay: () => undefined,
+        setMuted: () => undefined,
+        setTalkAudioActive: () => undefined,
+      },
+    );
+  });
+  const fixture = page.locator("#ptz-rail-fixture");
+  const controls = fixture.locator("wzc-camera-controls");
+  const toggle = controls.locator('button[data-control="wzc-ptz"]');
+  const mute = controls.locator('button[data-control="mute"]');
+  const dial = fixture.locator(".ptz-control");
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const [toggleBox, muteBox] = await Promise.all([
+    toggle.boundingBox(),
+    mute.boundingBox(),
+  ]);
+  expect(toggleBox!.width).toBe(muteBox!.width);
+  expect(toggleBox!.height).toBe(muteBox!.height);
+  expect(toggleBox!.x).toBe(muteBox!.x);
+  expect(toggleBox!.y).toBeGreaterThan(muteBox!.y);
+  await expect(toggle).toHaveCSS("border-radius", "4px");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(dial).toBeVisible();
+  await expect(fixture.locator(".center-toggle svg")).toHaveCount(0);
+  await expect(fixture.locator("button.center-toggle")).toHaveCount(0);
+  await controls.evaluate((element) => {
+    (element as HTMLElement & { visible: boolean }).visible = false;
+  });
+  await expect(mute).toBeHidden();
+  await expect(toggle).toBeVisible();
+  await expect(dial).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toBeHidden();
+  await expect(dial).toBeHidden();
+});

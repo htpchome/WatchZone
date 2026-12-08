@@ -66,8 +66,8 @@ export const ptzStyles = css`
   }
 
   .ptz-control.collapsed {
-    inline-size: var(--wzc-control-size);
-    block-size: var(--wzc-control-size);
+    inline-size: var(--wzc-camera-control-size);
+    block-size: var(--wzc-camera-control-size);
   }
 
   .ptz-control.expanded.visible {
@@ -177,13 +177,6 @@ export const ptzStyles = css`
     display: grid;
     place-items: center;
     padding: 0;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-
-  .center-toggle svg {
-    inline-size: var(--wzc-ptz-pad-center-icon-size);
-    block-size: var(--wzc-ptz-pad-center-icon-size);
     pointer-events: none;
   }
 
@@ -207,31 +200,6 @@ export const ptzStyles = css`
     line-height: 1;
     cursor: pointer;
     touch-action: none;
-  }
-
-  button.ptz-trigger {
-    position: relative;
-    grid-column: 1;
-    grid-row: 1;
-    --wzc-round-button-size: var(--wzc-control-size);
-    --wzc-round-button-background: var(--wzc-media-overlay-background);
-    --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
-    --wzc-round-button-hover-background: var(
-      --wzc-neutral-control-hover-background
-    );
-    --wzc-round-button-icon-size: var(--wzc-camera-control-icon-size);
-    --wzc-round-button-touch-action: manipulation;
-    inline-size: var(--wzc-control-size);
-    block-size: var(--wzc-control-size);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  button.ptz-trigger.visible {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
   }
 
   .ptz-toast {

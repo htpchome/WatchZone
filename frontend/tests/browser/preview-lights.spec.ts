@@ -95,6 +95,24 @@ for (const width of [390, 1100]) {
       expect(bounds?.height).toBeGreaterThan(picture?.height ?? 0);
     }
     const slider = panel.locator("ha-control-slider");
+    const sliderValue = () =>
+      slider.evaluate(
+        (element) => (element as HTMLElement & { value: number }).value,
+      );
+    await updateLight(page, "on", 51);
+    await expect.poll(sliderValue).toBe(20);
+    await updateLight(page, "off", 255);
+    await expect.poll(sliderValue).toBe(0);
+    await expect(panel.locator(".power-button")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await updateLight(page, "on", 51);
+    await expect.poll(sliderValue).toBe(20);
+    await expect(panel.locator(".power-button")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(slider).toHaveAttribute("vertical", "");
     await expect(slider).toHaveAttribute("show-handle", "");
     await slider.evaluate((element) =>

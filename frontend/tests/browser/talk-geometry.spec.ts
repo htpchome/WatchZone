@@ -190,8 +190,8 @@ for (const width of [390, 1100]) {
       connected.controls.x -
         connected.lightButton.x -
         connected.lightButton.width,
-      "light-to-talk gap follows the toolbar or narrow overlay layout",
-    ).toBeCloseTo(width < 600 ? 4 : 8, 1);
+      "light-to-talk gap follows the shared 8px dock spacing",
+    ).toBeCloseTo(8, 1);
     const centerButton = (await controls.locator(".center").boundingBox())!;
     expect(
       Math.abs(

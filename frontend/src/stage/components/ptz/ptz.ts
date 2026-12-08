@@ -17,7 +17,6 @@ import { releaseTouchFocus } from "../../../ui/controls/control-interaction";
 import { renderIcon, type IconName } from "../../../ui/icons";
 import { ToastManager } from "../../../ui/toast/manager";
 import { PressInteractionController } from "../../../ui/press";
-import { roundButtonStyles } from "../../../ui/controls/overlay-control.styles";
 import { OverlayInteractionController } from "../../overlay-interaction.controller";
 import {
   PtzSessionController,
@@ -66,7 +65,7 @@ export class PtzComponent extends LitElement {
   });
   private readonly _toasts = new ToastManager(this);
   private readonly _controlVisibilityMotion = new VisibilityMotion();
-  private readonly _triggerVisibilityMotion = new VisibilityMotion();
+  private _actionContext?: CameraSessionContext;
   private readonly _panelMotion = new OwnedMotion();
   private readonly _session = new PtzSessionController(this, {
     onFailure: (operation) => this._showFailure(operation),
@@ -105,6 +104,28 @@ export class PtzComponent extends LitElement {
       this.expanded = this.initialState === "open";
     }
     if (cameraEntityId !== undefined) this._lastCameraEntityId = cameraEntityId;
+    if (this._actionContext !== this.cameraSession) {
+      this._actionContext?.setOverlayAction(this, undefined);
+      this._actionContext = this.cameraSession;
+    }
+    this._actionContext?.setOverlayAction(
+      this,
+      this.isConnected &&
+        this.presentation === "overlay" &&
+        !hidden &&
+        camera &&
+        this._session.capability?.supported
+        ? {
+            action: PTZ_TAG,
+            entityId: camera.entityId,
+            icon: "ptz",
+            label: this.localize(this.expanded ? "ptz.collapse" : "ptz.expand"),
+            active: this.expanded,
+            keepVisible: this.expanded,
+            activate: this._toggleExpanded,
+          }
+        : undefined,
+    );
   }
 
   protected render() {
@@ -120,7 +141,9 @@ export class PtzComponent extends LitElement {
       return this._renderPanel(capability);
     }
     const visible =
-      camera.overlayVisible || this._activeDirection !== undefined;
+      this.expanded ||
+      camera.overlayVisible ||
+      this._activeDirection !== undefined;
     return staticHtml`<div class="ptz-layer">
       <${toastRegionTag}
         class="ptz-toast"
@@ -149,31 +172,6 @@ export class PtzComponent extends LitElement {
       >
         ${this._renderPad(capability, "overlay")}
       </div>
-      ${
-        !this.expanded
-          ? html`<button
-              class=${[
-                "ptz-trigger",
-                "round-button",
-                this._userToggled ? "user-toggled" : "",
-                visible ? "visible" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              type="button"
-              aria-hidden=${visible ? "false" : "true"}
-              aria-label=${this.localize("ptz.expand")}
-              ?inert=${!visible}
-              @pointerenter=${this._overlay.handlePointerEnter}
-              @pointerleave=${this._overlay.handlePointerLeave}
-              @pointerdown=${this._stopPropagation}
-              @pointerup=${releaseTouchFocus}
-              @click=${this._toggleExpanded}
-            >
-              ${renderIcon("ptz")}
-            </button>`
-          : nothing
-      }
     </div>`;
   }
 
@@ -181,23 +179,17 @@ export class PtzComponent extends LitElement {
     if (this.presentation === "panel") return;
     const control =
       this.renderRoot.querySelector<HTMLElement>(".ptz-control") ?? undefined;
-    const trigger =
-      this.renderRoot.querySelector<HTMLElement>(".ptz-trigger") ?? undefined;
     this._controlVisibilityMotion.update(
       control,
       control?.classList.contains("visible") ?? false,
     );
-    this._triggerVisibilityMotion.update(
-      trigger,
-      trigger?.classList.contains("visible") ?? false,
-    );
     if (control && changed.has("expanded") && this._userToggled) {
       const fromSize = this.expanded
-        ? "var(--wzc-control-size)"
+        ? "var(--wzc-camera-control-size)"
         : "var(--wzc-ptz-panel-size)";
       const toSize = this.expanded
         ? "var(--wzc-ptz-panel-size)"
-        : "var(--wzc-control-size)";
+        : "var(--wzc-camera-control-size)";
       this._panelMotion.start(
         control,
         {
@@ -211,7 +203,8 @@ export class PtzComponent extends LitElement {
 
   public disconnectedCallback(): void {
     this._controlVisibilityMotion.disconnect();
-    this._triggerVisibilityMotion.disconnect();
+    this._actionContext?.setOverlayAction(this, undefined);
+    this._actionContext = undefined;
     this._panelMotion.cancel();
     super.disconnectedCallback();
   }
@@ -264,7 +257,7 @@ export class PtzComponent extends LitElement {
   }
 
   private readonly _toggleExpanded = (): void => {
-    this._overlay.reveal();
+    this._stop();
     this._userToggled = true;
     this.expanded = !this.expanded;
   };
@@ -338,17 +331,7 @@ export class PtzComponent extends LitElement {
     })}
     ${
       presentation === "overlay"
-        ? html`<button
-            class="center-toggle"
-            type="button"
-            aria-label=${this.localize("ptz.collapse")}
-            ?disabled=${!this.expanded}
-            tabindex=${this.expanded ? "0" : "-1"}
-            @click=${this._toggleExpanded}
-            @pointerup=${releaseTouchFocus}
-          >
-            ${renderIcon("ptz")}
-          </button>`
+        ? html`<span class="center-toggle" aria-hidden="true"></span>`
         : html`<div class="center-hub">
             ${this._renderZoomButton("zoom_in", "+")}
             ${this._renderZoomButton("zoom_out", "−")}
@@ -392,7 +375,7 @@ export class PtzComponent extends LitElement {
   private readonly _stopPropagation = (event: Event): void =>
     event.stopPropagation();
 
-  static styles = [roundButtonStyles, ptzStyles];
+  static styles = ptzStyles;
 }
 
 if (!customElements.get(PTZ_TAG)) customElements.define(PTZ_TAG, PtzComponent);

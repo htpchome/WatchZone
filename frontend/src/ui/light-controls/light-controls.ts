@@ -42,7 +42,6 @@ export interface LightControlReference {
 /** Optional host-owned media-overlay interaction; the UI does not own cameras. */
 export interface LightControlInteraction {
   reveal(): void;
-  hold(): (() => void) | undefined;
   handlePointerEnter(event: PointerEvent): void;
   handlePointerLeave(event: PointerEvent): void;
   handleFocusIn(event: FocusEvent): void;
@@ -62,12 +61,11 @@ export class LightControls extends LitElement {
 
   private _longPressOpened = false;
   private _openLightId?: string;
+  private _dragBrightness?: number;
   private readonly _optimisticLevels = new Map<string, number>();
-  private _panelBrightness = 100;
   private _pendingLightIds = new Set<string>();
   private _pressLightId?: string;
   private _pressTimer?: ReturnType<typeof setTimeout>;
-  private _releaseOverlay?: () => void;
   private readonly _toasts = new ToastManager(this);
   private readonly _visibilityMotion = new VisibilityMotion();
   private readonly _popover = new AnchoredPopoverController(
@@ -113,8 +111,12 @@ export class LightControls extends LitElement {
     ) {
       this.resetInteraction();
     }
-    if (changed.has("hass") && changed.get("hass") !== undefined) {
-      this._optimisticLevels.clear();
+    const previousHass = changed.get("hass") as HomeAssistant | undefined;
+    if (changed.has("hass") && previousHass) {
+      for (const entityId of this._optimisticLevels.keys()) {
+        if (previousHass.states[entityId] !== this.hass?.states[entityId])
+          this._optimisticLevels.delete(entityId);
+      }
     }
   }
 
@@ -220,24 +222,20 @@ export class LightControls extends LitElement {
   ) {
     const name = lightName(entityId, entity);
     const level = this._displayLevel(entityId, entity);
+    const on = this._isOn(entityId, entity);
     const pending = this._pendingLightIds.has(entityId);
-    const title =
-      entity?.state === "on"
-        ? this.localize("light.turn_off", { name })
-        : this.localize("light.turn_on", { name });
+    const title = on
+      ? this.localize("light.turn_off", { name })
+      : this.localize("light.turn_on", { name });
     return html`<button
-      class=${
-        entity?.state === "on"
-          ? "round-button light-button on"
-          : "round-button light-button"
-      }
+      class=${on ? "round-button light-button on" : "round-button light-button"}
       type="button"
       data-light-id=${entityId}
       data-light-level=${String(level)}
       style=${`--wzc-light-level:${level}%`}
       title=${title}
       aria-label=${title}
-      aria-pressed=${entity?.state === "on" ? "true" : "false"}
+      aria-pressed=${on ? "true" : "false"}
       aria-haspopup="dialog"
       aria-expanded=${String(entityId === this._openLightId)}
       ?disabled=${!entity || pending}
@@ -270,7 +268,7 @@ export class LightControls extends LitElement {
     entity: HomeAssistantEntity | undefined,
   ) {
     const name = lightName(entityId, entity);
-    const on = entity?.state === "on";
+    const on = this._isOn(entityId, entity);
     return html`<div
       class="dimmer-panel"
       popover="manual"
@@ -284,10 +282,10 @@ export class LightControls extends LitElement {
         tooltip-mode="interaction"
         tooltip-position="top"
         unit="%"
-        min="1"
+        min="0"
         max="100"
         step="1"
-        .value=${this._panelBrightness}
+        .value=${this._displayLevel(entityId, entity)}
         .label=${this.localize("light.brightness", { name })}
         .locale=${this.hass?.locale}
         .disabled=${this._pendingLightIds.has(entityId)}
@@ -329,9 +327,24 @@ export class LightControls extends LitElement {
     entityId: string,
     entity: HomeAssistantEntity | undefined,
   ): number {
-    const optimistic = this._optimisticLevels.get(entityId);
+    const optimistic = this._previewLevel(entityId);
     if (optimistic !== undefined) return optimistic;
     return brightnessPercentage(entity);
+  }
+
+  private _isOn(
+    entityId: string,
+    entity: HomeAssistantEntity | undefined,
+  ): boolean {
+    const optimistic = this._previewLevel(entityId);
+    return optimistic === undefined ? entity?.state === "on" : optimistic > 0;
+  }
+
+  private _previewLevel(entityId: string): number | undefined {
+    return (
+      (this._openLightId === entityId ? this._dragBrightness : undefined) ??
+      this._optimisticLevels.get(entityId)
+    );
   }
 
   private readonly _handleKeyDown = (event: KeyboardEvent): void => {
@@ -378,45 +391,38 @@ export class LightControls extends LitElement {
   }
 
   private _openDimmer(entityId: string): void {
-    const entity = this.hass?.states[entityId];
+    this._dragBrightness = undefined;
     this._openLightId = entityId;
-    this._panelBrightness = Math.max(
-      1,
-      retainedBrightnessPercentage(entity) ?? 100,
-    );
-    this._releaseOverlay?.();
-    this._releaseOverlay = this.interaction?.hold();
     this.interaction?.reveal();
     this.requestUpdate();
   }
 
   private readonly _closeDimmer = (): void => {
+    this._dragBrightness = undefined;
     this._openLightId = undefined;
-    this._releaseOverlay?.();
-    this._releaseOverlay = undefined;
     this.requestUpdate();
   };
 
   private readonly _handleBrightnessMoved = (
     event: CustomEvent<{ value?: number }>,
   ): void => {
-    if (typeof event.detail.value !== "number") return;
-    this._panelBrightness = event.detail.value;
-    if (this._openLightId) {
-      this._optimisticLevels.set(this._openLightId, this._panelBrightness);
-    }
+    // HA emits undefined both on cancellation and immediately before commit.
+    this._dragBrightness = sliderLevel(event.detail.value);
     this.requestUpdate();
   };
 
   private readonly _handleBrightnessChange = (
     event: CustomEvent<{ value: number }>,
   ): void => {
-    if (!this._openLightId) return;
-    this._panelBrightness = event.detail.value;
-    this._optimisticLevels.set(this._openLightId, this._panelBrightness);
-    void this._callLight(this._openLightId, "turn_on", {
-      brightness_pct: this._panelBrightness,
-    });
+    const level = sliderLevel(event.detail.value);
+    if (!this._openLightId || level === undefined) return;
+    this._dragBrightness = undefined;
+    this._optimisticLevels.set(this._openLightId, level);
+    void this._callLight(
+      this._openLightId,
+      level === 0 ? "turn_off" : "turn_on",
+      level === 0 ? undefined : { brightness_pct: level },
+    );
   };
 
   private readonly _toggleFromButton = (event: Event): void => {
@@ -425,13 +431,14 @@ export class LightControls extends LitElement {
   };
 
   private async _toggle(entityId: string): Promise<void> {
+    if (this._pendingLightIds.has(entityId)) return;
     const entity = this.hass?.states[entityId];
-    const service = entity?.state === "on" ? "turn_off" : "turn_on";
+    const service = this._isOn(entityId, entity) ? "turn_off" : "turn_on";
     if (service === "turn_off") this._optimisticLevels.set(entityId, 0);
     else
       this._optimisticLevels.set(
         entityId,
-        retainedBrightnessPercentage(entity) ?? 100,
+        retainedBrightnessPercentage(entity) || 100,
       );
     this.requestUpdate();
     await this._callLight(entityId, service);
@@ -474,6 +481,12 @@ function lightName(
 ): string {
   const name = entity?.attributes.friendly_name;
   return typeof name === "string" && name.trim() ? name : entityId;
+}
+
+function sliderLevel(value: number | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.round(Math.max(0, Math.min(100, value)))
+    : undefined;
 }
 
 function brightnessPercentage(entity: HomeAssistantEntity | undefined): number {

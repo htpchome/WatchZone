@@ -15,6 +15,7 @@ import {
   playMediaElement,
   setMediaElementMuted,
 } from "../../../core/media-playback";
+import type { CameraSessionContext } from "../../camera-session-context";
 import type { MediaTransport } from "../../../core/media-session-manager";
 import {
   englishLocalize,
@@ -85,6 +86,7 @@ const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 /** Renders one camera's live presentation and owns browser presentation APIs. */
 export class CameraLivePresentation extends LitElement {
   public static properties = {
+    cameraSession: { attribute: false },
     active: { attribute: false, type: Boolean },
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
@@ -111,6 +113,8 @@ export class CameraLivePresentation extends LitElement {
     webRtcStream: { attribute: false },
     zoomKey: { attribute: false },
   };
+
+  public cameraSession?: CameraSessionContext;
 
   private _activeVideo?: HTMLVideoElement;
   private _attachedWebRtcVideo?: HTMLVideoElement;
@@ -395,9 +399,13 @@ export class CameraLivePresentation extends LitElement {
             : nothing
         }
         ${
-          this.controlsEnabled && (this.selected || this.suspended)
+          this.controlsEnabled &&
+          (this.selected || this.suspended || this.cameraSession)
             ? staticHtml`<${controlsTag}
                 class="player-tools swiper-no-swiping"
+                .cameraSession=${this.cameraSession}
+                .entityId=${this.zoomKey}
+                .mediaAvailable=${this.selected !== undefined}
                 .visible=${this.suspended || this._overlay.visible}
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}

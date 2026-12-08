@@ -20,6 +20,148 @@ describe("linked-light component", () => {
     vi.useRealTimers();
   });
 
+  for (const presentation of ["standard", "overlay", "metadata"] as const) {
+    it(`keeps the ${presentation} dimmer synchronized with state and cancelled drags`, async () => {
+      const callService = vi.fn(async () => undefined);
+      const element = await openLight(presentation, callService, "on", 51);
+      const slider = element.shadowRoot!.querySelector(
+        "ha-control-slider",
+      ) as HTMLElement & { value: number };
+      const power =
+        element.shadowRoot!.querySelector<HTMLButtonElement>(".power-button")!;
+      expect(slider.value).toBe(20);
+      expect(slider.getAttribute("min")).toBe("0");
+      expect(power.getAttribute("aria-pressed")).toBe("true");
+      expect(callService).not.toHaveBeenCalled();
+
+      const change = async (type: string, value?: number) => {
+        slider.dispatchEvent(new CustomEvent(type, { detail: { value } }));
+        await element.updateComplete;
+      };
+      await change("slider-moved", 70);
+      expect(slider.value).toBe(70);
+      await change("slider-moved");
+      expect(slider.value).toBe(20);
+      expect(callService).not.toHaveBeenCalled();
+      await change("value-changed", 70);
+      expect(callService).toHaveBeenLastCalledWith(
+        "light",
+        "turn_on",
+        { brightness_pct: 70 },
+        { entity_id: "light.porch" },
+      );
+      element.hass = {
+        ...element.hass!,
+        states: {
+          ...element.hass!.states,
+          "light.yard": {
+            entity_id: "light.yard",
+            state: "on",
+            attributes: {},
+          },
+        },
+      };
+      await element.updateComplete;
+      expect(slider.value).toBe(70);
+      await change("slider-moved", 85);
+      await change("slider-moved");
+      expect(slider.value).toBe(70);
+
+      await publishLight(element, "on", 51);
+      expect(slider.value).toBe(20);
+      await change("value-changed", 0);
+      expect(slider.value).toBe(0);
+      expect(power.getAttribute("aria-pressed")).toBe("false");
+      expect(callService).toHaveBeenLastCalledWith(
+        "light",
+        "turn_off",
+        undefined,
+        { entity_id: "light.porch" },
+      );
+      await publishLight(element, "off", 51);
+      expect(slider.value).toBe(0);
+      power.click();
+      await element.updateComplete;
+      expect(slider.value).toBe(20);
+      expect(power.getAttribute("aria-pressed")).toBe("true");
+      expect(callService).toHaveBeenLastCalledWith(
+        "light",
+        "turn_on",
+        undefined,
+        { entity_id: "light.porch" },
+      );
+      await publishLight(element, "on", 26);
+      expect(slider.value).toBe(10);
+      await publishLight(element, "off", 26);
+      expect(slider.value).toBe(0);
+    });
+  }
+
+  for (const brightness of [undefined, 0, 255]) {
+    it(`opens an off light at zero with retained brightness ${brightness}`, async () => {
+      const element = await openLight("standard", vi.fn(), "off", brightness);
+      expect(
+        (
+          element.shadowRoot!.querySelector(
+            "ha-control-slider",
+          ) as HTMLElement & { value: number }
+        ).value,
+      ).toBe(0);
+      expect(
+        element
+          .shadowRoot!.querySelector(".power-button")!
+          .getAttribute("aria-pressed"),
+      ).toBe("false");
+    });
+  }
+
+  it("reverts the open slider and power state after a failed command", async () => {
+    const element = await openLight(
+      "standard",
+      vi.fn(async () => {
+        throw new Error("Offline");
+      }),
+      "on",
+      51,
+    );
+    const slider = element.shadowRoot!.querySelector(
+      "ha-control-slider",
+    ) as HTMLElement & { value: number };
+    slider.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: 0 } }),
+    );
+    await element.updateComplete;
+    await Promise.resolve();
+    await element.updateComplete;
+    expect(slider.value).toBe(20);
+    expect(
+      element
+        .shadowRoot!.querySelector(".power-button")!
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("does not hold the camera overlay just because the dimmer is open", async () => {
+    const hold = vi.fn(() => vi.fn());
+    const context = new CameraSessionContext();
+    const element = document.createElement(LIGHT_TAG) as LightControlComponent;
+    element.cameraSession = context;
+    element.cameras = cameraLights({ "camera.front": ["light.porch"] });
+    element.presentation = "overlay";
+    element.hass = createHass(vi.fn());
+    document.body.append(element);
+    context.publish({}, { ...activeCamera("camera.front"), holdOverlay: hold });
+    await element.updateComplete;
+    pressKey(
+      element.shadowRoot!.querySelector(".light-button")!,
+      "ArrowUp",
+      "keydown",
+    );
+    await element.updateComplete;
+    expect(hold).not.toHaveBeenCalled();
+    expect(element.shadowRoot!.querySelector(".dimmer-panel")).not.toBeNull();
+  });
+
   it("hides only overlay light controls during finite playback and cancels an open dimmer", async () => {
     const context = new CameraSessionContext(),
       owner = {};
@@ -299,6 +441,53 @@ function cameraLights(
     cameraEntityId,
     lights: lightEntityIds.map((entityId) => ({ entityId })),
   }));
+}
+
+async function publishLight(
+  element: LightControlComponent,
+  state: string,
+  brightness?: number,
+) {
+  const hass = element.hass!;
+  element.hass = {
+    ...hass,
+    states: {
+      ...hass.states,
+      "light.porch": {
+        entity_id: "light.porch",
+        state,
+        attributes: {
+          friendly_name: "Porch",
+          ...(brightness === undefined ? {} : { brightness }),
+        },
+      },
+    },
+  };
+  await element.updateComplete;
+}
+
+async function openLight(
+  presentation: "standard" | "overlay" | "metadata",
+  callService: Parameters<typeof createHass>[0],
+  state: string,
+  brightness?: number,
+) {
+  const context = new CameraSessionContext();
+  const element = document.createElement(LIGHT_TAG) as LightControlComponent;
+  element.cameraSession = context;
+  element.cameras = cameraLights({ "camera.front": ["light.porch"] });
+  element.presentation = presentation;
+  element.hass = createHass(callService);
+  document.body.append(element);
+  context.publish({}, activeCamera("camera.front"));
+  await publishLight(element, state, brightness);
+  pressKey(
+    element.shadowRoot!.querySelector(".light-button")!,
+    "ArrowUp",
+    "keydown",
+  );
+  await element.updateComplete;
+  return element;
 }
 
 function createHass(

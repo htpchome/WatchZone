@@ -58,6 +58,7 @@ describe("PTZ component", () => {
     context.publish(owner, { ...cameraSession(), recordedPlayback: true });
     await element.updateComplete;
     expect(stop).toHaveBeenCalledOnce();
+    expect(context.overlayActions("camera.front")).toHaveLength(0);
     expect(element.shadowRoot!.querySelector(".ptz-control")).toBeNull();
     element.presentation = "panel";
     await element.updateComplete;
@@ -231,26 +232,22 @@ describe("PTZ component", () => {
     context.publish(owner, cameraSession());
 
     await vi.waitFor(() =>
-      expect(
-        element.shadowRoot?.querySelector("button.ptz-trigger"),
-      ).not.toBeNull(),
+      expect(context.overlayActions("camera.front")).toHaveLength(1),
     );
-    element.shadowRoot
-      ?.querySelector<HTMLButtonElement>("button.ptz-trigger")
-      ?.click();
+    context.overlayActions("camera.front")[0]!.activate();
     await element.updateComplete;
-    expect(
-      element.shadowRoot?.querySelector("button.center-toggle"),
-    ).not.toBeNull();
+    expect(element.shadowRoot?.querySelector(".center-toggle svg")).toBeNull();
+    expect(context.overlayActions("camera.front")[0]).toMatchObject({
+      active: true,
+      keepVisible: true,
+    });
 
     context.publish(owner, { ...cameraSession(), overlayVisible: false });
     await element.updateComplete;
     expect(element.expanded).toBe(true);
     context.publish(owner, cameraSession());
     await vi.waitFor(() =>
-      expect(
-        element.shadowRoot?.querySelector("button.center-toggle"),
-      ).not.toBeNull(),
+      expect(context.overlayActions("camera.front")[0]?.active).toBe(true),
     );
     expect(element.shadowRoot?.querySelector("button.ptz-trigger")).toBeNull();
   });
@@ -276,19 +273,18 @@ describe("PTZ component", () => {
     context.publish(owner, cameraSession());
 
     await vi.waitFor(() =>
-      expect(
-        element.shadowRoot?.querySelector("button.center-toggle"),
-      ).not.toBeNull(),
+      expect(context.overlayActions("camera.front")[0]?.active).toBe(true),
     );
-    element.shadowRoot
-      ?.querySelector<HTMLButtonElement>("button.center-toggle")
-      ?.click();
+    context.overlayActions("camera.front")[0]!.activate();
     await element.updateComplete;
     expect(element.expanded).toBe(false);
 
     context.publish(owner, { ...cameraSession(), overlayVisible: false });
     await element.updateComplete;
     expect(element.expanded).toBe(false);
+    expect(context.overlayActions("camera.front")[0]?.keepVisible).toBe(false);
+    element.remove();
+    expect(context.overlayActions("camera.front")).toHaveLength(0);
   });
 });
 

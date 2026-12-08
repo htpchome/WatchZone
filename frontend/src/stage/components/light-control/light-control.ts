@@ -23,7 +23,6 @@ export class LightControlComponent extends LightControls {
   private readonly _overlay = new OverlayInteractionController(this);
   private readonly _interaction: LightControlInteraction = {
     reveal: () => this._overlay.reveal(),
-    hold: () => this._activeCamera?.holdOverlay(),
     handlePointerEnter: this._overlay.handlePointerEnter,
     handlePointerLeave: this._overlay.handlePointerLeave,
     handleFocusIn: this._overlay.handleFocusIn,

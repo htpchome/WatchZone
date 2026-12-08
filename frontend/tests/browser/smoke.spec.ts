@@ -9528,8 +9528,10 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     .first();
   const talkButton = talk.locator("button.inactive");
   const ptzControl = ptz.locator(".ptz-control");
-  const ptzCollapse = ptz.locator("button.center-toggle");
-  const ptzTrigger = ptz.locator("button.ptz-trigger");
+  const ptzTrigger = selectedLiveViewport.locator(
+    'wzc-media-controls button[data-control="wzc-ptz"]',
+  );
+  const ptzCollapse = ptzTrigger;
   const ptzRightButton = ptz.locator("button.right");
   const lightButton = lights.locator(".light-button");
   const talkIcon = talkButton.locator(":scope > svg");
@@ -10474,10 +10476,19 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     lowerAreaBox.x + lowerAreaBox.width,
     0,
   );
-  expect(
-    initialPtzTriggerBox.x + initialPtzTriggerBox.width,
-  ).toBeLessThanOrEqual(lowerAreaBox.x + lowerAreaBox.width + 1);
-  expect(initialPtzTriggerBox.x).toBeGreaterThanOrEqual(lowerAreaBox.x);
+  const sharedControlSize = await ptzTrigger.evaluate(
+    (button) =>
+      Number.parseFloat(
+        getComputedStyle(button).getPropertyValue("--wzc-camera-control-size"),
+      ) *
+      (getComputedStyle(button)
+        .getPropertyValue("--wzc-camera-control-size")
+        .includes("rem")
+        ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+        : 1),
+  );
+  expect(initialPtzTriggerBox.width).toBeCloseTo(sharedControlSize, 1);
+  expect(initialPtzTriggerBox.height).toBeCloseTo(sharedControlSize, 1);
   expect(
     currentPtzControlBox.x + currentPtzControlBox.width,
   ).toBeLessThanOrEqual(lowerAreaBox.x + lowerAreaBox.width + 1);
@@ -10763,8 +10774,10 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       expect(mobileTopControlGap).toBeGreaterThan(0);
       expect(mobileTopControlGap).toBeLessThanOrEqual(desktopTopControlGap);
       expect(mobilePickerBox.width).toBeLessThan(cameraPickerBox.width);
-      expect(mobilePickerBox.height).toBeLessThan(cameraPickerBox.height);
-      expect(mobileSlideshowBox.height).toBeLessThan(slideshowButtonBox.height);
+      expect(mobilePickerBox.height).toBe(30);
+      expect(cameraPickerBox.height).toBe(44);
+      expect(mobileSlideshowBox.height).toBe(30);
+      expect(slideshowButtonBox.height).toBe(44);
       expect(mobileSlideshowBox.width).toBeCloseTo(
         mobileSlideshowBox.height,
         1,
@@ -11012,10 +11025,15 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         );
       });
       await page.mouse.move(0, 0);
-      await expect(ptzControl).toBeHidden({
-        timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
-      });
-      await expect(ptz.locator("button.ptz-trigger")).toHaveCount(0);
+      await expect(
+        selectedLiveViewport.locator(
+          'wzc-media-controls button[data-control="snapshot"]',
+        ),
+      ).toHaveCount(0);
+      await expect(ptzControl).toBeVisible();
+      await expect(ptzTrigger).toBeVisible();
+      await expect(ptzTrigger).toHaveAttribute("aria-pressed", "true");
+      await expect(ptz.locator(".center-toggle svg")).toHaveCount(0);
       await expect(lights.locator(".light-stack")).toHaveCSS(
         "pointer-events",
         "none",

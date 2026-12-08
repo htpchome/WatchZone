@@ -205,6 +205,7 @@ export class CameraView extends LitElement {
       >
         <${presentationTag}
                 .active=${this.interactionActive}
+                .cameraSession=${this.publishSession && !this._recording.active ? this.cameraSession : undefined}
                 class=${this._recording.element ? "live-presentation covered" : "live-presentation"}
                 ?inert=${this._recording.active}
                 .available=${this.connect && this.available}

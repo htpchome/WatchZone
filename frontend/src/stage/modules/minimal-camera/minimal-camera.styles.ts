@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { responsiveWidths } from "../../../styles/responsive-widths";
 import {
   mediaOverlayBadgeSizingStyles,
   mediaOverlayBadgeSurfaceStyles,
@@ -325,6 +326,13 @@ const minimalCameraComponentStyles = css`
   .dialog-close:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 1px;
+  }
+
+  @container (max-width: ${responsiveWidths.narrow}) {
+    .live-dialog-media {
+      --wzc-live-dialog-control-size: var(--wzc-camera-compact-control-size);
+      --wzc-live-dialog-control-icon-size: 1.15rem;
+    }
   }
 
   .live-dialog-media {

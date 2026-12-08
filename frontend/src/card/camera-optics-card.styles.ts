@@ -352,7 +352,7 @@ export const cardStyles = css`
 
   @container (max-width: ${responsiveWidths.narrow}) {
     .stage-grid {
-      --wzc-camera-control-size: 1.875rem;
+      --wzc-camera-control-size: var(--wzc-camera-compact-control-size);
       --wzc-camera-control-icon-size: 1.15rem;
       --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
       --wzc-round-button-size: var(--wzc-camera-control-size);
@@ -365,7 +365,6 @@ export const cardStyles = css`
           var(--wzc-camera-overlay-block-inset)
       );
       --wzc-camera-overlay-metadata-row-size: 1.25rem;
-      --wzc-control-dock-gap: 0.25rem;
       --wzc-camera-switcher-inline-size: 7.125rem;
       --wzc-slideshow-control-inline-size: calc(
         var(--wzc-camera-control-size) + 2.2rem

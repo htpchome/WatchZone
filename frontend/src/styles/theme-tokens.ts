@@ -303,6 +303,8 @@ export const themeTokens = css`
       var(--ha-color-neutral-50, #737373) 84%,
       transparent
     );
+    --wzc-media-overlay-active-background: var(--wzc-color-primary);
+    --wzc-media-overlay-active-color: var(--wzc-color-on-primary);
     --wzc-media-overlay-border-color: var(--ha-color-neutral-30, #4a4a4a);
     --wzc-media-overlay-radius: var(--wzc-radius-small);
     --wzc-media-action-radius: 4px;
@@ -314,11 +316,12 @@ export const themeTokens = css`
       var(--wzc-media-overlay-color) 45%,
       transparent
     );
-    --wzc-camera-control-size: 2.75rem;
+    --wzc-camera-control-size: 44px;
+    --wzc-camera-compact-control-size: 30px;
     --wzc-camera-control-icon-size: 1.65rem;
-    --wzc-live-dialog-control-size: clamp(2.25rem, 5cqi, 2.75rem);
-    --wzc-live-dialog-control-icon-size: clamp(1.35rem, 3cqi, 1.65rem);
-    --wzc-camera-lower-control-size: 2.75rem;
+    --wzc-live-dialog-control-size: 44px;
+    --wzc-live-dialog-control-icon-size: var(--wzc-camera-control-icon-size);
+    --wzc-camera-lower-control-size: var(--wzc-camera-control-size);
     --wzc-camera-lower-control-icon-size: 1.65rem;
     --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
     --wzc-round-button-size: var(--wzc-camera-control-size);
@@ -348,7 +351,7 @@ export const themeTokens = css`
     --wzc-camera-overlay-grid-rows: var(--wzc-camera-overlay-top-row-size)
       minmax(0, 1fr) var(--wzc-camera-overlay-lower-row-size)
       var(--wzc-camera-overlay-metadata-row-size);
-    --wzc-control-dock-gap: 0.5rem;
+    --wzc-control-dock-gap: 8px;
     --wzc-camera-switcher-inline-size: clamp(
       calc(var(--wzc-camera-control-size) + var(--wzc-camera-control-size)),
       20cqi,
@@ -359,7 +362,7 @@ export const themeTokens = css`
     );
     --wzc-carousel-navigation-opacity: 72%;
     --wzc-carousel-navigation-hover-opacity: 100%;
-    --wzc-carousel-navigation-icon-size: 2.75rem;
+    --wzc-carousel-navigation-icon-size: var(--wzc-camera-control-size);
     --wzc-selection-bar-color: var(--wzc-color-text-1);
     --wzc-selection-bar-background: var(--wzc-media-tile-background);
     --wzc-selection-bar-shadow: var(--wzc-shadow-small);
@@ -684,7 +687,7 @@ export const themeTokens = css`
     --wzc-ptz-preset-border-color: var(--wzc-color-border-control);
     --wzc-ptz-preset-hover-background: var(--wzc-color-fill-primary);
     --wzc-ptz-preset-radius: var(--wzc-radius-pill);
-    --wzc-light-control-gap: 0.5rem;
+    --wzc-light-control-gap: var(--wzc-control-dock-gap);
     --wzc-light-fill-color: var(--wzc-color-primary);
     --wzc-light-panel-background: var(--wzc-popover-background);
     --wzc-light-panel-backdrop-filter: var(--wzc-popover-backdrop-filter);

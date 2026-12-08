@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 
 for (const size of [
   { width: 1100, height: 800 },
@@ -36,7 +37,7 @@ for (const size of [
             "light.one": {
               entity_id: "light.one",
               state: "on",
-              attributes: { friendly_name: "Porch Light", brightness: 128 },
+              attributes: { friendly_name: "Porch Light", brightness: 51 },
             },
             "light.two": {
               entity_id: "light.two",
@@ -60,13 +61,32 @@ for (const size of [
       const powerStates = new Map<number, unknown>();
       for (const presentation of ["standard", "overlay", "metadata"]) {
         await lights.evaluate((element, presentation) => {
-          (element as HTMLElement & { presentation: string }).presentation =
-            presentation;
+          const control = element as HTMLElement & {
+            presentation: string;
+            hass: { states: Record<string, object> };
+          };
+          control.presentation = presentation;
+          control.hass = {
+            ...control.hass,
+            states: Object.fromEntries(
+              Object.entries(control.hass.states).map(([id, state]) => [
+                id,
+                { ...state },
+              ]),
+            ),
+          };
         }, presentation);
         for (const index of [0, 1]) {
           const trigger = lights.locator(".light-button").nth(index);
           await trigger.press("ArrowUp");
           await expect(panel).toBeVisible();
+          expect(
+            await panel
+              .locator("ha-control-slider")
+              .evaluate(
+                (element) => (element as HTMLElement & { value: number }).value,
+              ),
+          ).toBe(index === 0 ? 20 : 0);
           await expect
             .poll(() =>
               panel.evaluate((element) => element.matches(":popover-open")),
@@ -215,3 +235,45 @@ test("open dimmer stays actionable through Companion Stage rotation", async ({
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 });
+
+for (const width of [390, 1100]) {
+  test(`open dimmer does not pin unrelated live overlays at ${width}px`, async ({
+    page,
+  }) => {
+    await installPreview(page, width, width === 390, 900);
+    await page
+      .locator('wzc-camera-preview [data-entity-id="camera.preview_1"]')
+      .getByRole("button", { name: "Camera 1", exact: true })
+      .click();
+    const card = page.locator("camera-optics-card");
+    const viewport = card
+      .locator("wzc-camera .swiper-slide-active wzc-camera-live .viewport")
+      .first();
+    await viewport.hover();
+    const actions = card
+      .locator(
+        'wzc-camera .swiper-slide-active wzc-camera-controls button[data-control="mute"]',
+      )
+      .first();
+    await expect(actions).toBeVisible();
+    const lights = card.locator("wzc-light-control");
+    const trigger = lights.locator(".light-button").first();
+    await expect(trigger).toBeVisible();
+    const bounds = (await trigger.boundingBox())!;
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    const panel = lights.locator(".dimmer-panel");
+    await expect(panel).toBeVisible();
+    await page.mouse.move(0, 899);
+    await expect(actions).toBeHidden({
+      timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1500,
+    });
+    await expect(panel).toBeVisible();
+    await expect(panel.locator("ha-control-slider")).toBeEnabled();
+  });
+}
