@@ -226,6 +226,11 @@ export class CardLayoutController implements ReactiveController {
       );
       if (bounds.width <= 0 || availableBlockSize <= 0) return;
       if (this._companionPortraitQuery) {
+        const portrait = this._companionPortraitQuery.matches;
+        if (this._companionPendingPortrait !== undefined)
+          void this._companionSettlement?.then((controller) =>
+            controller.refresh(),
+          );
         if (
           !this._canUseCompanionTopLayer() &&
           bounds.width <= PHONE_STAGE_MAX_INLINE_SIZE
@@ -236,7 +241,6 @@ export class CardLayoutController implements ReactiveController {
             this._commitCompanionProfile(true);
           return;
         }
-        const portrait = this._companionPortraitQuery.matches;
         if (
           this._committedCompanionPortrait === undefined &&
           portrait &&
@@ -277,12 +281,24 @@ export class CardLayoutController implements ReactiveController {
         this._companionPendingPortrait = undefined;
         return;
       }
-      controller.start(boundary, portrait, (geometry) => {
-        if (transaction !== this._companionTransaction) return;
-        this._companionPendingPortrait = undefined;
-        if (this._companionPortraitQuery?.matches !== portrait) return;
-        this._commitCompanionProfile(portrait, geometry);
-      });
+      controller.start(
+        boundary,
+        portrait,
+        (geometry) => {
+          if (transaction !== this._companionTransaction) return;
+          this._viewportFit.useLayoutViewport(true);
+          this._presentCompanionProfile(portrait, geometry);
+          void this._finishCompanionProfileCommit(transaction, false);
+        },
+        (geometry) => {
+          if (transaction !== this._companionTransaction) return;
+          this._companionPendingPortrait = undefined;
+          if (this._companionPortraitQuery?.matches !== portrait) return;
+          this._viewportFit.useLayoutViewport(false);
+          this._presentCompanionProfile(portrait, geometry);
+          void this._finishCompanionProfileCommit(transaction);
+        },
+      );
     });
   }
 
@@ -290,9 +306,17 @@ export class CardLayoutController implements ReactiveController {
     portrait: boolean,
     geometry?: CompanionStageGeometry,
   ): void {
+    const transaction = ++this._companionTransaction;
+    this._presentCompanionProfile(portrait, geometry);
+    void this._finishCompanionProfileCommit(transaction);
+  }
+
+  private _presentCompanionProfile(
+    portrait: boolean,
+    geometry?: CompanionStageGeometry,
+  ): void {
     const immersive =
       !portrait && Boolean(geometry) && this._canUseCompanionTopLayer();
-    const transaction = ++this._companionTransaction;
     if (immersive && geometry) {
       this._applyCompanionImmersiveGeometry(geometry);
       this._host.classList.add("companion-landscape-immersive");
@@ -301,16 +325,20 @@ export class CardLayoutController implements ReactiveController {
     else this._releaseCompanionTopLayer();
     this._committedCompanionPortrait = portrait;
     this._setLayoutProfile(companionStageLayoutProfile(portrait));
-    void this._finishCompanionProfileCommit(transaction);
   }
 
   private async _finishCompanionProfileCommit(
     transaction: number,
+    settled = true,
   ): Promise<void> {
     await this._host.updateComplete;
     if (transaction !== this._companionTransaction) return;
-    this._host.classList.remove("companion-rotation-settling");
-    this._host.dispatchEvent(new Event(CARD_PRESENTATION_CHANGE_EVENT));
+    if (settled) this._host.classList.remove("companion-rotation-settling");
+    this._host.dispatchEvent(
+      new CustomEvent(CARD_PRESENTATION_CHANGE_EVENT, {
+        detail: { settled },
+      }),
+    );
     this._scheduleMeasure();
   }
 
@@ -331,11 +359,7 @@ export class CardLayoutController implements ReactiveController {
   }
 
   private _releaseCompanionTopLayer(): void {
-    ++this._companionTransaction;
-    this._host.classList.remove(
-      "companion-landscape-immersive",
-      "companion-rotation-settling",
-    );
+    this._host.classList.remove("companion-landscape-immersive");
     for (const [property] of IMMERSIVE_GEOMETRY_PROPERTIES) {
       this._host.style.removeProperty(property);
     }
@@ -344,6 +368,7 @@ export class CardLayoutController implements ReactiveController {
 
   private _cancelCompanionSettlement(): void {
     ++this._companionTransaction;
+    this._viewportFit.useLayoutViewport(false);
     this._companionPendingPortrait = undefined;
     this._host.classList.remove("companion-rotation-settling");
     void this._companionSettlement?.then((controller) => {
@@ -378,7 +403,7 @@ export class CardLayoutController implements ReactiveController {
 
   private _leaveCompanionTopLayer(): void {
     const dialog = this._stageDialog;
-    if (!dialog) return;
+    if (!dialog || !this._stageDialogModal) return;
     if (dialog.open) dialog.close();
     if (dialog.isConnected) dialog.show();
     dialog.removeAttribute("aria-modal");

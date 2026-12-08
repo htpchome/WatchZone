@@ -447,6 +447,7 @@
   "exports.sort_date": "Sort by date",
   "exports.sort_date_descending": "Newest first",
   "exports.sort_date_ascending": "Oldest first",
+  "exports.more_actions": "More export actions",
   "exports.edit_title": "Edit title",
   "exports.title": "Export title",
   "exports.cancel": "Cancel",

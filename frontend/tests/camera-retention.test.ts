@@ -112,10 +112,13 @@ describe("camera presentation retention", () => {
       timestamp: 100,
       scrubbing: true,
     });
-    await vi.waitFor(() =>
-      expect(
-        view.shadowRoot?.querySelector("wzc-recording-stage"),
-      ).not.toBeNull(),
+    // This is the first cold import of the recorded-media graph in this file.
+    await vi.waitFor(
+      () =>
+        expect(
+          view.shadowRoot?.querySelector("wzc-recording-stage"),
+        ).not.toBeNull(),
+      { timeout: 4000 },
     );
     const stage = view.shadowRoot!.querySelector(
       "wzc-recording-stage",

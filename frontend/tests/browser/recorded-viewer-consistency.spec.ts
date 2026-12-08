@@ -280,3 +280,41 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect(shell).toHaveCount(0);
   });
 }
+
+for (const dark of [false, true]) {
+  test(`drawer resize handle keeps the drawer surface outside the dark video canvas (${dark ? "dark" : "light"})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installRecordings(page, { dark, phone: true });
+    await page
+      .getByRole("navigation", { name: "Activity modules", exact: true })
+      .getByRole("button", { name: "Reviews", exact: true })
+      .click();
+    await page.locator("wzc-reviews .tile-player").first().click();
+    const drawer = page.locator("wzc-recorded-media-bottom-drawer");
+    await settled(drawer);
+    const player = drawer.locator("wzc-recorded-video-player");
+    await expect(player).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(player.locator('slot[name="media-resize-handle"]')).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    await expect(player.locator(".viewport")).not.toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    const handle = drawer.locator(".media-resize-handle");
+    const before = (await player.locator(".viewport").boundingBox())!;
+    await handle.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect
+      .poll(
+        async () => (await player.locator(".viewport").boundingBox())!.height,
+      )
+      .toBeGreaterThan(before.height + 4);
+    await page.screenshot({
+      path: `/tmp/dev168-drawer-${dark ? "dark" : "light"}.png`,
+    });
+  });
+}

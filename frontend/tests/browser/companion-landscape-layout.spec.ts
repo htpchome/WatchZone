@@ -448,6 +448,8 @@ for (const platform of ["iphone", "android"] as const) {
       });
       const frames: Array<{
         profile?: string;
+        portrait: boolean;
+        modal: boolean;
         ready: boolean;
         height: number;
         tileHeight: number;
@@ -480,6 +482,10 @@ for (const platform of ["iphone", "android"] as const) {
         if (stage && scroll && tiles.length)
           frames.push({
             profile: stage.dataset.stagePresentation,
+            portrait: innerWidth <= innerHeight,
+            modal: host
+              .shadowRoot!.querySelector(".companion-stage-dialog")!
+              .matches(":modal"),
             ready: !host.classList.contains("companion-rotation-settling"),
             height: scroll.getBoundingClientRect().height,
             tileHeight: tiles[0].height,
@@ -523,8 +529,11 @@ for (const platform of ["iphone", "android"] as const) {
         height,
       );
       await page.waitForTimeout(80);
-      if (height !== 844)
-        await expect(stage).toHaveAttribute("data-stage-variant", "default");
+      // Portrait is visible while the native visual viewport catches up.
+      await expect(stage).toHaveAttribute("data-stage-variant", "phone");
+      expect(
+        await dialog.evaluate((element) => element.matches(":modal")),
+      ).toBe(false);
     }
     await expect(stage).toHaveAttribute("data-stage-variant", "phone");
     await expect(card).not.toHaveClass(/companion-rotation-settling/);
@@ -536,6 +545,8 @@ for (const platform of ["iphone", "android"] as const) {
       const win = window as unknown as {
         rotationFrames: Array<{
           profile?: string;
+          portrait: boolean;
+          modal: boolean;
           ready: boolean;
           height: number;
           tileHeight: number;
@@ -546,9 +557,18 @@ for (const platform of ["iphone", "android"] as const) {
         stopRotationFrames(): void;
       };
       win.stopRotationFrames();
-      return win.rotationFrames.filter(
-        (frame) => frame.profile === "compact" && frame.ready,
+      const visiblePortrait = win.rotationFrames.filter(
+        (frame) => frame.portrait,
       );
+      if (
+        visiblePortrait.some(
+          (frame) => frame.profile !== "compact" || frame.modal,
+        )
+      )
+        throw new Error(
+          `Stale landscape painted in portrait: ${JSON.stringify(visiblePortrait)}`,
+        );
+      return visiblePortrait;
     });
     expect(portraitFrames.length).toBeGreaterThanOrEqual(6);
     expect(

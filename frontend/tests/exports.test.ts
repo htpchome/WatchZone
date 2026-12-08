@@ -210,7 +210,7 @@ describe("exports module", () => {
     const processing = [
       ...(module.shadowRoot?.querySelectorAll<HTMLElement>(".tile") ?? []),
     ].find((tile) => tile.textContent?.includes("Driveway vehicle"));
-    expect(processing?.querySelectorAll("button:disabled")).toHaveLength(4);
+    expect(processing?.querySelectorAll("button:disabled")).toHaveLength(5);
 
     exportFilter.setSortDirection("exports-module", "ascending");
     await module.updateComplete;

@@ -366,8 +366,9 @@ async function expectTileGeometry(
         textRight: text.right,
         actionTop: actions.top,
         actionLeft: actions.left,
-        contained: [...element.querySelectorAll(".actions button")].every(
-          (button) => {
+        contained: [...element.querySelectorAll(".actions button")]
+          .filter((button) => button.getBoundingClientRect().width > 0)
+          .every((button) => {
             const a = button.getBoundingClientRect();
             return (
               a.width >= 44 &&
@@ -377,11 +378,11 @@ async function expectTileGeometry(
               a.top >= b.top - 1 &&
               a.bottom <= b.bottom + 1
             );
-          },
-        ),
+          }),
         bounds: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
-        buttons: [...element.querySelectorAll(".actions button")].map(
-          (button) => {
+        buttons: [...element.querySelectorAll(".actions button")]
+          .filter((button) => button.getBoundingClientRect().width > 0)
+          .map((button) => {
             const a = button.getBoundingClientRect();
             return {
               label: button.getAttribute("aria-label"),
@@ -392,8 +393,7 @@ async function expectTileGeometry(
               right: a.right,
               bottom: a.bottom,
             };
-          },
-        ),
+          }),
         css: {
           actionsDisplay: getComputedStyle(element.querySelector(".actions")!)
             .display,
@@ -448,7 +448,7 @@ for (const width of [320, 480, 768, 1200]) {
     await expectTileGeometry(free, width <= 600);
     await expect(library.locator("wzc-media-day-header")).toHaveCount(0);
     await library.getByRole("button", { name: "Show exports as grid" }).click();
-    for (const action of await free.locator(".actions button").all())
+    for (const action of await free.locator(".actions > button").all())
       expect((await action.boundingBox())?.width).toBeGreaterThanOrEqual(44);
     await library.getByRole("button", { name: "Show exports as list" }).click();
     await library.getByRole("tab", { name: "Cases", exact: true }).click();
@@ -807,6 +807,9 @@ test("phone exports keep a wide proportional image and compact toolbar in portra
       "data-stage-variant",
       size.width > size.height ? "default" : "phone",
     );
+    await expect(page.locator("camera-optics-card")).not.toHaveClass(
+      /companion-rotation-settling/,
+    );
     await expectTileGeometry(tile, true);
     await expect(tile.locator(".export-compact-name")).toHaveText("driveway");
     await expect(tile.locator(".export-name")).toBeHidden();
@@ -824,5 +827,22 @@ test("phone exports keep a wide proportional image and compact toolbar in portra
     await expect(add).toBeVisible();
     expect((await add.boundingBox())!.width).toBeLessThanOrEqual(48);
     await expect(add.locator("span")).toHaveCount(0);
+    expect((await tile.boundingBox())!.height).toBeLessThan(115);
+    await expect(tile.locator(".compact-camera-prefix")).toBeHidden();
+    await expect(
+      tile.getByRole("button", { name: "More export actions" }),
+    ).toBeVisible();
+    await page.screenshot({ path: `/tmp/dev168-exports-${size.width}.png` });
+    await tile.locator("ha-dropdown").evaluate((element) => {
+      const item = element.querySelector('[value="edit"]');
+      element.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+    });
+    await expect(
+      exports.getByRole("dialog", { name: "Edit title", exact: true }),
+    ).toBeVisible();
+    await exports
+      .getByRole("dialog", { name: "Edit title", exact: true })
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
   }
 });

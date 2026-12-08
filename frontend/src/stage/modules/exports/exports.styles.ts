@@ -446,6 +446,14 @@ export const exportsStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .compact-actions {
+    display: none;
+  }
+
+  ha-dropdown:not(:defined) > ha-dropdown-item {
+    display: none;
+  }
+
   .export-compact-name {
     display: none;
   }
@@ -652,7 +660,7 @@ export const exportsStyles = css`
     .case-thumbnail,
     .list .thumbnail {
       grid-column: 1;
-      grid-row: 1;
+      grid-row: 1 / -1;
       align-self: center;
       aspect-ratio: 16 / 9;
       block-size: auto;
@@ -685,11 +693,21 @@ export const exportsStyles = css`
 
     .list .actions,
     .case-tile .case-item-actions {
-      grid-column: 1 / -1;
+      grid-column: 2;
       grid-row: 2;
       justify-content: end;
       gap: 0;
-      padding: 0.1rem 0.35rem 0.2rem;
+      padding: 0;
+    }
+
+    .list .expanded-action,
+    .compact-camera-prefix {
+      display: none;
+    }
+
+    .list .compact-actions {
+      display: block;
+      flex: none;
     }
 
     .case-chevron {

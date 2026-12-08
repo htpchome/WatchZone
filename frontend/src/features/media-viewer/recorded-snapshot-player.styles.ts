@@ -2,7 +2,7 @@ import { css } from "lit";
 
 export const recordedSnapshotPlayerStyles = css`
   :host {
-    background: var(--wzc-recorded-media-background);
+    background: transparent;
     display: block;
     inline-size: 100%;
     min-block-size: 0;

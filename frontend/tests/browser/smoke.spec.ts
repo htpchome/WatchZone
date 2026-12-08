@@ -8011,7 +8011,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     const title = tile.querySelector(".title");
     const metadata = tile.querySelector(".metadata");
     const actions = tile.querySelector(".actions");
-    const action = tile.querySelector(".action");
+    const action = [...tile.querySelectorAll(".action")].find(
+      (button) => button.getBoundingClientRect().width > 0,
+    );
     if (!thumbnail || !details || !title || !metadata || !actions || !action) {
       throw new Error("Compact export tile is incomplete");
     }
@@ -8053,7 +8055,9 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     compactGeometry.thumbnailRight,
     0,
   );
-  expect(compactGeometry.actionsLeft).toBeCloseTo(compactGeometry.tileLeft, 0);
+  expect(compactGeometry.actionsLeft).toBeGreaterThanOrEqual(
+    compactGeometry.thumbnailRight,
+  );
   expect(compactGeometry.actionsBottom).toBeLessThanOrEqual(
     compactGeometry.tileBottom + 0.5,
   );
@@ -12545,20 +12549,25 @@ test("commits delayed Android landscape safe area with the Stage", async ({
   const stage = card.locator(".stage-grid");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
 
+  await page.evaluate(() => {
+    window.addEventListener(
+      "resize",
+      () => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const host = document.querySelector(
+              "camera-optics-card",
+            ) as HTMLElement;
+            host.style.setProperty("--safe-area-inset-right", "26px");
+          }),
+        );
+      },
+      { once: true },
+    );
+  });
   await page.setViewportSize({ width: 844, height: 390 });
   const stageDialog = card.locator(".companion-stage-dialog");
-  await expect(card).toHaveClass(/companion-rotation-settling/);
-  await page.waitForTimeout(80);
-  await expect(stage).toHaveAttribute("data-stage-variant", "phone");
-  await expect
-    .poll(() => stageDialog.evaluate((dialog) => dialog.matches(":modal")))
-    .toBe(false);
-  await expect(card).not.toHaveClass(/companion-landscape-immersive/);
   await expect(card.locator(".companion-rotation-cover")).toHaveCount(0);
-  await card.evaluate((element) => {
-    const host = element as HTMLElement;
-    host.style.setProperty("--safe-area-inset-right", "26px");
-  });
 
   await expect(stage).toHaveAttribute("data-stage-variant", "default");
   await expect(card).toHaveClass(/companion-landscape-immersive/);

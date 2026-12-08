@@ -33,6 +33,7 @@ export class ViewportFitController implements ReactiveController {
   private _blockSize?: number;
   private _compensateBrowserChrome = false;
   private _enabled = false;
+  private _layoutViewport = false;
   private _connected = false;
   private _frame?: number;
   private readonly _resizeObserver =
@@ -49,6 +50,12 @@ export class ViewportFitController implements ReactiveController {
 
   public get blockSize(): number | undefined {
     return this._blockSize;
+  }
+
+  /** Keep native rotation's final layout allocation while visual bounds catch up. */
+  public useLayoutViewport(active: boolean): void {
+    this._layoutViewport = active;
+    this._measure();
   }
 
   public configure(enabled: boolean, compensateBrowserChrome = false): void {
@@ -97,8 +104,9 @@ export class ViewportFitController implements ReactiveController {
   private _measure(): void {
     if (!this._connected || !this._enabled) return;
     const viewport = window.visualViewport;
-    const viewportBottom =
-      (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+    const viewportBottom = this._layoutViewport
+      ? window.innerHeight
+      : (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
     const hostStyle = getComputedStyle(this._host);
     const browserChromeCompensation = this._compensateBrowserChrome
       ? pixels(hostStyle.getPropertyValue("--wzc-mobile-bottom-underlap"))
@@ -134,6 +142,7 @@ export class ViewportFitController implements ReactiveController {
       cancelAnimationFrame(this._frame);
       this._frame = undefined;
     }
+    this._layoutViewport = false;
     this._blockSize = undefined;
     this._host.style.removeProperty(FIT_BLOCK_SIZE_PROPERTY);
   }

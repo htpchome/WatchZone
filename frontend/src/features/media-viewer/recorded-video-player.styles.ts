@@ -2,7 +2,7 @@ import { css } from "lit";
 
 export const recordedVideoPlayerStyles = css`
   :host {
-    background: var(--wzc-recorded-media-background);
+    background: transparent;
     block-size: auto;
     display: block;
     inline-size: 100%;

@@ -557,8 +557,10 @@ export class ExportsModule extends LitElement {
           >${compactTitle === item.name ? nothing : html`<span class="export-compact-name">${compactTitle}</span>`}</span
         >
         <span class="metadata"
-          >${camera} ·
-          ${formatHomeAssistantEventDate(
+          ><span
+            class=${compactTitle === item.name ? "camera-prefix" : "camera-prefix compact-camera-prefix"}
+            >${camera} · </span
+          >${formatHomeAssistantEventDate(
             new Date(item.created_time * 1000),
             this.api?.locale,
           )}
@@ -575,13 +577,14 @@ export class ExportsModule extends LitElement {
           this.localize("exports.edit_title"),
           () => this._beginEdit(item),
           item.in_progress,
+          "expanded-action",
         )}
         ${this._action(
           "mdi:delete",
           this.localize("exports.remove"),
           () => this._beginDelete(item),
           item.in_progress && !stalled,
-          "delete",
+          "delete expanded-action",
         )}
         ${this._action(
           "mdi:download",
@@ -606,6 +609,39 @@ export class ExportsModule extends LitElement {
                     !this._hasCaseScope(item)),
               )
         }
+        <ha-dropdown
+          class="compact-actions"
+          placement="bottom-end"
+          @wa-select=${(
+            event: CustomEvent<{ item?: HTMLElement & { value?: string } }>,
+          ) => {
+            event.stopPropagation();
+            const value =
+              event.detail.item?.value ??
+              event.detail.item?.getAttribute("value");
+            if (value === "edit") this._beginEdit(item);
+            if (value === "remove") this._beginDelete(item);
+          }}
+        >
+          <button
+            class="action wzc-icon-button"
+            slot="trigger"
+            type="button"
+            title=${this.localize("exports.more_actions")}
+            aria-label=${this.localize("exports.more_actions")}
+            ?disabled=${item.in_progress && !stalled}
+          >
+            <ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon>
+          </button>
+          <ha-dropdown-item value="edit" ?disabled=${item.in_progress}
+            >${this.localize("exports.edit_title")}</ha-dropdown-item
+          >
+          <ha-dropdown-item
+            value="remove"
+            ?disabled=${item.in_progress && !stalled}
+            >${this.localize("exports.remove")}</ha-dropdown-item
+          >
+        </ha-dropdown>
       </div>
     </article>`;
   }
@@ -892,6 +928,7 @@ export class ExportsModule extends LitElement {
     }
     if (this._editing) {
       return html`<dialog
+        aria-label=${this.localize("exports.edit_title")}
         class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
         @cancel=${this._cancelDialog}
         @close=${this._finishDialogClose}

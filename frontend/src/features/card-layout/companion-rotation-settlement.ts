@@ -17,9 +17,11 @@ export interface CompanionStageGeometry {
   readonly viewportWidth: number;
 }
 
-/** Waits for one stable Companion orientation geometry and safe-area snapshot. */
+/** Presents coherent native bounds promptly, then reports settled FLIP geometry. */
 export class CompanionRotationSettlement {
   private _signature?: string;
+  private _presented?: string;
+  private _refresh?: () => void;
   private _startedAt = 0;
   private _timer?: number;
 
@@ -31,11 +33,17 @@ export class CompanionRotationSettlement {
   public start(
     boundary: HTMLElement,
     portrait: boolean,
+    present: (geometry: CompanionStageGeometry) => void,
     settled: (geometry: CompanionStageGeometry) => void,
   ): void {
     this.cancel();
     this._startedAt = performance.now();
-    this._measure(boundary, portrait, settled);
+    this._refresh = () => this._measure(boundary, portrait, present, settled);
+    this.refresh();
+  }
+
+  public refresh(): void {
+    this._refresh?.();
   }
 
   public cancel(): void {
@@ -43,13 +51,17 @@ export class CompanionRotationSettlement {
     this._timer = undefined;
     this._startedAt = 0;
     this._signature = undefined;
+    this._presented = undefined;
+    this._refresh = undefined;
   }
 
   private _measure(
     boundary: HTMLElement,
     portrait: boolean,
+    present: (geometry: CompanionStageGeometry) => void,
     settled: (geometry: CompanionStageGeometry) => void,
   ): void {
+    if (this._timer !== undefined) clearTimeout(this._timer);
     this._timer = undefined;
     if (!this._startedAt || !boundary.isConnected) return;
     const style = getComputedStyle(this._host);
@@ -73,10 +85,24 @@ export class CompanionRotationSettlement {
       viewportTop: viewport?.offsetTop ?? 0,
       viewportWidth: viewport?.width ?? window.innerWidth,
     };
+    const layoutMatches = window.innerWidth <= window.innerHeight === portrait;
+    const presentation = `${window.innerWidth}:${window.innerHeight}:${geometry.safeLeft}:${geometry.safeRight}:${geometry.safeTop}:${geometry.safeBottom}`;
+    if (layoutMatches && presentation !== this._presented) {
+      this._presented = presentation;
+      present({
+        ...geometry,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        viewportLeft: 0,
+        viewportTop: 0,
+      });
+    }
     const hostBounds = this._host.getBoundingClientRect();
     const signature = `${boundary.getBoundingClientRect().width}:${hostBounds.left}:${hostBounds.top}:${hostBounds.height}:${style.getPropertyValue("--wzc-fit-viewport-block-size")}:${geometry.viewportLeft}:${geometry.viewportTop}:${geometry.viewportWidth}:${geometry.viewportHeight}:${geometry.safeLeft}:${geometry.safeRight}:${geometry.safeTop}:${geometry.safeBottom}`;
     if (
-      geometry.viewportWidth <= geometry.viewportHeight === portrait &&
+      layoutMatches &&
+      Math.abs(geometry.viewportWidth - window.innerWidth) <= 1 &&
+      Math.abs(geometry.viewportHeight - window.innerHeight) <= 1 &&
       signature === this._signature &&
       performance.now() - this._startedAt >= MINIMUM_SETTLE_MS
     ) {
@@ -86,7 +112,7 @@ export class CompanionRotationSettlement {
     }
     this._signature = signature;
     this._timer = window.setTimeout(
-      () => this._measure(boundary, portrait, settled),
+      () => this._measure(boundary, portrait, present, settled),
       SETTLE_INTERVAL_MS,
     );
   }
