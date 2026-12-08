@@ -9,6 +9,9 @@ export async function installRecordings(
   page: Page,
   options: {
     dark: boolean;
+    cameraSwitcher?: boolean;
+    takeover?: boolean;
+    takeoverMode?: "both" | "off";
     phone?: boolean;
     phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer";
@@ -108,6 +111,13 @@ export async function installRecordings(
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
       recorded_media_player_type: options.playerType ?? "draggable",
+      camera_switcher_overlay: options.cameraSwitcher ?? false,
+      ...(options.takeover !== undefined || options.takeoverMode !== undefined
+        ? {
+            alert_detection_takeover: options.takeoverMode ?? "both",
+            start_alert_takeover_on: options.takeover ?? false,
+          }
+        : {}),
       cameras: [
         { entity_id: "camera.front", title: "Front porch" },
         { entity_id: "camera.back", title: "Back porch" },

@@ -23,6 +23,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   private _interactionEnabled = true;
   private _pointerFocusPending = false;
   private _pointerLeaveGeneration = 0;
+  private _pointerLeaveFrame?: number;
   private _outsidePointerTimer?: ReturnType<typeof setTimeout>;
 
   public constructor(
@@ -130,7 +131,9 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._hovered = false;
     this._clearHideTimer();
     const generation = ++this._pointerLeaveGeneration;
-    queueMicrotask(() => {
+    this._clearPointerLeaveFrame();
+    this._pointerLeaveFrame = requestAnimationFrame(() => {
+      this._pointerLeaveFrame = undefined;
       if (
         generation !== this._pointerLeaveGeneration ||
         this._hovered ||
@@ -194,6 +197,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
 
   private _show(): void {
     if (!this._active) return;
+    this._clearPointerLeaveFrame();
     this._pointerLeaveGeneration += 1;
     this._clearHideTimer();
     if (this.visible && this.sourceVisible) return;
@@ -233,7 +237,14 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._hideTimer = undefined;
   }
 
+  private _clearPointerLeaveFrame(): void {
+    if (this._pointerLeaveFrame === undefined) return;
+    cancelAnimationFrame(this._pointerLeaveFrame);
+    this._pointerLeaveFrame = undefined;
+  }
+
   private _resetInteraction(clearHolds = true): void {
+    this._clearPointerLeaveFrame();
     this._pointerLeaveGeneration += 1;
     this._clearHideTimer();
     this._focused = false;

@@ -3227,17 +3227,21 @@ test("filters live-video highlights by review classification", async ({
   await cameraButtons.nth(0).click();
   await expect(carousel).not.toHaveClass(/activity-(alert|detection)/);
 
-  const takeoverToggle = page.locator("wzc-activity-takeover-toggle button");
-  await page.locator("wzc-activity-takeover-toggle").evaluate((element) => {
-    element.style.setProperty(
-      "--wzc-stage-stack-button-color",
-      "rgb(90, 90, 90)",
-    );
-    element.style.setProperty(
-      "--wzc-stage-stack-button-hover-color",
-      "rgb(0, 120, 200)",
-    );
-  });
+  const takeoverToggle = page.locator(
+    "wzc-toolbar wzc-activity-takeover-toggle button",
+  );
+  await page
+    .locator("wzc-toolbar wzc-activity-takeover-toggle")
+    .evaluate((element) => {
+      element.style.setProperty(
+        "--wzc-stage-stack-button-color",
+        "rgb(90, 90, 90)",
+      );
+      element.style.setProperty(
+        "--wzc-stage-stack-button-hover-color",
+        "rgb(0, 120, 200)",
+      );
+    });
   await expect(takeoverToggle).toHaveAttribute("aria-pressed", "false");
   const inactiveTakeoverColor = await takeoverToggle.evaluate(
     (button) => getComputedStyle(button).color,
@@ -3329,7 +3333,7 @@ test("filters live-video highlights by review classification", async ({
   await expect(takeoverHandle).toHaveAttribute("aria-valuenow", "100");
   const toolbarBackgrounds = await page
     .locator(
-      "wzc-activity-takeover-toggle button, wzc-activity-filter .filter-trigger, wzc-activity-calendar .calendar-trigger",
+      "wzc-toolbar wzc-activity-takeover-toggle button, wzc-activity-filter .filter-trigger, wzc-activity-calendar .calendar-trigger",
     )
     .evaluateAll((buttons) =>
       buttons.map((button) => getComputedStyle(button).backgroundColor),
@@ -12295,7 +12299,7 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(
     activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
-  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
+  await expect(activitySlideshow).toBeHidden();
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const initialVariants = await page.evaluate(
     () =>
@@ -12340,7 +12344,6 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   await expect(
     activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);
-  await expect(activitySlideshow).toHaveAttribute("hidden", "");
   await expect(activitySlideshow).toBeHidden();
   await expect(cameraComposition.locator("wzc-slideshow")).toHaveCount(1);
   const grouping = await stage.evaluate((element) => {
@@ -12656,12 +12659,12 @@ test("keeps a phone browser on the compact Stage in landscape", async ({
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
   const activitySlideshow = card.locator("wzc-activity-slideshow-toggle");
-  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
+  await expect(activitySlideshow).toBeHidden();
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  await expect(activitySlideshow).not.toHaveAttribute("hidden", "");
+  await expect(activitySlideshow).toBeVisible();
   await expect(card.locator("wzc-slideshow")).toHaveCount(1);
   const surfaces = await stage.evaluate((element) => {
     const camera = element.querySelector<HTMLElement>(

@@ -16,6 +16,7 @@ import {
   DEFAULT_ACTIVITY_STACK_NODE_ID,
   DEFAULT_REVIEWS_MODULE_NODE_ID,
   DEFAULT_CAMERA_MODULE_NODE_ID,
+  DEFAULT_CAMERA_ALERTS_COMPONENT_NODE_ID,
   DEFAULT_CAMERA_NAVIGATION_MODULE_NODE_ID,
   DEFAULT_EXPORTS_MODULE_NODE_ID,
   DEFAULT_LAYOUT_ROOT_NODE_ID,
@@ -472,6 +473,15 @@ describe("layout composition", () => {
         kind: "component",
         overlayRegion: "top",
       }),
+      expect.objectContaining({
+        componentType: "activity_alerts",
+        config: {
+          targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
+          presentation: "overlay",
+        },
+        id: DEFAULT_CAMERA_ALERTS_COMPONENT_NODE_ID,
+        overlayRegion: "top",
+      }),
     ]);
 
     const switcherEnabled = builtInStage(
@@ -491,6 +501,15 @@ describe("layout composition", () => {
         componentType: "camera_switcher",
         config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
         kind: "component",
+        overlayRegion: "top",
+      }),
+      expect.objectContaining({
+        componentType: "activity_alerts",
+        config: {
+          targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
+          presentation: "overlay",
+        },
+        id: DEFAULT_CAMERA_ALERTS_COMPONENT_NODE_ID,
         overlayRegion: "top",
       }),
     ]);
@@ -720,6 +739,15 @@ describe("layout composition", () => {
     const camera = moduleAt(layout, 0);
     expect(camera?.slots?.overlay).toEqual([
       expect.objectContaining({ componentType: "slideshow" }),
+      expect.objectContaining({
+        componentType: "activity_alerts",
+        config: {
+          targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
+          presentation: "overlay",
+        },
+        id: DEFAULT_CAMERA_ALERTS_COMPONENT_NODE_ID,
+        overlayRegion: "top",
+      }),
     ]);
     expect(camera?.slots?.controls?.[0]).toMatchObject({
       id: DEFAULT_PTZ_COMPONENT_NODE_ID,

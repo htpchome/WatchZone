@@ -565,9 +565,18 @@ export class CameraModule extends LitElement {
     const slot = event.currentTarget as HTMLSlotElement;
     const assigned = slot.assignedElements();
     slot.classList.toggle(
-      "slideshow-only",
-      assigned.length === 1 &&
-        assigned[0]?.getAttribute("data-component-type") === "slideshow",
+      "without-switcher",
+      !assigned.some(
+        (element) =>
+          element.getAttribute("data-component-type") === "camera_switcher",
+      ),
+    );
+    slot.classList.toggle(
+      "without-slideshow",
+      !assigned.some(
+        (element) =>
+          element.getAttribute("data-component-type") === "slideshow",
+      ),
     );
   };
 

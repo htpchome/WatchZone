@@ -2,6 +2,7 @@ import {
   ACTIVITY_SLIDESHOW_COMPONENT_TYPE,
   ACTIVITY_SLIDESHOW_TOGGLE_TAG,
 } from "../../../core/constants";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { englishLocalize } from "../../../core/localization";
 import type { ActivitySlideshowToggle } from "../../activity/activity-slideshow-toggle";
 import type { ComponentDefinition } from "../../placeable";
@@ -26,9 +27,8 @@ export const componentDefinition: ComponentDefinition<
   updateElement(element, config, context) {
     const control = element as ActivitySlideshowToggle;
     control.cameraSelection = context.cameraSelection;
-    control.hidden =
-      context.mobileStage === true &&
-      context.stagePresentation === "wide-short";
+    control.toggleAttribute("phone", CLIENT_PROFILE.isPhone);
+    control.toggleAttribute("adaptive-placement", true);
     control.localize = context.localize ?? englishLocalize;
     control.targetModuleId = config.targetModuleId;
   },

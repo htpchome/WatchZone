@@ -33,7 +33,7 @@ describe("media overlay visibility controller", () => {
     vi.useRealTimers();
   });
 
-  it("stays visible while hovered and hides immediately when pointer leaves", async () => {
+  it("stays visible while hovered and settles pointer exit before the next paint", async () => {
     vi.useFakeTimers();
     const host = new TestHost();
     const visibility: boolean[] = [];
@@ -49,10 +49,29 @@ describe("media overlay visibility controller", () => {
 
     controller.handlePointerLeave(pointerEvent("mouse"));
     await Promise.resolve();
+    vi.advanceTimersToNextFrame();
     expect(controller.visible).toBe(false);
     expect(controller.sourceVisible).toBe(false);
     expect(host.requestUpdate).toHaveBeenCalledTimes(2);
     expect(visibility).toEqual([true, false]);
+  });
+
+  it("does not flash during the event checkpoint between media exit and a portable-control hold", async () => {
+    vi.useFakeTimers();
+    const visibility: boolean[] = [];
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      onVisibilityChange: (visible) => visibility.push(visible),
+    });
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    controller.handlePointerLeave(pointerEvent("mouse"));
+    await Promise.resolve();
+    const release = controller.hold();
+    vi.advanceTimersToNextFrame();
+    expect(controller.visible).toBe(true);
+    expect(visibility).toEqual([true]);
+    release();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
+    expect(controller.visible).toBe(false);
   });
 
   it("can use pointer hover as activity without pinning the overlay open", () => {
@@ -99,6 +118,7 @@ describe("media overlay visibility controller", () => {
     controller.handlePointerEnter(pointerEvent("mouse"));
     controller.handlePointerLeave(pointerEvent("mouse"));
     await Promise.resolve();
+    vi.advanceTimersToNextFrame();
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
     expect(controller.visible).toBe(true);
 
@@ -161,6 +181,7 @@ describe("media overlay visibility controller", () => {
     controller.handleFocusIn({ target: root } as unknown as FocusEvent);
     controller.handlePointerLeave(pointerEvent("mouse", root));
     await Promise.resolve();
+    vi.advanceTimersToNextFrame();
     vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
 
     expect(controller.visible).toBe(false);

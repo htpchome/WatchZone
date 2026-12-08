@@ -100,13 +100,31 @@ export const cameraStyles = css`
     justify-self: stretch;
   }
 
-  slot[name="overlay-top"].slideshow-only::slotted(
+  slot[name="overlay-top"]::slotted([data-component-type="activity_alerts"]) {
+    grid-column: 6;
+    justify-self: start;
+  }
+
+  slot[name="overlay-top"].without-switcher {
+    grid-template-columns:
+      minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
+      var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
+      var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
+      minmax(0, 1fr);
+  }
+
+  slot[name="overlay-top"].without-switcher::slotted(
       [data-component-type="slideshow"]
     ) {
     --wzc-slideshow-justify-items: center;
-    grid-column: 1 / -1;
+    grid-column: 4;
+  }
+
+  slot[name="overlay-top"].without-switcher.without-slideshow::slotted(
+      [data-component-type="activity_alerts"]
+    ) {
+    grid-column: 4;
     justify-self: center;
-    inline-size: var(--wzc-slideshow-control-inline-size);
   }
 
   slot[name="overlay-left"] {

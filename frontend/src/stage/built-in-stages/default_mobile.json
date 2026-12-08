@@ -49,6 +49,16 @@
                           "id": "default-camera-switcher-component",
                           "kind": "component",
                           "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module",
+                            "presentation": "overlay"
+                          },
+                          "id": "default-camera-alerts-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
                         }
                       ],
                       "controls": [
@@ -303,6 +313,16 @@
                             "targetModuleId": "default-camera-module"
                           },
                           "id": "default-camera-switcher-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module",
+                            "presentation": "overlay"
+                          },
+                          "id": "default-camera-alerts-component",
                           "kind": "component",
                           "overlayRegion": "top"
                         }

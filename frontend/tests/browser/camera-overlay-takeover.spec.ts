@@ -1,0 +1,212 @@
+import { expect, test } from "@playwright/test";
+import { installRecordings } from "./recording-history-fixture";
+
+for (const scenario of [
+  { width: 480, phone: false, picker: true, overlay: true },
+  { width: 481, phone: false, picker: true, overlay: false },
+  { width: 1100, phone: true, picker: true, overlay: true },
+  { width: 390, phone: false, picker: false, overlay: true },
+]) {
+  test(`takeover placement ${JSON.stringify(scenario)}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: scenario.width, height: 900 });
+    await installRecordings(page, {
+      dark: scenario.phone,
+      phone: scenario.phone,
+      cameraSwitcher: scenario.picker,
+      takeover: false,
+    });
+    const card = page.locator("camera-optics-card");
+    const overlay = card.locator(
+      'wzc-activity-takeover-toggle[presentation="overlay"] button',
+    );
+    const toolbar = card.locator(
+      "wzc-toolbar wzc-activity-takeover-toggle button",
+    );
+    const slideshowToolbar = card.locator(
+      "wzc-toolbar wzc-activity-slideshow-toggle button",
+    );
+    const slideshow = card.locator("wzc-slideshow button");
+    const viewport = card
+      .locator("wzc-camera .swiper-slide")
+      .first()
+      .locator("wzc-camera-live .viewport");
+    await viewport.hover();
+    if (!scenario.overlay) {
+      await expect(overlay).toBeHidden();
+      await expect(toolbar).toBeVisible();
+      await expect(slideshowToolbar).toBeVisible();
+      await page.mouse.move(0, 899);
+      await viewport.hover();
+      await page.mouse.move(0, 899);
+      await page.waitForTimeout(200);
+      expect(errors).toEqual([]);
+      return;
+    }
+    await expect(overlay).toBeVisible();
+    await expect(toolbar).toBeHidden();
+    await expect(slideshowToolbar).toBeHidden();
+    await expect(overlay).toBeEnabled();
+    await expect(overlay).toHaveAttribute("aria-pressed", "false");
+    const anchor = scenario.picker
+      ? card.locator("wzc-camera-switcher .trigger")
+      : slideshow;
+    const [anchorBox, overlayBox, slideshowBox] = await Promise.all([
+      anchor.boundingBox(),
+      overlay.boundingBox(),
+      slideshow.boundingBox(),
+    ]);
+    expect(overlayBox!.x).toBeGreaterThanOrEqual(
+      anchorBox!.x + anchorBox!.width,
+    );
+    expect(overlayBox!.y).toBeCloseTo(slideshowBox!.y, 0);
+    expect(overlayBox!.height).toBeCloseTo(slideshowBox!.height, 0);
+    for (const property of [
+      "backgroundColor",
+      "borderRadius",
+      "borderWidth",
+      "color",
+    ] as const) {
+      expect(
+        await overlay.evaluate(
+          (element, property) => getComputedStyle(element)[property],
+          property,
+        ),
+      ).toEqual(
+        await slideshow.evaluate(
+          (element, property) => getComputedStyle(element)[property],
+          property,
+        ),
+      );
+    }
+    await overlay.click();
+    await expect(overlay).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbar).toHaveAttribute("aria-pressed", "true");
+    if (!scenario.phone && scenario.width === 480) {
+      const original = await overlay.elementHandle();
+      await page.setViewportSize({ width: 481, height: 900 });
+      await expect(overlay).toBeHidden();
+      await expect(toolbar).toBeVisible();
+      await expect(toolbar).toHaveAttribute("aria-pressed", "true");
+      await page.setViewportSize({ width: 480, height: 900 });
+      await expect(overlay).toBeVisible();
+      await expect(overlay).toHaveAttribute("aria-pressed", "true");
+      expect(
+        await overlay.evaluate(
+          (element, original) => element === original,
+          original,
+        ),
+      ).toBe(true);
+    }
+    await overlay.click();
+    await expect(overlay).toHaveAttribute("aria-pressed", "false");
+    if (!scenario.picker) {
+      const stage = (await card
+        .locator("wzc-camera .camera-carousel")
+        .boundingBox())!;
+      expect(slideshowBox!.x + slideshowBox!.width / 2).toBeCloseTo(
+        stage.x + stage.width / 2,
+        0,
+      );
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("hovering portable top controls does not hide the other camera controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await installRecordings(page, {
+    dark: false,
+    cameraSwitcher: true,
+    takeover: false,
+  });
+  const camera = page.locator("wzc-camera");
+  const viewport = camera
+    .locator(".swiper-slide")
+    .first()
+    .locator("wzc-camera-live .viewport");
+  await viewport.hover();
+  await camera.evaluate((element) => {
+    const context = (
+      element as HTMLElement & {
+        cameraSession: {
+          subscribe(
+            listener: (session?: { overlayVisible: boolean }) => void,
+          ): () => void;
+        };
+      }
+    ).cameraSession;
+    const states: boolean[] = [];
+    Object.assign(window, { overlayHoverStates: states });
+    context.subscribe((session) => {
+      if (session) states.push(session.overlayVisible);
+    });
+  });
+  for (let repeat = 0; repeat < 3; repeat++) {
+    await camera.locator("wzc-slideshow button").hover();
+    await page.waitForTimeout(60);
+    await viewport.hover();
+    await camera.locator("wzc-camera-switcher .trigger").hover();
+    await page.waitForTimeout(60);
+    await viewport.hover();
+  }
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { overlayHoverStates: boolean[] })
+          .overlayHoverStates,
+    ),
+  ).not.toContain(false);
+});
+
+test("unconfigured takeover is visibly disabled in the camera overlay", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await installRecordings(page, {
+    dark: false,
+    cameraSwitcher: true,
+    takeoverMode: "off",
+  });
+  const card = page.locator("camera-optics-card");
+  await card
+    .locator("wzc-camera .swiper-slide")
+    .first()
+    .locator("wzc-camera-live .viewport")
+    .hover();
+  const button = card.locator(
+    'wzc-activity-takeover-toggle[presentation="overlay"] button',
+  );
+  await expect(button).toBeVisible();
+  await expect(button).toBeDisabled();
+  expect(
+    Number(
+      await button.evaluate((element) => getComputedStyle(element).opacity),
+    ),
+  ).toBeLessThan(1);
+  await button.evaluate((element) => (element as HTMLButtonElement).click());
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Preview retains its own takeover header button on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await installRecordings(page, {
+    dark: false,
+    phone: true,
+    phonePlatform: "iOS",
+    cameraSwitcher: true,
+  });
+  const card = page.locator("camera-optics-card");
+  await card
+    .locator("wzc-camera-navigation")
+    .getByRole("tab", { name: "All", exact: true })
+    .click();
+  await expect(
+    card.locator("wzc-camera-preview wzc-activity-takeover-toggle button"),
+  ).toBeVisible();
+});

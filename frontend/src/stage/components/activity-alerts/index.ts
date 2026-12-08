@@ -2,21 +2,23 @@ import {
   ACTIVITY_ALERTS_COMPONENT_TYPE,
   ACTIVITY_TAKEOVER_TOGGLE_TAG,
 } from "../../../core/constants";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { englishLocalize } from "../../../core/localization";
 import type { ActivityTakeoverToggle } from "../../activity/activity-takeover-toggle";
 import type { ComponentDefinition } from "../../placeable";
 
 export interface ActivityAlertsConfig {
   readonly targetModuleId: string;
+  readonly presentation?: "overlay";
 }
 
 let definitionPromise: Promise<void> | undefined;
 
 export const componentDefinition: ComponentDefinition<
   ActivityAlertsConfig,
-  "cameraSelection"
+  "cameraSelection" | "cameraSession"
 > = {
-  contextKeys: ["cameraSelection"],
+  contextKeys: ["cameraSelection", "cameraSession"],
   type: ACTIVITY_ALERTS_COMPONENT_TYPE,
   createElement: () => document.createElement(ACTIVITY_TAKEOVER_TOGGLE_TAG),
   define: () =>
@@ -26,6 +28,10 @@ export const componentDefinition: ComponentDefinition<
   updateElement(element, config, context) {
     const control = element as ActivityTakeoverToggle;
     control.cameraSelection = context.cameraSelection;
+    control.cameraSession = context.cameraSession;
+    control.presentation = config.presentation ?? "toolbar";
+    control.toggleAttribute("phone", CLIENT_PROFILE.isPhone);
+    control.toggleAttribute("adaptive-placement", true);
     control.localize = context.localize ?? englishLocalize;
     control.targetModuleId = config.targetModuleId;
   },
@@ -37,6 +43,12 @@ export const componentDefinition: ComponentDefinition<
     if (typeof targetModuleId !== "string" || targetModuleId.length === 0) {
       throw new Error("Activity alerts require a target camera module.");
     }
-    return { targetModuleId };
+    const presentation = (value as Record<string, unknown>).presentation;
+    if (presentation !== undefined && presentation !== "overlay") {
+      throw new Error(
+        "Activity alerts presentation must be overlay when specified.",
+      );
+    }
+    return { targetModuleId, ...(presentation ? { presentation } : {}) };
   },
 };

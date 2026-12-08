@@ -1,5 +1,6 @@
 import { css } from "lit";
 
+import { cameraActivityControlVisibilityStyles } from "./camera-activity-control.styles";
 import { toolbarIconButtonStyles } from "../../ui/controls/toolbar-icon-button.styles";
 
 export const activitySlideshowToggleStyles = [
@@ -14,9 +15,6 @@ export const activitySlideshowToggleStyles = [
       --wzc-toolbar-icon-button-size: var(--wzc-stage-stack-button-size);
       display: block;
     }
-
-    :host([hidden]) {
-      display: none;
-    }
   `,
+  cameraActivityControlVisibilityStyles,
 ];
