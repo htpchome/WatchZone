@@ -4166,14 +4166,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
         tileBounds.height /
         Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
       thumbnailRatio: thumbnailBounds.width / thumbnailBounds.height,
-      timestampSameRow:
-        Math.abs(
-          timeBounds.top +
-            timeBounds.height / 2 -
-            dateBounds.top -
-            dateBounds.height / 2,
-        ) < 1,
-      timestampOrdered: timeBounds.right <= dateBounds.left + 1,
+      timestampSeparateRows: dateBounds.top >= timeBounds.bottom,
+      timestampAligned: Math.abs(timeBounds.left - dateBounds.left) < 1,
       timestampUnclipped:
         timestampText.length === 2 &&
         timestampText.every((text) => text.scrollWidth <= text.clientWidth + 1),
@@ -4200,8 +4194,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
   // The shorter Review row retains at least a quarter-rem below its badge lane.
   expect(standardTileLayout.analysisGap).toBeGreaterThanOrEqual(4);
   expect(standardTileLayout.contentBelowBadges).toBe(true);
-  expect(standardTileLayout.timestampSameRow).toBe(true);
-  expect(standardTileLayout.timestampOrdered).toBe(true);
+  expect(standardTileLayout.timestampSeparateRows).toBe(true);
+  expect(standardTileLayout.timestampAligned).toBe(true);
   expect(standardTileLayout.timestampUnclipped).toBe(true);
   expect(standardTileLayout.timestampIconCount).toBe(2);
   expect(standardTileLayout.footerContained).toBe(true);

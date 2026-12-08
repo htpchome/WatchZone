@@ -8,9 +8,11 @@ async function openGroupsEditor(
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/");
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
-  await page.evaluate(async (selected) => {
-    const path = "/src/editor/camera-optics-card-editor.ts";
-    await import(path);
+  await page.addScriptTag({
+    type: "module",
+    url: "/src/editor/camera-optics-card-editor.ts",
+  });
+  await page.evaluate((selected) => {
     const baseline = {
       type: "custom:camera-optics-card",
       cameras: [{ entity_id: "camera.one" }, { entity_id: "camera.two" }],

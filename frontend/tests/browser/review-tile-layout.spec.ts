@@ -150,10 +150,13 @@ for (const scenario of [
       const date = (await tile.locator(".timestamp-date").boundingBox())!;
       expect(time.width).toBeGreaterThan(0);
       expect(date.width).toBeGreaterThan(0);
-      expect(
-        Math.abs(time.y + time.height / 2 - (date.y + date.height / 2)),
-      ).toBeLessThanOrEqual(1);
-      expect(time.x + time.width).toBeLessThanOrEqual(date.x + 1);
+      expect(date.y).toBeGreaterThanOrEqual(time.y + time.height);
+      expect(date.x).toBeCloseTo(time.x, 0);
+      const badges = tile.locator(".badges");
+      await expect(badges).toHaveCSS("padding-top", "4px");
+      const zone = (await tile.locator(".metadata.zone").boundingBox())!;
+      const footer = (await tile.locator(".review-footer").boundingBox())!;
+      expect(zone.y + zone.height).toBeLessThanOrEqual(footer.y + 1);
       expect(date.x + date.width).toBeLessThanOrEqual(box.x + box.width + 1);
 
       const timestampText = await tile

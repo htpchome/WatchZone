@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
@@ -37,6 +38,7 @@ import { activityActionStyles } from "./action.styles";
 import { activityListStyles } from "./activity-list.styles";
 import { buttonBaseStyles } from "../controls/button.styles";
 import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
+import { ThumbnailPreviewImageController } from "./thumbnail-preview-image.controller";
 import { ThumbnailPreviewPressController } from "./thumbnail-preview-press.controller";
 
 export type ActivityClassification = "alert" | "detection";
@@ -203,6 +205,21 @@ export class ActivityList extends LitElement {
       deactivate: (itemId) => this._clearHoverPreview(itemId),
     },
   );
+  private readonly _previewImage = new ThumbnailPreviewImageController(
+    this,
+    () => {
+      const item = this.items.find(({ id }) => id === this._hoveredPreviewId);
+      const url = item?.hoverPreviewUrl;
+      return item && url && !this._failedMedia.has(mediaKey(item, url))
+        ? (this.resolveUrl?.(url) ?? url)
+        : undefined;
+    },
+    () => {
+      const item = this.items.find(({ id }) => id === this._hoveredPreviewId);
+      if (item?.hoverPreviewUrl)
+        this._mediaFailed(new Event("error"), item, item.hoverPreviewUrl);
+    },
+  );
   private readonly _previewPopover = new AnchoredPopoverController(
     this,
     () => Boolean(this._hoveredPreviewId),
@@ -347,7 +364,7 @@ export class ActivityList extends LitElement {
     return html`<div class="thumbnail-preview" popover="manual" role="status">
       <img
         class="hover-preview"
-        src=${this.resolveUrl?.(url) ?? url}
+        src=${ifDefined(this._previewImage.url)}
         alt=""
         @error=${(event: Event) => this._mediaFailed(event, item, url)}
       />

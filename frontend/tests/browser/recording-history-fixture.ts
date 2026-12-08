@@ -15,6 +15,7 @@ export async function installRecordings(
     reviewCount?: number;
     hourCount?: number;
     mixedReviews?: boolean;
+    previewUrl?: string;
   },
 ) {
   await page.addInitScript(
@@ -93,7 +94,7 @@ export async function installRecordings(
       media_end_time: start + offset + 3,
       clip_url: null,
       snapshot_url: null,
-      preview_url: null,
+      preview_url: options.previewUrl ?? null,
       analysis_description: null,
       analysis_concerns: [],
       analysis_score: null,

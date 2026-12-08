@@ -837,14 +837,20 @@ test("phone exports preserve the saved title and full-height thumbnail through r
     expect((await add.boundingBox())!.width).toBeLessThanOrEqual(48);
     await expect(add.locator("span")).toHaveCount(0);
 
-    await expect(
-      tile.getByRole("button", { name: "More export actions" }),
-    ).toBeVisible();
-    await page.screenshot({ path: `/tmp/dev168-exports-${size.width}.png` });
-    await tile.locator("ha-dropdown").evaluate((element) => {
-      const item = element.querySelector('[value="edit"]');
-      element.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
-    });
+    await expect(tile.locator(".actions button:visible")).toHaveCount(4);
+    await expect(tile.locator("ha-dropdown")).toHaveCount(0);
+    const tabs = exports.locator(".case-tabs .tab");
+    await expect(tabs.first()).toHaveCSS("padding-left", "10.4px");
+    await expect(tabs.last()).toHaveCSS("padding-right", "10.4px");
+    const tabBounds = (await exports.locator(".case-tabs").boundingBox())!;
+    const toolbarBounds = (await exports
+      .locator(".case-actions")
+      .boundingBox())!;
+    expect(
+      tabBounds.x + tabBounds.width <= toolbarBounds.x + 1 ||
+        tabBounds.y + tabBounds.height <= toolbarBounds.y + 1,
+    ).toBe(true);
+    await tile.getByRole("button", { name: "Edit title", exact: true }).click();
     await expect(
       exports.getByRole("dialog", { name: "Edit title", exact: true }),
     ).toBeVisible();

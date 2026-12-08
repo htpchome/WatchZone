@@ -94,13 +94,18 @@ export const activityListStyles = css`
   }
 
   .reviews:not(.compact-dense) .badges {
-    padding-block-start: calc(var(--wzc-event-content-padding) + 0.4rem);
+    padding-block-start: var(--wzc-event-content-padding);
   }
 
   .reviews .timestamp,
   .reviews .timestamp > .metadata {
     gap: 0.0625rem;
     margin-block-start: 0;
+  }
+
+  .reviews .timestamp {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .timestamp-time {

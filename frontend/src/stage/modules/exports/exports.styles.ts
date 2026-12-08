@@ -461,14 +461,6 @@ export const exportsStyles = css`
     overflow-wrap: anywhere;
   }
 
-  .compact-actions {
-    display: none;
-  }
-
-  ha-dropdown:not(:defined) > ha-dropdown-item {
-    display: none;
-  }
-
   .metadata {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -640,21 +632,20 @@ export const exportsStyles = css`
 
   @container (max-width: ${responsiveWidths.narrow}) {
     .case-navigation {
+      display: flex;
+      flex-wrap: wrap;
       gap: 0.15rem;
       padding-inline: 0;
     }
 
     .case-tabs {
+      flex: none;
       min-inline-size: 0;
-    }
-
-    .case-tabs button {
-      gap: 0.25rem;
-      padding-inline: 0.35rem;
     }
 
     .case-actions {
       gap: 0.1rem;
+      margin-inline-start: auto;
     }
 
     .collection.grid {
@@ -696,15 +687,6 @@ export const exportsStyles = css`
       justify-content: end;
       gap: 0;
       padding: 0;
-    }
-
-    .list .expanded-action {
-      display: none;
-    }
-
-    .list .compact-actions {
-      display: block;
-      flex: none;
     }
 
     .case-chevron {

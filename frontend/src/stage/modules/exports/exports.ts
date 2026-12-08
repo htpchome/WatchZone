@@ -554,14 +554,13 @@ export class ExportsModule extends LitElement {
           this.localize("exports.edit_title"),
           () => this._beginEdit(item),
           item.in_progress,
-          "expanded-action",
         )}
         ${this._action(
           "mdi:delete",
           this.localize("exports.remove"),
           () => this._beginDelete(item),
           item.in_progress && !stalled,
-          "delete expanded-action",
+          "delete",
         )}
         ${this._action(
           "mdi:download",
@@ -586,39 +585,6 @@ export class ExportsModule extends LitElement {
                     !this._hasCaseScope(item)),
               )
         }
-        <ha-dropdown
-          class="compact-actions"
-          placement="bottom-end"
-          @wa-select=${(
-            event: CustomEvent<{ item?: HTMLElement & { value?: string } }>,
-          ) => {
-            event.stopPropagation();
-            const value =
-              event.detail.item?.value ??
-              event.detail.item?.getAttribute("value");
-            if (value === "edit") this._beginEdit(item);
-            if (value === "remove") this._beginDelete(item);
-          }}
-        >
-          <button
-            class="action wzc-icon-button"
-            slot="trigger"
-            type="button"
-            title=${this.localize("exports.more_actions")}
-            aria-label=${this.localize("exports.more_actions")}
-            ?disabled=${item.in_progress && !stalled}
-          >
-            <ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon>
-          </button>
-          <ha-dropdown-item value="edit" ?disabled=${item.in_progress}
-            >${this.localize("exports.edit_title")}</ha-dropdown-item
-          >
-          <ha-dropdown-item
-            value="remove"
-            ?disabled=${item.in_progress && !stalled}
-            >${this.localize("exports.remove")}</ha-dropdown-item
-          >
-        </ha-dropdown>
       </div>
     </article>`;
   }
