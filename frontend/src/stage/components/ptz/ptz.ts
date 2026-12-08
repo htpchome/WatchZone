@@ -104,6 +104,10 @@ export class PtzComponent extends LitElement {
       this.expanded = this.initialState === "open";
     }
     if (cameraEntityId !== undefined) this._lastCameraEntityId = cameraEntityId;
+    if (hidden || !this.expanded) {
+      this._controlVisibilityMotion.disconnect();
+      this._panelMotion.cancel();
+    }
     if (this._actionContext !== this.cameraSession) {
       this._actionContext?.setOverlayAction(this, undefined);
       this._actionContext = this.cameraSession;
@@ -121,7 +125,6 @@ export class PtzComponent extends LitElement {
             icon: "ptz",
             label: this.localize(this.expanded ? "ptz.collapse" : "ptz.expand"),
             active: this.expanded,
-            keepVisible: this.expanded,
             activate: this._toggleExpanded,
           }
         : undefined,
@@ -141,9 +144,8 @@ export class PtzComponent extends LitElement {
       return this._renderPanel(capability);
     }
     const visible =
-      this.expanded ||
-      camera.overlayVisible ||
-      this._activeDirection !== undefined;
+      this.expanded &&
+      (camera.overlayVisible || this._activeDirection !== undefined);
     return staticHtml`<div class="ptz-layer">
       <${toastRegionTag}
         class="ptz-toast"
@@ -154,12 +156,12 @@ export class PtzComponent extends LitElement {
         class=${[
           "ptz-control",
           "circle-pad",
-          this.expanded ? "expanded" : "collapsed",
-          this._userToggled ? "user-toggled" : "",
+          this.expanded ? "expanded" : "",
           visible ? "visible" : "",
         ]
           .filter(Boolean)
           .join(" ")}
+        ?hidden=${!this.expanded}
         role=${this.expanded ? "group" : nothing}
         aria-hidden=${this.expanded && visible ? "false" : "true"}
         aria-label=${this.expanded ? this.localize("ptz.controls") : nothing}
@@ -176,25 +178,31 @@ export class PtzComponent extends LitElement {
   }
 
   protected updated(changed: PropertyValues<this>): void {
-    if (this.presentation === "panel") return;
+    if (this.presentation === "panel" || !this.expanded) return;
     const control =
       this.renderRoot.querySelector<HTMLElement>(".ptz-control") ?? undefined;
     this._controlVisibilityMotion.update(
       control,
       control?.classList.contains("visible") ?? false,
     );
-    if (control && changed.has("expanded") && this._userToggled) {
-      const fromSize = this.expanded
-        ? "var(--wzc-camera-control-size)"
-        : "var(--wzc-ptz-panel-size)";
-      const toSize = this.expanded
-        ? "var(--wzc-ptz-panel-size)"
-        : "var(--wzc-camera-control-size)";
+    if (changed.has("expanded")) this._panelMotion.cancel();
+    if (
+      control &&
+      this.expanded &&
+      changed.has("expanded") &&
+      this._userToggled
+    ) {
       this._panelMotion.start(
         control,
         {
-          blockSize: [fromSize, toSize],
-          inlineSize: [fromSize, toSize],
+          blockSize: [
+            "var(--wzc-camera-control-size)",
+            "var(--wzc-ptz-panel-size)",
+          ],
+          inlineSize: [
+            "var(--wzc-camera-control-size)",
+            "var(--wzc-ptz-panel-size)",
+          ],
         },
         { duration: motionDurations.overlay, ease: motionEasings.standard },
       );
@@ -331,7 +339,7 @@ export class PtzComponent extends LitElement {
     })}
     ${
       presentation === "overlay"
-        ? html`<span class="center-toggle" aria-hidden="true"></span>`
+        ? nothing
         : html`<div class="center-hub">
             ${this._renderZoomButton("zoom_in", "+")}
             ${this._renderZoomButton("zoom_out", "−")}

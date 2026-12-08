@@ -9703,6 +9703,19 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     viewport.append(badge);
   });
   await expect(sourceBadge).toBeVisible();
+  await sourceBadge.evaluate(async (element) => {
+    const root = element.getRootNode();
+    if (root instanceof ShadowRoot)
+      await (root.host as HTMLElement & { updateComplete?: Promise<boolean> })
+        .updateComplete;
+  });
+  await expect
+    .poll(() =>
+      sourceBadge.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).fontSize),
+      ),
+    )
+    .toBeGreaterThan(0);
   const desktopSourceBadgeMetrics = await sourceBadge.evaluate((element) => {
     const styles = getComputedStyle(element);
     return {
@@ -9725,17 +9738,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   if (!initialPtzTriggerBox) {
     throw new Error("Expected the collapsed PTZ control to be measurable");
   }
-  const collapsedPtzControlBox = await ptzControl.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const host = element.getRootNode() as ShadowRoot;
-    const hostRect = (host.host as HTMLElement).getBoundingClientRect();
-    return {
-      height: rect.height,
-      width: rect.width,
-      x: rect.x - hostRect.x,
-      y: rect.y - hostRect.y,
-    };
-  });
+  await expect(ptzControl).toBeHidden();
   await selectedLiveViewport.hover({ force: true });
   await ptzTrigger.click();
   await expect(ptzControl).toHaveClass(/\bexpanded\b/);
@@ -9775,44 +9778,14 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   expect(
     Math.max(...expansionFrames.map(({ width }) => width)),
   ).toBeGreaterThan(initialPtzTriggerBox.width * 1.5);
-  await ptzControl.hover();
-  await expect
-    .poll(async () => {
-      return ptzControl.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const root = element.getRootNode();
-        if (!(root instanceof ShadowRoot) || !root.host.isConnected) {
-          return Number.NaN;
-        }
-        const hostRect = root.host.getBoundingClientRect();
-        return rect.x - hostRect.x + rect.width / 2;
-      });
-    })
-    .toBeCloseTo(
-      collapsedPtzControlBox.x + collapsedPtzControlBox.width / 2,
-      0,
-    );
-  await expect
-    .poll(async () => {
-      return ptzControl.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        const root = element.getRootNode();
-        if (!(root instanceof ShadowRoot) || !root.host.isConnected) {
-          return Number.NaN;
-        }
-        const hostRect = root.host.getBoundingClientRect();
-        return rect.y - hostRect.y + rect.height / 2;
-      });
-    })
-    .toBeCloseTo(
-      collapsedPtzControlBox.y + collapsedPtzControlBox.height / 2,
-      0,
-    );
+  await selectedLiveViewport.hover({ force: true });
+  await ptzControl.hover({ force: true });
   await ptzCollapse.click();
-  await expect(ptzControl).toHaveClass(/\bcollapsed\b/);
+  await expect(ptzControl).toHaveAttribute("hidden", "");
   await ptzTrigger.click();
   await expect(ptzControl).toHaveClass(/\bexpanded\b/);
-  await ptzControl.hover();
+  await selectedLiveViewport.hover({ force: true });
+  await ptzControl.hover({ force: true });
   await expect(ptz).toHaveAttribute(
     "data-layout-node",
     "wzc:default-ptz-component",
@@ -10525,6 +10498,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     ptzRightButtonBox.height * 0.18,
     1,
   );
+  await selectedLiveViewport.hover({ force: true });
   await ptzRightButton.hover({
     position: {
       x: ptzRightButtonBox.width * 0.82,
@@ -11030,10 +11004,12 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
           'wzc-media-controls button[data-control="snapshot"]',
         ),
       ).toHaveCount(0);
-      await expect(ptzControl).toBeVisible();
-      await expect(ptzTrigger).toBeVisible();
+      await expect(ptzControl).toBeHidden({
+        timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1500,
+      });
+      await expect(ptzTrigger).toBeHidden();
       await expect(ptzTrigger).toHaveAttribute("aria-pressed", "true");
-      await expect(ptz.locator(".center-toggle svg")).toHaveCount(0);
+      await expect(ptz.locator(".pad-center svg")).toHaveCount(0);
       await expect(lights.locator(".light-stack")).toHaveCSS(
         "pointer-events",
         "none",

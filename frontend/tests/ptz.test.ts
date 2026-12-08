@@ -236,20 +236,27 @@ describe("PTZ component", () => {
     );
     context.overlayActions("camera.front")[0]!.activate();
     await element.updateComplete;
-    expect(element.shadowRoot?.querySelector(".center-toggle svg")).toBeNull();
+    expect(
+      element.shadowRoot?.querySelector(
+        ".pad-center, .center-toggle, .center-hub",
+      ),
+    ).toBeNull();
     expect(context.overlayActions("camera.front")[0]).toMatchObject({
       active: true,
-      keepVisible: true,
     });
 
     context.publish(owner, { ...cameraSession(), overlayVisible: false });
     await element.updateComplete;
     expect(element.expanded).toBe(true);
+    expect(
+      element.shadowRoot
+        ?.querySelector(".ptz-control")
+        ?.classList.contains("visible"),
+    ).toBe(false);
     context.publish(owner, cameraSession());
     await vi.waitFor(() =>
       expect(context.overlayActions("camera.front")[0]?.active).toBe(true),
     );
-    expect(element.shadowRoot?.querySelector("button.ptz-trigger")).toBeNull();
   });
 
   it("preserves a user collapse after the overlay hides", async () => {
@@ -282,7 +289,9 @@ describe("PTZ component", () => {
     context.publish(owner, { ...cameraSession(), overlayVisible: false });
     await element.updateComplete;
     expect(element.expanded).toBe(false);
-    expect(context.overlayActions("camera.front")[0]?.keepVisible).toBe(false);
+    expect(
+      element.shadowRoot?.querySelector(".ptz-control")?.hasAttribute("hidden"),
+    ).toBe(true);
     element.remove();
     expect(context.overlayActions("camera.front")).toHaveLength(0);
   });

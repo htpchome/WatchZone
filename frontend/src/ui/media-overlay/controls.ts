@@ -17,8 +17,8 @@ export interface MediaControlDescriptor<Action extends string = string> {
   readonly disabled?: boolean;
   readonly icon: IconName;
   readonly label: string;
-  readonly keepVisible?: boolean;
   readonly pending?: boolean;
+  readonly toggle?: boolean;
 }
 
 export interface MediaControlEventDetail<Action extends string = string> {
@@ -42,26 +42,22 @@ export class MediaControlsOverlay extends LitElement {
   public label = "";
   public visible = true;
   public viewportEdge = false;
-  private readonly _visibilityMotions = new Map<string, VisibilityMotion>();
+  private readonly _visibilityMotion = new VisibilityMotion();
 
   protected render() {
-    const anyVisible =
-      this.visible || this.controls.some((control) => control.keepVisible);
     return html`<div
-      class=${`control-group${anyVisible ? " visible" : ""}`}
+      class=${`control-group${this.visible ? " visible" : ""}`}
       role="toolbar"
       aria-label=${this.label}
-      aria-hidden=${anyVisible ? "false" : "true"}
-      ?inert=${!anyVisible}
+      aria-hidden=${this.visible ? "false" : "true"}
+      ?inert=${!this.visible}
       @pointerdown=${this._handlePointerDown}
       @keydown=${this._stopPropagation}
     >
       ${this.controls.map(
         (control) =>
           html`<button
-            class=${`control-button${this.visible || control.keepVisible ? " visible" : ""}${control.keepVisible && control.active ? " toggle-active" : ""}`}
-            aria-hidden=${this.visible || control.keepVisible ? "false" : "true"}
-            ?inert=${!this.visible && !control.keepVisible}
+            class=${`control-button${control.toggle && control.active ? " active" : ""}`}
             type="button"
             data-control=${control.action}
             title=${control.label}
@@ -80,27 +76,14 @@ export class MediaControlsOverlay extends LitElement {
   }
 
   protected updated(): void {
-    const retained = new Set<string>();
-    for (const element of this.renderRoot.querySelectorAll<HTMLElement>(
-      "button[data-control]",
-    )) {
-      const action = element.dataset.control!;
-      retained.add(action);
-      let motion = this._visibilityMotions.get(action);
-      if (!motion)
-        this._visibilityMotions.set(action, (motion = new VisibilityMotion()));
-      motion.update(element, element.classList.contains("visible"));
-    }
-    for (const [action, motion] of this._visibilityMotions) {
-      if (retained.has(action)) continue;
-      motion.disconnect();
-      this._visibilityMotions.delete(action);
-    }
+    this._visibilityMotion.update(
+      this.renderRoot.querySelector<HTMLElement>(".control-group") ?? undefined,
+      this.visible,
+    );
   }
 
   public disconnectedCallback(): void {
-    for (const motion of this._visibilityMotions.values()) motion.disconnect();
-    this._visibilityMotions.clear();
+    this._visibilityMotion.disconnect();
     super.disconnectedCallback();
   }
 

@@ -124,7 +124,9 @@ export class CameraControls extends LitElement {
     );
     if (!this.suspended)
       controls.push(
-        ...(this.cameraSession?.overlayActions(this.entityId) ?? []),
+        ...(this.cameraSession?.overlayActions(this.entityId) ?? []).map(
+          (action) => ({ ...action, toggle: true }),
+        ),
       );
     return staticHtml`<${mediaControlsTag}
       .controls=${controls}

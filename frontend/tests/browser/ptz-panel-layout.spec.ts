@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { PtzComponent } from "../../src/stage/components/ptz/ptz";
 
 for (const platform of ["iOS", "Android"]) {
   test(`PTZ fits and scrolls through ${platform} Companion rotation`, async ({
@@ -167,9 +168,11 @@ for (const platform of ["iOS", "Android"]) {
   });
 }
 
-test("PTZ uses the square media rail and retains only its active toggle", async ({
+test("PTZ shares toggle styling and overlay hiding without collapsed artifacts", async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.evaluate(async () => {
     const contextPath = "/src/stage/camera-session-context.ts";
@@ -184,7 +187,8 @@ test("PTZ uses the square media rail and retains only its active toggle", async 
     ]);
     const host = document.createElement("div");
     host.id = "ptz-rail-fixture";
-    host.style.cssText = "position:fixed;inset:40px;container-type:inline-size";
+    host.style.cssText =
+      "position:fixed;inset:40px;container-type:inline-size;--wzc-color-primary:rgb(0,154,199);--wzc-color-on-primary:rgb(0,154,199)";
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent =
@@ -256,19 +260,44 @@ test("PTZ uses the square media rail and retains only its active toggle", async 
   expect(toggleBox!.x).toBe(muteBox!.x);
   expect(toggleBox!.y).toBeGreaterThan(muteBox!.y);
   await expect(toggle).toHaveCSS("border-radius", "4px");
+  const background = await toggle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
   await toggle.click();
+  await page.mouse.move(0, 0);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveCSS("background-color", background);
+  await expect(toggle.locator("svg")).toHaveCSS("color", "rgb(0, 154, 199)");
   await expect(dial).toBeVisible();
-  await expect(fixture.locator(".center-toggle svg")).toHaveCount(0);
-  await expect(fixture.locator("button.center-toggle")).toHaveCount(0);
-  await controls.evaluate((element) => {
-    (element as HTMLElement & { visible: boolean }).visible = false;
-  });
+  await expect(
+    fixture.locator(".pad-center, .center-toggle, .center-hub"),
+  ).toHaveCount(0);
+  await expect(fixture.locator("button.pad-center")).toHaveCount(0);
+  const setVisibility = async (visible: boolean) =>
+    controls.evaluate((element, visible) => {
+      (element as HTMLElement & { visible: boolean }).visible = visible;
+      const ptz = (element.getRootNode() as ShadowRoot).querySelector(
+        "wzc-ptz",
+      ) as PtzComponent;
+      const context = ptz.cameraSession!;
+      context.publish({}, { ...context.session!, overlayVisible: visible });
+    }, visible);
+  await setVisibility(false);
   await expect(mute).toBeHidden();
+  await expect(toggle).toBeHidden();
+  await expect(dial).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await setVisibility(true);
   await expect(toggle).toBeVisible();
   await expect(dial).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(toggle).toBeHidden();
   await expect(dial).toBeHidden();
+  await expect(dial).toHaveAttribute("hidden", "");
+  for (const visible of [false, true, false, true]) {
+    await setVisibility(visible);
+    await expect(dial).toHaveCSS("display", "none");
+    await expect(dial).toBeHidden();
+  }
+  expect(errors).toEqual([]);
 });

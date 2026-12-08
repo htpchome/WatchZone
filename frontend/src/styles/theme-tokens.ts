@@ -303,8 +303,6 @@ export const themeTokens = css`
       var(--ha-color-neutral-50, #737373) 84%,
       transparent
     );
-    --wzc-media-overlay-active-background: var(--wzc-color-primary);
-    --wzc-media-overlay-active-color: var(--wzc-color-on-primary);
     --wzc-media-overlay-border-color: var(--ha-color-neutral-30, #4a4a4a);
     --wzc-media-overlay-radius: var(--wzc-radius-small);
     --wzc-media-action-radius: 4px;
@@ -639,18 +637,12 @@ export const themeTokens = css`
     --wzc-ptz-pad-arrow-size: 18%;
     --wzc-ptz-pad-arrow-offset: 15%;
     --wzc-ptz-pad-center-size: 34%;
-    --wzc-ptz-pad-center-icon-size: 58%;
     --wzc-ptz-pad-zoom-font-size: clamp(1rem, 5cqi, 1.75rem);
     --wzc-ptz-overlay-pad-background: var(--wzc-ptz-overlay-pad-divider-color);
     --wzc-ptz-overlay-pad-color: var(--wzc-media-overlay-color);
     --wzc-ptz-overlay-pad-button-background: color-mix(
       in srgb,
       var(--wzc-media-overlay-surface) var(--wzc-media-overlay-opacity),
-      transparent
-    );
-    --wzc-ptz-overlay-pad-center-background: color-mix(
-      in srgb,
-      var(--wzc-media-overlay-surface) var(--wzc-media-overlay-hover-opacity),
       transparent
     );
     --wzc-ptz-overlay-pad-divider-color: var(--wzc-media-overlay-border-color);

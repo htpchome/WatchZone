@@ -9,7 +9,6 @@ export type ActiveCameraSessionListener = (
 export interface CameraOverlayAction {
   readonly action: typeof PTZ_TAG;
   readonly active: boolean;
-  readonly keepVisible: boolean;
   readonly icon: "ptz";
   readonly label: string;
   readonly entityId: string;
@@ -47,7 +46,6 @@ export class CameraSessionContext {
         previous.active === action.active &&
         previous.label === action.label &&
         previous.icon === action.icon &&
-        previous.keepVisible === action.keepVisible &&
         previous.activate === action.activate)
     )
       return;

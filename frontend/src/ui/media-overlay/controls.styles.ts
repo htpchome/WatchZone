@@ -28,23 +28,18 @@ export const mediaControlsOverlayStyles = css`
     overscroll-behavior: contain;
     scrollbar-width: none;
     pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
   }
 
   .control-group.visible {
+    opacity: 1;
+    visibility: visible;
     pointer-events: auto;
   }
 
   .control-button {
     flex: 0 0 auto;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  .control-button.visible {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
   }
 
   :host([viewport-edge]) .control-group {

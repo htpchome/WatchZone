@@ -48,9 +48,6 @@ export const ptzStyles = css`
     --wzc-ptz-pad-button-background: var(
       --wzc-ptz-overlay-pad-button-background
     );
-    --wzc-ptz-pad-center-background: var(
-      --wzc-ptz-overlay-pad-center-background
-    );
     --wzc-ptz-pad-divider-color: var(--wzc-ptz-overlay-pad-divider-color);
     --wzc-ptz-pad-hover-background: var(--wzc-ptz-overlay-pad-hover-background);
     --wzc-ptz-pad-active-background: var(
@@ -65,9 +62,8 @@ export const ptzStyles = css`
     block-size: var(--wzc-ptz-panel-size);
   }
 
-  .ptz-control.collapsed {
-    inline-size: var(--wzc-camera-control-size);
-    block-size: var(--wzc-camera-control-size);
+  .ptz-control[hidden] {
+    display: none;
   }
 
   .ptz-control.expanded.visible {
@@ -144,20 +140,17 @@ export const ptzStyles = css`
   }
 
   .wedge:active,
-  .center-toggle:active,
   .center-half:active {
     color: var(--wzc-ptz-pad-active-color);
     background: var(--wzc-ptz-pad-active-background);
   }
 
   .wedge:focus-visible,
-  .center-toggle:focus-visible,
   .center-half:focus-visible {
     background: var(--wzc-ptz-pad-hover-background);
     outline: none;
   }
 
-  .center-toggle,
   .center-hub {
     position: absolute;
     z-index: 2;
@@ -171,13 +164,6 @@ export const ptzStyles = css`
     background: var(--wzc-ptz-pad-center-background);
     border: 0;
     border-radius: 50%;
-  }
-
-  .center-toggle {
-    display: grid;
-    place-items: center;
-    padding: 0;
-    pointer-events: none;
   }
 
   .center-hub {
@@ -283,7 +269,6 @@ export const ptzStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .wedge:hover,
-    .center-toggle:hover,
     .center-half:hover {
       background: var(--wzc-ptz-pad-hover-background);
     }

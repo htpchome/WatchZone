@@ -9,14 +9,13 @@ import "../src/stage/camera-presentation/controls-overlay";
 describe("capability actions in the shared media rail", () => {
   afterEach(() => document.body.replaceChildren());
 
-  it("keeps only the active PTZ toggle visible after normal controls hide", async () => {
+  it("hides the active PTZ toggle with the shared media rail without clearing its state", async () => {
     const context = new CameraSessionContext();
     const owner = {};
     const activate = vi.fn();
     context.setOverlayAction(owner, {
       action: PTZ_TAG,
       active: true,
-      keepVisible: true,
       entityId: "camera.front",
       icon: "ptz",
       label: "Collapse PTZ controls",
@@ -48,26 +47,21 @@ describe("capability actions in the shared media rail", () => {
     const toggle = rail.shadowRoot!.querySelector<HTMLButtonElement>(
       `button[data-control="${PTZ_TAG}"]`,
     )!;
-    expect(toggle.classList.contains("visible")).toBe(true);
+    expect(toggle.classList.contains("active")).toBe(true);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(
-      rail
-        .shadowRoot!.querySelector('button[data-control="mute"]')!
-        .hasAttribute("inert"),
+      rail.shadowRoot!.querySelector(".control-group")!.hasAttribute("inert"),
     ).toBe(true);
-    expect(rail.shadowRoot!.querySelectorAll("button.visible")).toHaveLength(1);
     toggle.click();
     expect(activate).toHaveBeenCalledOnce();
 
     context.setOverlayAction(owner, {
       ...context.overlayActions("camera.front")[0]!,
       active: false,
-      keepVisible: false,
     });
     await controls.updateComplete;
     await rail.updateComplete;
-    expect(toggle.hasAttribute("inert")).toBe(true);
-    expect(rail.shadowRoot!.querySelectorAll("button.visible")).toHaveLength(0);
+    expect(toggle.classList.contains("active")).toBe(false);
 
     controls.entityId = "camera.other";
     await controls.updateComplete;
