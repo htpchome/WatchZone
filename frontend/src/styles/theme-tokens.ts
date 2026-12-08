@@ -692,11 +692,13 @@ export const themeTokens = css`
     --wzc-light-panel-color: var(--wzc-color-text-1);
     --wzc-light-panel-radius: var(--wzc-popover-radius);
     --wzc-light-panel-shadow: var(--wzc-popover-shadow);
-    --wzc-light-panel-inline-size: clamp(6.5rem, 24cqi, 8rem);
+    --wzc-light-panel-inline-size: calc(
+      var(--wzc-light-slider-thickness) + 1rem + 2px
+    );
     --wzc-light-power-active-color: var(--wzc-color-primary);
     --wzc-light-slider-background: var(--ha-color-neutral-90, #e6e6e6);
-    --wzc-light-slider-block-size: clamp(7rem, 28cqi, 10rem);
-    --wzc-light-slider-thickness: clamp(2.75rem, 11cqi, 3.5rem);
+    --wzc-light-slider-block-size: 10rem;
+    --wzc-light-slider-thickness: 3.5rem;
 
     --wzc-accordion-background: var(--wzc-color-background);
     --wzc-accordion-header-color: var(--wzc-color-text-1);

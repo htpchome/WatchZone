@@ -10887,12 +10887,10 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       const unresizedMobileDimmerBox = await dimmer.boundingBox();
       expect(unresizedMobileDimmerBox).not.toBeNull();
       if (unresizedMobileDimmerBox) {
-        expect(unresizedMobileDimmerBox.y).toBeGreaterThanOrEqual(
-          mobileCameraBox.y,
-        );
+        expect(unresizedMobileDimmerBox.y).toBeGreaterThanOrEqual(15);
         expect(
           unresizedMobileDimmerBox.y + unresizedMobileDimmerBox.height,
-        ).toBeLessThanOrEqual(mobileCameraBox.y + mobileCameraBox.height + 1);
+        ).toBeLessThanOrEqual(page.viewportSize()!.height - 15);
       }
       await page.locator("body").dispatchEvent("pointerdown", {
         button: 0,
@@ -10989,21 +10987,16 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       expect(mobileDimmerBox).not.toBeNull();
       expect(resizedMobileCameraBox).not.toBeNull();
       if (mobileDimmerBox && resizedMobileCameraBox) {
-        expect(mobileDimmerBox.width).toBeCloseTo(4.75 * 16, 1);
-        expect(mobileDimmerBox.width).toBeLessThan(
-          desktopDimmerBox?.width ?? Number.POSITIVE_INFINITY,
-        );
-        expect(mobileDimmerBox.x).toBeGreaterThanOrEqual(
-          resizedMobileCameraBox.x,
-        );
+        expect(mobileDimmerBox.width).toBeCloseTo(desktopDimmerBox!.width, 1);
+        await expect(slider).toHaveCSS("width", "56px");
+        await expect(slider).toHaveCSS("height", "160px");
+        expect(mobileDimmerBox.x).toBeGreaterThanOrEqual(15);
         expect(mobileDimmerBox.x + mobileDimmerBox.width).toBeLessThanOrEqual(
-          resizedMobileCameraBox.x + resizedMobileCameraBox.width + 1,
+          page.viewportSize()!.width - 15,
         );
-        expect(mobileDimmerBox.y).toBeGreaterThanOrEqual(
-          resizedMobileCameraBox.y,
-        );
+        expect(mobileDimmerBox.y).toBeGreaterThanOrEqual(15);
         expect(mobileDimmerBox.y + mobileDimmerBox.height).toBeLessThanOrEqual(
-          resizedMobileCameraBox.y + resizedMobileCameraBox.height + 1,
+          page.viewportSize()!.height - 15,
         );
       }
       await page.locator("body").dispatchEvent("pointerdown", {

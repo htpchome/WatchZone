@@ -131,6 +131,7 @@ describe("linked-light component", () => {
     expect(slider.hasAttribute("vertical")).toBe(true);
     expect(slider.hasAttribute("show-handle")).toBe(true);
     expect(slider.getAttribute("tooltip-mode")).toBe("interaction");
+    expect(slider.getAttribute("tooltip-position")).toBe("top");
     slider.dispatchEvent(
       new CustomEvent("value-changed", {
         bubbles: true,

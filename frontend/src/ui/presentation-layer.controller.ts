@@ -1,9 +1,9 @@
-import { CARD_PRESENTATION_CHANGE_EVENT, CARD_TAG } from "../../core/constants";
+import { CARD_PRESENTATION_CHANGE_EVENT, CARD_TAG } from "../core/constants";
 
-/** Keeps an open viewer above its card when Companion changes top-layer ownership. */
-export class MediaViewerPresentationController {
+/** Keeps an open surface above its card when Companion changes top-layer ownership. */
+export class PresentationLayerController {
   private _card?: HTMLElement;
-  private _dialog?: HTMLDialogElement;
+  private _dialog?: HTMLElement;
 
   public constructor(
     private readonly _host: HTMLElement,
@@ -23,7 +23,7 @@ export class MediaViewerPresentationController {
     return undefined;
   }
 
-  public activate(dialog: HTMLDialogElement): void {
+  public activate(dialog: HTMLElement): void {
     this.deactivate();
     this._dialog = dialog;
     this._card = this.ownerCard;
@@ -42,11 +42,11 @@ export class MediaViewerPresentationController {
   private readonly _restore = (): void => {
     const dialog = this._dialog;
     if (!dialog?.isConnected) return;
-    // Reorder the existing surface; retain the player, playback and request.
+    // Reorder the existing surface; retain its DOM and feature state.
     if (typeof dialog.showPopover === "function") {
       if (dialog.matches(":popover-open")) dialog.hidePopover();
       dialog.showPopover();
-    } else if (!dialog.open) {
+    } else if (dialog instanceof HTMLDialogElement && !dialog.open) {
       dialog.show();
     }
     this._layout();

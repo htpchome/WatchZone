@@ -29,7 +29,6 @@ export const lightControlsStyles = css`
 
   :host([presentation="metadata"]) {
     block-size: 36px;
-    --wzc-light-panel-inline-size: min(9rem, calc(100vw - 2rem));
   }
   :host([presentation="metadata"]) .light-button {
     --wzc-round-button-size: 36px;
@@ -46,14 +45,6 @@ export const lightControlsStyles = css`
     isolation: isolate;
     background: var(--wzc-capability-control-background);
     box-shadow: inset 0 0 0 1px var(--wzc-capability-control-border-color);
-  }
-  :host([presentation="metadata"]) .dimmer-panel {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    transform: none;
-    max-block-size: calc(100dvh - 2rem);
-    overflow-y: auto;
   }
   .dimmer-panel[popover]:not(:popover-open) {
     display: none;
@@ -119,22 +110,20 @@ export const lightControlsStyles = css`
 
   .dimmer-panel {
     display: grid;
-    position: absolute;
-    inset-inline-start: var(--wzc-light-panel-inline-start, auto);
-    inset-inline-end: var(--wzc-light-panel-inline-end, 0);
-    inset-block-end: var(
-      --wzc-light-panel-block-end,
-      calc(100% + var(--wzc-light-control-gap))
-    );
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
     grid-template:
-      "name" auto
-      "slider" minmax(7rem, 1fr)
-      "power" auto /
-      1fr;
+      "name" max-content
+      "slider" max-content
+      "power" max-content /
+      minmax(0, 1fr);
     justify-items: center;
     box-sizing: border-box;
     inline-size: var(--wzc-light-panel-inline-size);
-    padding: var(--wzc-light-panel-padding, 0.65rem);
+    padding: 0.5rem;
     color: var(--wzc-light-panel-color);
     backdrop-filter: var(--wzc-light-panel-backdrop-filter);
     background: var(--wzc-light-panel-background);
@@ -142,7 +131,6 @@ export const lightControlsStyles = css`
     border-radius: var(--wzc-light-panel-radius);
     box-shadow: var(--wzc-light-panel-shadow);
     pointer-events: auto;
-    transform: var(--wzc-light-panel-transform, none);
     z-index: 1;
   }
 
@@ -161,7 +149,8 @@ export const lightControlsStyles = css`
     grid-area: slider;
     inline-size: var(--wzc-light-slider-thickness);
     block-size: var(--wzc-light-slider-block-size);
-    margin-block: var(--wzc-light-slider-margin-block, 0.65rem);
+    min-block-size: var(--wzc-light-slider-block-size);
+    margin-block: 0.5rem;
     --control-slider-background: var(--wzc-light-slider-background);
     --control-slider-background-opacity: 1;
     --control-slider-border-radius: var(--wzc-radius-large);
@@ -173,7 +162,15 @@ export const lightControlsStyles = css`
   .power-button {
     grid-area: power;
     margin-block-start: 0.35rem;
-    --wzc-round-button-size: 2.5rem;
+    --wzc-round-button-size: 2.75rem;
+    --wzc-overlay-control-min-size: 2.75rem;
+    --wzc-round-button-icon-size: 1.5rem;
+    --wzc-round-button-color: var(--wzc-capability-control-color);
+    --wzc-round-button-background: var(--wzc-capability-control-background);
+    --wzc-round-button-border-color: var(--wzc-capability-control-border-color);
+    --wzc-round-button-hover-background: var(
+      --wzc-capability-control-hover-background
+    );
   }
 
   .power-button.on {
@@ -194,24 +191,25 @@ export const lightControlsStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    :host([presentation="overlay"]) button:hover:not(:disabled) {
+    :host([presentation="overlay"]) .light-button:hover:not(:disabled) {
       background-color: var(--wzc-neutral-control-hover-background);
     }
 
-    :host(:not([presentation="overlay"])) button:hover:not(:disabled) {
+    :host(:not([presentation="overlay"])) .light-button:hover:not(:disabled) {
       color: var(--wzc-capability-control-hover-color);
       background-color: var(--wzc-capability-control-hover-background);
     }
   }
 
-  :host(:not([presentation="overlay"])) button:active:not(:disabled) {
+  :host(:not([presentation="overlay"])) .light-button:active:not(:disabled),
+  .power-button:active:not(:disabled) {
     color: var(--wzc-capability-control-active-color);
     background-color: var(--wzc-capability-control-active-background);
   }
 
   @media (hover: none) {
-    :host([presentation="overlay"]) button:hover,
-    :host([presentation="overlay"]) button:active {
+    :host([presentation="overlay"]) .light-button:hover,
+    :host([presentation="overlay"]) .light-button:active {
       background-color: var(--wzc-media-overlay-background);
     }
   }

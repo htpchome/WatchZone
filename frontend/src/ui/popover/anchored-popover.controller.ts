@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { PresentationLayerController } from "../presentation-layer.controller";
 
 const POPOVER_GAP = 4;
 const VIEWPORT_MARGIN = 16;
@@ -13,7 +14,7 @@ export interface AnchoredPopoverGeometry {
 }
 
 export interface AnchoredPopoverOptions {
-  readonly alignment?: "start" | "end";
+  readonly alignment?: "start" | "end" | "center";
   readonly preferredPlacement?: "above" | "below";
   readonly widthScale?: number;
   readonly viewportMargin?: number;
@@ -40,6 +41,7 @@ export class AnchoredPopoverController implements ReactiveController {
   private _listening = false;
   private _popover?: HTMLElement;
   private _positionFrame?: number;
+  private readonly _layer: PresentationLayerController;
 
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -49,6 +51,9 @@ export class AnchoredPopoverController implements ReactiveController {
     private readonly _positioned: () => boolean = () => true,
     private readonly _options: AnchoredPopoverOptions = {},
   ) {
+    this._layer = new PresentationLayerController(_host, () =>
+      this._position(),
+    );
     _host.addController(this);
   }
 
@@ -64,6 +69,7 @@ export class AnchoredPopoverController implements ReactiveController {
       this._stopPositioning();
       return;
     }
+    if (this._popover !== popover) this._layer.activate(popover);
     this._popover = popover;
     if (
       typeof popover.showPopover === "function" &&
@@ -89,6 +95,7 @@ export class AnchoredPopoverController implements ReactiveController {
   }
 
   private _stopPositioning(): void {
+    this._layer.deactivate();
     this._popover = undefined;
     if (this._positionFrame !== undefined) {
       window.cancelAnimationFrame(this._positionFrame);
@@ -173,7 +180,9 @@ export function anchoredPopoverGeometry(
   const clampedLeft = clamp(
     options.alignment === "start"
       ? trigger.left
-      : trigger.right - popover.width,
+      : options.alignment === "center"
+        ? trigger.left + (trigger.width - popover.width) / 2
+        : trigger.right - popover.width,
     viewportLeft,
     viewportRight - popover.width,
   );
@@ -205,6 +214,20 @@ export function anchoredPopoverGeometry(
   }
 
   const availableHeight = Math.max(0, viewportBottom - viewportTop);
+  if (options.alignment === "center") {
+    // A centered control stays over its trigger on short screens rather than
+    // moving to a side or compressing its contents into the space above it.
+    return {
+      left: clampedLeft,
+      maxHeight: availableHeight,
+      placement: "above",
+      top: clamp(
+        trigger.top - POPOVER_GAP - popover.height,
+        viewportTop,
+        viewportBottom - Math.min(popover.height, availableHeight),
+      ),
+    };
+  }
   const sideTop = clamp(
     trigger.top,
     viewportTop,

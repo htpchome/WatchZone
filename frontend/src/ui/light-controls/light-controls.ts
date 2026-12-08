@@ -75,14 +75,16 @@ export class LightControls extends LitElement {
     () => this._openLightId !== undefined,
     '.light-button[aria-expanded="true"]',
     ".dimmer-panel",
-    () => this.presentation === "metadata",
+    undefined,
+    { alignment: "center", preferredPlacement: "above" },
   );
   private readonly _popoverInteraction = new PopoverInteractionController(
     this,
     () => this._openLightId !== undefined,
     () => this._closeDimmer(),
     '.light-button[aria-expanded="true"]',
-    () => this.presentation === "metadata",
+    undefined,
+    ".dimmer-panel",
   );
   private readonly _levelMotions = new Map<
     string,
@@ -271,15 +273,16 @@ export class LightControls extends LitElement {
     const on = entity?.state === "on";
     return html`<div
       class="dimmer-panel"
-      popover=${this.presentation === "metadata" ? "manual" : nothing}
+      popover="manual"
       role="dialog"
       aria-label=${this.localize("light.dimmer", { name })}
     >
-      <span class="dimmer-name">${name}</span>
+      <span class="dimmer-name" title=${name}>${name}</span>
       <ha-control-slider
         vertical
         show-handle
         tooltip-mode="interaction"
+        tooltip-position="top"
         unit="%"
         min="1"
         max="100"
@@ -384,23 +387,11 @@ export class LightControls extends LitElement {
     this._releaseOverlay?.();
     this._releaseOverlay = this.interaction?.hold();
     this.interaction?.reveal();
-    if (this.presentation !== "metadata") {
-      document.addEventListener(
-        "pointerdown",
-        this._handleOutsidePointerDown,
-        true,
-      );
-    }
     this.requestUpdate();
   }
 
   private readonly _closeDimmer = (): void => {
     this._openLightId = undefined;
-    document.removeEventListener(
-      "pointerdown",
-      this._handleOutsidePointerDown,
-      true,
-    );
     this._releaseOverlay?.();
     this._releaseOverlay = undefined;
     this.requestUpdate();
@@ -473,11 +464,6 @@ export class LightControls extends LitElement {
 
   private readonly _preventClick = (event: Event): void =>
     event.preventDefault();
-  private readonly _handleOutsidePointerDown = (event: PointerEvent): void => {
-    const panel = this.renderRoot.querySelector(".dimmer-panel");
-    if (panel && event.composedPath().includes(panel)) return;
-    this._closeDimmer();
-  };
 
   static styles = [roundButtonStyles, lightControlsStyles];
 }

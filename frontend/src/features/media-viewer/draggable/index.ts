@@ -17,7 +17,7 @@ import { renderIcon } from "../../../ui/icons";
 import { RecordedMediaDialogContent } from "../dialog-content";
 import { recordedMediaDialogContentStyles } from "../dialog-content.styles";
 import { recordedMediaHeading } from "../media-information";
-import { MediaViewerPresentationController } from "../presentation.controller";
+import { PresentationLayerController } from "../../../ui/presentation-layer.controller";
 import { draggableDialogStyles } from "./draggable.styles";
 
 /** Draggable non-modal shell for ephemeral recorded-media playback. */
@@ -36,7 +36,7 @@ export abstract class DraggableRecordedMediaDialog extends LitElement {
   public notices: readonly ToastNotice[] = [];
   public request?: RecordedMediaRequest;
 
-  private readonly _layer = new MediaViewerPresentationController(this, () =>
+  private readonly _layer = new PresentationLayerController(this, () =>
     this._clampDialog(),
   );
   protected _active = false;

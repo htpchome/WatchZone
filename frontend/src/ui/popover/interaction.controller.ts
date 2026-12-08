@@ -8,6 +8,7 @@ export class PopoverInteractionController implements ReactiveController {
     private readonly _setOpen: (open: boolean) => void,
     private readonly _triggerSelector: string,
     private readonly _enabled: () => boolean = () => true,
+    private readonly _insideSelector?: string,
   ) {
     _host.addController(this);
   }
@@ -29,7 +30,14 @@ export class PopoverInteractionController implements ReactiveController {
     if (
       !this._enabled() ||
       !this._open() ||
-      event.composedPath().includes(this._host)
+      event
+        .composedPath()
+        .includes(
+          this._insideSelector
+            ? (this._host.shadowRoot?.querySelector(this._insideSelector) ??
+                this._host)
+            : this._host,
+        )
     )
       return;
     this._setOpen(false);
@@ -37,6 +45,7 @@ export class PopoverInteractionController implements ReactiveController {
 
   private readonly _handleDocumentKeyDown = (event: KeyboardEvent): void => {
     if (!this._enabled() || !this._open() || event.key !== "Escape") return;
+    event.preventDefault();
     this._setOpen(false);
     this._host.shadowRoot
       ?.querySelector<HTMLElement>(this._triggerSelector)

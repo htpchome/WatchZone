@@ -35,7 +35,7 @@ import type { ToastNotice } from "../../../ui/toast/manager";
 import { RecordedMediaDialogContent } from "../dialog-content";
 import { recordedMediaDialogContentStyles } from "../dialog-content.styles";
 import { recordedMediaHeading } from "../media-information";
-import { MediaViewerPresentationController } from "../presentation.controller";
+import { PresentationLayerController } from "../../../ui/presentation-layer.controller";
 import { bottomDrawerStyles } from "./bottom-drawer.styles";
 
 interface DrawerGesture {
@@ -73,7 +73,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
   public notices: readonly ToastNotice[] = [];
   public request?: RecordedMediaRequest;
 
-  private readonly _layer = new MediaViewerPresentationController(this, () =>
+  private readonly _layer = new PresentationLayerController(this, () =>
     this._syncGeometry(),
   );
   private _active = false;

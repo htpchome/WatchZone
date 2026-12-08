@@ -20,6 +20,28 @@ const popover = {
 };
 
 describe("activity popover placement", () => {
+  it("centers a light panel over its own trigger", () => {
+    expect(
+      anchoredPopoverGeometry(
+        { ...trigger, left: 200, right: 240, top: 400, bottom: 440 },
+        { ...popover, width: 74, height: 258 },
+        { height: 700, left: 0, top: 0, width: 800 },
+        { alignment: "center", preferredPlacement: "above" },
+      ),
+    ).toMatchObject({ left: 183, top: 138, placement: "above" });
+  });
+
+  it("keeps centered panels inside a short viewport without a side placement", () => {
+    expect(
+      anchoredPopoverGeometry(
+        { ...trigger, left: 200, right: 240, top: 180, bottom: 220 },
+        { ...popover, width: 74, height: 258 },
+        { height: 390, left: 0, top: 0, width: 844 },
+        { alignment: "center", preferredPlacement: "above" },
+      ),
+    ).toMatchObject({ left: 183, top: 16, maxHeight: 358, placement: "above" });
+  });
+
   it("prefers the space below its trigger", () => {
     expect(
       anchoredPopoverGeometry(trigger, popover, {
