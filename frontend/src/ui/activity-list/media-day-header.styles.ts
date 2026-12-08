@@ -25,6 +25,11 @@ export const mediaDayHeaderStyles = css`
     place-items: center;
   }
 
+  :host([separator]) {
+    block-size: var(--wzc-media-day-separator-block-size);
+    min-block-size: var(--wzc-media-day-separator-block-size);
+  }
+
   ::slotted(*) {
     pointer-events: auto;
   }

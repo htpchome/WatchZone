@@ -28,6 +28,7 @@ export const moduleDefinition: ModuleDefinition<
     panel.presentationContext = context.auxiliaryPresentation;
     panel.presentationId = context.placeableId;
     panel.targetModuleId = config.targetModuleId;
+    panel.toggleAttribute("short", context.stagePresentation === "wide-short");
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {

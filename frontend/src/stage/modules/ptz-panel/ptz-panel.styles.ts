@@ -15,6 +15,25 @@ export const ptzPanelStyles = css`
     grid-template-rows: var(--wzc-media-day-header-block-size) minmax(0, 1fr);
   }
 
+  :host([short]) {
+    --wzc-ptz-panel-module-min-block-size: 0px;
+    --wzc-ptz-panel-module-padding: 0.5rem;
+    --wzc-ptz-panel-module-gap: 0.5rem;
+    --wzc-ptz-panel-module-control-size: clamp(
+      6rem,
+      min(80cqi, calc(100cqb - 4.5rem)),
+      17rem
+    );
+    --wzc-ptz-preset-min-inline-size: min(5rem, 100%);
+    --wzc-ptz-preset-block-size: 2rem;
+    --wzc-ptz-preset-inline-padding: 0.5rem;
+    --wzc-ptz-preset-gap: 0.5rem;
+  }
+
+  :host([short]) ::slotted(*) {
+    container: ptz-panel / size;
+  }
+
   .header {
     display: grid;
     place-items: center;

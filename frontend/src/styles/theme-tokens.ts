@@ -401,6 +401,7 @@ export const themeTokens = css`
     --wzc-event-list-gap: 0.5rem;
     --wzc-event-list-padding: 0.25rem;
     --wzc-media-day-header-block-size: 1.75rem;
+    --wzc-media-day-separator-block-size: 1.25rem;
     --wzc-media-day-header-gap: 0.25rem;
     --wzc-media-day-navigation-size: 1.5rem;
     --wzc-media-day-header-background: transparent;

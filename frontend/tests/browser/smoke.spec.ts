@@ -5442,6 +5442,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
         ) ?? []),
       ];
       const initialHeaderTop = headers[0]?.getBoundingClientRect().top ?? 0;
+      const initialHeaderHeight =
+        headers[0]?.getBoundingClientRect().height ?? 0;
+      const separatorHeight = headers[1]?.getBoundingClientRect().height ?? 0;
       const initialHeaderLabel =
         (headers[0] as (HTMLElement & { label?: string }) | undefined)?.label ??
         "";
@@ -5505,6 +5508,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
         initialHeaderLabel,
         scrollHeight,
         initialHeaderTop,
+        initialHeaderHeight,
+        separatorHeight,
         scrollerTop,
         scrollAfterTop,
         topVisible,
@@ -5513,6 +5518,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
     });
   expect(virtualized.initialCount).toBeLessThan(20);
   expect(virtualized.dayHeaderCount).toBe(5);
+  expect(virtualized.initialHeaderHeight).toBe(28);
+  expect(virtualized.separatorHeight).toBe(20);
   expect(virtualized.activeHeaderLabel).not.toBe(
     virtualized.initialHeaderLabel,
   );

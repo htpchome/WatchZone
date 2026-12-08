@@ -412,7 +412,7 @@ export class ActivityList extends LitElement {
       .filter(({ index }) => index >= start && index < end);
     const hasDayHeading = group.startIndex > 0;
     const headingSize = hasDayHeading
-      ? "var(--wzc-media-day-header-block-size) + var(--wzc-media-day-header-gap) +"
+      ? "var(--wzc-media-day-separator-block-size) + var(--wzc-media-day-header-gap) +"
       : "";
     return html`<section
       class=${virtualized ? "day-group virtualized" : "day-group"}
@@ -428,6 +428,7 @@ export class ActivityList extends LitElement {
       ${
         hasDayHeading
           ? html`<wzc-media-day-header
+              separator
               .label=${group.label}
             ></wzc-media-day-header>`
           : null
@@ -966,7 +967,7 @@ export class ActivityList extends LitElement {
       class="unloaded-space"
       aria-hidden="true"
       style=${styleMap({
-        blockSize: `calc(${unloadedItems} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap)) + ${unloadedDays} * (var(--wzc-media-day-header-block-size) + var(--wzc-media-day-header-gap)))`,
+        blockSize: `calc(${unloadedItems} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap)) + ${unloadedDays} * (var(--wzc-media-day-separator-block-size) + var(--wzc-media-day-header-gap)))`,
       })}
     ></div>`;
   }
@@ -1073,9 +1074,9 @@ export class ActivityList extends LitElement {
     const list = this.renderRoot.querySelector<HTMLElement>(".list");
     const tile = list?.querySelector<HTMLElement>(".tile");
     const group = list?.querySelector<HTMLElement>(".day-group");
-    const dayHeader = this.renderRoot.querySelector<HTMLElement>(
-      "wzc-media-day-header",
-    );
+    const dayHeader =
+      list?.querySelector<HTMLElement>("wzc-media-day-header[separator]") ??
+      this.renderRoot.querySelector<HTMLElement>("wzc-media-day-header");
     if (!viewport || !list || !group || !tile || !dayHeader) return;
     const nextRowHeight =
       Math.round(tile.getBoundingClientRect().height * 100) / 100;

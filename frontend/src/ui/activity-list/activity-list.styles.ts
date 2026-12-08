@@ -263,7 +263,8 @@ export const activityListStyles = css`
 
   .day-group.virtualized:not(:first-child) .tile {
     inset-block-start: calc(
-      var(--wzc-media-day-header-block-size) + var(--wzc-media-day-header-gap)
+      var(--wzc-media-day-separator-block-size) +
+        var(--wzc-media-day-header-gap)
     );
   }
 

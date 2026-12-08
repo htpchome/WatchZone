@@ -328,7 +328,7 @@ for (const scenario of [
     const event = list.locator(".tile").first();
     await expect(event.locator(".timestamp")).toHaveCount(0);
     await expect
-      .poll(async () => (await event.boundingBox())!.height)
+      .poll(async () => (await event.boundingBox())?.height ?? 0)
       .toBeCloseTo((dense ? 5.4 : 7.2) * 16, 1);
     expect(
       (await event.locator(".thumbnail-wrap").boundingBox())!.width,

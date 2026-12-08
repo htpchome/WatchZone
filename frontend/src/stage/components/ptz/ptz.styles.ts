@@ -253,6 +253,8 @@ export const ptzStyles = css`
     min-block-size: var(--wzc-ptz-panel-module-min-block-size);
     block-size: 100%;
     padding: var(--wzc-ptz-panel-module-padding);
+    overflow: auto;
+    overscroll-behavior-block: contain;
     pointer-events: auto;
   }
 
