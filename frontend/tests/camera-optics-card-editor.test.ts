@@ -2430,6 +2430,14 @@ describe("camera-optics-card-editor", () => {
         .trim(),
     ).toBe("none");
 
+    const repeatedWrites = vi.spyOn(dialog.style, "setProperty");
+    for (let update = 0; update < 3; update++) {
+      editor.requestUpdate();
+      await editor.updateComplete;
+    }
+    expect(repeatedWrites).not.toHaveBeenCalled();
+    repeatedWrites.mockRestore();
+
     editor.remove();
     expect(
       dialog.style

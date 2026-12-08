@@ -31,6 +31,10 @@ export class BottomSheetController {
     const surface = this._surface();
     if (!surface || surface === this._activeSurface || this._closing) return;
     this._activeSurface = surface;
+    // Keep automatic dialog focus off the close control. Keyboard Tab still
+    // enters the ordinary controls and retains their focus-visible styling.
+    surface.tabIndex = -1;
+    surface.focus({ preventScroll: true });
     const height = surface.getBoundingClientRect().height;
     const generation = ++this._transitionGeneration;
     this._offset = 0;

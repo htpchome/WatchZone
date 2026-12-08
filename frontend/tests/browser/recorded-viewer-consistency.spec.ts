@@ -201,6 +201,39 @@ for (const platform of ["iOS", "Android"] as const) {
       await expect(video).toHaveAttribute("data-loads", "0");
       // An open popover behind the newly promoted Stage is visible to CSS but cannot receive this click.
       await shell.locator(".title").click();
+      const landscape = size.width > size.height;
+      await expect(shell.locator(".media-resize-handle")).toHaveCount(
+        landscape ? 0 : 1,
+      );
+      await expect(shell.locator(".drawer-scroll-controls")).toHaveCount(
+        landscape ? 1 : 0,
+      );
+      if (landscape) {
+        const down = shell.getByRole("button", {
+          name: "Show details",
+          exact: true,
+        });
+        const up = shell.getByRole("button", {
+          name: "Show video",
+          exact: true,
+        });
+        const footer = (await shell.locator(".footer-actions").boundingBox())!;
+        expect(footer.y + footer.height).toBeLessThanOrEqual(size.height + 1);
+        expect((await down.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+        await expect(up).toBeDisabled();
+        await expect(down).toBeEnabled();
+        await down.click();
+        await expect
+          .poll(() => shell.locator(".body").evaluate((body) => body.scrollTop))
+          .toBeGreaterThan(0);
+        await expect(up).toBeEnabled();
+        await up.click();
+        await expect
+          .poll(() => shell.locator(".body").evaluate((body) => body.scrollTop))
+          .toBe(0);
+        await expect(up).toBeDisabled();
+        await expect(video).toHaveAttribute("data-loads", "0");
+      }
       const bounds = await shell.evaluate((element) => {
         const root = element.shadowRoot!;
         const body = root.querySelector(".body")!.getBoundingClientRect();

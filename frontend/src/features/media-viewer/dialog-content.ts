@@ -39,6 +39,7 @@ interface DialogContentOptions {
   readonly localize: LocalizeFunction;
   readonly historyVisibleRows?: number;
   readonly headerHandle?: unknown;
+  readonly footerLeading?: unknown;
   readonly mediaResizeControl?: unknown;
   readonly notices: readonly ToastNotice[];
   readonly onHeaderDoubleClick?: (event: MouseEvent) => void;
@@ -46,6 +47,7 @@ interface DialogContentOptions {
   readonly onHeaderPointerDown?: (event: PointerEvent) => void;
   readonly onHeaderPointerMove?: (event: PointerEvent) => void;
   readonly onHeaderPointerUp?: (event: PointerEvent) => void;
+  readonly onBodyScroll?: () => void;
   readonly request?: RecordedMediaRequest;
 }
 
@@ -93,7 +95,7 @@ export class RecordedMediaDialogContent {
           )}</span
         >
       </div>
-      <div class=${request?.history ? "body history-body" : "body"} @${progressEvent}=${this._handleProgress}>
+      <div class=${request?.history ? "body history-body" : "body"} @scroll=${options.onBodyScroll} @${progressEvent}=${this._handleProgress}>
         <div class="media-container">
           ${this._renderMedia(options)}
         </div>
@@ -117,6 +119,7 @@ export class RecordedMediaDialogContent {
         ></wzc-toast-region>
       </div>
       <div class="footer-actions">
+        ${options.footerLeading}
         ${
           request?.timeline && !request.history
             ? html`<button

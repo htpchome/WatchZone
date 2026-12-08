@@ -97,6 +97,13 @@ export const bottomDrawerStyles = css`
     padding-block-end: 0.25rem;
   }
 
+  .drawer-scroll-controls {
+    display: flex;
+    flex: none;
+    gap: var(--wzc-media-action-gap);
+    margin-inline-end: auto;
+  }
+
   .media-resize-handle {
     appearance: none;
     background: transparent;

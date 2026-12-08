@@ -529,6 +529,8 @@
   "media_player.open": "Play {title}",
   "media_player.close": "Close video player",
   "media_player.resize": "Resize video player",
+  "media_player.show_details": "Show details",
+  "media_player.show_video": "Show video",
   "media_player.controls": "Recorded video controls",
   "media_player.play": "Play recorded video",
   "media_player.pause": "Pause recorded video",

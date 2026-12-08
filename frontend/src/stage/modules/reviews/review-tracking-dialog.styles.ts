@@ -9,6 +9,19 @@ export const reviewTrackingDialogStyles = css`
     overflow: hidden;
   }
 
+  dialog.wzc-phone-bottom-sheet[open] {
+    grid-template-rows: max-content max-content minmax(0, 1fr);
+  }
+
+  .wzc-phone-bottom-sheet .tracking {
+    grid-template-rows: max-content max-content;
+    overflow-y: auto;
+  }
+
+  .wzc-phone-bottom-sheet .objects {
+    overflow: visible;
+  }
+
   .tracking {
     --wzc-tracking-accent: var(--wzc-activity-detection-color);
     display: grid;

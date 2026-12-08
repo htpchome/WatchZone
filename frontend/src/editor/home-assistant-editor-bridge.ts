@@ -53,6 +53,19 @@ function restoreInlineProperty(
   }
 }
 
+function overrideInlineProperty(
+  element: HTMLElement,
+  property: string,
+  value: string,
+): void {
+  if (
+    element.style.getPropertyValue(property) === value &&
+    element.style.getPropertyPriority(property) === "important"
+  )
+    return;
+  element.style.setProperty(property, value, "important");
+}
+
 function releaseEditorDialog(dialog: HTMLElement): void {
   const override = editorDialogOverrides.get(dialog);
   if (!override) return;
@@ -94,20 +107,20 @@ function retainEditorDialog(dialog: HTMLElement, host: HTMLElement): void {
     editorDialogOverrides.set(dialog, override);
     dialog.addEventListener(DIALOG_CLOSED_EVENT, closeHandler);
   }
-  dialog.style.setProperty(
+  overrideInlineProperty(
+    dialog,
     SECTION_PREVIEW_MAX_WIDTH_PROPERTY,
     SECTION_PREVIEW_MAX_WIDTH,
-    "important",
   );
-  dialog.style.setProperty(
+  overrideInlineProperty(
+    dialog,
     HA_DIALOG_SURFACE_BACKGROUND_PROPERTY,
     hostStyle.getPropertyValue(EDITOR_DIALOG_BACKGROUND_PROPERTY).trim(),
-    "important",
   );
-  dialog.style.setProperty(
+  overrideInlineProperty(
+    dialog,
     HA_DIALOG_SURFACE_BACKDROP_FILTER_PROPERTY,
     hostStyle.getPropertyValue(EDITOR_DIALOG_BACKDROP_FILTER_PROPERTY).trim(),
-    "important",
   );
 }
 

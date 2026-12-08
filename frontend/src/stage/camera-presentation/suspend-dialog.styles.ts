@@ -49,7 +49,22 @@ export const cameraSuspendDialogStyles = css`
   }
 
   dialog.wzc-phone-bottom-sheet header {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  dialog.wzc-phone-bottom-sheet header .sheet-close {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  dialog.wzc-phone-bottom-sheet header .dialog-icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  dialog.wzc-phone-bottom-sheet header .heading-copy {
+    grid-column: 3;
+    grid-row: 1;
   }
 
   .sheet-close {

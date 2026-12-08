@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { responsiveWidths } from "../../styles/responsive-widths";
 
 /** Shared viewport-edge geometry and swipe handle for physical-phone sheets. */
 export const bottomSheetStyles = css`
@@ -14,13 +15,28 @@ export const bottomSheetStyles = css`
     inline-size: 100vw;
     inset: auto 0 0 0;
     margin: 0;
-    max-block-size: calc(100dvh - max(var(--wzc-safe-area-inset-top), 0.5rem));
+    max-block-size: calc(
+      100dvh - max(
+          var(--wzc-safe-area-inset-top),
+          var(--wzc-bottom-sheet-top-clearance, 0.5rem)
+        )
+    );
     max-inline-size: 100vw;
     padding-block-end: calc(
       var(--wzc-bottom-sheet-edge-padding, 0px) +
         var(--wzc-safe-area-inset-bottom)
     );
+    padding-inline-start: calc(
+      var(--wzc-bottom-sheet-edge-padding, 0px) +
+        var(--wzc-safe-area-inset-left, 0px)
+    );
+    padding-inline-end: calc(
+      var(--wzc-bottom-sheet-edge-padding, 0px) +
+        var(--wzc-safe-area-inset-right, 0px)
+    );
     position: fixed;
+    outline: none;
+    overscroll-behavior: contain;
   }
 
   .wzc-phone-bottom-sheet::backdrop {
@@ -53,5 +69,30 @@ export const bottomSheetStyles = css`
 
   .wzc-phone-bottom-sheet .wzc-bottom-sheet-handle:active {
     cursor: grabbing;
+  }
+
+  .wzc-phone-bottom-sheet :is(.title-row, .sheet-heading) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .wzc-phone-bottom-sheet :is(.title-row, .sheet-heading) > .sheet-close {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .wzc-phone-bottom-sheet :is(.title-row, .sheet-heading) > h3 {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  @media (max-height: ${responsiveWidths.narrow}) {
+    .wzc-phone-bottom-sheet {
+      --wzc-bottom-sheet-top-clearance: 2rem;
+    }
+
+    .wzc-phone-bottom-sheet .wzc-bottom-sheet-handle {
+      min-block-size: 2.75rem;
+      padding: 1rem 0 0.5rem;
+    }
   }
 `;

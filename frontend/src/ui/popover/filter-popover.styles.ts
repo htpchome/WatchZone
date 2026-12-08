@@ -29,9 +29,6 @@ const filterPopoverPrivateStyles = css`
   .popover.wzc-phone-bottom-sheet {
     --wzc-bottom-sheet-edge-padding: 0.75rem;
     --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
-    max-block-size: calc(
-      100dvh - max(var(--wzc-safe-area-inset-top, 0px), 0.5rem)
-    );
   }
   .title-row {
     align-items: center;

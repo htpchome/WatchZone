@@ -62,6 +62,9 @@ export class RecordedMediaBottomDrawer extends LitElement {
     localize: { attribute: false },
     notices: { attribute: false },
     request: { attribute: false },
+    _phoneLandscape: { state: true },
+    _scrollAtTop: { state: true },
+    _scrollAtEnd: { state: true },
   };
 
   public api?: HomeAssistantApi;
@@ -95,6 +98,9 @@ export class RecordedMediaBottomDrawer extends LitElement {
   private _offset = 0;
   private _pendingOffset = 0;
   private _portraitWidth?: number;
+  private _phoneLandscape = false;
+  private _scrollAtTop = true;
+  private _scrollAtEnd = true;
   private _presentation?: "dialog" | "popover";
   private _transitionGeneration = 0;
 
@@ -143,6 +149,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
         onHeaderPointerUp: this._finishGesture,
         onHeaderPointerCancel: this._cancelGestureEvent,
         mediaResizeControl: this._renderMediaResizeHandle(),
+        footerLeading: this._renderScrollControls(),
+        onBodyScroll: this._syncScrollNavigation,
         notices: this.notices,
         onHeaderDoubleClick: this._toggleExpandedWidth,
         request: this.request,
@@ -163,6 +171,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
+    this._mediaResize.setActive(!this._phoneLandscape);
     this._mediaResize.observe(
       this._content.mediaPresentationSurface ?? undefined,
       this.renderRoot.querySelector<HTMLButtonElement>(
@@ -173,6 +182,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
       this._mediaResize.mediaPresentationScale,
     );
     if (changed.has("request") && this.request) this._open();
+    this._syncScrollNavigation();
   }
 
   public close = (): void => {
@@ -369,6 +379,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
     const viewportLeft = viewport?.offsetLeft ?? 0;
     const viewportWidth = viewport?.width ?? window.innerWidth;
     const viewportHeight = viewport?.height ?? window.innerHeight;
+    this._phoneLandscape =
+      CLIENT_PROFILE.isPhone && viewportWidth > viewportHeight;
     const cardRect = this._layer.ownerCard?.getBoundingClientRect();
     if (CLIENT_PROFILE.isPhone && viewportWidth <= viewportHeight)
       this._portraitWidth = viewportWidth;
@@ -434,7 +446,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
   }
 
   private _renderMediaResizeHandle(): unknown {
-    if (!this.request) return null;
+    if (!this.request || this._phoneLandscape) return null;
     return html`<button
       class="media-resize-handle"
       slot="media-resize-handle"
@@ -457,6 +469,56 @@ export class RecordedMediaBottomDrawer extends LitElement {
     >
       ${renderIcon("chevronDown")}
     </button>`;
+  }
+
+  private _renderScrollControls(): unknown {
+    if (!this.request || !this._phoneLandscape) return null;
+    return html`<div class="drawer-scroll-controls">
+      <button
+        class="wzc-icon-button wzc-activity-action"
+        type="button"
+        title=${this.localize("media_player.show_details")}
+        aria-label=${this.localize("media_player.show_details")}
+        ?disabled=${this._scrollAtEnd}
+        @click=${() => this._jumpBody(false)}
+      >
+        <ha-icon icon="mdi:chevron-down" aria-hidden="true"></ha-icon>
+      </button>
+      <button
+        class="wzc-icon-button wzc-activity-action"
+        type="button"
+        title=${this.localize("media_player.show_video")}
+        aria-label=${this.localize("media_player.show_video")}
+        ?disabled=${this._scrollAtTop}
+        @click=${() => this._jumpBody(true)}
+      >
+        <ha-icon icon="mdi:chevron-up" aria-hidden="true"></ha-icon>
+      </button>
+    </div>`;
+  }
+
+  private readonly _syncScrollNavigation = (): void => {
+    if (!this._phoneLandscape) return;
+    const body = this.renderRoot.querySelector<HTMLElement>(".body");
+    if (!body) return;
+    this._scrollAtTop = body.scrollTop <= 1;
+    this._scrollAtEnd =
+      body.scrollTop + body.clientHeight >= body.scrollHeight - 1;
+  };
+
+  private _jumpBody(toVideo: boolean): void {
+    const body = this.renderRoot.querySelector<HTMLElement>(".body");
+    if (!body) return;
+    const details = body.querySelector<HTMLElement>(
+      ".media-information, wzc-recording-history-list",
+    );
+    body.scrollTop =
+      toVideo || !details
+        ? 0
+        : body.scrollTop +
+          details.getBoundingClientRect().top -
+          body.getBoundingClientRect().top;
+    this._syncScrollNavigation();
   }
 
   private readonly _toggleExpandedWidth = (event: MouseEvent): void => {

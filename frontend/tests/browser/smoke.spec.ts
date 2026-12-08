@@ -13757,6 +13757,28 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
   );
   await expect(cameraDialog).toHaveCSS("backdrop-filter", "none");
   await expect(cameraDialog).toHaveCSS("border-radius", "18px");
+  const repeatedStyleWrites = await editor.evaluate(async (element) => {
+    const dialog = (element.getRootNode() as ShadowRoot).host;
+    let mutations = 0;
+    const observer = new MutationObserver((records) => {
+      mutations += records.length;
+    });
+    observer.observe(dialog, { attributes: true, attributeFilter: ["style"] });
+    const host = element as HTMLElement & {
+      requestUpdate(): void;
+      updateComplete: Promise<boolean>;
+    };
+    for (let update = 0; update < 5; update++) {
+      host.requestUpdate();
+      await host.updateComplete;
+    }
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    observer.disconnect();
+    return mutations;
+  });
+  expect(repeatedStyleWrites).toBe(0);
   expect(
     await cameraDialog.evaluate(
       (element) => getComputedStyle(element).boxShadow,
