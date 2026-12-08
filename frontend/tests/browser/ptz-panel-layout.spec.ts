@@ -188,7 +188,7 @@ test("PTZ shares toggle styling and overlay hiding without collapsed artifacts",
     const host = document.createElement("div");
     host.id = "ptz-rail-fixture";
     host.style.cssText =
-      "position:fixed;inset:40px;container-type:inline-size;--wzc-color-primary:rgb(0,154,199);--wzc-color-on-primary:rgb(0,154,199)";
+      "position:fixed;inset:40px;container-type:inline-size;--wzc-color-primary:rgb(0,154,199);--wzc-color-on-primary:rgb(0,154,199);--wzc-media-overlay-color:rgb(255,255,255)";
     const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent =
@@ -260,14 +260,23 @@ test("PTZ shares toggle styling and overlay hiding without collapsed artifacts",
   expect(toggleBox!.x).toBe(muteBox!.x);
   expect(toggleBox!.y).toBeGreaterThan(muteBox!.y);
   await expect(toggle).toHaveCSS("border-radius", "4px");
-  const background = await toggle.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
   await toggle.click();
   await page.mouse.move(0, 0);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(toggle).toHaveCSS("background-color", background);
-  await expect(toggle.locator("svg")).toHaveCSS("color", "rgb(0, 154, 199)");
+  const activeBackground = await toggle.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--wzc-media-overlay-hover-background)";
+    element.append(probe);
+    const background = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return background;
+  });
+  await expect(toggle).toHaveCSS("background-color", activeBackground);
+  await expect(toggle.locator("svg")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await toggle.hover();
+  await expect(toggle).toHaveCSS("background-color", activeBackground);
+  await expect(toggle.locator("svg")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.mouse.move(0, 0);
   await expect(dial).toBeVisible();
   await expect(
     fixture.locator(".pad-center, .center-toggle, .center-hub"),

@@ -185,9 +185,9 @@ export const mediaOverlayControlButtonStyles = [
       min-block-size: 0;
     }
 
-    .control-button.active,
-    .control-button.active:hover:not(:disabled) {
-      color: var(--wzc-color-primary);
+    .control-button.active {
+      background: var(--wzc-media-overlay-hover-background);
+      color: var(--wzc-media-overlay-color);
     }
 
     .control-button svg {
