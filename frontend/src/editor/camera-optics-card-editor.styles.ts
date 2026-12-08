@@ -434,8 +434,14 @@ export const cardEditorStyles = css`
   }
 
   dialog::backdrop {
-    background: var(--wzc-dialog-scrim-background);
-    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
+    background: var(
+      --wzc-editor-nested-scrim-background,
+      var(--wzc-dialog-scrim-background)
+    );
+    backdrop-filter: var(
+      --wzc-editor-nested-scrim-backdrop-filter,
+      var(--wzc-dialog-scrim-backdrop-filter)
+    );
   }
 
   dialog form {
@@ -448,7 +454,7 @@ export const cardEditorStyles = css`
     z-index: 1;
     inset-block-start: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     padding: 0.75rem 1rem;
     background: var(--wzc-task-dialog-background);
@@ -461,6 +467,8 @@ export const cardEditorStyles = css`
   }
 
   dialog h2 {
+    grid-column: 2;
+    grid-row: 1;
     font-size: 1.25rem;
     text-align: center;
   }
@@ -470,7 +478,8 @@ export const cardEditorStyles = css`
   }
 
   .dialog-close {
-    grid-column: 2;
+    grid-column: 1;
+    grid-row: 1;
     color: var(--wzc-color-text-2);
   }
 
@@ -482,7 +491,7 @@ export const cardEditorStyles = css`
   }
 
   .camera-editor-dialog {
-    block-size: min(42rem, calc(100vh - 2rem));
+    block-size: min(50rem, calc(100dvh - 2rem));
     overflow: hidden;
   }
 

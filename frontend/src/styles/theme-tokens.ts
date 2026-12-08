@@ -4,6 +4,9 @@ export const HA_DIALOG_SURFACE_BACKGROUND_PROPERTY =
   "--ha-dialog-surface-background";
 export const HA_DIALOG_SURFACE_BACKDROP_FILTER_PROPERTY =
   "--ha-dialog-surface-backdrop-filter";
+export const HA_DIALOG_SCRIM_BACKGROUND_PROPERTY = "--mdc-dialog-scrim-color";
+export const HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY =
+  "--ha-dialog-scrim-backdrop-filter";
 
 /**
  * The only Home Assistant theme boundary in CameraOptics.

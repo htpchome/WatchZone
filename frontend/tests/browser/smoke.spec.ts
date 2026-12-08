@@ -13629,6 +13629,18 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
       "blur(7px)",
     );
     const dialogRoot = dialog.attachShadow({ mode: "open" });
+    const surfaceStyle = document.createElement("style");
+    surfaceStyle.textContent = `#editor-surface::backdrop {
+      background: var(--mdc-dialog-scrim-color);
+      backdrop-filter: var(--ha-dialog-scrim-backdrop-filter);
+    }`;
+    dialog.style.setProperty("--mdc-dialog-scrim-color", "rgba(1, 2, 3, 0.4)");
+    dialog.style.setProperty("--ha-dialog-scrim-backdrop-filter", "blur(3px)");
+    const surface = document.createElement("dialog");
+    surface.id = "editor-surface";
+    surface.style.cssText =
+      "width: min(900px, 90vw); height: 85vh; overflow: auto";
+    dialogRoot.append(surfaceStyle, surface);
     editor.id = "glass-theme-editor";
     editor.style.setProperty(
       "--ha-card-background",
@@ -13672,8 +13684,9 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
       },
     };
     editor.setConfig({ type: "custom:camera-optics-card" });
-    dialogRoot.append(editor);
+    surface.append(editor);
     document.body.append(dialog);
+    surface.showModal();
     await editor.updateComplete;
   });
 
@@ -13689,6 +13702,18 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
   await expect(editor).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(editor).toHaveCSS("backdrop-filter", "none");
   const editorDialog = page.locator("#glass-theme-dialog");
+  const outerSurface = editorDialog.locator("#editor-surface");
+  const scrim = (surface: Locator) =>
+    surface.evaluate((element) => {
+      const style = getComputedStyle(element, "::backdrop");
+      return {
+        background: style.backgroundColor,
+        filter: style.backdropFilter,
+      };
+    });
+  await expect
+    .poll(() => scrim(outerSurface))
+    .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
   await expect
     .poll(() =>
       editorDialog.evaluate((element) => ({
@@ -13757,6 +13782,25 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
   );
   await expect(cameraDialog).toHaveCSS("backdrop-filter", "none");
   await expect(cameraDialog).toHaveCSS("border-radius", "18px");
+  await expect
+    .poll(() => scrim(outerSurface))
+    .toEqual({ background: "rgba(0, 0, 0, 0)", filter: "none" });
+  await expect
+    .poll(() => scrim(cameraDialog))
+    .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
+  expect(
+    await cameraDialog.evaluate((element) => element.matches(":modal")),
+  ).toBe(true);
+  const headerClose = (await cameraDialog
+    .locator(".dialog-close")
+    .boundingBox())!;
+  const heading = (await cameraDialog.locator("h2").boundingBox())!;
+  expect(headerClose.x + headerClose.width).toBeLessThanOrEqual(heading.x + 1);
+  const cameraBounds = (await cameraDialog.boundingBox())!;
+  expect(cameraBounds.height).toBeCloseTo(
+    Math.min(800, page.viewportSize()!.height - 32),
+    0,
+  );
   const repeatedStyleWrites = await editor.evaluate(async (element) => {
     const dialog = (element.getRootNode() as ShadowRoot).host;
     let mutations = 0;
@@ -13788,6 +13832,22 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
     .locator("ha-icon-button.dialog-close")
     .evaluate((element) => (element as HTMLElement).click());
   await expect(cameraDialog).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() => scrim(outerSurface))
+    .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
+  await editor.locator("button.add-camera").click();
+  await expect(cameraDialog).toHaveAttribute("open", "");
+  await page.keyboard.press("Escape");
+  await expect(cameraDialog).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() => scrim(outerSurface))
+    .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
+  await editor.locator("button.add-camera").click();
+  await expect(cameraDialog).toHaveAttribute("open", "");
+  await editor.evaluate((element) => element.remove());
+  await expect
+    .poll(() => scrim(outerSurface))
+    .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
 });
 
 test("assigns native information and solid task dialog surfaces", async ({

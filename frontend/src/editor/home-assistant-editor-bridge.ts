@@ -1,6 +1,8 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import {
+  HA_DIALOG_SCRIM_BACKGROUND_PROPERTY,
+  HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY,
   HA_DIALOG_SURFACE_BACKGROUND_PROPERTY,
   HA_DIALOG_SURFACE_BACKDROP_FILTER_PROPERTY,
 } from "../styles/theme-tokens";
@@ -13,6 +15,9 @@ const DIALOG_CLOSED_EVENT = "dialog-closed";
 const EDITOR_DIALOG_BACKGROUND_PROPERTY = "--wzc-editor-dialog-background";
 const EDITOR_DIALOG_BACKDROP_FILTER_PROPERTY =
   "--wzc-editor-dialog-backdrop-filter";
+const NESTED_SCRIM_BACKGROUND_PROPERTY = "--wzc-editor-nested-scrim-background";
+const NESTED_SCRIM_FILTER_PROPERTY =
+  "--wzc-editor-nested-scrim-backdrop-filter";
 
 interface HomeAssistantEditCardDialog<T> extends HTMLElement {
   _cardConfig?: T;
@@ -46,10 +51,10 @@ function restoreInlineProperty(
   property: string,
   previous: InlinePropertyState,
 ): void {
+  // WebKit can retain an important declaration when restoring a weaker one.
+  element.style.removeProperty(property);
   if (previous[0]) {
     element.style.setProperty(property, previous[0], previous[1]);
-  } else {
-    element.style.removeProperty(property);
   }
 }
 
@@ -127,6 +132,7 @@ function retainEditorDialog(dialog: HTMLElement, host: HTMLElement): void {
 /** Isolates the narrow Home Assistant edit-dialog compatibility boundary. */
 export class HomeAssistantEditorBridge<T> implements ReactiveController {
   private _dialog?: HomeAssistantEditCardDialog<T>;
+  private _nestedScrim?: readonly [InlinePropertyState, InlinePropertyState];
 
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -147,6 +153,7 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    this.syncNestedDialogScrim(false);
     const dialog = this._dialog;
     if (dialog) {
       queueMicrotask(() => {
@@ -155,6 +162,52 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
       });
     }
     this._dialog = undefined;
+  }
+
+  /** The topmost task dims both editor and dashboard, without stacking scrims. */
+  public syncNestedDialogScrim(open: boolean): void {
+    const dialog = this._dialog;
+    if (!dialog) return;
+    if (open && !this._nestedScrim && !closedEditorDialogs.has(dialog)) {
+      // Freeze the task's theme values before changing their inherited HA inputs.
+      const style = getComputedStyle(this._host);
+      this._host.style.setProperty(
+        NESTED_SCRIM_BACKGROUND_PROPERTY,
+        style.getPropertyValue("--wzc-dialog-scrim-background").trim(),
+      );
+      this._host.style.setProperty(
+        NESTED_SCRIM_FILTER_PROPERTY,
+        style.getPropertyValue("--wzc-dialog-scrim-backdrop-filter").trim(),
+      );
+      this._nestedScrim = [
+        inlinePropertyState(dialog, HA_DIALOG_SCRIM_BACKGROUND_PROPERTY),
+        inlinePropertyState(dialog, HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY),
+      ];
+      overrideInlineProperty(
+        dialog,
+        HA_DIALOG_SCRIM_BACKGROUND_PROPERTY,
+        "transparent",
+      );
+      overrideInlineProperty(
+        dialog,
+        HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY,
+        "none",
+      );
+    } else if (!open && this._nestedScrim) {
+      restoreInlineProperty(
+        dialog,
+        HA_DIALOG_SCRIM_BACKGROUND_PROPERTY,
+        this._nestedScrim[0],
+      );
+      restoreInlineProperty(
+        dialog,
+        HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY,
+        this._nestedScrim[1],
+      );
+      this._nestedScrim = undefined;
+      this._host.style.removeProperty(NESTED_SCRIM_BACKGROUND_PROPERTY);
+      this._host.style.removeProperty(NESTED_SCRIM_FILTER_PROPERTY);
+    }
   }
 
   public commitDraftForSave(draft: T): boolean {

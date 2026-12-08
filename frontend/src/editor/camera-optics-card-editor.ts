@@ -312,6 +312,11 @@ export class CardEditor extends LitElement {
 
   protected updated(): void {
     this._syncPreviewGroups();
+    this._haEditor.syncNestedDialogScrim(
+      Boolean(
+        this._cameraDraft || this._pendingRemoveCameraIndex !== undefined,
+      ),
+    );
     const cameraDialog = this.renderRoot.querySelector<HTMLDialogElement>(
       ".camera-editor-dialog",
     );
