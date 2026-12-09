@@ -15,6 +15,7 @@ from yarl import URL
 
 from ..events import EventItem, EventQuery, EventsProvider
 from ..media import PlaybackSource
+from .on_demand_recording import normalize_legacy_recording_labels
 from .source import FrigateSource, async_resolve_source
 
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
@@ -123,6 +124,11 @@ def _normalize_event(raw: dict[str, Any], instance_id: str) -> EventItem | None:
     has_snapshot = raw.get("has_snapshot") is True
     has_clip = raw.get("has_clip") is True
     sub_label = _sub_label(raw.get("sub_label"))
+    labels, sub_labels = normalize_legacy_recording_labels(
+        (label,), (sub_label,) if sub_label else ()
+    )
+    label = labels[0]
+    sub_label = sub_labels[0] if sub_labels else None
     score = _confidence(raw.get("top_score"))
     zones = _string_list(raw.get("zones"))
     material = {

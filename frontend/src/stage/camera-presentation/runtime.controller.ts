@@ -16,20 +16,37 @@ const CAMERA_RUNTIME_RESUBSCRIBE_DELAYS_MS = [
   250, 500, 1000, 2000, 4000, 8000, 16000,
 ] as const;
 
+interface OwnedRecording {
+  readonly api: HomeAssistantApi;
+  readonly entityId: string;
+  readonly recordingId: string;
+}
+
+interface RecordingCommand {
+  readonly api: HomeAssistantApi;
+  readonly entityId: string;
+  readonly recording: boolean;
+  releaseRequested: boolean;
+}
+
 export class CameraRuntimeController implements ReactiveController {
   private _api?: HomeAssistantApi;
   private _connected = false;
   private _entityId?: string;
   private _generation = 0;
   private _pending = false;
-  private _recordingPending = false;
+  private _recordingCommand?: RecordingCommand;
+  private _ownedRecording?: OwnedRecording;
   private _retryAttempt = 0;
   private _retryTimer?: ReturnType<typeof setTimeout>;
   private _snapshot?: CameraRuntimeSnapshot;
   private _unsubscribe?: () => void;
   private _observedConnection?: HomeAssistantConnection;
 
-  public constructor(private readonly _host: ReactiveControllerHost) {
+  public constructor(
+    private readonly _host: ReactiveControllerHost,
+    private readonly _onRecordingCleanupError?: (error: unknown) => void,
+  ) {
     _host.addController(this);
   }
 
@@ -38,7 +55,7 @@ export class CameraRuntimeController implements ReactiveController {
   }
 
   public get recordingPending(): boolean {
-    return this._recordingPending;
+    return this._recordingCommand !== undefined;
   }
 
   public get snapshot(): CameraRuntimeSnapshot | undefined {
@@ -51,13 +68,13 @@ export class CameraRuntimeController implements ReactiveController {
   ): void {
     if (this._api?.identity === api?.identity && this._entityId === entityId)
       return;
+    this._releaseRecording();
     this._unobserveConnection();
     this._clearRetry();
     this._api = api;
     this._entityId = entityId;
     this._snapshot = undefined;
     this._pending = false;
-    this._recordingPending = false;
     this._observeConnection();
     this._resubscribe(true);
   }
@@ -87,22 +104,72 @@ export class CameraRuntimeController implements ReactiveController {
   }
 
   public async setRecording(recording: boolean): Promise<void> {
-    if (!this._api || !this._entityId || this._recordingPending) return;
-    this._recordingPending = true;
+    if (!this._api || !this._entityId || this._recordingCommand) return;
+    const command: RecordingCommand = {
+      api: this._api,
+      entityId: this._entityId,
+      recording,
+      releaseRequested: false,
+    };
+    const owned = this._ownedRecording;
+    this._recordingCommand = command;
     this._host.requestUpdate();
     const generation = this._generation;
     try {
       const snapshot = await setCameraRecording(
-        this._api,
-        this._entityId,
+        command.api,
+        command.entityId,
         recording,
       );
+      if (recording && snapshot.recording_id) {
+        const started: OwnedRecording = {
+          api: command.api,
+          entityId: command.entityId,
+          recordingId: snapshot.recording_id,
+        };
+        if (command.releaseRequested) void this._stopOwnedRecording(started);
+        else this._ownedRecording = started;
+      } else if (!recording && this._ownedRecording === owned) {
+        this._ownedRecording = undefined;
+      }
       if (generation === this._generation) this._snapshot = snapshot;
+    } catch (error) {
+      if (!recording && command.releaseRequested && owned) {
+        void this._stopOwnedRecording(owned);
+      }
+      throw error;
     } finally {
-      if (generation === this._generation) {
-        this._recordingPending = false;
+      if (this._recordingCommand === command) {
+        this._recordingCommand = undefined;
         this._host.requestUpdate();
       }
+    }
+  }
+
+  private _releaseRecording(): void {
+    const command = this._recordingCommand;
+    if (command) {
+      command.releaseRequested = true;
+      this._recordingCommand = undefined;
+    }
+    const owned = this._ownedRecording;
+    this._ownedRecording = undefined;
+    // An explicit stop already in flight owns this release until it settles.
+    if (owned && (!command || command.recording)) {
+      void this._stopOwnedRecording(owned);
+    }
+  }
+
+  private async _stopOwnedRecording(owned: OwnedRecording): Promise<void> {
+    try {
+      await setCameraRecording(
+        owned.api,
+        owned.entityId,
+        false,
+        owned.recordingId,
+      );
+    } catch (error) {
+      this._onRecordingCleanupError?.(error);
     }
   }
 
@@ -119,6 +186,9 @@ export class CameraRuntimeController implements ReactiveController {
     this._generation += 1;
     this._unsubscribe?.();
     this._unsubscribe = undefined;
+    queueMicrotask(() => {
+      if (!this._connected) this._releaseRecording();
+    });
   }
 
   private readonly _handleConnectionDisconnected: HomeAssistantConnectionEventListener =
@@ -126,9 +196,8 @@ export class CameraRuntimeController implements ReactiveController {
       this._clearRetry();
       this._generation += 1;
       this._unsubscribe = undefined;
-      if (this._pending || this._recordingPending) {
+      if (this._pending) {
         this._pending = false;
-        this._recordingPending = false;
         this._host.requestUpdate();
       }
     };
@@ -198,7 +267,6 @@ export class CameraRuntimeController implements ReactiveController {
   private _resubscribe(resetRetry = false): void {
     if (resetRetry) this._clearRetry();
     const generation = ++this._generation;
-    this._recordingPending = false;
     this._unsubscribe?.();
     this._unsubscribe = undefined;
     if (!this._connected || !this._api || !this._entityId) return;

@@ -64,7 +64,6 @@ from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
 from .providers.frigate import camera as frigate_camera
 from .providers.frigate import live as frigate_live
-from .providers.frigate import on_demand_recording as frigate_camera_recording
 from .providers.frigate.activity_updates import (
     activity_updates as frigate_activity_updates,
 )
@@ -82,6 +81,9 @@ from .providers.frigate.exports import (
     exports as frigate_exports,
 )
 from .providers.frigate.hls import live_hls as frigate_live_hls
+from .providers.frigate.on_demand_recording import (
+    camera_recording as frigate_camera_recording,
+)
 from .providers.frigate.ptz import ptz as frigate_ptz
 from .providers.frigate.recorded_media import recorded_media as frigate_recorded_media
 from .providers.frigate.recordings import recordings as frigate_recordings

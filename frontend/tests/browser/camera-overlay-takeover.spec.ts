@@ -192,11 +192,13 @@ test("unconfigured takeover is visibly disabled in the camera overlay", async ({
   );
   await expect(button).toBeVisible();
   await expect(button).toBeDisabled();
-  expect(
-    Number(
-      await button.evaluate((element) => getComputedStyle(element).opacity),
-    ),
-  ).toBeLessThan(1);
+  await expect
+    .poll(async () =>
+      Number(
+        await button.evaluate((element) => getComputedStyle(element).opacity),
+      ),
+    )
+    .toBeLessThan(1);
   await button.evaluate((element) => (element as HTMLButtonElement).click());
   await expect(button).toHaveAttribute("aria-pressed", "false");
 });

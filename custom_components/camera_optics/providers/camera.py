@@ -42,6 +42,7 @@ class CameraRecordingState:
 
     supported: bool = False
     recording: bool = False
+    recording_id: str | None = None
 
 
 class CameraRecordingProvider(Protocol):
@@ -53,6 +54,10 @@ class CameraRecordingProvider(Protocol):
         """Discover capability and current provider-owned recording state."""
 
     async def async_set_recording(
-        self, hass: HomeAssistant, entity_id: str, recording: bool
+        self,
+        hass: HomeAssistant,
+        entity_id: str,
+        recording: bool,
+        recording_id: str | None = None,
     ) -> CameraRecordingState:
-        """Idempotently start or stop this application's recording."""
+        """Start/stop native recording; an optional ID restricts automatic cleanup."""

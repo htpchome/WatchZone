@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 interface RecordingFixture {
   finish(): void;
+  external(recording: boolean): void;
   visibility(visible: boolean): void;
   support(supported: boolean): void;
   available(available: boolean): void;
@@ -99,6 +100,10 @@ test("recording toggle shares the live rail, confirms commands and hides with co
     );
     window.recordingFixture = {
       finish: () => settle?.(),
+      external: (recording) => {
+        snapshot = { ...snapshot, recording };
+        publish(snapshot);
+      },
       visibility: (visible) => {
         controls.visible = visible;
       },
@@ -122,6 +127,13 @@ test("recording toggle shares the live rail, confirms commands and hides with co
   const snapshotBox = (await snapshot.boundingBox())!;
   expect(snapshotBox.y - recordBox.y - recordBox.height).toBe(8);
   expect(recordBox.width).toBe(44);
+  await page.evaluate(() => window.recordingFixture.external(true));
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect(
+    await page.evaluate(() => window.recordingFixture.requests.length),
+  ).toBe(0);
+  await page.evaluate(() => window.recordingFixture.external(false));
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
   await expect(toggle).toBeDisabled();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
@@ -221,6 +233,7 @@ test("the actual live camera routes recording intent to its runtime without chan
     window.recordingFixture = {
       requests,
       finish: () => undefined,
+      external: () => undefined,
       visibility: () => undefined,
       support: () => undefined,
       available: () => undefined,

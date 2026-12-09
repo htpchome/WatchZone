@@ -28,6 +28,7 @@ from ..reviews import (
     ReviewTrackingEvent,
     ReviewTrackingEventKind,
 )
+from .on_demand_recording import normalize_legacy_recording_labels
 from .source import FrigateSource, async_resolve_source
 
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
@@ -455,6 +456,7 @@ def _normalize_review(
             *(_sub_label(event.get("sub_label")) for event in event_payloads),
         ]
     )
+    labels, sub_labels = normalize_legacy_recording_labels(labels, sub_labels)
     zones = _unique_strings(
         [
             *_list(data.get("zones")),

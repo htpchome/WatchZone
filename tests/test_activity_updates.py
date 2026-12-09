@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+from asyncio import Event
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -30,6 +34,10 @@ from custom_components.camera_optics.providers.frigate.activity_updates import (
 from custom_components.camera_optics.providers.frigate.source import (
     FrigateActivityIdentity,
     async_resolve_activity_identity,
+)
+from custom_components.camera_optics.providers.reviews import (
+    ReviewItem,
+    ReviewsProvider,
 )
 
 
@@ -154,6 +162,161 @@ async def test_service_replays_active_review_across_dashboard_replacement(
     after_end_release()
     await service.async_close()
     provider.unsubscribe.assert_called_once_with()
+
+
+def _active_review() -> ReviewItem:
+    return ReviewItem(
+        id="instance:review-1",
+        camera="front",
+        classification="alert",
+        labels=("person",),
+        sub_labels=(),
+        start_time=100,
+        end_time=None,
+        media_start_time=100,
+        media_end_time=110,
+        related_event_ids=(),
+        reviewed=False,
+        analysis_title=None,
+        analysis_description=None,
+        analysis_score=None,
+        score=None,
+        analysis_concerns=(),
+        preview_url=None,
+        thumbnail_url=None,
+        snapshot_url=None,
+        clip_url=None,
+        download_url=None,
+        playback_sources=(),
+        preferred_transport="hls",
+        zones=(),
+        revision="active",
+    )
+
+
+@pytest.mark.parametrize("state", ["ended", "active", "missing", "unavailable"])
+async def test_retained_replay_checks_authoritative_summary(
+    hass: HomeAssistant, state: str
+) -> None:
+    """A missed end cannot replay forever; missing data cannot end real alerts."""
+    entity = er.async_get(hass).async_get_or_create("camera", "example", "front")
+    activity = FakeActivityUpdatesProvider()
+    reviews = Mock(spec=ReviewsProvider)
+    item = _active_review()
+    ended = replace(item, end_time=110, revision="ended")
+    reviews.async_list_reviews = AsyncMock(
+        return_value=[ended]
+        if state == "ended"
+        else [item]
+        if state == "active"
+        else []
+    )
+    if state == "unavailable":
+        reviews.async_list_reviews.side_effect = HomeAssistantError("Offline")
+    registry = ProviderRegistry()
+    registry.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="example",
+            entity_platforms=frozenset({"example"}),
+            activity_updates=activity,
+            reviews=reviews,
+        )
+    )
+    service = ActivityUpdatesService(hass, registry)
+    existing = Mock()
+    await service.async_subscribe(entity.entity_id, "reviews", existing)
+    notification = ActivityUpdateNotification(
+        camera_name="front",
+        topic="reviews",
+        id="review-1",
+        phase="new",
+        classification="alert",
+        review=item,
+    )
+    assert activity.callback is not None
+    activity.callback(notification)
+    replacement = Mock()
+    await service.async_subscribe(entity.entity_id, "reviews", replacement)
+    replacement.assert_not_called()
+    await hass.async_block_till_done()
+
+    query = reviews.async_list_reviews.await_args.args[2]
+    assert query.after == 99
+    assert query.limit == 500
+    assert query.bypass_cache
+    assert not query.enrich
+    if state == "ended":
+        end_notification = replace(notification, phase="end", review=ended)
+        replacement.assert_called_once_with(end_notification)
+        existing.assert_called_with(end_notification)
+        third = Mock()
+        await service.async_subscribe(entity.entity_id, "reviews", third)
+        await hass.async_block_till_done()
+        third.assert_not_called()
+        reviews.async_list_reviews.assert_awaited_once()
+    else:
+        replacement.assert_called_once_with(notification)
+        existing.assert_called_once_with(notification)
+    await service.async_close()
+
+
+async def test_replay_reconciliation_coalesces_and_preserves_newer_updates(
+    hass: HomeAssistant,
+) -> None:
+    """A stale HTTP response cannot clear a newer MQTT notification."""
+    entity = er.async_get(hass).async_get_or_create("camera", "example", "front")
+    activity = FakeActivityUpdatesProvider()
+    reviews = Mock(spec=ReviewsProvider)
+    started, complete = Event(), Event()
+    item = _active_review()
+
+    async def fetch(*args: object) -> list[ReviewItem]:
+        started.set()
+        await complete.wait()
+        return [replace(item, end_time=110)]
+
+    reviews.async_list_reviews = AsyncMock(side_effect=fetch)
+    registry = ProviderRegistry()
+    registry.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="example",
+            entity_platforms=frozenset({"example"}),
+            activity_updates=activity,
+            reviews=reviews,
+        )
+    )
+    service = ActivityUpdatesService(hass, registry)
+    await service.async_subscribe(entity.entity_id, "reviews", Mock())
+    notification = ActivityUpdateNotification(
+        camera_name="front",
+        topic="reviews",
+        id="review-1",
+        phase="new",
+        classification="alert",
+        review=item,
+    )
+    assert activity.callback is not None
+    activity.callback(notification)
+    first, second = Mock(), Mock()
+    release = await service.async_subscribe(entity.entity_id, "reviews", first)
+    await started.wait()
+    await service.async_subscribe(entity.entity_id, "reviews", second)
+    release()
+    newer = replace(
+        notification, phase="update", review=replace(item, revision="newer")
+    )
+    activity.callback(newer)
+    first.reset_mock()
+    second.reset_mock()
+    complete.set()
+    await hass.async_block_till_done()
+
+    reviews.async_list_reviews.assert_awaited_once()
+    first.assert_not_called()
+    second.assert_called_once_with(newer)
+    await service.async_close()
 
 
 async def test_frigate_provider_normalizes_review_change_feed(
@@ -338,9 +501,7 @@ async def test_frigate_activity_identity_does_not_require_live_stream(
     hass: HomeAssistant,
 ) -> None:
     """Activity subscriptions remain independent from live transport readiness."""
-    config_entry = MockConfigEntry(
-        domain="frigate", data={}, entry_id="frigate-entry"
-    )
+    config_entry = MockConfigEntry(domain="frigate", data={}, entry_id="frigate-entry")
     config_entry.add_to_hass(hass)
     entity = er.async_get(hass).async_get_or_create(
         "camera",

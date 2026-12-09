@@ -7,7 +7,6 @@ import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
-from time import monotonic
 
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -50,6 +49,7 @@ class CameraRuntimeSnapshot:
     recording_supported: bool = False
     recording: bool = False
     recording_available: bool = False
+    recording_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +81,7 @@ class CameraRuntimeService:
         self._snapshot_tasks: dict[str, asyncio.Task[None]] = {}
         self._snapshot_pending: set[str] = set()
         self._snapshot_failures: set[str] = set()
-        self._recording_cache: dict[str, tuple[float, CameraRecordingState, bool]] = {}
+        self._recording_cache: dict[str, tuple[CameraRecordingState, bool]] = {}
         self._recording_locks: dict[str, asyncio.Lock] = {}
         self._closed = False
 
@@ -134,33 +134,32 @@ class CameraRuntimeService:
 
     async def async_snapshot(self, entity_id: str) -> CameraRuntimeSnapshot:
         """Return provider truth plus the backend-owned resume deadline."""
+        return await self._with_recording(await self._async_runtime_snapshot(entity_id))
+
+    async def _async_runtime_snapshot(self, entity_id: str) -> CameraRuntimeSnapshot:
         provider = self._provider(entity_id)
         if provider is None:
-            return await self._with_recording(
-                CameraRuntimeSnapshot(
-                    available=self._hass.states.get(entity_id) is not None,
-                    entity_id=entity_id,
-                    provider=None,
-                    resume_at=None,
-                    supported=False,
-                    suspended=False,
-                )
+            return CameraRuntimeSnapshot(
+                available=self._hass.states.get(entity_id) is not None,
+                entity_id=entity_id,
+                provider=None,
+                resume_at=None,
+                supported=False,
+                suspended=False,
             )
         state = await provider.async_get_state(self._hass, entity_id)
         schedule = self._schedules.get(entity_id)
-        return await self._with_recording(
-            CameraRuntimeSnapshot(
-                available=state.available,
-                entity_id=entity_id,
-                provider=state.provider,
-                resume_at=(
-                    schedule.resume_at.isoformat()
-                    if schedule and schedule.resume_at
-                    else None
-                ),
-                supported=state.supported,
-                suspended=state.suspended,
-            )
+        return CameraRuntimeSnapshot(
+            available=state.available,
+            entity_id=entity_id,
+            provider=state.provider,
+            resume_at=(
+                schedule.resume_at.isoformat()
+                if schedule and schedule.resume_at
+                else None
+            ),
+            supported=state.supported,
+            suspended=state.suspended,
         )
 
     async def _with_recording(
@@ -173,28 +172,24 @@ class CameraRuntimeService:
             return snapshot
         async with self._recording_locks.setdefault(entity_id, asyncio.Lock()):
             cached = self._recording_cache.get(entity_id)
-            if cached is None or monotonic() - cached[0] >= _RECORDING_REFRESH_SECONDS:
-                try:
-                    state = await provider.async_get_recording_state(
-                        self._hass, entity_id
-                    )
-                except HomeAssistantError:
-                    # Optional recording discovery cannot break suspension or live.
-                    # Preserve known active state and disable commands until recovery.
-                    state = cached[1] if cached else CameraRecordingState()
-                    cached = (monotonic(), state, False)
-                else:
-                    cached = (monotonic(), state, True)
-                self._recording_cache[entity_id] = cached
+            try:
+                state = await provider.async_get_recording_state(self._hass, entity_id)
+            except HomeAssistantError:
+                # Discovery failure must not erase an active recording or break live.
+                state = cached[0] if cached else CameraRecordingState()
+                available = False
+            else:
+                available = True
+            self._recording_cache[entity_id] = (state, available)
             return replace(
                 snapshot,
-                recording_supported=cached[1].supported,
-                recording=cached[1].recording,
-                recording_available=cached[2],
+                recording_supported=state.supported,
+                recording=state.recording,
+                recording_available=available,
             )
 
     async def async_set_recording(
-        self, entity_id: str, recording: bool
+        self, entity_id: str, recording: bool, recording_id: str | None = None
     ) -> CameraRuntimeSnapshot:
         """Serialize shared recording commands without changing live sessions."""
         entry = er.async_get(self._hass).async_get(entity_id)
@@ -202,20 +197,28 @@ class CameraRuntimeService:
         if provider is None:
             raise HomeAssistantError("On-demand recording is not supported")
         async with self._recording_locks.setdefault(entity_id, asyncio.Lock()):
+            # Resolve unrelated runtime state before creating an indefinite event.
+            # No provider read after acceptance may prevent delivery of its ID.
+            base = await self._async_runtime_snapshot(entity_id)
             try:
                 state = await provider.async_set_recording(
-                    self._hass, entity_id, recording
+                    self._hass, entity_id, recording, recording_id
                 )
             except HomeAssistantError:
                 cached = self._recording_cache.get(entity_id)
                 if cached is not None:
-                    self._recording_cache[entity_id] = (0.0, cached[1], False)
+                    self._recording_cache[entity_id] = (cached[0], False)
                 self._start_snapshot_notification(entity_id)
                 raise
-            self._recording_cache[entity_id] = (monotonic(), state, True)
-        snapshot = await self.async_snapshot(entity_id)
-        self._notify_subscribers(entity_id, snapshot)
-        return snapshot
+            self._recording_cache[entity_id] = (state, True)
+            snapshot = replace(
+                base,
+                recording_supported=state.supported,
+                recording=state.recording,
+                recording_available=True,
+            )
+            self._notify_subscribers(entity_id, snapshot)
+            return replace(snapshot, recording_id=state.recording_id)
 
     async def async_set_suspended(
         self,

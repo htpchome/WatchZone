@@ -11,6 +11,8 @@ export interface CameraRuntimeSnapshot {
   readonly recording_supported?: boolean;
   readonly recording?: boolean;
   readonly recording_available?: boolean;
+  /** Only a newly created start response grants lifecycle ownership. */
+  readonly recording_id?: string | null;
 }
 
 export function subscribeCameraRuntime(
@@ -48,10 +50,12 @@ export function setCameraRecording(
   api: HomeAssistantApi,
   entityId: string,
   recording: boolean,
+  recordingId?: string,
 ): Promise<CameraRuntimeSnapshot> {
   return api.callWS<CameraRuntimeSnapshot>({
     type: `${INTEGRATION_ID}/camera/recording/set`,
     entity_id: entityId,
     recording,
+    ...(recordingId === undefined ? {} : { recording_id: recordingId }),
   });
 }

@@ -21,6 +21,7 @@ from ..activity_updates import (
     ActivityUpdateUnsubscribe,
 )
 from ..reviews import ReviewClassification, ReviewItem
+from .on_demand_recording import normalize_legacy_recording_labels
 from .source import FrigateActivityIdentity, async_resolve_activity_identity
 
 
@@ -118,6 +119,7 @@ def _normalize_review(
     data = data if isinstance(data, Mapping) else {}
     labels = _strings((*_sequence(data.get("objects")), *_sequence(data.get("audio"))))
     sub_labels = _strings(_sequence(data.get("sub_labels")))
+    labels, sub_labels = normalize_legacy_recording_labels(labels, sub_labels)
     zones = _strings(_sequence(data.get("zones")))
     event_ids = _strings(_sequence(data.get("detections")))
     metadata = data.get("metadata")
