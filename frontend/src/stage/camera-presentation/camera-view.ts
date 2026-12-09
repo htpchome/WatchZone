@@ -102,11 +102,7 @@ export class CameraView extends LitElement {
       onActiveVideoChanged: (video) =>
         this._audio.handleActiveVideoChanged(video),
     });
-  private readonly _runtime = new CameraRuntimeController(this, () => {
-    this._toasts.error(this.localize("camera.recording_failed"), {
-      key: "camera-recording",
-    });
-  });
+  private readonly _runtime = new CameraRuntimeController(this);
   private _groupPresentationScale?: number;
   private readonly _stageSizeEvents = new CameraStageSizeEventController(this);
   private readonly _stageResize = new CameraStageResizeController(

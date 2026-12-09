@@ -288,39 +288,51 @@ describe("activity list media failures", () => {
     expect(scroller.scrollTop).toBe(0);
   });
 
-  it("keeps the visible tile anchored when a merged page inserts above it", async () => {
-    const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
-    const existing = { ...item("existing"), id: "existing" };
-    list.items = [existing];
-    document.body.append(list);
-    await list.updateComplete;
+  it.each([
+    { position: "at the top", initialScroll: 0, expectedScroll: 0 },
+    {
+      position: "scrolled into history",
+      initialScroll: 100,
+      expectedScroll: 150,
+    },
+  ])(
+    "handles prepended activity while $position",
+    async ({ initialScroll, expectedScroll }) => {
+      const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
+      const existing = { ...item("existing"), id: "existing" };
+      list.items = [existing];
+      document.body.append(list);
+      await list.updateComplete;
 
-    const scroller = list.shadowRoot?.querySelector<HTMLElement>(".scroller");
-    const existingTile = list.shadowRoot?.querySelector<HTMLElement>(
-      '[data-activity-id="existing"]',
-    );
-    expect(scroller).not.toBeNull();
-    expect(existingTile).not.toBeNull();
-    Object.defineProperty(scroller, "scrollTop", {
-      configurable: true,
-      value: 100,
-      writable: true,
-    });
-    vi.spyOn(scroller!, "getBoundingClientRect").mockReturnValue(rect(0, 200));
-    vi.spyOn(existingTile!, "getBoundingClientRect").mockImplementation(() =>
-      list.shadowRoot?.querySelectorAll(".tile").length === 1
-        ? rect(10, 60)
-        : rect(60, 110),
-    );
+      const scroller = list.shadowRoot?.querySelector<HTMLElement>(".scroller");
+      const existingTile = list.shadowRoot?.querySelector<HTMLElement>(
+        '[data-activity-id="existing"]',
+      );
+      expect(scroller).not.toBeNull();
+      expect(existingTile).not.toBeNull();
+      Object.defineProperty(scroller, "scrollTop", {
+        configurable: true,
+        value: initialScroll,
+        writable: true,
+      });
+      vi.spyOn(scroller!, "getBoundingClientRect").mockReturnValue(
+        rect(0, 200),
+      );
+      vi.spyOn(existingTile!, "getBoundingClientRect").mockImplementation(() =>
+        list.shadowRoot?.querySelectorAll(".tile").length === 1
+          ? rect(10, 60)
+          : rect(60, 110),
+      );
 
-    list.items = [
-      { ...item("inserted"), id: "inserted", startTime: 101 },
-      existing,
-    ];
-    await list.updateComplete;
+      list.items = [
+        { ...item("inserted"), id: "inserted", startTime: 101 },
+        existing,
+      ];
+      await list.updateComplete;
 
-    expect(scroller?.scrollTop).toBe(150);
-  });
+      expect(scroller?.scrollTop).toBe(expectedScroll);
+    },
+  );
 
   it("reserves scroll space for indexed rows that are not loaded yet", async () => {
     const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;

@@ -28,18 +28,23 @@ describe("capability actions in the shared media rail", () => {
     controls.entityId = "camera.front";
     controls.visible = true;
     controls.mediaAvailable = false;
+    controls.recordingSupported = true;
+    controls.recordingAvailable = true;
     document.body.append(controls);
     await controls.updateComplete;
     const rail = controls.shadowRoot!.querySelector(
       "wzc-media-controls",
     ) as MediaControlsOverlay;
     await rail.updateComplete;
-    expect(rail.controls.map(({ action }) => action)).toEqual([PTZ_TAG]);
+    expect(rail.controls).toEqual([]);
     controls.mediaAvailable = true;
     await controls.updateComplete;
     await rail.updateComplete;
     expect(rail.controls.at(-1)?.action).toBe(PTZ_TAG);
     expect(rail.controls.some(({ action }) => action === "mute")).toBe(true);
+    expect(rail.controls.some(({ action }) => action === "recording")).toBe(
+      true,
+    );
 
     controls.visible = false;
     await controls.updateComplete;

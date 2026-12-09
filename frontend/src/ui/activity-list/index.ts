@@ -982,7 +982,9 @@ export class ActivityList extends LitElement {
     const nextIndex = new Map(this.items.map(({ id }, index) => [id, index]));
     if (!previousItems.every(({ id }) => nextIndex.has(id))) return;
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
-    if (!scroller) return;
+    // Keep the newest row visible at the top. Anchoring the old first tile
+    // would scroll a newly pushed Review out of view as soon as it arrives.
+    if (!scroller || scroller.scrollTop <= 0) return;
     const scrollerTop = scroller.getBoundingClientRect().top;
     const tiles = [
       ...this.renderRoot.querySelectorAll<HTMLElement>(

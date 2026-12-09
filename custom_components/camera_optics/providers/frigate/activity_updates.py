@@ -21,7 +21,7 @@ from ..activity_updates import (
     ActivityUpdateUnsubscribe,
 )
 from ..reviews import ReviewClassification, ReviewItem
-from .on_demand_recording import normalize_legacy_recording_labels
+from .on_demand_recording import camera_recording, normalize_legacy_recording_labels
 from .source import FrigateActivityIdentity, async_resolve_activity_identity
 
 
@@ -40,6 +40,8 @@ class FrigateActivityUpdatesProvider:
         def receive(message: ReceiveMessage) -> None:
             notification = _normalize_payload(message.payload, source, kind)
             if notification is not None:
+                if notification.review and "on_demand" in notification.review.labels:
+                    camera_recording.invalidate_status(hass, entity_id)
                 callback(notification)
 
         return await mqtt.async_subscribe(
@@ -91,6 +93,7 @@ def _normalize_payload(
         id=raw_id if isinstance(raw_id, str) else None,
         phase=phase,
         review=review,
+        runtime_changed=review is not None and "on_demand" in review.labels,
     )
 
 

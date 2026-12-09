@@ -189,6 +189,7 @@ describe("CameraRuntimeController", () => {
 
 function recordingHarness(observedRecording = false) {
   const connection = new TestConnection();
+  const serverState = new Map([["camera.front", observedRecording]]);
   const snapshot = (
     entityId: string,
     recording: boolean,
@@ -204,29 +205,30 @@ function recordingHarness(observedRecording = false) {
     recording_available: true,
   });
   const callWS = vi.fn(
-    async (message: HomeAssistantMessage): Promise<CameraRuntimeSnapshot> => ({
-      ...snapshot(message.entity_id as string, message.recording === true),
-      ...(message.recording === true ? { recording_id: "owned-event" } : {}),
-    }),
+    async (message: HomeAssistantMessage): Promise<CameraRuntimeSnapshot> => {
+      const entityId = message.entity_id as string;
+      serverState.set(entityId, message.recording === true);
+      return snapshot(entityId, message.recording === true);
+    },
   );
   const api: HomeAssistantApi = {
     identity: connection,
     callWS: callWS as HomeAssistantApi["callWS"],
     resolveUrl: (path) => path,
     subscribeMessage: async (callback, message) => {
-      callback({
-        ...snapshot(message.entity_id as string, observedRecording),
-        // A status snapshot never grants recording lifecycle ownership.
-        recording_id: "observed-event",
-      } as Parameters<typeof callback>[0]);
+      const entityId = message.entity_id as string;
+      callback(
+        snapshot(entityId, serverState.get(entityId) === true) as Parameters<
+          typeof callback
+        >[0],
+      );
       return () => undefined;
     },
   };
-  const cleanupError = vi.fn();
-  const controller = new CameraRuntimeController(new TestHost(), cleanupError);
+  const controller = new CameraRuntimeController(new TestHost());
   controller.hostConnected();
   controller.configure(api, "camera.front");
-  return { api, callWS, cleanupError, connection, controller, snapshot };
+  return { api, callWS, connection, controller, snapshot, serverState };
 }
 
 const nextMicrotasks = async () => {
@@ -236,11 +238,15 @@ const nextMicrotasks = async () => {
 };
 
 describe("on-demand recording lifecycle", () => {
-  it("releases the exact app-created event when changing cameras", async () => {
+  it("preserves recording across camera changes and stops it only on explicit request", async () => {
     const { api, callWS, controller } = recordingHarness();
     await controller.setRecording(true);
     controller.configure(api, "camera.back");
-    await nextMicrotasks();
+    expect(controller.snapshot?.recording).toBe(false);
+    controller.configure(api, "camera.front");
+    expect(controller.snapshot?.recording).toBe(true);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    await controller.setRecording(false);
     expect(callWS.mock.calls.map(([message]) => message)).toEqual([
       {
         type: "camera_optics/camera/recording/set",
@@ -251,15 +257,15 @@ describe("on-demand recording lifecycle", () => {
         type: "camera_optics/camera/recording/set",
         entity_id: "camera.front",
         recording: false,
-        recording_id: "owned-event",
       },
     ]);
-    expect(controller.snapshot?.entity_id).toBe("camera.back");
-    expect(controller.recordingPending).toBe(false);
+    expect(controller.snapshot?.recording).toBe(false);
     controller.hostDisconnected();
+    await nextMicrotasks();
+    expect(callWS).toHaveBeenCalledTimes(2);
   });
 
-  it("never stops a recording merely observed from Frigate or another card", async () => {
+  it("never stops native recording observed from Frigate or another card", async () => {
     const { api, callWS, controller } = recordingHarness(true);
     expect(controller.snapshot?.recording).toBe(true);
     controller.configure(api, "camera.back");
@@ -268,38 +274,23 @@ describe("on-demand recording lifecycle", () => {
     expect(callWS).not.toHaveBeenCalled();
   });
 
-  it("does not claim an existing event returned by an idempotent start", async () => {
-    const { api, callWS, controller, snapshot } = recordingHarness();
-    callWS.mockResolvedValueOnce(snapshot("camera.front", true));
-    await controller.setRecording(true);
-    controller.configure(api, "camera.back");
-    await nextMicrotasks();
-    expect(callWS).toHaveBeenCalledTimes(1);
-    controller.hostDisconnected();
-  });
-
-  it("preserves app capture through synchronous reparenting but stops after true disconnection", async () => {
+  it("preserves app recording across reparenting and true disconnection", async () => {
     const { callWS, controller } = recordingHarness();
     await controller.setRecording(true);
     controller.hostDisconnected();
     controller.hostConnected();
     await nextMicrotasks();
-    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(controller.snapshot?.recording).toBe(true);
     controller.hostDisconnected();
     await nextMicrotasks();
-    expect(callWS).toHaveBeenCalledTimes(2);
-    expect(callWS).toHaveBeenLastCalledWith({
-      type: "camera_optics/camera/recording/set",
-      entity_id: "camera.front",
-      recording: false,
-      recording_id: "owned-event",
-    });
+    expect(callWS).toHaveBeenCalledTimes(1);
   });
 
   it.each(["camera change", "disconnect"])(
-    "releases a late start after %s without touching new camera state",
-    async (release) => {
-      const { api, callWS, controller, snapshot } = recordingHarness();
+    "keeps a late start after %s without mutating stale presentation state",
+    async (navigation) => {
+      const { api, callWS, controller, snapshot, serverState } =
+        recordingHarness();
       let resolveStart!: (value: CameraRuntimeSnapshot) => void;
       callWS.mockImplementationOnce(
         () =>
@@ -309,31 +300,30 @@ describe("on-demand recording lifecycle", () => {
       );
       const command = controller.setRecording(true);
       expect(controller.recordingPending).toBe(true);
+      expect(controller.snapshot?.recording).toBe(false);
       await controller.setRecording(true);
       expect(callWS).toHaveBeenCalledTimes(1);
-      if (release === "camera change") controller.configure(api, "camera.back");
+      if (navigation === "camera change")
+        controller.configure(api, "camera.back");
       else controller.hostDisconnected();
-      await nextMicrotasks();
-      resolveStart({
-        ...snapshot("camera.front", true),
-        recording_id: "late-event",
-      });
+      serverState.set("camera.front", true);
+      resolveStart(snapshot("camera.front", true));
       await command;
       await nextMicrotasks();
-      expect(callWS).toHaveBeenLastCalledWith({
-        type: "camera_optics/camera/recording/set",
-        entity_id: "camera.front",
-        recording: false,
-        recording_id: "late-event",
-      });
-      expect(controller.snapshot?.recording).not.toBe(true);
+      expect(callWS).toHaveBeenCalledTimes(1);
+      expect(controller.snapshot?.recording).toBe(false);
       expect(controller.recordingPending).toBe(false);
+      if (navigation === "camera change")
+        controller.configure(api, "camera.front");
+      else controller.hostConnected();
+      expect(controller.snapshot?.recording).toBe(true);
       controller.hostDisconnected();
     },
   );
 
-  it("keeps a start pending across runtime resubscription without sending it twice", async () => {
-    const { callWS, connection, controller, snapshot } = recordingHarness();
+  it("keeps a command pending across WebSocket reconnect without resending it", async () => {
+    const { callWS, connection, controller, snapshot, serverState } =
+      recordingHarness();
     let resolveStart!: (value: CameraRuntimeSnapshot) => void;
     callWS.mockImplementationOnce(
       () =>
@@ -342,39 +332,39 @@ describe("on-demand recording lifecycle", () => {
         }),
     );
     const command = controller.setRecording(true);
+    connection.emit("disconnected");
     connection.emit("ready");
     expect(controller.recordingPending).toBe(true);
     await controller.setRecording(true);
     expect(callWS).toHaveBeenCalledTimes(1);
-    resolveStart({
-      ...snapshot("camera.front", true),
-      recording_id: "owned-event",
-    });
+    serverState.set("camera.front", true);
+    resolveStart(snapshot("camera.front", true));
     await command;
     expect(controller.recordingPending).toBe(false);
+    connection.emit("ready");
+    expect(controller.snapshot?.recording).toBe(true);
     controller.hostDisconnected();
     await nextMicrotasks();
+    expect(callWS).toHaveBeenCalledTimes(1);
   });
 
-  it("reports failed automatic cleanup once without unhandled rejections or retry loops", async () => {
-    const { api, callWS, cleanupError, controller } = recordingHarness();
-    await controller.setRecording(true);
-    const error = new Error("Frigate unavailable");
-    callWS.mockRejectedValueOnce(error);
-    controller.configure(api, "camera.back");
-    await nextMicrotasks();
-    expect(cleanupError).toHaveBeenCalledOnce();
-    expect(cleanupError).toHaveBeenCalledWith(error);
-    expect(callWS).toHaveBeenCalledTimes(2);
+  it("does not hide command failures or retry start automatically", async () => {
+    const { callWS, controller } = recordingHarness();
+    callWS.mockRejectedValueOnce(new Error("Frigate unavailable"));
+    await expect(controller.setRecording(true)).rejects.toThrow(
+      "Frigate unavailable",
+    );
+    expect(controller.recordingPending).toBe(false);
+    expect(controller.snapshot?.recording).toBe(false);
     controller.hostDisconnected();
     await nextMicrotasks();
-    expect(callWS).toHaveBeenCalledTimes(2);
+    expect(callWS).toHaveBeenCalledTimes(1);
   });
 
-  it("explicit stop still controls native recording without claiming its lifecycle", async () => {
+  it("explicit Stop of a server recording never sends Start", async () => {
     const { callWS, controller } = recordingHarness(true);
     await controller.setRecording(false);
-    expect(callWS).toHaveBeenLastCalledWith({
+    expect(callWS).toHaveBeenCalledExactlyOnceWith({
       type: "camera_optics/camera/recording/set",
       entity_id: "camera.front",
       recording: false,

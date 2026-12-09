@@ -131,9 +131,7 @@ export class CameraControls extends LitElement {
   protected render() {
     const controls = CONTROLS.filter(
       (control) =>
-        (this.mediaAvailable ||
-          this.suspended ||
-          control.action === "recording") &&
+        (this.mediaAvailable || this.suspended) &&
         (control.action !== "suspend" || this.suspendSupported) &&
         (control.action !== "recording" || this.recordingSupported) &&
         (!this.suspended ||
@@ -142,7 +140,7 @@ export class CameraControls extends LitElement {
     ).map((control): MediaControlDescriptor =>
       this._controlDescriptor(control),
     );
-    if (!this.suspended)
+    if (this.mediaAvailable && !this.suspended)
       controls.push(
         ...(this.cameraSession?.overlayActions(this.entityId) ?? []).map(
           (action) => ({ ...action, toggle: true }),

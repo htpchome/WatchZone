@@ -153,7 +153,7 @@ async def test_existing_capture_does_not_become_ours_and_failure_is_not_success(
     hass: HomeAssistant,
 ) -> None:
     provider = adapter.FrigateCameraRecordingProvider()
-    request = AsyncMock(side_effect=[[_event()], [], {"success": False}])
+    request = AsyncMock(side_effect=[[_event()], [_event()], {"success": False}])
     with (
         patch.object(adapter, "_source", AsyncMock(return_value=_source())),
         patch.object(adapter, "async_request_json", request),
@@ -162,7 +162,7 @@ async def test_existing_capture_does_not_become_ours_and_failure_is_not_success(
             hass, "camera.front", True
         ) == CameraRecordingState(True, True)
         with pytest.raises(HomeAssistantError):
-            await provider.async_set_recording(hass, "camera.front", True)
+            await provider.async_set_recording(hass, "camera.front", False)
 
 
 async def test_runtime_serializes_commands_and_preserves_known_state_on_failure(
@@ -297,3 +297,222 @@ async def test_unavailable_instance_does_not_retry_for_every_camera(
         )
     assert all(isinstance(result, HomeAssistantError) for result in results)
     assert request.await_count == 1
+
+
+async def test_empty_reads_beyond_grace_do_not_lose_accepted_id_or_duplicate_start(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    request = AsyncMock(
+        side_effect=[
+            [],
+            {"success": True, "event_id": "queued"},
+            [],
+            [],
+            [],
+            [],
+            {"success": True},
+        ]
+    )
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        await provider.async_set_recording(hass, "camera.front", True)
+        clock[0] = 106.0
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        assert (
+            await provider.async_set_recording(hass, "camera.front", True)
+        ).recording
+        assert not (
+            await provider.async_set_recording(
+                hass,
+                "camera.front",
+                False,
+                "queued",
+            )
+        ).recording
+    assert [call.args[2] for call in request.call_args_list].count("POST") == 1
+    assert request.call_args.args[2:4] == ("PUT", "api/events/queued/end")
+
+
+async def test_exact_accepted_stop_needs_no_discovery_and_validates_camera(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    request = AsyncMock(
+        side_effect=[
+            [],
+            {"success": True, "event_id": "mine"},
+            {"success": True},
+        ]
+    )
+
+    async def resolve(_hass, entity):
+        return _source(entity.removeprefix("camera."))
+
+    with (
+        patch.object(adapter, "_source", resolve),
+        patch.object(adapter, "async_request_json", request),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        await provider.async_set_recording(hass, "camera.front", True)
+        clock[0] = 200.0
+        with pytest.raises(HomeAssistantError, match="does not belong"):
+            await provider.async_set_recording(hass, "camera.other", False, "mine")
+        assert not (
+            await provider.async_set_recording(
+                hass,
+                "camera.front",
+                False,
+                "mine",
+            )
+        ).recording
+    assert [call.args[2] for call in request.call_args_list] == ["GET", "POST", "PUT"]
+
+
+async def test_missing_native_id_requires_positive_completed_state(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    completed = {**_event(), "end_time": 101.0}
+    request = AsyncMock(side_effect=[[_event()], [], [], [], [completed]])
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        clock[0] = 106.0
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        clock[0] = 112.0
+        assert not (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+    assert request.call_args.kwargs["params"] == {
+        "event_id": "event-1",
+        "include_thumbnails": "0",
+        "limit": "1",
+    }
+    assert request.call_args.kwargs["bypass_cache"] is True
+
+
+async def test_shared_poll_checks_only_one_missing_id(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    request = AsyncMock(
+        side_effect=[[_event(event_id=f"event-{index}") for index in range(8)], [], []]
+    )
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        await provider.async_get_recording_state(hass, "camera.front")
+        clock[0] = 106.0
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+    assert request.await_count == 3
+
+
+async def test_stale_active_row_cannot_resurrect_stop_but_new_native_id_is_visible(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    old = _event(event_id="stopped")
+    new = _event(event_id="new-native")
+    request = AsyncMock(
+        side_effect=[
+            [],
+            {"success": True, "event_id": "stopped"},
+            {"success": True},
+            [old],
+            [old],
+            [old, new],
+            [old],
+            [new],
+            [{**old, "end_time": 101.0}],
+        ]
+    )
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        await provider.async_set_recording(hass, "camera.front", True)
+        await provider.async_set_recording(hass, "camera.front", False)
+        clock[0] = 106.0
+        assert not (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        clock[0] = 112.0
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        clock[0] = 118.0
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+    instance = next(iter(provider._instances.values()))
+    assert not instance.stopped_events
+    assert list(instance.known_events) == ["new-native"]
+    assert request.await_count == 9
+    assert [call.args[2] for call in request.call_args_list].count("PUT") == 1
+
+
+async def test_stop_tombstones_share_retention_bound_and_verify_one_per_poll(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    clock = [100.0]
+    created = []
+
+    async def request(_hass, _source, method, _path, **kwargs):
+        if method == "POST":
+            event_id = f"created-{len(created)}"
+            created.append(event_id)
+            return {"success": True, "event_id": event_id}
+        if method == "PUT":
+            return {"success": True}
+        event_id = kwargs["params"].get("event_id")
+        return [{**_event(event_id=event_id), "end_time": 101.0}] if event_id else []
+
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(
+            adapter, "async_request_json", AsyncMock(side_effect=request)
+        ) as calls,
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+        patch.object(adapter, "_EVENT_LIMIT", 2),
+    ):
+        for _ in range(2):
+            await provider.async_set_recording(hass, "camera.front", True)
+            await provider.async_set_recording(hass, "camera.front", False)
+        instance = next(iter(provider._instances.values()))
+        assert len(instance.stopped_events) == 2
+        with pytest.raises(HomeAssistantError, match="Too many"):
+            await provider.async_set_recording(hass, "camera.front", True)
+        assert len(created) == 2
+        before = calls.await_count
+        clock[0] = 106.0
+        await provider.async_get_recording_state(hass, "camera.front")
+        assert len(instance.stopped_events) == 1
+        assert calls.await_count == before + 2
+        clock[0] = 112.0
+        await provider.async_get_recording_state(hass, "camera.front")
+        assert not instance.stopped_events
+        assert calls.await_count == before + 4

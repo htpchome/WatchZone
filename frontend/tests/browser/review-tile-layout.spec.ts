@@ -94,6 +94,40 @@ async function mountActivity(
   return list;
 }
 
+test("a newly pushed in-progress Review remains visible at the top", async ({
+  page,
+}) => {
+  const list = await mountActivity(page, 600, "standard", 1);
+  await expect(list.locator(".scroller")).toHaveJSProperty("scrollTop", 0);
+  await list.evaluate(async (element) => {
+    const activity = element as HTMLElement & {
+      items: readonly ActivityListItem[];
+      updateComplete: Promise<boolean>;
+    };
+    const first = activity.items[0]!;
+    activity.items = [
+      {
+        ...first,
+        id: "new-recording-review",
+        revision: "push:new:alert:draft",
+        startTime: first.startTime + 60,
+        endTime: null,
+        inProgress: true,
+        objectLabels: ["on_demand"],
+        playbackSources: [],
+        clipUrl: null,
+        snapshotUrl: null,
+      },
+      ...activity.items,
+    ];
+    await activity.updateComplete;
+  });
+  const draft = list.locator('[data-activity-id="new-recording-review"]');
+  await expect(draft).toBeVisible();
+  await expect(list.locator(".scroller")).toHaveJSProperty("scrollTop", 0);
+  await expect(draft.locator(".in-progress")).toBeVisible();
+});
+
 for (const scenario of [
   { width: 1100, presentation: "standard", border: 0 },
   { width: 600, presentation: "standard", border: 1 },

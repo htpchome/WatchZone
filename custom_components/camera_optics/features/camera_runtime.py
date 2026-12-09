@@ -559,6 +559,30 @@ class CameraRuntimeService:
             }
         )
 
+    async def async_refresh(self, entity_id: str) -> None:
+        """Publish authoritative runtime state before related activity is sent."""
+        if self._closed or entity_id not in self._subscribers:
+            return
+        try:
+            snapshot = await self.async_snapshot(entity_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            if entity_id not in self._snapshot_failures:
+                _LOGGER.warning(
+                    "Unable to refresh camera runtime state for %s",
+                    entity_id,
+                    exc_info=True,
+                )
+                self._snapshot_failures.add(entity_id)
+        else:
+            self._snapshot_failures.discard(entity_id)
+            if (
+                entity_id in self._subscribers
+                and self._last_snapshots.get(entity_id) != snapshot
+            ):
+                self._notify_subscribers(entity_id, snapshot)
+
     @callback
     def _start_snapshot_notification(
         self,
@@ -589,25 +613,7 @@ class CameraRuntimeService:
     async def _async_publish_snapshot(self, entity_id: str) -> None:
         while not self._closed and entity_id in self._subscribers:
             self._snapshot_pending.discard(entity_id)
-            try:
-                snapshot = await self.async_snapshot(entity_id)
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                if entity_id not in self._snapshot_failures:
-                    _LOGGER.warning(
-                        "Unable to refresh camera runtime state for %s",
-                        entity_id,
-                        exc_info=True,
-                    )
-                    self._snapshot_failures.add(entity_id)
-            else:
-                self._snapshot_failures.discard(entity_id)
-                if (
-                    entity_id in self._subscribers
-                    and self._last_snapshots.get(entity_id) != snapshot
-                ):
-                    self._notify_subscribers(entity_id, snapshot)
+            await self.async_refresh(entity_id)
             if entity_id not in self._snapshot_pending:
                 return
 

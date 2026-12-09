@@ -16,37 +16,20 @@ const CAMERA_RUNTIME_RESUBSCRIBE_DELAYS_MS = [
   250, 500, 1000, 2000, 4000, 8000, 16000,
 ] as const;
 
-interface OwnedRecording {
-  readonly api: HomeAssistantApi;
-  readonly entityId: string;
-  readonly recordingId: string;
-}
-
-interface RecordingCommand {
-  readonly api: HomeAssistantApi;
-  readonly entityId: string;
-  readonly recording: boolean;
-  releaseRequested: boolean;
-}
-
 export class CameraRuntimeController implements ReactiveController {
   private _api?: HomeAssistantApi;
   private _connected = false;
   private _entityId?: string;
   private _generation = 0;
   private _pending = false;
-  private _recordingCommand?: RecordingCommand;
-  private _ownedRecording?: OwnedRecording;
+  private _recordingCommand?: symbol;
   private _retryAttempt = 0;
   private _retryTimer?: ReturnType<typeof setTimeout>;
   private _snapshot?: CameraRuntimeSnapshot;
   private _unsubscribe?: () => void;
   private _observedConnection?: HomeAssistantConnection;
 
-  public constructor(
-    private readonly _host: ReactiveControllerHost,
-    private readonly _onRecordingCleanupError?: (error: unknown) => void,
-  ) {
+  public constructor(private readonly _host: ReactiveControllerHost) {
     _host.addController(this);
   }
 
@@ -68,7 +51,7 @@ export class CameraRuntimeController implements ReactiveController {
   ): void {
     if (this._api?.identity === api?.identity && this._entityId === entityId)
       return;
-    this._releaseRecording();
+    this._recordingCommand = undefined;
     this._unobserveConnection();
     this._clearRetry();
     this._api = api;
@@ -105,71 +88,22 @@ export class CameraRuntimeController implements ReactiveController {
 
   public async setRecording(recording: boolean): Promise<void> {
     if (!this._api || !this._entityId || this._recordingCommand) return;
-    const command: RecordingCommand = {
-      api: this._api,
-      entityId: this._entityId,
-      recording,
-      releaseRequested: false,
-    };
-    const owned = this._ownedRecording;
+    const command = Symbol("recording");
     this._recordingCommand = command;
     this._host.requestUpdate();
     const generation = this._generation;
     try {
       const snapshot = await setCameraRecording(
-        command.api,
-        command.entityId,
+        this._api,
+        this._entityId,
         recording,
       );
-      if (recording && snapshot.recording_id) {
-        const started: OwnedRecording = {
-          api: command.api,
-          entityId: command.entityId,
-          recordingId: snapshot.recording_id,
-        };
-        if (command.releaseRequested) void this._stopOwnedRecording(started);
-        else this._ownedRecording = started;
-      } else if (!recording && this._ownedRecording === owned) {
-        this._ownedRecording = undefined;
-      }
       if (generation === this._generation) this._snapshot = snapshot;
-    } catch (error) {
-      if (!recording && command.releaseRequested && owned) {
-        void this._stopOwnedRecording(owned);
-      }
-      throw error;
     } finally {
       if (this._recordingCommand === command) {
         this._recordingCommand = undefined;
         this._host.requestUpdate();
       }
-    }
-  }
-
-  private _releaseRecording(): void {
-    const command = this._recordingCommand;
-    if (command) {
-      command.releaseRequested = true;
-      this._recordingCommand = undefined;
-    }
-    const owned = this._ownedRecording;
-    this._ownedRecording = undefined;
-    // An explicit stop already in flight owns this release until it settles.
-    if (owned && (!command || command.recording)) {
-      void this._stopOwnedRecording(owned);
-    }
-  }
-
-  private async _stopOwnedRecording(owned: OwnedRecording): Promise<void> {
-    try {
-      await setCameraRecording(
-        owned.api,
-        owned.entityId,
-        false,
-        owned.recordingId,
-      );
-    } catch (error) {
-      this._onRecordingCleanupError?.(error);
     }
   }
 
@@ -186,9 +120,6 @@ export class CameraRuntimeController implements ReactiveController {
     this._generation += 1;
     this._unsubscribe?.();
     this._unsubscribe = undefined;
-    queueMicrotask(() => {
-      if (!this._connected) this._releaseRecording();
-    });
   }
 
   private readonly _handleConnectionDisconnected: HomeAssistantConnectionEventListener =

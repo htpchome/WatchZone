@@ -24,6 +24,7 @@ class ActivityUpdateNotification:
     id: str | None = None
     phase: ActivityUpdatePhase | None = None
     review: ReviewItem | None = None
+    runtime_changed: bool = False
 
 
 ActivityUpdateCallback = Callable[[ActivityUpdateNotification], None]

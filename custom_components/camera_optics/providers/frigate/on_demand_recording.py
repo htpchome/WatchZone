@@ -83,6 +83,9 @@ async def _source(hass: HomeAssistant, entity_id: str) -> _Source:
 class _Instance:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     events: list[dict[str, Any]] = field(default_factory=list)
+    known_events: OrderedDict[str, dict[str, Any]] = field(default_factory=OrderedDict)
+    stopped_events: dict[str, dict[str, Any]] = field(default_factory=dict)
+    verification_cursor: int = 0
     expires: float = 0.0
     write_expires: float = 0.0
     legacy_repaired: bool = False
@@ -102,6 +105,20 @@ class FrigateCameraRecordingProvider:
         while len(self._instances) > _MAX_INSTANCES:
             self._instances.popitem(last=False)
         return instance
+
+    def invalidate_status(self, hass: HomeAssistant, entity_id: str) -> None:
+        """Let the next existing status read refresh after a native review push."""
+        entry = er.async_get(hass).async_get(entity_id)
+        if (
+            entry is None
+            or entry.platform != "frigate"
+            or entry.config_entry_id is None
+        ):
+            return
+        instance = self._instances.get((id(hass), entry.config_entry_id))
+        if instance is not None:
+            # Keep accepted queued writes protected by write_expires.
+            instance.expires = 0.0
 
     async def _end(self, hass: HomeAssistant, source: _Source, event_id: str) -> None:
         result = await async_request_json(
@@ -160,7 +177,61 @@ class FrigateCameraRecordingProvider:
                 if row.get("label") == _LEGACY_LABEL:
                     await self._end(hass, source, row["id"])
             instance.legacy_repaired = True
-            instance.events = [row for row in rows if row.get("label") == _NATIVE_LABEL]
+            native = [
+                row
+                for row in rows
+                if row.get("label") == _NATIVE_LABEL
+                and row["id"] not in instance.stopped_events
+            ]
+            present = {row["id"] for row in native}
+            # An empty active query is not proof that an acknowledged native
+            # create has ended. Frigate acknowledges queued event writes.
+            candidates = [
+                key for key in instance.known_events if key not in present
+            ] + list(instance.stopped_events)
+            if candidates:
+                index = instance.verification_cursor % len(candidates)
+                missing = candidates[index]
+                instance.verification_cursor = (index + 1) % len(candidates)
+                # Verify at most one missing or acknowledged-stopped ID per
+                # shared poll. Absence alone cannot undo accepted commands.
+                completed = await async_request_json(
+                    hass,
+                    source,
+                    "GET",
+                    "api/events",
+                    params={
+                        "event_id": missing,
+                        "include_thumbnails": "0",
+                        "limit": "1",
+                    },
+                    bypass_cache=True,
+                )
+                if not isinstance(completed, list):
+                    raise HomeAssistantError("Unable to read on-demand recording state")
+                known = (
+                    instance.known_events.get(missing)
+                    or instance.stopped_events[missing]
+                )
+                if any(
+                    isinstance(row, dict)
+                    and row.get("id") == missing
+                    and row.get("camera") == known["camera"]
+                    and row.get("label") == _NATIVE_LABEL
+                    and row.get("end_time") is not None
+                    for row in completed
+                ):
+                    instance.known_events.pop(missing, None)
+                    instance.stopped_events.pop(missing, None)
+            for row in native:
+                if (
+                    row["id"] not in instance.known_events
+                    and len(instance.known_events) + len(instance.stopped_events)
+                    >= _EVENT_LIMIT
+                ):
+                    raise HomeAssistantError("Too many active on-demand recordings")
+                instance.known_events[row["id"]] = row
+            instance.events = list(instance.known_events.values())
             instance.expires = monotonic() + _STATUS_INTERVAL
         except HomeAssistantError:
             instance.refresh_failed = True
@@ -195,7 +266,23 @@ class FrigateCameraRecordingProvider:
         async with instance.lock:
             # One fresh shared query catches recordings started in Frigate or
             # another browser, without ten repeated read-after-write requests.
-            await self._refresh(hass, source, instance, force=True)
+            known = instance.known_events.get(recording_id) if recording_id else None
+            if known is not None and known["camera"] != source.camera_name:
+                raise HomeAssistantError("Recording does not belong to this camera")
+            # Retained camera IDs are already validated. Explicit camera Stop
+            # must not depend on a successful discovery read to end those IDs.
+            stop_known = not recording and (
+                known is not None
+                or (
+                    recording_id is None
+                    and any(
+                        row["camera"] == source.camera_name
+                        for row in instance.known_events.values()
+                    )
+                )
+            )
+            if not stop_known:
+                await self._refresh(hass, source, instance, force=True)
             active = [
                 row for row in instance.events if row["camera"] == source.camera_name
             ]
@@ -204,6 +291,11 @@ class FrigateCameraRecordingProvider:
             if recording and not active:
                 if not source.supported:
                     raise HomeAssistantError("On-demand recording is not supported")
+                if (
+                    len(instance.known_events) + len(instance.stopped_events)
+                    >= _EVENT_LIMIT
+                ):
+                    raise HomeAssistantError("Too many active on-demand recordings")
                 result = await async_request_json(
                     hass,
                     source,
@@ -219,23 +311,26 @@ class FrigateCameraRecordingProvider:
                     raise HomeAssistantError("Unable to start on-demand recording")
                 created_id = result["event_id"]
                 changed = True
-                instance.events.append(
-                    {
-                        "id": created_id,
-                        "camera": source.camera_name,
-                        "label": _NATIVE_LABEL,
-                        "end_time": None,
-                    }
-                )
+                row = {
+                    "id": created_id,
+                    "camera": source.camera_name,
+                    "label": _NATIVE_LABEL,
+                    "end_time": None,
+                }
+                instance.known_events[created_id] = row
+                instance.events.append(row)
             elif not recording:
                 for row in active:
                     if recording_id is None or row["id"] == recording_id:
                         await self._end(hass, source, row["id"])
                         instance.events.remove(row)
+                        instance.known_events.pop(row["id"], None)
+                        instance.stopped_events[row["id"]] = row
                         changed = True
             # Native create/end acknowledges queued writes. Keep that accepted
             # state until the next ordinary poll, matching Frigate's own UI.
             if changed:
+                instance.refresh_failed = False
                 instance.write_expires = monotonic() + _STATUS_INTERVAL
             instance.expires = monotonic() + _STATUS_INTERVAL
             return self._state(source, instance, created_id)

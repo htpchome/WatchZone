@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import Task
 from dataclasses import asdict
 from typing import Any
 
@@ -46,7 +47,7 @@ async def ws_activity_subscribe(
         )
         return
 
-    def send(notification: ActivityUpdateNotification) -> None:
+    def send_now(notification: ActivityUpdateNotification) -> None:
         payload: dict[str, object] = {
             "cameraName": notification.camera_name,
             "topic": notification.topic,
@@ -61,8 +62,35 @@ async def ws_activity_subscribe(
             payload["review"] = asdict(notification.review)
         connection.send_message(event_message(msg["id"], payload))
 
+    pending: dict[str, ActivityUpdateNotification] = {}
+    forward_task: Task[None] | None = None
+
+    async def forward_reviews() -> None:
+        nonlocal forward_task
+        try:
+            while pending:
+                # The existing runtime subscription queues its state first on
+                # this connection; the matching highlight/list update follows.
+                await runtime.camera_runtime.async_refresh(entity_id)
+                batch = tuple(pending.values())
+                pending.clear()
+                for notification in batch:
+                    send_now(notification)
+        finally:
+            forward_task = None
+
+    def send(notification: ActivityUpdateNotification) -> None:
+        nonlocal forward_task
+        if not notification.runtime_changed:
+            send_now(notification)
+            return
+        pending[notification.id or notification.camera_name] = notification
+        if forward_task is None:
+            forward_task = hass.async_create_task(forward_reviews(), eager_start=False)
+
     try:
-        unsubscribe = await runtime_from_hass(hass).activity_updates.async_subscribe(
+        runtime = runtime_from_hass(hass)
+        unsubscribe = await runtime.activity_updates.async_subscribe(
             entity_id, msg["kind"], send
         )
     except HomeAssistantError as err:
@@ -75,7 +103,14 @@ async def ws_activity_subscribe(
             operation="Subscribe to activity updates",
         )
         return
-    connection.subscriptions[msg["id"]] = unsubscribe
+
+    def release() -> None:
+        unsubscribe()
+        pending.clear()
+        if forward_task is not None:
+            forward_task.cancel()
+
+    connection.subscriptions[msg["id"]] = release
     connection.send_result(msg["id"])
 
 

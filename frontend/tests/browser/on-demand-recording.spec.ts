@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { MediaSessionRequest } from "../../src/core/media-session-manager";
 
 interface RecordingFixture {
   finish(): void;
@@ -169,7 +170,7 @@ test("recording toggle shares the live rail, confirms commands and hides with co
   expect(errors).toEqual([]);
 });
 
-test("the actual live camera routes recording intent to its runtime without changing presentation", async ({
+test("the actual live camera waits for media before showing the complete control rail", async ({
   page,
 }) => {
   await page.goto("/");
@@ -178,11 +179,41 @@ test("the actual live camera routes recording intent to its runtime without chan
     const viewPath = "/src/stage/camera-presentation/camera-view.ts";
     const contextPath = "/src/stage/camera-session-context.ts";
     const tokensPath = "/src/styles/theme-tokens.ts";
-    const [{ CameraSessionContext }, { themeTokens }] = await Promise.all([
+    const managerPath = "/src/core/media-session-manager.ts";
+    const constantsPath = "/src/core/constants.ts";
+    const [
+      { CameraSessionContext },
+      { themeTokens },
+      { getMediaSessionManager },
+      { PTZ_TAG },
+    ] = await Promise.all([
       import(contextPath),
       import(tokensPath),
+      import(managerPath),
+      import(constantsPath),
       import(viewPath),
     ]);
+    let finishLoading: () => void = () => undefined;
+    const loading = new Promise<void>((resolve) => {
+      finishLoading = resolve;
+    });
+    const manager = getMediaSessionManager();
+    const acquire = manager.acquire.bind(manager);
+    manager.acquire = (request: MediaSessionRequest) =>
+      acquire({
+        ...request,
+        factory: async () => {
+          await loading;
+          const video = document.createElement("video");
+          video.play = async () => undefined;
+          video.pause = () => undefined;
+          return {
+            video,
+            transport: "hls_native",
+            close: () => video.remove(),
+          };
+        },
+      });
     const host = document.createElement("div");
     host.id = "real-recording-view";
     const root = host.attachShadow({ mode: "open" });
@@ -191,6 +222,18 @@ test("the actual live camera routes recording intent to its runtime without chan
       themeTokens.cssText +
       "wzc-camera-view { display:block;width:640px;height:360px }";
     const view = document.createElement("wzc-camera-view");
+    const cameraSession = new CameraSessionContext();
+    cameraSession.setOverlayAction(
+      {},
+      {
+        action: PTZ_TAG,
+        active: false,
+        entityId: "camera.front",
+        icon: "ptz",
+        label: "Expand PTZ controls",
+        activate: () => undefined,
+      },
+    );
     let state = {
       entity_id: "camera.front",
       available: true,
@@ -207,9 +250,10 @@ test("the actual live camera routes recording intent to its runtime without chan
       active: true,
       interactionActive: true,
       connect: true,
-      available: false,
+      available: true,
+      overlayVisible: true,
       entityId: "camera.front",
-      cameraSession: new CameraSessionContext(),
+      cameraSession,
       api: {
         identity: {},
         subscribeMessage: async (
@@ -232,7 +276,7 @@ test("the actual live camera routes recording intent to its runtime without chan
     document.body.replaceChildren(host);
     window.recordingFixture = {
       requests,
-      finish: () => undefined,
+      finish: () => finishLoading(),
       external: () => undefined,
       visibility: () => undefined,
       support: () => undefined,
@@ -242,9 +286,22 @@ test("the actual live camera routes recording intent to its runtime without chan
   });
   const view = page.locator("#real-recording-view wzc-camera-view");
   const presentation = await view.locator("wzc-camera-live").elementHandle();
+  await expect(view.locator("wzc-camera-controls")).toBeAttached();
+  await expect(view.locator("wzc-camera-controls")).toHaveJSProperty(
+    "recordingSupported",
+    true,
+  );
+  await expect(view.locator("wzc-camera-controls")).toHaveJSProperty(
+    "mediaAvailable",
+    false,
+  );
+  await expect(view.locator("wzc-camera-controls button")).toHaveCount(0);
+  await page.evaluate(() => window.recordingFixture.finish());
   await view.hover();
   const toggle = view.locator('button[data-control="recording"]');
   await expect(toggle).toBeVisible();
+  await expect(view.locator('button[data-control="wzc-ptz"]')).toBeVisible();
+  await expect(view.locator('button[data-control="snapshot"]')).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await toggle.click();

@@ -9404,7 +9404,27 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await installHaIconFixture(page);
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
-  await page.locator("camera-optics-card").evaluate((element) => {
+  await page.locator("camera-optics-card").evaluate(async (element) => {
+    const managerPath = "/src/core/media-session-manager.ts";
+    const { getMediaSessionManager } = await import(managerPath);
+    const manager = getMediaSessionManager();
+    const acquire = manager.acquire.bind(manager);
+    manager.acquire = (
+      request: import("../../src/core/media-session-manager").MediaSessionRequest,
+    ) =>
+      acquire({
+        ...request,
+        factory: async () => {
+          const video = document.createElement("video");
+          video.play = async () => undefined;
+          video.pause = () => undefined;
+          return {
+            video,
+            transport: "hls_native",
+            close: () => video.remove(),
+          };
+        },
+      });
     const card = element as HTMLElement & {
       hass: unknown;
       setConfig(config: unknown): void;
@@ -9476,9 +9496,6 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         ).lightCalls.push({ data, domain, service, target });
       },
       callWS: async (message: { type: string }) => {
-        if (message.type === "camera_optics/live/camera/ready") {
-          return { ready: false };
-        }
         if (message.type === "camera_optics/talk/capability") {
           return { supported: true };
         }
@@ -11003,7 +11020,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         selectedLiveViewport.locator(
           'wzc-media-controls button[data-control="snapshot"]',
         ),
-      ).toHaveCount(0);
+      ).toBeHidden({ timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1500 });
       await expect(ptzControl).toBeHidden({
         timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1500,
       });
