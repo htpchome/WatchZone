@@ -57,7 +57,7 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
         .camera-overlay-lower {position:absolute;inset:0;display:block}
         wzc-camera-switcher {--wzc-camera-switcher-inline-size:150px}
         wzc-slideshow {width:var(--wzc-camera-control-size)}
-        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:200px}
+        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:160px}
         wzc-ptz {position:absolute;right:70px;top:300px}
         wzc-light-controls {position:absolute;left:30px;top:200px}
         wzc-two-way-talk {position:absolute;left:100px;top:200px}

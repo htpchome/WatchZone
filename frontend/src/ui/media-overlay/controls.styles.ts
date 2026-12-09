@@ -60,10 +60,7 @@ export const mediaControlsOverlayStyles = css`
 
   :host([live]) .control-group {
     position: absolute;
-    inset-block: calc(
-        var(--wzc-camera-overlay-top-row-size) + var(--wzc-control-gap)
-      )
-      var(--wzc-camera-overlay-metadata-row-size);
+    inset-block: var(--wzc-camera-overlay-top-row-size) 0;
     inset-inline-end: var(--wzc-camera-control-inline-inset);
     inline-size: var(--wzc-control-size);
     justify-content: center;

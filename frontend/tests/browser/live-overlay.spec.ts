@@ -129,7 +129,7 @@ async function installOverlay(page: Page, width: number) {
   return live;
 }
 
-for (const width of [320, 480, 481, 600, 601, 768, 1024, 1280]) {
+for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
   test(`live actions and volume geometry at ${width}px`, async ({ page }) => {
     const live = await installOverlay(page, width);
     const size = width <= 480 ? 30 : width <= 600 ? 36 : 44;
@@ -179,6 +179,24 @@ for (const width of [320, 480, 481, 600, 601, 768, 1024, 1280]) {
           .map(Number.parseFloat),
       );
     expect(rows[0]).toBeCloseTo(size + 12, 1);
+    const group = (await live.locator(".control-group").boundingBox())!;
+    expect(group.y).toBeCloseTo(frame.y + rows[0], 1);
+    expect(group.y + group.height).toBeCloseTo(frame.y + frame.height, 1);
+    if (width < 1024)
+      expect((await more.boundingBox())!.y).toBeCloseTo(group.y, 1);
+    const rail = live.locator(".action-rail");
+    const railBox = (await rail.boundingBox())!;
+    const ptz = (await live.locator('[data-control="wzc-ptz"]').boundingBox())!;
+    if (width === 320) {
+      // A genuinely short video scrolls only at its actual bottom edge.
+      expect(railBox.y + railBox.height).toBeCloseTo(frame.y + frame.height, 1);
+    } else {
+      expect(await rail.evaluate((element) => element.scrollTop)).toBe(0);
+      expect(ptz.y + ptz.height).toBeLessThanOrEqual(
+        railBox.y + railBox.height + 1,
+      );
+      expect(ptz.y + ptz.height).toBeLessThanOrEqual(frame.y + frame.height);
+    }
     const slider = (await panel.boundingBox())!;
     expect(slider.width).toBeCloseTo(width <= 600 ? 36 : 42, 1);
     expect(slider.height).toBeCloseTo(width <= 600 ? 127 : 148, 1);
@@ -374,18 +392,18 @@ test("volume hover dismissal allows crossing the gap and resets over either cont
   const box = (await panel.boundingBox())!;
   const button = (await mute.boundingBox())!;
   await page.mouse.move(box.x + box.width + 4, button.y + button.height / 2);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(600);
   await expect(panel).toBeVisible();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1200);
   await expect(panel).toBeVisible();
   await page.mouse.move(20, 80);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(600);
   await mute.hover();
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1200);
   await expect(panel).toBeVisible();
   await page.mouse.move(20, 80);
-  await expect(panel).toBeHidden({ timeout: 2100 });
+  await expect(panel).toBeHidden({ timeout: 1400 });
   await expect(mute).toBeVisible();
 });
 

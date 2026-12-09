@@ -15918,12 +15918,9 @@ test("restores controls after pre-editor and retains a replaced live connection"
         .gridTemplateRows.split(" ")
         .map(Number.parseFloat),
     );
-    expect(mediaControlGroupBox.y).toBeCloseTo(
-      cameraStageBox.y + rows[0] + 8,
-      1,
-    );
+    expect(mediaControlGroupBox.y).toBeCloseTo(cameraStageBox.y + rows[0], 1);
     expect(mediaControlGroupBox.y + mediaControlGroupBox.height).toBeCloseTo(
-      cameraStageBox.y + cameraStageBox.height - rows[2],
+      cameraStageBox.y + cameraStageBox.height,
       1,
     );
     const sourceOverlapsControls =

@@ -399,7 +399,7 @@ export class MediaControlsOverlay extends LitElement {
       this._volumeHoverTimer = undefined;
       if (!this.renderRoot.querySelector(".volume-slider:focus-visible"))
         this._dismissVolume();
-    }, 1500);
+    }, 1000);
   }
 
   private _clearVolumeHoverTimer(): void {
