@@ -37,7 +37,7 @@ async function installOverlay(page: Page, width: number) {
     style.textContent =
       themeTokens.cssText +
       cardStyles.cssText +
-      `.stage-grid {position:absolute;inset:0;display:block}.frame{position:relative;width:100%;aspect-ratio:16/9}`;
+      `.stage-grid {position:absolute;inset:0;display:block}.frame{position:relative;width:100%;aspect-ratio:16/9}.wrapper{position:absolute;inset:0;transform:translate3d(0,0,0)}.arrow{position:absolute;z-index:4;right:calc(24px + var(--wzc-camera-control-size));top:calc(50% - var(--wzc-camera-control-size)/2);width:var(--wzc-camera-control-size);height:var(--wzc-camera-control-size)}`;
     const stage = document.createElement("div");
     stage.className = "stage-grid";
     const frame = document.createElement("div");
@@ -94,11 +94,31 @@ async function installOverlay(page: Page, width: number) {
     live.addEventListener("wzc-media-volume-change", (event: Event) =>
       audio.setUserVolume((event as CustomEvent<number>).detail),
     );
-    frame.append(live);
+    const wrapper = document.createElement("div");
+    wrapper.className = "wrapper";
+    wrapper.append(live);
+    const arrow = document.createElement("button");
+    arrow.className = "arrow";
+    arrow.textContent = "Next";
+    let arrowActivations = 0;
+    arrow.addEventListener("click", () => {
+      arrowActivations++;
+    });
+    frame.append(wrapper, arrow);
     stage.append(frame);
     root.append(style, stage);
     document.body.replaceChildren(host);
-    Object.assign(window, { overlayFixture: { live, video, audio, context } });
+    Object.assign(window, {
+      overlayFixture: {
+        live,
+        video,
+        audio,
+        context,
+        get arrowActivations() {
+          return arrowActivations;
+        },
+      },
+    });
     update();
   });
   const live = page.locator("#live-overlay-fixture wzc-camera-live");
@@ -115,6 +135,9 @@ for (const width of [320, 480, 481, 600, 601, 768, 1024, 1280]) {
     const size = width <= 480 ? 30 : width <= 600 ? 36 : 44;
     const more = live.locator(".more-toggle");
     const power = live.locator('[data-control="suspend"]');
+    const pip = live.locator('[data-control="picture_in_picture"]');
+    if (width <= 480) await expect(pip).toBeHidden();
+    else await expect(pip).toBeVisible();
     if (width >= 1024) {
       await expect(more).toHaveCount(0);
       await expect(power).toBeVisible();
@@ -126,6 +149,20 @@ for (const width of [320, 480, 481, 600, 601, 768, 1024, 1280]) {
       await expect(power).toBeHidden();
       await more.click();
     }
+    await expect(pip).toBeVisible();
+    const railActions = await live
+      .locator(".action-rail [data-control]")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute("data-control")),
+      );
+    expect(railActions).toEqual([
+      ...(width >= 1024 ? ["suspend", "recording"] : []),
+      ...(width >= 768 ? ["snapshot"] : []),
+      ...(width > 480 ? ["picture_in_picture"] : []),
+      "fullscreen",
+      "mute",
+      "wzc-ptz",
+    ]);
     const mute = live.locator('[data-control="mute"]');
     const box = (await mute.boundingBox())!;
     expect(box.width).toBeCloseTo(size, 1);
@@ -143,34 +180,13 @@ for (const width of [320, 480, 481, 600, 601, 768, 1024, 1280]) {
       );
     expect(rows[0]).toBeCloseTo(size + 12, 1);
     const slider = (await panel.boundingBox())!;
-    expect(slider.width).toBeCloseTo(42, 1);
-    if (width < 1024) {
-      const extraActions = (await live
-        .locator(".overflow-actions")
-        .boundingBox())!;
-      expect(
-        slider.x + slider.width <= extraActions.x ||
-          slider.x >= extraActions.x + extraActions.width ||
-          slider.y + slider.height <= extraActions.y ||
-          slider.y >= extraActions.y + extraActions.height,
-      ).toBe(true);
-    }
+    expect(slider.width).toBeCloseTo(width <= 600 ? 36 : 42, 1);
+    expect(slider.height).toBeCloseTo(width <= 600 ? 127 : 148, 1);
+    expect(box.x - (slider.x + slider.width)).toBeCloseTo(8, 1);
     expect(slider.y).toBeGreaterThanOrEqual(frame.y);
     expect(slider.y + slider.height).toBeLessThanOrEqual(
       frame.y + frame.height + 1,
     );
-    const arrow = {
-      x: frame.x + frame.width - 24 - 2 * size,
-      y: frame.y + (frame.height - size) / 2,
-      width: size,
-      height: size,
-    };
-    expect(
-      slider.x + slider.width <= arrow.x ||
-        slider.x >= arrow.x + arrow.width ||
-        slider.y + slider.height <= arrow.y ||
-        slider.y >= arrow.y + arrow.height,
-    ).toBe(true);
     await page.mouse.move(0, 899);
     await expect(panel).toBeHidden();
     await live.evaluate(
@@ -247,7 +263,7 @@ test("long press reveals volume without toggling mute, and missing PTZ preserves
   expect((await power.boundingBox())!.y).toBeCloseTo(powerBefore.y, 1);
 });
 
-test("platforms without browser volume control retain mute and explain the disabled slider", async ({
+test("platforms without browser volume control retain mute without an unusable slider", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -268,15 +284,148 @@ test("platforms without browser volume control retain mute and explain the disab
   const live = await installOverlay(page, 600);
   const mute = live.locator('[data-control="mute"]');
   await mute.click();
-  const slider = live.locator(".volume-slider");
-  await expect(slider).toBeVisible();
-  await expect(slider).toBeDisabled();
-  await expect(slider).toHaveAttribute(
-    "aria-label",
-    "Use your device volume controls",
-  );
+  await expect(live.locator(".volume-panel")).toHaveCount(0);
+  await expect(mute).not.toHaveAttribute("aria-expanded");
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await mute.click();
   await expect(mute).toHaveAttribute("aria-pressed", "true");
-  await expect(slider).toHaveValue("0");
+});
+
+test("touching the slider or its padding cannot activate the covered carousel arrow", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ hasTouch: true });
+  const page = await context.newPage();
+  try {
+    const live = await installOverlay(page, 600);
+    await live.locator('[data-control="mute"]').tap();
+    const panel = live.locator(".volume-panel");
+    await expect(panel).toBeVisible();
+    const panelBox = (await panel.boundingBox())!;
+    const arrow = page.locator("#live-overlay-fixture .arrow");
+    const arrowBox = (await arrow.boundingBox())!;
+    const arrowCenterY = arrowBox.y + arrowBox.height / 2;
+    expect(arrowCenterY).toBeGreaterThan(panelBox.y);
+    expect(arrowCenterY).toBeLessThan(panelBox.y + panelBox.height);
+    await page.touchscreen.tap(panelBox.x + panelBox.width - 2, arrowCenterY);
+    expect(
+      await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              overlayFixture: { arrowActivations: number };
+            }
+          ).overlayFixture.arrowActivations,
+      ),
+    ).toBe(0);
+    const inputBox = (await live.locator(".volume-slider").boundingBox())!;
+    await page.touchscreen.tap(inputBox.x + inputBox.width / 2, arrowCenterY);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                overlayFixture: { video: HTMLVideoElement };
+              }
+            ).overlayFixture.video.volume,
+        ),
+      )
+      .toBeGreaterThan(0.5);
+    expect(
+      await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              overlayFixture: { arrowActivations: number };
+            }
+          ).overlayFixture.arrowActivations,
+      ),
+    ).toBe(0);
+    await expect(live.locator(".media-surface")).not.toHaveClass(/pannable/);
+    await page.mouse.move(0, 899);
+    await expect(panel).toBeHidden({ timeout: 4000 });
+    expect(
+      await panel.evaluate((element) => element.matches(":popover-open")),
+    ).toBe(false);
+    await arrow.tap();
+    expect(
+      await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              overlayFixture: { arrowActivations: number };
+            }
+          ).overlayFixture.arrowActivations,
+      ),
+    ).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("volume hover dismissal allows crossing the gap and resets over either control", async ({
+  page,
+}) => {
+  const live = await installOverlay(page, 600);
+  const mute = live.locator('[data-control="mute"]');
+  const panel = live.locator(".volume-panel");
+  await mute.hover();
+  const box = (await panel.boundingBox())!;
+  const button = (await mute.boundingBox())!;
+  await page.mouse.move(box.x + box.width + 4, button.y + button.height / 2);
+  await page.waitForTimeout(900);
+  await expect(panel).toBeVisible();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(900);
+  await expect(panel).toBeVisible();
+  await page.mouse.move(20, 80);
+  await page.waitForTimeout(900);
+  await mute.hover();
+  await page.waitForTimeout(900);
+  await expect(panel).toBeVisible();
+  await page.mouse.move(20, 80);
+  await expect(panel).toBeHidden({ timeout: 2100 });
+  await expect(mute).toBeVisible();
+});
+
+test("touching video dismisses volume before the common overlay timer", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const live = await installOverlay(page, 600);
+    await live.locator('[data-control="mute"]').tap();
+    const panel = live.locator(".volume-panel");
+    await expect(panel).toBeVisible();
+    await page.touchscreen.tap(100, 100);
+    await expect(panel).toBeHidden();
+    await expect(live.locator('[data-control="mute"]')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("an open volume panel follows viewport scrolling and closes on removal", async ({
+  page,
+}) => {
+  const live = await installOverlay(page, 768);
+  await live.locator('[data-control="mute"]').hover();
+  const panel = live.locator(".volume-panel");
+  await expect(panel).toBeVisible();
+  await page.locator("#live-overlay-fixture").evaluate((element) => {
+    element.style.position = "absolute";
+    document.body.style.height = "1800px";
+  });
+  await page.evaluate(() => window.scrollTo(0, 20));
+  await expect
+    .poll(async () => {
+      const mute = (await live.locator('[data-control="mute"]').boundingBox())!;
+      const box = (await panel.boundingBox())!;
+      return mute.x - box.x - box.width;
+    })
+    .toBeCloseTo(8, 1);
+  await live.evaluate((element) => element.remove());
+  await expect(page.locator(":popover-open")).toHaveCount(0);
 });

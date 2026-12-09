@@ -7,6 +7,7 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     const targetSize = width <= 480 ? 30 : width <= 600 ? 36 : 44;
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
+    await page.waitForFunction(() => customElements.get("camera-optics-card"));
     await page.evaluate(async () => {
       const contextPath = "/src/stage/camera-session-context.ts";
       const selectionPath = "/src/stage/camera-selection-context.ts";
@@ -36,135 +37,150 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
         import(cardStylesPath),
         ...paths.map((path) => import(path)),
       ]);
-      document.documentElement.style.fontSize = "14px";
-      const host = document.createElement("div");
-      host.id = "overlay-size-fixture";
-      host.style.cssText = "position:fixed;inset:0;container-type:size";
-      const root = host.attachShadow({ mode: "open" });
-      const style = document.createElement("style");
-      style.textContent =
-        themeTokens.cssText +
-        cameraStyles.cssText +
-        cardStyles.cssText +
-        `
+      // Separate asynchronous module loading from replacing the development
+      // card, which can invalidate Chromium's pending evaluation promise.
+      Object.assign(window, {
+        installOverlaySizeFixture: () => {
+          document.documentElement.style.fontSize = "14px";
+          const host = document.createElement("div");
+          host.id = "overlay-size-fixture";
+          host.style.cssText = "position:fixed;inset:0;container-type:size";
+          const root = host.attachShadow({ mode: "open" });
+          const style = document.createElement("style");
+          style.textContent =
+            themeTokens.cssText +
+            cameraStyles.cssText +
+            cardStyles.cssText +
+            `
         .stage-grid {position:absolute;inset:0}
         .top {position:absolute;top:0;left:0;display:flex;align-items:start;gap:var(--wzc-control-dock-gap)}
         .camera-overlay-lower {position:absolute;inset:0;display:block}
         wzc-camera-switcher {--wzc-camera-switcher-inline-size:150px}
         wzc-slideshow {width:var(--wzc-camera-control-size)}
-        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:240px}
+        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:200px}
         wzc-ptz {position:absolute;right:70px;top:300px}
         wzc-light-controls {position:absolute;left:30px;top:200px}
         wzc-two-way-talk {position:absolute;left:100px;top:200px}
       `;
-      const context = new CameraSessionContext();
-      const selection = new CameraSelectionContext();
-      const create = (tag: string, properties: Record<string, unknown>) => {
-        const element = document.createElement(tag);
-        Object.assign(element, properties);
-        return element;
-      };
-      const shared = {
-        cameraSession: context,
-        cameraSelection: selection,
-        targetModuleId: "camera",
-      };
-      const top = document.createElement("div");
-      top.className = "top";
-      top.append(
-        create("wzc-slideshow", shared),
-        create("wzc-camera-switcher", shared),
-        create("wzc-activity-takeover-toggle", {
-          ...shared,
-          presentation: "overlay",
-        }),
-      );
-      const api = {
-        identity: {},
-        callWS: async () => ({
-          supported: true,
-          pan: true,
-          tilt: true,
-          zoom: false,
-          focus: false,
-          presets: [],
-        }),
-        resolveUrl: (path: string) => path,
-        subscribeMessage: async () => () => undefined,
-      };
-      const overlay = document.createElement("div");
-      overlay.className = "camera-overlay-grid";
-      const lower = document.createElement("div");
-      lower.className = "camera-overlay-lower";
-      overlay.append(
-        top,
-        create("wzc-camera-controls", {
-          cameraSession: context,
-          entityId: "camera.front",
-          visible: true,
-          suspendSupported: true,
-        }),
-      );
-      lower.append(
-        create("wzc-ptz", {
-          cameraSession: context,
-          api,
-          initialState: "closed",
-          cameras: [{ entityId: "camera.front", provider: "home_assistant" }],
-        }),
-        create("wzc-two-way-talk", {
-          cameraSession: context,
-          api,
-          presentation: "overlay",
-          cameras: [{ entityId: "camera.front", connection: "home_assistant" }],
-        }),
-        create("wzc-light-controls", {
-          presentation: "overlay",
-          lights: [{ entityId: "light.porch" }],
-          hass: {
-            states: {
-              "light.porch": {
-                state: "on",
-                attributes: { friendly_name: "Porch", brightness: 128 },
+          const context = new CameraSessionContext();
+          const selection = new CameraSelectionContext();
+          const create = (tag: string, properties: Record<string, unknown>) => {
+            const element = document.createElement(tag);
+            Object.assign(element, properties);
+            return element;
+          };
+          const shared = {
+            cameraSession: context,
+            cameraSelection: selection,
+            targetModuleId: "camera",
+          };
+          const top = document.createElement("div");
+          top.className = "top";
+          top.append(
+            create("wzc-slideshow", shared),
+            create("wzc-camera-switcher", shared),
+            create("wzc-activity-takeover-toggle", {
+              ...shared,
+              presentation: "overlay",
+            }),
+          );
+          const api = {
+            identity: {},
+            callWS: async () => ({
+              supported: true,
+              pan: true,
+              tilt: true,
+              zoom: false,
+              focus: false,
+              presets: [],
+            }),
+            resolveUrl: (path: string) => path,
+            subscribeMessage: async () => () => undefined,
+          };
+          const overlay = document.createElement("div");
+          overlay.className = "camera-overlay-grid";
+          const lower = document.createElement("div");
+          lower.className = "camera-overlay-lower";
+          overlay.append(
+            top,
+            create("wzc-camera-controls", {
+              cameraSession: context,
+              entityId: "camera.front",
+              visible: true,
+              suspendSupported: true,
+            }),
+          );
+          lower.append(
+            create("wzc-ptz", {
+              cameraSession: context,
+              api,
+              initialState: "closed",
+              cameras: [
+                { entityId: "camera.front", provider: "home_assistant" },
+              ],
+            }),
+            create("wzc-two-way-talk", {
+              cameraSession: context,
+              api,
+              presentation: "overlay",
+              cameras: [
+                { entityId: "camera.front", connection: "home_assistant" },
+              ],
+            }),
+            create("wzc-light-controls", {
+              presentation: "overlay",
+              lights: [{ entityId: "light.porch" }],
+              hass: {
+                states: {
+                  "light.porch": {
+                    state: "on",
+                    attributes: { friendly_name: "Porch", brightness: 128 },
+                  },
+                },
               },
+            }),
+          );
+          overlay.append(lower);
+          const stage = document.createElement("div");
+          stage.className = "stage-grid";
+          stage.append(overlay);
+          root.append(style, stage);
+          document.body.replaceChildren(host);
+          context.publish(
+            {},
+            {
+              available: true,
+              connection: "home_assistant",
+              entityId: "camera.front",
+              muted: true,
+              overlayVisible: true,
+              holdOverlay: () => () => undefined,
+              revealOverlay: () => undefined,
+              setMuted: () => undefined,
+              setTalkAudioActive: () => undefined,
             },
-          },
-        }),
-      );
-      overlay.append(lower);
-      const stage = document.createElement("div");
-      stage.className = "stage-grid";
-      stage.append(overlay);
-      root.append(style, stage);
-      document.body.replaceChildren(host);
-      context.publish(
-        {},
-        {
-          available: true,
-          connection: "home_assistant",
-          entityId: "camera.front",
-          muted: true,
-          overlayVisible: true,
-          holdOverlay: () => () => undefined,
-          revealOverlay: () => undefined,
-          setMuted: () => undefined,
-          setTalkAudioActive: () => undefined,
+          );
+          selection.publish(
+            "camera",
+            {},
+            {
+              activeEntityId: "camera.front",
+              slideshowAvailable: true,
+              takeoverAvailable: true,
+              items: [
+                { entityId: "camera.front", label: "Front" },
+                { entityId: "camera.back", label: "Back" },
+              ],
+            },
+            () => undefined,
+          );
         },
-      );
-      selection.publish(
-        "camera",
-        {},
-        {
-          activeEntityId: "camera.front",
-          slideshowAvailable: true,
-          takeoverAvailable: true,
-          items: [
-            { entityId: "camera.front", label: "Front" },
-            { entityId: "camera.back", label: "Back" },
-          ],
-        },
-        () => undefined,
-      );
+      });
+    });
+    await page.evaluate(() => {
+      (
+        window as unknown as { installOverlaySizeFixture: () => void }
+      ).installOverlaySizeFixture();
     });
     const fixture = page.locator("#overlay-size-fixture");
     const picker = fixture.locator("wzc-camera-switcher .trigger");

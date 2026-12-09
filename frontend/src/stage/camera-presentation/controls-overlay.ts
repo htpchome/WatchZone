@@ -53,6 +53,7 @@ const CONTROLS: readonly ControlDefinition[] = [
 const NO_OVERFLOW: readonly string[] = [];
 const TABLET_OVERFLOW = ["suspend", "recording"];
 const COMPACT_OVERFLOW = [...TABLET_OVERFLOW, "snapshot"];
+const SMALL_OVERFLOW = [...COMPACT_OVERFLOW, "picture_in_picture"];
 
 function iconName(
   action: CameraControlAction,
@@ -176,11 +177,11 @@ export class CameraControls extends LitElement {
       .controls=${controls}
       .live=${true}
       .scope=${this.entityId}
-      .overflowActions=${width >= RESPONSIVE_WIDTHS.wide ? NO_OVERFLOW : width >= RESPONSIVE_WIDTHS.medium ? TABLET_OVERFLOW : COMPACT_OVERFLOW}
+      .overflowActions=${width >= RESPONSIVE_WIDTHS.wide ? NO_OVERFLOW : width >= RESPONSIVE_WIDTHS.medium ? TABLET_OVERFLOW : width > RESPONSIVE_WIDTHS.compact ? COMPACT_OVERFLOW : SMALL_OVERFLOW}
       .volume=${this.volume}
       .muted=${this.muted}
       .volumeControllable=${this.volumeControllable}
-      .volumeLabel=${this.localize(this.volumeControllable ? "camera.volume" : "camera.device_volume")}
+      .volumeLabel=${this.localize("camera.volume")}
       .moreLabel=${this.localize("camera.more_actions")}
       .holdOverlay=${this.holdOverlay}
       .label=${this.localize("camera.controls")}

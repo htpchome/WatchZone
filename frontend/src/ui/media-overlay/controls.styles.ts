@@ -93,20 +93,19 @@ export const mediaControlsOverlayStyles = css`
   }
 
   .volume-panel {
-    position: absolute;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
     display: grid;
     place-items: center;
     box-sizing: border-box;
+    --wzc-volume-panel-height: var(--wzc-media-volume-panel-height, 148px);
     inline-size: var(--wzc-media-volume-panel-width, 42px);
-    block-size: min(
-      var(--wzc-media-volume-panel-height, 148px),
-      calc(
-        100% - var(--wzc-camera-overlay-top-row-size) - var(
-            --wzc-camera-overlay-metadata-row-size
-          ) -
-          16px
-      )
-    );
+    block-size: var(--wzc-volume-panel-height);
     border-radius: var(--wzc-radius-pill);
     background: var(--wzc-media-overlay-background);
     border: 1px solid var(--wzc-media-overlay-border-color);
@@ -114,6 +113,10 @@ export const mediaControlsOverlayStyles = css`
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  .volume-panel[popover]:not(:popover-open) {
+    display: none;
   }
 
   .volume-slider {
@@ -194,6 +197,13 @@ export const mediaControlsOverlayStyles = css`
 
   :host([viewport-edge]) .control-group {
     margin-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  @container media-tools (max-width: ${responsiveWidths.narrow}) {
+    .volume-panel {
+      inline-size: var(--wzc-media-volume-panel-width, 36px);
+      --wzc-volume-panel-height: var(--wzc-media-volume-panel-height, 127px);
+    }
   }
 
   @container media-tools (width < ${responsiveWidths.wide}) {
