@@ -202,10 +202,4 @@ export const mediaControlsOverlayStyles = css`
       --wzc-volume-panel-height: var(--wzc-media-volume-panel-height, 127px);
     }
   }
-
-  @container media-tools (width < ${responsiveWidths.wide}) {
-    :host([live]) .control-group {
-      justify-content: start;
-    }
-  }
 `;

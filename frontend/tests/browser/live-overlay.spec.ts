@@ -182,10 +182,16 @@ for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
     const group = (await live.locator(".control-group").boundingBox())!;
     expect(group.y).toBeCloseTo(frame.y + rows[0], 1);
     expect(group.y + group.height).toBeCloseTo(frame.y + frame.height, 1);
-    if (width < 1024)
-      expect((await more.boundingBox())!.y).toBeCloseTo(group.y, 1);
     const rail = live.locator(".action-rail");
     const railBox = (await rail.boundingBox())!;
+    const first = width < 1024 ? (await more.boundingBox())! : railBox;
+    const stackBottom = railBox.y + railBox.height;
+    expect((first.y + stackBottom) / 2).toBeCloseTo(
+      group.y + group.height / 2,
+      1,
+    );
+    expect(first.y).toBeGreaterThanOrEqual(group.y);
+    expect(stackBottom).toBeLessThanOrEqual(frame.y + frame.height + 1);
     const ptz = (await live.locator('[data-control="wzc-ptz"]').boundingBox())!;
     if (width === 320) {
       // A genuinely short video scrolls only at its actual bottom edge.
@@ -315,7 +321,7 @@ test("touching the slider or its padding cannot activate the covered carousel ar
   const context = await browser.newContext({ hasTouch: true });
   const page = await context.newPage();
   try {
-    const live = await installOverlay(page, 600);
+    const live = await installOverlay(page, 480);
     await live.locator('[data-control="mute"]').tap();
     const panel = live.locator(".volume-panel");
     await expect(panel).toBeVisible();
