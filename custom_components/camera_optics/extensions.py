@@ -9,7 +9,12 @@ from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
 from .providers.activity_updates import ActivityUpdatesProvider
-from .providers.camera import CameraRuntimeProvider, CameraRuntimeState
+from .providers.camera import (
+    CameraRecordingProvider,
+    CameraRecordingState,
+    CameraRuntimeProvider,
+    CameraRuntimeState,
+)
 from .providers.camera_groups import (
     CameraGroupScope,
     CameraGroupsProvider,
@@ -49,6 +54,8 @@ __all__ = [
     "EXTENSION_API_VERSION",
     "ActivityUpdatesProvider",
     "CameraRuntimeProvider",
+    "CameraRecordingProvider",
+    "CameraRecordingState",
     "CameraGroupScope",
     "CameraGroupsProvider",
     "ProviderCameraGroup",
@@ -85,7 +92,7 @@ __all__ = [
     "register_provider_extension",
 ]
 
-EXTENSION_API_VERSION = 14
+EXTENSION_API_VERSION = 15
 _DATA_PROVIDER_REGISTRY = "provider_registry"
 
 
@@ -97,6 +104,7 @@ class ProviderExtension:
     provider_id: str
     entity_platforms: frozenset[str]
     entity_signaling_acceleration: bool = False
+    camera_recording: CameraRecordingProvider | None = None
     camera_runtime: CameraRuntimeProvider | None = None
     camera_runtime_poll_interval: float | None = None
     activity_updates: ActivityUpdatesProvider | None = None
@@ -156,6 +164,11 @@ class ProviderRegistry:
         """Resolve one platform's optional camera-runtime capability."""
         extension = self._platforms.get(platform)
         return extension.camera_runtime if extension else None
+
+    def camera_recording(self, platform: str) -> CameraRecordingProvider | None:
+        """Resolve optional on-demand recording independently of live playback."""
+        extension = self._platforms.get(platform)
+        return extension.camera_recording if extension else None
 
     def activity_updates(self, platform: str) -> ActivityUpdatesProvider | None:
         """Resolve one platform's optional real-time activity capability."""

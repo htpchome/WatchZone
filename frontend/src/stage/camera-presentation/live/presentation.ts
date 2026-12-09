@@ -3,6 +3,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
   CAMERA_CONTROLS_TAG,
+  CAMERA_RECORDING_TOGGLE_EVENT,
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
@@ -105,6 +106,10 @@ export class CameraLivePresentation extends LitElement {
     selected: { attribute: false },
     sessionRevision: { attribute: false, type: Number },
     sourceIntroductionRevision: { attribute: false, type: Number },
+    recordingSupported: { attribute: false, type: Boolean },
+    recordingActive: { attribute: false, type: Boolean },
+    recordingPending: { attribute: false, type: Boolean },
+    recordingAvailable: { attribute: false, type: Boolean },
     suspendPending: { attribute: false, type: Boolean },
     suspendSupported: { attribute: false, type: Boolean },
     suspended: { attribute: false, type: Boolean },
@@ -185,6 +190,10 @@ export class CameraLivePresentation extends LitElement {
   public selected?: PresentedSource;
   public sessionRevision = 0;
   public sourceIntroductionRevision = 0;
+  public recordingSupported = false;
+  public recordingActive = false;
+  public recordingPending = false;
+  public recordingAvailable = false;
   public suspendPending = false;
   public suspendSupported = false;
   public suspended = false;
@@ -213,7 +222,14 @@ export class CameraLivePresentation extends LitElement {
   }
 
   public performControl(action: CameraControlAction): void {
-    this._controls.perform(action);
+    if (action === "recording") {
+      this.dispatchEvent(
+        new CustomEvent(CAMERA_RECORDING_TOGGLE_EVENT, {
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    } else this._controls.perform(action);
   }
 
   public beginStageResizeReturn(): void {
@@ -415,6 +431,10 @@ export class CameraLivePresentation extends LitElement {
                 .pictureInPictureSupported=${this._controls.pictureInPictureSupported(
                   this._selectedVideoForRender,
                 )}
+                .recordingSupported=${this.recordingSupported}
+                .recordingActive=${this.recordingActive}
+                .recordingPending=${this.recordingPending}
+                .recordingAvailable=${this.recordingAvailable}
                 .snapshotPending=${this._controls.snapshotPending}
                 .suspendPending=${this.suspendPending}
                 .suspendSupported=${this.suspendSupported}
@@ -677,7 +697,7 @@ export class CameraLivePresentation extends LitElement {
   private readonly _handleCameraControl = (
     event: CustomEvent<CameraControlEventDetail>,
   ): void => {
-    this._controls.perform(event.detail.action);
+    this.performControl(event.detail.action);
   };
 
   private _setActiveVideo(video: HTMLVideoElement | undefined): void {

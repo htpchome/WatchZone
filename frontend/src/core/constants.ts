@@ -175,6 +175,7 @@ export const CAMERA_TAG = `${APP_ID}-camera`;
 export const MINIMAL_CAMERA_TAG = `${APP_ID}-minimal-camera`;
 export const CAMERA_VIEW_TAG = `${CAMERA_TAG}-view`;
 export const CAMERA_GROUP_VIEW_TAG = `${CAMERA_TAG}-group-view`;
+export const CAMERA_RECORDING_TOGGLE_EVENT = `${CAMERA_TAG}-recording-toggle`;
 export const CAMERA_GESTURE_LOCK_EVENT = `${CAMERA_TAG}-gesture-lock`;
 export const CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT = `${CAMERA_TAG}-native-fullscreen-change`;
 export const CAMERA_OVERLAY_VISIBILITY_EVENT = `${CAMERA_TAG}-overlay-visibility`;

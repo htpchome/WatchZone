@@ -34,3 +34,25 @@ class CameraRuntimeProvider(Protocol):
         context: Context | None,
     ) -> None:
         """Set the provider camera's actual runtime state."""
+
+
+@dataclass(frozen=True, slots=True)
+class CameraRecordingState:
+    """Provider-confirmed on-demand recording capability and current state."""
+
+    supported: bool = False
+    recording: bool = False
+
+
+class CameraRecordingProvider(Protocol):
+    """Optional server-side recording, independent of live transport."""
+
+    async def async_get_recording_state(
+        self, hass: HomeAssistant, entity_id: str
+    ) -> CameraRecordingState:
+        """Discover capability and current provider-owned recording state."""
+
+    async def async_set_recording(
+        self, hass: HomeAssistant, entity_id: str, recording: bool
+    ) -> CameraRecordingState:
+        """Idempotently start or stop this application's recording."""

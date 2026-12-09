@@ -80,6 +80,7 @@ for (const platform of ["iOS", "Android"]) {
     const viewport = component.locator(".ptz-panel-presentation");
     const presets = component.locator(".ptz-preset");
     await expect(presets).toHaveCount(6);
+    await expect(presets.first()).toBeVisible();
     const original = await component.elementHandle();
     const portrait = (await pad.boundingBox())!;
     expect((await presets.first().boundingBox())!.height).toBe(44);

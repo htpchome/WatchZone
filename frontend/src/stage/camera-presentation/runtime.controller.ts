@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import {
   setCameraSuspended,
+  setCameraRecording,
   subscribeCameraRuntime,
   type CameraRuntimeSnapshot,
 } from "../../api/camera-runtime";
@@ -21,6 +22,7 @@ export class CameraRuntimeController implements ReactiveController {
   private _entityId?: string;
   private _generation = 0;
   private _pending = false;
+  private _recordingPending = false;
   private _retryAttempt = 0;
   private _retryTimer?: ReturnType<typeof setTimeout>;
   private _snapshot?: CameraRuntimeSnapshot;
@@ -33,6 +35,10 @@ export class CameraRuntimeController implements ReactiveController {
 
   public get pending(): boolean {
     return this._pending;
+  }
+
+  public get recordingPending(): boolean {
+    return this._recordingPending;
   }
 
   public get snapshot(): CameraRuntimeSnapshot | undefined {
@@ -51,6 +57,7 @@ export class CameraRuntimeController implements ReactiveController {
     this._entityId = entityId;
     this._snapshot = undefined;
     this._pending = false;
+    this._recordingPending = false;
     this._observeConnection();
     this._resubscribe(true);
   }
@@ -79,6 +86,26 @@ export class CameraRuntimeController implements ReactiveController {
     }
   }
 
+  public async setRecording(recording: boolean): Promise<void> {
+    if (!this._api || !this._entityId || this._recordingPending) return;
+    this._recordingPending = true;
+    this._host.requestUpdate();
+    const generation = this._generation;
+    try {
+      const snapshot = await setCameraRecording(
+        this._api,
+        this._entityId,
+        recording,
+      );
+      if (generation === this._generation) this._snapshot = snapshot;
+    } finally {
+      if (generation === this._generation) {
+        this._recordingPending = false;
+        this._host.requestUpdate();
+      }
+    }
+  }
+
   public hostConnected(): void {
     this._connected = true;
     this._observeConnection();
@@ -99,8 +126,9 @@ export class CameraRuntimeController implements ReactiveController {
       this._clearRetry();
       this._generation += 1;
       this._unsubscribe = undefined;
-      if (this._pending) {
+      if (this._pending || this._recordingPending) {
         this._pending = false;
+        this._recordingPending = false;
         this._host.requestUpdate();
       }
     };
@@ -170,6 +198,7 @@ export class CameraRuntimeController implements ReactiveController {
   private _resubscribe(resetRetry = false): void {
     if (resetRetry) this._clearRetry();
     const generation = ++this._generation;
+    this._recordingPending = false;
     this._unsubscribe?.();
     this._unsubscribe = undefined;
     if (!this._connected || !this._api || !this._entityId) return;

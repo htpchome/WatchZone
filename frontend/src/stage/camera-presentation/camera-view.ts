@@ -3,6 +3,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
   CAMERA_LIVE_PRESENTATION_TAG,
+  CAMERA_RECORDING_TOGGLE_EVENT,
   CAMERA_SUSPEND_DIALOG_TAG,
   CAMERA_VIEW_TAG,
   TOAST_REGION_TAG,
@@ -43,6 +44,7 @@ import {
 import type { CameraSuspendConfirmDetail } from "./suspend-dialog";
 import "./suspend-dialog";
 
+const recordingToggleEvent = unsafeStatic(CAMERA_RECORDING_TOGGLE_EVENT);
 const presentationTag = unsafeStatic(CAMERA_LIVE_PRESENTATION_TAG);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
@@ -223,6 +225,10 @@ export class CameraView extends LitElement {
                 .selected=${this._session.selected}
                 .sessionRevision=${this._session.revision}
                 .sourceIntroductionRevision=${this._session.sourceIntroductionRevision}
+                .recordingSupported=${this.recordingSupported && !this._recording.active}
+                .recordingActive=${this.recordingActive}
+                .recordingPending=${this.recordingPending}
+                .recordingAvailable=${this.recordingAvailable}
                 .suspendPending=${this._runtime.pending}
                 .suspendSupported=${runtime?.supported === true}
                 .suspended=${suspended}
@@ -233,6 +239,7 @@ export class CameraView extends LitElement {
                 @camera-media-attached=${this._handleMediaAttached}
                 @camera-media-dimensions=${this._handleMediaDimensions}
                 @camera-mute-toggle=${this._handleMuteToggle}
+                @${recordingToggleEvent}=${this._handleRecordingToggle}
                 @camera-suspend-toggle=${this._handleSuspendToggle}
                 @camera-toast-request=${this._handleToastRequest}
                 @camera-webrtc-decoded=${this._handleWebRtcDecoded}
@@ -386,6 +393,10 @@ export class CameraView extends LitElement {
   public performControl(
     action: import("./controls-overlay").CameraControlAction,
   ): void {
+    if (action === "recording") {
+      if (!this._recording.active) this._handleRecordingToggle();
+      return;
+    }
     if (this._recording.element && action !== "suspend")
       this._recording.element.performControl(action);
     else this._presentation?.performControl(action);
@@ -408,6 +419,46 @@ export class CameraView extends LitElement {
     await this._runtime.setSuspended(suspended, resumeAfterSeconds);
     this.requestUpdate();
   }
+
+  public get recordingSupported(): boolean {
+    return this._runtime.snapshot?.recording_supported === true;
+  }
+  public get recordingActive(): boolean {
+    return this._runtime.snapshot?.recording === true;
+  }
+  public get recordingAvailable(): boolean {
+    return this._runtime.snapshot?.recording_available === true;
+  }
+  public get recordingPending(): boolean {
+    return this._runtime.recordingPending;
+  }
+  public async setRecording(recording: boolean): Promise<void> {
+    if (
+      !this.recordingSupported ||
+      !this.recordingAvailable ||
+      this.recordingPending
+    )
+      return;
+    const entityId = this.entityId;
+    try {
+      await this._runtime.setRecording(recording);
+      if (entityId !== this.entityId) return;
+      this._toasts.success(
+        this.localize(
+          recording ? "camera.recording_started" : "camera.recording_stopped",
+        ),
+        { key: "camera-recording" },
+      );
+    } catch {
+      if (entityId !== this.entityId) return;
+      this._toasts.error(this.localize("camera.recording_failed"), {
+        key: "camera-recording",
+      });
+    }
+  }
+  private readonly _handleRecordingToggle = (): void => {
+    void this.setRecording(!this.recordingActive);
+  };
 
   public get suspendPending(): boolean {
     return this._runtime.pending;

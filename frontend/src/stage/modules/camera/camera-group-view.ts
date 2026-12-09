@@ -205,6 +205,10 @@ export class CameraGroupView extends LitElement {
         .pictureInPictureSupported=${Boolean(
           pictureInPictureMethod(focus?.activeVideo),
         )}
+        .recordingSupported=${!this._recording.active && this._visibleViews.length > 0 && this._visibleViews.every((view) => view.recordingSupported)}
+        .recordingActive=${this._visibleViews.some((view) => view.recordingActive)}
+        .recordingPending=${this._visibleViews.some((view) => view.recordingPending)}
+        .recordingAvailable=${this._visibleViews.every((view) => view.recordingAvailable)}
         .snapshotPending=${this._snapshotPending}
         .suspendPending=${this._visibleViews.some((view) => view.suspendPending)}
         .suspendSupported=${
@@ -600,6 +604,13 @@ export class CameraGroupView extends LitElement {
     if (event.detail.action === "mute") {
       const session = focus?.getSession();
       if (session) focus?.setMuted(!session.muted);
+    } else if (event.detail.action === "recording") {
+      const recording = !this._visibleViews.some(
+        (view) => view.recordingActive,
+      );
+      void Promise.all(
+        this._visibleViews.map((view) => view.setRecording(recording)),
+      );
     } else if (event.detail.action === "snapshot") {
       void this._takeSnapshot();
     } else if (event.detail.action === "suspend") {

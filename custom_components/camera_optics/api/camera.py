@@ -128,7 +128,39 @@ async def ws_camera_runtime_set(
     connection.send_result(msg["id"], snapshot_dict(snapshot))
 
 
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/camera/recording/set",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("recording"): bool,
+    }
+)
+@async_response
+async def ws_camera_recording_set(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Start/stop provider recording with camera control permission."""
+    try:
+        _require_entity_permission(connection, msg["entity_id"], POLICY_CONTROL)
+        snapshot = await runtime_from_hass(hass).camera_runtime.async_set_recording(
+            msg["entity_id"], msg["recording"]
+        )
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "camera_recording_failed",
+            "Unable to change on-demand recording",
+            err,
+            operation="Change on-demand recording",
+        )
+        return
+    record_api_success(hass, msg)
+    connection.send_result(msg["id"], snapshot_dict(snapshot))
+
+
 def async_register(hass: HomeAssistant) -> None:
     """Register camera runtime WebSocket commands."""
     async_register_command(hass, ws_camera_runtime_subscribe)
     async_register_command(hass, ws_camera_runtime_set)
+    async_register_command(hass, ws_camera_recording_set)

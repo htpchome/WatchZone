@@ -64,6 +64,7 @@ from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
 from .providers.frigate import camera as frigate_camera
 from .providers.frigate import live as frigate_live
+from .providers.frigate import on_demand_recording as frigate_camera_recording
 from .providers.frigate.activity_updates import (
     activity_updates as frigate_activity_updates,
 )
@@ -337,6 +338,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             entity_platforms=frozenset({"frigate"}),
             activity_updates=frigate_activity_updates,
             camera_runtime=frigate_camera,
+            camera_recording=frigate_camera_recording,
             camera_runtime_poll_interval=1.0,
             live_signaling=frigate_live,
             live_source=frigate_live_source,

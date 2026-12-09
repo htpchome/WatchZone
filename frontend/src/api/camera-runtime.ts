@@ -8,6 +8,9 @@ export interface CameraRuntimeSnapshot {
   readonly resume_at: string | null;
   readonly supported: boolean;
   readonly suspended: boolean;
+  readonly recording_supported?: boolean;
+  readonly recording?: boolean;
+  readonly recording_available?: boolean;
 }
 
 export function subscribeCameraRuntime(
@@ -38,5 +41,17 @@ export function setCameraSuspended(
     ...(resumeAfterSeconds === undefined
       ? {}
       : { resume_after_seconds: resumeAfterSeconds }),
+  });
+}
+
+export function setCameraRecording(
+  api: HomeAssistantApi,
+  entityId: string,
+  recording: boolean,
+): Promise<CameraRuntimeSnapshot> {
+  return api.callWS<CameraRuntimeSnapshot>({
+    type: `${INTEGRATION_ID}/camera/recording/set`,
+    entity_id: entityId,
+    recording,
   });
 }

@@ -24,7 +24,12 @@ const mediaControlsTag = unsafeStatic(MEDIA_CONTROLS_TAG);
 const mediaControlEvent = unsafeStatic(MEDIA_CONTROL_EVENT);
 
 export type CameraControlAction =
-  "fullscreen" | "mute" | "picture_in_picture" | "snapshot" | "suspend";
+  | "fullscreen"
+  | "mute"
+  | "picture_in_picture"
+  | "snapshot"
+  | "suspend"
+  | "recording";
 
 export interface CameraControlEventDetail {
   readonly action: CameraControlAction;
@@ -37,6 +42,7 @@ interface ControlDefinition {
 const CONTROLS: readonly ControlDefinition[] = [
   { action: "suspend" },
   { action: "picture_in_picture" },
+  { action: "recording" },
   { action: "snapshot" },
   { action: "fullscreen" },
   { action: "mute" },
@@ -49,6 +55,7 @@ function iconName(
 ): IconName {
   if (action === "suspend") return "power";
   if (action === "picture_in_picture") return "pipPopOut";
+  if (action === "recording") return "recordCircleOutline";
   if (action === "snapshot") return "takeSnapshot";
   if (action === "fullscreen") {
     return fullscreenActive ? "fullscreenExit" : "fullscreen";
@@ -67,6 +74,10 @@ export class CameraControls extends LitElement {
     localize: { attribute: false },
     pictureInPictureActive: { attribute: false, type: Boolean },
     pictureInPictureSupported: { attribute: false, type: Boolean },
+    recordingSupported: { attribute: false, type: Boolean },
+    recordingActive: { attribute: false, type: Boolean },
+    recordingPending: { attribute: false, type: Boolean },
+    recordingAvailable: { attribute: false, type: Boolean },
     snapshotPending: { attribute: false, type: Boolean },
     suspendPending: { attribute: false, type: Boolean },
     suspendSupported: { attribute: false, type: Boolean },
@@ -107,6 +118,10 @@ export class CameraControls extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public pictureInPictureActive = false;
   public pictureInPictureSupported = false;
+  public recordingSupported = false;
+  public recordingActive = false;
+  public recordingPending = false;
+  public recordingAvailable = false;
   public snapshotPending = false;
   public suspendPending = false;
   public suspendSupported = false;
@@ -116,9 +131,14 @@ export class CameraControls extends LitElement {
   protected render() {
     const controls = CONTROLS.filter(
       (control) =>
-        (this.mediaAvailable || this.suspended) &&
+        (this.mediaAvailable ||
+          this.suspended ||
+          control.action === "recording") &&
         (control.action !== "suspend" || this.suspendSupported) &&
-        (!this.suspended || control.action === "suspend"),
+        (control.action !== "recording" || this.recordingSupported) &&
+        (!this.suspended ||
+          control.action === "suspend" ||
+          (control.action === "recording" && this.recordingActive)),
     ).map((control): MediaControlDescriptor =>
       this._controlDescriptor(control),
     );
@@ -188,6 +208,21 @@ export class CameraControls extends LitElement {
                 : this.suspended
                   ? this.localize("camera.resume")
                   : this.localize("camera.suspend");
+
+    if (control.action === "recording")
+      return {
+        action: control.action,
+        active: this.recordingActive,
+        toggle: true,
+        disabled: !this.recordingAvailable,
+        icon: "recordCircleOutline",
+        pending: this.recordingPending,
+        label: this.localize(
+          this.recordingActive
+            ? "camera.stop_recording"
+            : "camera.start_recording",
+        ),
+      };
 
     return {
       action: control.action,

@@ -186,3 +186,52 @@ describe("CameraRuntimeController", () => {
     expect(controller.snapshot?.suspended).toBe(false);
   });
 });
+
+describe("on-demand recording commands", () => {
+  it("blocks duplicate clicks and ignores a command response after camera selection changes", async () => {
+    const connection = new TestConnection();
+    let resolveCommand!: (value: CameraRuntimeSnapshot) => void;
+    const callWS = vi.fn(
+      () =>
+        new Promise<CameraRuntimeSnapshot>((resolve) => {
+          resolveCommand = resolve;
+        }),
+    );
+    const api: HomeAssistantApi = {
+      identity: connection,
+      callWS: callWS as HomeAssistantApi["callWS"],
+      resolveUrl: (path) => path,
+      subscribeMessage: (callback, message, options) =>
+        connection.subscribeMessage(callback, message, options),
+    };
+    const controller = new CameraRuntimeController(new TestHost());
+    controller.hostConnected();
+    controller.configure(api, "camera.front");
+    const command = controller.setRecording(true);
+    expect(controller.recordingPending).toBe(true);
+    await controller.setRecording(true);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/camera/recording/set",
+      entity_id: "camera.front",
+      recording: true,
+    });
+    controller.configure(api, "camera.back");
+    resolveCommand({
+      available: true,
+      entity_id: "camera.front",
+      provider: "example",
+      supported: false,
+      suspended: false,
+      resume_at: null,
+      recording: true,
+      recording_supported: true,
+      recording_available: true,
+    });
+    await command;
+    expect(controller.snapshot?.entity_id).toBe("camera.back");
+    expect(controller.snapshot?.recording).not.toBe(true);
+    expect(controller.recordingPending).toBe(false);
+    controller.hostDisconnected();
+  });
+});

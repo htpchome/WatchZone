@@ -50,7 +50,7 @@ def test_provider_capabilities_are_resolved_and_cleanly_unregistered() -> None:
 
 def test_timeline_provider_contract_is_public_and_versioned() -> None:
     """Companion providers consume normalized timeline models publicly."""
-    assert EXTENSION_API_VERSION == 14
+    assert EXTENSION_API_VERSION == 15
     query = RecordingTimelineQuery(1000, 5000, 10, 3000)
     assert query.preview_time == 3000
     window = RecordingTimelineWindow("unavailable", "unavailable", (), ())
