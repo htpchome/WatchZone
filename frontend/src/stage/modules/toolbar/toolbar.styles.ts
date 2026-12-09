@@ -41,26 +41,13 @@ export const toolbarStyles = css`
   }
 
   slot[name="center"] {
-    display: grid;
+    display: flex;
     grid-column: 1 / -1;
     grid-row: 1;
-    grid-template-columns:
-      minmax(0, 1fr) calc(3 * var(--wzc-camera-control-size))
-      minmax(0, 1fr);
     align-items: center;
-    column-gap: var(--wzc-control-dock-gap);
+    justify-content: center;
+    gap: var(--wzc-control-dock-gap);
     pointer-events: none;
-  }
-
-  slot[name="center"]::slotted([data-slot-index="0"]) {
-    grid-column: 1;
-    justify-self: end;
-  }
-
-  slot[name="center"]::slotted([data-slot-index="1"]) {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: center;
   }
 
   slot[name="trailing"] {

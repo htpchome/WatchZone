@@ -339,6 +339,8 @@
   "ptz.preset": "Move camera to {preset}",
   "ptz.preset_failed": "Camera preset failed",
   "light.controls": "Linked light controls",
+  "light.any_on": "One or more lights are on.",
+  "light.none_on": "No lights are on.",
   "light.dimmer": "Brightness controls for {name}",
   "light.brightness": "Brightness for {name}",
   "light.turn_on": "Turn on {name}",

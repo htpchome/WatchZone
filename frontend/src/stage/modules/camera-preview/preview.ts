@@ -66,6 +66,7 @@ export class CameraPreviewModule extends LitElement {
     mobileDataSaving: { attribute: false },
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
+    horizontalLights: { attribute: false },
     _groupMenuOpen: { state: true },
     _refreshRevision: { state: true },
   };
@@ -81,6 +82,7 @@ export class CameraPreviewModule extends LitElement {
   public mobileDataSaving = false;
   public roundedCorners = true;
   public shadows = true;
+  public horizontalLights = false;
   private readonly _grid = new PreviewGridController(this);
   private _groupMenuOpen = false;
   private readonly _toasts = new ToastManager(this);
@@ -250,7 +252,7 @@ export class CameraPreviewModule extends LitElement {
               )
                 ? classification
                 : undefined;
-            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${this.settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize}></${tileTag}>`;
+            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${this.settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize} .horizontalLights=${this.horizontalLights}></${tileTag}>`;
           },
         )}
         ${cameras.length === 0 ? html`<div class="empty">${this.localize("preview.empty")}</div>` : nothing}

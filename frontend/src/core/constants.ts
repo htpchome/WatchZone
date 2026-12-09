@@ -166,7 +166,6 @@ export const CAMERA_SWITCHER_TAG = `${APP_ID}-camera-switcher`;
 export const SLIDESHOW_COMPONENT_TYPE = "slideshow";
 export const SLIDESHOW_TAG = `${APP_ID}-slideshow`;
 export const DEFAULT_SLIDE_ADVANCE_SECONDS = 10;
-export const LIGHT_LONG_PRESS_MS = 450;
 export const THUMBNAIL_PREVIEW_LONG_PRESS_MS = 450;
 export const MEDIA_VOLUME_LONG_PRESS_MS = 450;
 export const RECORDED_TRANSPORT_POPOVER_DISMISS_MS = 2_500;

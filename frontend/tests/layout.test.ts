@@ -597,7 +597,7 @@ describe("layout composition", () => {
     );
 
     const toolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
-    expect(toolbar.slots?.center?.[0]).toMatchObject({
+    expect(toolbar.slots?.trailing?.[0]).toMatchObject({
       id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
       kind: "component",
       componentType: "light_control",
@@ -634,11 +634,14 @@ describe("layout composition", () => {
     );
     const wideToolbar = moduleOfType(layout, TOOLBAR_MODULE_TYPE);
     expect(
-      wideToolbar.slots?.center?.map(({ componentType, config, id }) => ({
-        componentType,
-        config,
-        id,
-      })),
+      wideToolbar.slots?.trailing
+        ?.filter(({ componentType }) => componentType === "light_control")
+        .concat(wideToolbar.slots?.center ?? [])
+        .map(({ componentType, config, id }) => ({
+          componentType,
+          config,
+          id,
+        })),
     ).toMatchObject([
       {
         componentType: "light_control",
@@ -835,7 +838,7 @@ describe("layout composition", () => {
       cameras: [{ entityId: "camera.porch", provider: "home_assistant" }],
     });
     expect(
-      toolbar.slots?.center?.find(
+      toolbar.slots?.trailing?.find(
         ({ componentType }) => componentType === "light_control",
       )?.config,
     ).toMatchObject({

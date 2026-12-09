@@ -61,5 +61,6 @@ export const moduleDefinition: ModuleDefinition<
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;
     preview.placeableId = context.placeableId;
+    preview.horizontalLights = context.stagePresentation === "wide-short";
   },
 };

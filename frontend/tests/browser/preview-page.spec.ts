@@ -229,7 +229,7 @@ test("Preview metadata light actions do not navigate away", async ({
   const preview = page.locator("wzc-camera-preview");
   const target = preview.locator('[data-entity-id="camera.preview_1"]');
   await expect(target.locator(".metadata")).toContainText("Camera 1");
-  await target.locator(".lights .light-button").click();
+  await target.locator(".lights .light-trigger").click();
   await expect(preview).toBeVisible();
   expect(
     await page.evaluate(
@@ -237,7 +237,7 @@ test("Preview metadata light actions do not navigate away", async ({
         (window as unknown as { previewFixture: { serviceCalls: unknown[] } })
           .previewFixture.serviceCalls,
     ),
-  ).toEqual([["light", "turn_on", undefined, { entity_id: "light.porch" }]]);
+  ).toEqual([]);
 });
 
 test("Preview hides metadata and refreshes snapshots only while visible", async ({

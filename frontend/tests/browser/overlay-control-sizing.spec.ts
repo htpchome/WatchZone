@@ -186,7 +186,7 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     const picker = fixture.locator("wzc-camera-switcher .trigger");
     const slideshow = fixture.locator("wzc-slideshow button");
     const takeover = fixture.locator("wzc-activity-takeover-toggle button");
-    const light = fixture.locator("wzc-light-controls .light-button");
+    const light = fixture.locator("wzc-light-controls .light-trigger");
     const talk = fixture.locator("wzc-two-way-talk button.inactive");
     const ptz = fixture.locator(
       'wzc-camera-controls button[data-control="wzc-ptz"]',
@@ -206,11 +206,13 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
       expect(box.height).toBeCloseTo(targetSize, 2);
     }
     expect((await picker.boundingBox())!.height).toBeCloseTo(targetSize, 2);
-    for (const button of [light, talk]) {
+    for (const button of [talk]) {
       const box = (await button.boundingBox())!;
       expect(box.width).toBeCloseTo(44, 2);
       expect(box.height).toBeCloseTo(44, 2);
     }
+    expect((await light.boundingBox())!.width).toBeCloseTo(30, 2);
+    expect((await light.boundingBox())!.height).toBeCloseTo(30, 2);
     const iconBoxes = await Promise.all([
       slideshow.locator("svg").boundingBox(),
       takeover.locator("svg").boundingBox(),

@@ -41,6 +41,7 @@ export class PreviewTile extends LitElement {
     classification: { attribute: false },
     refreshRevision: { attribute: false },
     localize: { attribute: false },
+    horizontalLights: { attribute: false },
     _poster: { state: true },
     _snapshotFailed: { state: true },
   };
@@ -54,6 +55,7 @@ export class PreviewTile extends LitElement {
   public classification?: "alert" | "detection";
   public refreshRevision = 0;
   public localize: LocalizeFunction = englishLocalize;
+  public horizontalLights = false;
   private _poster?: string;
   private _retiredPoster?: string;
   private _snapshotFailed = false;
@@ -158,7 +160,7 @@ export class PreviewTile extends LitElement {
                   this.camera?.lights.length
                     ? staticHtml`<${lightControlsTag}
                   .lights=${this.camera.lights.map(({ entity_id, icon }) => ({ entityId: entity_id, icon }))}
-                  .hass=${this.hass} .localize=${this.localize} presentation="metadata"
+                  .hass=${this.hass} .localize=${this.localize} .horizontal=${this.horizontalLights} presentation="metadata"
                 ></${lightControlsTag}>`
                     : nothing
                 }

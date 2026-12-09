@@ -9556,7 +9556,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   );
   const ptzCollapse = ptzTrigger;
   const ptzRightButton = ptz.locator("button.right");
-  const lightButton = lights.locator(".light-button");
+  const lightButton = lights.locator(".light-trigger");
   const talkIcon = talkButton.locator(":scope > svg");
   const lightIcon = lightButton.locator(":scope > ha-icon svg");
   await expect(talkButton).toBeVisible();
@@ -9569,7 +9569,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     activityToolbar.locator(":scope > wzc-light-control"),
   ).toHaveCount(1);
   await expect(talk).toHaveAttribute("slot", "center");
-  await expect(lights).toHaveAttribute("slot", "center");
+  await expect(lights).toHaveAttribute("slot", "trailing");
   const activityStack = page.locator(
     '[data-layout-node="wzc:default-activity-stack"]',
   );
@@ -9816,8 +9816,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(ptz).toHaveAttribute("data-control-region", "trailing");
   await expect(lightButton).toBeVisible();
   await expect(lightIcon).toBeVisible();
-  await expect(lightButton).toHaveAttribute("title", "Turn off Porch");
-  await expect(lightButton).toHaveAttribute("aria-label", "Turn off Porch");
+  await expect(lightButton).toHaveAttribute("title", "Linked light controls");
+  await expect(lightButton).toHaveAttribute(
+    "aria-label",
+    "Linked light controls",
+  );
 
   // Focus keeps the shared interaction overlay active while slower WebKit
   // gathers every box; a hover-only timer can expire mid-measurement.
@@ -9991,8 +9994,8 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   expect(cameraBox.width / cameraBox.height).toBeCloseTo(16 / 9, 1);
   expect(talkHostBox.height).toBeCloseTo(talkButtonBox.height, 0);
   expect(lightHostBox.height).toBeCloseTo(lightButtonBox.height, 0);
-  expect(talkHostBox.y + talkHostBox.height).toBeCloseTo(
-    lightHostBox.y + lightHostBox.height,
+  expect(talkHostBox.y + talkHostBox.height / 2).toBeCloseTo(
+    lightHostBox.y + lightHostBox.height / 2,
     0,
   );
   const toolbarBox = await activityToolbar.boundingBox();
@@ -10013,7 +10016,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     toolbarBox.y + toolbarBox.height,
   );
   expect(
-    talkHostBox.x - (lightHostBox.x + lightHostBox.width),
+    lightHostBox.x - (talkHostBox.x + talkHostBox.width),
   ).toBeGreaterThanOrEqual(8);
 
   await talk.evaluate((element) => {
@@ -10088,17 +10091,14 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   expect(activeTalkHostBox).not.toBeNull();
   expect(activeTalkHostBox?.width).toBeCloseTo(talkHostBox.width, 0);
   expect(activeTalkHostBox?.x).toBeCloseTo(talkHostBox.x, 0);
-  const [activeLightBox, activeTalkMicrophoneBox] = await Promise.all([
-    lightButton.boundingBox(),
-    activeTalkMicrophone.boundingBox(),
-  ]);
+  const activeLightBox = await lightButton.boundingBox();
   expect(activeLightBox?.x).toBeCloseTo(lightButtonBox.x, 0);
   expect(
     Math.abs((activeLightBox?.y ?? 0) - lightButtonBox.y),
   ).toBeLessThanOrEqual(1);
   expect(
-    (activeTalkMicrophoneBox?.x ?? 0) -
-      ((activeLightBox?.x ?? 0) + (activeLightBox?.width ?? 0)),
+    (activeLightBox?.x ?? 0) -
+      ((activeTalkHostBox?.x ?? 0) + (activeTalkHostBox?.width ?? 0)),
   ).toBeGreaterThanOrEqual(8);
   const activeTalkPresentation = await talk
     .locator(".talk-controls")
@@ -10540,13 +10540,20 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     return result;
   });
   expect(ptzHoverLayers.button).toBe(ptzHoverLayers.expected);
-  expect(lightButtonBox.width).toBeCloseTo(talkButtonBox.width, 1);
-  expect(lightButtonBox.height).toBeCloseTo(talkButtonBox.height, 1);
-  const [talkButtonColor, lightButtonColor] = await Promise.all([
-    talkButton.evaluate((element) => getComputedStyle(element).color),
-    lightButton.evaluate((element) => getComputedStyle(element).color),
-  ]);
-  expect(talkButtonColor).toBe(lightButtonColor);
+  await expect(lightButton).toHaveClass(/active/);
+  const toolbarPtz = activityToolbar.locator("wzc-ptz-panel-toggle button");
+  const toolbarPtzBox = (await toolbarPtz.boundingBox())!;
+  const currentToolbarLightBox = (await lightButton.boundingBox())!;
+  const toolbarPtzIcon = (await toolbarPtz.locator("svg").boundingBox())!;
+  expect(lightButtonBox.width).toBeCloseTo(toolbarPtzBox.width, 1);
+  expect(lightButtonBox.height).toBeCloseTo(toolbarPtzBox.height, 1);
+  expect(toolbarPtzBox.x).toBeGreaterThan(
+    currentToolbarLightBox.x + currentToolbarLightBox.width,
+  );
+  expect(toolbarPtzBox.y + toolbarPtzBox.height / 2).toBeCloseTo(
+    currentToolbarLightBox.y + currentToolbarLightBox.height / 2,
+    1,
+  );
   const standardControlPresentation = await talkButton.evaluate((element) => {
     const backgroundProbe = document.createElement("span");
     const colorProbe = document.createElement("span");
@@ -10585,9 +10592,8 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   });
   expect(standardTalkHover.actual).toBe(standardTalkHover.expected);
   await lightButton.hover();
-  await expect(lightButton).toHaveCSS("color", standardTalkHover.expected);
-  expect(lightIconBox.width).toBeCloseTo(talkIconBox.width, 1);
-  expect(lightIconBox.height).toBeCloseTo(talkIconBox.height, 1);
+  expect(lightIconBox.width).toBeCloseTo(toolbarPtzIcon.width, 1);
+  expect(lightIconBox.height).toBeCloseTo(toolbarPtzIcon.height, 1);
   expect(lightIconBox.x + lightIconBox.width / 2).toBeCloseTo(
     lightButtonBox.x + lightButtonBox.width / 2,
     1,
@@ -10625,9 +10631,9 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     lightIcon.boundingBox(),
   ]);
   expect(resizedTalkButton?.width).toBeCloseTo(44, 1);
-  expect(resizedLightButton?.width).toBeCloseTo(44, 1);
-  expect(resizedTalkIcon?.width).toBeCloseTo(resizedLightIcon?.width ?? 0, 1);
-  expect(resizedTalkIcon?.height).toBeCloseTo(resizedLightIcon?.height ?? 0, 1);
+  expect(resizedLightButton?.width).toBeCloseTo(toolbarPtzBox.width, 1);
+  expect(resizedLightIcon?.width).toBeCloseTo(toolbarPtzIcon.width, 1);
+  expect(resizedLightIcon?.height).toBeCloseTo(toolbarPtzIcon.height, 1);
   expect(
     (resizedTalkIcon?.x ?? 0) + (resizedTalkIcon?.width ?? 0) / 2,
   ).toBeCloseTo(
@@ -10662,8 +10668,8 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   });
 
   await lightButton.focus();
-  await lightButton.press("ArrowUp");
-  const dimmer = lights.locator(".dimmer-panel");
+  await lightButton.press("Enter");
+  const dimmer = lights.locator(".light-panel");
   await expect(dimmer).toBeVisible();
   await expect(dimmer).toHaveCSS("background-color", "rgb(120, 121, 122)");
   await expect(dimmer).toHaveCSS("backdrop-filter", "none");
@@ -10805,10 +10811,9 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     for (const controlBox of [mobileTalkBox, mobileLightBox] as const) {
       expect(controlBox).not.toBeNull();
       if (controlBox) {
-        const desktopControlBox =
-          controlBox === mobileTalkBox ? talkButtonBox : lightButtonBox;
-        expect(controlBox.width).toBeCloseTo(desktopControlBox.width, 1);
-        expect(controlBox.height).toBeCloseTo(desktopControlBox.height, 1);
+        const targetSize = controlBox === mobileTalkBox ? 44 : 30;
+        expect(controlBox.width).toBeCloseTo(targetSize, 1);
+        expect(controlBox.height).toBeCloseTo(targetSize, 1);
         const mobileBottomInset =
           mobileCameraBox.y +
           mobileCameraBox.height -
@@ -10892,7 +10897,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       });
       await selectedLiveViewport.dispatchEvent("click");
       await lightButton.focus();
-      await lightButton.press("ArrowUp");
+      await lightButton.press("Enter");
       await expect(dimmer).toBeVisible();
       const unresizedMobileDimmerBox = await dimmer.boundingBox();
       expect(unresizedMobileDimmerBox).not.toBeNull();
@@ -10990,7 +10995,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       await selectedLiveViewport.dispatchEvent("click");
       await expect(lightButton).toBeVisible();
       await lightButton.focus();
-      await lightButton.press("ArrowUp");
+      await lightButton.press("Enter");
       await expect(dimmer).toBeVisible();
       const mobileDimmerBox = await dimmer.boundingBox();
       const resizedMobileCameraBox = await selectedCameraStage.boundingBox();
@@ -10998,7 +11003,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       expect(resizedMobileCameraBox).not.toBeNull();
       if (mobileDimmerBox && resizedMobileCameraBox) {
         expect(mobileDimmerBox.width).toBeCloseTo(desktopDimmerBox!.width, 1);
-        await expect(slider).toHaveCSS("width", "56px");
+        await expect(slider).toHaveCSS("width", "70px");
         await expect(slider).toHaveCSS("height", "160px");
         expect(mobileDimmerBox.x).toBeGreaterThanOrEqual(15);
         expect(mobileDimmerBox.x + mobileDimmerBox.width).toBeLessThanOrEqual(
@@ -11033,11 +11038,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       await expect(ptzTrigger).toBeHidden();
       await expect(ptzTrigger).toHaveAttribute("aria-pressed", "true");
       await expect(ptz.locator(".pad-center svg")).toHaveCount(0);
-      await expect(lights.locator(".light-stack")).toHaveCSS(
+      await expect(lights.locator(".light-launcher")).toHaveCSS(
         "pointer-events",
         "none",
       );
-      await expect(lights.locator(".light-stack")).toHaveCSS(
+      await expect(lights.locator(".light-launcher")).toHaveCSS(
         "visibility",
         "hidden",
       );

@@ -114,14 +114,6 @@
                       ],
                       "center": [
                         {
-                          "componentType": "light_control",
-                          "config": {
-                            "presentation": "standard"
-                          },
-                          "id": "default-light-component",
-                          "kind": "component"
-                        },
-                        {
                           "componentType": "two_way_talk",
                           "config": {
                             "presentation": "standard"
@@ -131,6 +123,14 @@
                         }
                       ],
                       "trailing": [
+                        {
+                          "componentType": "light_control",
+                          "config": {
+                            "presentation": "standard"
+                          },
+                          "id": "default-light-component",
+                          "kind": "component"
+                        },
                         {
                           "componentType": "ptz_panel_toggle",
                           "config": {

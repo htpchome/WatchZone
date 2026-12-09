@@ -3,10 +3,10 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
   LIGHT_ERROR_TOAST_DURATION_MS,
-  LIGHT_LONG_PRESS_MS,
   LIGHT_CONTROLS_TAG,
   TOAST_REGION_TAG,
 } from "../../core/constants";
+import { CLIENT_PROFILE } from "../../core/client-profile";
 import type {
   HomeAssistant,
   HomeAssistantEntity,
@@ -16,19 +16,20 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import { roundButtonStyles } from "../controls/overlay-control.styles";
+import { toolbarIconButtonStyles } from "../controls/toolbar-icon-button.styles";
 import { renderIcon } from "../icons";
 import { ToastManager } from "../toast/manager";
 import { releaseTouchFocus } from "../controls/control-interaction";
-import { PressInteractionController } from "../press";
 import { lightControlsStyles } from "./light-controls.styles";
 import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
 import { PopoverInteractionController } from "../popover/interaction.controller";
+import { PresentationLayerController } from "../presentation-layer.controller";
 import {
-  motionDurations,
-  motionEasings,
-  OwnedMotion,
-  VisibilityMotion,
-} from "../motion";
+  BottomSheetController,
+  bottomSheetStyles,
+  renderBottomSheetHandle,
+} from "../bottom-sheet";
+import { VisibilityMotion } from "../motion";
 
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const LIGHT_TOAST_KEY = "light-control-status";
@@ -48,7 +49,7 @@ export interface LightControlInteraction {
   handleFocusOut(event: FocusEvent): void;
 }
 
-/** Shared Home Assistant linked-light presentation and interaction. */
+/** One launcher and a shared panel for a camera's configured Home Assistant lights. */
 export class LightControls extends LitElement {
   public static properties = {
     lights: { attribute: false },
@@ -57,45 +58,9 @@ export class LightControls extends LitElement {
     hass: { attribute: false },
     localize: { attribute: false },
     presentation: { reflect: true },
+    horizontal: { attribute: false },
+    _open: { state: true },
   };
-
-  private _longPressOpened = false;
-  private _openLightId?: string;
-  private _dragBrightness?: number;
-  private readonly _optimisticLevels = new Map<string, number>();
-  private _pendingLightIds = new Set<string>();
-  private _pressLightId?: string;
-  private _pressTimer?: ReturnType<typeof setTimeout>;
-  private readonly _toasts = new ToastManager(this);
-  private readonly _visibilityMotion = new VisibilityMotion();
-  private readonly _popover = new AnchoredPopoverController(
-    this,
-    () => this._openLightId !== undefined,
-    '.light-button[aria-expanded="true"]',
-    ".dimmer-panel",
-    undefined,
-    { alignment: "center", preferredPlacement: "above" },
-  );
-  private readonly _popoverInteraction = new PopoverInteractionController(
-    this,
-    () => this._openLightId !== undefined,
-    () => this._closeDimmer(),
-    '.light-button[aria-expanded="true"]',
-    undefined,
-    ".dimmer-panel",
-  );
-  private readonly _levelMotions = new Map<
-    string,
-    { level: number; readonly motion: OwnedMotion }
-  >();
-  private readonly _press = new PressInteractionController<string>(this, {
-    actionFor: (target) => target.dataset.lightId,
-    end: (entityId, cancelled) => {
-      if (cancelled) this._cancelPress();
-      else this._finishPress(entityId);
-    },
-    start: (entityId) => this._beginPress(entityId),
-  });
 
   public lights: readonly LightControlReference[] = [];
   public interaction?: LightControlInteraction;
@@ -103,14 +68,65 @@ export class LightControls extends LitElement {
   public hass?: HomeAssistant;
   public localize: LocalizeFunction = englishLocalize;
   public presentation: "overlay" | "standard" | "metadata" = "standard";
+  public horizontal = false;
+
+  private _open = false;
+  private _restoreTrigger = false;
+  private readonly _dragLevels = new Map<string, number>();
+  private readonly _optimisticLevels = new Map<string, number>();
+  private _pendingLightIds = new Set<string>();
+  private readonly _toasts = new ToastManager(this);
+  private readonly _visibilityMotion = new VisibilityMotion();
+  private readonly _popover = new AnchoredPopoverController(
+    this,
+    () => this._open,
+    ".light-trigger",
+    ".light-panel",
+    () => !CLIENT_PROFILE.isPhone,
+    { alignment: "center", preferredPlacement: "above" },
+  );
+  private readonly _popoverInteraction = new PopoverInteractionController(
+    this,
+    () => this._open,
+    (_open, reason) => this._requestClose(reason === "escape"),
+    ".light-trigger",
+    () => !CLIENT_PROFILE.isPhone,
+  );
+  private readonly _modalLayer = new PresentationLayerController(this, () => {
+    this.requestUpdate();
+    this.renderRoot
+      .querySelector<HTMLElement>(".light-panel")
+      ?.focus({ preventScroll: true });
+  });
+  private readonly _bottomSheet = new BottomSheetController(
+    () => CLIENT_PROFILE.isPhone,
+    () => this.renderRoot.querySelector<HTMLElement>(".light-panel"),
+    () => {
+      if (CLIENT_PROFILE.isPhone && !this._restoreTrigger) {
+        this._restoreTrigger = true;
+        this.interaction?.reveal();
+      }
+      this._finishClose();
+    },
+  );
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    const previousLights = changed.get("lights") as
+      readonly LightControlReference[] | undefined;
     if (
-      this._openLightId &&
-      !this.lights.some(({ entityId }) => entityId === this._openLightId)
-    ) {
+      !this.hass ||
+      !this.lights.length ||
+      (previousLights &&
+        previousLights.map(({ entityId }) => entityId).join() !==
+          this.lights.map(({ entityId }) => entityId).join())
+    )
       this.resetInteraction();
-    }
+    if (changed.has("horizontal")) this._dragLevels.clear();
     const previousHass = changed.get("hass") as HomeAssistant | undefined;
     if (changed.has("hass") && previousHass) {
       for (const entityId of this._optimisticLevels.keys()) {
@@ -122,324 +138,277 @@ export class LightControls extends LitElement {
 
   public disconnectedCallback(): void {
     this._visibilityMotion.disconnect();
-    for (const { motion } of this._levelMotions.values()) motion.cancel();
-    this._levelMotions.clear();
-    this._cancelPress();
-    this._closeDimmer();
+    this.resetInteraction();
     super.disconnectedCallback();
   }
 
   protected render() {
-    if (this.lights.length === 0 || !this.hass) return nothing;
-    const lights = this.lights.map(({ entityId, icon }) => ({
-      entity: this.hass?.states[entityId],
-      entityId,
-      icon,
-    }));
-    const visible =
-      this.presentation !== "overlay" ||
-      this.visible ||
-      this._openLightId !== undefined;
-    const openLight = lights.find(
-      ({ entityId }) => entityId === this._openLightId,
-    );
-
-    return staticHtml`<div class="light-layer">
-      <${toastRegionTag}
-        class="light-toast"
-        mode="overlay"
-        .notices=${this._toasts.notices}
-      ></${toastRegionTag}>
+    if (!this.lights.length || !this.hass) return nothing;
+    const on = this.lights.some(({ entityId }) => this._isOn(entityId));
+    const visible = this.presentation !== "overlay" || this.visible;
+    const icon =
+      this.lights.length === 1
+        ? (this.lights[0].icon ?? DEFAULT_LIGHT_ICON)
+        : DEFAULT_LIGHT_ICON;
+    const label = this.localize("light.controls");
+    return html`<div class="light-layer">
       <div
-        class=${visible ? "light-stack visible" : "light-stack"}
-        aria-hidden=${visible ? "false" : "true"}
+        class=${`light-launcher${visible ? " visible" : ""}`}
         ?inert=${!visible}
+        aria-hidden=${!visible}
       >
-        ${
-          openLight
-            ? this._renderDimmer(openLight.entityId, openLight.entity)
-            : nothing
-        }
-        <div
-          class="light-buttons"
-          role="group"
-          aria-label=${this.localize("light.controls")}
+        <button
+          class=${`light-trigger ${this.presentation === "overlay" ? "round-button" : "wzc-toolbar-icon-button no-hover"}${on ? " active" : ""}`}
+          type="button"
+          title=${label}
+          aria-label=${label}
+          aria-description=${this.localize(on ? "light.any_on" : "light.none_on")}
+          aria-haspopup="dialog"
+          aria-expanded=${this._open}
+          @click=${this._togglePanel}
+          @pointerdown=${this._handleTriggerPointerDown}
+          @pointerup=${releaseTouchFocus}
           @pointerenter=${this.interaction?.handlePointerEnter}
           @pointerleave=${this.interaction?.handlePointerLeave}
           @focusin=${this.interaction?.handleFocusIn}
           @focusout=${this.interaction?.handleFocusOut}
         >
-          ${lights.map(({ entityId, entity, icon }) =>
-            this._renderLightButton(entityId, entity, icon),
-          )}
-        </div>
+          <ha-icon .icon=${icon}></ha-icon>
+        </button>
       </div>
+      ${this._open ? this._renderPanel() : this._renderNotices("overlay")}
     </div>`;
   }
 
   protected updated(): void {
-    const stack =
-      this.renderRoot.querySelector<HTMLElement>(".light-stack") ?? undefined;
+    const launcher =
+      this.renderRoot.querySelector<HTMLElement>(".light-launcher");
     this._visibilityMotion.update(
-      stack,
-      stack?.classList.contains("visible") ?? false,
+      launcher ?? undefined,
+      launcher?.classList.contains("visible") ?? false,
     );
-    const activeIds = new Set<string>();
-    for (const button of this.renderRoot.querySelectorAll<HTMLElement>(
-      ".light-button[data-light-id]",
-    )) {
-      const entityId = button.dataset.lightId;
-      const level = Number(button.dataset.lightLevel);
-      const fill = button.querySelector<HTMLElement>(".light-fill");
-      if (!entityId || !fill || !Number.isFinite(level)) continue;
-      activeIds.add(entityId);
-      const state = this._levelMotions.get(entityId);
-      if (!state) {
-        this._levelMotions.set(entityId, {
-          level,
-          motion: new OwnedMotion(),
-        });
-      } else if (state.level !== level) {
-        state.level = level;
-        state.motion.start(
-          fill,
-          { blockSize: `${level}%` },
-          { duration: motionDurations.standard, ease: motionEasings.standard },
-        );
-      }
+    if (!this._open || !CLIENT_PROFILE.isPhone) return;
+    const dialog =
+      this.renderRoot.querySelector<HTMLDialogElement>("dialog.light-panel");
+    if (!dialog) return;
+    if (!dialog.open) {
+      dialog.showModal();
+      this._modalLayer.activate(dialog);
     }
-    for (const [entityId, state] of this._levelMotions) {
-      if (activeIds.has(entityId)) continue;
-      state.motion.cancel();
-      this._levelMotions.delete(entityId);
-    }
+    this._bottomSheet.open();
   }
 
-  private _renderLightButton(
-    entityId: string,
-    entity: HomeAssistantEntity | undefined,
-    icon: string | undefined,
-  ) {
+  private _renderPanel() {
+    const title = this.localize("light.controls");
+    const content = html`
+      ${CLIENT_PROFILE.isPhone ? renderBottomSheetHandle(this._bottomSheet) : nothing}
+      <div class="sheet-heading">
+        <h3>${title}</h3>
+        <button
+          class="sheet-close"
+          type="button"
+          title=${this.localize("common.close")}
+          aria-label=${this.localize("common.close")}
+          @click=${this._closeFromControl}
+        >
+          ${renderIcon("close")}
+        </button>
+      </div>
+      <div
+        class=${`light-grid${this.horizontal ? " horizontal" : ""}`}
+        style=${`--wzc-light-count:${this.lights.length}`}
+      >
+        ${this.lights.map((light) => this._renderLight(light))}
+      </div>
+      ${this._renderNotices("inline")}
+    `;
+    const panelStyle = `--wzc-light-count:${this.lights.length}`;
+    return CLIENT_PROFILE.isPhone
+      ? html`<dialog
+          class="light-panel wzc-phone-bottom-sheet"
+          style=${panelStyle}
+          aria-label=${title}
+          data-media-touch-ignore
+          @cancel=${this._closeFromControl}
+          @click=${this._backdropClick}
+        >
+          ${content}
+        </dialog>`
+      : html`<section
+          class="light-panel"
+          style=${panelStyle}
+          popover="manual"
+          role="dialog"
+          aria-label=${title}
+          data-media-touch-ignore
+        >
+          ${content}
+        </section>`;
+  }
+
+  private _renderLight({ entityId, icon }: LightControlReference) {
+    const entity = this.hass?.states[entityId];
     const name = lightName(entityId, entity);
-    const level = this._displayLevel(entityId, entity);
-    const on = this._isOn(entityId, entity);
-    const pending = this._pendingLightIds.has(entityId);
-    const title = on
-      ? this.localize("light.turn_off", { name })
-      : this.localize("light.turn_on", { name });
-    return html`<button
-      class=${on ? "round-button light-button on" : "round-button light-button"}
-      type="button"
+    const on = this._isOn(entityId);
+    const disabled =
+      !entity ||
+      ["unavailable", "unknown"].includes(entity.state) ||
+      this._pendingLightIds.has(entityId);
+    const powerLabel = this.localize(on ? "light.turn_off" : "light.turn_on", {
+      name,
+    });
+    return html`<section
+      class="light-control"
       data-light-id=${entityId}
-      data-light-level=${String(level)}
-      style=${`--wzc-light-level:${level}%`}
-      title=${title}
-      aria-label=${title}
-      aria-pressed=${on ? "true" : "false"}
-      aria-haspopup="dialog"
-      aria-expanded=${String(entityId === this._openLightId)}
-      ?disabled=${!entity || pending}
-      @click=${this._preventClick}
-      @contextmenu=${this._preventClick}
-      @pointerdown=${this._press.handlePointerDown}
-      @pointerup=${this._press.handlePointerUp}
-      @pointercancel=${this._press.handlePointerCancel}
-      @lostpointercapture=${this._press.handlePointerCancel}
-      @keydown=${this._handleKeyDown}
-      @keyup=${this._handleKeyUp}
-      @focus=${this.interaction?.reveal}
-    >
-      ${
-        this.presentation === "metadata"
-          ? html`<span class="light-disc"
-              ><span class="light-fill" style=${`block-size:${level}%`}></span
-            ></span>`
-          : html`<span
-              class="light-fill"
-              style=${`block-size:${level}%`}
-            ></span>`
-      }
-      <ha-icon .icon=${icon ?? DEFAULT_LIGHT_ICON}></ha-icon>
-    </button>`;
-  }
-
-  private _renderDimmer(
-    entityId: string,
-    entity: HomeAssistantEntity | undefined,
-  ) {
-    const name = lightName(entityId, entity);
-    const on = this._isOn(entityId, entity);
-    return html`<div
-      class="dimmer-panel"
-      popover="manual"
-      role="dialog"
+      role="group"
       aria-label=${this.localize("light.dimmer", { name })}
     >
-      <span class="dimmer-name" title=${name}>${name}</span>
+      <h4 class="light-name" title=${name}>
+        ${icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing}<span
+          >${name}</span
+        >
+      </h4>
       <ha-control-slider
-        vertical
+        ?vertical=${!this.horizontal}
         show-handle
+        touch-action="none"
         tooltip-mode="interaction"
         tooltip-position="top"
         unit="%"
         min="0"
         max="100"
         step="1"
-        .value=${this._displayLevel(entityId, entity)}
+        .value=${this._displayLevel(entityId)}
         .label=${this.localize("light.brightness", { name })}
         .locale=${this.hass?.locale}
-        .disabled=${this._pendingLightIds.has(entityId)}
-        @slider-moved=${this._handleBrightnessMoved}
-        @value-changed=${this._handleBrightnessChange}
+        .disabled=${disabled}
+        @slider-moved=${(event: CustomEvent<{ value?: number }>) => this._brightnessMoved(entityId, event.detail.value)}
+        @value-changed=${(event: CustomEvent<{ value: number }>) => this._brightnessChanged(entityId, event.detail.value)}
       ></ha-control-slider>
       <button
-        class=${
-          on ? "round-button power-button on" : "round-button power-button"
-        }
+        class=${`round-button power-button${on ? " on" : ""}`}
         type="button"
-        data-light-id=${entityId}
-        title=${
-          on
-            ? this.localize("light.turn_off", { name })
-            : this.localize("light.turn_on", { name })
-        }
-        aria-label=${
-          on
-            ? this.localize("light.turn_off", { name })
-            : this.localize("light.turn_on", { name })
-        }
-        aria-pressed=${on ? "true" : "false"}
-        ?disabled=${this._pendingLightIds.has(entityId)}
+        title=${powerLabel}
+        aria-label=${powerLabel}
+        aria-pressed=${on}
+        ?disabled=${disabled}
         @pointerup=${releaseTouchFocus}
-        @click=${this._toggleFromButton}
+        @click=${() => void this._toggle(entityId)}
       >
         ${renderIcon("power")}
       </button>
-    </div>`;
+    </section>`;
+  }
+
+  private _renderNotices(mode: "inline" | "overlay") {
+    return staticHtml`<${toastRegionTag} class="light-toast" .mode=${mode} .notices=${this._toasts.notices}></${toastRegionTag}>`;
   }
 
   protected resetInteraction(): void {
-    this._cancelPress();
-    this._closeDimmer();
+    this._restoreTrigger = false;
+    this._finishClose();
   }
 
-  private _displayLevel(
-    entityId: string,
-    entity: HomeAssistantEntity | undefined,
-  ): number {
-    const optimistic = this._previewLevel(entityId);
-    if (optimistic !== undefined) return optimistic;
-    return brightnessPercentage(entity);
+  private readonly _togglePanel = (): void => {
+    if (this._open) this._requestClose(false);
+    else {
+      this.interaction?.reveal();
+      this._open = true;
+    }
+  };
+
+  private readonly _handleTriggerPointerDown = (event: PointerEvent): void => {
+    if (this.presentation !== "overlay") return;
+    event.stopPropagation();
+    this.interaction?.reveal();
+  };
+
+  private readonly _closeFromControl = (event: Event): void => {
+    event.preventDefault();
+    this._requestClose(true);
+  };
+
+  private readonly _backdropClick = (event: MouseEvent): void => {
+    if (event.target !== event.currentTarget) return;
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (
+      event.clientX < bounds.left ||
+      event.clientX > bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY > bounds.bottom
+    )
+      this._requestClose(true);
+  };
+
+  private _requestClose(restoreTrigger: boolean): void {
+    if (!this._open) return;
+    if (restoreTrigger) this.interaction?.reveal();
+    this._restoreTrigger ||= restoreTrigger;
+    this._bottomSheet.requestClose();
   }
 
-  private _isOn(
-    entityId: string,
-    entity: HomeAssistantEntity | undefined,
-  ): boolean {
-    const optimistic = this._previewLevel(entityId);
-    return optimistic === undefined ? entity?.state === "on" : optimistic > 0;
+  private _finishClose(): void {
+    this._dragLevels.clear();
+    this._bottomSheet.deactivate();
+    this._modalLayer.deactivate();
+    this._open = false;
+    const restore = this._restoreTrigger;
+    this._restoreTrigger = false;
+    if (restore)
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLElement>(".light-trigger")?.focus(),
+      );
   }
 
-  private _previewLevel(entityId: string): number | undefined {
+  private _displayLevel(entityId: string): number {
     return (
-      (this._openLightId === entityId ? this._dragBrightness : undefined) ??
-      this._optimisticLevels.get(entityId)
+      this._dragLevels.get(entityId) ??
+      this._optimisticLevels.get(entityId) ??
+      brightnessPercentage(this.hass?.states[entityId])
     );
   }
 
-  private readonly _handleKeyDown = (event: KeyboardEvent): void => {
-    const entityId = (event.currentTarget as HTMLElement).dataset.lightId;
-    if (event.key === "ArrowUp" && entityId) {
-      event.preventDefault();
-      this._openDimmer(entityId);
+  private _isOn(entityId: string): boolean {
+    const pending =
+      this._dragLevels.get(entityId) ?? this._optimisticLevels.get(entityId);
+    return pending === undefined
+      ? this.hass?.states[entityId]?.state === "on"
+      : pending > 0;
+  }
+
+  private _brightnessMoved(entityId: string, value: number | undefined): void {
+    if (!this._open) return;
+    const level = sliderLevel(value);
+    if (level === undefined) this._dragLevels.delete(entityId);
+    else this._dragLevels.set(entityId, level);
+    this.requestUpdate();
+  }
+
+  private _brightnessChanged(entityId: string, value: number): void {
+    const level = sliderLevel(value);
+    if (
+      !this._open ||
+      level === undefined ||
+      this._pendingLightIds.has(entityId)
+    )
       return;
-    }
-    this._press.handleKeyDown(event);
-  };
-
-  private readonly _handleKeyUp = (event: KeyboardEvent): void => {
-    this._press.handleKeyUp(event);
-  };
-
-  private _beginPress(entityId: string): void {
-    if (!entityId) return;
-    this._cancelPress();
-    this._pressLightId = entityId;
-    this._longPressOpened = false;
-    this.interaction?.reveal();
-    this._pressTimer = setTimeout(() => {
-      if (this._pressLightId !== entityId) return;
-      this._longPressOpened = true;
-      this._openDimmer(entityId);
-    }, LIGHT_LONG_PRESS_MS);
-  }
-
-  private _finishPress(entityId: string | undefined): void {
-    const toggle =
-      Boolean(entityId) &&
-      entityId === this._pressLightId &&
-      !this._longPressOpened;
-    this._cancelPress();
-    if (toggle && entityId) void this._toggle(entityId);
-  }
-
-  private _cancelPress(): void {
-    if (this._pressTimer) clearTimeout(this._pressTimer);
-    this._pressTimer = undefined;
-    this._pressLightId = undefined;
-    this._longPressOpened = false;
-  }
-
-  private _openDimmer(entityId: string): void {
-    this._dragBrightness = undefined;
-    this._openLightId = entityId;
-    this.interaction?.reveal();
-    this.requestUpdate();
-  }
-
-  private readonly _closeDimmer = (): void => {
-    this._dragBrightness = undefined;
-    this._openLightId = undefined;
-    this.requestUpdate();
-  };
-
-  private readonly _handleBrightnessMoved = (
-    event: CustomEvent<{ value?: number }>,
-  ): void => {
-    // HA emits undefined both on cancellation and immediately before commit.
-    this._dragBrightness = sliderLevel(event.detail.value);
-    this.requestUpdate();
-  };
-
-  private readonly _handleBrightnessChange = (
-    event: CustomEvent<{ value: number }>,
-  ): void => {
-    const level = sliderLevel(event.detail.value);
-    if (!this._openLightId || level === undefined) return;
-    this._dragBrightness = undefined;
-    this._optimisticLevels.set(this._openLightId, level);
+    this._dragLevels.delete(entityId);
+    this._optimisticLevels.set(entityId, level);
     void this._callLight(
-      this._openLightId,
+      entityId,
       level === 0 ? "turn_off" : "turn_on",
       level === 0 ? undefined : { brightness_pct: level },
     );
-  };
-
-  private readonly _toggleFromButton = (event: Event): void => {
-    const entityId = (event.currentTarget as HTMLElement).dataset.lightId;
-    if (entityId) void this._toggle(entityId);
-  };
+  }
 
   private async _toggle(entityId: string): Promise<void> {
     if (this._pendingLightIds.has(entityId)) return;
     const entity = this.hass?.states[entityId];
-    const service = this._isOn(entityId, entity) ? "turn_off" : "turn_on";
-    if (service === "turn_off") this._optimisticLevels.set(entityId, 0);
-    else
-      this._optimisticLevels.set(
-        entityId,
-        retainedBrightnessPercentage(entity) || 100,
-      );
+    const service = this._isOn(entityId) ? "turn_off" : "turn_on";
+    this._optimisticLevels.set(
+      entityId,
+      service === "turn_off" ? 0 : retainedBrightnessPercentage(entity) || 100,
+    );
     this.requestUpdate();
     await this._callLight(entityId, service);
   }
@@ -469,10 +438,12 @@ export class LightControls extends LitElement {
     }
   }
 
-  private readonly _preventClick = (event: Event): void =>
-    event.preventDefault();
-
-  static styles = [roundButtonStyles, lightControlsStyles];
+  static styles = [
+    roundButtonStyles,
+    toolbarIconButtonStyles,
+    lightControlsStyles,
+    bottomSheetStyles,
+  ];
 }
 
 function lightName(
@@ -490,8 +461,9 @@ function sliderLevel(value: number | undefined): number | undefined {
 }
 
 function brightnessPercentage(entity: HomeAssistantEntity | undefined): number {
-  if (entity?.state !== "on") return 0;
-  return retainedBrightnessPercentage(entity) ?? 100;
+  return entity?.state === "on"
+    ? (retainedBrightnessPercentage(entity) ?? 100)
+    : 0;
 }
 
 function retainedBrightnessPercentage(
@@ -503,10 +475,8 @@ function retainedBrightnessPercentage(
     : undefined;
 }
 
-if (!customElements.get(LIGHT_CONTROLS_TAG)) {
+if (!customElements.get(LIGHT_CONTROLS_TAG))
   customElements.define(LIGHT_CONTROLS_TAG, LightControls);
-}
-
 declare global {
   interface HTMLElementTagNameMap {
     [LIGHT_CONTROLS_TAG]: LightControls;

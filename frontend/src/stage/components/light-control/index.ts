@@ -38,6 +38,7 @@ export const componentDefinition: ComponentDefinition<
     control.hass = context.hass;
     control.localize = context.localize ?? englishLocalize;
     control.presentation = config.presentation;
+    control.horizontal = context.stagePresentation === "wide-short";
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null) {

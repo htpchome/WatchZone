@@ -43,11 +43,17 @@ export class PresentationLayerController {
     const dialog = this._dialog;
     if (!dialog?.isConnected) return;
     // Reorder the existing surface; retain its DOM and feature state.
-    if (typeof dialog.showPopover === "function") {
+    if (
+      dialog.hasAttribute("popover") &&
+      typeof dialog.showPopover === "function"
+    ) {
       if (dialog.matches(":popover-open")) dialog.hidePopover();
       dialog.showPopover();
-    } else if (dialog instanceof HTMLDialogElement && !dialog.open) {
-      dialog.show();
+    } else if (dialog instanceof HTMLDialogElement) {
+      if (dialog.matches(":modal")) {
+        dialog.close();
+        dialog.showModal();
+      } else if (!dialog.open) dialog.show();
     }
     this._layout();
   };

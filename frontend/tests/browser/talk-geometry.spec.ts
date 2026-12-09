@@ -120,7 +120,7 @@ async function geometry(page: Page) {
       toolbar: "wzc-toolbar",
       activity: "wzc-activity-stack-navigation",
       light: "wzc-light-control",
-      lightButton: ".light-button",
+      lightButton: ".light-trigger",
       talk: "wzc-two-way-talk",
       controls: "wzc-two-way-talk-controls",
       reviews: "wzc-reviews",
@@ -186,12 +186,22 @@ for (const width of [390, 1100]) {
     await expect(controls.locator("canvas")).toBeVisible();
     await check("connected");
     const connected = phases.connected;
-    expect(
-      connected.controls.x -
-        connected.lightButton.x -
-        connected.lightButton.width,
-      "light-to-talk gap follows the shared 8px dock spacing",
-    ).toBeCloseTo(8, 1);
+    if (width === 390) {
+      expect(
+        connected.controls.x -
+          connected.lightButton.x -
+          connected.lightButton.width,
+        "the overlay light retains the shared dock gap",
+      ).toBeCloseTo(8, 1);
+    } else {
+      expect(connected.lightButton.x).toBeGreaterThan(
+        connected.controls.x + connected.controls.width,
+      );
+      expect(connected.controls.x + connected.controls.width / 2).toBeCloseTo(
+        connected.toolbar.x + connected.toolbar.width / 2,
+        1,
+      );
+    }
     const centerButton = (await controls.locator(".center").boundingBox())!;
     expect(
       Math.abs(

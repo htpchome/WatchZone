@@ -661,7 +661,6 @@ export const themeTokens = css`
     --wzc-ptz-preset-border-color: var(--wzc-color-border-control);
     --wzc-ptz-preset-hover-background: var(--wzc-color-fill-primary);
     --wzc-ptz-preset-radius: var(--wzc-radius-pill);
-    --wzc-light-control-gap: var(--wzc-control-dock-gap);
     --wzc-light-fill-color: var(--wzc-color-primary);
     --wzc-light-panel-background: var(--wzc-popover-background);
     --wzc-light-panel-backdrop-filter: var(--wzc-popover-backdrop-filter);
@@ -669,13 +668,10 @@ export const themeTokens = css`
     --wzc-light-panel-color: var(--wzc-color-text-1);
     --wzc-light-panel-radius: var(--wzc-popover-radius);
     --wzc-light-panel-shadow: var(--wzc-popover-shadow);
-    --wzc-light-panel-inline-size: calc(
-      var(--wzc-light-slider-thickness) + 1rem + 2px
-    );
     --wzc-light-power-active-color: var(--wzc-color-primary);
     --wzc-light-slider-background: var(--ha-color-neutral-90, #e6e6e6);
     --wzc-light-slider-block-size: 10rem;
-    --wzc-light-slider-thickness: 3.5rem;
+    --wzc-light-slider-thickness: 4.375rem;
 
     --wzc-accordion-background: var(--wzc-color-background);
     --wzc-accordion-header-color: var(--wzc-color-text-1);
