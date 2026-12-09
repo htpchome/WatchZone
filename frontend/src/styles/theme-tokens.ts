@@ -609,10 +609,24 @@ export const themeTokens = css`
     --wzc-talk-panel-border-color: var(--wzc-capability-control-border-color);
     --wzc-talk-overlay-panel-background: color-mix(
       in srgb,
-      var(--wzc-media-overlay-surface) 80%,
+      var(--wzc-talk-panel-background) 80%,
       transparent
     );
-    --wzc-talk-overlay-panel-border-color: var(--ha-color-purple-50, #a78bfa);
+    --wzc-talk-overlay-button-background: color-mix(
+      in srgb,
+      var(--wzc-capability-control-background) 80%,
+      transparent
+    );
+    --wzc-talk-overlay-button-hover-background: color-mix(
+      in srgb,
+      var(--wzc-capability-control-hover-background) 80%,
+      transparent
+    );
+    --wzc-talk-overlay-button-active-background: color-mix(
+      in srgb,
+      var(--wzc-capability-control-active-background) 80%,
+      transparent
+    );
     --wzc-talk-wave-incoming-color: var(--ha-color-blue-40, #60a5fa);
     --wzc-talk-wave-outgoing-color: var(--ha-color-purple-40, #c084fc);
     --wzc-ptz-panel-size: 5.5rem;
