@@ -1,9 +1,11 @@
 import { css } from "lit";
 
 import { mediaOverlayBadgeSurfaceStyles } from "../../ui/controls/overlay-control.styles";
+import { mediaOverlayLayoutStyles } from "../../ui/media-overlay/layout.styles";
 import { cameraSuspendedPresentationStyles } from "./suspended-presentation.styles";
 
 export const cameraLiveViewStyles = css`
+  ${mediaOverlayLayoutStyles}
   ${cameraSuspendedPresentationStyles}
   ${mediaOverlayBadgeSurfaceStyles}
 
@@ -34,14 +36,6 @@ export const cameraLiveViewStyles = css`
   .viewport {
     position: absolute;
     inset: 0;
-    display: grid;
-    grid-template-areas:
-      "left top top top right"
-      "left media media media right"
-      "left lower lower lower right"
-      "metadata metadata metadata metadata metadata";
-    grid-template-columns: var(--wzc-camera-overlay-grid-columns);
-    grid-template-rows: var(--wzc-camera-overlay-grid-rows);
     inline-size: 100%;
     block-size: auto;
     min-block-size: 0;
@@ -157,14 +151,15 @@ export const cameraLiveViewStyles = css`
   }
 
   .source-indicator {
-    grid-area: var(--wzc-live-source-grid-area, top);
-    align-self: start;
-    justify-self: end;
+    grid-area: var(--wzc-live-source-grid-area, 1 / 3 / 2 / 4);
+    align-self: var(--wzc-live-source-block-alignment, center);
+    justify-self: var(--wzc-live-source-inline-alignment, center);
     z-index: 1;
     inline-size: max-content;
     max-inline-size: none;
-    margin-block-start: 0.5rem;
-    margin-inline-end: 0.5rem;
+    margin: var(--wzc-live-source-margin, 0);
+    box-sizing: border-box;
+    block-size: auto;
     display: inline-flex;
     opacity: 0;
     visibility: hidden;
@@ -183,7 +178,7 @@ export const cameraLiveViewStyles = css`
   }
 
   .player-tools {
-    grid-column: 5;
+    grid-column: 1 / -1;
     grid-row: 1 / -1;
     align-self: stretch;
     justify-self: stretch;

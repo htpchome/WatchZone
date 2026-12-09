@@ -11,6 +11,8 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
+import { DeviceProfileController } from "../../core/device-profile";
+import { RESPONSIVE_WIDTHS } from "../../core/responsive-widths";
 import type { IconName } from "../../ui/icons";
 import type {
   MediaControlDescriptor,
@@ -41,12 +43,16 @@ interface ControlDefinition {
 
 const CONTROLS: readonly ControlDefinition[] = [
   { action: "suspend" },
-  { action: "picture_in_picture" },
   { action: "recording" },
   { action: "snapshot" },
+  { action: "picture_in_picture" },
   { action: "fullscreen" },
   { action: "mute" },
 ];
+
+const NO_OVERFLOW: readonly string[] = [];
+const TABLET_OVERFLOW = ["suspend", "recording"];
+const COMPACT_OVERFLOW = [...TABLET_OVERFLOW, "snapshot"];
 
 function iconName(
   action: CameraControlAction,
@@ -66,6 +72,9 @@ function iconName(
 export class CameraControls extends LitElement {
   public static properties = {
     cameraSession: { attribute: false },
+    volume: { attribute: false },
+    volumeControllable: { attribute: false },
+    holdOverlay: { attribute: false },
     entityId: { attribute: false },
     fullscreenActive: { attribute: false, type: Boolean },
     fullscreenSupported: { attribute: false, type: Boolean },
@@ -86,6 +95,10 @@ export class CameraControls extends LitElement {
   };
 
   public cameraSession?: CameraSessionContext;
+  public volume = 1;
+  public volumeControllable = false;
+  public holdOverlay?: () => () => void;
+  private readonly _profile = new DeviceProfileController(this);
   public entityId?: string;
   private _actionContext?: CameraSessionContext;
   private _unsubscribeActions?: () => void;
@@ -129,25 +142,47 @@ export class CameraControls extends LitElement {
   public visible = false;
 
   protected render() {
-    const controls = CONTROLS.filter(
-      (control) =>
-        (this.mediaAvailable || this.suspended) &&
-        (control.action !== "suspend" || this.suspendSupported) &&
-        (control.action !== "recording" || this.recordingSupported) &&
-        (!this.suspended ||
-          control.action === "suspend" ||
-          (control.action === "recording" && this.recordingActive)),
-    ).map((control): MediaControlDescriptor =>
-      this._controlDescriptor(control),
-    );
-    if (this.mediaAvailable && !this.suspended)
+    const controls: MediaControlDescriptor[] =
+      this.mediaAvailable || this.suspended
+        ? CONTROLS.map((control) => ({
+            ...this._controlDescriptor(control),
+            reserved:
+              (control.action === "suspend" && !this.suspendSupported) ||
+              (control.action === "recording" && !this.recordingSupported) ||
+              (this.suspended &&
+                control.action !== "suspend" &&
+                !(control.action === "recording" && this.recordingActive)),
+          }))
+        : [];
+    if (this.mediaAvailable || this.suspended) {
+      const actions = this.suspended
+        ? []
+        : (this.cameraSession?.overlayActions(this.entityId) ?? []);
       controls.push(
-        ...(this.cameraSession?.overlayActions(this.entityId) ?? []).map(
-          (action) => ({ ...action, toggle: true }),
-        ),
+        ...(actions.length
+          ? actions.map((action) => ({ ...action, toggle: true }))
+          : [
+              {
+                action: PTZ_TAG,
+                icon: "ptz" as const,
+                label: "",
+                reserved: true,
+              },
+            ]),
       );
+    }
+    const width = this._profile.profile.inlineSize;
     return staticHtml`<${mediaControlsTag}
       .controls=${controls}
+      .live=${true}
+      .scope=${this.entityId}
+      .overflowActions=${width >= RESPONSIVE_WIDTHS.wide ? NO_OVERFLOW : width >= RESPONSIVE_WIDTHS.medium ? TABLET_OVERFLOW : COMPACT_OVERFLOW}
+      .volume=${this.volume}
+      .muted=${this.muted}
+      .volumeControllable=${this.volumeControllable}
+      .volumeLabel=${this.localize(this.volumeControllable ? "camera.volume" : "camera.device_volume")}
+      .moreLabel=${this.localize("camera.more_actions")}
+      .holdOverlay=${this.holdOverlay}
       .label=${this.localize("camera.controls")}
       .visible=${this.visible}
       .viewportEdge=${this.fullscreenActive}

@@ -1926,12 +1926,18 @@ test("cycles a grouped camera from combined to each member and back", async ({
     "B",
     "B",
   ]);
-  const [groupControlBox, playerControlBox] = await Promise.all([
-    firstFeedActions.locator(".feed-action").first().boundingBox(),
-    group.locator('[data-control="mute"]').boundingBox(),
-  ]);
-  expect(groupControlBox?.height).toBeCloseTo(playerControlBox?.height ?? 0, 1);
-  expect(groupControlBox?.width).toBeCloseTo(playerControlBox?.width ?? 0, 1);
+  const groupControlBox = await firstFeedActions
+    .locator(".feed-action")
+    .first()
+    .boundingBox();
+  const playerControlSize = await group.evaluate((element) =>
+    Number.parseFloat(
+      getComputedStyle(element).getPropertyValue("--wzc-camera-control-size"),
+    ),
+  );
+  expect(groupControlBox?.height).toBeCloseTo(playerControlSize, 1);
+  expect(groupControlBox?.width).toBeCloseTo(playerControlSize, 1);
+  await expect(group.locator('[data-control="mute"]')).toHaveCount(0);
   const [groupBox, groupActionsBox] = await Promise.all([
     group.boundingBox(),
     firstFeedActions.boundingBox(),
@@ -9541,7 +9547,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   const cameraPicker = page.locator("wzc-camera-switcher .trigger");
   const slideshowButton = page.locator("wzc-slideshow button");
   const sourceBadge = selectedLiveViewport
-    .locator(".source-indicator .badge")
+    .locator(".source-placement-probe .badge")
     .first();
   const talkButton = talk.locator("button.inactive");
   const ptzControl = ptz.locator(".ptz-control");
@@ -9714,7 +9720,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(talkButton).toBeVisible();
   await selectedLiveViewport.evaluate((viewport) => {
     const badge = document.createElement("wzc-badge");
-    badge.className = "source-indicator visible";
+    badge.className = "source-indicator visible source-placement-probe";
     badge.setAttribute("shape", "pill");
     badge.textContent = "MSE";
     viewport.append(badge);
@@ -9926,8 +9932,8 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   const rightArea = areaBoxes.right!;
   const lowerArea = areaBoxes.lower!;
   const metadataArea = areaBoxes.metadata!;
-  expect(topArea.left).toBeCloseTo(leftArea.right, 1);
-  expect(topArea.right).toBeCloseTo(rightArea.left, 1);
+  expect(topArea.left).toBeCloseTo(cameraBox.x, 1);
+  expect(topArea.right).toBeCloseTo(cameraBox.x + cameraBox.width, 1);
   expect(topArea.top).toBeCloseTo(cameraBox.y, 1);
   expect(metadataArea.left).toBeCloseTo(cameraBox.x, 1);
   expect(metadataArea.width).toBeCloseTo(cameraBox.width, 1);
@@ -9935,14 +9941,14 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   expect(leftArea.left).toBeCloseTo(cameraBox.x, 1);
   expect(rightArea.right).toBeCloseTo(cameraBox.x + cameraBox.width, 1);
   expect(leftArea.width).toBeCloseTo(rightArea.width, 1);
-  expect(leftArea.top).toBeCloseTo(cameraBox.y, 1);
-  expect(rightArea.top).toBeCloseTo(cameraBox.y, 1);
+  expect(leftArea.top).toBeCloseTo(topArea.bottom, 1);
+  expect(rightArea.top).toBeCloseTo(topArea.bottom, 1);
   expect(leftArea.bottom).toBeCloseTo(metadataArea.top, 1);
   expect(rightArea.bottom).toBeCloseTo(metadataArea.top, 1);
   expect(mediaArea.left).toBeCloseTo(leftArea.right, 1);
   expect(mediaArea.right).toBeCloseTo(rightArea.left, 1);
   expect(mediaArea.top).toBeCloseTo(topArea.bottom, 1);
-  expect(mediaArea.bottom).toBeCloseTo(lowerArea.top, 1);
+  expect(mediaArea.bottom).toBeCloseTo(metadataArea.top, 1);
   expect(lowerArea.left).toBeCloseTo(leftArea.right, 1);
   expect(lowerArea.right).toBeCloseTo(rightArea.left, 1);
   expect(lowerArea.bottom).toBeCloseTo(metadataArea.top, 1);
@@ -11371,11 +11377,15 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
       );
       const controlButton = controls?.shadowRoot
         ?.querySelector("wzc-media-controls")
-        ?.shadowRoot?.querySelector<HTMLElement>(".control-button");
+        ?.shadowRoot?.querySelector<HTMLElement>(
+          ".more-toggle, .action-rail .control-button",
+        );
       const controlButtons = [
         ...(controls?.shadowRoot
           ?.querySelector("wzc-media-controls")
-          ?.shadowRoot?.querySelectorAll<HTMLElement>(".control-button") ?? []),
+          ?.shadowRoot?.querySelectorAll<HTMLElement>(
+            ".more-toggle, .action-rail .control-button",
+          ) ?? []),
       ];
       const carousel =
         camera.shadowRoot?.querySelector<HTMLElement>(".camera-carousel");
@@ -15903,9 +15913,19 @@ test("restores controls after pre-editor and retains a replaced live connection"
     mediaControlGroupBox &&
     sourceIndicatorBox
   ) {
-    expect(
-      mediaControlGroupBox.y + mediaControlGroupBox.height / 2,
-    ).toBeCloseTo(cameraStageBox.y + cameraStageBox.height / 2, 1);
+    const rows = await viewport.evaluate((element) =>
+      getComputedStyle(element)
+        .gridTemplateRows.split(" ")
+        .map(Number.parseFloat),
+    );
+    expect(mediaControlGroupBox.y).toBeCloseTo(
+      cameraStageBox.y + rows[0] + 8,
+      1,
+    );
+    expect(mediaControlGroupBox.y + mediaControlGroupBox.height).toBeCloseTo(
+      cameraStageBox.y + cameraStageBox.height - rows[2],
+      1,
+    );
     const sourceOverlapsControls =
       sourceIndicatorBox.x <
         mediaControlGroupBox.x + mediaControlGroupBox.width &&
@@ -16078,8 +16098,8 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerType: "touch",
   });
   await viewport.dispatchEvent("click");
-  await expect(controls.first()).toBeVisible();
-  await expect(controls.first()).toBeHidden({
+  await expect(mute).toBeVisible();
+  await expect(mute).toBeHidden({
     timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
   });
   await expect(mediaControlGroup).toHaveCSS("pointer-events", "none");
@@ -16106,7 +16126,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
       pointerId: 20,
       pointerType: "touch",
     });
-  await expect(controls.first()).toBeHidden();
+  await expect(mute).toBeHidden();
   await page.waitForTimeout(400);
   await viewport.dispatchEvent("pointerdown", {
     isPrimary: true,
@@ -16119,13 +16139,13 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerType: "touch",
   });
   await viewport.dispatchEvent("click");
-  await expect(controls.first()).toBeVisible();
+  await expect(mute).toBeVisible();
   await page.locator("body").dispatchEvent("pointerdown", {
     isPrimary: true,
     pointerId: 22,
     pointerType: "mouse",
   });
-  await expect(controls.first()).toBeVisible();
+  await expect(mute).toBeVisible();
   await page.waitForTimeout(400);
   await viewport.evaluate((element) => {
     (
@@ -16134,7 +16154,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
       }
     ).revealOverlay();
   });
-  await expect(controls.first()).toBeVisible();
+  await expect(mute).toBeVisible();
   await page.waitForTimeout(400);
   await viewport.dispatchEvent("pointerdown", {
     isPrimary: true,
@@ -16147,7 +16167,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerType: "touch",
   });
   await viewport.dispatchEvent("click");
-  await expect(controls.first()).toBeVisible();
+  await expect(mute).toBeVisible();
 
   await page.waitForTimeout(400);
   await viewport.dispatchEvent("pointerdown", {
@@ -16161,8 +16181,8 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerType: "touch",
   });
   await viewport.dispatchEvent("click");
-  await expect(controls.first()).toBeVisible();
-  await expect(controls.first()).toBeHidden({
+  await expect(mute).toBeVisible();
+  await expect(mute).toBeHidden({
     timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
   });
   await expect(connectionIndicator).toBeHidden({
@@ -16200,7 +16220,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     ),
   ).toBe(false);
 
-  await expect(controls.first()).toBeHidden({
+  await expect(mute).toBeHidden({
     timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
   });
   await viewport.dispatchEvent("pointerdown", {
@@ -16210,7 +16230,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerId: 5,
     pointerType: "touch",
   });
-  await expect(controls.first()).toBeHidden();
+  await expect(mute).toBeHidden();
   await viewport.dispatchEvent("pointercancel", {
     clientX: 120,
     clientY: 80,
@@ -16218,7 +16238,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerId: 5,
     pointerType: "touch",
   });
-  await expect(controls.first()).toBeHidden();
+  await expect(mute).toBeHidden();
 
   expect(
     await page.evaluate(

@@ -71,6 +71,10 @@ describe("capability actions in the shared media rail", () => {
     controls.entityId = "camera.other";
     await controls.updateComplete;
     await rail.updateComplete;
-    expect(rail.controls.some(({ action }) => action === PTZ_TAG)).toBe(false);
+    expect(
+      rail.controls.some(
+        ({ action, reserved }) => action === PTZ_TAG && !reserved,
+      ),
+    ).toBe(false);
   });
 });

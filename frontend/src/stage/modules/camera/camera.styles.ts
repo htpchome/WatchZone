@@ -1,6 +1,9 @@
 import { css } from "lit";
 
+import { mediaOverlayLayoutStyles } from "../../../ui/media-overlay/layout.styles";
+
 export const cameraStyles = css`
+  ${mediaOverlayLayoutStyles}
   :host,
   .camera-carousel,
   .swiper-wrapper,
@@ -57,14 +60,6 @@ export const cameraStyles = css`
     position: absolute;
     z-index: 3;
     inset: 0;
-    display: grid;
-    grid-template-areas:
-      "left top top top right"
-      "left media media media right"
-      "left lower lower lower right"
-      "metadata metadata metadata metadata metadata";
-    grid-template-columns: var(--wzc-camera-overlay-grid-columns);
-    grid-template-rows: var(--wzc-camera-overlay-grid-rows);
     box-sizing: border-box;
     min-inline-size: 0;
     min-block-size: 0;
@@ -79,7 +74,9 @@ export const cameraStyles = css`
   }
 
   slot[name="overlay-top"] {
-    grid-area: top;
+    grid-column: 1 / -1;
+    padding-inline: var(--wzc-camera-control-inline-inset);
+    grid-row: 1;
     display: grid;
     grid-template-columns:
       minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
@@ -127,29 +124,32 @@ export const cameraStyles = css`
     justify-self: center;
   }
 
-  slot[name="overlay-left"] {
-    grid-area: left;
-    display: grid;
-    align-items: stretch;
-    justify-items: center;
-  }
-
-  slot[name="overlay-media"] {
-    grid-area: media;
-  }
-
-  slot[name="overlay-right"] {
-    grid-area: right;
-  }
-
-  slot[name="overlay-media"],
-  slot[name="overlay-right"] {
+  .overlay-left,
+  .overlay-media,
+  .overlay-right,
+  .overlay-metadata {
     display: grid;
     place-items: center;
+    grid-row: 2;
+  }
+  .overlay-left {
+    grid-column: 1;
+  }
+  .overlay-media {
+    grid-column: 2;
+  }
+  .overlay-right {
+    grid-column: 3;
+  }
+  .overlay-metadata {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 
   .camera-overlay-lower {
-    grid-area: lower;
+    position: absolute;
+    inset-inline: var(--wzc-camera-side-lane-inline-size);
+    inset-block-end: var(--wzc-camera-overlay-metadata-row-size);
     --wzc-camera-control-size: var(--wzc-camera-lower-control-size);
     --wzc-camera-control-icon-size: var(--wzc-camera-lower-control-icon-size);
     display: grid;
@@ -183,12 +183,6 @@ export const cameraStyles = css`
   slot[name="controls-trailing"] {
     grid-column: 3;
     justify-self: end;
-  }
-
-  slot[name="overlay-metadata"] {
-    grid-area: metadata;
-    display: grid;
-    align-items: center;
   }
 
   .camera-carousel.square-camera-corners {
@@ -227,7 +221,7 @@ export const cameraStyles = css`
   }
 
   .carousel-navigation {
-    grid-column: 2 / 5;
+    grid-column: 2;
     grid-row: 1 / -1;
     z-index: 4;
     display: grid;

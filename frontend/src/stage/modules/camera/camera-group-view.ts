@@ -8,6 +8,7 @@ import {
   CAMERA_SUSPEND_DIALOG_TAG,
   CAMERA_VIEW_TAG,
   MEDIA_OVERLAY_INTERACTION_EVENT,
+  MEDIA_VOLUME_CHANGE_EVENT,
 } from "../../../core/constants";
 import { CLIENT_PROFILE } from "../../../core/client-profile";
 import {
@@ -67,6 +68,7 @@ export interface GroupCameraItem {
   readonly startUnmutedPhone: boolean;
 }
 
+const volumeChangeEvent = unsafeStatic(MEDIA_VOLUME_CHANGE_EVENT);
 const controlsTag = unsafeStatic(CAMERA_CONTROLS_TAG);
 const mediaOverlayInteractionEvent = unsafeStatic(
   MEDIA_OVERLAY_INTERACTION_EVENT,
@@ -137,7 +139,7 @@ export class CameraGroupView extends LitElement {
     const focus = this._audioFocus === 1 ? this._secondaryView : this._mainView;
     const visible = this._overlay.visible;
     return staticHtml`<div
-      class=${this._recording.active ? "group recorded" : "group"}
+      class=${this._recording.active ? "group recorded media-overlay-layout" : "group media-overlay-layout"}
       @camera-view-session-changed=${this._handleSessionChanged}
       @pointerenter=${this._handlePointerEnter}
       @pointermove=${this._handlePointerMove}
@@ -198,6 +200,13 @@ export class CameraGroupView extends LitElement {
       <${controlsTag}
         class="group-controls"
         .visible=${visible}
+        .cameraSession=${this.cameraSession}
+        .entityId=${this.cameras[0]?.entityId}
+        .mediaAvailable=${Boolean(focus?.activeVideo)}
+        .volume=${focus?.volume ?? 1}
+        .volumeControllable=${focus?.volumeControllable ?? false}
+        .holdOverlay=${this._holdOverlay}
+        @${volumeChangeEvent}=${this._handleVolumeChange}
         .fullscreenActive=${this._fullscreenActive}
         .fullscreenSupported=${this._fullscreenSupported(focus?.activeVideo)}
         .muted=${focus?.getSession()?.muted ?? true}
@@ -442,6 +451,14 @@ export class CameraGroupView extends LitElement {
   private readonly _handlePointerLeave = (event: PointerEvent): void => {
     if (event.pointerType === "touch") return;
     this._overlay.handlePointerLeave(event);
+  };
+
+  private readonly _holdOverlay = (): (() => void) => this._overlay.hold();
+  private readonly _handleVolumeChange = (event: CustomEvent<number>): void => {
+    event.stopPropagation();
+    (this._audioFocus === 1 ? this._secondaryView : this._mainView)?.setVolume(
+      event.detail,
+    );
   };
 
   private readonly _revealOverlay = (): void => {

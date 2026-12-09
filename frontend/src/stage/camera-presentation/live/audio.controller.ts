@@ -2,6 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { detectClientProfile } from "../../../core/client-profile";
 import {
+  mediaElementVolumeControllable,
   playMediaElement,
   setMediaElementMuted,
 } from "../../../core/media-playback";
@@ -45,6 +46,7 @@ export class CameraAudioController implements ReactiveController {
   private _presentationActive = false;
   private _unsubscribeForcedMute?: () => void;
   private _volume = 1;
+  private _syncingMedia = false;
 
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -58,7 +60,11 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public get volume(): number {
-    return this._volume;
+    return this._activeVideo?.volume ?? this._volume;
+  }
+
+  public get volumeControllable(): boolean {
+    return mediaElementVolumeControllable(this._activeVideo);
   }
 
   public hostConnected(): void {
@@ -121,29 +127,40 @@ export class CameraAudioController implements ReactiveController {
 
   public handleActiveVideoChanged(video: HTMLVideoElement | undefined): void {
     if (this._activeVideo === video) return;
+    this._activeVideo?.removeEventListener(
+      "volumechange",
+      this._handleVolumeChange,
+    );
     if (this._activeVideo) setMediaElementMuted(this._activeVideo, true);
     if (video) this._forcedMuteReasons.delete("presentation-detached");
     else if (this._activeVideo)
       this._forcedMuteReasons.add("presentation-detached");
     this._activeVideo = video;
+    video?.addEventListener("volumechange", this._handleVolumeChange);
+    this._host.requestUpdate();
     this._syncEffectiveMute(Boolean(video));
   }
 
   public syncMediaState(): void {
-    const { fallback, selected, webRtc } = this._callbacks.getMediaState();
-    if (webRtc) {
-      setMediaElementMuted(
-        webRtc,
-        selected && selected !== "webrtc" ? true : this._muted,
-      );
-      webRtc.volume = this._volume;
-    }
-    if (fallback) {
-      setMediaElementMuted(
-        fallback,
-        selected === "webrtc" ? true : this._muted,
-      );
-      fallback.volume = this._volume;
+    this._syncingMedia = true;
+    try {
+      const { fallback, selected, webRtc } = this._callbacks.getMediaState();
+      if (webRtc) {
+        setMediaElementMuted(
+          webRtc,
+          selected && selected !== "webrtc" ? true : this._muted,
+        );
+        webRtc.volume = this._volume;
+      }
+      if (fallback) {
+        setMediaElementMuted(
+          fallback,
+          selected === "webrtc" ? true : this._muted,
+        );
+        fallback.volume = this._volume;
+      }
+    } finally {
+      this._syncingMedia = false;
     }
   }
 
@@ -166,12 +183,31 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public setUserVolume(volume: number): void {
-    if (!Number.isFinite(volume)) return;
-    const nextVolume = Math.max(0, Math.min(1, volume));
-    if (nextVolume === this._volume) return;
-    this._volume = nextVolume;
-    this.syncMediaState();
+    if (!Number.isFinite(volume) || !this.volumeControllable) return;
+    const next = Math.max(0, Math.min(1, volume));
+    if (next > 0) {
+      this._volume = next;
+      if (this._entityId)
+        getMediaSessionManager().setCameraVolume(this._entityId, next);
+    }
+    this.setUserMuted(next === 0);
+    this._host.requestUpdate();
   }
+
+  private readonly _handleVolumeChange = (): void => {
+    const video = this._activeVideo;
+    if (!video || this._syncingMedia) return;
+    if (video.volume === 0) {
+      this._host.requestUpdate();
+      return;
+    }
+    if (video.volume > 0 && video.volume !== this._volume) {
+      this._volume = video.volume;
+      if (this._entityId)
+        getMediaSessionManager().setCameraVolume(this._entityId, video.volume);
+      this._host.requestUpdate();
+    }
+  };
 
   public setTalkAudioActive(active: boolean): void {
     if (this._talkAudioActive === active) return;
@@ -185,6 +221,9 @@ export class CameraAudioController implements ReactiveController {
   }
 
   private _syncPreference(): void {
+    this._volume = this._entityId
+      ? getMediaSessionManager().getCameraVolume(this._entityId)
+      : 1;
     this._autoplayBlocked = false;
     this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
     if (!this._entityId) {

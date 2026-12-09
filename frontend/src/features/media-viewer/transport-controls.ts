@@ -3,7 +3,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 
 import {
   RECORDED_TRANSPORT_POPOVER_DISMISS_MS,
-  RECORDED_VOLUME_LONG_PRESS_MS,
+  MEDIA_VOLUME_LONG_PRESS_MS,
   RECORDED_VIDEO_TRANSPORT_EVENT,
   RECORDED_VIDEO_TRANSPORT_TAG,
 } from "../../core/constants";
@@ -343,7 +343,7 @@ export class RecordedVideoTransport extends LitElement {
       this._volumePressTimer = undefined;
       this._longPressOpened = true;
       this._openVolumePopover();
-    }, RECORDED_VOLUME_LONG_PRESS_MS);
+    }, MEDIA_VOLUME_LONG_PRESS_MS);
   }
 
   private _finishVolumePress(cancelled: boolean): void {

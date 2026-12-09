@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { cameraOverlayGeometryTokens } from "../styles/camera-overlay-geometry.styles";
 
 import { responsiveWidths } from "../styles/responsive-widths";
 
@@ -353,32 +354,16 @@ export const cardStyles = css`
   @container (max-width: ${responsiveWidths.narrow}) {
     .stage-grid {
       --wzc-camera-control-size: var(--wzc-camera-compact-control-size);
-      --wzc-camera-control-icon-size: 1.15rem;
-      --wzc-overlay-control-min-size: var(--wzc-camera-control-size);
-      --wzc-round-button-size: var(--wzc-camera-control-size);
-      --wzc-camera-side-lane-inline-size: calc(
-        var(--wzc-camera-control-inline-inset) + var(--wzc-camera-control-size)
-      );
-      --wzc-camera-overlay-block-inset: 0.2rem;
-      --wzc-camera-overlay-top-row-size: calc(
-        var(--wzc-camera-control-size) + var(--wzc-camera-overlay-block-inset) +
-          var(--wzc-camera-overlay-block-inset)
-      );
+      --wzc-camera-control-icon-size: 24px;
       --wzc-camera-overlay-metadata-row-size: 1.25rem;
       --wzc-camera-switcher-inline-size: 7.125rem;
-      --wzc-slideshow-control-inline-size: calc(
-        var(--wzc-camera-control-size) + 2.2rem
-      );
-      --wzc-carousel-navigation-icon-size: var(--wzc-camera-control-size);
-      --wzc-camera-overlay-lower-row-size: max(
-        var(--wzc-ptz-panel-size),
-        var(--wzc-camera-control-size)
-      );
-      --wzc-camera-overlay-grid-columns: var(--wzc-camera-side-lane-inline-size)
-        repeat(3, minmax(0, 1fr)) var(--wzc-camera-side-lane-inline-size);
-      --wzc-camera-overlay-grid-rows: var(--wzc-camera-overlay-top-row-size)
-        minmax(0, 1fr) var(--wzc-camera-overlay-lower-row-size)
-        var(--wzc-camera-overlay-metadata-row-size);
+      ${cameraOverlayGeometryTokens}
+    }
+  }
+  @container (${responsiveWidths.compact} < width <= ${responsiveWidths.narrow}) {
+    .stage-grid {
+      --wzc-camera-control-size: 36px;
+      ${cameraOverlayGeometryTokens}
     }
   }
 `;

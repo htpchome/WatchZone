@@ -2,7 +2,10 @@ import { css } from "lit";
 
 import { responsiveWidths } from "../../../styles/responsive-widths";
 
+import { mediaOverlayLayoutStyles } from "../../../ui/media-overlay/layout.styles";
+
 export const cameraGroupViewStyles = css`
+  ${mediaOverlayLayoutStyles}
   :host,
   .group,
   .feeds,
@@ -16,7 +19,6 @@ export const cameraGroupViewStyles = css`
   }
 
   :host,
-  .group,
   .feed,
   wzc-camera-view {
     display: block;
@@ -28,14 +30,6 @@ export const cameraGroupViewStyles = css`
 
   .group {
     position: relative;
-    display: grid;
-    grid-template-areas:
-      "left top top top right"
-      "left media media media right"
-      "left lower lower lower right"
-      "metadata metadata metadata metadata metadata";
-    grid-template-columns: var(--wzc-camera-overlay-grid-columns);
-    grid-template-rows: var(--wzc-camera-overlay-grid-rows);
     container-type: size;
     aspect-ratio: var(
       --wzc-camera-stage-runtime-aspect-ratio,
@@ -99,12 +93,20 @@ export const cameraGroupViewStyles = css`
     border-block-start: 1px solid var(--wzc-color-border-subtle);
   }
 
+  wzc-camera-view {
+    --wzc-live-source-grid-area: 1 / 2 / 2 / 3;
+    --wzc-live-source-inline-alignment: end;
+    --wzc-live-source-block-alignment: start;
+    --wzc-live-source-margin: 8px;
+  }
+
   .feed.hidden {
     display: none;
   }
 
   .feed-actions {
-    grid-area: left;
+    grid-column: 1;
+    grid-row: 2;
     z-index: 7;
     display: grid;
     grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -163,7 +165,7 @@ export const cameraGroupViewStyles = css`
   }
 
   .group-controls {
-    grid-column: 5;
+    grid-column: 1 / -1;
     grid-row: 1 / -1;
     align-self: stretch;
     justify-self: stretch;
@@ -172,7 +174,8 @@ export const cameraGroupViewStyles = css`
   }
 
   .stage-resize-handle {
-    grid-area: metadata;
+    grid-column: 2;
+    grid-row: 3;
     place-self: end center;
     z-index: 7;
   }

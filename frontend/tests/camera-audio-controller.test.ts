@@ -103,9 +103,58 @@ describe("camera audio controller talk policy", () => {
 
     expect(controller.muted).toBe(true);
   });
+  it("restores per-camera volume after mute, zero, source replacement and controller recreation", () => {
+    const entityId = "camera.remembered-volume";
+    const first = document.createElement("video");
+    controller = createController(first);
+    controller.hostConnected();
+    controller.configure(entityId, false, false, true);
+    controller.handleActiveVideoChanged(first);
+    controller.setUserVolume(0.37);
+    expect(controller.muted).toBe(false);
+    expect(first.volume).toBe(0.37);
+    controller.setUserMuted(true);
+    controller.setUserMuted(false);
+    expect(first.volume).toBe(0.37);
+    controller.setUserVolume(0);
+    expect(controller.muted).toBe(true);
+    controller.setUserMuted(false);
+    expect(first.volume).toBe(0.37);
+    controller.hostDisconnected();
+    const second = document.createElement("video");
+    controller = createController(second);
+    controller.hostConnected();
+    controller.configure(entityId, false, false, true);
+    controller.handleActiveVideoChanged(second);
+    expect(second.volume).toBe(0.37);
+    expect(controller.muted).toBe(false);
+    controller.configure("camera.no-previous-volume", false, false, true);
+    controller.setUserMuted(false);
+    expect(second.volume).toBe(1);
+  });
+
+  it("reflects native volume changes and preserves levels through temporary forced mute", () => {
+    const video = document.createElement("video");
+    controller = createController(video);
+    controller.hostConnected();
+    controller.configure("camera.native-volume", false, false, true);
+    controller.handleActiveVideoChanged(video);
+    controller.setUserVolume(0.6);
+    getMediaSessionManager().acquireForcedMute(recordedOwner);
+    expect(controller.muted).toBe(true);
+    expect(video.volume).toBe(0.6);
+    getMediaSessionManager().releaseForcedMute(recordedOwner);
+    expect(controller.muted).toBe(false);
+    video.volume = 0.25;
+    video.dispatchEvent(new Event("volumechange"));
+    expect(controller.volume).toBe(0.25);
+    controller.setUserMuted(true);
+    controller.setUserMuted(false);
+    expect(video.volume).toBe(0.25);
+  });
 });
 
-function createController(): CameraAudioController {
+function createController(video?: HTMLVideoElement): CameraAudioController {
   const host = document.createElement("div") as unknown as HTMLElement & {
     addController(controller: unknown): void;
     removeController(controller: unknown): void;
@@ -121,7 +170,8 @@ function createController(): CameraAudioController {
   return new CameraAudioController(host, {
     dismissToast: vi.fn(),
     getAutoplayWarning: () => "Audio blocked",
-    getMediaState: () => ({}),
+    getMediaState: () =>
+      video ? { fallback: video, selected: "fallback" } : {},
     showWarning: vi.fn(),
   });
 }

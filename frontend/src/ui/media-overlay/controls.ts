@@ -1,6 +1,8 @@
-import { html, LitElement } from "lit";
+import { html, LitElement, nothing } from "lit";
 
 import {
+  MEDIA_VOLUME_CHANGE_EVENT,
+  MEDIA_VOLUME_LONG_PRESS_MS,
   MEDIA_CONTROL_EVENT,
   MEDIA_CONTROLS_TAG,
   MEDIA_OVERLAY_INTERACTION_EVENT,
@@ -10,6 +12,7 @@ import { releaseTouchFocus } from "../controls/control-interaction";
 import { mediaControlsOverlayStyles } from "./controls.styles";
 import { mediaOverlayControlButtonStyles } from "../controls/overlay-control.styles";
 import { VisibilityMotion } from "../motion";
+import { PressInteractionController } from "../press";
 
 export interface MediaControlDescriptor<Action extends string = string> {
   readonly action: Action;
@@ -19,6 +22,7 @@ export interface MediaControlDescriptor<Action extends string = string> {
   readonly label: string;
   readonly pending?: boolean;
   readonly toggle?: boolean;
+  readonly reserved?: boolean;
 }
 
 export interface MediaControlEventDetail<Action extends string = string> {
@@ -29,6 +33,17 @@ export interface MediaControlEventDetail<Action extends string = string> {
 export class MediaControlsOverlay extends LitElement {
   public static properties = {
     controls: { attribute: false },
+    overflowActions: { attribute: false },
+    live: { type: Boolean, reflect: true },
+    scope: { attribute: false },
+    muted: { attribute: false },
+    volume: { attribute: false },
+    volumeControllable: { attribute: false },
+    volumeLabel: { attribute: false },
+    moreLabel: { attribute: false },
+    holdOverlay: { attribute: false },
+    _moreExpanded: { state: true },
+    _volumeExpanded: { state: true },
     label: { attribute: false },
     visible: { reflect: true, type: Boolean },
     viewportEdge: {
@@ -42,37 +57,188 @@ export class MediaControlsOverlay extends LitElement {
   public label = "";
   public visible = true;
   public viewportEdge = false;
+  public overflowActions: readonly string[] = [];
+  public live = false;
+  public scope?: string;
+  public muted = true;
+  public volume = 1;
+  public volumeControllable = false;
+  public volumeLabel = "";
+  public moreLabel = "";
+  public holdOverlay?: () => () => void;
+  private _moreExpanded = false;
+  private _volumeExpanded = false;
+  private _longPress = false;
+  private _suppressVolumeClick = false;
+  private _pressTimer?: ReturnType<typeof setTimeout>;
+  private _releaseVolumeHold?: () => void;
+  private _resizeObserver?: ResizeObserver;
+  private _positionFrame?: number;
+  private readonly _moreMotion = new VisibilityMotion();
+  private readonly _volumeMotion = new VisibilityMotion();
+  private readonly _volumePress = new PressInteractionController(this, {
+    actionFor: () => "volume",
+    start: () => {
+      this._clearPress();
+      this._longPress = false;
+      this._suppressVolumeClick = false;
+      this._pressTimer = setTimeout(() => {
+        this._longPress = true;
+        this._showVolume();
+      }, MEDIA_VOLUME_LONG_PRESS_MS);
+    },
+    end: (_action, cancelled) => {
+      this._clearPress();
+      this._suppressVolumeClick = cancelled || this._longPress;
+    },
+  });
   private readonly _visibilityMotion = new VisibilityMotion();
 
-  protected render() {
-    return html`<div
-      class=${`control-group${this.visible ? " visible" : ""}`}
-      role="toolbar"
-      aria-label=${this.label}
-      aria-hidden=${this.visible ? "false" : "true"}
-      ?inert=${!this.visible}
-      @pointerdown=${this._handlePointerDown}
-      @keydown=${this._stopPropagation}
-    >
-      ${this.controls.map(
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if ("ResizeObserver" in globalThis) {
+      this._resizeObserver = new ResizeObserver(this._scheduleVolumePosition);
+      this._resizeObserver.observe(this);
+    }
+    window.addEventListener("blur", this._endVolumeDrag);
+  }
+
+  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (!this.visible || changed.has("scope")) {
+      this._moreExpanded = false;
+      this._volumeExpanded = false;
+      this._volumePress.cancel();
+      this._endVolumeDrag();
+    }
+    if (
+      changed.has("overflowActions") ||
+      !this.controls.some(
         (control) =>
-          html`<button
-            class=${`control-button${control.toggle && control.active ? " active" : ""}`}
-            type="button"
-            data-control=${control.action}
-            title=${control.label}
-            aria-label=${control.label}
-            aria-busy=${control.pending ? "true" : "false"}
-            aria-pressed=${control.active ? "true" : "false"}
-            ?disabled=${control.disabled || control.pending}
-            @pointerup=${releaseTouchFocus}
-            @pointercancel=${releaseTouchFocus}
-            @click=${() => this._dispatch(control.action)}
-          >
-            ${renderIcon(control.icon)}
-          </button>`,
-      )}
-    </div>`;
+          this.overflowActions.includes(control.action) && !control.reserved,
+      )
+    )
+      this._moreExpanded = false;
+    if (
+      !this.controls.some(
+        (control) => control.action === "mute" && !control.reserved,
+      )
+    ) {
+      this._volumeExpanded = false;
+      this._volumePress.cancel();
+      this._endVolumeDrag();
+    }
+  }
+
+  protected render() {
+    const overflow = this.controls.filter(({ action }) =>
+      this.overflowActions.includes(action),
+    );
+    const rail = this.controls.filter(
+      ({ action }) => !this.overflowActions.includes(action),
+    );
+    const volumeVisible = this.visible && this._volumeExpanded;
+    return html`<div
+        class=${`control-group${this.visible ? " visible" : ""}`}
+        role="toolbar"
+        aria-label=${this.label}
+        aria-hidden=${this.visible ? "false" : "true"}
+        ?inert=${!this.visible}
+        @pointerdown=${this._handlePointerDown}
+        @keydown=${this._stopPropagation}
+      >
+        ${
+          overflow.length
+            ? html`<div class="more-control">
+                <div
+                  class=${`overflow-actions${this._moreExpanded ? " visible" : ""}`}
+                  id="overflow-actions"
+                  ?inert=${!this._moreExpanded}
+                  aria-hidden=${!this._moreExpanded}
+                >
+                  ${overflow.map((control) => this._renderButton(control))}
+                </div>
+                <button
+                  class="control-button more-toggle"
+                  type="button"
+                  aria-label=${this.moreLabel}
+                  title=${this.moreLabel}
+                  aria-expanded=${this._moreExpanded}
+                  aria-controls="overflow-actions"
+                  ?disabled=${overflow.every((control) => control.reserved)}
+                  @pointerup=${releaseTouchFocus}
+                  @click=${this._toggleMore}
+                >
+                  ${renderIcon("dotsVertical")}
+                </button>
+              </div>`
+            : nothing
+        }
+        <div class="action-rail" @scroll=${this._scheduleVolumePosition}>
+          ${rail.map((control) => this._renderButton(control))}
+        </div>
+      </div>
+      ${
+        this.live
+          ? html`<div
+              class=${`volume-panel${volumeVisible ? " visible" : ""}`}
+              ?inert=${!volumeVisible}
+              aria-hidden=${!volumeVisible}
+              @pointerdown=${this._handlePointerDown}
+              @keydown=${this._handlePointerDown}
+            >
+              <input
+                class="volume-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                .value=${String(this.muted ? 0 : this.volume)}
+                style=${`--wzc-media-volume-progress: ${(this.muted ? 0 : this.volume) * 100}%`}
+                aria-label=${this.volumeLabel}
+                title=${this.volumeLabel}
+                ?disabled=${!this.volumeControllable}
+                @input=${this._handleVolumeInput}
+                @pointerdown=${this._beginVolumeDrag}
+                @pointerup=${this._endVolumeDrag}
+                @pointercancel=${this._endVolumeDrag}
+                @lostpointercapture=${this._endVolumeDrag}
+              />
+            </div>`
+          : nothing
+      }`;
+  }
+
+  private _renderButton(control: MediaControlDescriptor) {
+    if (control.reserved)
+      return html`<span class="control-placeholder" aria-hidden="true"></span>`;
+    const audio = this.live && control.action === "mute";
+    return html`<button
+      class=${`control-button${control.toggle && control.active ? " active" : ""}`}
+      type="button"
+      data-control=${control.action}
+      title=${control.label}
+      aria-label=${control.label}
+      aria-busy=${control.pending ? "true" : "false"}
+      aria-pressed=${control.active ? "true" : "false"}
+      aria-expanded=${audio ? String(this._volumeExpanded) : nothing}
+      ?disabled=${control.disabled || control.pending}
+      @pointerenter=${audio ? this._hoverVolume : nothing}
+      @pointerdown=${audio ? this._volumePress.handlePointerDown : nothing}
+      @pointerup=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
+      @pointercancel=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
+      @click=${(event: MouseEvent) => {
+        if (audio) {
+          const suppressed = this._suppressVolumeClick;
+          this._suppressVolumeClick = false;
+          if (suppressed && event.detail > 0) return;
+          this._showVolume();
+        }
+        event.stopPropagation();
+        this._dispatch(control.action);
+      }}
+    >
+      ${renderIcon(control.icon)}
+    </button>`;
   }
 
   protected updated(): void {
@@ -80,25 +246,153 @@ export class MediaControlsOverlay extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(".control-group") ?? undefined,
       this.visible,
     );
+    this._moreMotion.update(
+      this.renderRoot.querySelector<HTMLElement>(".overflow-actions") ??
+        undefined,
+      this.visible && this._moreExpanded,
+    );
+    this._volumeMotion.update(
+      this.renderRoot.querySelector<HTMLElement>(".volume-panel") ?? undefined,
+      this.visible && this._volumeExpanded,
+    );
+    this._scheduleVolumePosition();
   }
 
   public disconnectedCallback(): void {
     this._visibilityMotion.disconnect();
+    this._moreMotion.disconnect();
+    this._volumeMotion.disconnect();
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = undefined;
+    this._clearPress();
+    this._endVolumeDrag();
+    window.removeEventListener("blur", this._endVolumeDrag);
+    if (this._positionFrame !== undefined)
+      cancelAnimationFrame(this._positionFrame);
+    this._positionFrame = undefined;
     super.disconnectedCallback();
   }
+
+  private readonly _toggleMore = (): void => {
+    this._moreExpanded = !this._moreExpanded;
+  };
+
+  private readonly _handleAudioPointerEnd = (event: PointerEvent): void => {
+    if (event.type === "pointercancel")
+      this._volumePress.handlePointerCancel(event);
+    else this._volumePress.handlePointerUp(event);
+    releaseTouchFocus(event);
+  };
+
+  private readonly _hoverVolume = (event: PointerEvent): void => {
+    if (event.pointerType !== "touch") this._showVolume();
+  };
+
+  private _showVolume(): void {
+    this._volumeExpanded = true;
+    this._reveal();
+  }
+
+  private _clearPress(): void {
+    clearTimeout(this._pressTimer);
+    this._pressTimer = undefined;
+  }
+
+  private readonly _beginVolumeDrag = (event: PointerEvent): void => {
+    this._releaseVolumeHold ??= this.holdOverlay?.();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  };
+
+  private readonly _endVolumeDrag = (): void => {
+    this._releaseVolumeHold?.();
+    this._releaseVolumeHold = undefined;
+  };
+
+  private readonly _handleVolumeInput = (event: Event): void => {
+    this.dispatchEvent(
+      new CustomEvent<number>(MEDIA_VOLUME_CHANGE_EVENT, {
+        bubbles: true,
+        composed: true,
+        detail: Number((event.currentTarget as HTMLInputElement).value),
+      }),
+    );
+  };
+
+  private readonly _scheduleVolumePosition = (): void => {
+    if (
+      !this.live ||
+      !this._volumeExpanded ||
+      this._positionFrame !== undefined
+    )
+      return;
+    this._positionFrame = requestAnimationFrame(() => {
+      this._positionFrame = undefined;
+      const panel = this.renderRoot.querySelector<HTMLElement>(".volume-panel");
+      const button = this.renderRoot.querySelector<HTMLElement>(
+        '[data-control="mute"]',
+      );
+      if (!panel || !button) return;
+      const bounds = this.getBoundingClientRect();
+      const mute = button.getBoundingClientRect();
+      const height = panel.offsetHeight;
+      const width = panel.offsetWidth;
+      const gap = 8;
+      const buttonSize = mute.height;
+      const toolbar = this.renderRoot
+        .querySelector<HTMLElement>(".control-group")!
+        .getBoundingClientRect();
+      const minTop = toolbar.top - bounds.top;
+      const maxTop = toolbar.bottom - bounds.top - height - gap;
+      let top = Math.max(
+        minTop,
+        Math.min(maxTop, mute.top - bounds.top + (buttonSize - height) / 2),
+      );
+      let left = mute.left - bounds.left - width - gap;
+      // The carousel's right arrow occupies one target immediately inside the
+      // side lane. Prefer vertical clearance, then clear it horizontally when
+      // a very short stage cannot hold the full slider on either side.
+      const arrowTop = (bounds.height - buttonSize) / 2;
+      const arrowBottom = arrowTop + buttonSize;
+      if (top < arrowBottom + gap && top + height > arrowTop - gap) {
+        if (arrowBottom + gap <= maxTop) top = arrowBottom + gap;
+        else if (arrowTop - gap - height >= minTop)
+          top = arrowTop - gap - height;
+        else left = mute.left - bounds.left - buttonSize - width - 2 * gap;
+      }
+      const extraActions = this._moreExpanded
+        ? this.renderRoot
+            .querySelector<HTMLElement>(".overflow-actions")
+            ?.getBoundingClientRect()
+        : undefined;
+      if (
+        extraActions &&
+        top < extraActions.bottom - bounds.top &&
+        top + height > extraActions.top - bounds.top &&
+        left < extraActions.right - bounds.left &&
+        left + width > extraActions.left - bounds.left
+      )
+        left = Math.min(left, extraActions.left - bounds.left - width - gap);
+      panel.style.top = `${top}px`;
+      panel.style.left = `${Math.max(gap, left)}px`;
+    });
+  };
 
   private readonly _stopPropagation = (event: Event): void =>
     event.stopPropagation();
 
-  private readonly _handlePointerDown = (event: PointerEvent): void => {
+  private readonly _handlePointerDown = (event: Event): void => {
     event.stopPropagation();
+    this._reveal();
+  };
+
+  private _reveal(): void {
     this.dispatchEvent(
       new CustomEvent(MEDIA_OVERLAY_INTERACTION_EVENT, {
         bubbles: true,
         composed: true,
       }),
     );
-  };
+  }
 
   private _dispatch(action: string): void {
     this.dispatchEvent(

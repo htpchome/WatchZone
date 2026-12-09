@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [320, 480, 768, 1280]) {
-  test(`video overlay targets follow the 30/44 CSS pixel policy at ${width}px with a 14px root font`, async ({
+for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
+  test(`video overlay targets follow the 30/36/44 CSS pixel policy at ${width}px with a 14px root font`, async ({
     page,
   }) => {
-    const targetSize = width <= 600 ? 30 : 44;
+    const targetSize = width <= 480 ? 30 : width <= 600 ? 36 : 44;
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await page.evaluate(async () => {
@@ -52,7 +52,7 @@ for (const width of [320, 480, 768, 1280]) {
         .camera-overlay-lower {position:absolute;inset:0;display:block}
         wzc-camera-switcher {--wzc-camera-switcher-inline-size:150px}
         wzc-slideshow {width:var(--wzc-camera-control-size)}
-        wzc-camera-controls {position:absolute;right:0;top:100px;width:var(--wzc-camera-control-size);height:180px}
+        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:240px}
         wzc-ptz {position:absolute;right:70px;top:300px}
         wzc-light-controls {position:absolute;left:30px;top:200px}
         wzc-two-way-talk {position:absolute;left:100px;top:200px}
@@ -175,11 +175,14 @@ for (const width of [320, 480, 768, 1280]) {
     const ptz = fixture.locator(
       'wzc-camera-controls button[data-control="wzc-ptz"]',
     );
-    const rail = fixture.locator("wzc-camera-controls .control-button");
+    const rail = fixture.locator(
+      "wzc-camera-controls .control-button[data-control]",
+    );
     await expect(ptz).toBeVisible();
     await expect(picker).toBeVisible();
     await expect(talk).toBeVisible();
     await expect(rail).toHaveCount(6);
+    if (width < 1024) await fixture.locator(".more-toggle").click();
     for (const button of [slideshow, takeover, ptz, ...(await rail.all())]) {
       await expect(button).toBeVisible();
       const box = (await button.boundingBox())!;
@@ -210,7 +213,7 @@ for (const width of [320, 480, 768, 1280]) {
       8,
       2,
     );
-    const railGroup = fixture.locator("wzc-camera-controls .control-group");
+    const railGroup = fixture.locator("wzc-camera-controls .action-rail");
     await expect(railGroup).toHaveCSS("gap", "8px");
     expect(
       await railGroup.evaluate((element) => element.scrollHeight),

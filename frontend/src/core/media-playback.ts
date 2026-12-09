@@ -94,7 +94,6 @@ export function setMediaElementMuted(
 ): void {
   media.defaultMuted = muted;
   media.muted = muted;
-  if (!muted) media.volume = 1;
 }
 
 const volumeControlSupport = new WeakMap<HTMLMediaElement, boolean>();

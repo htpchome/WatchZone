@@ -6,6 +6,7 @@ import {
   CAMERA_RECORDING_TOGGLE_EVENT,
   CAMERA_SUSPEND_DIALOG_TAG,
   CAMERA_VIEW_TAG,
+  MEDIA_VOLUME_CHANGE_EVENT,
   TOAST_REGION_TAG,
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
@@ -44,6 +45,7 @@ import {
 import type { CameraSuspendConfirmDetail } from "./suspend-dialog";
 import "./suspend-dialog";
 
+const volumeChangeEvent = unsafeStatic(MEDIA_VOLUME_CHANGE_EVENT);
 const recordingToggleEvent = unsafeStatic(CAMERA_RECORDING_TOGGLE_EVENT);
 const presentationTag = unsafeStatic(CAMERA_LIVE_PRESENTATION_TAG);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
@@ -217,6 +219,9 @@ export class CameraView extends LitElement {
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
                 .localize=${this.localize}
                 .muted=${this._audio.muted}
+                .volume=${this._audio.volume}
+                .volumeControllable=${this._audio.volumeControllable}
+                @${volumeChangeEvent}=${this._handleVolumeChange}
                 .notices=${this._recording.active ? [] : this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
@@ -508,6 +513,20 @@ export class CameraView extends LitElement {
   private _handleStageSizeChange(size: CameraStageSize): void {
     this._stageSizeEvents.update(size);
   }
+
+  public get volume(): number {
+    return this._audio.volume;
+  }
+  public get volumeControllable(): boolean {
+    return this._audio.volumeControllable;
+  }
+  public setVolume(volume: number): void {
+    this._audio.setUserVolume(volume);
+  }
+  private readonly _handleVolumeChange = (event: CustomEvent<number>): void => {
+    event.stopPropagation();
+    this.setVolume(event.detail);
+  };
 
   private readonly _handleMuteToggle = (): void => {
     this._audio.toggleUserMute();

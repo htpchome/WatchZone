@@ -40,11 +40,14 @@ export const previewTileStyles = css`
     border-color: var(--wzc-camera-detection-outline-color);
   }
   .presentation {
-    --wzc-camera-overlay-grid-rows: 0 minmax(0, 1fr) 0 0;
-    --wzc-camera-overlay-grid-columns: 0 repeat(3, minmax(0, 1fr)) 0;
+    --wzc-camera-overlay-grid-rows: 0 minmax(0, 1fr) 0;
+    --wzc-camera-overlay-grid-columns: 0 minmax(0, 1fr) 0;
     --wzc-live-shadow: none;
     --wzc-live-radius: 0;
-    --wzc-live-source-grid-area: 1 / 1 / 2 / -1;
+    --wzc-live-source-grid-area: 1 / 1 / -1 / -1;
+    --wzc-live-source-block-alignment: start;
+    --wzc-live-source-inline-alignment: end;
+    --wzc-live-source-margin: 0.5rem;
     position: absolute;
     inset: 0;
     block-size: 100%;

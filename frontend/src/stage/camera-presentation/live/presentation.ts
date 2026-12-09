@@ -99,6 +99,8 @@ export class CameraLivePresentation extends LitElement {
     lowLatencyHls: { attribute: false, type: Boolean },
     localize: { attribute: false },
     muted: { attribute: false, type: Boolean },
+    volume: { attribute: false },
+    volumeControllable: { attribute: false },
     notices: { attribute: false },
     overlayInteractionEnabled: { attribute: false, type: Boolean },
     posterUrl: { attribute: false },
@@ -183,6 +185,8 @@ export class CameraLivePresentation extends LitElement {
   public lowLatencyHls = true;
   public localize: LocalizeFunction = englishLocalize;
   public muted = true;
+  public volume = 1;
+  public volumeControllable = false;
   public notices: readonly ToastNotice[] = [];
   public overlayInteractionEnabled = true;
   public posterUrl?: string;
@@ -253,9 +257,7 @@ export class CameraLivePresentation extends LitElement {
     this._overlay.reveal();
   }
 
-  public holdOverlay(): () => void {
-    return this._overlay.hold();
-  }
+  public readonly holdOverlay = (): (() => void) => this._overlay.hold();
 
   public zoomDisplay(direction: "in" | "out"): void {
     this._zoom.zoomBy(direction);
@@ -338,7 +340,7 @@ export class CameraLivePresentation extends LitElement {
     );
     return staticHtml`
       <div
-        class="viewport"
+        class="viewport media-overlay-layout"
         tabindex=${this.displayZoomEnabled ? "0" : nothing}
         aria-label=${
           this.displayZoomEnabled
@@ -426,6 +428,9 @@ export class CameraLivePresentation extends LitElement {
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}
                 .muted=${this.muted}
+                .volume=${this.volume}
+                .volumeControllable=${this.volumeControllable}
+                .holdOverlay=${this.holdOverlay}
                 .localize=${this.localize}
                 .pictureInPictureActive=${this._controls.pictureInPictureActive}
                 .pictureInPictureSupported=${this._controls.pictureInPictureSupported(

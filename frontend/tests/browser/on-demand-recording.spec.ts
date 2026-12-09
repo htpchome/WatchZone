@@ -40,7 +40,7 @@ test("recording toggle shares the live rail, confirms commands and hides with co
     const style = document.createElement("style");
     style.textContent =
       themeTokens.cssText +
-      "wzc-camera-controls{position:absolute;right:0;top:0;width:44px;height:100%}";
+      "wzc-camera-controls{position:absolute;right:0;top:0;width:100%;height:100%}";
     const video = document.createElement("video");
     const controls = document.createElement(
       "wzc-camera-controls",
@@ -298,6 +298,7 @@ test("the actual live camera waits for media before showing the complete control
   await expect(view.locator("wzc-camera-controls button")).toHaveCount(0);
   await page.evaluate(() => window.recordingFixture.finish());
   await view.hover();
+  await view.locator(".more-toggle").click();
   const toggle = view.locator('button[data-control="recording"]');
   await expect(toggle).toBeVisible();
   await expect(view.locator('button[data-control="wzc-ptz"]')).toBeVisible();

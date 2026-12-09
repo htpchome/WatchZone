@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { cameraOverlayGeometryTokens } from "./camera-overlay-geometry.styles";
 
 export const HA_DIALOG_SURFACE_BACKGROUND_PROPERTY =
   "--ha-dialog-surface-background";
@@ -330,37 +331,18 @@ export const themeTokens = css`
     --wzc-round-button-hover-background: var(
       --wzc-neutral-control-hover-background
     );
-    --wzc-camera-control-inline-inset: clamp(0.5rem, 4%, 3rem);
-    --wzc-camera-side-lane-inline-size: calc(
-      var(--wzc-camera-control-inline-inset) + var(--wzc-camera-control-size)
-    );
-    --wzc-camera-overlay-block-inset: 0.5rem;
-    --wzc-camera-overlay-top-row-size: calc(
-      var(--wzc-camera-control-size) + var(--wzc-camera-overlay-block-inset) +
-        var(--wzc-camera-overlay-block-inset)
-    );
-    --wzc-camera-overlay-lower-row-size: max(
-      var(--wzc-ptz-panel-size),
-      var(--wzc-camera-control-size)
-    );
+    --wzc-camera-control-inline-inset: 24px;
+    --wzc-camera-overlay-block-inset: 6px;
     --wzc-camera-overlay-metadata-row-size: 1.75rem;
-    --wzc-camera-overlay-grid-columns: var(--wzc-camera-side-lane-inline-size)
-      repeat(3, minmax(0, 1fr)) var(--wzc-camera-side-lane-inline-size);
-    --wzc-camera-overlay-grid-rows: var(--wzc-camera-overlay-top-row-size)
-      minmax(0, 1fr) var(--wzc-camera-overlay-lower-row-size)
-      var(--wzc-camera-overlay-metadata-row-size);
+    ${cameraOverlayGeometryTokens}
     --wzc-control-dock-gap: 8px;
     --wzc-camera-switcher-inline-size: clamp(
       calc(var(--wzc-camera-control-size) + var(--wzc-camera-control-size)),
       20cqi,
       14rem
     );
-    --wzc-slideshow-control-inline-size: calc(
-      var(--wzc-camera-control-size) + 2.2rem
-    );
     --wzc-carousel-navigation-opacity: 72%;
     --wzc-carousel-navigation-hover-opacity: 100%;
-    --wzc-carousel-navigation-icon-size: var(--wzc-camera-control-size);
     --wzc-selection-bar-color: var(--wzc-color-text-1);
     --wzc-selection-bar-background: var(--wzc-media-tile-background);
     --wzc-selection-bar-shadow: var(--wzc-shadow-small);

@@ -422,14 +422,14 @@ export class CameraModule extends LitElement {
           </div>`,
         )}
       </div>
-      <div class="camera-overlay-grid" aria-hidden="false">
+      <div class="camera-overlay-grid media-overlay-layout" aria-hidden="false">
         <slot
           name="overlay-top"
           @slotchange=${this._handleOverlayTopSlotChange}
         ></slot>
-        <slot name="overlay-left"></slot>
-        <slot name="overlay-media"></slot>
-        <slot name="overlay-right"></slot>
+        <slot name="overlay-left" class="overlay-left"></slot>
+        <slot name="overlay-media" class="overlay-media"></slot>
+        <slot name="overlay-right" class="overlay-right"></slot>
         <div class="camera-overlay-lower">
           <slot name="controls-leading"></slot>
           <span class="camera-overlay-center">
@@ -438,7 +438,7 @@ export class CameraModule extends LitElement {
           </span>
           <slot name="controls-trailing"></slot>
         </div>
-        <slot name="overlay-metadata"></slot>
+        <slot name="overlay-metadata" class="overlay-metadata"></slot>
       </div>
       <button
         class=${
