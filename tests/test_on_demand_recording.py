@@ -516,3 +516,41 @@ async def test_stop_tombstones_share_retention_bound_and_verify_one_per_poll(
         await provider.async_get_recording_state(hass, "camera.front")
         assert not instance.stopped_events
         assert calls.await_count == before + 4
+
+
+async def test_external_stop_verification_is_not_delayed_by_old_stop_tombstones(
+    hass: HomeAssistant,
+) -> None:
+    provider = adapter.FrigateCameraRecordingProvider()
+    source = _source()
+    clock = [100.0]
+    native = _event(event_id="external-current")
+    instance = provider._instance(hass, source)
+    instance.stopped_events = {
+        f"old-{index}": _event(event_id=f"old-{index}") for index in range(16)
+    }
+    instance.verification_cursor = 10
+    active = [True]
+    verified = []
+
+    async def request(_hass, _source, _method, _path, **kwargs):
+        event_id = kwargs["params"].get("event_id")
+        if event_id is None:
+            return [native] if active[0] else []
+        verified.append(event_id)
+        return [{**_event(event_id=event_id), "end_time": 101.0}]
+
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=source)),
+        patch.object(adapter, "async_request_json", AsyncMock(side_effect=request)),
+        patch.object(adapter, "monotonic", side_effect=lambda: clock[0]),
+    ):
+        assert (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+        active[0] = False
+        clock[0] = 106.0
+        assert not (
+            await provider.async_get_recording_state(hass, "camera.front")
+        ).recording
+    assert verified[-1] == "external-current"

@@ -186,9 +186,20 @@ class FrigateCameraRecordingProvider:
             present = {row["id"] for row in native}
             # An empty active query is not proof that an acknowledged native
             # create has ended. Frigate acknowledges queued event writes.
-            candidates = [
+            missing_active = [
                 key for key in instance.known_events if key not in present
-            ] + list(instance.stopped_events)
+            ]
+            # Resolve the requested camera's active state before historical
+            # stop housekeeping. Tombstones must not postpone an external Stop.
+            candidates = (
+                [
+                    key
+                    for key in missing_active
+                    if instance.known_events[key]["camera"] == source.camera_name
+                ]
+                or missing_active
+                or list(instance.stopped_events)
+            )
             if candidates:
                 index = instance.verification_cursor % len(candidates)
                 missing = candidates[index]

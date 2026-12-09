@@ -11,6 +11,7 @@ from urllib.parse import quote
 from homeassistant.components import mqtt
 from homeassistant.components.mqtt.models import ReceiveMessage
 from homeassistant.core import HomeAssistant
+from homeassistant.core import callback as ha_callback
 
 from ..activity_updates import (
     ActivityUpdateCallback,
@@ -37,6 +38,7 @@ class FrigateActivityUpdatesProvider:
     ) -> ActivityUpdateUnsubscribe:
         source = await async_resolve_activity_identity(hass, entity_id)
 
+        @ha_callback
         def receive(message: ReceiveMessage) -> None:
             notification = _normalize_payload(message.payload, source, kind)
             if notification is not None:

@@ -15,7 +15,7 @@ from homeassistant.components.websocket_api.decorators import (
     websocket_command,
 )
 from homeassistant.components.websocket_api.messages import event_message
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
@@ -47,6 +47,7 @@ async def ws_activity_subscribe(
         )
         return
 
+    @callback
     def send_now(notification: ActivityUpdateNotification) -> None:
         payload: dict[str, object] = {
             "cameraName": notification.camera_name,
@@ -79,6 +80,7 @@ async def ws_activity_subscribe(
         finally:
             forward_task = None
 
+    @callback
     def send(notification: ActivityUpdateNotification) -> None:
         nonlocal forward_task
         if not notification.runtime_changed:
@@ -104,6 +106,7 @@ async def ws_activity_subscribe(
         )
         return
 
+    @callback
     def release() -> None:
         unsubscribe()
         pending.clear()

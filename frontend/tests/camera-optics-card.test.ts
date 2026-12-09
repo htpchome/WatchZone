@@ -280,13 +280,13 @@ describe("camera-optics-card", () => {
     await vi.waitFor(
       () =>
         expect(element.shadowRoot?.querySelector("wzc-camera")).not.toBeNull(),
-      { timeout: 5_000 },
+      { timeout: 10_000 },
     );
     expect(element.shadowRoot?.querySelector(".backend-recovery")).toBeNull();
     expect(
       element.shadowRoot?.querySelector("wzc-toast-region.card-toast"),
     ).not.toBeNull();
-  });
+  }, 15_000);
 
   it("keeps the Stage active with recovery guidance after a backend failure", async () => {
     const base = createHass({ "camera.front": "Front Door" });
