@@ -338,15 +338,6 @@
                           "kind": "component"
                         },
                         {
-                          "componentType": "two_way_talk",
-                          "config": {
-                            "presentation": "overlay"
-                          },
-                          "controlRegion": "center",
-                          "id": "default-talk-component",
-                          "kind": "component"
-                        },
-                        {
                           "componentType": "ptz",
                           "config": {},
                           "controlRegion": "trailing",
@@ -451,6 +442,16 @@
                             "targetStackId": "default-activity-stack"
                           },
                           "id": "default-activity-calendar-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "center": [
+                        {
+                          "componentType": "two_way_talk",
+                          "config": {
+                            "presentation": "standard"
+                          },
+                          "id": "default-talk-component",
                           "kind": "component"
                         }
                       ]

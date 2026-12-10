@@ -1,4 +1,5 @@
 import type { CardConfig } from "../../core/config";
+import { CLIENT_PROFILE, type ClientProfile } from "../../core/client-profile";
 import { cameraPresentationItems } from "../../core/camera-groups";
 import {
   DEFAULT_PREVIEW_STAGE_ID,
@@ -84,10 +85,13 @@ export function builtInStageOptions(
 }
 
 /** Materializes immutable frontend templates with card-scoped runtime input. */
-export function createBuiltInStageSet(config: CardConfig): BuiltInStageSet {
+export function createBuiltInStageSet(
+  config: CardConfig,
+  client: Pick<ClientProfile, "isPhone" | "isCompanionApp"> = CLIENT_PROFILE,
+): BuiltInStageSet {
   const designs = namespacedTemplates
     .filter((template) => template.stageType === config.stage_type)
-    .map((template) => hydrateTemplate(template, config));
+    .map((template) => hydrateTemplate(template, config, client));
   return {
     designs,
     flow: {
@@ -162,23 +166,93 @@ function namespaceModule(node: StageModuleNode): StageModuleNode {
 function hydrateTemplate(
   template: StageDesignDocument,
   config: CardConfig,
+  client: Pick<ClientProfile, "isPhone" | "isCompanionApp">,
 ): StageDesignDocument {
   return {
     ...template,
-    variants: mapVariants(template, (variant) => ({
-      root: {
-        ...variant.root,
-        rows:
-          config.cameras.length === 0
-            ? variant.root.rows.slice(0, 2)
-            : variant.root.rows,
-        children: variant.root.children.flatMap((placement) => {
-          const node = hydratePlacementNode(placement.node, config);
-          return node ? [{ ...placement, node }] : [];
-        }),
-      },
-    })),
+    variants: mapVariants(template, (variant, name) => {
+      const layout =
+        template.id === namespacedId(defaultMobileStageJson.id) &&
+        name === "default" &&
+        !(client.isPhone && client.isCompanionApp)
+          ? mobileTalkInToolbar(variant)
+          : variant;
+      return {
+        root: {
+          ...layout.root,
+          rows:
+            config.cameras.length === 0
+              ? layout.root.rows.slice(0, 2)
+              : layout.root.rows,
+          children: layout.root.children.flatMap((placement) => {
+            const node = hydratePlacementNode(placement.node, config);
+            return node ? [{ ...placement, node }] : [];
+          }),
+        },
+      };
+    }),
   };
+}
+
+/** Only Companion phones retain Talk over the two-column mobile camera. */
+function mobileTalkInToolbar(variant: StageVariant): StageVariant {
+  let talk: StageComponentNode | undefined;
+  const remove = (placement: StagePlacement): StagePlacement => {
+    const node = placement.node;
+    if (node.kind === "container")
+      return {
+        ...placement,
+        node: { ...node, children: node.children.map(remove) },
+      };
+    if (node.kind !== "module" || node.moduleType !== CAMERA_MODULE_TYPE)
+      return placement;
+    talk = node.slots?.controls?.find(
+      ({ componentType }) => componentType === TALK_COMPONENT_TYPE,
+    );
+    return {
+      ...placement,
+      node: {
+        ...node,
+        slots: {
+          ...node.slots,
+          controls: node.slots?.controls?.filter(
+            ({ componentType }) => componentType !== TALK_COMPONENT_TYPE,
+          ),
+        },
+      },
+    };
+  };
+  const children = variant.root.children.map(remove);
+  const add = (placement: StagePlacement): StagePlacement => {
+    const node = placement.node;
+    if (node.kind === "container")
+      return {
+        ...placement,
+        node: { ...node, children: node.children.map(add) },
+      };
+    if (
+      node.kind !== "module" ||
+      node.moduleType !== TOOLBAR_MODULE_TYPE ||
+      !talk
+    )
+      return placement;
+    const component = { ...talk };
+    delete component.controlRegion;
+    return {
+      ...placement,
+      node: {
+        ...node,
+        slots: {
+          ...node.slots,
+          center: [
+            ...(node.slots?.center ?? []),
+            { ...component, config: { presentation: "standard" } },
+          ],
+        },
+      },
+    };
+  };
+  return { ...variant, root: { ...variant.root, children: children.map(add) } };
 }
 
 function hydratePlacementNode(
@@ -552,12 +626,12 @@ function groupedSecondaryIds(config: CardConfig): ReadonlySet<string> {
 
 function mapVariants(
   design: StageDesignDocument,
-  transform: (variant: StageVariant) => StageVariant,
+  transform: (variant: StageVariant, name: StageVariantName) => StageVariant,
 ): StageDesignDocument["variants"] {
   const variants: Partial<Record<StageVariantName, StageVariant>> = {};
   for (const name of ["default", "phone"] as const) {
     const variant = design.variants[name];
-    if (variant) variants[name] = transform(variant);
+    if (variant) variants[name] = transform(variant, name);
   }
   return variants;
 }

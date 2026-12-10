@@ -131,6 +131,24 @@ for (const touch of [false, true]) {
       };
       await checkPosition();
       expect(await primary.boundingBox()).toEqual(baseline);
+      const surface = async () =>
+        panel.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const probe = document.createElement("canvas");
+          probe.width = probe.height = 1;
+          const context = probe.getContext("2d")!;
+          context.fillStyle = style.backgroundColor;
+          context.fillRect(0, 0, 1, 1);
+          return {
+            outline: style.boxShadow,
+            alpha: context.getImageData(0, 0, 1, 1).data[3],
+          };
+        });
+      const toolbarSurface = await surface();
+      expect(toolbarSurface.outline).toContain("1px");
+      expect(toolbarSurface.outline).toContain("inset");
+      expect(toolbarSurface.alpha).toBeGreaterThan(0);
+      expect(toolbarSurface.alpha).toBeLessThan(255);
       const box = (await panel.boundingBox())!;
       await page.locator("#covered-talk-content").evaluate((button, box) => {
         button.style.cssText = `position:fixed;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px;z-index:2147483647`;
@@ -188,6 +206,7 @@ for (const touch of [false, true]) {
           control.status = "connected";
         }, presentation);
         await expect(panel).toBeVisible();
+        expect(await surface()).toEqual(toolbarSurface);
         expect((await panel.boundingBox())!.width).toBe(132);
         expect((await controls.locator(".center").boundingBox())!.width).toBe(
           44,

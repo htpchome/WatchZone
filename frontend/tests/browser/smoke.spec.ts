@@ -9403,7 +9403,7 @@ test("preserves expanded camera-stage geometry across carousel selection", async
   });
 });
 
-test("moves talk and light between the wide toolbar and resizing phone viewport", async ({
+test("keeps toolbar talk while light follows the resizing camera overlay", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -10187,7 +10187,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   const desktopViewport = page.viewportSize();
   if (!desktopViewport) throw new Error("Expected a desktop viewport");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(talk).toHaveAttribute("presentation", "overlay");
+  await expect(talk).toHaveAttribute("presentation", "standard");
   await expect(activeTalkCenter).toBeVisible();
   await expect(activeTalkCenter).toHaveClass(/\bmuted\b/);
   await activeTalkMicrophone.hover();
@@ -10702,9 +10702,9 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   await expect(dimmer).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(talk).toHaveAttribute("presentation", "overlay");
+  await expect(talk).toHaveAttribute("presentation", "standard");
   await expect(lights).toHaveAttribute("presentation", "overlay");
-  await expect(talk).toHaveAttribute("data-control-region", "center");
+  await expect(talk).toHaveAttribute("slot", "center");
   await expect(lights).toHaveAttribute("data-control-region", "leading");
   await expect
     .poll(async () => {
@@ -10800,7 +10800,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       16 / 9,
       1,
     );
-    for (const controlBox of [mobileTalkBox, mobileLightBox] as const) {
+    for (const controlBox of [mobileLightBox] as const) {
       expect(controlBox).not.toBeNull();
       if (controlBox) {
         const targetSize = controlBox === mobileTalkBox ? 38 : 30;
@@ -10850,7 +10850,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
           );
         },
       );
-      expect(mobileTalkBox.y + mobileTalkBox.height).toBeLessThanOrEqual(
+      expect(mobileLightBox.y + mobileLightBox.height).toBeLessThanOrEqual(
         mobileHandleVisualTop + 2,
       );
       expect(mobileResizeHandleBox.width).toBeGreaterThanOrEqual(96);
@@ -11040,11 +11040,11 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
       );
       await expect(talk.locator(".inactive-control")).toHaveCSS(
         "pointer-events",
-        "none",
+        "auto",
       );
       await expect(talk.locator(".inactive-control")).toHaveCSS(
         "visibility",
-        "hidden",
+        "visible",
       );
       await expect(page.locator("wzc-camera-switcher .switcher")).toHaveCSS(
         "pointer-events",
@@ -11059,7 +11059,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
         "none",
       );
       const hiddenLowerControlHits = await Promise.all(
-        [lightButton, talkButton, ptzRightButton].map((control) =>
+        [lightButton, ptzRightButton].map((control) =>
           control.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
             const x = bounds.x + bounds.width / 2;
@@ -11076,7 +11076,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
           }),
         ),
       );
-      expect(hiddenLowerControlHits).toEqual([false, false, false]);
+      expect(hiddenLowerControlHits).toEqual([false, false]);
     }
   }
 });
@@ -12307,13 +12307,13 @@ test("commits the Companion short-wide Stage inside its top-layer surface", asyn
   const light = card.locator("wzc-light-control");
   await expect(stage).toHaveAttribute("data-stage-variant", "phone");
   await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-  await expect(talk).toHaveAttribute("presentation", "overlay");
+  await expect(talk).toHaveAttribute("presentation", "standard");
   await expect(light).toHaveAttribute("presentation", "overlay");
-  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(1);
+  await expect(cameraComposition.locator("wzc-two-way-talk")).toHaveCount(0);
   await expect(cameraComposition.locator("wzc-light-control")).toHaveCount(1);
   await expect(
     activityToolbarPlacement.locator("wzc-two-way-talk"),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(
     activityToolbarPlacement.locator("wzc-light-control"),
   ).toHaveCount(0);

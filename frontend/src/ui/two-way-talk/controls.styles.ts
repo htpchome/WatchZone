@@ -26,7 +26,7 @@ export const twoWayTalkControlsStyles = css`
     color: var(--wzc-talk-panel-color);
     background: var(--wzc-talk-panel-background);
     border: 0;
-    box-shadow: inset 0 0 0 1px var(--wzc-talk-panel-border-color);
+    box-shadow: inset 0 0 0 1px var(--wzc-media-overlay-border-color);
     border-radius: var(--wzc-radius-pill);
     overflow: visible;
     pointer-events: auto;

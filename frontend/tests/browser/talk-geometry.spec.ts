@@ -2,16 +2,20 @@ import { expect, test, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import type { TalkConnection } from "../../src/providers/talk-source-resolver";
 
-async function installTalk(page: Page) {
+async function installTalk(
+  page: Page,
+  stageType: "full" | "camera_only" = "full",
+) {
   await page.goto("/");
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
-  await page.locator("camera-optics-card").evaluate((element) => {
+  await page.locator("camera-optics-card").evaluate((element, stageType) => {
     const card = element as HTMLElement & {
       hass: unknown;
       setConfig(config: unknown): void;
     };
     card.setConfig({
       type: "custom:camera-optics-card",
+      stage_type: stageType,
       card_height_mode: "fit_viewport",
       camera_switcher_overlay: true,
       cameras: [
@@ -55,7 +59,7 @@ async function installTalk(page: Page) {
         return undefined;
       },
     };
-  });
+  }, stageType);
   await page
     .locator("wzc-camera .swiper-slide-active wzc-camera-live .viewport")
     .first()
@@ -190,22 +194,10 @@ for (const width of [390, 1100]) {
     await expect(controls.locator("canvas")).toBeVisible();
     await check("connected");
     const connected = phases.connected;
-    if (width === 390) {
-      expect(
-        connected.controls.x -
-          connected.lightButton.x -
-          connected.lightButton.width,
-        "the overlay light retains the shared dock gap",
-      ).toBeCloseTo(8, 1);
-    } else {
-      expect(connected.lightButton.x).toBeGreaterThan(
-        connected.controls.x + connected.controls.width,
-      );
-      expect(connected.controls.x + connected.controls.width / 2).toBeCloseTo(
-        connected.toolbar.x + connected.toolbar.width / 2,
-        1,
-      );
-    }
+    expect(connected.controls.x + connected.controls.width / 2).toBeCloseTo(
+      connected.toolbar.x + connected.toolbar.width / 2,
+      1,
+    );
     const centerButton = (await controls.locator(".center").boundingBox())!;
     expect(
       Math.abs(
@@ -225,13 +217,8 @@ for (const width of [390, 1100]) {
     ).toBeLessThan(0.6);
     for (const button of await controls.getByRole("button").all()) {
       const box = (await button.boundingBox())!;
-      const size = await button.evaluate(
-        (element, width) =>
-          element.classList.contains("center") && width === 390 ? 44 : 38,
-        width,
-      );
-      expect(box.width).toBe(size);
-      expect(box.height).toBe(size);
+      expect(box.width).toBe(38);
+      expect(box.height).toBe(38);
     }
 
     await controls.locator('[data-talk-action="microphone"]').click();
@@ -260,5 +247,115 @@ for (const width of [390, 1100]) {
       path: output,
       contentType: "application/json",
     });
+  });
+}
+
+for (const client of [
+  { os: "ios", companion: true, tablet: false, stageType: "full" },
+  { os: "android", companion: true, tablet: false, stageType: "full" },
+  { os: "ios", companion: false, tablet: false, stageType: "full" },
+  { os: "ios", companion: true, tablet: true, stageType: "full" },
+  { os: "ios", companion: true, tablet: false, stageType: "camera_only" },
+] as const) {
+  test(`Talk placement and connection survive both rotations: ${JSON.stringify(client)}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((client) => {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value:
+          client.os === "android"
+            ? "Mozilla/5.0 (Linux; Android 16; Phone) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36"
+            : `Mozilla/5.0 (${client.tablet ? "iPad" : "iPhone"}; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1`,
+      });
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: {
+          mobile: !client.tablet,
+          platform: client.os === "android" ? "Android" : "iOS",
+        },
+      });
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        configurable: true,
+        value: 5,
+      });
+      if (client.companion) Object.assign(window, { externalApp: {} });
+    }, client);
+    const portrait = client.tablet
+      ? { width: 768, height: 1024 }
+      : { width: 390, height: 844 };
+    const landscape = client.tablet
+      ? { width: 1024, height: 768 }
+      : { width: 844, height: 390 };
+    await page.setViewportSize(portrait);
+    await installTalk(page, client.stageType);
+    const talk = page.locator("wzc-two-way-talk");
+    const controls = talk.locator("wzc-two-way-talk-controls");
+    const original = await talk.elementHandle();
+    await controls.locator(".inactive").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            typeof (
+              window as unknown as {
+                talkGeometryFixture: { resolve?: () => void };
+              }
+            ).talkGeometryFixture.resolve,
+        ),
+      )
+      .toBe("function");
+    await page.evaluate(() =>
+      (
+        window as unknown as { talkGeometryFixture: { resolve: () => void } }
+      ).talkGeometryFixture.resolve(),
+    );
+    for (const [index, size] of [portrait, landscape, portrait].entries()) {
+      await page.setViewportSize(size);
+      const overlay =
+        client.stageType === "camera_only" ||
+        (client.companion && !client.tablet && index === 1);
+      await expect(talk).toHaveAttribute(
+        "presentation",
+        overlay ? "overlay" : "standard",
+      );
+      await expect(controls).toHaveAttribute(
+        "presentation",
+        overlay ? "overlay" : "toolbar",
+      );
+      await expect(controls).toHaveAttribute("status", "connected");
+      await expect(
+        page.locator(
+          overlay
+            ? "wzc-camera wzc-two-way-talk"
+            : "wzc-toolbar wzc-two-way-talk",
+        ),
+      ).toHaveCount(1);
+      expect(
+        await talk.evaluate(
+          (element, original) => element === original,
+          original,
+        ),
+      ).toBe(true);
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as { talkGeometryFixture: { closed: number } })
+              .talkGeometryFixture.closed,
+        ),
+      ).toBe(0);
+      const panel = controls.locator(".talk-controls");
+      await expect(panel).toBeVisible();
+      expect((await panel.boundingBox())!.width).toBe(overlay ? 132 : 76);
+    }
+    await controls.locator('[data-talk-action="stop"]').click();
+    await expect(controls).toHaveAttribute("status", "ready");
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { talkGeometryFixture: { closed: number } })
+            .talkGeometryFixture.closed,
+      ),
+    ).toBe(1);
   });
 }

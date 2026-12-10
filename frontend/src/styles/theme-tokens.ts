@@ -606,7 +606,11 @@ export const themeTokens = css`
     --wzc-talk-connecting-color: var(--ha-color-blue-50, #3b82f6);
     --wzc-talk-muted-color: var(--wzc-activity-detection-color);
     --wzc-talk-panel-color: var(--wzc-capability-control-color);
-    --wzc-talk-panel-background: var(--wzc-capability-control-background);
+    --wzc-talk-panel-background: color-mix(
+      in srgb,
+      var(--wzc-capability-control-background) var(--wzc-media-overlay-opacity),
+      transparent
+    );
     --wzc-talk-panel-border-color: var(--wzc-capability-control-border-color);
     --wzc-talk-panel-inline-size: 132px;
     --wzc-talk-active-button-size: 44px;

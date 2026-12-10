@@ -620,7 +620,7 @@ describe("layout composition", () => {
     });
   });
 
-  it("moves light and talk components at the canonical 600px Stage variant", () => {
+  it("keeps Talk in the toolbar while Light moves at the 600px Stage variant", () => {
     const layout = builtInStage(
       normalizeCardConfig({
         cameras: [
@@ -659,7 +659,13 @@ describe("layout composition", () => {
     if (!phone) throw new Error("Expected the built-in phone variant.");
     const phoneCamera = findModule(phone.root, "camera");
     const phoneToolbar = findModule(phone.root, TOOLBAR_MODULE_TYPE);
-    expect(phoneToolbar.slots?.center).toBeUndefined();
+    expect(phoneToolbar.slots?.center).toMatchObject([
+      {
+        componentType: "two_way_talk",
+        config: { presentation: "standard" },
+        id: DEFAULT_TALK_COMPONENT_NODE_ID,
+      },
+    ]);
     expect(
       phoneCamera.slots?.controls?.map(({ componentType, config, id }) => ({
         componentType,
@@ -672,17 +678,17 @@ describe("layout composition", () => {
         config: { presentation: "overlay" },
         id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
       },
-      {
-        componentType: "two_way_talk",
-        config: { presentation: "overlay" },
-        id: DEFAULT_TALK_COMPONENT_NODE_ID,
-      },
     ]);
   });
 
-  it("keeps light and talk on the Camera overlay in every mobile Stage variant", () => {
-    const layout = mobileBuiltInStage(
-      normalizeCardConfig({
+  it.each([
+    { isPhone: true, isCompanionApp: true },
+    { isPhone: true, isCompanionApp: false },
+    { isPhone: false, isCompanionApp: true },
+  ])(
+    "keeps mobile Talk over video only in Companion phone landscape: %o",
+    (client) => {
+      const config = normalizeCardConfig({
         cameras: [
           {
             entity_id: "camera.front",
@@ -690,40 +696,38 @@ describe("layout composition", () => {
             two_way_talk_enabled: true,
           },
         ],
-      }),
-    );
-
-    for (const variantName of ["default", "phone"] as const) {
-      const variant = layout.variants[variantName];
-      if (!variant) throw new Error(`Expected the ${variantName} variant.`);
-      const camera = findModule(variant.root, "camera");
-      const toolbar = findModule(variant.root, TOOLBAR_MODULE_TYPE);
-      expect(toolbar.slots?.center).toBeUndefined();
-      expect(
-        camera.slots?.controls?.map(
-          ({ componentType, config, controlRegion, id }) => ({
-            componentType,
-            config,
-            controlRegion,
-            id,
-          }),
-        ),
-      ).toMatchObject([
-        {
-          componentType: "light_control",
-          config: { presentation: "overlay" },
-          controlRegion: "leading",
-          id: DEFAULT_LIGHT_COMPONENT_NODE_ID,
-        },
-        {
-          componentType: "two_way_talk",
-          config: { presentation: "overlay" },
-          controlRegion: "center",
-          id: DEFAULT_TALK_COMPONENT_NODE_ID,
-        },
-      ]);
-    }
-  });
+      });
+      const layout = mobileBuiltInStage(config, client);
+      for (const name of ["default", "phone"] as const) {
+        const variant = layout.variants[name]!;
+        const camera = findModule(variant.root, "camera");
+        const toolbar = findModule(variant.root, TOOLBAR_MODULE_TYPE);
+        const overlay =
+          client.isPhone && client.isCompanionApp && name === "default";
+        expect(
+          camera.slots?.controls?.filter(
+            ({ componentType }) => componentType === "light_control",
+          ),
+        ).toMatchObject([{ config: { presentation: "overlay" } }]);
+        const cameraTalk =
+          camera.slots?.controls?.filter(
+            ({ componentType }) => componentType === "two_way_talk",
+          ) ?? [];
+        const toolbarTalk =
+          toolbar.slots?.center?.filter(
+            ({ componentType }) => componentType === "two_way_talk",
+          ) ?? [];
+        expect(cameraTalk).toHaveLength(overlay ? 1 : 0);
+        expect(toolbarTalk).toHaveLength(overlay ? 0 : 1);
+        expect([...cameraTalk, ...toolbarTalk]).toMatchObject([
+          {
+            id: DEFAULT_TALK_COMPONENT_NODE_ID,
+            config: { presentation: overlay ? "overlay" : "standard" },
+          },
+        ]);
+      }
+    },
+  );
 
   it("composes provider-resolved PTZ in the trailing controls region", () => {
     const layout = builtInStage(
@@ -1350,8 +1354,11 @@ function builtInStage(config: ReturnType<typeof normalizeCardConfig>) {
   return stage;
 }
 
-function mobileBuiltInStage(config: ReturnType<typeof normalizeCardConfig>) {
-  const stage = createBuiltInStageSet(config).designs.find(({ id }) =>
+function mobileBuiltInStage(
+  config: ReturnType<typeof normalizeCardConfig>,
+  client?: Parameters<typeof createBuiltInStageSet>[1],
+) {
+  const stage = createBuiltInStageSet(config, client).designs.find(({ id }) =>
     id.endsWith(":default-mobile-stage"),
   );
   if (!stage) throw new Error("Expected the built-in mobile stage.");
