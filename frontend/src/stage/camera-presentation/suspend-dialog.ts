@@ -6,6 +6,8 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
+import "../../ui/duration-picker";
+import type { DurationPickerChangeDetail } from "../../ui/duration-picker";
 import { renderIcon } from "../../ui/icons";
 import {
   BottomSheetController,
@@ -42,8 +44,8 @@ export class CameraSuspendDialog extends LitElement {
     this._position(),
   );
   private _positionObserver?: ResizeObserver;
-  private _hours = 1;
-  private _minutes = 0;
+  private _positionFrame?: number;
+  private _durationMinutes = 1;
   private _timerEnabled = false;
   private readonly _switchMotion = new OwnedMotion();
   private readonly _knobMotion = new OwnedMotion();
@@ -119,32 +121,14 @@ export class CameraSuspendDialog extends LitElement {
                 </label>
                 ${
                   this._timerEnabled
-                    ? html`<div class="duration">
-                        <label>
-                          ${this.localize("camera.hours")}
-                          <input
-                            type="number"
-                            inputmode="numeric"
-                            min="0"
-                            max="720"
-                            .value=${String(this._hours)}
-                            ?disabled=${this.pending}
-                            @input=${this._changeHours}
-                          />
-                        </label>
-                        <label>
-                          ${this.localize("camera.minutes")}
-                          <input
-                            type="number"
-                            inputmode="numeric"
-                            min="0"
-                            max="59"
-                            .value=${String(this._minutes)}
-                            ?disabled=${this.pending}
-                            @input=${this._changeMinutes}
-                          />
-                        </label>
-                      </div>`
+                    ? html`<wzc-duration-picker
+                        .value=${this._durationMinutes}
+                        .min=${1}
+                        .max=${720 * 60 + 59}
+                        .disabled=${this.pending}
+                        .localize=${this.localize}
+                        @wzc-duration-picker-change=${this._changeDuration}
+                      ></wzc-duration-picker>`
                     : nothing
                 }`
             : nothing
@@ -222,7 +206,7 @@ export class CameraSuspendDialog extends LitElement {
         this._layer.activate(dialog);
         if (!CLIENT_PROFILE.isPhone) {
           if (typeof ResizeObserver === "function") {
-            this._positionObserver = new ResizeObserver(this._position);
+            this._positionObserver = new ResizeObserver(this._queuePosition);
             this._positionObserver.observe(dialog);
             const card = this._layer.ownerCard;
             if (card) this._positionObserver.observe(card);
@@ -252,7 +236,7 @@ export class CameraSuspendDialog extends LitElement {
   }
 
   private _durationSeconds(): number {
-    return (this._hours * 60 + this._minutes) * 60;
+    return this._durationMinutes * 60;
   }
 
   private readonly _toggleTimer = (event: Event): void => {
@@ -260,13 +244,10 @@ export class CameraSuspendDialog extends LitElement {
     this.requestUpdate();
   };
 
-  private readonly _changeHours = (event: Event): void => {
-    this._hours = clampNumber(event, 0, 720);
-    this.requestUpdate();
-  };
-
-  private readonly _changeMinutes = (event: Event): void => {
-    this._minutes = clampNumber(event, 0, 59);
+  private readonly _changeDuration = (
+    event: CustomEvent<DurationPickerChangeDetail>,
+  ): void => {
+    this._durationMinutes = event.detail.value;
     this.requestUpdate();
   };
 
@@ -352,10 +333,20 @@ export class CameraSuspendDialog extends LitElement {
       centerDialogOnCard(this, dialog);
   };
 
+  private readonly _queuePosition = (): void => {
+    this._positionFrame ??= requestAnimationFrame(() => {
+      this._positionFrame = undefined;
+      this._position();
+    });
+  };
+
   private _stopPositioning(): void {
     this._layer.deactivate();
     this._positionObserver?.disconnect();
     this._positionObserver = undefined;
+    if (this._positionFrame !== undefined)
+      cancelAnimationFrame(this._positionFrame);
+    this._positionFrame = undefined;
     window.removeEventListener("resize", this._position);
     window.removeEventListener("scroll", this._position, true);
   }
@@ -365,12 +356,6 @@ export class CameraSuspendDialog extends LitElement {
     cameraSuspendDialogStyles,
     bottomSheetStyles,
   ];
-}
-
-function clampNumber(event: Event, minimum: number, maximum: number): number {
-  const value = Number((event.currentTarget as HTMLInputElement).value);
-  if (!Number.isFinite(value)) return minimum;
-  return Math.min(maximum, Math.max(minimum, Math.trunc(value)));
 }
 
 if (!customElements.get(CAMERA_SUSPEND_DIALOG_TAG)) {

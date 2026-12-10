@@ -91,6 +91,38 @@ async function fixture(phone = false) {
 }
 
 describe("Suspend confirmation lifecycle", () => {
+  it.each([
+    [1, 60],
+    [2, 120],
+  ])(
+    "defaults to one minute and submits %s minute(s) as %s seconds",
+    async (minutes, seconds) => {
+      const f = await fixture();
+      const toggle = f.dialog.querySelector<HTMLInputElement>(
+        'input[role="switch"]',
+      )!;
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event("change"));
+      await f.element.updateComplete;
+      const picker = f.dialog.querySelector("wzc-duration-picker")!;
+      await picker.updateComplete;
+      expect(picker.value).toBe(1);
+      expect(picker.min).toBe(1);
+      if (minutes !== 1)
+        picker.dispatchEvent(
+          new CustomEvent("wzc-duration-picker-change", {
+            detail: { value: minutes },
+          }),
+        );
+      f.dialog
+        .querySelector<HTMLButtonElement>('button[type="submit"]')!
+        .click();
+      expect(f.confirm.mock.calls[0]?.[0]).toMatchObject({
+        detail: { suspended: true, resumeAfterSeconds: seconds },
+      });
+    },
+  );
+
   it.each([false, true])(
     "uses a leading close button without confirming, phone=%s",
     async (phone) => {

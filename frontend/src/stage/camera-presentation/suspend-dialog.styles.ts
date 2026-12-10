@@ -126,29 +126,9 @@ export const cameraSuspendDialogStyles = css`
     outline-offset: 2px;
   }
 
-  .duration {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
   label {
-    display: grid;
-    gap: 0.35rem;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
-  }
-
-  input[type="number"] {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-block-size: 2.75rem;
-    padding-inline: 0.75rem;
-    color: var(--wzc-color-text-1);
-    background: var(--wzc-color-surface);
-    border: 1px solid var(--wzc-color-border-control);
-    border-radius: var(--wzc-radius-medium);
-    font: inherit;
   }
 
   footer {
@@ -185,9 +165,12 @@ export const cameraSuspendDialogStyles = css`
     background: var(--wzc-color-surface-secondary);
   }
 
-  button:disabled,
-  input:disabled {
+  button:disabled {
     cursor: not-allowed;
     opacity: 0.55;
+  }
+
+  input:disabled {
+    cursor: not-allowed;
   }
 `;

@@ -15768,7 +15768,13 @@ test("restores controls after pre-editor and retains a replaced live connection"
   const suspendDialog = page.locator("wzc-camera-suspend-dialog dialog");
   await expect(suspendDialog).toBeVisible();
   await suspendDialog.locator('input[role="switch"]').check();
-  await expect(suspendDialog.locator('input[type="number"]')).toHaveCount(2);
+  await expect(suspendDialog.getByRole("spinbutton")).toHaveCount(2);
+  await expect(
+    suspendDialog.getByRole("spinbutton", { name: "Hours", exact: true }),
+  ).toHaveValue("00");
+  await expect(
+    suspendDialog.getByRole("spinbutton", { name: "Minutes", exact: true }),
+  ).toHaveValue("01");
   await suspendDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(suspendDialog).toBeHidden();
   await liveViewport.hover();

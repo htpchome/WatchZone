@@ -257,3 +257,44 @@ for (const platform of ["iOS", "Android"] as const) {
     expect(await commandCount(page)).toBe(0);
   });
 }
+
+test("automatic resume defaults to one minute and uses the duration wheels", async ({
+  page,
+}) => {
+  await install(page);
+  await open(page);
+  // Keep fake streams parked while exercising the real Suspend task and runtime command.
+  await page
+    .locator("wzc-camera-suspend-dialog")
+    .first()
+    .evaluate(async (element) => {
+      const dialog = element as HTMLElement & {
+        currentSuspended: boolean;
+        updateComplete: Promise<unknown>;
+      };
+      dialog.currentSuspended = false;
+      await dialog.updateComplete;
+    });
+  const dialog = dialogFor(page);
+  await dialog.getByRole("switch").check();
+  const hours = dialog.getByRole("spinbutton", { name: "Hours", exact: true });
+  const minutes = dialog.getByRole("spinbutton", {
+    name: "Minutes",
+    exact: true,
+  });
+  await expect(hours).toHaveValue("00");
+  await expect(minutes).toHaveValue("01");
+  await minutes.fill("2");
+  await minutes.press("Enter");
+  await expect(dialog).toBeVisible();
+  expect(await commandCount(page)).toBe(0);
+  await dialog
+    .getByRole("button", { name: "Suspend camera", exact: true })
+    .click();
+  await expect(dialogFor(page)).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { suspendCalls: unknown[] }).suspendCalls[0],
+    ),
+  ).toMatchObject({ suspended: true, resume_after_seconds: 120 });
+});
