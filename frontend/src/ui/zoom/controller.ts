@@ -17,7 +17,10 @@ interface CompletedActivation {
 }
 
 export interface ZoomControllerOptions {
-  readonly onActivation?: (input: "pointer" | "touch") => void;
+  readonly onActivation?: (
+    input: "pointer" | "touch",
+    doubleActivation: boolean,
+  ) => void;
   readonly onTouchInteraction?: () => void;
 }
 
@@ -28,6 +31,8 @@ export class ZoomController implements ReactiveController {
   private _lastActivation?: CompletedActivation;
   private _lastZoomActivationTime = Number.NEGATIVE_INFINITY;
   private _touchClickPending = false;
+  private _touchDoubleActivationPending = false;
+  private _ignoreClick = false;
   private readonly _touch: ZoomTouchGestureInterpreter;
   private readonly _zoom: ZoomTransformController;
 
@@ -129,6 +134,8 @@ export class ZoomController implements ReactiveController {
 
   public readonly handlePointerDown = (event: PointerEvent): void => {
     this._touchClickPending = false;
+    this._touchDoubleActivationPending = false;
+    this._ignoreClick = false;
     if (mediaInteractionOriginatesFromControl(event)) this._clearActivation();
     if (this._touch.handlePointerDown(event)) return;
     this._zoom.handlePointerDown(event);
@@ -136,22 +143,31 @@ export class ZoomController implements ReactiveController {
 
   public readonly handlePointerMove = (event: PointerEvent): void => {
     if (this._touch.handlePointerMove(event)) {
-      if (this._zoom.interacting) this._clearActivation();
+      if (this._zoom.gestureMoved) this._clearActivation();
       if (this._zoom.interacting) this._options.onTouchInteraction?.();
       return;
     }
     this._zoom.handlePointerMove(event);
-    if (this._zoom.interacting) this._clearActivation();
+    if (this._zoom.gestureMoved) {
+      this._ignoreClick = true;
+      this._clearActivation();
+    }
   };
 
   public readonly handlePointerUp = (event: PointerEvent): void => {
     if (this._touch.handlePointerUp(event)) {
       if (this._touch.consumeSurfaceActivation()) {
         this._touchClickPending = true;
-        if (this._completeActivation(event.clientX, event.clientY)) {
+        const doubleActivation = this._completeActivation(
+          event.clientX,
+          event.clientY,
+        );
+        this._touchDoubleActivationPending = doubleActivation;
+        if (doubleActivation) {
+          this._options.onActivation?.("touch", true);
           event.preventDefault();
         }
-      }
+      } else this._ignoreClick = true;
       this._surface?.blur();
       return;
     }
@@ -160,6 +176,7 @@ export class ZoomController implements ReactiveController {
 
   public readonly handlePointerCancel = (event: PointerEvent): void => {
     this._touchClickPending = false;
+    this._ignoreClick = true;
     this._clearActivation();
     if (this._touch.handlePointerCancel(event)) return;
     this._zoom.handlePointerCancel(event);
@@ -168,6 +185,7 @@ export class ZoomController implements ReactiveController {
   public readonly handleLostPointerCapture = (event: PointerEvent): void => {
     if (this._touch.handleLostPointerCapture(event)) {
       this._touchClickPending = false;
+      this._ignoreClick = true;
       this._clearActivation();
       return;
     }
@@ -175,23 +193,29 @@ export class ZoomController implements ReactiveController {
   };
 
   public readonly handleClick = (event: MouseEvent): void => {
+    if (this._touchClickPending) {
+      this._touchClickPending = false;
+      // Reveal only after this click's target is fixed, so the first touch
+      // cannot activate a control that it has just made visible.
+      if (!this._touchDoubleActivationPending)
+        this._options.onActivation?.("touch", false);
+      this._touchDoubleActivationPending = false;
+      return;
+    }
     if (mediaInteractionOriginatesFromControl(event)) {
       this._clearActivation();
       return;
     }
-    const touchActivation = this._touchClickPending;
-    this._touchClickPending = false;
-    if (
-      !touchActivation &&
-      this._completeActivation(event.clientX, event.clientY)
-    ) {
-      event.preventDefault();
-    }
-    if (touchActivation) {
-      this._options.onActivation?.("touch");
+    if (this._ignoreClick) {
+      this._ignoreClick = false;
       return;
     }
-    this._options.onActivation?.("pointer");
+    const doubleActivation = this._completeActivation(
+      event.clientX,
+      event.clientY,
+    );
+    if (doubleActivation) event.preventDefault();
+    this._options.onActivation?.("pointer", doubleActivation);
   };
 
   public readonly handleWheel = (event: WheelEvent): void =>
@@ -212,6 +236,7 @@ export class ZoomController implements ReactiveController {
       this.handleLostPointerCapture,
     );
     surface.addEventListener("click", this.handleClick);
+    surface.addEventListener("click", this._consumeZoomTouchClick, true);
     surface.addEventListener("wheel", this.handleWheel);
     surface.addEventListener("keydown", this.handleKeyDown);
     surface.addEventListener("dblclick", this._preventNativeDoubleClick, true);
@@ -229,6 +254,7 @@ export class ZoomController implements ReactiveController {
       this.handleLostPointerCapture,
     );
     surface.removeEventListener("click", this.handleClick);
+    surface.removeEventListener("click", this._consumeZoomTouchClick, true);
     surface.removeEventListener("wheel", this.handleWheel);
     surface.removeEventListener("keydown", this.handleKeyDown);
     surface.removeEventListener(
@@ -248,6 +274,14 @@ export class ZoomController implements ReactiveController {
       this._zoom.handleDoubleClick(event);
     }
     event.stopPropagation();
+  };
+
+  private readonly _consumeZoomTouchClick = (event: MouseEvent): void => {
+    if (!this._touchClickPending || !this._touchDoubleActivationPending) return;
+    this._touchClickPending = false;
+    this._touchDoubleActivationPending = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   };
 
   private _completeActivation(clientX: number, clientY: number): boolean {
@@ -281,5 +315,7 @@ export class ZoomController implements ReactiveController {
     this._clearActivation();
     this._lastZoomActivationTime = Number.NEGATIVE_INFINITY;
     this._touchClickPending = false;
+    this._touchDoubleActivationPending = false;
+    this._ignoreClick = false;
   }
 }

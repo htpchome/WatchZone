@@ -56,6 +56,8 @@
   "camera.suspend_question": "¿Suspender cámara?",
   "camera.resume_question": "¿Reanudar cámara?",
   "camera.automatically_resume": "Reanudar automáticamente",
+  "duration_picker.increase": "Incrementar {unit}",
+  "duration_picker.decrease": "Disminuir {unit}",
   "duration_picker.hours": "Horas",
   "duration_picker.minutes": "Minutos",
   "camera.suspended": "Cámara suspendida",

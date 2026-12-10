@@ -143,6 +143,73 @@ function stubAnimationFrames(): Map<number, FrameRequestCallback> {
 }
 
 describe("camera media zoom", () => {
+  it("keeps slight pointer movement clickable while excluding real pan completion", () => {
+    const surface = createSurface();
+    const activation = vi.fn();
+    const controller = new ZoomController(createHost(), {
+      onActivation: activation,
+    });
+    controller.attach(surface);
+    controller.setMediaDimensions(400, 225);
+    controller.zoomBy("in");
+    for (const distance of [2, 30]) {
+      surface.dispatchEvent(
+        pointerEvent("pointerdown", {
+          clientX: 200,
+          clientY: 100,
+          pointerType: "mouse",
+          pointerId: 1,
+          buttons: 1,
+        }),
+      );
+      surface.dispatchEvent(
+        pointerEvent("pointermove", {
+          clientX: 200 + distance,
+          clientY: 100,
+          pointerType: "mouse",
+          pointerId: 1,
+          buttons: 1,
+        }),
+      );
+      surface.dispatchEvent(
+        pointerEvent("pointerup", {
+          clientX: 200 + distance,
+          clientY: 100,
+          pointerType: "mouse",
+          pointerId: 1,
+          buttons: 0,
+        }),
+      );
+      surface.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          clientX: 200 + distance,
+          clientY: 100,
+        }),
+      );
+    }
+    expect(activation.mock.calls).toEqual([["pointer", false]]);
+    controller.hostDisconnected();
+  });
+
+  it("normalizes touch release once and ignores its compatibility click while reporting double activation", () => {
+    const surface = createSurface();
+    const activation = vi.fn();
+    const controller = new ZoomController(createHost(), {
+      onActivation: activation,
+    });
+    controller.attach(surface);
+    tap(surface, "touch");
+    expect(activation.mock.calls).toEqual([["touch", false]]);
+    tap(surface, "touch");
+    expect(activation.mock.calls).toEqual([
+      ["touch", false],
+      ["touch", true],
+    ]);
+    expect(controller.scale).toBe(2);
+    controller.hostDisconnected();
+  });
+
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();

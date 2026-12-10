@@ -6,6 +6,7 @@ import {
 import { englishLocalize, type LocalizeFunction } from "../core/localization";
 import { motionDurations, motionEasings, OwnedMotion } from "./motion";
 import { durationPickerStyles } from "./duration-picker.styles";
+import { renderIcon } from "./icons";
 
 type Unit = "hours" | "minutes";
 export interface DurationPickerChangeDetail {
@@ -34,11 +35,13 @@ export class DurationPicker extends LitElement {
     unit: Unit;
     pointerId: number;
     startY: number;
+    startValue: number;
     steps: number;
     offset: number;
     moved: boolean;
     wheel: HTMLElement;
     row: number;
+    touchTarget?: HTMLElement;
   };
   private _dragFrame?: number;
   private readonly _motion = {
@@ -65,7 +68,10 @@ export class DurationPicker extends LitElement {
     const label = this.localize(`duration_picker.${unit}`);
     const value = this._part(this._bounded(this.value), unit);
     const limits = this._limits(unit);
-    return html`<div class="unit">
+    return html`<div class=${`unit ${unit}`}>
+      <div class="steppers">
+        ${this._chevron(unit, 1, label)} ${this._chevron(unit, -1, label)}
+      </div>
       <div
         class="wheel"
         data-unit=${unit}
@@ -106,6 +112,28 @@ export class DurationPicker extends LitElement {
       </div>
       <label for=${unit}>${label}</label>
     </div>`;
+  }
+
+  private _chevron(unit: Unit, direction: -1 | 1, unitLabel: string) {
+    const next = this._bounded(this.value) + direction * this._step(unit);
+    const label = this.localize(
+      direction === 1 ? "duration_picker.increase" : "duration_picker.decrease",
+      { unit: unitLabel },
+    );
+    return html`<button
+      class="stepper"
+      type="button"
+      tabindex="-1"
+      title=${label}
+      aria-label=${label}
+      ?disabled=${this.disabled || next < this.min || next > this.max}
+      @click=${() => {
+        this._commitEdit();
+        this._change(this.value + direction * this._step(unit));
+      }}
+    >
+      ${renderIcon(direction === 1 ? "chevronUp" : "chevronDown")}
+    </button>`;
   }
 
   private _neighbor(unit: Unit, direction: -1 | 1, label: string) {
@@ -249,12 +277,23 @@ export class DurationPicker extends LitElement {
       unit,
       pointerId: event.pointerId,
       startY: event.clientY,
+      startValue: this._bounded(this.value),
       steps: 0,
       offset: 0,
       moved: false,
       wheel: event.currentTarget as HTMLElement,
       row: this._row(event.currentTarget as HTMLElement),
+      touchTarget:
+        event.pointerType === "touch" || event.pointerType === "pen"
+          ? (event.target as HTMLElement)
+          : undefined,
     };
+    // Own touch contact before an input can start native text selection or open
+    // the keyboard. A completed tap still enters the field or selects a value.
+    if (this._drag.touchTarget) {
+      event.preventDefault();
+      this._drag.wheel.setPointerCapture(event.pointerId);
+    }
   }
   private readonly _moveDrag = (event: PointerEvent): void => {
     const drag = this._drag;
@@ -263,14 +302,16 @@ export class DurationPicker extends LitElement {
     if (!drag.moved && Math.abs(distance) < 8) return;
     if (!drag.moved) {
       this._commitEdit();
+      drag.startValue = this._bounded(this.value);
       (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
       drag.moved = true;
-      drag.wheel.setPointerCapture(event.pointerId);
+      if (!drag.wheel.hasPointerCapture(event.pointerId))
+        drag.wheel.setPointerCapture(event.pointerId);
     }
     event.preventDefault();
     const row = drag.row;
     const steps = Math.trunc(-distance / row);
-    this._change(this.value + (steps - drag.steps) * this._step(drag.unit));
+    this._change(drag.startValue + steps * this._step(drag.unit));
     drag.steps = steps;
     drag.offset = distance + steps * row;
     this._dragFrame ??= requestAnimationFrame(this._renderDrag);
@@ -283,14 +324,23 @@ export class DurationPicker extends LitElement {
   };
   private readonly _endDrag = (event: PointerEvent): void => {
     if (this._drag?.pointerId !== event.pointerId) return;
+    const tapTarget = !this._drag.moved ? this._drag.touchTarget : undefined;
     if (this._drag.moved) {
       event.preventDefault();
       const drag = this._drag;
       const extra = Math.round(-drag.offset / drag.row);
-      this._change(this.value + extra * this._step(drag.unit));
+      this._change(
+        drag.startValue + (drag.steps + extra) * this._step(drag.unit),
+      );
       drag.offset += extra * drag.row;
     }
     this._stopDrag(true);
+    if (tapTarget) {
+      if (tapTarget instanceof HTMLInputElement) tapTarget.focus();
+      else if (tapTarget instanceof HTMLButtonElement && !tapTarget.disabled)
+        tapTarget.click();
+      this._suppressClick = true;
+    }
   };
   private readonly _cancelDrag = (event: PointerEvent): void => {
     if (this._drag?.pointerId === event.pointerId) this._stopDrag(true);
@@ -317,7 +367,7 @@ export class DurationPicker extends LitElement {
           duration: motionDurations.fast,
           ease: motionEasings.out,
           onComplete: () => {
-            if (this._drag) return;
+            if (this._drag?.unit === drag.unit) return;
             this._motion[drag.unit].cancel();
             track.style.removeProperty("transform");
           },

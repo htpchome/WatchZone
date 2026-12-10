@@ -80,6 +80,10 @@ export class ZoomTransformController implements ReactiveController {
     return this._interacting;
   }
 
+  public get gestureMoved(): boolean {
+    return this._gestureMoved;
+  }
+
   public get stageResizeActive(): boolean {
     return this._stageResizeStart !== undefined;
   }

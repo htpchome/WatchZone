@@ -18,7 +18,7 @@ export const durationPickerStyles = css`
   }
   .selection {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: var(--wzc-duration-row-size);
     inset-block-start: var(--wzc-duration-row-size);
     block-size: var(--wzc-duration-row-size);
     border-radius: var(--wzc-radius-medium);
@@ -27,8 +27,34 @@ export const durationPickerStyles = css`
     z-index: -1;
   }
   .unit {
+    display: grid;
+    grid-template-columns: var(--wzc-duration-row-size) minmax(0, 1fr);
     min-inline-size: 0;
     text-align: center;
+  }
+  .unit.minutes {
+    grid-template-columns: minmax(0, 1fr) var(--wzc-duration-row-size);
+  }
+  .hours .wheel,
+  .hours label {
+    grid-column: 2;
+  }
+  .minutes .wheel,
+  .minutes label {
+    grid-column: 1;
+  }
+  .wheel,
+  .steppers {
+    display: grid;
+    gap: 8px;
+    grid-row: 1;
+  }
+  .steppers {
+    align-self: center;
+    grid-column: 1;
+  }
+  .minutes .steppers {
+    grid-column: 2;
   }
   .wheel {
     block-size: calc(3 * var(--wzc-duration-row-size));
@@ -67,6 +93,19 @@ export const durationPickerStyles = css`
     color: var(--wzc-color-text-3);
     cursor: default;
   }
+  .values button:disabled {
+    pointer-events: none;
+  }
+  .stepper {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+  }
+  .stepper svg {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
   input {
     color: var(--wzc-color-text-1);
     font-size: 1.5rem;
@@ -75,7 +114,8 @@ export const durationPickerStyles = css`
     user-select: text;
     -webkit-user-select: text;
   }
-  input:focus-visible {
+  input:focus-visible,
+  button:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -2px;
   }
@@ -98,6 +138,7 @@ export const durationPickerStyles = css`
     font-size: 1.5rem;
   }
   label {
+    grid-row: 2;
     display: block;
     padding-block-start: 0.125rem;
     color: var(--wzc-color-text-2);

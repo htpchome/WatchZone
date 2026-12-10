@@ -276,6 +276,8 @@
   "camera.suspend_warning": "Warning: Suspending this camera disables live view, recording, and detections in Frigate, Home Assistant, and {app}. It does not stop recording to the camera's storage or direct live connections through go2rtc. {app} preserves the suspension across Home Assistant or Frigate restarts until you resume it or its timer expires.",
   "camera.automatically_resume": "Automatically resume",
   "duration_picker.label": "Duration",
+  "duration_picker.increase": "Increase {unit}",
+  "duration_picker.decrease": "Decrease {unit}",
   "duration_picker.hours": "Hours",
   "duration_picker.minutes": "Minutes",
   "camera.suspending_progress": "Suspending…",

@@ -72,6 +72,7 @@ export class ZoomTouchGestureInterpreter {
       contact.moved = true;
     }
     this._zoom.handlePointerMove(event);
+    if (this._zoom.gestureMoved) contact.moved = true;
     return true;
   }
 

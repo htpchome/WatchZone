@@ -5,6 +5,7 @@ export const MEDIA_OVERLAY_HIDE_DELAY_MS = 2500;
 export interface MediaOverlayVisibilityOptions {
   readonly dismissOnOutsidePointer?: boolean;
   readonly hideAfterDelayWhileHovered?: boolean;
+  readonly revealOnPointerDown?: boolean;
   readonly onVisibilityChange?: (visible: boolean) => void;
 }
 
@@ -19,6 +20,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   private readonly _holds = new Set<symbol>();
   private _hideTimer?: ReturnType<typeof setTimeout>;
   private _hovered = false;
+  private _dismissedBySurface = false;
   private _interactionRoot?: HTMLElement;
   private _interactionEnabled = true;
   private _pointerFocusPending = false;
@@ -84,8 +86,20 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   }
 
   public reveal(): void {
+    this._dismissedBySurface = false;
     this._show();
     this._scheduleHide();
+  }
+
+  /** Explicit live-video dismissal wins over the existing pointer hover. */
+  public toggleFromSurface(input: "pointer" | "touch"): void {
+    if (!this._interactionEnabled || !this._active) return;
+    if (this.visible) {
+      this._dismissedBySurface = true;
+      this._focused = false;
+      this.hide();
+    } else if (input === "touch") this.revealFromTouch();
+    else this.reveal();
   }
 
   /** Touch must use its timer even after a browser leaves stale hover/focus. */
@@ -94,6 +108,11 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._hovered = false;
     this._focused = false;
     this.reveal();
+  }
+
+  /** Pan and pinch may refresh visibility, but do not undo explicit dismissal. */
+  public revealFromTouchGesture(): void {
+    if (!this._dismissedBySurface) this.revealFromTouch();
   }
 
   public hide(): void {
@@ -109,6 +128,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     if (!this._active) return () => undefined;
     const hold = Symbol("media-overlay-hold");
     this._holds.add(hold);
+    this._dismissedBySurface = false;
     this._show();
     return (options) => {
       if (!this._holds.delete(hold)) return;
@@ -120,6 +140,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
     this._interactionRoot = event.currentTarget as HTMLElement;
+    this._dismissedBySurface = false;
     this._hovered = true;
     this._show();
     if (this._options.hideAfterDelayWhileHovered) this._scheduleHide();
@@ -148,6 +169,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   public readonly handlePointerMove = (event: PointerEvent): void => {
     if (!this._interactionEnabled) return;
     if (event.pointerType === "touch") return;
+    if (this._dismissedBySurface) return;
     this._interactionRoot = event.currentTarget as HTMLElement;
     this._hovered = true;
     this._show();
@@ -166,7 +188,11 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     queueMicrotask(() => {
       this._pointerFocusPending = false;
     });
-    this._show();
+    if (
+      this._options.revealOnPointerDown !== false &&
+      !this._dismissedBySurface
+    )
+      this._show();
   };
 
   public readonly handlePointerEnd = (event: PointerEvent): void => {
@@ -184,6 +210,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
       return;
     }
     this._focused = true;
+    this._dismissedBySurface = false;
     this._show();
   };
 
@@ -249,6 +276,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._clearHideTimer();
     this._focused = false;
     this._hovered = false;
+    this._dismissedBySurface = false;
     if (clearHolds) this._holds.clear();
     this._interactionRoot = undefined;
     this._pointerFocusPending = false;

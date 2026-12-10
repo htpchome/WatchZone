@@ -137,16 +137,19 @@ export class CameraLivePresentation extends LitElement {
   private readonly _deviceProfile = new DeviceProfileController(this);
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     dismissOnOutsidePointer: true,
+    revealOnPointerDown: false,
     onVisibilityChange: (visible) => this._emitOverlayVisibility(visible),
   });
   private readonly _zoom = new ZoomController(this, {
-    onActivation: (input) => {
+    onActivation: (input, doubleActivation) => {
       if (!this.overlayInteractionEnabled) return;
-      if (input === "touch") this._overlay.revealFromTouch();
+      if (!doubleActivation) this._overlay.toggleFromSurface(input);
+      else if (input === "touch") this._overlay.revealFromTouch();
       else this._overlay.reveal();
     },
     onTouchInteraction: () => {
-      if (this.overlayInteractionEnabled) this._overlay.revealFromTouch();
+      if (this.overlayInteractionEnabled)
+        this._overlay.revealFromTouchGesture();
     },
   });
   private readonly _controls = new CameraLiveControlController(this, {

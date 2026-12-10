@@ -10912,6 +10912,15 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
           (mobileResizeHandleBox.y + mobileResizeHandleBox.height),
       ).toBeCloseTo(0, 1);
 
+      // A surface tap now toggles visibility; arrange the hidden state before
+      // checking that the next touch reveals the portable light control.
+      await page.locator("body").dispatchEvent("pointerdown", {
+        button: 0,
+        isPrimary: true,
+        pointerId: 97,
+        pointerType: "touch",
+      });
+      await expect(lightButton).toBeHidden();
       await selectedLiveViewport.dispatchEvent("pointerdown", {
         isPrimary: true,
         pointerId: 98,

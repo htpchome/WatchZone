@@ -27,6 +27,29 @@ async function fixture(value = 1, min = 1, max = 720 * 60 + 59) {
 }
 
 describe("Reusable duration picker", () => {
+  it("steps with localized chevrons, respects bounds and keeps typing as two tab stops", async () => {
+    const f = await fixture(1, 1, 61);
+    const buttons = [
+      ...f.picker.shadowRoot!.querySelectorAll<HTMLButtonElement>(".stepper"),
+    ];
+    expect(buttons.map((button) => button.title)).toEqual([
+      "Increase Hours",
+      "Decrease Hours",
+      "Increase Minutes",
+      "Decrease Minutes",
+    ]);
+    buttons[0].click();
+    await f.picker.updateComplete;
+    expect(f.picker.value).toBe(61);
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[2].disabled).toBe(true);
+    buttons[1].click();
+    await f.picker.updateComplete;
+    expect(f.picker.value).toBe(1);
+    expect(buttons[3].disabled).toBe(true);
+    expect(buttons.every((button) => button.tabIndex === -1)).toBe(true);
+  });
+
   it("publishes whole minutes only for user changes and carries minutes across hours", async () => {
     const f = await fixture(59);
     expect(f.changed).not.toHaveBeenCalled();

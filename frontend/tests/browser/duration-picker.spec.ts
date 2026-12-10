@@ -1,5 +1,5 @@
 import type { DurationPicker } from "../../src/ui/duration-picker";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 
 async function install(page: Page, dark = false, width = 390) {
   await page.goto("/");
@@ -143,8 +143,142 @@ for (const dark of [false, true]) {
   });
 }
 
+test("chevrons step the wheels without adding height or submitting a form", async ({
+  page,
+}) => {
+  await install(page);
+  const picker = pickerFor(page);
+  const minutes = page.getByRole("spinbutton", {
+    name: "Minutes",
+    exact: true,
+  });
+  await picker
+    .getByRole("button", { name: "Increase Minutes", exact: true })
+    .click();
+  await expect(minutes).toHaveValue("02");
+  await picker
+    .getByRole("button", { name: "Decrease Minutes", exact: true })
+    .click();
+  await expect(minutes).toHaveValue("01");
+  await expect(
+    picker.getByRole("button", { name: "Decrease Minutes", exact: true }),
+  ).toBeDisabled();
+  await picker
+    .getByRole("button", { name: "Increase Hours", exact: true })
+    .click();
+  await expect(
+    page.getByRole("spinbutton", { name: "Hours", exact: true }),
+  ).toHaveValue("01");
+});
+
+async function touchStroke(
+  page: Page,
+  browserName: string,
+  wheel: Locator,
+  points: readonly { x: number; y: number }[],
+) {
+  if (browserName === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [points[0]],
+    });
+    for (const point of points.slice(1))
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [point],
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await cdp.detach();
+  } else
+    await wheel.evaluate((element, points) => {
+      element.setPointerCapture = () => undefined;
+      const first = points[0];
+      const root = element.getRootNode() as ShadowRoot;
+      const target = root.elementFromPoint(first.x, first.y) ?? element;
+      const base = {
+        bubbles: true,
+        composed: true,
+        pointerId: 9,
+        pointerType: "touch",
+        button: 0,
+      };
+      target.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          ...base,
+          clientX: first.x,
+          clientY: first.y,
+        }),
+      );
+      for (const point of points.slice(1))
+        element.dispatchEvent(
+          new PointerEvent("pointermove", {
+            ...base,
+            clientX: point.x,
+            clientY: point.y,
+          }),
+        );
+      const last = points[points.length - 1];
+      element.dispatchEvent(
+        new PointerEvent("pointerup", {
+          ...base,
+          clientX: last.x,
+          clientY: last.y,
+        }),
+      );
+    }, points);
+}
+
 test.describe("touch duration wheels", () => {
   test.use({ hasTouch: true });
+  test("scrolling starts over dimmed values, reverses at a bound, and leaves tapping for entry", async ({
+    page,
+    browserName,
+  }) => {
+    await install(page);
+    await pickerFor(page).evaluate((element) => {
+      (
+        (element.getRootNode() as ShadowRoot).host as HTMLElement
+      ).style.marginBlockStart = "80px";
+    });
+    const wheel = pickerFor(page).locator('[data-unit="minutes"]');
+    const input = page.getByRole("spinbutton", {
+      name: "Minutes",
+      exact: true,
+    });
+    const box = (await wheel.boundingBox())!;
+    const x = box.x + box.width / 2,
+      y = box.y + 22;
+    await touchStroke(page, browserName, wheel, [
+      { x, y },
+      { x, y: y + 44 },
+      { x, y: y - 44 },
+    ]);
+    await expect(input).toHaveValue("02");
+    await expect(input).not.toBeFocused();
+    await expect
+      .poll(() =>
+        pickerFor(page).evaluate(
+          (element) => element.getAnimations({ subtree: true }).length,
+        ),
+      )
+      .toBe(0);
+    const inputBox = (await input.boundingBox())!;
+    await page.touchscreen.tap(
+      inputBox.x + inputBox.width / 2,
+      inputBox.y + inputBox.height / 2,
+    );
+    await expect(input).toBeFocused();
+    await input.fill("5");
+    await input.press("Enter");
+    await pickerFor(page)
+      .getByRole("button", { name: "Increase Minutes", exact: true })
+      .tap();
+    await expect(input).toHaveValue("06");
+  });
   test("touch tap and drag do not scroll the parent or repeat after cancellation", async ({
     page,
     browserName,
@@ -160,41 +294,10 @@ test.describe("touch duration wheels", () => {
     const box = (await wheel.boundingBox())!;
     const x = box.x + box.width / 2,
       y = box.y + box.height / 2;
-    if (browserName === "chromium") {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x, y }],
-      });
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x, y: y - 44 }],
-      });
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
-      await cdp.detach();
-    } else {
-      await wheel.evaluate((element) => {
-        element.setPointerCapture = () => undefined;
-        const base = {
-          bubbles: true,
-          composed: true,
-          pointerId: 9,
-          pointerType: "touch",
-          button: 0,
-          clientY: 100,
-        };
-        element.dispatchEvent(new PointerEvent("pointerdown", base));
-        element.dispatchEvent(
-          new PointerEvent("pointermove", { ...base, clientY: 56 }),
-        );
-        element.dispatchEvent(
-          new PointerEvent("pointerup", { ...base, clientY: 56 }),
-        );
-      });
-    }
+    await touchStroke(page, browserName, wheel, [
+      { x, y },
+      { x, y: y - 44 },
+    ]);
     await expect(minutes).toHaveValue("03");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await wheel.evaluate((element) => {

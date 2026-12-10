@@ -29,6 +29,37 @@ function pointerEvent(
 }
 
 describe("media overlay visibility controller", () => {
+  it("keeps explicit surface dismissal hidden through movement and pointer down until a new hover", () => {
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      revealOnPointerDown: false,
+    });
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    controller.toggleFromSurface("pointer");
+    expect(controller.visible).toBe(false);
+    controller.handlePointerMove(pointerEvent("mouse"));
+    controller.handlePointerDown(pointerEvent("mouse"));
+    expect(controller.visible).toBe(false);
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    expect(controller.visible).toBe(true);
+  });
+
+  it("toggles completed touch taps and clears dismissal on an explicit reveal", () => {
+    const controller = new MediaOverlayVisibilityController(new TestHost());
+    controller.toggleFromSurface("touch");
+    expect(controller.visible).toBe(true);
+    controller.toggleFromSurface("touch");
+    expect(controller.visible).toBe(false);
+    controller.revealFromTouchGesture();
+    expect(controller.visible).toBe(false);
+    controller.handlePointerMove(pointerEvent("mouse"));
+    expect(controller.visible).toBe(false);
+    controller.toggleFromSurface("touch");
+    expect(controller.visible).toBe(true);
+    controller.toggleFromSurface("touch");
+    controller.reveal();
+    expect(controller.visible).toBe(true);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });

@@ -413,7 +413,7 @@ test("volume hover dismissal allows crossing the gap and resets over either cont
   await expect(mute).toBeVisible();
 });
 
-test("touching video dismisses volume before the common overlay timer", async ({
+test("touching video dismisses volume and the live controls", async ({
   browser,
 }) => {
   const context = await browser.newContext({ hasTouch: true });
@@ -425,7 +425,7 @@ test("touching video dismisses volume before the common overlay timer", async ({
     await expect(panel).toBeVisible();
     await page.touchscreen.tap(100, 100);
     await expect(panel).toBeHidden();
-    await expect(live.locator('[data-control="mute"]')).toBeVisible();
+    await expect(live.locator('[data-control="mute"]')).toBeHidden();
   } finally {
     await context.close();
   }
@@ -452,4 +452,52 @@ test("an open volume panel follows viewport scrolling and closes on removal", as
     .toBeCloseTo(8, 1);
   await live.evaluate((element) => element.remove());
   await expect(page.locator(":popover-open")).toHaveCount(0);
+});
+
+test("single video click dismisses hovered controls until a new hover or activation", async ({
+  page,
+}) => {
+  const live = await installOverlay(page, 600);
+  const mute = live.locator('[data-control="mute"]');
+  await page.mouse.move(100, 100);
+  await expect(mute).toBeVisible();
+  await page.mouse.click(100, 100);
+  await expect(mute).toBeHidden();
+  await page.mouse.move(130, 110);
+  await page.waitForTimeout(300);
+  await expect(mute).toBeHidden();
+  await page.waitForTimeout(200);
+  await page.mouse.click(130, 110);
+  await expect(mute).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.mouse.click(130, 110);
+  await expect(mute).toBeHidden();
+  await page.mouse.move(10, 850);
+  await page.mouse.move(150, 100);
+  await expect(mute).toBeVisible();
+  await live.locator('[data-control="mute"]').click();
+  await expect(mute).toBeVisible();
+});
+
+test.describe("live surface touch toggle", () => {
+  test.use({ hasTouch: true });
+  test("completed touch hides and reveals once, and double tap zoom still reveals", async ({
+    page,
+  }) => {
+    const live = await installOverlay(page, 600);
+    const mute = live.locator('[data-control="mute"]');
+    await page.touchscreen.tap(100, 100);
+    await expect(mute).toBeHidden();
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(100, 100);
+    await expect(mute).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(100, 100);
+    await page.touchscreen.tap(100, 100);
+    await expect(live.locator(".media-surface")).toHaveAttribute(
+      "style",
+      /scale\(2\)/,
+    );
+    await expect(mute).toBeVisible();
+  });
 });
