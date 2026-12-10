@@ -839,11 +839,25 @@ for (const layout of ["side_by_side", "stacked"] as const) {
         (element, layout) => Object.assign(element, { layout }),
         layout,
       );
-      await page.evaluate(() => window.recordingFixture.finish());
       await group.hover();
       const sets = group.locator(".feed-action-set");
       await expect(sets).toHaveCount(2);
       await expect(sets.locator(".source-indicator")).toHaveCount(2);
+      for (const set of await sets.all()) {
+        const badge = set.locator(".source-indicator");
+        await expect(badge).toContainText("Connecting");
+        const pill = (await badge.locator(".badge").boundingBox())!;
+        const audio = (await set.locator(".audio-target").boundingBox())!;
+        expect(pill.x).toBeCloseTo(audio.x, 0);
+        const spinner = (await badge
+          .locator(".connection-spinner")
+          .boundingBox())!;
+        expect(spinner.x).toBeGreaterThanOrEqual(pill.x);
+        expect(spinner.x + spinner.width).toBeLessThanOrEqual(
+          pill.x + pill.width,
+        );
+      }
+      await page.evaluate(() => window.recordingFixture.finish());
       await expect(
         group.locator("wzc-camera-live .source-indicator"),
       ).toHaveCount(0);
@@ -868,7 +882,11 @@ for (const layout of ["side_by_side", "stacked"] as const) {
       const buttons = await sets.locator(".audio-target").all();
       const a = (await buttons[0].boundingBox())!;
       const b = (await buttons[1].boundingBox())!;
-      expect(b.y).toBeGreaterThan(a.y + 80);
+      if (layout === "side_by_side") {
+        expect(a.y).toBeCloseTo(b.y, 0);
+        const frame = (await group.boundingBox())!;
+        expect(a.y).toBeGreaterThan(frame.y + frame.height / 2);
+      } else expect(b.y).toBeGreaterThan(a.y + 80);
       expect(b.x - a.x).toBeCloseTo(
         layout === "side_by_side" ? width / 2 : 0,
         0,
@@ -878,6 +896,7 @@ for (const layout of ["side_by_side", "stacked"] as const) {
         await expect(badge).toContainText("HLS");
         const source = (await badge.boundingBox())!;
         const audio = (await set.locator(".audio-target").boundingBox())!;
+        expect(source.x).toBeCloseTo(audio.x, 0);
         expect(source.y + source.height).toBeLessThanOrEqual(audio.y);
         const frame = (await group.boundingBox())!;
         expect(source.x).toBeGreaterThanOrEqual(frame.x);

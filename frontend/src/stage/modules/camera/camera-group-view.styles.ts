@@ -136,6 +136,7 @@ export const cameraGroupViewStyles = css`
 
   .feed-action-set {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     inline-size: var(--wzc-camera-control-size);
     container-type: inline-size;
     gap: 0.25rem;
@@ -145,21 +146,23 @@ export const cameraGroupViewStyles = css`
   .feed-actions.combined.side-by-side {
     grid-column: 1 / -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
     column-gap: 0;
     justify-items: start;
   }
   .feed-actions.combined.side-by-side .feed-action-set {
+    grid-row: 1;
+    align-self: end;
     margin-inline-start: calc(var(--wzc-camera-control-inline-inset) / 2);
   }
   .feed-actions.combined.side-by-side .feed-action-set[data-feed-index="1"] {
     grid-column: 2;
-    grid-row: 2;
   }
   .feed-action-set .source-indicator {
     display: inline-flex;
     inline-size: max-content;
     max-inline-size: none;
-    justify-self: safe center;
+    justify-self: start;
     pointer-events: none;
   }
 
