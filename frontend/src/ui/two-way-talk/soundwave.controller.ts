@@ -17,12 +17,15 @@ export class TalkSoundwaveController {
   private _incomingStream?: MediaStream;
   private _outgoingStream?: MediaStream;
   private readonly _sources: MediaStreamAudioSourceNode[] = [];
+  private _fullWidth = false;
 
   public attach(
     canvas: HTMLCanvasElement | undefined,
     outgoing: MediaStream | undefined,
     incoming: MediaStream | undefined,
+    fullWidth = false,
   ): void {
+    this._fullWidth = fullWidth;
     if (
       canvas === this._canvas &&
       outgoing === this._outgoingStream &&
@@ -106,14 +109,14 @@ export class TalkSoundwaveController {
       context,
       this._incoming,
       0,
-      width / 2,
+      this._fullWidth ? width : width / 2,
       height,
       styles.getPropertyValue("--wzc-talk-wave-incoming-color").trim(),
     );
     this._wave(
       context,
       this._outgoing,
-      width / 2,
+      this._fullWidth ? 0 : width / 2,
       width,
       height,
       styles.getPropertyValue("--wzc-talk-wave-outgoing-color").trim(),

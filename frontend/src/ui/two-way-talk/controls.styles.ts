@@ -32,6 +32,21 @@ export const twoWayTalkControlsStyles = css`
     pointer-events: auto;
   }
 
+  :host([presentation="toolbar"]) .talk-controls {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    inline-size: calc(2 * var(--wzc-toolbar-button-size));
+    block-size: var(--wzc-toolbar-button-size);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--wzc-radius-large);
+  }
+
+  .talk-controls[popover]:not(:popover-open) {
+    display: none;
+  }
+
   canvas {
     position: absolute;
     inset: 0;
@@ -65,6 +80,12 @@ export const twoWayTalkControlsStyles = css`
     --wzc-round-button-color: var(--wzc-color-on-warning);
     --wzc-round-button-background: var(--wzc-talk-muted-color);
     --wzc-round-button-hover-background: var(--wzc-talk-muted-color);
+  }
+
+  :host([presentation="toolbar"]) .center {
+    --wzc-round-button-size: var(--wzc-toolbar-button-size);
+    --wzc-overlay-control-min-size: var(--wzc-toolbar-button-size);
+    pointer-events: auto;
   }
 
   .talk-controls.wzc-media-overlay-surface {

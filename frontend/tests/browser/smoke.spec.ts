@@ -10330,25 +10330,21 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     0,
   );
   expect(persistentGeometry.sideButtons).toHaveLength(2);
-  expect(persistentGeometry.controlsWidth).toBeCloseTo(
-    activeTalkPresentation.width,
-    0,
-  );
+  expect(activeTalkPresentation.width).toBe(76);
+  expect(persistentGeometry.controlsWidth).toBe(132);
   expect(persistentGeometry.controlsHeight).toBeCloseTo(
     activeTalkPresentation.height,
     0,
   );
-  expect(persistentGeometry.controlsRadius).toBe(activeTalkPresentation.radius);
-  for (const [index, geometry] of persistentGeometry.buttonGeometry.entries()) {
-    const expected = activeTalkPresentation.buttonGeometry[index];
-    expect(expected).toBeDefined();
-    expect(geometry.width).toBeCloseTo(expected?.width ?? 0, 3);
-    expect(geometry.height).toBeCloseTo(expected?.height ?? 0, 3);
-    expect(geometry.relativeCenter).toBeCloseTo(
-      expected?.relativeCenter ?? 0,
-      3,
-    );
-  }
+  expect(persistentGeometry.buttonGeometry).toEqual([
+    { width: 38, height: 38, relativeCenter: 22 },
+    { width: 44, height: 44, relativeCenter: 66 },
+    { width: 38, height: 38, relativeCenter: 110 },
+  ]);
+  expect(activeTalkPresentation.buttonGeometry).toEqual([
+    { width: 38, height: 38, relativeCenter: 19 },
+    { width: 38, height: 38, relativeCenter: 57 },
+  ]);
   expect(
     persistentGeometry.sideButtons.map(({ iconVisible }) => iconVisible),
   ).toEqual([true, true]);
@@ -10361,7 +10357,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
   );
   await expect(persistentSharedControls).toHaveAttribute(
     "presentation",
-    "standard",
+    "persistent",
   );
   await expect(persistentSharedControls.locator("button")).toHaveCount(3);
   const connectedPersistentControlsBox =

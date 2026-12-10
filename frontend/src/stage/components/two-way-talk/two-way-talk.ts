@@ -174,7 +174,7 @@ export class TwoWayTalkComponent extends LitElement {
       .localize=${this.localize}
       .microphoneMuted=${this._session.microphoneMuted}
       .outgoingStream=${this._talkStream}
-      .presentation=${this.presentation}
+      .presentation=${this.presentation === "standard" ? "toolbar" : "overlay"}
       .speakerMuted=${this._session.speakerMuted}
       .status=${status}
       .stopLabel=${this.localize("talk.disconnect")}

@@ -20,6 +20,7 @@ import {
 import { PressInteractionController } from "../press";
 import { TalkSoundwaveController } from "./soundwave.controller";
 import { twoWayTalkControlsStyles } from "./controls.styles";
+import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
 
 export type TwoWayTalkControlsStatus = "connected" | "connecting" | "ready";
 type TalkControlAction = "connect" | "microphone" | "speaker" | "stop";
@@ -45,7 +46,7 @@ export class TwoWayTalkControls extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public microphoneMuted = false;
   public outgoingStream?: MediaStream;
-  public presentation: "overlay" | "standard" = "standard";
+  public presentation: "overlay" | "toolbar" | "persistent" = "toolbar";
   public speakerMuted = true;
   public status: TwoWayTalkControlsStatus = "ready";
   public stopLabel = "";
@@ -64,27 +65,50 @@ export class TwoWayTalkControls extends LitElement {
   private readonly _soundwave = new TalkSoundwaveController();
   private readonly _spinner = new OwnedMotion();
   private _spinnerElement?: HTMLElement;
+  private readonly _popover = new AnchoredPopoverController(
+    this,
+    () => this.status === "connected",
+    '[data-talk-action="stop"]',
+    ".talk-controls",
+    () => this.presentation === "toolbar",
+    { alignment: "center", preferredPlacement: "below" },
+  );
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
 
   protected render() {
     const surface =
       this.presentation === "overlay" ? " wzc-media-overlay-surface" : "";
-    if (this.status !== "connected") {
-      const connecting = this.status === "connecting";
-      return this._renderButton(
-        "connect",
-        connecting
-          ? `round-button talk-button inactive inactive-button connecting${surface}`
-          : `round-button talk-button inactive inactive-button${surface}`,
-        connecting
-          ? this.localize("talk.cancel_connecting")
-          : this.connectLabel || this.localize("talk.connect"),
-        renderIcon("microphoneOff"),
-        this.disabled && !connecting,
-        connecting,
-      );
-    }
+    const connected = this.status === "connected";
+    const connecting = this.status === "connecting";
+    const primary = connected
+      ? this._renderStopButton()
+      : this._renderButton(
+          "connect",
+          `round-button talk-button inactive inactive-button${connecting ? " connecting" : ""}${surface}`,
+          connecting
+            ? this.localize("talk.cancel_connecting")
+            : this.connectLabel || this.localize("talk.connect"),
+          renderIcon("microphoneOff"),
+          this.disabled && !connecting,
+          connecting,
+        );
+    return this.presentation === "toolbar"
+      ? html`${primary}${connected ? this._renderActiveControls(surface) : nothing}`
+      : connected
+        ? this._renderActiveControls(surface)
+        : primary;
+  }
+
+  private _renderActiveControls(surface: string) {
+    const toolbar = this.presentation === "toolbar";
     return html`<div
       class=${`talk-controls${surface}`}
+      id="active-talk-controls"
+      popover=${toolbar ? "manual" : nothing}
       role="group"
       aria-label=${this.localize("talk.controls")}
     >
@@ -97,14 +121,7 @@ export class TwoWayTalkControls extends LitElement {
           : this.localize("talk.mute_microphone"),
         renderIcon(this.microphoneMuted ? "microphoneOff" : "microphone"),
       )}
-      ${this._renderButton(
-        "stop",
-        this.microphoneMuted
-          ? "round-button talk-button center muted"
-          : "round-button talk-button center",
-        this.stopLabel || this.localize("talk.disconnect"),
-        renderIcon("microphone"),
-      )}
+      ${toolbar ? nothing : this._renderStopButton()}
       ${this._renderButton(
         "speaker",
         "round-button talk-button",
@@ -114,6 +131,21 @@ export class TwoWayTalkControls extends LitElement {
         renderIcon(this.speakerMuted ? "volumeOff" : "volumeOn"),
       )}
     </div>`;
+  }
+
+  private _renderStopButton() {
+    return this._renderButton(
+      "stop",
+      this.microphoneMuted
+        ? "round-button talk-button center muted"
+        : "round-button talk-button center",
+      this.stopLabel || this.localize("talk.disconnect"),
+      renderIcon(
+        this.presentation === "toolbar" && this.microphoneMuted
+          ? "microphoneOff"
+          : "microphone",
+      ),
+    );
   }
 
   protected updated(): void {
@@ -139,6 +171,7 @@ export class TwoWayTalkControls extends LitElement {
       this.renderRoot.querySelector<HTMLCanvasElement>("canvas") ?? undefined,
       this.outgoingStream,
       this.incomingStream,
+      this.presentation === "toolbar",
     );
   }
 
@@ -162,6 +195,8 @@ export class TwoWayTalkControls extends LitElement {
       type="button"
       data-talk-action=${action}
       aria-busy=${busy ? "true" : "false"}
+      aria-expanded=${this.presentation === "toolbar" && (action === "connect" || action === "stop") ? String(this.status === "connected") : nothing}
+      aria-controls=${this.presentation === "toolbar" && action === "stop" ? "active-talk-controls" : nothing}
       aria-label=${label}
       title=${label}
       ?disabled=${disabled}

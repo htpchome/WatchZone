@@ -225,8 +225,10 @@ for (const width of [390, 1100]) {
     ).toBeLessThan(0.6);
     for (const button of await controls.getByRole("button").all()) {
       const box = (await button.boundingBox())!;
-      const size = await button.evaluate((element) =>
-        element.classList.contains("center") ? 44 : 38,
+      const size = await button.evaluate(
+        (element, width) =>
+          element.classList.contains("center") && width === 390 ? 44 : 38,
+        width,
       );
       expect(box.width).toBe(size);
       expect(box.height).toBe(size);
