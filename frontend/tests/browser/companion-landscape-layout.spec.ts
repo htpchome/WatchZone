@@ -269,7 +269,7 @@ for (const scenario of [
         name === "Reviews"
           ? "wzc-reviews"
           : name === "Recordings"
-            ? "wzc-recordings"
+            ? "wzc-recording-hourly"
             : "wzc-exports",
       );
       const scroller = module.locator(".scroller");

@@ -16,6 +16,7 @@ export interface ModuleStackNavigationItem {
 }
 
 export interface ModuleStackNavigationState {
+  readonly labelKey?: TranslationKey;
   readonly accessoriesDisabled?: boolean;
   readonly activeId?: string;
   readonly items: readonly ModuleStackNavigationItem[];

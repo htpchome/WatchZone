@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import date, datetime, timedelta
-from datetime import time as datetime_time
 from time import time
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -24,6 +22,7 @@ from homeassistant.helpers import config_validation as cv
 from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
 from . import record_api_success, runtime_from_hass, send_api_error
+from .activity_dates import activity_day_bounds
 from .recorded_media import add_remote_playback_source
 
 
@@ -155,7 +154,7 @@ async def ws_reviews_list(
         try:
             if not isinstance(selected_date, str) or not isinstance(timezone, str):
                 raise ValueError
-            after, day_end = _review_day_bounds(selected_date, timezone)
+            after, day_end = activity_day_bounds(selected_date, timezone)
         except ValueError, ZoneInfoNotFoundError:
             connection.send_error(
                 msg["id"],
@@ -222,20 +221,6 @@ def _review_summary(item: ReviewItem) -> dict[str, object]:
         "sub_labels": item.sub_labels,
         "zones": item.zones,
     }
-
-
-def _review_day_bounds(value: str, timezone: str) -> tuple[float, float]:
-    """Return DST-safe bounds for one civil review day."""
-    selected = date.fromisoformat(value)
-    if selected.isoformat() != value:
-        raise ValueError
-    zone = ZoneInfo(timezone)
-    return (
-        datetime.combine(selected, datetime_time.min, zone).timestamp(),
-        datetime.combine(
-            selected + timedelta(days=1), datetime_time.min, zone
-        ).timestamp(),
-    )
 
 
 @websocket_command(

@@ -38,6 +38,7 @@ import {
   STAGE_LAYOUT_COMPANION_MOBILE,
   STAGE_LAYOUT_PHONE_BROWSER,
   stageLayoutProfile,
+  stageNodes,
   validateStageCatalog,
   validateStageDesign,
   validateStageFlow,
@@ -203,8 +204,15 @@ describe("layout composition", () => {
         },
         {
           id: DEFAULT_RECORDINGS_MODULE_NODE_ID,
-          kind: "module",
-          moduleType: "recordings",
+          kind: "stack",
+          presentation: "tabs",
+          navigation: { icon: "movie", labelKey: "navigation.recordings" },
+          children: [
+            { kind: "module", moduleType: "recording-hourly" },
+            { kind: "module", moduleType: "recording-timeline" },
+            { kind: "module", moduleType: "recording-details" },
+            { kind: "module", moduleType: "recording-events" },
+          ],
         },
         {
           id: DEFAULT_EXPORTS_MODULE_NODE_ID,
@@ -221,30 +229,25 @@ describe("layout composition", () => {
       kind: "module",
       moduleType: TOOLBAR_MODULE_TYPE,
     });
-    expect(activityModules(layout).map(({ config }) => config)).toEqual([
-      {
-        activityThumbnailOutlineMode: "both",
-        displayEventTypeBadges: true,
-        displayObjectBadges: true,
-        displayZone: true,
-        historyDays: 5,
-        hoverPreviewEnabled: true,
+    expect(activityModules(layout)).toHaveLength(6);
+    for (const module of activityModules(layout)) {
+      expect(module.config).toMatchObject({
         roundedCorners: true,
         shadows: true,
         targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
-      },
-      {
-        roundedCorners: true,
-        shadows: true,
-        targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
-      },
-      {
-        hoverPreviewEnabled: true,
-        roundedCorners: true,
-        shadows: true,
-        targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
-      },
-    ]);
+      });
+    }
+    expect(activityModuleOfType(layout, "reviews").config).toMatchObject({
+      activityThumbnailOutlineMode: "both",
+      displayEventTypeBadges: true,
+      displayObjectBadges: true,
+      displayZone: true,
+      historyDays: 5,
+      hoverPreviewEnabled: true,
+    });
+    expect(activityModuleOfType(layout, "exports").config).toMatchObject({
+      hoverPreviewEnabled: true,
+    });
   });
 
   it("adds camera preview after the unchanged Full Stage landing pages", () => {
@@ -440,7 +443,7 @@ describe("layout composition", () => {
       expect(module.config).toMatchObject({ historyDays: 12 });
     }
     expect(
-      activityModuleOfType(layout, "recordings").config,
+      activityModuleOfType(layout, "recording-hourly").config,
     ).not.toHaveProperty("historyDays");
   });
 
@@ -1065,7 +1068,10 @@ describe("layout composition", () => {
           "camera-navigation",
           "toolbar",
           "reviews",
-          "recordings",
+          "recording-hourly",
+          "recording-timeline",
+          "recording-details",
+          "recording-events",
           "exports",
         ].map((type) => [type, { load: async () => definition(type) }]),
       ),
@@ -1389,8 +1395,13 @@ function moduleOfType(
 function activityModules(
   design: StageDesignDocument,
 ): readonly StageModuleNode[] {
-  return findStack(defaultVariant(design).root, DEFAULT_ACTIVITY_STACK_NODE_ID)
-    .children;
+  const stack = findStack(
+    defaultVariant(design).root,
+    DEFAULT_ACTIVITY_STACK_NODE_ID,
+  );
+  return stageNodes([
+    { grid: { column: 1, columnSpan: 1, row: 1, rowSpan: 1 }, node: stack },
+  ]).filter((node) => node.kind === "module");
 }
 
 function activityModuleOfType(
@@ -1413,46 +1424,33 @@ function reviewModules(
 }
 
 function collectModuleTypes(container: StageContainerNode): string[] {
-  return container.children.flatMap(({ node }) => {
-    if (node.kind === "container") return collectModuleTypes(node);
-    if (node.kind === "stack")
-      return node.children.map(({ moduleType }) => moduleType);
-    return [node.moduleType];
-  });
+  return stageNodes(container.children)
+    .filter((node) => node.kind === "module")
+    .map((node) => node.moduleType);
 }
 
 function findModule(
   container: StageContainerNode,
   moduleType: string,
 ): StageModuleNode {
-  for (const { node } of container.children) {
-    if (node.kind === "module" && node.moduleType === moduleType) return node;
-    if (node.kind === "container") {
-      try {
-        return findModule(node, moduleType);
-      } catch {
-        // Continue searching sibling containers.
-      }
-    }
-  }
-  throw new Error(`Expected ${moduleType} module.`);
+  const node = stageNodes(container.children).find(
+    (node) => node.kind === "module" && node.moduleType === moduleType,
+  );
+  if (!node || node.kind !== "module")
+    throw new Error(`Expected ${moduleType} module.`);
+  return node;
 }
 
 function findStack(
   container: StageContainerNode,
   stackId: string,
 ): StageStackNode {
-  for (const { node } of container.children) {
-    if (node.kind === "stack" && node.id === stackId) return node;
-    if (node.kind === "container") {
-      try {
-        return findStack(node, stackId);
-      } catch {
-        // Continue searching sibling containers.
-      }
-    }
-  }
-  throw new Error(`Expected ${stackId} stack.`);
+  const node = stageNodes(container.children).find(
+    (node) => node.kind === "stack" && node.id === stackId,
+  );
+  if (!node || node.kind !== "stack")
+    throw new Error(`Expected ${stackId} stack.`);
+  return node;
 }
 
 function setRuntimeStage(

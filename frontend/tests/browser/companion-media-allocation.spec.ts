@@ -111,7 +111,7 @@ for (const client of ["iphone", "android"] as const) {
         height,
         safeBottom,
       );
-      const navigation = recordings.locator("wzc-recording-navigation");
+      const navigation = recordings;
       await navigation
         .getByRole("tab", { name: "Timeline", exact: true })
         .click();

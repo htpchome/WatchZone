@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   RECORDED_MEDIA_OPEN_EVENT,
-  RECORDINGS_TAG,
+  RECORDING_HOURLY_TAG,
 } from "../src/core/constants";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import { CameraSelectionContext } from "../src/stage/camera-selection-context";
 import { MediaDateContext } from "../src/stage/media-date-context";
-import type { RecordingsModule } from "../src/stage/modules/recordings/recordings";
-import "../src/stage/modules/recordings/recordings";
+import type { RecordingHourlyModule } from "../src/stage/modules/recording-hourly/recording-hourly";
+import "../src/stage/modules/recording-hourly/recording-hourly";
 
 describe("recordings module", () => {
   afterEach(() => {
@@ -17,7 +17,9 @@ describe("recordings module", () => {
   });
 
   it("clears stale Top visibility when the retained module reconnects", async () => {
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     document.body.append(module);
     await module.updateComplete;
     const scroller = module.shadowRoot?.querySelector<HTMLElement>(".scroller");
@@ -105,7 +107,9 @@ describe("recordings module", () => {
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
     const mediaDate = new MediaDateContext();
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = api;
     module.cameraSelection = selection;
     module.mediaDate = mediaDate;
@@ -258,7 +262,9 @@ describe("recordings module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = api;
     module.cameraSelection = selection;
     module.mediaDate = new MediaDateContext();
@@ -305,7 +311,9 @@ describe("recordings module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = api;
     module.cameraSelection = selection;
     module.mediaDate = new MediaDateContext();
@@ -373,7 +381,9 @@ describe("recordings module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = api;
     module.cameraSelection = selection;
     module.mediaDate = new MediaDateContext();

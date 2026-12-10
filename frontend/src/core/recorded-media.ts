@@ -57,7 +57,7 @@ export interface RecordedMediaDayHistory {
   readonly cameraLabel: string;
   readonly selectedDate: string;
   readonly view: "details" | "events";
-  readonly selectedReviewId?: string;
+  readonly selectedItemId?: string;
 }
 
 export interface RecordedMediaRequest {

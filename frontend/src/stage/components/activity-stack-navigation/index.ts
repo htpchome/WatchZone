@@ -7,6 +7,7 @@ import type { ComponentDefinition } from "../../placeable";
 import type { ActivityStackNavigationComponent } from "./activity-stack-navigation";
 
 export interface ActivityStackNavigationConfig {
+  readonly presentation?: "icons" | "tabs";
   readonly targetStackId: string;
 }
 
@@ -29,6 +30,7 @@ export const componentDefinition: ComponentDefinition<
     navigation.localize = context.localize ?? englishLocalize;
     navigation.navigationContext = context.moduleStackNavigation;
     navigation.targetStackId = config.targetStackId;
+    navigation.presentation = config.presentation ?? "icons";
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -40,7 +42,14 @@ export const componentDefinition: ComponentDefinition<
     if (typeof targetStackId !== "string" || targetStackId.length === 0) {
       throw new Error("Activity stack navigation requires a target stack.");
     }
-    return { targetStackId };
+    const presentation = (value as Record<string, unknown>).presentation;
+    if (
+      presentation !== undefined &&
+      presentation !== "icons" &&
+      presentation !== "tabs"
+    )
+      throw new Error("Invalid stack navigation presentation.");
+    return { targetStackId, ...(presentation ? { presentation } : {}) };
   },
 };
 

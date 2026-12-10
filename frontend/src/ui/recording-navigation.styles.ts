@@ -1,7 +1,9 @@
 import { css } from "lit";
 import { responsiveWidths } from "../styles/responsive-widths";
+import { navigationGeometryStyles } from "./tab.styles";
 
 export const recordingNavigationStyles = css`
+  ${navigationGeometryStyles}
   :host {
     display: block;
     min-inline-size: 0;
@@ -13,12 +15,6 @@ export const recordingNavigationStyles = css`
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-  }
-  .views {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(max-content, 1fr));
-    min-inline-size: 0;
-    overflow-x: auto;
   }
   .day {
     appearance: none;

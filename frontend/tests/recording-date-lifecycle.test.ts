@@ -1,28 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RECORDINGS_TAG } from "../src/core/constants";
+import { RECORDING_HOURLY_TAG } from "../src/core/constants";
 import { RECORDING_NAVIGATION_EVENT } from "../src/core/recording-history";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import { CameraSelectionContext } from "../src/stage/camera-selection-context";
 import { MediaDateContext } from "../src/stage/media-date-context";
-import type { RecordingsModule } from "../src/stage/modules/recordings/recordings";
-import "../src/stage/modules/recordings/recordings";
+import type { RecordingHourlyModule } from "../src/stage/modules/recording-hourly/recording-hourly";
+import "../src/stage/modules/recording-hourly/recording-hourly";
 
 describe("recording day browsing lifecycle", () => {
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
-  async function fixture(explicitDate?: string) {
+  async function fixture(explicitDate?: string, failure = false) {
     vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 10, 9, 12));
     const selection = new CameraSelectionContext();
     const date = new MediaDateContext();
     if (explicitDate) date.select(explicitDate);
-    const callWS = vi.fn().mockResolvedValue({
-      days: ["2026-11-07", "2026-11-08", "2026-11-09"],
-      hours: [],
+    const callWS = vi.fn().mockImplementation(async () => {
+      if (failure) throw new Error("Recordings unavailable");
+      return { days: ["2026-11-07", "2026-11-08", "2026-11-09"], hours: [] };
     });
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = {
       callWS,
       locale: { language: "en", time_zone: "UTC" },
@@ -112,6 +115,37 @@ describe("recording day browsing lifecycle", () => {
     expect(date.selectedDate("camera.back")).toBe("2026-11-08");
   });
 
+  it("keeps the Stage-owned day across a delayed lazy child and resets on scope release", async () => {
+    const { module, date, previous, callWS } = await fixture("2026-11-08");
+    const owner = {};
+    module.mediaDateOwner = owner;
+    await module.updateComplete;
+    previous();
+    expect(date.selectedDate("camera.front")).toBe("2026-11-07");
+    module.remove();
+    await Promise.resolve();
+    expect(date.selectedDate("camera.front")).toBe("2026-11-07");
+    const next = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
+    next.api = module.api;
+    next.cameraSelection = module.cameraSelection;
+    next.mediaDate = date;
+    next.mediaDateOwner = owner;
+    next.targetModuleId = module.targetModuleId;
+    document.body.append(next);
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selected_date: "2026-11-07" }),
+      ),
+    );
+    expect(date.selectedDate("camera.front")).toBe("2026-11-07");
+    next.remove();
+    await Promise.resolve();
+    date.releaseTemporary(owner);
+    expect(date.selectedDate("camera.front")).toBe("2026-11-08");
+  });
+
   it("keeps temporary browsing through a synchronous responsive DOM reparent", async () => {
     const { module, date, previous } = await fixture();
     previous();
@@ -134,7 +168,9 @@ describe("recording day browsing lifecycle", () => {
       .mockResolvedValue({ days: ["2026-11-08", "2026-11-09"], hours: [] });
     const selection = new CameraSelectionContext();
     const date = new MediaDateContext();
-    const module = document.createElement(RECORDINGS_TAG) as RecordingsModule;
+    const module = document.createElement(
+      RECORDING_HOURLY_TAG,
+    ) as RecordingHourlyModule;
     module.api = {
       callWS,
       locale: { language: "en", time_zone: "UTC" },
@@ -173,7 +209,7 @@ describe("recording day browsing lifecycle", () => {
     expect(navigation()?.previousDate).toBe("2026-11-08");
   });
 
-  it("retains a completed current-day query across reconnect without fetching the same day again", async () => {
+  it("revalidates a completed current-day query after a true hide and return", async () => {
     const { module, callWS } = await fixture();
     expect(callWS).toHaveBeenCalledTimes(1);
     module.remove();
@@ -181,6 +217,93 @@ describe("recording day browsing lifecycle", () => {
     document.body.append(module);
     await module.updateComplete;
     await Promise.resolve();
+    expect(callWS).toHaveBeenCalledTimes(2);
+  });
+
+  for (const explicitDate of [undefined, "2026-11-09"]) {
+    it(`rearms one current-day refresh after a synchronous move with ${explicitDate ? "an explicit" : "the default"} date`, async () => {
+      vi.useFakeTimers();
+      const { module, callWS } = await fixture(explicitDate);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(callWS).toHaveBeenCalledTimes(1);
+      module.remove();
+      document.body.append(module);
+      await module.updateComplete;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(callWS).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      module.requestUpdate();
+      await module.updateComplete;
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(callWS).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(callWS).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(callWS).toHaveBeenCalledTimes(3);
+    });
+  }
+
+  it("revalidates after a true hide and keeps today's refresh running", async () => {
+    vi.useFakeTimers();
+    const { module, callWS } = await fixture();
+    await vi.advanceTimersByTimeAsync(0);
     expect(callWS).toHaveBeenCalledTimes(1);
+    module.remove();
+    await vi.advanceTimersByTimeAsync(0);
+    document.body.append(module);
+    await module.updateComplete;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(callWS).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(callWS).toHaveBeenCalledTimes(3);
+  });
+
+  it("bounds persistent current-day failures to one retry per refresh interval", async () => {
+    vi.useFakeTimers();
+    const { module, callWS } = await fixture(undefined, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 3; i++) {
+      module.requestUpdate();
+      await module.updateComplete;
+    }
+    expect(callWS).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(callWS).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(callWS).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not restore date subscriptions during retained off-DOM property updates", async () => {
+    const { module, date, callWS } = await fixture();
+    const subscribe = vi.spyOn(date, "subscribe");
+    module.remove();
+    await Promise.resolve();
+    const before = callWS.mock.calls.length;
+    module.mediaDateOwner = {};
+    module.requestUpdate();
+    await module.updateComplete;
+    await Promise.resolve();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(callWS).toHaveBeenCalledTimes(before);
+    document.body.append(module);
+    await module.updateComplete;
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(before + 1));
+  });
+
+  it("does not automatically retry a failed historical day until selection or reconnect changes", async () => {
+    vi.useFakeTimers();
+    const { module, date, callWS } = await fixture("2026-11-08", true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    date.select("2026-11-07");
+    await module.updateComplete;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(callWS).toHaveBeenCalledTimes(2);
   });
 });

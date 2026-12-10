@@ -29,3 +29,10 @@ export type { RecordingStage } from "./recording-stage/recording-stage";
 export async function loadRecordingStagePresentation(): Promise<void> {
   await import("./recording-stage/recording-stage");
 }
+
+/** Loads the shared simple recording activity list without a Timeline presentation. */
+export async function loadRecordingDayListPresentation(): Promise<void> {
+  await import("./recording-history/day-list");
+}
+
+export type { RecordingDayList } from "./recording-history/day-list";

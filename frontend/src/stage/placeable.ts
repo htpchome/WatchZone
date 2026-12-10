@@ -23,6 +23,8 @@ export interface PlaceableBaseRuntimeContext {
   readonly localize?: LocalizeFunction;
   readonly mobileStage?: boolean;
   readonly placeableId: string;
+  /** Stable temporary-date scope shared by siblings in their nearest stack. */
+  readonly mediaDateOwner?: object;
   /** True when Home Assistant is rendering the disposable editor preview. */
   readonly preview?: boolean;
   readonly stagePresentation?: StagePresentationClass;

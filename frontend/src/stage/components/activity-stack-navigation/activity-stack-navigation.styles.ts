@@ -1,9 +1,11 @@
 import { css } from "lit";
+import { tabStyles } from "../../../ui/tab.styles";
 
 import { roundButtonStyles } from "../../../ui/controls/overlay-control.styles";
 
 export const activityStackNavigationStyles = [
   ...roundButtonStyles,
+  tabStyles,
   css`
     :host,
     nav {
@@ -21,6 +23,24 @@ export const activityStackNavigationStyles = [
     nav {
       gap: var(--wzc-stage-stack-navigation-gap);
       block-size: var(--wzc-stage-stack-button-size);
+    }
+
+    :host([presentation="tabs"]) {
+      display: block;
+      inline-size: 100%;
+    }
+
+    .stage-stack-tabs {
+      display: flex;
+      inline-size: 100%;
+      block-size: auto;
+      gap: 0;
+      overflow-x: auto;
+    }
+
+    .stage-stack-tabs > .tab {
+      flex: 1 0 0;
+      min-inline-size: max-content;
     }
 
     .stage-stack-button {

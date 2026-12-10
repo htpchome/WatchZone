@@ -30,7 +30,9 @@ for (const scenario of [
     const preview = page.locator("wzc-camera-preview");
     await expect(page.locator("wzc-camera")).toHaveCount(0);
     await expect(
-      page.locator("wzc-reviews,wzc-recordings,wzc-exports"),
+      page.locator(
+        "wzc-reviews,wzc-recording-hourly,wzc-recording-timeline,wzc-recording-details,wzc-recording-events,wzc-exports",
+      ),
     ).toHaveCount(0);
     await expect(preview.locator("[data-entity-id]")).toHaveCount(8);
     const tiles = preview.locator("[data-entity-id]");

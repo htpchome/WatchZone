@@ -1,6 +1,5 @@
 import { html, LitElement, nothing } from "lit";
 import type { RecordingHour, RecordingPreview } from "../../../api/recordings";
-import type { ReviewItem } from "../../../api/reviews";
 import {
   homeAssistantDateTimeFormat,
   homeAssistantHour12,
@@ -19,7 +18,6 @@ import {
   RECORDING_HISTORY_TAG,
   type RecordingHistoryRequest,
   type RecordingHistorySnapshot,
-  type RecordingView,
 } from "../../../core/recording-history";
 import { renderIcon } from "../../../ui/icons";
 import { objectIcon } from "../../../ui/icons/objects";
@@ -30,7 +28,6 @@ import {
 import "../../../ui/timeline";
 import { RecordingHistoryController } from "./controller";
 import { recordingHistoryStyles } from "./recording-history.styles";
-import "./day-list";
 import { recordingRequest } from "./recording-request";
 
 /** Inline history content; Camera owns all finite and Live media presentation. */
@@ -39,18 +36,10 @@ export class RecordingHistory extends LitElement {
     api: { attribute: false },
     localize: { attribute: false },
     request: { attribute: false },
-    view: { attribute: false },
-    roundedCorners: { type: Boolean, attribute: false },
-    shadows: { type: Boolean, attribute: false },
-    includeReview: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
   public request?: RecordingHistoryRequest;
-  public roundedCorners = true;
-  public shadows = true;
-  public includeReview?: (review: ReviewItem) => boolean;
-  public view: Exclude<RecordingView, "hourly"> = "timeline";
   private _snapshot?: RecordingHistorySnapshot;
   private _continuityDate?: string;
   private _pendingPlayback?: number;
@@ -70,7 +59,6 @@ export class RecordingHistory extends LitElement {
   private readonly _history = new RecordingHistoryController(
     () => this.api,
     () => {
-      this.request?.onReviews?.(this._history.reviews);
       if (this._scrubbing) this._updatePreview();
       this._resumePendingPlayback();
       this.requestUpdate();
@@ -97,16 +85,7 @@ export class RecordingHistory extends LitElement {
     super.disconnectedCallback();
   }
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (!changed.has("request")) {
-      if (changed.has("view")) {
-        if (this.view !== "timeline") this.request?.onPlayback(undefined);
-        else if (this._live) this._goLive();
-        else this._syncSnapshot();
-      }
-      return;
-    }
-    if (!changed.has("view"))
-      this.view = this.request?.initialView ?? "timeline";
+    if (!changed.has("request")) return;
     this._unsubscribe?.();
     this._initialSelectionPending = true;
     this._continuityDate = undefined;
@@ -126,28 +105,8 @@ export class RecordingHistory extends LitElement {
     this._syncSnapshot();
     if (this._live) this.request?.onPlayback(undefined);
   }
-  protected updated(): void {
-    this.style.setProperty(
-      "--wzc-history-tile-radius",
-      this.roundedCorners ? "var(--wzc-event-tile-radius)" : "0px",
-    );
-    this.style.setProperty(
-      "--wzc-history-tile-shadow",
-      this.shadows ? "var(--wzc-event-tile-shadow)" : "none",
-    );
-  }
-
   protected render() {
-    if (!this._snapshot) return nothing;
-    return this.view === "timeline"
-      ? this._renderTimeline()
-      : html`<wzc-recording-history-list
-          .api=${this.api}
-          .localize=${this.localize}
-          .controller=${this._history}
-          .includeReview=${this.includeReview}
-          .descriptor=${{ entityId: this._snapshot.entityId, cameraLabel: this._snapshot.cameraLabel, selectedDate: this._snapshot.selectedDate, view: this.view, roundedCorners: this.roundedCorners, shadows: this.shadows }}
-        ></wzc-recording-history-list>`;
+    return this._snapshot ? this._renderTimeline() : nothing;
   }
   private _renderTimeline() {
     const snapshot = this._snapshot!;
@@ -248,17 +207,12 @@ export class RecordingHistory extends LitElement {
     }
     if (dayChanged) this._continuityDate = undefined;
     this._history.configure(snapshot, this._timestamp || undefined);
-    if (cameraChanged && this.view === "timeline") {
+    if (cameraChanged) {
       this._goLive();
       this._loadTimeline();
       return;
     }
-    if (
-      this.view === "timeline" &&
-      !snapshot.loading &&
-      this._initialSelectionPending &&
-      !this._live
-    ) {
+    if (!snapshot.loading && this._initialSelectionPending && !this._live) {
       this._initialSelectionPending = false;
       const hours = snapshot.hours.filter(
         (hour) =>
@@ -278,7 +232,7 @@ export class RecordingHistory extends LitElement {
       }
     }
     this._resumePendingPlayback();
-    if (this.view === "timeline" && !this._live) this._publishPlayback();
+    if (!this._live) this._publishPlayback();
     this._loadTimeline();
     this.requestUpdate();
   };
@@ -462,13 +416,12 @@ export class RecordingHistory extends LitElement {
   }
 
   private _publishPlayback(): void {
-    if (this.view === "timeline")
-      this.request?.onPlayback({
-        request: this._playback,
-        timestamp: this._timestamp,
-        scrubbing: false,
-        pending: this._pendingPlayback !== undefined,
-      });
+    this.request?.onPlayback({
+      request: this._playback,
+      timestamp: this._timestamp,
+      scrubbing: false,
+      pending: this._pendingPlayback !== undefined,
+    });
   }
 
   private readonly _progress = (progress: RecordedMediaProgress): void => {

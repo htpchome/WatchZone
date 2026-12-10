@@ -68,6 +68,22 @@ export const stageRuntimeStyles = css`
     min-block-size: var(--wzc-stage-flex-stack-min, 0);
   }
 
+  .stage-stack-with-tabs {
+    grid-template-rows: max-content minmax(0, 1fr);
+    --wzc-stage-flex-content-min: 0px;
+  }
+
+  .stage-stack-navigation,
+  .stage-stack-navigation > * {
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+  }
+
+  .stage-stack-content > .stage-stack {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .stage-stack.auxiliary-covered {
     visibility: hidden;
     pointer-events: none;

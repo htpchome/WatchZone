@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-const navigationGeometryStyles = css`
+export const navigationGeometryStyles = css`
   :host {
     --wzc-navigation-control-size: 2.75rem;
     --wzc-navigation-pill-size: 2rem;

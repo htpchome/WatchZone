@@ -1,31 +1,61 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { RecordingHistoryBinding } from "../../core/recording-history";
 
-import { listRecordings, type RecordingHour } from "../../../api/recordings";
+import { listRecordings, type RecordingHour } from "../../api/recordings";
 import {
   homeAssistantDateKey,
   resolvedHomeAssistantTimeZone,
-} from "../../../core/date-time";
-import type { HomeAssistantApi } from "../../../core/home-assistant";
-import type { CameraSelectionContext } from "../../camera-selection-context";
-import type { MediaDateContext } from "../../media-date-context";
+} from "../../core/date-time";
+import type { HomeAssistantApi } from "../../core/home-assistant";
+import type { CameraSelectionContext } from "../../stage/camera-selection-context";
+import type { MediaDateContext } from "../../stage/media-date-context";
 
-interface RecordingsControllerConfig {
+export interface RecordingDayConfig {
   readonly api?: HomeAssistantApi;
   readonly cameraSelection?: CameraSelectionContext;
   readonly mediaDate?: MediaDateContext;
   readonly targetModuleId: string;
+  readonly dateOwner?: object;
+  readonly position?: () =>
+    { readonly entityId: string; readonly timestamp: number } | undefined;
+  readonly clearPosition?: () => void;
 }
 
 const CURRENT_DAY_REFRESH_MS = 60_000;
 
 /** Owns recording selection, requests, cancellation, and current-day refresh. */
-export class RecordingsController implements ReactiveController {
+export class RecordingDayController implements ReactiveController {
   public activeCameraLabel?: string;
   public activeEntityId?: string;
   public activeEntityIds: readonly string[] = [];
   public availableDates: readonly string[] = [];
   public hours: readonly RecordingHour[] = [];
   public loading = false;
+
+  public readonly binding: RecordingHistoryBinding = {
+    snapshot: () => {
+      const config = this._config();
+      const position = config.position?.();
+      const entityId =
+        position && this.activeEntityIds.includes(position.entityId)
+          ? position.entityId
+          : (this.activeEntityId ?? "");
+      return {
+        entityId,
+        cameraLabel: this.activeCameraLabel ?? "",
+        selectedDate:
+          this._selectedDate ??
+          homeAssistantDateKey(Date.now() / 1000, config.api?.locale),
+        availableDates: this.availableDates,
+        hours: this.hours.filter(
+          (hour) => (hour.source_entity_id ?? this.activeEntityId) === entityId,
+        ),
+        loading: this.loading,
+      };
+    },
+    subscribe: (listener) => this.subscribe(listener),
+    selectDate: (date) => this.selectDate(date),
+  };
 
   private _connected = false;
   private _request = 0;
@@ -52,7 +82,7 @@ export class RecordingsController implements ReactiveController {
 
   public constructor(
     private readonly _host: ReactiveControllerHost,
-    private readonly _config: () => RecordingsControllerConfig,
+    private readonly _config: () => RecordingDayConfig,
     private readonly _onError: () => void,
   ) {
     _host.addController(this);
@@ -73,7 +103,9 @@ export class RecordingsController implements ReactiveController {
     }
     const dateContext = this._subscribedDate;
     queueMicrotask(() => {
-      if (!this._connected) dateContext?.releaseTemporary(this._host);
+      if (this._connected) return;
+      this._requestKey = "";
+      if (!this._config().dateOwner) dateContext?.releaseTemporary(this._host);
     });
     if (this._subscribedDate && this._subscribedDateEntityId) {
       this._subscribedDate.clearAvailableDates(
@@ -85,13 +117,12 @@ export class RecordingsController implements ReactiveController {
     this._unsubscribeDate?.();
     this._unsubscribeSelection = undefined;
     this._unsubscribeDate = undefined;
-    this._subscribedDate = undefined;
-    this._subscribedDateEntityId = undefined;
     this._clearRefresh();
     this._request += 1;
   }
 
   public hostUpdate(): void {
+    if (!this._connected) return;
     this._syncSelection();
     this._syncDate();
     this._load();
@@ -120,7 +151,11 @@ export class RecordingsController implements ReactiveController {
     const { mediaDate } = this._config();
     const scopeId = this._dateScopeId;
     if (mediaDate && scopeId)
-      mediaDate.selectTemporary(scopeId, selectedDate, this._host);
+      mediaDate.selectTemporary(
+        scopeId,
+        selectedDate,
+        this._config().dateOwner ?? this._host,
+      );
   }
 
   private _syncSelection(): void {
@@ -188,6 +223,14 @@ export class RecordingsController implements ReactiveController {
     const cameraChanged =
       previousScope !== (selectionId ?? entityId) ||
       entityId !== this.activeEntityId;
+    const position = this._config().position?.();
+    if (
+      cameraChanged &&
+      entityIds.length > 0 &&
+      position &&
+      !entityIds.includes(position.entityId)
+    )
+      this._config().clearPosition?.();
     this.activeEntityIds = entityIds;
     this.activeEntityId = entityId;
     this._activeSelectionId = selectionId;
@@ -205,7 +248,8 @@ export class RecordingsController implements ReactiveController {
     if (
       !force &&
       mediaDate === this._subscribedDate &&
-      entityId === this._subscribedDateEntityId
+      entityId === this._subscribedDateEntityId &&
+      (!mediaDate || !entityId || this._unsubscribeDate)
     ) {
       return;
     }
@@ -216,11 +260,23 @@ export class RecordingsController implements ReactiveController {
       );
     }
     this._unsubscribeDate?.();
-    this._subscribedDate?.releaseTemporary(this._host);
+    if (
+      (force && this._subscribedDateEntityId) ||
+      (!this._config().dateOwner &&
+        (mediaDate !== this._subscribedDate ||
+          entityId !== this._subscribedDateEntityId))
+    )
+      this._subscribedDate?.releaseTemporary(
+        this._config().dateOwner ?? this._host,
+      );
     this._subscribedDate = mediaDate;
     this._subscribedDateEntityId = entityId;
-    this._selectedDate = undefined;
+    if (!mediaDate || !entityId) this._selectedDate = undefined;
     if (mediaDate && entityId) {
+      mediaDate.adoptTemporary(
+        entityId,
+        this._config().dateOwner ?? this._host,
+      );
       this._unsubscribeDate = mediaDate.subscribe(entityId, (selectedDate) => {
         if (selectedDate === this._selectedDate) return;
         this._selectedDate = selectedDate;
@@ -242,7 +298,19 @@ export class RecordingsController implements ReactiveController {
     const selectedDate = this._selectedDate ?? today;
     const timezone = resolvedHomeAssistantTimeZone(api.locale);
     const key = `${entityIds.join("\u0000")}:${selectedDate}:${timezone}`;
-    if (key === this._requestKey) return;
+    if (key === this._requestKey) {
+      if (!this.loading) {
+        this._subscribedDate?.publishAvailableDates(
+          scopeId,
+          this,
+          this.availableDates,
+        );
+        if (selectedDate === today && this._refreshTimer === undefined)
+          this._scheduleRefresh(true);
+      }
+      return;
+    }
+    this._clearRefresh();
     this._requestKey = key;
     this.loading = true;
     this._changed();
@@ -302,7 +370,7 @@ export class RecordingsController implements ReactiveController {
         if (request !== this._request) return;
         this.loading = false;
         this.availableDates = [];
-        this._requestKey = "";
+        this._scheduleRefresh(selectedDate === today);
         this._subscribedDate?.clearAvailableDates(scopeId, this);
         this._onError();
         this._changed();

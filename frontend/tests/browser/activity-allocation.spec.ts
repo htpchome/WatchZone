@@ -19,7 +19,7 @@ async function installActivity(page: Page, phone: boolean) {
       setConfig(config: unknown): void;
     };
     const recordingModule = element.shadowRoot!.querySelector(
-      "wzc-recordings",
+      "wzc-recording-hourly",
     ) as HTMLElement & { api: HomeAssistantApi };
     const callWS = recordingModule.api.callWS.bind(recordingModule.api);
     const previous: HomeAssistant = {
@@ -100,6 +100,12 @@ async function installActivity(page: Page, phone: boolean) {
 
 async function allocation(module: Locator) {
   await expect(module).toBeVisible();
+  if (await module.evaluate((element) => element.matches(".stage-stack")))
+    await expect(
+      module.locator(
+        ":scope > .stage-stack-content > .module-slot.placeable-ready > *",
+      ),
+    ).toBeVisible();
   return module.evaluate((element) => {
     const rect = element.getBoundingClientRect(),
       slot = element.parentElement!,
@@ -115,16 +121,35 @@ async function allocation(module: Locator) {
       throw Error(
         `${element.localName} ${rect.top}..${rect.bottom} does not fill allocated ${top}..${bottom}`,
       );
-    const root = element.shadowRoot!;
+    const root = element.shadowRoot;
+    const content = element.querySelector(":scope > .stage-stack-content");
     const viewport =
-      root.querySelector(".viewport") ??
+      content ??
+      root?.querySelector(".viewport") ??
       root
-        .querySelector("wzc-activity-list")
+        ?.querySelector("wzc-activity-list")
         ?.shadowRoot?.querySelector(".viewport");
+    if (content) {
+      const activeModule = content.querySelector(
+        ".module-slot.placeable-ready > *",
+      );
+      if (!activeModule) throw Error("Missing active recording module");
+      const active = activeModule.getBoundingClientRect();
+      const allocation = content.getBoundingClientRect();
+      if (
+        Math.abs(active.top - allocation.top) > 1 ||
+        Math.abs(active.bottom - allocation.bottom) > 1
+      )
+        throw Error(
+          `${activeModule.localName} does not fill its nested stack content`,
+        );
+    }
     if (!viewport) throw Error(`Missing viewport in ${element.localName}`);
     const inner = viewport.getBoundingClientRect();
     if (
-      Math.abs(inner.top - rect.top) > 1 ||
+      (content
+        ? inner.top < rect.top - 1
+        : Math.abs(inner.top - rect.top) > 1) ||
       Math.abs(inner.bottom - rect.bottom) > 1
     )
       throw Error(
@@ -198,7 +223,9 @@ for (const size of [
     await navigation
       .getByRole("button", { name: "Recordings", exact: true })
       .click();
-    const recordings = page.locator("wzc-recordings");
+    const recordings = page.locator(
+      '[data-layout-node$="default-recordings-module"]',
+    );
     for (const view of ["Hourly", "Timeline", "Details", "Events"]) {
       await recordings.getByRole("tab", { name: view, exact: true }).click();
       await expect(

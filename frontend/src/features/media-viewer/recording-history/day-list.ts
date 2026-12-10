@@ -1,6 +1,11 @@
 import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
+import type { EventItem } from "../../../api/events";
+import {
+  activityRecordedMediaRequest,
+  activityPreviewMediaRequest,
+} from "../../../core/activity-media";
 import type { RecordingHour } from "../../../api/recordings";
 import { listRecordings } from "../../../api/recordings";
 import { resolvedHomeAssistantTimeZone } from "../../../core/date-time";
@@ -24,7 +29,7 @@ import { homeAssistantNumberFormat } from "../../../core/number-format";
 import { renderIcon } from "../../../ui/icons";
 import { objectIcon, renderObjectIcon } from "../../../ui/icons/objects";
 import { RecordingHistoryController } from "./controller";
-import { recordingDayListStyles } from "./day-list.styles";
+import { recordingHistoryListStyles } from "../../../ui/recording-history-list.styles";
 
 const RECORDING_DAY_LIST_TAG = RECORDING_HISTORY_LIST_TAG;
 /** One selected-day list, shared by inline views and both existing viewer shells. */
@@ -38,6 +43,14 @@ export class RecordingDayList extends LitElement {
     playbackTimestamp: { attribute: false },
     visibleRows: { attribute: false },
     includeReview: { attribute: false },
+    onReviews: { attribute: false },
+    events: { attribute: false },
+    eventsLoading: { attribute: false },
+    eventsHasMore: { attribute: false },
+    loadEvents: { attribute: false },
+    eventEntityId: { attribute: false },
+    eventCameraLabel: { attribute: false },
+    retryEventMedia: { attribute: false },
   };
   public api?: HomeAssistantApi;
   public localize: LocalizeFunction = englishLocalize;
@@ -47,10 +60,23 @@ export class RecordingDayList extends LitElement {
   public playbackTimestamp?: number;
   public visibleRows?: number;
   public includeReview?: (review: ReviewItem) => boolean;
+  public onReviews?: (reviews: readonly ReviewItem[]) => void;
+  public events?: readonly EventItem[];
+  public eventsLoading = false;
+  public eventsHasMore = false;
+  public loadEvents?: () => void;
+  public eventEntityId?: (event: EventItem) => string | undefined;
+  public eventCameraLabel?: (event: EventItem) => string | undefined;
+  public retryEventMedia?: (event: EventItem, url: string) => void;
+  private readonly _failedImages = new Set<string>();
   private _expanded = new Set<string>();
   private readonly _owned = new RecordingHistoryController(
     () => this.api,
-    () => this.requestUpdate(),
+    () => {
+      if (this.descriptor?.view === "details")
+        this.onReviews?.(this._owned.reviews);
+      this.requestUpdate();
+    },
   );
   private _scope = "";
   private _hours?: readonly RecordingHour[];
@@ -58,16 +84,56 @@ export class RecordingDayList extends LitElement {
   private get history(): RecordingHistoryController {
     return this.controller ?? this._owned;
   }
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
   protected willUpdate(): void {
+    if (!this.isConnected) return;
     const descriptor = this.descriptor;
     if (!descriptor) return;
-    const scope = `${descriptor.entityId}:${descriptor.selectedDate}`;
+    const scope = `${descriptor.view}:${descriptor.entityId}:${descriptor.selectedDate}`;
     if (scope !== this._scope) {
       this._scope = scope;
       this._hours = undefined;
       this._openGeneration++;
       this._expanded.clear();
       this._selection = "";
+      this._failedImages.clear();
+    }
+    if (descriptor.view === "events") {
+      const imageKeys = new Set(
+        (this.events ?? this._owned.events).flatMap((event) =>
+          [event.thumbnail_url, event.snapshot_url]
+            .filter(Boolean)
+            .map((url) => `${event.id}:${url}`),
+        ),
+      );
+      for (const key of this._failedImages)
+        if (!imageKeys.has(key)) this._failedImages.delete(key);
+      if (this.events === undefined) {
+        this._owned.configureEvents({
+          entityId: descriptor.entityId,
+          cameraLabel: descriptor.cameraLabel,
+          selectedDate: descriptor.selectedDate,
+          availableDates: [],
+          hours: [],
+          loading: false,
+        });
+        if (
+          this.viewer &&
+          descriptor.selectedItemId &&
+          !this._owned.events.some(
+            ({ id }) => id === descriptor.selectedItemId,
+          ) &&
+          this._owned.eventsHasMore &&
+          !this._owned.eventsLoading &&
+          !this._owned.eventsFailed
+        )
+          void this._owned.loadEvents();
+      }
+      return;
     }
     if (!this.controller)
       this._owned.configure({
@@ -78,7 +144,7 @@ export class RecordingDayList extends LitElement {
         hours: [],
         loading: false,
       });
-    const selected = descriptor.selectedReviewId;
+    const selected = descriptor.selectedItemId;
     if (this.viewer && selected && selected !== this._selection) {
       const review = this.history.reviews.find((item) => item.id === selected);
       if (review) {
@@ -115,7 +181,9 @@ export class RecordingDayList extends LitElement {
   }
 
   protected render() {
-    return this._renderReviews();
+    return this.descriptor?.view === "events"
+      ? this._renderEvents()
+      : this._renderReviews();
   }
   private _openGeneration = 0;
   private _opening = false;
@@ -139,7 +207,8 @@ export class RecordingDayList extends LitElement {
         ).hours;
       if (
         generation !== this._openGeneration ||
-        this._scope !== `${history.entityId}:${history.selectedDate}` ||
+        this._scope !==
+          `${history.view}:${history.entityId}:${history.selectedDate}` ||
         !this.isConnected
       )
         return;
@@ -161,7 +230,7 @@ export class RecordingDayList extends LitElement {
           timestamp,
           `history:${hour.id}:${hour.revision}`,
         ),
-        history: { ...history, selectedReviewId: review.id },
+        history: { ...history, selectedItemId: review.id },
       });
     } catch {
       if (generation === this._openGeneration) this._openFailed = true;
@@ -186,10 +255,7 @@ export class RecordingDayList extends LitElement {
       ${repeat(
         reviews,
         (review) => review.id,
-        (review) =>
-          this.descriptor?.view === "details"
-            ? this._renderDetails(review)
-            : this._renderEvent(review),
+        (review) => this._renderDetails(review),
       )}
       ${history.reviewsLoading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
       ${!history.reviewsLoading && !reviews.length && !history.reviewsFailed ? html`<p>${this.localize("reviews.empty")}</p>` : nothing}
@@ -205,28 +271,119 @@ export class RecordingDayList extends LitElement {
     </div>`;
   }
 
-  private _renderEvent(review: ReviewItem) {
-    const icon = objectIcon(review.labels);
+  private _renderEvents() {
+    const events = this.events ?? this._owned.events;
+    const loading =
+      this.events === undefined
+        ? this._owned.eventsLoading
+        : this.eventsLoading;
+    const hasMore =
+      this.events === undefined
+        ? this._owned.eventsHasMore
+        : this.eventsHasMore;
+    return html`<div
+      class="review-list"
+      style=${styleMap({ "max-block-size": this.visibleRows === undefined ? undefined : `calc(${this.visibleRows} * var(--wzc-history-row-height) + ${this.visibleRows - 1} * var(--wzc-history-row-gap) + 0.75rem)` })}
+    >
+      ${repeat(
+        events,
+        (event) => event.id,
+        (event) => this._renderEvent(event),
+      )}
+      ${loading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
+      ${!loading && !events.length && !this._owned.eventsFailed ? html`<p>${this.localize("events.empty")}</p>` : nothing}
+      ${
+        this._owned.eventsFailed
+          ? html`<p role="status">${this.localize("events.load_failed")}</p>
+              <button
+                type="button"
+                @click=${() => void this._owned.loadEvents()}
+              >
+                ${this.localize("common.retry")}
+              </button>`
+          : nothing
+      }
+      ${hasMore ? html`<button class="load-more" type="button" ?disabled=${loading} @click=${() => (this.loadEvents ? this.loadEvents() : void this._owned.loadEvents())}>${this.localize("recording_history.load_more")}</button>` : nothing}
+    </div>`;
+  }
+
+  private _renderEvent(event: EventItem) {
+    const labels = [event.label, ...(event.sub_label ? [event.sub_label] : [])];
+    const imageUrl = [event.thumbnail_url, event.snapshot_url].find(
+      (url) => url && !this._failedImages.has(`${event.id}:${url}`),
+    );
     return html`<button
-      class="event-tile ${review.classification} ${this.viewer && this.descriptor?.selectedReviewId === review.id ? "selected" : ""}"
-      aria-current=${this.viewer && this.descriptor?.selectedReviewId === review.id ? "true" : nothing}
+      class="event-tile ${this.viewer && this.descriptor?.selectedItemId === event.id ? "selected" : ""}"
+      aria-current=${this.viewer && this.descriptor?.selectedItemId === event.id ? "true" : nothing}
+      data-event-id=${event.id}
       data-recorded-media-opener="true"
       type="button"
-      @click=${() => this._open(review, review.start_time)}
+      @click=${() => this._openEvent(event)}
     >
-      <span class="thumbnail"
-        >${review.thumbnail_url ? html`<img src=${this.api?.resolveUrl(review.thumbnail_url)} alt="" loading="lazy" />` : nothing}<span
-          class="duration"
-          >${this._reviewDuration(review)}</span
-        ></span
-      >
-      <span class="event-info"
-        ><span class="object-icon" title=${review.labels.join(", ")}
-          >${renderObjectIcon(icon)}</span
-        ><strong>${this._formatTime(review.start_time)}</strong
-        >${review.zones.length ? html`<span class="zones">${this.localize("media_player.zone")}: ${review.zones.join(", ")}</span>` : nothing}</span
-      >
+      <span class="thumbnail">
+        <span class="placeholder" aria-hidden="true"
+          >${renderIcon("camera")}</span
+        >
+        ${imageUrl ? html`<img src=${this.api?.resolveUrl(imageUrl) ?? imageUrl} alt="" loading="lazy" @error=${() => this._imageFailed(event, imageUrl)} />` : nothing}
+        <span class="duration"
+          >${this._duration(event.start_time, event.end_time)}</span
+        >
+      </span>
+      <span class="event-info">
+        <span class="object-icon" title=${labels.join(", ")}
+          >${renderObjectIcon(objectIcon(labels))}</span
+        >
+        <strong>${this._formatTime(event.start_time)}</strong>
+        ${event.zones.length ? html`<span class="zones">${this.localize("media_player.zone")}: ${event.zones.join(", ")}</span>` : nothing}
+      </span>
     </button>`;
+  }
+
+  private _openEvent(event: EventItem): void {
+    const history = this.descriptor;
+    if (!history) return;
+    const item = {
+      cameraLabel: this.eventCameraLabel?.(event) ?? history.cameraLabel,
+      downloadUrl: event.clip_url,
+      downloadFilename: `${event.camera}-${Math.floor(event.start_time)}.mp4`,
+      endTime: event.end_time,
+      id: event.id,
+      objectLabels: [
+        event.label,
+        ...(event.sub_label ? [event.sub_label] : []),
+      ],
+      playbackSources: event.playback_sources,
+      preferredTransport: event.preferred_transport,
+      ...(event.score !== null ? { score: event.score } : {}),
+      snapshotUrl: event.snapshot_url,
+      startTime: event.start_time,
+      thumbnailUrl: event.thumbnail_url,
+      zones: event.zones,
+    };
+    const request =
+      activityRecordedMediaRequest(
+        item,
+        event.playback_sources.length ? "video" : "snapshot",
+        "event",
+        this.api,
+      ) ?? activityPreviewMediaRequest(item, "event", this.api);
+    if (request)
+      openRecordedMedia(this, {
+        ...request,
+        presentation: "recording",
+        history: {
+          ...history,
+          cameraLabel: item.cameraLabel,
+          entityId: this.eventEntityId?.(event) ?? history.entityId,
+          selectedItemId: event.id,
+        },
+      });
+  }
+
+  private _imageFailed(event: EventItem, url: string): void {
+    this._failedImages.add(`${event.id}:${url}`);
+    this.retryEventMedia?.(event, url);
+    this.requestUpdate();
   }
 
   private _renderDetails(review: ReviewItem) {
@@ -236,7 +393,7 @@ export class RecordingDayList extends LitElement {
       details?.objects.length ?? new Set(review.related_event_ids).size;
     const activeTime =
       this.viewer &&
-      this.descriptor?.selectedReviewId === review.id &&
+      this.descriptor?.selectedItemId === review.id &&
       this.playbackTimestamp !== undefined
         ? details?.objects
             .flatMap((object) => object.events)
@@ -250,11 +407,11 @@ export class RecordingDayList extends LitElement {
             )
         : undefined;
     return html`<article
-      class="detail-tile ${review.classification} ${this.viewer && this.descriptor?.selectedReviewId === review.id ? "selected" : ""}"
+      class="detail-tile ${review.classification} ${this.viewer && this.descriptor?.selectedItemId === review.id ? "selected" : ""}"
     >
       <button
         class="detail-heading"
-        aria-current=${this.viewer && this.descriptor?.selectedReviewId === review.id ? "true" : nothing}
+        aria-current=${this.viewer && this.descriptor?.selectedItemId === review.id ? "true" : nothing}
         data-recorded-media-opener="true"
         type="button"
         aria-expanded=${this.viewer ? String(expanded) : nothing}
@@ -309,12 +466,12 @@ export class RecordingDayList extends LitElement {
   }
 
   private _reviewDuration(review: ReviewItem): string {
-    if (review.end_time === null)
-      return this.localize("media_player.in_progress");
-    const seconds = Math.max(
-      0,
-      Math.round(review.end_time - review.start_time),
-    );
+    return this._duration(review.start_time, review.end_time);
+  }
+
+  private _duration(startTime: number, endTime: number | null): string {
+    if (endTime === null) return this.localize("media_player.in_progress");
+    const seconds = Math.max(0, Math.round(endTime - startTime));
     const minutes = homeAssistantNumberFormat(this.api?.locale, {
       useGrouping: false,
     }).format(Math.floor(seconds / 60));
@@ -342,7 +499,7 @@ export class RecordingDayList extends LitElement {
       this._expanded.clear();
       this._expanded.add(review.id);
       void this.history.loadDetails(review);
-      if (this.descriptor?.selectedReviewId !== review.id)
+      if (this.descriptor?.selectedItemId !== review.id)
         void this._open(review, review.start_time);
     }
     this.requestUpdate();
@@ -362,7 +519,7 @@ export class RecordingDayList extends LitElement {
         : this.api?.locale?.language,
     ).format(new Date(timestamp * 1000));
 
-  public static styles = recordingDayListStyles;
+  public static styles = recordingHistoryListStyles;
 }
 if (!customElements.get(RECORDING_DAY_LIST_TAG))
   customElements.define(RECORDING_DAY_LIST_TAG, RecordingDayList);

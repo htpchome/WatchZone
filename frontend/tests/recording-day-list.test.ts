@@ -118,7 +118,7 @@ describe("shared recording day list", () => {
       initialTimestamp: start + 10,
       history: {
         selectedDate: "2026-12-04",
-        selectedReviewId: review.id,
+        selectedItemId: review.id,
         view: "details",
         roundedCorners: false,
         shadows: false,

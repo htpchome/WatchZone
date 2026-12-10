@@ -211,7 +211,7 @@ describe("recorded media player", () => {
         cameraLabel: "Front",
         selectedDate: "2026-12-05",
         view: "details",
-        selectedReviewId: "first",
+        selectedItemId: "first",
       },
       timeline: {
         entityId: "camera.front",
@@ -235,14 +235,14 @@ describe("recorded media player", () => {
     player.request = {
       ...hour,
       initialTimestamp: 104,
-      history: { ...hour.history!, selectedReviewId: "second" },
+      history: { ...hour.history!, selectedItemId: "second" },
       sources: hour.sources.map((source) => ({ ...source })),
     };
     await player.updateComplete;
     player.request = {
       ...hour,
       initialTimestamp: 107,
-      history: { ...hour.history!, selectedReviewId: "third" },
+      history: { ...hour.history!, selectedItemId: "third" },
     };
     await player.updateComplete;
     expect(load).toHaveBeenCalledOnce();
@@ -255,7 +255,7 @@ describe("recorded media player", () => {
     player.request = {
       ...hour,
       initialTimestamp: 103,
-      history: { ...hour.history!, selectedReviewId: "fourth" },
+      history: { ...hour.history!, selectedItemId: "fourth" },
     };
     await player.updateComplete;
     expect(video.currentTime).toBe(3);

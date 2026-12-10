@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installRecordings } from "./recording-history-fixture";
 
 async function installNavigation(page: Page) {
-  await page.goto("/");
-  await page.evaluate(async () => {
-    const navigationSource = "/src/ui/recording-navigation.ts";
+  await installRecordings(page, { dark: false });
+  await page.locator("wzc-recording-navigation").evaluate(async (element) => {
     const exportsSource = "/src/stage/modules/exports/exports.ts";
     const selectionSource = "/src/stage/camera-selection-context.ts";
-    const { RecordingNavigation } = await import(navigationSource);
     const { ExportsModule } = await import(exportsSource);
     const { CameraSelectionContext } = await import(selectionSource);
     const selection = new CameraSelectionContext();
@@ -43,7 +42,13 @@ async function installNavigation(page: Page) {
             }
           : { items: [] },
     };
-    const navigation = new RecordingNavigation();
+    const card = document.querySelector("camera-optics-card")!;
+    const navigation = element as HTMLElement & {
+      previousDate?: string;
+      nextDate?: string;
+      dateLabel: string;
+      locale: unknown;
+    };
     navigation.previousDate = "2026-12-03";
     navigation.nextDate = "2026-12-05";
     navigation.dateLabel = "Friday, Dec 4";
@@ -58,9 +63,16 @@ async function installNavigation(page: Page) {
     exports.style.cssText = "inline-size:900px;block-size:400px";
     document.body.style.cssText =
       "margin:16px;--wzc-font-family:Arial,sans-serif;--wzc-font-size-medium:16px;--wzc-font-size-small:12px;--wzc-font-weight-semibold:600;--wzc-color-primary:rgb(0,130,170);--wzc-color-text-1:rgb(30,30,30);--wzc-color-text-2:rgb(80,80,80);--wzc-color-fill-primary:rgba(0,130,170,.16);--wzc-radius-pill:999px;--wzc-color-text-reversed:rgb(255,255,255);--wzc-color-primary-dark:rgb(0,100,140);--wzc-control-disabled-opacity:.55;--wzc-round-button-background:rgb(80,80,80);--wzc-round-button-color:rgb(245,245,245);--wzc-export-list-padding:4px;";
-    document.body.replaceChildren(navigation, exports);
+    for (const [token, value] of Object.entries({
+      "--wzc-font-size-medium": "16px",
+      "--wzc-color-primary": "rgb(0, 130, 170)",
+      "--wzc-color-primary-dark": "rgb(0, 100, 140)",
+      "--wzc-color-fill-primary": "rgba(0, 130, 170, .16)",
+    }))
+      (card as HTMLElement).style.setProperty(token, value);
+    document.body.append(exports);
   });
-  await expect(page.locator("wzc-recording-navigation .tab")).toHaveCount(4);
+  await expect(page.locator(".stage-stack-tabs .tab")).toHaveCount(4);
   await expect(page.locator("wzc-exports .case-tabs .tab")).toHaveCount(2);
 }
 
@@ -68,7 +80,9 @@ test("shared tabs keep typography, hover and distinct strip alignments", async (
   page,
 }, testInfo) => {
   await installNavigation(page);
-  const tabs = page.getByRole("tab");
+  const tabs = page.locator(
+    ".stage-stack-tabs .tab, wzc-exports .case-tabs .tab",
+  );
   const typography = await tabs.evaluateAll((elements) =>
     elements.map((element) => {
       const style = getComputedStyle(element);
@@ -79,7 +93,7 @@ test("shared tabs keep typography, hover and distinct strip alignments", async (
   expect(
     typography.every(({ size, weight }) => size === "16px" && weight === "600"),
   ).toBe(true);
-  const recordingTabs = page.locator("wzc-recording-navigation .tab");
+  const recordingTabs = page.locator(".stage-stack-tabs .tab");
   const widths = await recordingTabs.evaluateAll((elements) =>
     elements.map((element) => element.getBoundingClientRect().width),
   );
@@ -146,7 +160,6 @@ test("day pills use the navigation container threshold and preserve accessible i
     }
   }
   await previous.click();
-  await navigation.getByRole("tab", { name: "Details", exact: true }).click();
   await next.focus();
   await page.keyboard.press("Enter");
   expect(
@@ -157,7 +170,6 @@ test("day pills use the navigation container threshold and preserve accessible i
     ),
   ).toEqual([
     { kind: "day", direction: -1 },
-    { kind: "view", view: "details" },
     { kind: "day", direction: 1 },
   ]);
   await page.screenshot({

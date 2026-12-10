@@ -25,7 +25,6 @@ async function open() {
   } as unknown as HomeAssistantApi;
   const selectDate = vi.fn();
   element.request = {
-    initialView: "timeline",
     onPlayback,
     binding: {
       snapshot: () => ({
@@ -59,16 +58,18 @@ describe("inline history media ownership", () => {
     expect(element.shadowRoot!.querySelector("wzc-timeline")).not.toBeNull();
     expect(selectDate).not.toHaveBeenCalled();
   });
-  it("changes views in place and releases the main finite presentation on list views and disconnect", async () => {
+  it("releases the main finite presentation and day subscription on disconnect", async () => {
     const { element, onPlayback, unsubscribe } = await open();
-    const request = element.request;
-    element.view = "details";
-    await element.updateComplete;
-    expect(element.request).toBe(request);
-    expect(
-      element.shadowRoot!.querySelector("wzc-recording-history-list"),
-    ).not.toBeNull();
-    expect(onPlayback).toHaveBeenLastCalledWith(undefined);
+    element.dispatchEvent(
+      new CustomEvent(TIMELINE_CHANGE_EVENT, {
+        detail: {
+          phase: "commit",
+          timestamp: Date.now() / 1000 - 60,
+          live: false,
+        },
+      }),
+    );
+    expect(onPlayback.mock.lastCall?.[0]).toBeDefined();
     element.remove();
     await Promise.resolve();
     expect(unsubscribe).toHaveBeenCalledOnce();
@@ -91,48 +92,6 @@ describe("inline history media ownership", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(onPlayback).toHaveBeenCalledWith(undefined);
   });
-  it.each(["details", "events"] as const)(
-    "starts Live after changing cameras in %s then entering Timeline",
-    async (view) => {
-      const { element, onPlayback } = await open();
-      let snapshot = element.request!.binding.snapshot();
-      const listeners = new Set<() => void>();
-      element.request = {
-        ...element.request!,
-        binding: {
-          snapshot: () => snapshot,
-          subscribe: (listener) => {
-            listeners.add(listener);
-            return () => listeners.delete(listener);
-          },
-          selectDate: (date) => {
-            snapshot = { ...snapshot, selectedDate: date };
-            for (const listener of listeners) listener();
-          },
-        },
-      };
-      await element.updateComplete;
-      element.view = view;
-      await element.updateComplete;
-      snapshot = {
-        ...snapshot,
-        entityId: "camera.back",
-        selectedDate: "2026-12-04",
-        loading: true,
-      };
-      for (const listener of listeners) listener();
-      await element.updateComplete;
-      element.view = "timeline";
-      await element.updateComplete;
-      expect(onPlayback).toHaveBeenLastCalledWith(undefined);
-      const rail = element.shadowRoot!.querySelector("wzc-timeline")!;
-      expect(rail.shadowRoot!.querySelector(".time")?.textContent).toBe("Live");
-      expect(snapshot.selectedDate).toBe(
-        homeAssistantDateKey(Date.now() / 1000, element.api?.locale),
-      );
-    },
-  );
-
   it("returns a newly selected camera directly to Live instead of midnight", async () => {
     const { element, onPlayback } = await open();
     let snapshot = element.request!.binding.snapshot();

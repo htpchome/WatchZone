@@ -1,46 +1,43 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import { CameraSelectionContext } from "../src/stage/camera-selection-context";
 import { ActivityFilterContext } from "../src/stage/activity";
 import { MediaDateContext } from "../src/stage/media-date-context";
-import { ACTIVITY_LIST_TAG, EVENTS_TAG } from "../src/core/constants";
+import { RECORDING_EVENTS_TAG } from "../src/core/constants";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
-import type { EventsModule } from "../src/stage/modules/events/events";
-import "../src/stage/modules/events/events";
+import type { EventItem } from "../src/api/events";
+import { listEvents } from "../src/api/events";
+import type { RecordingEventsModule } from "../src/stage/modules/recording-events/recording-events";
+import "../src/stage/modules/recording-events/recording-events";
+import "../src/features/media-viewer/recording-history/day-list";
 
 vi.mock("../src/api/activity-updates", () => ({
   subscribeActivityUpdates: vi.fn(
     async (
       api: HomeAssistantApi,
       entityId: string,
-      kind: "events" | "reviews",
+      kind: string,
       callback: (payload: unknown) => void,
     ) =>
       api.subscribeMessage(
         callback,
-        {
-          type: "camera_optics/activity/subscribe",
-          entity_id: entityId,
-          kind,
-        },
+        { type: "camera_optics/activity/subscribe", entity_id: entityId, kind },
         { resubscribe: true },
       ),
   ),
 }));
-
-const event = {
+const event: EventItem = {
   camera: "front",
   clip_url: "/clip.mp4",
   end_time: 124,
   has_clip: true,
   has_snapshot: true,
-  id: "frigate:event-1",
+  id: "event-1",
   label: "person",
   playback_sources: [
     { content_type: "video/mp4", transport: "file", url: "/clip.mp4" },
   ],
   preferred_transport: "file",
-  revision: "revision-1",
+  revision: "one",
   score: 0.88,
   snapshot_url: "/snapshot.jpg",
   start_time: 100,
@@ -48,442 +45,520 @@ const event = {
   thumbnail_url: "/thumbnail.jpg",
   zones: ["driveway"],
 };
+function fixture(callWS = vi.fn().mockResolvedValue({ items: [event] })) {
+  const updates: ((payload: unknown) => void)[] = [];
+  const unsubscribe = vi.fn();
+  const api = {
+    callWS,
+    identity: {},
+    locale: { language: "en", time_zone: "UTC" },
+    resolveUrl: (path: string) => `https://ha.local${path}`,
+    subscribeMessage: vi.fn(async (callback) => {
+      updates.push(callback);
+      return unsubscribe;
+    }),
+  } as unknown as HomeAssistantApi;
+  const selection = new CameraSelectionContext(),
+    filter = new ActivityFilterContext(),
+    dates = new MediaDateContext();
+  dates.select("1970-01-01");
+  const module = document.createElement(
+    RECORDING_EVENTS_TAG,
+  ) as RecordingEventsModule;
+  Object.assign(module, {
+    api,
+    cameraSelection: selection,
+    activityFilter: filter,
+    mediaDate: dates,
+    targetModuleId: "camera-module",
+  });
+  document.body.append(module);
+  selection.publish(
+    "camera-module",
+    {},
+    {
+      activeEntityId: "camera.front",
+      items: [{ entityId: "camera.front", label: "Front" }],
+    },
+    vi.fn(),
+  );
+  return {
+    module,
+    api,
+    callWS,
+    updates,
+    unsubscribe,
+    selection,
+    filter,
+    dates,
+  };
+}
+function root(module: RecordingEventsModule) {
+  return module.shadowRoot?.querySelector("wzc-recording-history-list")
+    ?.shadowRoot;
+}
+async function rows(module: RecordingEventsModule, count: number) {
+  await vi.waitFor(() =>
+    expect(root(module)?.querySelectorAll(".event-tile")).toHaveLength(count),
+  );
+}
 
-describe("events module", () => {
+describe("standalone recording Events", () => {
   afterEach(() => {
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
-
-  it("refreshes the newest page from provider activity invalidations", async () => {
-    const newestEvent = {
+  it("renders distinct actual events simply and opens the selected event media", async () => {
+    const second = {
       ...event,
-      id: "frigate:event-2",
-      revision: "revision-2",
-      start_time: 200,
+      id: "event-2",
+      start_time: 110,
+      playback_sources: [
+        {
+          content_type: "video/mp4",
+          transport: "file" as const,
+          url: "/second.mp4",
+        },
+      ],
     };
-    const eventResponses = [
-      { items: [event] },
-      { items: [newestEvent, event] },
-    ];
-    const callWS = vi.fn(async (message: { type: string }) => {
-      void message;
-      return eventResponses.shift();
-    });
-    let activityUpdate: ((payload: unknown) => void) | undefined;
-    const unsubscribe = vi.fn();
-    const subscribeMessage = vi.fn(async (callback) => {
-      activityUpdate = callback as (payload: unknown) => void;
-      return unsubscribe;
-    });
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage,
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.cameraSelection = selection;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [{ entityId: "camera.front", label: "Front" }],
-      },
-      vi.fn(),
-    );
-
-    await vi.waitFor(() => expect(activityUpdate).toBeTypeOf("function"));
-    expect(subscribeMessage).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        type: "camera_optics/activity/subscribe",
-        entity_id: "camera.front",
-        kind: "events",
-      },
-      { resubscribe: true },
-    );
-    activityUpdate?.({ cameraName: "front", topic: "events" });
-    await vi.waitFor(() => {
-      expect(
-        callWS.mock.calls.filter(([message]) =>
-          String((message as { type: string }).type).endsWith("/events/list"),
-        ),
-      ).toHaveLength(2);
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(2);
-    });
-
-    module.remove();
-    expect(unsubscribe).toHaveBeenCalledOnce();
-  });
-
-  it("queues a provider refresh while the initial page is still loading", async () => {
-    const now = Date.now() / 1000;
-    const initialEvents = Array.from({ length: 10 }, (_, index) => ({
-      ...event,
-      id: `frigate:event-${index}`,
-      revision: `revision-${index}`,
-      start_time: now - index,
-    }));
-    const newestEvent = {
-      ...event,
-      id: "frigate:event-new",
-      revision: "revision-new",
-      start_time: now + 1,
-    };
-    let finishBackground:
-      ((value: { items: readonly (typeof event)[] }) => void) | undefined;
-    const background = new Promise<{ items: readonly (typeof event)[] }>(
-      (resolve) => {
-        finishBackground = resolve;
-      },
-    );
-    const eventResponses = [
-      background,
-      Promise.resolve({
-        items: [newestEvent, ...initialEvents.slice(0, 9)],
-      }),
-    ];
-    const callWS = vi.fn((message: { type: string }) => {
-      void message;
-      return eventResponses.shift();
-    });
-    let activityUpdate: ((payload: unknown) => void) | undefined;
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn(async (callback) => {
-        activityUpdate = callback as (payload: unknown) => void;
-        return () => undefined;
-      }),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.cameraSelection = selection;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [{ entityId: "camera.front", label: "Front" }],
-      },
-      vi.fn(),
-    );
-
-    await vi.waitFor(() => {
-      expect(
-        callWS.mock.calls.filter(([message]) =>
-          String((message as { type: string }).type).endsWith("/events/list"),
-        ),
-      ).toHaveLength(1);
-      expect(activityUpdate).toBeTypeOf("function");
-    });
-    activityUpdate?.({ cameraName: "front", topic: "events" });
-    expect(
-      callWS.mock.calls.filter(([message]) =>
-        String((message as { type: string }).type).endsWith("/events/list"),
-      ),
-    ).toHaveLength(1);
-    finishBackground?.({ items: initialEvents });
-    await vi.waitFor(() => {
-      expect(
-        callWS.mock.calls.filter(([message]) =>
-          String((message as { type: string }).type).endsWith("/events/list"),
-        ),
-      ).toHaveLength(2);
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(11);
-    });
-  });
-
-  it("queries the active camera and replaces an authoritative event window", async () => {
-    const callWS = vi
-      .fn()
-      .mockResolvedValueOnce({ items: [event] })
-      .mockResolvedValueOnce({ items: [] });
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn(),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const filterContext = new ActivityFilterContext();
-    const dateContext = new MediaDateContext();
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.activityFilter = filterContext;
-    module.mediaDate = dateContext;
-    module.cameraSelection = selection;
-    module.historyDays = 7;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [{ entityId: "camera.front", label: "Front" }],
-      },
-      vi.fn(),
-    );
-
-    await vi.waitFor(() => {
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    });
-    expect(callWS).toHaveBeenLastCalledWith(
+    const f = fixture(vi.fn().mockResolvedValue({ items: [event, second] }));
+    await rows(f.module, 2);
+    expect(f.callWS).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "camera_optics/events/list",
-        entity_id: "camera.front",
-        limit: 10,
+        selected_date: "1970-01-01",
+        timezone: "UTC",
       }),
     );
-    const query = callWS.mock.calls[0]?.[0] as {
-      after: number;
-      before: number;
-    };
-    expect(query.before - query.after).toBe(7 * 24 * 60 * 60);
-    expect(activityRoot(module)?.textContent).toContain("Resident");
-    expect(activityRoot(module)?.textContent).toContain("driveway");
     expect(
-      activityRoot(module)?.querySelectorAll(".metadata-icon svg"),
-    ).toHaveLength(3);
+      f.callWS.mock.calls.every(
+        ([request]) => request.type !== "camera_optics/reviews/list",
+      ),
+    ).toBe(true);
     expect(
-      [
-        ...(activityRoot(module)?.querySelectorAll(
-          ".badges wzc-badge[data-badge-index]",
-        ) ?? []),
-      ].map((badge) => badge.textContent?.trim()),
-    ).toEqual(["Person", "Resident", "Clip"]);
-    expect(
-      activityRoot(module)?.querySelector<HTMLImageElement>(".thumbnail")?.src,
-    ).toBe("https://ha.local/thumbnail.jpg");
-    expect(
-      activityRoot(module)?.querySelector("wzc-badge")?.getAttribute("shape"),
-    ).toBe("pill");
-    expect(
-      activityRoot(module)?.querySelector("wzc-badge")?.getAttribute("size"),
-    ).toBe("small");
+      root(f.module)?.querySelectorAll("wzc-badge, .badges, .tile-actions"),
+    ).toHaveLength(0);
+    expect(root(f.module)?.textContent).toContain("driveway");
     const open = vi.fn();
-    module.addEventListener("wzc-recorded-media-open", open);
-    activityRoot(module)
-      ?.querySelector<HTMLButtonElement>(".tile-player")
+    f.module.addEventListener("wzc-recorded-media-open", open);
+    root(f.module)
+      ?.querySelector<HTMLButtonElement>('[data-event-id="event-2"]')
       ?.click();
     expect(open).toHaveBeenCalledOnce();
     expect(open.mock.calls[0]?.[0].detail).toEqual(
       expect.objectContaining({
-        id: event.id,
+        id: second.id,
+        sources: second.playback_sources,
+        presentation: "recording",
         kind: "video",
-        metadata: expect.objectContaining({ score: 0.88 }),
-        posterUrl: "https://ha.local/snapshot.jpg",
-        preferredTransport: "file",
-        title: expect.stringMatching(/^Front - .+ - .+$/),
+        history: expect.objectContaining({
+          view: "events",
+          entityId: "camera.front",
+          selectedItemId: second.id,
+        }),
+        metadata: expect.objectContaining({
+          score: 0.88,
+          objects: ["person", "Resident"],
+        }),
       }),
     );
-    open.mockClear();
-    activityRoot(module)
-      ?.querySelector<HTMLButtonElement>('button[aria-label="View snapshot"]')
-      ?.click();
-    expect(open).toHaveBeenCalledOnce();
-    expect(open.mock.calls[0]?.[0].detail).toEqual(
-      expect.objectContaining({
-        id: `${event.id}:snapshot`,
-        kind: "snapshot",
-        sources: [
-          expect.objectContaining({
-            content_type: "image/jpeg",
-            url: event.snapshot_url,
-          }),
-        ],
-      }),
+  });
+  it("falls back from thumbnail to snapshot and then the camera placeholder", async () => {
+    const f = fixture();
+    await rows(f.module, 1);
+    const image = () =>
+      root(f.module)?.querySelector<HTMLImageElement>(".thumbnail img");
+    expect(image()?.src).toBe("https://ha.local/thumbnail.jpg");
+    image()?.dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(image()?.src).toBe("https://ha.local/snapshot.jpg"),
+    );
+    image()?.dispatchEvent(new Event("error"));
+    await vi.waitFor(() => expect(image()).toBeNull());
+    expect(root(f.module)?.querySelector(".placeholder svg")).not.toBeNull();
+    expect(
+      f.callWS.mock.calls.filter(
+        ([request]) => request.type === "camera_optics/events/list",
+      ).length,
+    ).toBeLessThanOrEqual(3);
+  });
+  it("reconciles event updates and unsubscribes on removal", async () => {
+    const second = { ...event, id: "event-2", start_time: 110 };
+    const f = fixture(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: [event] })
+        .mockResolvedValue({ items: [second, event] }),
+    );
+    await rows(f.module, 1);
+    await vi.waitFor(() => expect(f.updates).toHaveLength(1));
+    f.updates[0]?.({ cameraName: "front", topic: "events" });
+    await rows(f.module, 2);
+    f.module.remove();
+    expect(f.unsubscribe).toHaveBeenCalledOnce();
+  });
+  it("queries the chosen day rather than filtering a recent page", async () => {
+    const historical = { ...event, id: "older", start_time: 86410 };
+    const callWS = vi.fn(async (request: { selected_date: string }) => ({
+      items: request.selected_date === "1970-01-02" ? [historical] : [event],
+    }));
+    const f = fixture(callWS);
+    await rows(f.module, 1);
+    f.dates.select("1970-01-02");
+    await vi.waitFor(() =>
+      expect(
+        root(f.module)?.querySelector('[data-event-id="older"]'),
+      ).not.toBeNull(),
     );
     expect(
-      activityRoot(module)
-        ?.querySelector(".viewport")
-        ?.classList.contains("square"),
-    ).toBe(false);
-
-    dateContext.select("1970-01-02");
-    await module.updateComplete;
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(0);
-    dateContext.select(undefined);
-    await module.updateComplete;
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    filterContext.publishReviews("camera.front", [
+      root(f.module)?.querySelector('[data-event-id="event-1"]'),
+    ).toBeNull();
+    expect(callWS).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selected_date: "1970-01-02", timezone: "UTC" }),
+    );
+  });
+  it("uses review membership for filtering without collapsing event rows", async () => {
+    const second = { ...event, id: "event-2", start_time: 110 };
+    const review = {
+      id: "one-review",
+      revision: "one",
+      start_time: 100,
+      classification: "alert",
+      labels: ["person"],
+      sub_labels: [],
+      related_event_ids: [event.id, second.id],
+      reviewed: true,
+      zones: ["driveway"],
+    };
+    const f = fixture(
+      vi.fn(async (request: { type: string }) => ({
+        items:
+          request.type === "camera_optics/reviews/list"
+            ? [review]
+            : [event, second],
+      })),
+    );
+    await rows(f.module, 2);
+    f.filter.publishReviews("camera.front", [
       {
         classification: "alert",
-        id: "review-1",
+        id: "one-review",
         labels: ["person"],
-        relatedEventIds: [event.id],
+        relatedEventIds: [event.id, second.id],
         reviewed: true,
         zones: ["driveway"],
       },
     ]);
-    filterContext.setClassification("camera.front", "detection");
-    await module.updateComplete;
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(0);
-    filterContext.setClassification("camera.front", "alert");
-    filterContext.setReviewStatus("camera.front", "reviewed");
-    await module.updateComplete;
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    filterContext.resetFilters("camera.front");
-
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.back",
-        items: [{ entityId: "camera.back", label: "Back" }],
-      },
-      vi.fn(),
+    f.filter.setClassification("camera.front", "alert");
+    f.filter.setReviewStatus("camera.front", "reviewed");
+    await vi.waitFor(() =>
+      expect(f.callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "camera_optics/reviews/list",
+          selected_date: "1970-01-01",
+        }),
+      ),
     );
-    await vi.waitFor(() => {
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(0);
-      expect(activityRoot(module)?.textContent).toContain("No recent events");
+    await rows(f.module, 2);
+    f.filter.setClassification("camera.front", "detection");
+    await rows(f.module, 0);
+    f.filter.resetFilters("camera.front");
+    await rows(f.module, 2);
+  });
+  it("replaces inherited review facets with membership for each selected day", async () => {
+    const older = { ...event, id: "older-event", start_time: 86410 };
+    const review = (date: string) => ({
+      id: `review-${date}`,
+      revision: date,
+      start_time: date === "1970-01-01" ? 90 : 86400,
+      classification: "alert",
+      labels: ["person"],
+      sub_labels: [],
+      related_event_ids: [date === "1970-01-01" ? event.id : older.id],
+      reviewed: true,
+      zones: ["driveway"],
     });
+    const callWS = vi.fn(
+      async (request: { type: string; selected_date: string }) => ({
+        items:
+          request.type === "camera_optics/reviews/list"
+            ? [review(request.selected_date)]
+            : [request.selected_date === "1970-01-01" ? event : older],
+      }),
+    );
+    const f = fixture(callWS);
+    await rows(f.module, 1);
+    f.filter.publishReviews("camera.front", [
+      {
+        id: "stale-details-review",
+        classification: "detection",
+        labels: ["person"],
+        relatedEventIds: [event.id],
+        reviewed: false,
+        zones: [],
+      },
+    ]);
+    f.filter.setClassification("camera.front", "alert");
+    await vi.waitFor(() =>
+      expect(
+        f.filter.stateFor("camera.front").reviews.map(({ id }) => id),
+      ).toEqual(["review-1970-01-01"]),
+    );
+    await rows(f.module, 1);
+    f.dates.select("1970-01-02");
+    await vi.waitFor(() =>
+      expect(
+        f.filter.stateFor("camera.front").reviews.map(({ id }) => id),
+      ).toEqual(["review-1970-01-02"]),
+    );
+    await vi.waitFor(() =>
+      expect(
+        root(f.module)?.querySelector('[data-event-id="older-event"]'),
+      ).not.toBeNull(),
+    );
+    expect(
+      root(f.module)?.querySelector('[data-event-id="event-1"]'),
+    ).toBeNull();
   });
 
-  it("falls back from a failed focused thumbnail to the event snapshot", async () => {
-    const api = {
-      callWS: vi.fn().mockResolvedValue({ items: [event] }),
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn(),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.cameraSelection = selection;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [{ entityId: "camera.front", label: "Front" }],
-      },
-      vi.fn(),
+  it("loads review membership beyond the first page without grouping actual events", async () => {
+    const firstPage = Array.from({ length: 10 }, (_, index) => ({
+      id: `unrelated-${index}`,
+      revision: "one",
+      start_time: 90 - index,
+      classification: "alert",
+      labels: ["car"],
+      sub_labels: [],
+      related_event_ids: [`other-event-${index}`],
+      reviewed: true,
+      zones: [],
+    }));
+    const matching = {
+      ...firstPage[0]!,
+      id: "matching-review",
+      start_time: 10,
+      related_event_ids: [event.id],
+    };
+    const callWS = vi.fn(
+      async (request: { type: string; before?: number }) => ({
+        items:
+          request.type === "camera_optics/reviews/list"
+            ? request.before === undefined
+              ? firstPage
+              : [matching]
+            : [event],
+      }),
     );
-
-    await vi.waitFor(() => {
-      expect(
-        activityRoot(module)?.querySelector<HTMLImageElement>(".thumbnail")
-          ?.src,
-      ).toBe("https://ha.local/thumbnail.jpg");
-    });
-    activityRoot(module)
-      ?.querySelector<HTMLImageElement>(".thumbnail")
-      ?.dispatchEvent(new Event("error"));
-    await vi.waitFor(() => {
-      expect(
-        activityRoot(module)?.querySelector<HTMLImageElement>(".thumbnail")
-          ?.src,
-      ).toBe("https://ha.local/snapshot.jpg");
-    });
-    activityRoot(module)
-      ?.querySelector<HTMLImageElement>(".thumbnail")
-      ?.dispatchEvent(new Event("error"));
-    await vi.waitFor(() => {
-      expect(
-        activityRoot(module)?.querySelector(".placeholder svg"),
-      ).not.toBeNull();
-    });
+    const f = fixture(callWS);
+    await rows(f.module, 1);
+    f.filter.setClassification("camera.front", "alert");
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "camera_optics/reviews/list",
+          selected_date: "1970-01-01",
+          before: 81,
+          limit: 50,
+        }),
+      ),
+    );
+    await rows(f.module, 1);
+    expect(
+      f.filter
+        .stateFor("camera.front")
+        .reviews.some(({ id }) => id === "matching-review"),
+    ).toBe(true);
   });
 
-  it("preserves loaded activity through a transient selection reconnect", async () => {
-    const callWS = vi
-      .fn()
-      .mockResolvedValueOnce({ items: [event] })
-      .mockResolvedValueOnce({ items: [] })
-      .mockResolvedValueOnce({ items: [event] });
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn(),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const owner = {};
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.cameraSelection = selection;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    const publish = (): void =>
-      selection.publish(
-        "camera-module",
-        owner,
-        {
-          activeEntityId: "camera.front",
-          items: [{ entityId: "camera.front", label: "Front" }],
-        },
-        vi.fn(),
-      );
-    publish();
-
-    await vi.waitFor(() => {
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    });
-    selection.clear("camera-module", owner);
-    await module.updateComplete;
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-
-    publish();
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(3), {
-      timeout: 2_500,
-    });
-    expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
+  it("does not publish facets or restart list queries while retained off DOM", async () => {
+    const f = fixture();
+    await rows(f.module, 1);
+    f.module.remove();
+    await Promise.resolve();
+    const before = f.callWS.mock.calls.length;
+    const publishEvents = vi.spyOn(f.filter, "publishEvents");
+    const publishReviews = vi.spyOn(f.filter, "publishReviews");
+    const subscribe = vi.spyOn(f.dates, "subscribe");
+    f.module.mediaDateOwner = {};
+    f.module.requestUpdate();
+    await f.module.updateComplete;
+    await Promise.resolve();
+    expect(publishEvents).not.toHaveBeenCalled();
+    expect(publishReviews).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(f.callWS).toHaveBeenCalledTimes(before);
   });
 
-  it("independently hides object and event-type badges", async () => {
-    const api = {
-      callWS: vi.fn().mockResolvedValue({ items: [event] }),
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn(),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const module = document.createElement(EVENTS_TAG) as EventsModule;
-    module.api = api;
-    module.cameraSelection = selection;
-    module.displayEventTypeBadges = false;
-    module.displayObjectBadges = false;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [{ entityId: "camera.front", label: "Front" }],
-      },
-      vi.fn(),
+  it("keeps pagination usable when filters hide the current page", async () => {
+    const initial = Array.from({ length: 10 }, (_, i) => ({
+      ...event,
+      id: `event-${i}`,
+      start_time: 200 - i,
+    }));
+    const f = fixture(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: initial })
+        .mockResolvedValue({
+          items: [{ ...event, id: "older-car", label: "car", start_time: 180 }],
+        }),
     );
-
-    await vi.waitFor(() => {
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    });
-    expect(activityRoot(module)?.querySelectorAll("wzc-badge")).toHaveLength(0);
+    await rows(f.module, 10);
+    f.filter.toggleLabel("camera.front", "car");
+    await rows(f.module, 0);
+    root(f.module)?.querySelector<HTMLButtonElement>(".load-more")?.click();
+    await rows(f.module, 1);
+    expect(f.callWS).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        before: 191,
+        limit: 50,
+        selected_date: "1970-01-01",
+      }),
+    );
+  });
+  it("opens the available event snapshot when it has no clip", async () => {
+    const f = fixture(
+      vi.fn().mockResolvedValue({
+        items: [{ ...event, playback_sources: [], clip_url: null }],
+      }),
+    );
+    await rows(f.module, 1);
+    const open = vi.fn();
+    f.module.addEventListener("wzc-recorded-media-open", open);
+    root(f.module)?.querySelector<HTMLButtonElement>(".event-tile")?.click();
+    expect(open.mock.calls[0]?.[0].detail).toEqual(
+      expect.objectContaining({
+        kind: "snapshot",
+        sources: [
+          {
+            content_type: "image/jpeg",
+            transport: "file",
+            url: event.snapshot_url,
+          },
+        ],
+      }),
+    );
+  });
+});
+it("paginates day-scoped event queries beyond the recent-history cutoff", async () => {
+  const callWS = vi.fn().mockResolvedValue({
+    items: [event, { ...event, id: "second", start_time: 90 }],
+  });
+  const page = await listEvents(
+    { callWS } as unknown as HomeAssistantApi,
+    "camera.front",
+    {
+      historyDays: 1,
+      selectedDate: "1970-01-01",
+      timezone: "America/Chicago",
+      limit: 2,
+    },
+  );
+  expect(page.items.map(({ id }) => id)).toEqual([event.id, "second"]);
+  expect(page).toMatchObject({ hasMore: true, nextBefore: 90 });
+  expect(callWS).toHaveBeenCalledWith({
+    type: "camera_optics/events/list",
+    entity_id: "camera.front",
+    selected_date: "1970-01-01",
+    timezone: "America/Chicago",
+    limit: 2,
+    bypass_cache: false,
   });
 });
 
-function activityRoot(module: EventsModule): ShadowRoot | null | undefined {
-  return module.shadowRoot?.querySelector(ACTIVITY_LIST_TAG)?.shadowRoot;
-}
+it("the shared viewer day list queries and navigates actual events", async () => {
+  const second = {
+    ...event,
+    id: "event-2",
+    start_time: 110,
+    playback_sources: [
+      {
+        content_type: "video/mp4",
+        transport: "file" as const,
+        url: "/second.mp4",
+      },
+    ],
+  };
+  const callWS = vi.fn().mockResolvedValue({ items: [event, second] });
+  const list = document.createElement(
+    "wzc-recording-history-list",
+  ) as import("../src/features/media-viewer/recording-history/day-list").RecordingDayList;
+  list.api = {
+    callWS,
+    resolveUrl: (url: string) => url,
+    locale: { language: "en", time_zone: "UTC" },
+  } as unknown as HomeAssistantApi;
+  list.descriptor = {
+    entityId: "camera.front",
+    cameraLabel: "Front",
+    selectedDate: "1970-01-01",
+    selectedItemId: event.id,
+    view: "events",
+  };
+  list.viewer = true;
+  list.visibleRows = 3;
+  document.body.append(list);
+  await vi.waitFor(() =>
+    expect(list.shadowRoot?.querySelectorAll(".event-tile")).toHaveLength(2),
+  );
+  expect(callWS).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      type: "camera_optics/events/list",
+      limit: 50,
+      selected_date: "1970-01-01",
+    }),
+  );
+  expect(
+    list.shadowRoot
+      ?.querySelector(".event-tile.selected")
+      ?.getAttribute("data-event-id"),
+  ).toBe(event.id);
+  const open = vi.fn();
+  list.addEventListener("wzc-recorded-media-open", open);
+  list.shadowRoot
+    ?.querySelector<HTMLButtonElement>('[data-event-id="event-2"]')
+    ?.click();
+  expect(open.mock.calls[0]?.[0].detail).toEqual(
+    expect.objectContaining({
+      id: second.id,
+      sources: second.playback_sources,
+      history: expect.objectContaining({
+        selectedItemId: second.id,
+        view: "events",
+      }),
+    }),
+  );
+  list.remove();
+});
+
+it("the shared day list waits for reconnect before querying a changed descriptor", async () => {
+  const callWS = vi.fn().mockResolvedValue({ items: [event] });
+  const list = document.createElement(
+    "wzc-recording-history-list",
+  ) as import("../src/features/media-viewer/recording-history/day-list").RecordingDayList;
+  list.api = {
+    callWS,
+    resolveUrl: (url: string) => url,
+    locale: { language: "en", time_zone: "UTC" },
+  } as unknown as HomeAssistantApi;
+  list.descriptor = {
+    entityId: "camera.front",
+    cameraLabel: "Front",
+    selectedDate: "1970-01-01",
+    view: "events",
+  };
+  document.body.append(list);
+  await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(1));
+  list.remove();
+  await Promise.resolve();
+  list.descriptor = { ...list.descriptor, selectedDate: "1970-01-02" };
+  await list.updateComplete;
+  await Promise.resolve();
+  expect(callWS).toHaveBeenCalledTimes(1);
+  document.body.append(list);
+  await vi.waitFor(() => expect(callWS).toHaveBeenCalledTimes(2));
+  expect(callWS).toHaveBeenLastCalledWith(
+    expect.objectContaining({ selected_date: "1970-01-02" }),
+  );
+  list.remove();
+});

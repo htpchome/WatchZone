@@ -1331,18 +1331,26 @@ test("omits Events code and data work from the built-in Stages", async ({
 
   await expect(page.locator(".stage-stack-button")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Events" })).toHaveCount(0);
-  await expect(page.locator("wzc-events")).toHaveCount(0);
+  await expect(
+    page.locator(
+      "wzc-recording-hourly, wzc-recording-timeline, wzc-recording-details, wzc-recording-events",
+    ),
+  ).toHaveCount(0);
   const overhead = await page.evaluate(() => ({
-    eventsDataRequests: (
+    recordingDataRequests: (
       (window as Window & { camera_opticsRequests?: string[] })
         .camera_opticsRequests ?? []
-    ).filter((type) => type.startsWith("camera_optics/events/")),
-    eventsModules: performance
+    ).filter(
+      (type) =>
+        type.startsWith("camera_optics/events/") ||
+        type.startsWith("camera_optics/recordings/"),
+    ),
+    recordingModules: performance
       .getEntriesByType("resource")
       .map(({ name }) => name)
-      .filter((name) => name.includes("/stage/modules/events/")),
+      .filter((name) => name.includes("/stage/modules/recording-")),
   }));
-  expect(overhead).toEqual({ eventsDataRequests: [], eventsModules: [] });
+  expect(overhead).toEqual({ recordingDataRequests: [], recordingModules: [] });
 });
 
 test("opens notification deep links independently of activity presentation", async ({
@@ -4643,7 +4651,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
     };
   });
   expect(detectionColors.badge).toBe(detectionColors.outline);
-  await expect(page.locator("wzc-events .analysis-title")).toHaveCount(0);
+  await expect(
+    page.locator("wzc-recording-events .analysis-title"),
+  ).toHaveCount(0);
   const reviewExportButtons = page.getByRole("button", {
     name: "Export review",
   });
@@ -4795,7 +4805,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const reviewDownload = await reviewDownloadPromise;
   expect(reviewDownload.suggestedFilename()).toMatch(/\.mp4$/);
   await expect(
-    page.locator('wzc-events button[aria-label="Export review"]'),
+    page.locator('wzc-recording-events button[aria-label="Export review"]'),
   ).toHaveCount(0);
   await reviewExportButtons.first().click();
   const exportDialog = page.locator(
@@ -6901,7 +6911,9 @@ test("switches activity and recordings through the shared media calendar", async
     .locator("wzc-activity-stack-navigation .stage-stack-button")
     .nth(1)
     .click();
-  const recordings = page.locator("wzc-recordings");
+  const recordings = page.locator(
+    '[data-layout-node$="default-recordings-module"]',
+  );
   await expect(recordings.locator(".tile")).toHaveCount(12);
   await page.locator("camera-optics-card").evaluate((element) => {
     const host = element as HTMLElement;
@@ -7421,7 +7433,7 @@ test("switches activity and recordings through the shared media calendar", async
     .click();
   await expect(recordingDialog).toHaveCount(0);
   await recordings
-    .locator("wzc-recording-navigation")
+    .locator(".stage-stack-tabs")
     .getByRole("tab", { name: "Timeline", exact: true })
     .click();
   const history = recordings.locator("wzc-recording-history");
@@ -7442,7 +7454,7 @@ test("switches activity and recordings through the shared media calendar", async
     recordings.locator("wzc-recording-navigation .date"),
   ).toContainText("Sun, Nov 8");
   await recordings
-    .locator("wzc-recording-navigation")
+    .locator(".stage-stack-tabs")
     .getByRole("tab", { name: "Hourly", exact: true })
     .click();
   await expect(history).toHaveCount(0);
@@ -7630,7 +7642,9 @@ test("keeps arrow days aligned with the calendar while Recordings is active and 
     "wzc-activity-calendar-control wzc-activity-calendar",
   );
   const trigger = calendar.locator(".calendar-trigger");
-  const recordings = page.locator("wzc-recordings");
+  const recordings = page.locator(
+    '[data-layout-node$="default-recordings-module"]',
+  );
   const dateLabel = recordings.locator("wzc-recording-navigation .date");
   const previous = recordings.locator(
     "wzc-recording-navigation .day:first-child",
@@ -7711,7 +7725,9 @@ test("promotes a browsed day through the calendar and preserves that exact date 
     "wzc-activity-calendar-control wzc-activity-calendar",
   );
   const trigger = calendar.locator(".calendar-trigger");
-  const recordings = page.locator("wzc-recordings");
+  const recordings = page.locator(
+    '[data-layout-node$="default-recordings-module"]',
+  );
   const dateLabel = recordings.locator("wzc-recording-navigation .date");
   const previous = recordings.locator(
     "wzc-recording-navigation .day:first-child",

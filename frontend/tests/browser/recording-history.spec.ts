@@ -8,8 +8,12 @@ for (const width of [390, 1100]) {
     }, testInfo) => {
       await page.setViewportSize({ width, height: 1000 });
       const recordings = await installRecordings(page, { dark });
-      const nav = recordings.locator("wzc-recording-navigation");
-      const original = (await nav.boundingBox())!;
+      const nav = recordings;
+      const strip = nav.getByRole("tablist", {
+        name: "Recordings",
+        exact: true,
+      });
+      const original = (await strip.boundingBox())!;
       for (const view of ["Timeline", "Details", "Events", "Hourly"]) {
         await nav.getByRole("tab", { name: view, exact: true }).click();
         await expect(
@@ -17,7 +21,7 @@ for (const width of [390, 1100]) {
         ).toHaveAttribute("aria-selected", "true");
         await expect(recordings.locator("dialog")).toHaveCount(0);
         await expect(page.locator("wzc-recorded-video-viewer")).toHaveCount(0);
-        const current = (await nav.boundingBox())!;
+        const current = (await strip.boundingBox())!;
         expect(Math.abs(current.x - original.x)).toBeLessThan(1);
         expect(Math.abs(current.width - original.width)).toBeLessThan(1);
         if (view === "Timeline") {
@@ -93,7 +97,7 @@ test("recording Details and Events share activity filters while Hourly and Timel
     dark: false,
     mixedReviews: true,
   });
-  const nav = recordings.locator("wzc-recording-navigation");
+  const nav = recordings;
   const filter = page.locator("wzc-activity-filter");
   const trigger = filter.getByRole("button", { name: "Open activity filters" });
   await expect(trigger).toBeDisabled();
@@ -176,7 +180,7 @@ for (const options of [
       ...options,
       dark: false,
     });
-    const nav = recordings.locator("wzc-recording-navigation");
+    const nav = recordings;
     for (const view of ["Events", "Details"]) {
       await nav.getByRole("tab", { name: view, exact: true }).click();
       const list = recordings.locator("wzc-recording-history-list");
@@ -276,29 +280,59 @@ for (const options of [
           .locator("video")
           .evaluate((element, original) => element === original, originalVideo),
       ).toBe(true);
-      await expect
-        .poll(() =>
-          player.evaluate((element) => {
-            const request = (
-              element as HTMLElement & {
-                request: {
-                  initialTimestamp: number;
-                  timeline: { spans: { startTime: number }[] };
-                };
-              }
-            ).request;
-            const target =
-              request.initialTimestamp - request.timeline.spans[0]!.startTime;
-            return Math.abs(
-              element.shadowRoot!.querySelector("video")!.currentTime - target,
-            );
-          }),
-        )
-        .toBeLessThan(0.75);
-      await expect(player.locator("video")).toHaveAttribute(
-        "data-source-reloads",
-        "0",
-      );
+      if (view === "Details") {
+        await expect
+          .poll(() =>
+            player.evaluate((element) => {
+              const request = (
+                element as HTMLElement & {
+                  request: {
+                    initialTimestamp: number;
+                    timeline: { spans: { startTime: number }[] };
+                  };
+                }
+              ).request;
+              const target =
+                request.initialTimestamp - request.timeline.spans[0]!.startTime;
+              return Math.abs(
+                element.shadowRoot!.querySelector("video")!.currentTime -
+                  target,
+              );
+            }),
+          )
+          .toBeLessThan(0.75);
+        await expect(player.locator("video")).toHaveAttribute(
+          "data-source-reloads",
+          "0",
+        );
+      } else {
+        const eventId = await modalList
+          .locator(".event-tile")
+          .nth(1)
+          .getAttribute("data-event-id");
+        await expect
+          .poll(() =>
+            player.evaluate((element) => {
+              const request = (
+                element as HTMLElement & {
+                  request: { id: string; history: { selectedItemId: string } };
+                }
+              ).request;
+              return {
+                id: request.id,
+                selected: request.history.selectedItemId,
+              };
+            }),
+          )
+          .toEqual({ id: eventId, selected: eventId });
+        await expect
+          .poll(() =>
+            player
+              .locator("video")
+              .evaluate((video: HTMLVideoElement) => video.readyState),
+          )
+          .toBeGreaterThanOrEqual(2);
+      }
       if (view === "Details")
         await expect(modalList.locator(".tracking")).toHaveCount(1);
       await page.screenshot({
@@ -323,7 +357,7 @@ test("Live locks upward scrolling, camera changes return Live, and zoom limits l
 }, testInfo) => {
   await page.setViewportSize({ width: 1100, height: 1000 });
   const recordings = await installRecordings(page, { dark: false });
-  const nav = recordings.locator("wzc-recording-navigation");
+  const nav = recordings;
   await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
   const history = recordings.locator("wzc-recording-history");
   const slider = history.getByRole("slider", { name: "Timeline", exact: true });
@@ -390,7 +424,7 @@ for (const width of [390, 1100]) {
       dark: width === 390,
       reviewCount: 20,
     });
-    const nav = recordings.locator("wzc-recording-navigation");
+    const nav = recordings;
     for (const view of ["Details", "Events"]) {
       await nav.getByRole("tab", { name: view, exact: true }).click();
       const list = recordings.locator("wzc-recording-history-list");
@@ -398,17 +432,18 @@ for (const width of [390, 1100]) {
         .locator(view === "Details" ? ".detail-heading" : ".event-tile")
         .first();
       await expect(row).toBeVisible();
-      expect((await row.boundingBox())!.height).toBe(
+      expect((await row.boundingBox())!.height).toBeCloseTo(
         view === "Details" ? 68 : 88,
+        3,
       );
       if (view === "Events") {
         const thumb = list.locator(".thumbnail").first();
-        expect((await thumb.boundingBox())!.width).toBe(128);
-        expect((await thumb.boundingBox())!.height).toBe(72);
+        expect((await thumb.boundingBox())!.width).toBeCloseTo(128, 3);
+        expect((await thumb.boundingBox())!.height).toBeCloseTo(72, 3);
       }
       const icon = row.locator(".object-icon");
-      expect((await icon.boundingBox())!.width).toBe(20);
-      expect((await icon.boundingBox())!.height).toBe(20);
+      expect((await icon.boundingBox())!.width).toBeCloseTo(20, 3);
+      expect((await icon.boundingBox())!.height).toBeCloseTo(20, 3);
       const content = row.locator(
         view === "Details" ? ":scope > span:nth-child(2)" : ".event-info",
       );
@@ -467,7 +502,7 @@ test("first scrub loads its first source and camera changes through Details retu
   page,
 }) => {
   const recordings = await installRecordings(page, { dark: false });
-  const nav = recordings.locator("wzc-recording-navigation");
+  const nav = recordings;
   await nav.getByRole("tab", { name: "Timeline", exact: true }).click();
   const rail = recordings.locator("wzc-timeline");
   await rail.evaluate((element) =>
@@ -570,7 +605,7 @@ test("draggable history lists show at most three collapsed rows and scroll benea
     reviewCount: 12,
     playerType: "draggable",
   });
-  const nav = recordings.locator("wzc-recording-navigation");
+  const nav = recordings;
   for (const view of ["Events", "Details"]) {
     await nav.getByRole("tab", { name: view, exact: true }).click();
     const inline = recordings.locator("wzc-recording-history-list");

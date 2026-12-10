@@ -450,3 +450,62 @@ async def test_stage_store_serializes_competing_writes(hass: HomeAssistant) -> N
     assert sum(isinstance(result, StageRevisionConflict) for result in results) == 1
     assert store.get("default") is not None
     assert store.get("default").revision == 1
+
+
+def test_stage_schema_preserves_nested_stack_navigation() -> None:
+    """Nested stacks serialize unchanged and retain independent module nodes."""
+    value = json.loads(
+        (
+            Path(__file__).parent / "fixtures" / "stage-design-nested-stacks.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert validate_stage_design(value).as_json() == value
+
+
+@pytest.mark.parametrize("camera_type", [None, "minimal_camera", "reviews"])
+def test_timeline_requires_compatible_camera_in_its_variant(
+    camera_type: str | None,
+) -> None:
+    """A Timeline cannot silently depend on an absent or incompatible target."""
+    value = json.loads(
+        (
+            Path(__file__).parent / "fixtures" / "stage-design-nested-stacks.json"
+        ).read_text(encoding="utf-8")
+    )
+    children = value["variants"]["default"]["root"]["children"]
+    if camera_type is None:
+        children.pop(0)
+    else:
+        children[0]["node"]["moduleType"] = camera_type
+    with pytest.raises(HomeAssistantError, match="requires a Camera"):
+        validate_stage_design(value)
+
+
+@pytest.mark.parametrize("bad_child", [{"kind": "container"}, {"kind": "component"}])
+def test_nested_stacks_reject_non_module_children(bad_child: dict[str, str]) -> None:
+    """Stacks hold modules or stacks, never layout containers or raw components."""
+    value = json.loads(
+        (
+            Path(__file__).parent / "fixtures" / "stage-design-nested-stacks.json"
+        ).read_text(encoding="utf-8")
+    )
+    bad_child["id"] = "invalid"
+    value["variants"]["default"]["root"]["children"][1]["node"]["children"].append(
+        bad_child
+    )
+    with pytest.raises(HomeAssistantError, match="Invalid stage module"):
+        validate_stage_design(value)
+
+
+def test_nested_stack_navigation_reserves_its_generated_id() -> None:
+    """Declared nodes cannot take the runtime-owned navigation identity."""
+    value = json.loads(
+        (
+            Path(__file__).parent / "fixtures" / "stage-design-nested-stacks.json"
+        ).read_text(encoding="utf-8")
+    )
+    value["variants"]["default"]["root"]["children"][1]["node"]["children"][1][
+        "children"
+    ][0]["id"] = "recordings-stack:navigation"
+    with pytest.raises(HomeAssistantError, match="Duplicate stage node ID"):
+        validate_stage_design(value)

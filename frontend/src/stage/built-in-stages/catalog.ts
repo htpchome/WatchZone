@@ -14,12 +14,14 @@ import {
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
-  EVENTS_MODULE_TYPE,
+  RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
   PTZ_COMPONENT_TYPE,
   PTZ_PANEL_MODULE_TYPE,
-  RECORDINGS_MODULE_TYPE,
+  RECORDING_HOURLY_MODULE_TYPE,
+  RECORDING_TIMELINE_MODULE_TYPE,
+  RECORDING_DETAILS_MODULE_TYPE,
   TALK_COMPONENT_TYPE,
   TOOLBAR_MODULE_TYPE,
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
@@ -134,11 +136,23 @@ function namespacePlacement(placement: StagePlacement): StagePlacement {
         : placement.node.kind === "stack"
           ? {
               ...placement.node,
-              children: placement.node.children.map(namespaceModule),
+              children: placement.node.children.map(namespaceStackChild),
               id: namespacedId(placement.node.id),
             }
           : namespaceModule(placement.node),
   };
+}
+
+function namespaceStackChild(
+  node: StageModuleNode | StageStackNode,
+): StageModuleNode | StageStackNode {
+  return node.kind === "module"
+    ? namespaceModule(node)
+    : {
+        ...node,
+        id: namespacedId(node.id),
+        children: node.children.map(namespaceStackChild),
+      };
 }
 
 function namespaceModule(node: StageModuleNode): StageModuleNode {
@@ -268,8 +282,8 @@ function hydratePlacementNode(
   }
   if (node.kind === "module") return hydrateModule(node, config);
   const children = node.children.flatMap((child) => {
-    const hydrated = hydrateModule(child, config);
-    return hydrated ? [hydrated] : [];
+    const hydrated = hydratePlacementNode(child, config);
+    return hydrated && hydrated.kind !== "container" ? [hydrated] : [];
   });
   return children.length ? { ...node, children } : undefined;
 }
@@ -303,9 +317,13 @@ function hydrateModule(
     };
   }
   if (
-    node.moduleType === EVENTS_MODULE_TYPE ||
+    node.moduleType === RECORDING_EVENTS_MODULE_TYPE ||
     node.moduleType === REVIEWS_MODULE_TYPE ||
-    node.moduleType === RECORDINGS_MODULE_TYPE ||
+    [
+      RECORDING_HOURLY_MODULE_TYPE,
+      RECORDING_TIMELINE_MODULE_TYPE,
+      RECORDING_DETAILS_MODULE_TYPE,
+    ].includes(node.moduleType) ||
     node.moduleType === EXPORTS_MODULE_TYPE
   ) {
     if (config.cameras.length === 0) return undefined;
@@ -319,12 +337,14 @@ function hydrateModule(
         ...moduleConfig,
         roundedCorners: config.event_rounded_corners,
         shadows: config.event_shadows,
-        ...(node.moduleType !== RECORDINGS_MODULE_TYPE &&
-        node.moduleType !== EXPORTS_MODULE_TYPE
+        ...(![
+          RECORDING_HOURLY_MODULE_TYPE,
+          RECORDING_TIMELINE_MODULE_TYPE,
+          RECORDING_DETAILS_MODULE_TYPE,
+        ].includes(node.moduleType) && node.moduleType !== EXPORTS_MODULE_TYPE
           ? { historyDays: config.event_history_days }
           : {}),
-        ...(node.moduleType !== RECORDINGS_MODULE_TYPE &&
-        node.moduleType !== EXPORTS_MODULE_TYPE
+        ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
@@ -457,9 +477,13 @@ function hydrateModule(
 function namespaceModuleConfig(node: StageModuleNode): unknown {
   if (
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
-    node.moduleType !== EVENTS_MODULE_TYPE &&
+    node.moduleType !== RECORDING_EVENTS_MODULE_TYPE &&
     node.moduleType !== REVIEWS_MODULE_TYPE &&
-    node.moduleType !== RECORDINGS_MODULE_TYPE &&
+    ![
+      RECORDING_HOURLY_MODULE_TYPE,
+      RECORDING_TIMELINE_MODULE_TYPE,
+      RECORDING_DETAILS_MODULE_TYPE,
+    ].includes(node.moduleType) &&
     node.moduleType !== EXPORTS_MODULE_TYPE &&
     node.moduleType !== PTZ_PANEL_MODULE_TYPE
   )

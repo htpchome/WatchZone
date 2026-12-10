@@ -30,7 +30,7 @@ for (const playerType of ["draggable", "bottom_drawer"] as const) {
       dark: false,
       playerType,
     });
-    const nav = recordings.locator("wzc-recording-navigation");
+    const nav = recordings;
     const shell = page.locator(
       playerType === "draggable"
         ? "wzc-recording-media-dialog"
@@ -132,7 +132,7 @@ for (const platform of ["iOS", "Android"] as const) {
       phone: true,
       phonePlatform: platform,
     });
-    const nav = recordings.locator("wzc-recording-navigation");
+    const nav = recordings;
     await nav.getByRole("tab", { name: "Events", exact: true }).click();
     await recordings.locator(".event-tile").first().click();
     const shell = page.locator("wzc-recorded-media-bottom-drawer");

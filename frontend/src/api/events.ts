@@ -46,6 +46,33 @@ export async function listEvents(
   entityId: string,
   options: ActivityWindowOptions,
 ): Promise<ActivityWindowPage<EventItem>> {
+  if (options.selectedDate && options.timezone) {
+    const limit = options.limit ?? 10;
+    const response = await api.callWS<{ readonly items: readonly EventItem[] }>(
+      {
+        type: "camera_optics/events/list",
+        entity_id: entityId,
+        selected_date: options.selectedDate,
+        timezone: options.timezone,
+        ...(options.before !== undefined ? { before: options.before } : {}),
+        limit,
+        bypass_cache: options.bypassCache ?? false,
+      },
+    );
+    const items = [
+      ...new Map(response.items.map((item) => [item.id, item])).values(),
+    ].sort(
+      (left, right) =>
+        right.start_time - left.start_time || left.id.localeCompare(right.id),
+    );
+    const nextBefore = items.at(-1)?.start_time;
+    const hasMore =
+      items.length === limit &&
+      nextBefore !== undefined &&
+      Number.isFinite(nextBefore) &&
+      nextBefore < (options.before ?? Number.POSITIVE_INFINITY);
+    return { hasMore, items, ...(hasMore ? { nextBefore } : {}) };
+  }
   return listActivityWindow<EventItem>(
     api,
     entityId,

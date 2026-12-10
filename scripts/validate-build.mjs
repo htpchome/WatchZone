@@ -148,6 +148,14 @@ const collectEagerGraph = (source, graph = new Set()) => {
 };
 
 const eagerGraph = collectEagerGraph(entry.src);
+for (const view of ["hourly", "timeline", "details", "events"]) {
+  for (const file of ["index", `recording-${view}`]) {
+    const source = `src/stage/modules/recording-${view}/${file}.ts`;
+    if (!manifest[source]?.isDynamicEntry || eagerGraph.has(source)) {
+      throw new Error(`Recording ${view} must remain independently lazy loaded`);
+    }
+  }
+}
 const stageCatalog = Object.entries(manifest).find(
   ([, asset]) => asset.name === "catalog",
 );

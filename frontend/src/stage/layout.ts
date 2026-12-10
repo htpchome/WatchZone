@@ -1,4 +1,8 @@
 import type { StageType } from "../core/stage";
+import {
+  CAMERA_MODULE_TYPE,
+  RECORDING_TIMELINE_MODULE_TYPE,
+} from "../core/constants";
 import { RESPONSIVE_WIDTHS } from "../core/responsive-widths";
 
 export const STAGE_SCHEMA_VERSION = 4;
@@ -85,9 +89,11 @@ export interface StageModuleNode {
 }
 
 export interface StageStackNode {
-  readonly children: readonly StageModuleNode[];
+  readonly children: readonly (StageModuleNode | StageStackNode)[];
   readonly id: string;
   readonly kind: "stack";
+  readonly navigation?: { readonly icon: string; readonly labelKey: string };
+  readonly presentation?: "tabs";
 }
 
 export interface StageVariant {
@@ -260,7 +266,24 @@ function validateFlowEntries(
 function validateVariant(value: unknown, name: StageVariantName): StageVariant {
   const source = objectValue(value, `variant.${name}`);
   const ids = new Set<string>();
-  return { root: validateContainer(source.root, ids) };
+  const root = validateContainer(source.root, ids);
+  const modules = stageNodes(root.children).filter(
+    (node) => node.kind === "module",
+  );
+  for (const module of modules) {
+    if (module.moduleType !== RECORDING_TIMELINE_MODULE_TYPE) continue;
+    const config = objectValue(module.config, "timeline.config");
+    if (
+      !modules.some(
+        (camera) =>
+          camera.id === config.targetModuleId &&
+          camera.moduleType === CAMERA_MODULE_TYPE,
+      )
+    ) {
+      fail(`timeline.camera:${module.id}`);
+    }
+  }
+  return { root };
 }
 
 function validateContainer(
@@ -324,15 +347,67 @@ function validatePlacementNode(
   if (source.kind !== "stack") {
     fail("placement.kind");
   }
+  return validateStack(source, ids);
+}
+
+function validateStack(
+  source: Record<string, unknown>,
+  ids: Set<string>,
+): StageStackNode {
   const id = uniqueId(source.id, ids);
   if (!Array.isArray(source.children) || source.children.length === 0) {
     fail(`stack.empty:${id}`);
   }
+  if (source.presentation !== undefined && source.presentation !== "tabs") {
+    fail(`stack.presentation:${id}`);
+  }
+  if (source.presentation === "tabs" && source.children.length > 1)
+    uniqueId(stackNavigationId(id), ids);
+  const navigation =
+    source.navigation === undefined
+      ? undefined
+      : objectValue(source.navigation, "stack.navigation");
   return {
-    children: source.children.map((child) => validateModule(child, ids)),
+    children: source.children.map((child) => {
+      const node = objectValue(child, "stack.child");
+      return node.kind === "stack"
+        ? validateStack(node, ids)
+        : validateModule(node, ids);
+    }),
     id,
     kind: "stack",
+    ...(navigation
+      ? {
+          navigation: {
+            icon: nonEmptyString(navigation.icon, "stack.icon"),
+            labelKey: nonEmptyString(navigation.labelKey, "stack.label"),
+          },
+        }
+      : {}),
+    ...(source.presentation ? { presentation: "tabs" as const } : {}),
   };
+}
+
+/** Reserved identity for Stage-generated navigation of a tabbed stack. */
+export function stackNavigationId(stackId: string): string {
+  return `${stackId}:navigation`;
+}
+
+/** Stage-owned structural traversal; includes inactive stack descendants. */
+export function stageNodes(
+  placements: readonly StagePlacement[],
+): (StageContainerNode | StageModuleNode | StageStackNode)[] {
+  const descendants = (
+    node: StageContainerNode | StageModuleNode | StageStackNode,
+  ): (StageContainerNode | StageModuleNode | StageStackNode)[] => [
+    node,
+    ...(node.kind === "container"
+      ? stageNodes(node.children)
+      : node.kind === "stack"
+        ? node.children.flatMap(descendants)
+        : []),
+  ];
+  return placements.flatMap(({ node }) => descendants(node));
 }
 
 function validateRows(value: unknown): readonly StageGridRowSize[] {

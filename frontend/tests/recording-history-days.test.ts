@@ -323,7 +323,6 @@ describe("history preserves selection while crossing a civil midnight", () => {
       vi.fn<(state: RecordingStagePlayback | undefined) => void>();
     sheet.request = {
       onPlayback: playback,
-      initialView: "timeline",
       initialTimestamp: now - 60,
       binding: {
         snapshot: () => state,

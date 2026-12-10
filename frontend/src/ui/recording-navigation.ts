@@ -6,18 +6,13 @@ import {
 import { englishLocalize, type LocalizeFunction } from "../core/localization";
 import type { HomeAssistantLocale } from "../core/home-assistant";
 import { formatHomeAssistantDateKey } from "../core/date-time";
-import type {
-  RecordingNavigationIntent,
-  RecordingView,
-} from "../core/recording-history";
+import type { RecordingNavigationIntent } from "../core/recording-history";
 import { renderIcon } from "./icons";
 import { recordingNavigationStyles } from "./recording-navigation.styles";
-import { tabStyles } from "./tab.styles";
 
-/** Shared recording view/day controls; selection remains with the caller. */
+/** Recording day controls; view selection belongs to the Stage stack. */
 export class RecordingNavigation extends LitElement {
   public static properties = {
-    view: { type: String },
     dateLabel: { type: String },
     previousDate: { attribute: false },
     nextDate: { attribute: false },
@@ -25,7 +20,6 @@ export class RecordingNavigation extends LitElement {
     locale: { attribute: false },
   };
 
-  public view: RecordingView = "hourly";
   public dateLabel = "";
   public previousDate?: string;
   public nextDate?: string;
@@ -34,29 +28,10 @@ export class RecordingNavigation extends LitElement {
 
   protected render() {
     return html`<nav aria-label=${this.localize("navigation.recordings")}>
-        ${this._day(-1, this.previousDate)}
-        <div
-          class="views"
-          role="tablist"
-          aria-label=${this.localize("navigation.recordings")}
-        >
-          ${(["hourly", "timeline", "details", "events"] as const).map(
-            (view) => html`
-              <button
-                class="tab"
-                type="button"
-                role="tab"
-                aria-selected=${this.view === view}
-                @click=${() => this._emit({ kind: "view", view })}
-              >
-                ${this.localize(view === "events" ? "navigation.events" : `recordings.${view}`)}
-              </button>
-            `,
-          )}
-        </div>
-        ${this._day(1, this.nextDate)}
-      </nav>
-      <div class="date" role="heading" aria-level="3">${this.dateLabel}</div>`;
+      ${this._day(-1, this.previousDate)}
+      <div class="date" role="heading" aria-level="3">${this.dateLabel}</div>
+      ${this._day(1, this.nextDate)}
+    </nav>`;
   }
 
   private _day(direction: -1 | 1, date?: string) {
@@ -93,7 +68,7 @@ export class RecordingNavigation extends LitElement {
     );
   }
 
-  public static styles = [tabStyles, recordingNavigationStyles];
+  public static styles = recordingNavigationStyles;
 }
 
 if (!customElements.get(RECORDING_NAVIGATION_TAG))

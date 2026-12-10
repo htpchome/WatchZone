@@ -534,7 +534,10 @@ for (const width of [320, 1000]) {
       );
       for (const item of [
         { name: "Reviews", selector: "wzc-reviews wzc-activity-list .tile" },
-        { name: "Recordings", selector: "wzc-recordings .tile:not(.skeleton)" },
+        {
+          name: "Recordings",
+          selector: "wzc-recording-hourly .tile:not(.skeleton)",
+        },
         { name: "Exports", selector: "wzc-exports .tile" },
       ]) {
         await navigation
@@ -763,14 +766,12 @@ for (const [width, gap, font, activityGap] of [
     await expect(
       page.locator("wzc-recording-navigation .day-content").first(),
     ).toBeVisible();
-    expect(await measure("wzc-recordings")).toBeCloseTo(
-      activityGap ?? reference / 2,
-      0,
-    );
-    await expect(page.locator("wzc-recordings")).toHaveCSS(
-      "padding-top",
-      "0px",
-    );
+    expect(
+      await measure('[data-layout-node$="default-recordings-module"]'),
+    ).toBeCloseTo(activityGap ?? reference / 2, 0);
+    await expect(
+      page.locator('[data-layout-node$="default-recordings-module"]'),
+    ).toHaveCSS("padding-top", "0px");
     await page
       .locator("wzc-activity-stack-navigation")
       .getByRole("button", { name: "Reviews" })

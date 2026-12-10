@@ -3,9 +3,6 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
 import type { RecordingHour } from "../../../api/recordings";
-import type { ReviewItem } from "../../../api/reviews";
-import { ActivityFilterController } from "../../activity/activity-filter.controller";
-import type { ActivityFilterContext } from "../../activity/activity-filter-context";
 import {
   formatHomeAssistantDateKey,
   formatHomeAssistantEventDate,
@@ -19,41 +16,29 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { openRecordedMedia } from "../../../core/recorded-media";
-import { RECORDINGS_TAG } from "../../../core/constants";
-import { RECORDED_VIDEO_CLOSE_EVENT } from "../../../core/constants";
+import { RECORDING_HOURLY_TAG } from "../../../core/constants";
 import { RECORDING_NAVIGATION_EVENT } from "../../../core/recording-history";
 import type { RecordedMediaProgress } from "../../../core/recorded-media";
-import type {
-  RecordingHistoryBinding,
-  RecordingHistoryRequest,
-  RecordingNavigationIntent,
-  RecordingView,
-  RecordingStagePlayback,
-} from "../../../core/recording-history";
+import type { RecordingNavigationIntent } from "../../../core/recording-history";
 import { formatRecordingDuration } from "../../../ui/recording-duration";
 import { renderIcon } from "../../../ui/icons";
-import "../../../ui/activity-list/media-day-header";
 import "../../../ui/recording-navigation";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { CameraSessionContext } from "../../camera-session-context";
-import type { CameraPlaybackContext } from "../../camera-playback-context";
 import type { MediaDateContext } from "../../media-date-context";
-import { RecordingsController } from "./recordings.controller";
-import { recordingsStyles } from "./recordings.styles";
-
-const EMPTY_HISTORY_REVIEWS: readonly ReviewItem[] = [];
+import { RecordingDayController } from "../../../features/recording-browser";
+import { recordingHourlyStyles } from "./recording-hourly.styles";
 
 /** Active-camera recordings grouped into provider-normalized hourly ranges. */
-export class RecordingsModule extends LitElement {
+export class RecordingHourlyModule extends LitElement {
   public static properties = {
-    anchor: { attribute: false },
     api: { attribute: false },
-    activityFilter: { attribute: false },
     cameraSelection: { attribute: false },
     cameraSession: { attribute: false },
     localize: { attribute: false },
+    mediaDateOwner: { attribute: false },
     mediaDate: { attribute: false },
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
@@ -61,91 +46,34 @@ export class RecordingsModule extends LitElement {
   };
 
   public api?: HomeAssistantApi;
-  public activityFilter?: ActivityFilterContext;
-  public anchor?: HTMLElement;
   public cameraSelection?: CameraSelectionContext;
   public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
   public mediaDate?: MediaDateContext;
+  public mediaDateOwner?: object;
   public roundedCorners = true;
   public shadows = true;
   public targetModuleId = "";
-  private _view: RecordingView = "hourly";
-  private _playbackContext?: CameraPlaybackContext;
-  private _playbackState?: RecordingStagePlayback;
-  private _subscribedCameraSession?: CameraSessionContext;
-  private _unsubscribeCameraSession?: () => void;
-  private _presentedEntityId?: string;
-  private _historyRequest?: RecordingHistoryRequest;
-  private _historyReady = false;
-  private _historyLoad?: Promise<void>;
-  private _historyGeneration = 0;
-  private _lastPosition?: { entityId: string; timestamp: number };
-  private _historyReviews: readonly ReviewItem[] = EMPTY_HISTORY_REVIEWS;
-  private _historyReviewsScope = "";
-  private _publishedHistoryFilter?: {
-    context: ActivityFilterContext;
-    entityId: string;
-    reviews: readonly ReviewItem[];
-    available: boolean;
-  };
-  private readonly _filter = new ActivityFilterController(
-    this,
-    () => this.activityFilter,
-    () => this.mediaDate,
-    () => this.cameraSelection,
-    () => this.targetModuleId,
-    () => this.api?.locale,
-    "reviews",
-  );
-  private readonly _historyBinding: RecordingHistoryBinding = {
-    snapshot: () => ({
-      entityId: this._historyEntityId,
-      cameraLabel: this._recordings.activeCameraLabel ?? "",
-      selectedDate:
-        this._recordings.selectedDate() ??
-        homeAssistantDateKey(Date.now() / 1000, this.api?.locale),
-      availableDates: this._recordings.availableDates,
-      hours: this._recordings.hours.filter(
-        (hour) =>
-          (hour.source_entity_id ?? this._recordings.activeEntityId) ===
-          this._historyEntityId,
-      ),
-      loading: this._recordings.loading,
-    }),
-    subscribe: (listener) => {
-      let activeEntityId = this._recordings.activeEntityId;
-      return this._recordings.subscribe(() => {
-        if (activeEntityId !== this._recordings.activeEntityId) {
-          activeEntityId = this._recordings.activeEntityId;
-          this._lastPosition = undefined;
-        }
-        listener();
-      });
-    },
-    selectDate: (date) => this._recordings.selectDate(date),
-  };
-
-  private get _historyEntityId(): string {
-    return this._lastPosition &&
-      this._recordings.activeEntityIds.includes(this._lastPosition.entityId)
-      ? this._lastPosition.entityId
-      : (this._recordings.activeEntityId ?? "");
-  }
-
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
     () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
   );
 
   private readonly _toasts = new ToastManager(this);
-  private readonly _recordings = new RecordingsController(
+  private readonly _recordings = new RecordingDayController(
     this,
     () => ({
       api: this.api,
       cameraSelection: this.cameraSelection,
       mediaDate: this.mediaDate,
       targetModuleId: this.targetModuleId,
+      dateOwner: this.mediaDateOwner,
+      position: () =>
+        this.cameraSession?.recordingPlayback?.position(this.targetModuleId),
+      clearPosition: () =>
+        this.cameraSession?.recordingPlayback?.clearPosition(
+          this.targetModuleId,
+        ),
     }),
     () =>
       this._toasts.error(this.localize("recordings.load_failed"), {
@@ -173,18 +101,13 @@ export class RecordingsModule extends LitElement {
         })}
       >
         <wzc-recording-navigation
-          .view=${this._view}
           .dateLabel=${this._dayLabel(hours)}
           .previousDate=${previousDate}
           .nextDate=${nextDate}
           .localize=${this.localize}
           .locale=${this.api?.locale}
         ></wzc-recording-navigation>
-        <div
-          class="scroller"
-          ?hidden=${this._view !== "hourly"}
-          @scroll=${this._handleScroll}
-        >
+        <div class="scroller" @scroll=${this._handleScroll}>
           ${
             this._recordings.loading && hours.length === 0
               ? html`<div
@@ -212,34 +135,9 @@ export class RecordingsModule extends LitElement {
                   </div>`
           }
         </div>
-        ${
-          this._view !== "hourly"
-            ? this._historyReady && this._historyRequest
-              ? html`<wzc-recording-history
-                  class="history-content"
-                  .api=${this.api}
-                  .localize=${this.localize}
-                  .request=${this._historyRequest}
-                  .view=${this._view}
-                  .roundedCorners=${this.roundedCorners}
-                  .shadows=${this.shadows}
-                  .includeReview=${(review: ReviewItem) =>
-                    this._filter.includesReview({
-                      classification: review.classification,
-                      labels: [...review.labels, ...review.sub_labels],
-                      reviewed: review.reviewed,
-                      startTime: review.start_time,
-                      zones: review.zones,
-                    })}
-                ></wzc-recording-history>`
-              : html`<div class="history-content loading" role="status">
-                  ${this.localize("recordings.loading")}
-                </div>`
-            : null
-        }
         <wzc-scroll-top
           .label=${this.localize("common.top")}
-          ?hidden=${this._view !== "hourly" || !this._scrollTopVisibility.visible}
+          ?hidden=${!this._scrollTopVisibility.visible}
           @click=${this._scrollToTop}
         ></wzc-scroll-top>
       </div>
@@ -254,19 +152,8 @@ export class RecordingsModule extends LitElement {
     if (event.detail.kind === "day") {
       const date = this._recordings.adjacentDate(event.detail.direction);
       if (date) this._recordings.selectDate(date);
-    } else void this._showView(event.detail.view);
+    }
   };
-
-  protected willUpdate(): void {
-    this._publishHistoryFilters();
-    if (this.cameraSession === this._subscribedCameraSession) return;
-    this._unsubscribeCameraSession?.();
-    this._playbackContext?.release(this);
-    this._subscribedCameraSession = this.cameraSession;
-    this._unsubscribeCameraSession = this.cameraSession?.subscribe(() => {
-      if (this._playbackState) this._presentPlayback(this._playbackState);
-    });
-  }
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -274,128 +161,6 @@ export class RecordingsModule extends LitElement {
       RECORDING_NAVIGATION_EVENT,
       this._handleNavigation as EventListener,
     );
-    this.requestUpdate();
-    if (this._view !== "hourly" && !this._historyRequest)
-      void this._showView(this._view);
-  }
-
-  private async _showView(view: RecordingView): Promise<void> {
-    const previousView = this._view;
-    this._view = view;
-    if (view === "timeline" && previousView !== "timeline")
-      this.dispatchEvent(
-        new CustomEvent(RECORDED_VIDEO_CLOSE_EVENT, {
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    const generation = ++this._historyGeneration;
-    if (view === "hourly") {
-      this._historyRequest = undefined;
-      this._presentPlayback(undefined);
-      this.requestUpdate();
-      return;
-    }
-    if (view !== "timeline") this._presentPlayback(undefined);
-    this.requestUpdate();
-    if (this._historyReady && this._historyRequest) return;
-    try {
-      this._historyLoad ??= import("../../../features/media-viewer").then(
-        (module) => module.loadRecordingHistoryPresentation(),
-      );
-      await this._historyLoad;
-      if (!this.isConnected || generation !== this._historyGeneration) return;
-      this._historyReady = true;
-      const entityId = this._historyEntityId;
-      const date = this._historyBinding.snapshot().selectedDate;
-      const position = this._lastPosition;
-      const timestamp =
-        position?.entityId === entityId &&
-        homeAssistantDateKey(position.timestamp, this.api?.locale) === date
-          ? position.timestamp
-          : undefined;
-      this._historyRequest = {
-        binding: this._historyBinding,
-        initialTimestamp: timestamp,
-        initialView: view,
-        onReviews: (reviews) => {
-          this._historyReviews = reviews;
-          const snapshot = this._historyBinding.snapshot();
-          this._historyReviewsScope = `${snapshot.entityId}:${snapshot.selectedDate}`;
-          this._publishHistoryFilters();
-        },
-        onPlayback: (state) => this._presentPlayback(state),
-        onPosition: (entityId, timestamp) => {
-          if (this._recordings.activeEntityIds.includes(entityId))
-            this._lastPosition = { entityId, timestamp };
-        },
-      };
-      this.requestUpdate();
-    } catch {
-      if (generation !== this._historyGeneration) return;
-      this._historyLoad = undefined;
-      this._view = "hourly";
-      this._presentPlayback(undefined);
-      this._toasts.error(this.localize("recordings.load_failed"), {
-        key: "recording-history-load",
-      });
-      this.requestUpdate();
-    }
-  }
-
-  private _publishHistoryFilters(): void {
-    const entityId = this._recordings.activeEntityId;
-    if (!entityId || !this.activityFilter) return;
-    const available = this._view === "details" || this._view === "events";
-    const snapshot = this._historyBinding.snapshot();
-    const reviews =
-      available &&
-      this._historyReviewsScope ===
-        `${snapshot.entityId}:${snapshot.selectedDate}`
-        ? this._historyReviews
-        : EMPTY_HISTORY_REVIEWS;
-    const previous = this._publishedHistoryFilter;
-    if (
-      previous?.context === this.activityFilter &&
-      previous.entityId === entityId &&
-      previous.reviews === reviews &&
-      previous.available === available
-    )
-      return;
-    this._publishedHistoryFilter = {
-      context: this.activityFilter,
-      entityId,
-      reviews,
-      available,
-    };
-    this.activityFilter.publishReviews(
-      entityId,
-      reviews.map((review) => ({
-        classification: review.classification,
-        id: review.id,
-        labels: [...review.labels, ...review.sub_labels],
-        relatedEventIds: review.related_event_ids,
-        reviewed: review.reviewed,
-        zones: review.zones,
-      })),
-      available,
-    );
-  }
-
-  private _presentPlayback(state: RecordingStagePlayback | undefined): void {
-    this._playbackState = this._view === "timeline" ? state : undefined;
-    const context = this.cameraSession?.recordingPlayback;
-    const entityId = this._historyEntityId;
-    if (
-      context !== this._playbackContext ||
-      entityId !== this._presentedEntityId
-    )
-      this._playbackContext?.release(this);
-    this._playbackContext = context;
-    this._presentedEntityId = entityId;
-    if (state && this._view === "timeline" && entityId)
-      context?.present(entityId, this, state);
-    else context?.release(this);
   }
 
   public disconnectedCallback(): void {
@@ -403,24 +168,15 @@ export class RecordingsModule extends LitElement {
       RECORDING_NAVIGATION_EVENT,
       this._handleNavigation as EventListener,
     );
-    // A synchronous Stage move keeps the same selection and presentation owner.
-    queueMicrotask(() => {
-      if (this.isConnected) return;
-      this._historyGeneration += 1;
-      this._unsubscribeCameraSession?.();
-      this._unsubscribeCameraSession = undefined;
-      this._subscribedCameraSession = undefined;
-      this._playbackState = undefined;
-      this._historyRequest = undefined;
-      this._historyReviews = EMPTY_HISTORY_REVIEWS;
-      this._historyReviewsScope = "";
-      this._publishedHistoryFilter = undefined;
-      this._playbackContext?.release(this);
-      this._playbackContext = undefined;
-      this._presentedEntityId = undefined;
-      this._view = "hourly";
-    });
     super.disconnectedCallback();
+  }
+
+  private _rememberPosition(entityId: string, timestamp: number): void {
+    this.cameraSession?.recordingPlayback?.rememberPosition(
+      this.targetModuleId,
+      entityId,
+      timestamp,
+    );
   }
 
   private readonly _scrollToTop = (): void => {
@@ -554,12 +310,12 @@ export class RecordingsModule extends LitElement {
   private _open(hour: RecordingHour, title: string): void {
     const entityId =
       hour.source_entity_id ?? this._recordings.activeEntityId ?? "";
-    this._lastPosition = { entityId, timestamp: hour.start_time };
+    this._rememberPosition(entityId, hour.start_time);
     const separator = hour.download_url.includes("?") ? "&" : "?";
     openRecordedMedia(this, {
       onProgress: (progress: RecordedMediaProgress) => {
         if (progress.ready && progress.entityId === entityId)
-          this._lastPosition = { entityId, timestamp: progress.timestamp };
+          this._rememberPosition(entityId, progress.timestamp);
       },
       actions: {
         variants: {
@@ -647,15 +403,15 @@ export class RecordingsModule extends LitElement {
     return formatRecordingDuration(seconds, this.api?.locale, this.localize);
   }
 
-  static styles = recordingsStyles;
+  static styles = recordingHourlyStyles;
 }
 
-if (!customElements.get(RECORDINGS_TAG)) {
-  customElements.define(RECORDINGS_TAG, RecordingsModule);
+if (!customElements.get(RECORDING_HOURLY_TAG)) {
+  customElements.define(RECORDING_HOURLY_TAG, RecordingHourlyModule);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [RECORDINGS_TAG]: RecordingsModule;
+    [RECORDING_HOURLY_TAG]: RecordingHourlyModule;
   }
 }

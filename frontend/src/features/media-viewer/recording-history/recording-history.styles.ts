@@ -43,8 +43,7 @@ export const recordingHistoryStyles = css`
     line-height: 1;
   }
 
-  .icon-button svg,
-  .detail-heading > svg {
+  .icon-button svg {
     inline-size: 1.5rem;
     block-size: 1.5rem;
     flex: none;
@@ -69,12 +68,6 @@ export const recordingHistoryStyles = css`
     display: block;
     block-size: 100%;
     inline-size: 100%;
-  }
-
-  wzc-recording-history-list {
-    --wzc-history-trailing-clearance: var(--wzc-media-safe-area-underlap);
-    block-size: 100%;
-    min-block-size: 0;
   }
 
   .timeline-tools {

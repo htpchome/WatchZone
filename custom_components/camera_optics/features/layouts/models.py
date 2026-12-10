@@ -78,11 +78,21 @@ class StageModuleNode:
 
 
 @dataclass(frozen=True, slots=True)
+class StageStackNavigation:
+    """Navigation metadata for a nested stack's parent entry."""
+
+    icon: str
+    label_key: str
+
+
+@dataclass(frozen=True, slots=True)
 class StageStackNode:
     """Ordered modules sharing one placement and navigation surface."""
 
-    children: tuple[StageModuleNode, ...]
+    children: tuple[StageModuleNode | StageStackNode, ...]
     id: str
+    navigation: StageStackNavigation | None = None
+    presentation: Literal["tabs"] | None = None
     kind: Literal["stack"] = "stack"
 
 
@@ -176,7 +186,20 @@ def _stage_type(value: object) -> StageType:
 def _variant(value: object, name: str) -> StageVariant:
     ids: set[str] = set()
     source = _mapping(value, f"Stage variant {name}")
-    return StageVariant(root=_container(source.get("root"), ids))
+    root = _container(source.get("root"), ids)
+    modules = [node for node in _stage_nodes(root) if isinstance(node, StageModuleNode)]
+    for module in modules:
+        if module.module_type != "recording-timeline":
+            continue
+        config = _mapping(module.config, "Timeline configuration")
+        if not any(
+            camera.id == config.get("targetModuleId") and camera.module_type == "camera"
+            for camera in modules
+        ):
+            raise HomeAssistantError(
+                f"Timeline {module.id} requires a Camera module in its variant"
+            )
+    return StageVariant(root=root)
 
 
 def _container(value: object, ids: set[str]) -> StageContainerNode:
@@ -229,13 +252,56 @@ def _placement_node(
         raise HomeAssistantError(
             "Stage placements require a container, module, or module stack"
         )
+    return _stack(source, ids)
+
+
+def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
     node_id = _unique_id(source.get("id"), ids)
     children = source.get("children")
     if not isinstance(children, list) or not children:
         raise HomeAssistantError(f"Stage stack {node_id} requires modules")
+    presentation = source.get("presentation")
+    if "presentation" in source and presentation != "tabs":
+        raise HomeAssistantError(f"Invalid presentation for stage stack {node_id}")
+    if presentation == "tabs" and len(children) > 1:
+        _unique_id(f"{node_id}:navigation", ids)
+    raw_navigation = source.get("navigation")
+    navigation = None
+    if "navigation" in source:
+        nav = _mapping(raw_navigation, "Stack navigation")
+        navigation = StageStackNavigation(
+            icon=_text(nav.get("icon"), "Stack icon"),
+            label_key=_text(nav.get("labelKey"), "Stack label"),
+        )
     return StageStackNode(
-        children=tuple(_module(item, ids) for item in children), id=node_id
+        children=tuple(_stack_child(item, ids) for item in children),
+        id=node_id,
+        navigation=navigation,
+        presentation=presentation,
     )
+
+
+def _stack_child(value: object, ids: set[str]) -> StageModuleNode | StageStackNode:
+    source = _mapping(value, "Stack child")
+    return (
+        _stack(source, ids) if source.get("kind") == "stack" else _module(source, ids)
+    )
+
+
+def _stage_nodes(
+    node: StageContainerNode | StageModuleNode | StageStackNode,
+) -> list[StageContainerNode | StageModuleNode | StageStackNode]:
+    children = (
+        [placement.node for placement in node.children]
+        if isinstance(node, StageContainerNode)
+        else list(node.children)
+        if isinstance(node, StageStackNode)
+        else []
+    )
+    return [
+        node,
+        *(descendant for child in children for descendant in _stage_nodes(child)),
+    ]
 
 
 def _rows(value: object) -> tuple[StageGridRowSize, ...]:
@@ -359,6 +425,11 @@ def _remove_unset_placement_regions(value: object) -> None:
             value.pop("overlayRegion", None)
         if value.get("slots") == {}:
             value.pop("slots", None)
+        if value.get("kind") == "stack":
+            if value.get("navigation") is None:
+                value.pop("navigation", None)
+            if value.get("presentation") is None:
+                value.pop("presentation", None)
         for item in value.values():
             _remove_unset_placement_regions(item)
     elif isinstance(value, list):

@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from custom_components.camera_optics.api.activity_dates import activity_day_bounds
 from custom_components.camera_optics.api.reviews import (
-    _review_day_bounds,
     _review_summary,
 )
 from custom_components.camera_optics.providers.frigate.reviews import (
@@ -253,10 +253,8 @@ def test_capture_window_uses_camera_override_then_global_defaults() -> None:
 
 def test_review_day_bounds_follow_civil_time_across_dst() -> None:
     """A selected review day uses its real local duration."""
-    spring_start, spring_end = _review_day_bounds(
-        "2026-03-08", "America/Chicago"
-    )
-    fall_start, fall_end = _review_day_bounds("2026-11-01", "America/Chicago")
+    spring_start, spring_end = activity_day_bounds("2026-03-08", "America/Chicago")
+    fall_start, fall_end = activity_day_bounds("2026-11-01", "America/Chicago")
 
     assert spring_end - spring_start == 23 * 60 * 60
     assert fall_end - fall_start == 25 * 60 * 60

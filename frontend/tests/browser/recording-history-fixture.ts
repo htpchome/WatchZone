@@ -16,9 +16,12 @@ export async function installRecordings(
     phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer";
     reviewCount?: number;
+    eventCount?: number;
+    eventThumbnail?: string | null;
     hourCount?: number;
     mixedReviews?: boolean;
     previewUrl?: string;
+    standalone?: "hourly" | "timeline" | "details" | "events";
   },
 ) {
   await page.addInitScript(
@@ -123,6 +126,8 @@ export async function installRecordings(
         { entity_id: "camera.back", title: "Back porch" },
       ],
     });
+    const calls: Record<string, unknown>[] = [];
+    Object.assign(window, { recordingFixtureCalls: calls });
     card.hass = {
       config: { time_zone: "UTC" },
       locale: { language: "en", time_zone: "server", time_format: "24" },
@@ -142,6 +147,7 @@ export async function installRecordings(
       hassUrl: (path: string) => path,
       callService: async () => undefined,
       callWS: async (message: Record<string, unknown>) => {
+        calls.push(message);
         if (message.type === "auth/sign_path") return { path: message.path };
         if (message.type === "camera_optics/live/camera/ready")
           return { ready: false };
@@ -261,20 +267,97 @@ export async function installRecordings(
               },
             ],
           };
-        if (
-          message.type === "camera_optics/events/list" ||
-          message.type === "camera_optics/exports/list"
-        )
-          return { items: [] };
+        if (message.type === "camera_optics/events/list")
+          return {
+            items: Array.from(
+              { length: options.eventCount ?? options.reviewCount ?? 2 },
+              (_, index) => ({
+                id: `person-review-${index + 1}`,
+                camera: "front",
+                start_time: start + 1 + index * 4,
+                end_time: start + 4 + index * 4,
+                label: options.mixedReviews && index === 1 ? "car" : "person",
+                sub_label:
+                  options.mixedReviews && index === 1 ? "DeliveryDriver" : null,
+                zones:
+                  options.mixedReviews && index === 1
+                    ? ["Driveway"]
+                    : ["Porch"],
+                thumbnail_url:
+                  options.eventThumbnail === undefined
+                    ? "/history-thumbnail.svg"
+                    : options.eventThumbnail,
+                snapshot_url: null,
+                clip_url: "/history-recording.mp4",
+                has_clip: true,
+                has_snapshot: false,
+                score: 0.9,
+                revision: `event-${index + 1}`,
+                playback_sources: sources,
+                preferred_transport: "file",
+              }),
+            ),
+          };
+        if (message.type === "camera_optics/exports/list") return { items: [] };
         return undefined;
       },
     };
   }, options);
+  if (options.standalone) {
+    await page.locator("wzc-camera").waitFor();
+    await page.locator("camera-optics-card").evaluate(async (element, view) => {
+      const source = `/src/stage/modules/recording-${view}/index.ts`;
+      const dateSource = "/src/stage/media-date-context.ts";
+      const filterSource = "/src/stage/activity/activity-filter-context.ts";
+      const [
+        { moduleDefinition },
+        { MediaDateContext },
+        { ActivityFilterContext },
+      ] = await Promise.all([
+        import(source),
+        import(dateSource),
+        import(filterSource),
+      ]);
+      await moduleDefinition.define();
+      const camera = element.shadowRoot!.querySelector(
+        "wzc-camera",
+      ) as HTMLElement & {
+        api: unknown;
+        cameraSelection: unknown;
+        cameraSession: unknown;
+        selectionId: string;
+      };
+      const module = moduleDefinition.createElement();
+      module.id = "standalone-recording-module";
+      module.style.cssText = "display:block;height:360px;width:100%";
+      moduleDefinition.updateElement(
+        module,
+        moduleDefinition.validateConfig({
+          targetModuleId: camera.selectionId,
+          roundedCorners: true,
+          shadows: true,
+        }),
+        {
+          api: camera.api,
+          card: element,
+          cameraSelection: camera.cameraSelection,
+          cameraSession: camera.cameraSession,
+          mediaDate: new MediaDateContext(),
+          activityFilter: new ActivityFilterContext(),
+          placeableId: "standalone-recording-module",
+        },
+      );
+      element.shadowRoot!.append(module);
+    }, options.standalone);
+    return page.locator("#standalone-recording-module");
+  }
   await page
     .getByRole("navigation", { name: "Activity modules", exact: true })
     .getByRole("button", { name: "Recordings", exact: true })
     .click();
-  const recordings = page.locator("wzc-recordings");
+  const recordings = page.locator(
+    '[data-layout-node$="default-recordings-module"]',
+  );
   await expect(recordings.locator(".tile:not(.skeleton)")).toHaveCount(
     options.hourCount ?? 1,
   );

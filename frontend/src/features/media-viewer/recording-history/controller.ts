@@ -1,3 +1,4 @@
+import { listEvents, type EventItem } from "../../../api/events";
 import {
   listRecordingTimeline,
   type RecordingTimelineWindow,
@@ -18,6 +19,11 @@ export class RecordingHistoryController {
   public readonly availability: RecordingAvailabilityWindow;
   public timeline?: RecordingTimelineWindow;
   public reviews: readonly ReviewItem[] = [];
+  public events: readonly EventItem[] = [];
+  public eventsLoading = false;
+  public eventsFailed = false;
+  public eventsHasMore = false;
+  private _eventsBefore?: number;
   public reviewsLoading = false;
   public reviewsFailed = false;
   public hasMore = false;
@@ -69,6 +75,54 @@ export class RecordingHistoryController {
     this.detailsLoading.clear();
     this.detailsFailed.clear();
     void this.loadReviews();
+  }
+
+  public configureEvents(snapshot: RecordingHistorySnapshot): void {
+    this._snapshot = snapshot;
+    const scope = `events:${snapshot.entityId}:${snapshot.selectedDate}`;
+    if (scope === this._scope) return;
+    this._scope = scope;
+    this._generation++;
+    this.events = [];
+    this.eventsLoading = false;
+    this.eventsFailed = false;
+    this.eventsHasMore = false;
+    this._eventsBefore = undefined;
+    void this.loadEvents();
+  }
+
+  public async loadEvents(): Promise<void> {
+    const api = this._api(),
+      snapshot = this._snapshot;
+    if (!api || !snapshot || this.eventsLoading) return;
+    const generation = this._generation;
+    this.eventsLoading = true;
+    this.eventsFailed = false;
+    this._changed();
+    try {
+      const page = await listEvents(api, snapshot.entityId, {
+        selectedDate: snapshot.selectedDate,
+        timezone: resolvedHomeAssistantTimeZone(api.locale),
+        historyDays: 1,
+        before: this._eventsBefore,
+        limit: 50,
+      });
+      if (generation !== this._generation) return;
+      this.events = [
+        ...new Map(
+          [...this.events, ...page.items].map((event) => [event.id, event]),
+        ).values(),
+      ];
+      this.eventsHasMore = page.hasMore;
+      this._eventsBefore = page.nextBefore;
+    } catch {
+      if (generation === this._generation) this.eventsFailed = true;
+    } finally {
+      if (generation === this._generation) {
+        this.eventsLoading = false;
+        this._changed();
+      }
+    }
   }
 
   public async loadReviews(): Promise<void> {
@@ -197,6 +251,8 @@ export class RecordingHistoryController {
 
   public disconnect(): void {
     this.availability.disconnect();
+    this._scope = "";
+    this._timelineKey = "";
     this._generation += 1;
     this._timelineGeneration += 1;
     this._pendingTimeline = undefined;

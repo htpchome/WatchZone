@@ -1,0 +1,105 @@
+{
+  "id": "nested-stacks",
+  "name": "Nested stacks",
+  "profiles": [
+    "standard",
+    "mobile"
+  ],
+  "revision": 0,
+  "schemaVersion": 4,
+  "stageType": "full",
+  "variants": {
+    "default": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 1,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "camera-module",
+              "kind": "module",
+              "moduleType": "camera"
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 1,
+              "row": 2,
+              "rowSpan": 1
+            },
+            "node": {
+              "id": "activity-stack",
+              "kind": "stack",
+              "children": [
+                {
+                  "config": {
+                    "targetModuleId": "camera-module"
+                  },
+                  "id": "reviews",
+                  "kind": "module",
+                  "moduleType": "reviews"
+                },
+                {
+                  "id": "recordings-stack",
+                  "kind": "stack",
+                  "navigation": {
+                    "icon": "movie",
+                    "labelKey": "navigation.recordings"
+                  },
+                  "presentation": "tabs",
+                  "children": [
+                    {
+                      "config": {
+                        "targetModuleId": "camera-module"
+                      },
+                      "id": "hourly",
+                      "kind": "module",
+                      "moduleType": "recording-hourly"
+                    },
+                    {
+                      "config": {
+                        "targetModuleId": "camera-module"
+                      },
+                      "id": "timeline",
+                      "kind": "module",
+                      "moduleType": "recording-timeline"
+                    },
+                    {
+                      "config": {
+                        "targetModuleId": "camera-module"
+                      },
+                      "id": "details",
+                      "kind": "module",
+                      "moduleType": "recording-details"
+                    },
+                    {
+                      "config": {
+                        "targetModuleId": "camera-module"
+                      },
+                      "id": "events",
+                      "kind": "module",
+                      "moduleType": "recording-events"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "columns": 1,
+        "id": "root",
+        "kind": "container",
+        "rows": [
+          "content",
+          "fraction"
+        ]
+      }
+    }
+  }
+}

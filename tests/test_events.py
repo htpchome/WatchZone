@@ -130,3 +130,89 @@ def test_event_revision_changes_with_mutable_media_and_end_time() -> None:
 def test_invalid_event_is_not_exposed() -> None:
     """Provider payloads without stable presentation identity are discarded."""
     assert _normalize_event({"id": "incomplete"}, "frigate") is None
+
+
+@pytest.mark.parametrize(
+    ("selected_date", "timezone", "hours"),
+    [
+        ("2026-03-08", "America/Chicago", 23),
+        ("2026-11-01", "America/Chicago", 25),
+        ("2026-12-05", "UTC", 24),
+    ],
+)
+async def test_selected_event_day_uses_civil_bounds(
+    hass: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    selected_date: str,
+    timezone: str,
+    hours: int,
+) -> None:
+    """Historical event days use timezone-aware bounds independent of retention."""
+    from unittest.mock import AsyncMock, Mock
+
+    from custom_components.camera_optics.api.activity_dates import activity_day_bounds
+    from custom_components.camera_optics.api.events import ws_events_list
+
+    events = SimpleNamespace(async_list=AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.events.runtime_from_hass",
+        lambda _: SimpleNamespace(events=events),
+    )
+    connection = Mock()
+    connection.user.permissions.check_entity.return_value = True
+    msg = {
+        "id": 17,
+        "type": "camera_optics/events/list",
+        "entity_id": "camera.front",
+        "selected_date": selected_date,
+        "timezone": timezone,
+        "limit": 50,
+        "bypass_cache": False,
+    }
+    await ws_events_list.__wrapped__(hass, connection, msg)
+    after, before = activity_day_bounds(selected_date, timezone)
+    query = events.async_list.call_args.args[1]
+    assert query.after == after
+    assert query.before == before
+    assert query.before - query.after == hours * 60 * 60
+    connection.send_result.assert_called_once_with(17, {"items": []})
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"selected_date": "2026-12-05"},
+        {"timezone": "UTC"},
+        {"selected_date": "2026-02-30", "timezone": "UTC"},
+        {"selected_date": "2026-12-05", "timezone": "Unknown/Zone"},
+    ],
+)
+async def test_invalid_event_day_stops_before_provider_work(
+    hass: Any, monkeypatch: pytest.MonkeyPatch, query: dict[str, str]
+) -> None:
+    """Partial, invalid and unknown-zone dates fail at the authenticated boundary."""
+    from unittest.mock import Mock
+
+    from custom_components.camera_optics.api.events import ws_events_list
+
+    runtime = Mock()
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.events.runtime_from_hass", runtime
+    )
+    connection = Mock()
+    connection.user.permissions.check_entity.return_value = True
+    await ws_events_list.__wrapped__(
+        hass,
+        connection,
+        {
+            "id": 18,
+            "entity_id": "camera.front",
+            "limit": 50,
+            "bypass_cache": False,
+            **query,
+        },
+    )
+    connection.send_error.assert_called_once_with(
+        18, "events_invalid_query", "Invalid event date or timezone"
+    )
+    runtime.assert_not_called()

@@ -1,5 +1,5 @@
 import { css } from "lit";
-export const recordingDayListStyles = css`
+export const recordingHistoryListStyles = css`
   :host {
     display: flex;
     flex-direction: column;
@@ -105,7 +105,21 @@ export const recordingDayListStyles = css`
     background: var(--wzc-color-surface);
   }
 
+  .placeholder {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    color: var(--wzc-color-text-2);
+  }
+  .placeholder svg {
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+
   .thumbnail img {
+    position: absolute;
+    inset: 0;
     inline-size: 100%;
     block-size: 100%;
     border-radius: 0;

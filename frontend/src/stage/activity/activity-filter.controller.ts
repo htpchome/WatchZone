@@ -83,6 +83,7 @@ export class ActivityFilterController implements ReactiveController {
   }
 
   public hostUpdated(): void {
+    if (!this._connected) return;
     this._syncSelection();
     this._syncFilter();
     this._syncDate();

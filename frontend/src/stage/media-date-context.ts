@@ -34,6 +34,12 @@ export class MediaDateContext {
     this._publish();
   }
 
+  /** Transfer an active browsing date when another recording presentation arrives. */
+  public adoptTemporary(entityId: string, owner: object): void {
+    const current = this._temporaryDates.get(entityId);
+    if (current) this._temporaryDates.set(entityId, { ...current, owner });
+  }
+
   public releaseTemporary(owner: object | undefined): void {
     for (const [entityId, temporary] of this._temporaryDates) {
       if (temporary.owner === owner) this._temporaryDates.delete(entityId);

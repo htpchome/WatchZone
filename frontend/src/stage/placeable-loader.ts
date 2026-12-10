@@ -5,10 +5,12 @@ import {
   CAMERA_PREVIEW_MODULE_TYPE,
   MINIMAL_CAMERA_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
-  EVENTS_MODULE_TYPE,
+  RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
-  RECORDINGS_MODULE_TYPE,
+  RECORDING_HOURLY_MODULE_TYPE,
+  RECORDING_TIMELINE_MODULE_TYPE,
+  RECORDING_DETAILS_MODULE_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
   PTZ_COMPONENT_TYPE,
   PANEL_MODULE_TYPE,
@@ -123,15 +125,34 @@ const moduleLoaders = {
     load: () => import("./modules/ptz-panel").then(getModuleDefinition),
     placeholder: "control",
   },
-  [EVENTS_MODULE_TYPE]: {
-    load: () => import("./modules/events").then(getModuleDefinition),
+  [RECORDING_EVENTS_MODULE_TYPE]: {
+    load: () => import("./modules/recording-events").then(getModuleDefinition),
     navigation: { icon: "events", labelKey: "navigation.events" },
     placeholder: "activity",
     stackAccessories: activityStackAccessories,
   },
-  [RECORDINGS_MODULE_TYPE]: {
-    load: () => import("./modules/recordings").then(getModuleDefinition),
-    navigation: { icon: "movie", labelKey: "navigation.recordings" },
+  [RECORDING_HOURLY_MODULE_TYPE]: {
+    load: () => import("./modules/recording-hourly").then(getModuleDefinition),
+    navigation: { icon: "movie", labelKey: "recordings.hourly" },
+    placeholder: "activity",
+    stackAccessories: (config) => ({
+      ...recordingsStackAccessories(config),
+      filter: "disabled" as const,
+    }),
+  },
+  [RECORDING_TIMELINE_MODULE_TYPE]: {
+    load: () =>
+      import("./modules/recording-timeline").then(getModuleDefinition),
+    navigation: { icon: "movie", labelKey: "recordings.timeline" },
+    placeholder: "activity",
+    stackAccessories: (config) => ({
+      ...recordingsStackAccessories(config),
+      filter: "disabled" as const,
+    }),
+  },
+  [RECORDING_DETAILS_MODULE_TYPE]: {
+    load: () => import("./modules/recording-details").then(getModuleDefinition),
+    navigation: { icon: "movie", labelKey: "recordings.details" },
     placeholder: "activity",
     stackAccessories: recordingsStackAccessories,
   },

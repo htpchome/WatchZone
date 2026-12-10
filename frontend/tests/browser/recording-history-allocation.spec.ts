@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { ReviewItem } from "../../src/api/reviews";
 import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { RecordingHistory } from "../../src/features/media-viewer/recording-history";
+import type { RecordingDayList } from "../../src/features/media-viewer/recording-history/day-list";
 
 async function installHistory(
   page: Page,
@@ -14,10 +15,13 @@ async function installHistory(
     async ({ height, clearance, view }) => {
       const historyPath =
         "/src/features/media-viewer/recording-history/index.ts";
+      const listPath =
+        "/src/features/media-viewer/recording-history/day-list.ts";
       const tokenPath = "/src/styles/theme-tokens.ts";
       const [{ themeTokens }] = await Promise.all([
         import(tokenPath),
         import(historyPath),
+        import(listPath),
       ]);
       const now = Date.UTC(2026, 11, 5, 16);
       Date.now = () => now;
@@ -35,7 +39,6 @@ async function installHistory(
         "wzc-recording-history",
       ) as RecordingHistory;
       history.className = "history-content";
-      history.view = view;
       const reviews: ReviewItem[] = Array.from({ length: 6 }, (_, index) => ({
         id: String(index),
         camera: "front",
@@ -64,11 +67,32 @@ async function installHistory(
       }));
       history.api = {
         locale: { language: "en", time_zone: "UTC", time_format: "24" },
-        callWS: async () => ({ items: reviews }),
+        callWS: async ({ type }: { type: string }) => ({
+          items:
+            type === "camera_optics/events/list"
+              ? reviews.map((review) => ({
+                  id: `event-${review.id}`,
+                  camera: review.camera,
+                  start_time: review.start_time,
+                  end_time: review.end_time,
+                  label: "person",
+                  sub_label: null,
+                  zones: review.zones,
+                  thumbnail_url: null,
+                  snapshot_url: null,
+                  clip_url: null,
+                  has_clip: false,
+                  has_snapshot: false,
+                  score: null,
+                  revision: "test",
+                  playback_sources: [],
+                  preferred_transport: "hls",
+                }))
+              : reviews,
+        }),
         resolveUrl: (path: string) => path,
       } as unknown as HomeAssistantApi;
       history.request = {
-        initialView: view,
         binding: {
           snapshot: () => ({
             entityId: "camera.front",
@@ -83,7 +107,23 @@ async function installHistory(
         },
         onPlayback: () => undefined,
       };
-      slot.append(history);
+      if (view === "events") {
+        const list = document.createElement(
+          "wzc-recording-history-list",
+        ) as RecordingDayList;
+        list.api = history.api;
+        list.descriptor = {
+          entityId: "camera.front",
+          cameraLabel: "Front",
+          selectedDate: "2026-12-05",
+          view: "events",
+        };
+        list.style.setProperty(
+          "--wzc-history-trailing-clearance",
+          "var(--wzc-media-safe-area-underlap)",
+        );
+        slot.append(list);
+      } else slot.append(history);
       root.append(style, slot);
       document.body.style.margin = "0";
       document.body.replaceChildren(owner);
@@ -136,7 +176,7 @@ test("inline day list scrolls its final tile above edge clearance", async ({
   page,
 }) => {
   await installHistory(page, 220, 34, "events");
-  const history = page.locator("wzc-recording-history");
+  const history = page.locator("wzc-recording-history-list");
   const list = history.locator(".review-list");
   await expect(list.locator(".event-tile")).toHaveCount(6);
   await list.evaluate((element) => {

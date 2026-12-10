@@ -429,7 +429,10 @@ Placeable responsibilities:
 A placeable does not own placement, overall navigation, layout persistence, or
 another placeable's state. When several modules share one placement, the Stage
 renderer may compose them in a typed module stack that owns only the ordered
-selection controls and active-child lifecycle.
+selection controls and active-child lifecycle. Stack children may be modules or
+nested stacks. Each stack retains its own selection; only the active leaf is
+mounted, and unvisited leaves remain unloaded. Nesting does not turn a stack
+into a feature module or make any leaf depend on its siblings.
 
 A **module** is a major Stage content system. It may publish semantic slots
 such as `content`, `overlay`, `controls`, `leading`, `center`, `trailing`, or
@@ -877,9 +880,17 @@ a saved layout contains:
 The root is a typed grid container whose placements contain nested containers,
 module nodes, or
 module-stack nodes. Module stacks own the ordered selection state between child
-modules and no feature behavior. Independently placeable navigation components
-may consume that state through typed Stage context after being placed in a
-compatible module slot. Module nodes may publish typed component slots.
+modules or nested stacks and no feature behavior. A stack may render generic
+text-tab navigation derived from its declared children, or independently
+placeable navigation components may consume its state through typed Stage
+context after being placed in a compatible module slot. A stack-generated
+selection strip may reuse the same public lazy navigation adapter through a
+reserved, runtime-owned stack navigation surface. Those generated records are not saved user component
+placements and do not allow arbitrary components on the raw Stage or in stack
+content. Calendar/filter accessories resolve through the selected descendant; feature modules never
+inspect sibling DOM or control their containing stack. A stack-scoped temporary
+date owner survives child loading and selection, and releases its override when
+that stack leaves the active branch. Module nodes may publish typed component slots.
 Containers control placement, modules control major content behavior, and
 components control portable capability presentation. None may absorb another
 category's responsibility.

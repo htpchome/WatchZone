@@ -194,12 +194,47 @@
                         "moduleType": "reviews"
                       },
                       {
-                        "config": {
-                          "targetModuleId": "default-camera-module"
-                        },
+                        "children": [
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-hourly-module",
+                            "kind": "module",
+                            "moduleType": "recording-hourly"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-timeline-module",
+                            "kind": "module",
+                            "moduleType": "recording-timeline"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-details-module",
+                            "kind": "module",
+                            "moduleType": "recording-details"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-events-module",
+                            "kind": "module",
+                            "moduleType": "recording-events"
+                          }
+                        ],
                         "id": "default-recordings-module",
-                        "kind": "module",
-                        "moduleType": "recordings"
+                        "kind": "stack",
+                        "navigation": {
+                          "icon": "movie",
+                          "labelKey": "navigation.recordings"
+                        },
+                        "presentation": "tabs"
                       },
                       {
                         "config": {
@@ -445,12 +480,47 @@
                         "moduleType": "reviews"
                       },
                       {
-                        "config": {
-                          "targetModuleId": "default-camera-module"
-                        },
+                        "children": [
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-hourly-module",
+                            "kind": "module",
+                            "moduleType": "recording-hourly"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-timeline-module",
+                            "kind": "module",
+                            "moduleType": "recording-timeline"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-details-module",
+                            "kind": "module",
+                            "moduleType": "recording-details"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-events-module",
+                            "kind": "module",
+                            "moduleType": "recording-events"
+                          }
+                        ],
                         "id": "default-recordings-module",
-                        "kind": "module",
-                        "moduleType": "recordings"
+                        "kind": "stack",
+                        "navigation": {
+                          "icon": "movie",
+                          "labelKey": "navigation.recordings"
+                        },
+                        "presentation": "tabs"
                       },
                       {
                         "config": {

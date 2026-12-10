@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-export const recordingsStyles = css`
+export const recordingHourlyStyles = css`
   :host {
     box-sizing: border-box;
     display: block;
@@ -44,23 +44,11 @@ export const recordingsStyles = css`
     display: none !important;
   }
 
-  .scroller,
-  .history-content {
+  .scroller {
     grid-column: 1;
     grid-row: 2;
     min-inline-size: 0;
     min-block-size: 0;
-  }
-
-  .history-content {
-    block-size: 100%;
-    overflow: hidden;
-  }
-
-  .loading {
-    display: grid;
-    place-items: center;
-    color: var(--wzc-color-text-2);
   }
 
   .scroller {
@@ -223,7 +211,6 @@ export const recordingsStyles = css`
       background: var(--wzc-recording-tile-hover-background);
     }
 
-    .day-navigation:hover,
     .download:hover {
       color: var(--wzc-recording-action-hover-color);
     }
