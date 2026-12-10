@@ -81,6 +81,74 @@ async function installLights(
   return page.locator("#light-panel-fixture wzc-light-controls");
 }
 
+for (const count of [1, 2]) {
+  test(`${count} lights follow the shared below-first placement and flip as space changes`, async ({
+    page,
+  }) => {
+    const lights = await installLights(
+      page,
+      { width: 1100, height: 900 },
+      false,
+      count,
+      false,
+    );
+    await page.locator("#light-panel-fixture").evaluate((host) => {
+      host.style.bottom = "auto";
+      host.style.top = "420px";
+    });
+    const trigger = lights.locator(".light-trigger");
+    await trigger.click();
+    const panel = lights.locator(".light-panel");
+    await expect(panel).toHaveAttribute("data-placement", "below");
+    const original = await panel.elementHandle();
+    const checkPosition = async (placement: "above" | "below") => {
+      await expect(panel).toHaveAttribute("data-placement", placement);
+      await expect
+        .poll(async () => {
+          const anchor = (await trigger.boundingBox())!;
+          const box = (await panel.boundingBox())!;
+          return Math.abs(
+            placement === "below"
+              ? box.y - anchor.y - anchor.height - 4
+              : anchor.y - box.y - box.height - 4,
+          );
+        })
+        .toBeLessThan(1);
+      const anchor = (await trigger.boundingBox())!;
+      const box = (await panel.boundingBox())!;
+      expect(box.x + box.width).toBeCloseTo(anchor.x + anchor.width, 1);
+      expect(box.y).toBeGreaterThanOrEqual(16);
+      expect(box.y + box.height).toBeLessThanOrEqual(884);
+    };
+    await checkPosition("below");
+    await page.locator("#light-panel-fixture").evaluate((host) => {
+      host.style.top = "760px";
+      window.dispatchEvent(new Event("resize"));
+    });
+    await checkPosition("above");
+    await page.locator("#light-panel-fixture").evaluate((host) => {
+      host.style.top = "420px";
+      window.dispatchEvent(new Event("resize"));
+    });
+    await checkPosition("below");
+    expect(
+      await panel.evaluate(
+        (element, original) => element === original,
+        original,
+      ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { lightPanelFixture: { calls: unknown[] } })
+            .lightPanelFixture.calls,
+      ),
+    ).toEqual([]);
+    await panel.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(panel).toHaveCount(0);
+  });
+}
+
 for (const format of [
   { width: 1100, height: 800, phone: false, dark: false },
   { width: 390, height: 844, phone: false, dark: true },

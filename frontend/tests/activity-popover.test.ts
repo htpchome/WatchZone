@@ -20,7 +20,7 @@ const popover = {
 };
 
 describe("activity popover placement", () => {
-  it("centers a light panel over its own trigger", () => {
+  it("centers a panel over its own trigger", () => {
     expect(
       anchoredPopoverGeometry(
         { ...trigger, left: 200, right: 240, top: 400, bottom: 440 },

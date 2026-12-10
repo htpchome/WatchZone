@@ -88,7 +88,6 @@ export class LightControls extends LitElement {
     ".light-trigger",
     ".light-panel",
     () => !CLIENT_PROFILE.isPhone,
-    { alignment: "center", preferredPlacement: "above" },
   );
   private readonly _popoverInteraction = new PopoverInteractionController(
     this,
