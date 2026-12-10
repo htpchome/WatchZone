@@ -14,7 +14,7 @@ export const toolbarStyles = css`
     display: grid;
     box-sizing: border-box;
     grid-template-columns:
-      minmax(0, 1fr) calc(3 * var(--wzc-camera-control-size))
+      minmax(0, 1fr) var(--wzc-talk-panel-inline-size)
       minmax(0, 1fr);
     align-items: center;
     column-gap: var(--wzc-control-dock-gap);

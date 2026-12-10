@@ -48,21 +48,11 @@ export const lightControlsStyles = css`
     --wzc-round-button-size: 30px;
     --wzc-overlay-control-min-size: 30px;
     --wzc-round-button-icon-size: 20px;
-    --wzc-round-button-color: var(--wzc-media-overlay-color);
-    --wzc-round-button-background: var(--wzc-media-overlay-background);
-    --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
-    --wzc-round-button-hover-background: var(
-      --wzc-neutral-control-hover-background
-    );
   }
 
   .light-trigger.round-button > ha-icon {
     inline-size: var(--wzc-round-button-icon-size);
     block-size: var(--wzc-round-button-icon-size);
-  }
-
-  .light-trigger.round-button.active {
-    background: var(--wzc-neutral-control-hover-background);
   }
 
   :host([presentation="metadata"]) .light-trigger {

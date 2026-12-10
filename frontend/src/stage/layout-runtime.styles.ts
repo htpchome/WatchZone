@@ -96,6 +96,11 @@ export const stageRuntimeStyles = css`
     pointer-events: none;
   }
 
+  [data-module-type="toolbar"] > .control-placeholder {
+    inline-size: var(--wzc-stage-stack-button-size);
+    block-size: var(--wzc-stage-stack-button-size);
+  }
+
   .module-slot {
     display: block;
   }

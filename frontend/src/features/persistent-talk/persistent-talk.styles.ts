@@ -24,8 +24,8 @@ export const persistentTalkStyles = css`
       42rem,
       calc(var(--wzc-persistent-talk-available-width, 100vw) - 1rem)
     );
-    min-block-size: 4rem;
-    padding: 0.45rem 0.65rem;
+    min-block-size: 68px;
+    padding: 12px 0.65rem;
     color: var(--wzc-color-text-1);
     background: var(--wzc-popover-background, Canvas);
     backdrop-filter: var(--wzc-popover-backdrop-filter, none);
@@ -38,6 +38,8 @@ export const persistentTalkStyles = css`
 
   .dismiss,
   .navigate {
+    --wzc-round-button-size: var(--wzc-toolbar-button-size);
+    --wzc-overlay-control-min-size: var(--wzc-toolbar-button-size);
     --wzc-round-button-background: var(--wzc-capability-control-background);
     --wzc-round-button-border-color: transparent;
     --wzc-round-button-color: var(--wzc-capability-control-color);
@@ -82,7 +84,7 @@ export const persistentTalkStyles = css`
       inline-size: calc(100vw - 1rem);
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 0.4rem;
-      padding: 0.4rem 0.5rem;
+      padding: 12px 0.5rem;
       border-radius: var(--wzc-radius-large);
       padding-inline: max(0.5rem, var(--wzc-safe-area-inset-left))
         max(0.5rem, var(--wzc-safe-area-inset-right));

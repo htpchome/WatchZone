@@ -562,7 +562,8 @@ export const themeTokens = css`
     --wzc-recording-segment-cancel: var(--wzc-color-error);
     --wzc-stage-stack-navigation-gap: 0.35rem;
     --wzc-stage-stack-navigation-padding: 0.25rem;
-    --wzc-stage-stack-button-size: 2.75rem;
+    --wzc-toolbar-button-size: 38px;
+    --wzc-stage-stack-button-size: var(--wzc-toolbar-button-size);
     --wzc-stage-flex-media-min-block-size: max(
       calc(
         var(--wzc-media-day-header-block-size) + 3 *
@@ -589,7 +590,7 @@ export const themeTokens = css`
     --wzc-stage-stack-button-background: var(--wzc-color-surface-secondary);
     --wzc-stage-stack-button-active-color: var(--wzc-color-text-reversed);
     --wzc-stage-stack-button-active-background: var(--wzc-color-primary);
-    --wzc-stage-stack-icon-size: 1.35rem;
+    --wzc-stage-stack-icon-size: 22px;
     --wzc-capability-control-color: var(--wzc-color-text-2);
     --wzc-capability-control-background: var(--wzc-color-surface-secondary);
     --wzc-capability-control-border-color: transparent;
@@ -607,26 +608,8 @@ export const themeTokens = css`
     --wzc-talk-panel-color: var(--wzc-capability-control-color);
     --wzc-talk-panel-background: var(--wzc-capability-control-background);
     --wzc-talk-panel-border-color: var(--wzc-capability-control-border-color);
-    --wzc-talk-overlay-panel-background: color-mix(
-      in srgb,
-      var(--wzc-talk-panel-background) 80%,
-      transparent
-    );
-    --wzc-talk-overlay-button-background: color-mix(
-      in srgb,
-      var(--wzc-capability-control-background) 80%,
-      transparent
-    );
-    --wzc-talk-overlay-button-hover-background: color-mix(
-      in srgb,
-      var(--wzc-capability-control-hover-background) 80%,
-      transparent
-    );
-    --wzc-talk-overlay-button-active-background: color-mix(
-      in srgb,
-      var(--wzc-capability-control-active-background) 80%,
-      transparent
-    );
+    --wzc-talk-panel-inline-size: 132px;
+    --wzc-talk-active-button-size: 44px;
     --wzc-talk-wave-incoming-color: var(--ha-color-blue-40, #60a5fa);
     --wzc-talk-wave-outgoing-color: var(--ha-color-purple-40, #c084fc);
     --wzc-ptz-panel-size: 5.5rem;

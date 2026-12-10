@@ -4088,7 +4088,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const firstReviewTileBox = await reviewTiles.first().boundingBox();
   expect(firstNavigationBox?.x).toBeCloseTo(firstReviewTileBox?.x ?? -1, 0);
   expect(normalNavigation.leadingInset).toBeGreaterThan(0);
-  expect(normalNavigation.firstHeight).toBeGreaterThanOrEqual(44);
+  expect(normalNavigation.firstHeight).toBe(38);
   expect(normalNavigation.outlineStyle).toBe("none");
   expect(normalNavigation.activeBackground).not.toBe(
     normalNavigation.inactiveBackground,
@@ -6782,8 +6782,8 @@ test("switches activity and recordings through the shared media calendar", async
   };
   expect(alignment.endGap).toBeLessThanOrEqual(1);
   expect(alignment.filterBeforeCalendar).toBe(true);
-  expect(alignment.triggerHeight).toBeGreaterThanOrEqual(44);
-  expect(alignment.triggerWidth).toBeGreaterThanOrEqual(44);
+  expect(alignment.triggerHeight).toBe(38);
+  expect(alignment.triggerWidth).toBe(38);
 
   await trigger.click();
   await expect
@@ -9750,14 +9750,10 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     ptzTrigger.boundingBox(),
     talkButton.boundingBox(),
   ]);
-  expect(initialPtzTriggerBox?.width).toBeCloseTo(
-    initialTalkButtonBox?.width ?? 0,
-    1,
-  );
-  expect(initialPtzTriggerBox?.height).toBeCloseTo(
-    initialTalkButtonBox?.height ?? 0,
-    1,
-  );
+  expect(initialPtzTriggerBox?.width).toBeCloseTo(44, 1);
+  expect(initialPtzTriggerBox?.height).toBeCloseTo(44, 1);
+  expect(initialTalkButtonBox?.width).toBeCloseTo(38, 1);
+  expect(initialTalkButtonBox?.height).toBeCloseTo(38, 1);
   if (!initialPtzTriggerBox) {
     throw new Error("Expected the collapsed PTZ control to be measurable");
   }
@@ -10443,7 +10439,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     };
   });
   expect(compactPersistentGeometry.bottom).toBe(836);
-  expect(compactPersistentGeometry.height).toBeLessThanOrEqual(65);
+  expect(compactPersistentGeometry.height).toBeCloseTo(68, 1);
   expect(compactPersistentGeometry.controlsCenterX).toBeGreaterThanOrEqual(195);
   expect(compactPersistentGeometry.controlsLeft).toBeGreaterThan(
     compactPersistentGeometry.identityRight,
@@ -10630,7 +10626,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     lightButton.boundingBox(),
     lightIcon.boundingBox(),
   ]);
-  expect(resizedTalkButton?.width).toBeCloseTo(44, 1);
+  expect(resizedTalkButton?.width).toBeCloseTo(38, 1);
   expect(resizedLightButton?.width).toBeCloseTo(toolbarPtzBox.width, 1);
   expect(resizedLightIcon?.width).toBeCloseTo(toolbarPtzIcon.width, 1);
   expect(resizedLightIcon?.height).toBeCloseTo(toolbarPtzIcon.height, 1);
@@ -10811,7 +10807,7 @@ test("moves talk and light between the wide toolbar and resizing phone viewport"
     for (const controlBox of [mobileTalkBox, mobileLightBox] as const) {
       expect(controlBox).not.toBeNull();
       if (controlBox) {
-        const targetSize = controlBox === mobileTalkBox ? 44 : 30;
+        const targetSize = controlBox === mobileTalkBox ? 38 : 30;
         expect(controlBox.width).toBeCloseTo(targetSize, 1);
         expect(controlBox.height).toBeCloseTo(targetSize, 1);
         const mobileBottomInset =

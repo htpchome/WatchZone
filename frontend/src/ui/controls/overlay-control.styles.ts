@@ -164,30 +164,59 @@ export const roundButtonStyles = [
   `,
 ];
 
+/** One surface and state palette for controls painted over camera media. */
+export const mediaOverlaySurfaceStyles = css`
+  .wzc-media-overlay-surface {
+    --wzc-round-button-color: var(--wzc-media-overlay-color);
+    --wzc-round-button-background: var(--wzc-media-overlay-background);
+    --wzc-round-button-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-round-button-hover-background: var(
+      --wzc-media-overlay-hover-background
+    );
+  }
+
+  .control-button,
+  .wzc-media-overlay-surface {
+    color: var(--wzc-control-color, var(--wzc-media-overlay-color));
+    background: var(
+      --wzc-control-background,
+      var(--wzc-media-overlay-background)
+    );
+  }
+
+  .control-button.active,
+  .wzc-media-overlay-surface.active {
+    background: var(--wzc-media-overlay-hover-background);
+    color: var(--wzc-media-overlay-color);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .control-button:hover:not(:disabled),
+    button.wzc-media-overlay-surface:hover:not(:disabled) {
+      background: var(
+        --wzc-control-hover-background,
+        var(--wzc-media-overlay-hover-background)
+      );
+      color: var(--wzc-control-hover-color, var(--wzc-media-overlay-color));
+    }
+  }
+`;
+
 /** Shared geometry and states for square media-overlay controls. */
 export const mediaOverlayControlButtonStyles = [
   overlayControlBaseStyles,
   mediaOverlayControlSizingStyles,
+  mediaOverlaySurfaceStyles,
   css`
     .control-button {
-      background: var(
-        --wzc-control-background,
-        var(--wzc-media-overlay-background)
-      );
       border: 1px solid
         var(--wzc-control-border-color, var(--wzc-media-overlay-border-color));
       border-radius: var(--wzc-media-action-radius);
       box-shadow: var(--wzc-control-shadow, var(--wzc-media-overlay-shadow));
-      color: var(--wzc-control-color, var(--wzc-media-overlay-color));
       inline-size: var(--wzc-control-size, var(--wzc-camera-control-size));
       block-size: var(--wzc-control-size, var(--wzc-camera-control-size));
       min-inline-size: 0;
       min-block-size: 0;
-    }
-
-    .control-button.active {
-      background: var(--wzc-media-overlay-hover-background);
-      color: var(--wzc-media-overlay-color);
     }
 
     .control-button svg {
@@ -196,16 +225,6 @@ export const mediaOverlayControlButtonStyles = [
       inline-size: var(--wzc-control-icon-size);
       overflow: visible;
       pointer-events: none;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .control-button:hover:not(:disabled) {
-        background: var(
-          --wzc-control-hover-background,
-          var(--wzc-media-overlay-hover-background)
-        );
-        color: var(--wzc-control-hover-color, var(--wzc-media-overlay-color));
-      }
     }
   `,
 ];

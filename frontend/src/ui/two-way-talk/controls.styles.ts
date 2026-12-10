@@ -2,13 +2,12 @@ import { css } from "lit";
 
 export const twoWayTalkControlsStyles = css`
   :host {
-    --wzc-two-way-talk-control-size: var(--wzc-camera-control-size, 2.75rem);
     box-sizing: border-box;
     display: grid;
     position: relative;
-    inline-size: calc(3 * var(--wzc-two-way-talk-control-size));
-    block-size: var(--wzc-two-way-talk-control-size);
-    min-block-size: var(--wzc-two-way-talk-control-size);
+    inline-size: var(--wzc-talk-panel-inline-size);
+    block-size: var(--wzc-toolbar-button-size);
+    min-block-size: var(--wzc-toolbar-button-size);
     place-items: center;
     pointer-events: none;
   }
@@ -19,9 +18,11 @@ export const twoWayTalkControlsStyles = css`
     block-size: 100%;
     display: grid;
     position: relative;
-    grid-template-columns: repeat(3, var(--wzc-two-way-talk-control-size));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    justify-items: center;
     align-items: center;
-    min-block-size: var(--wzc-two-way-talk-control-size);
+    min-block-size: var(--wzc-toolbar-button-size);
     color: var(--wzc-talk-panel-color);
     background: var(--wzc-talk-panel-background);
     border: 0;
@@ -41,8 +42,8 @@ export const twoWayTalkControlsStyles = css`
   }
 
   .talk-button {
-    --wzc-round-button-size: var(--wzc-two-way-talk-control-size);
-    --wzc-overlay-control-min-size: var(--wzc-two-way-talk-control-size);
+    --wzc-round-button-size: var(--wzc-toolbar-button-size);
+    --wzc-overlay-control-min-size: var(--wzc-toolbar-button-size);
     --wzc-round-button-icon-size: 60%;
     --wzc-round-button-color: var(--wzc-talk-panel-color);
     --wzc-round-button-background: transparent;
@@ -51,7 +52,8 @@ export const twoWayTalkControlsStyles = css`
   }
 
   .center {
-    transform: scale(1.18);
+    --wzc-round-button-size: var(--wzc-talk-active-button-size);
+    --wzc-overlay-control-min-size: var(--wzc-talk-active-button-size);
     --wzc-round-button-color: var(--wzc-color-text-reversed);
     --wzc-round-button-background: var(--wzc-talk-connected-color);
     --wzc-round-button-hover-background: var(--wzc-talk-connected-color);
@@ -65,8 +67,9 @@ export const twoWayTalkControlsStyles = css`
     --wzc-round-button-hover-background: var(--wzc-talk-muted-color);
   }
 
-  :host([presentation="overlay"]) .talk-controls {
-    background: var(--wzc-talk-overlay-panel-background);
+  .talk-controls.wzc-media-overlay-surface {
+    --wzc-talk-panel-color: var(--wzc-media-overlay-color);
+    --wzc-talk-panel-border-color: var(--wzc-media-overlay-border-color);
   }
 
   .inactive-button {
@@ -76,20 +79,7 @@ export const twoWayTalkControlsStyles = css`
     --wzc-round-button-hover-background: var(
       --wzc-capability-control-hover-background
     );
-    --wzc-two-way-talk-pressed-background: var(
-      --wzc-capability-control-active-background
-    );
     pointer-events: auto;
-  }
-
-  :host([presentation="overlay"]) .inactive-button {
-    --wzc-round-button-background: var(--wzc-talk-overlay-button-background);
-    --wzc-round-button-hover-background: var(
-      --wzc-talk-overlay-button-hover-background
-    );
-    --wzc-two-way-talk-pressed-background: var(
-      --wzc-talk-overlay-button-active-background
-    );
   }
 
   .connecting-spinner {
@@ -103,11 +93,12 @@ export const twoWayTalkControlsStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .inactive-button:hover:not(:disabled) {
+    .inactive-button:not(.wzc-media-overlay-surface):hover:not(:disabled) {
       color: var(--wzc-capability-control-hover-color);
     }
 
-    .talk-controls .talk-button:not(.center):hover:not(:disabled) {
+    .talk-controls:not(.wzc-media-overlay-surface)
+      .talk-button:not(.center):hover:not(:disabled) {
       color: var(--wzc-capability-control-hover-color);
     }
 
@@ -120,8 +111,8 @@ export const twoWayTalkControlsStyles = css`
     }
   }
 
-  .inactive-button:active:not(:disabled) {
+  .inactive-button:not(.wzc-media-overlay-surface):active:not(:disabled) {
     color: var(--wzc-capability-control-active-color);
-    background: var(--wzc-two-way-talk-pressed-background);
+    background: var(--wzc-capability-control-active-background);
   }
 `;

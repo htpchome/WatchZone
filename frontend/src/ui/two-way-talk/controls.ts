@@ -13,7 +13,10 @@ import {
 } from "../../core/localization";
 import { renderIcon } from "../icons";
 import { OwnedMotion, reducedMotionRequested } from "../motion";
-import { roundButtonStyles } from "../controls/overlay-control.styles";
+import {
+  mediaOverlaySurfaceStyles,
+  roundButtonStyles,
+} from "../controls/overlay-control.styles";
 import { PressInteractionController } from "../press";
 import { TalkSoundwaveController } from "./soundwave.controller";
 import { twoWayTalkControlsStyles } from "./controls.styles";
@@ -63,13 +66,15 @@ export class TwoWayTalkControls extends LitElement {
   private _spinnerElement?: HTMLElement;
 
   protected render() {
+    const surface =
+      this.presentation === "overlay" ? " wzc-media-overlay-surface" : "";
     if (this.status !== "connected") {
       const connecting = this.status === "connecting";
       return this._renderButton(
         "connect",
         connecting
-          ? "round-button talk-button inactive inactive-button connecting"
-          : "round-button talk-button inactive inactive-button",
+          ? `round-button talk-button inactive inactive-button connecting${surface}`
+          : `round-button talk-button inactive inactive-button${surface}`,
         connecting
           ? this.localize("talk.cancel_connecting")
           : this.connectLabel || this.localize("talk.connect"),
@@ -79,7 +84,7 @@ export class TwoWayTalkControls extends LitElement {
       );
     }
     return html`<div
-      class="talk-controls"
+      class=${`talk-controls${surface}`}
       role="group"
       aria-label=${this.localize("talk.controls")}
     >
@@ -189,7 +194,11 @@ export class TwoWayTalkControls extends LitElement {
   private readonly _preventClick = (event: Event): void =>
     event.preventDefault();
 
-  static styles = [roundButtonStyles, twoWayTalkControlsStyles];
+  static styles = [
+    roundButtonStyles,
+    twoWayTalkControlsStyles,
+    mediaOverlaySurfaceStyles,
+  ];
 }
 
 if (!customElements.get(TWO_WAY_TALK_CONTROLS_TAG)) {

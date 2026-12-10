@@ -208,8 +208,8 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     expect((await picker.boundingBox())!.height).toBeCloseTo(targetSize, 2);
     for (const button of [talk]) {
       const box = (await button.boundingBox())!;
-      expect(box.width).toBeCloseTo(44, 2);
-      expect(box.height).toBeCloseTo(44, 2);
+      expect(box.width).toBeCloseTo(38, 2);
+      expect(box.height).toBeCloseTo(38, 2);
     }
     expect((await light.boundingBox())!.width).toBeCloseTo(30, 2);
     expect((await light.boundingBox())!.height).toBeCloseTo(30, 2);

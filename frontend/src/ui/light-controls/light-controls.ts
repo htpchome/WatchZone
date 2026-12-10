@@ -15,7 +15,10 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
-import { roundButtonStyles } from "../controls/overlay-control.styles";
+import {
+  mediaOverlaySurfaceStyles,
+  roundButtonStyles,
+} from "../controls/overlay-control.styles";
 import { toolbarIconButtonStyles } from "../controls/toolbar-icon-button.styles";
 import { renderIcon } from "../icons";
 import { ToastManager } from "../toast/manager";
@@ -158,7 +161,7 @@ export class LightControls extends LitElement {
         aria-hidden=${!visible}
       >
         <button
-          class=${`light-trigger ${this.presentation === "overlay" ? "round-button" : "wzc-toolbar-icon-button no-hover"}${on ? " active" : ""}`}
+          class=${`light-trigger ${this.presentation === "overlay" ? "round-button wzc-media-overlay-surface" : "wzc-toolbar-icon-button no-hover"}${on ? " active" : ""}`}
           type="button"
           title=${label}
           aria-label=${label}
@@ -442,6 +445,7 @@ export class LightControls extends LitElement {
     roundButtonStyles,
     toolbarIconButtonStyles,
     lightControlsStyles,
+    mediaOverlaySurfaceStyles,
     bottomSheetStyles,
   ];
 }

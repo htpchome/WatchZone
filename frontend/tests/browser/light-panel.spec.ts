@@ -116,7 +116,7 @@ for (const format of [
           const surface = await trigger.evaluate((button) => {
             const probe = document.createElement("span");
             probe.style.background =
-              "var(--wzc-neutral-control-hover-background)";
+              "var(--wzc-media-overlay-hover-background)";
             button.append(probe);
             const colors = [
               getComputedStyle(button).backgroundColor,

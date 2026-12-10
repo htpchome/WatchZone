@@ -149,6 +149,10 @@ for (const width of [390, 1100]) {
       controls = talk.locator("wzc-two-way-talk-controls");
     const baseline = await geometry(page);
     const readyButton = (await controls.locator(".inactive").boundingBox())!;
+    expect(readyButton.width).toBe(38);
+    expect(readyButton.height).toBe(38);
+    expect(baseline.controls.width).toBe(132);
+    expect(baseline.controls.height).toBe(38);
     const phases: Record<string, Awaited<ReturnType<typeof geometry>>> = {
       ready: baseline,
     };
@@ -221,8 +225,11 @@ for (const width of [390, 1100]) {
     ).toBeLessThan(0.6);
     for (const button of await controls.getByRole("button").all()) {
       const box = (await button.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      const size = await button.evaluate((element) =>
+        element.classList.contains("center") ? 44 : 38,
+      );
+      expect(box.width).toBe(size);
+      expect(box.height).toBe(size);
     }
 
     await controls.locator('[data-talk-action="microphone"]').click();
