@@ -212,7 +212,7 @@ test("presents recorded media in the configured card-width bottom drawer", async
   page,
 }) => {
   await page.route("**/recording.mp4", (route) =>
-    route.fulfill({ body: "", contentType: "video/mp4" }),
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
   );
   await page.route("**/snapshot.svg", (route) =>
     route.fulfill({
@@ -1350,7 +1350,7 @@ test("opens notification deep links independently of activity presentation", asy
 }) => {
   await installHaIconFixture(page);
   await page.route("**/recording.mp4", (route) =>
-    route.fulfill({ body: "", contentType: "video/mp4" }),
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
   );
   await page.goto(
     "/?camera=back&event=event-1&review=review-1&unrelated=preserved",
@@ -3773,7 +3773,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
     });
   });
   await page.route("**/recording.mp4", async (route) => {
-    await route.fulfill({ body: "", contentType: "video/mp4" });
+    await route.fulfill({
+      body: validRecordingFixture,
+      contentType: "video/mp4",
+    });
   });
   await page.route(/\/recording\.mp4\?download=true$/, async (route) => {
     await route.fulfill({
@@ -6463,6 +6466,12 @@ test("keeps activity content in an independently scrolling viewport", async ({
   ).toBeGreaterThanOrEqual(16);
   expect(compactInformationLayout.metadataColumns).toBe(3);
   expect(compactInformationLayout.metadataRowGap).toBeLessThanOrEqual(4);
+  await expect
+    .poll(async () => {
+      const box = await mediaDialog.boundingBox();
+      return box ? box.y + box.height : Number.POSITIVE_INFINITY;
+    })
+    .toBeLessThanOrEqual(568);
   const compactDialogBox = await mediaDialog.boundingBox();
   expect(compactDialogBox?.x).toBeGreaterThanOrEqual(0);
   expect(compactDialogBox?.y).toBeGreaterThanOrEqual(0);
@@ -7796,7 +7805,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     });
   });
   await page.route("**/export-video.mp4*", (route) =>
-    route.fulfill({ body: "", contentType: "video/mp4" }),
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
   );
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
@@ -8322,7 +8331,7 @@ test("separates Frigate cases and uses the shared export control row", async ({
     }),
   );
   await page.route("**/case-video.mp4*", (route) =>
-    route.fulfill({ body: "", contentType: "video/mp4" }),
+    route.fulfill({ body: validRecordingFixture, contentType: "video/mp4" }),
   );
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
@@ -8659,7 +8668,9 @@ test("reports recorded playback that has metadata but never starts", async ({
     .toBeGreaterThan(0);
   await expect(player.locator(".loading-presentation")).toBeVisible();
   await expect(
-    page.getByText("Unable to play this recording.", { exact: true }),
+    page
+      .getByRole("alert")
+      .getByText("Unable to play this recording.", { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(player.locator(".loading-presentation")).toHaveCount(0);
 });

@@ -88,7 +88,7 @@ export class RecordedMediaPlaybackController {
   public constructor(
     private readonly _api: () => HomeAssistantApi | undefined,
     private readonly _onError: () => void,
-    private readonly _onReady: () => void,
+    private readonly _onReady: (fallback: boolean) => void,
     private readonly _onRemotePlaybackAvailabilityChanged: (
       available: boolean,
     ) => void = () => undefined,
@@ -122,6 +122,7 @@ export class RecordedMediaPlaybackController {
               ({ remote_playback_only, transport }) =>
                 !remote_playback_only && transport === "file",
             );
+      let failedSources = 0;
       for (const source of sources) {
         if (generation !== this._generation) return;
         this._transportError = undefined;
@@ -136,10 +137,11 @@ export class RecordedMediaPlaybackController {
           this.recordDiagnostic("recorded_ready", {
             transport: source.transport,
           });
-          this._onReady();
+          this._onReady(failedSources > 0);
           return;
         } catch {
           if (generation !== this._generation) return;
+          failedSources += 1;
           this.recordDiagnostic("recorded_source_failed", {
             transport: source.transport,
             reason:

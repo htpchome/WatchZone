@@ -44,21 +44,49 @@ describe("Preview Page configuration", () => {
   it("round-trips every live, highlight and takeover mode", () => {
     for (const live of ["detection", "alert", "both", "always"]) {
       for (const highlight of ["off", "alerts", "detections", "both"]) {
-        for (const takeover of ["off", "alerts", "detections", "both"]) {
-          const config = normalizeCardConfig({
-            preview_page: { live, highlight, takeover },
-          });
-          expect(
-            normalizeCardConfig(toYamlCardConfig(config)).preview_page,
-          ).toEqual({
-            ...DEFAULT_PREVIEW_PAGE_CONFIG,
-            live,
-            highlight,
-            takeover,
-          });
+        for (const takeover of ["alerts", "detections", "both"]) {
+          for (const start_alert_takeover_on of [false, true]) {
+            const config = normalizeCardConfig({
+              preview_page: {
+                live,
+                highlight,
+                takeover,
+                start_alert_takeover_on,
+              },
+            });
+            expect(
+              normalizeCardConfig(toYamlCardConfig(config)).preview_page,
+            ).toEqual({
+              ...DEFAULT_PREVIEW_PAGE_CONFIG,
+              live,
+              highlight,
+              takeover,
+              start_alert_takeover_on,
+            });
+          }
         }
       }
     }
+  });
+
+  it("migrates legacy takeover modes without changing whether Preview starts enabled", () => {
+    for (const takeover of ["off", "alerts", "detections", "both"]) {
+      const config = normalizeCardConfig({ preview_page: { takeover } });
+      expect(config.preview_page).toMatchObject({
+        takeover: takeover === "off" ? "both" : takeover,
+        start_alert_takeover_on: takeover !== "off",
+      });
+      expect(
+        normalizeCardConfig(toYamlCardConfig(config)).preview_page,
+      ).toEqual(config.preview_page);
+    }
+    const stopped = normalizeCardConfig({
+      preview_page: { takeover: "alerts", start_alert_takeover_on: false },
+    });
+    expect(toYamlCardConfig(stopped).preview_page).toEqual({
+      takeover: "alerts",
+      start_alert_takeover_on: false,
+    });
   });
 
   it("keeps explicit false metadata and each snapshot frequency through Save/reopen", () => {
@@ -204,6 +232,7 @@ describe("Preview Page configuration", () => {
     { highlight: "alert" },
     { takeover: "detection" },
     { show_meta: "false" },
+    { start_alert_takeover_on: "false" },
     { include_groups: "true" },
     { camera_groups: false },
     { camera_groups: "custom:front" },

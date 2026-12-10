@@ -2000,12 +2000,7 @@ export class CardEditor extends LitElement {
   ): void => {
     if (!this._config) return;
     const value = event.detail.value as AlertTakeoverMode;
-    if (
-      value !== "off" &&
-      value !== "alerts" &&
-      value !== "detections" &&
-      value !== "both"
-    ) {
+    if (value !== "alerts" && value !== "detections" && value !== "both") {
       return;
     }
     this._applyDraft(

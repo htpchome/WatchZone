@@ -46,6 +46,7 @@ export interface PreviewPageConfig {
   readonly live: PreviewCameraLiveMode;
   readonly highlight: ActivityHighlightMode;
   readonly takeover: AlertTakeoverMode;
+  readonly start_alert_takeover_on: boolean;
   readonly show_meta: boolean;
   readonly snapshot_interval: PreviewSnapshotInterval;
 }
@@ -54,7 +55,8 @@ export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
   camera_groups: null,
   live: "alert",
   highlight: "both",
-  takeover: "off",
+  takeover: "both",
+  start_alert_takeover_on: false,
   show_meta: true,
   snapshot_interval: 10,
 };
@@ -453,8 +455,9 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.minimal_camera_show_pip_button !== false;
   normalized.minimal_camera_show_source_label =
     source.minimal_camera_show_source_label !== false;
+  if (source.alert_detection_takeover === "off")
+    normalized.start_alert_takeover_on = false;
   normalized.alert_detection_takeover =
-    source.alert_detection_takeover === "off" ||
     source.alert_detection_takeover === "alerts" ||
     source.alert_detection_takeover === "detections"
       ? source.alert_detection_takeover
@@ -996,7 +999,11 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
       throw new Error(`${APP_NAME} preview_page.${key} is invalid.`);
     }
   }
-  for (const key of ["show_meta", "include_groups"] as const) {
+  for (const key of [
+    "show_meta",
+    "include_groups",
+    "start_alert_takeover_on",
+  ] as const) {
     if (source[key] !== undefined && typeof source[key] !== "boolean") {
       throw new Error(`${APP_NAME} preview_page.${key} must be a boolean.`);
     }
@@ -1018,12 +1025,6 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
       `${APP_NAME} preview_page.camera_groups must be null or an array of group IDs.`,
     );
   return {
-    ...Object.fromEntries(
-      Object.entries(DEFAULT_PREVIEW_PAGE_CONFIG).map(([key, fallback]) => [
-        key,
-        source[key] ?? fallback,
-      ]),
-    ),
     camera_groups:
       selected === undefined
         ? source.include_groups === false
@@ -1032,5 +1033,18 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
         : selected === null
           ? null
           : [...new Set(selected as string[])],
-  } as unknown as PreviewPageConfig;
+    live: (source.live ?? "alert") as PreviewCameraLiveMode,
+    highlight: (source.highlight ?? "both") as ActivityHighlightMode,
+    takeover: (source.takeover === "off"
+      ? "both"
+      : (source.takeover ?? "both")) as AlertTakeoverMode,
+    // Legacy modes included their initial enabled state; current configs
+    // carry an explicit boolean, validated above.
+    start_alert_takeover_on: (source.takeover !== "off" &&
+      (source.start_alert_takeover_on ??
+        source.takeover !== undefined)) as boolean,
+    show_meta: source.show_meta !== false,
+    snapshot_interval: (source.snapshot_interval ??
+      10) as PreviewSnapshotInterval,
+  };
 }

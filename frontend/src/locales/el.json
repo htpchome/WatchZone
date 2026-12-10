@@ -89,7 +89,6 @@
   "events.loading": "Φόρτωση συμβάντων…",
   "events.empty": "Δεν υπάρχουν πρόσφατα συμβάντα για αυτήν την κάμερα.",
   "events.load_failed": "Δεν ήταν δυνατή η φόρτωση των συμβάντων κάμερας.",
-  "events.thumbnail": "Μικρογραφία συμβάντος {label}",
   "events.clip": "Clip",
   "events.download_clip": "Λήψη κλιπ",
   "events.view_snapshot": "Προβολή στιγμιότυπου",

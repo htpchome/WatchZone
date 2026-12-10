@@ -99,6 +99,29 @@ describe("Preview settings presentation", () => {
     );
     expect(changed).not.toHaveBeenCalled();
   });
+  it("separates three takeover classifications from the default-off start switch", () => {
+    const { container, changed } = setup();
+    const takeover = container.querySelector(
+      '[data-setting="preview-takeover"]',
+    ) as HTMLElement & {
+      options: { value: string; label: string }[];
+      value: string;
+    };
+    expect(takeover.options).toEqual([
+      { label: "Alerts", value: "alerts" },
+      { label: "Detections", value: "detections" },
+      { label: "Both", value: "both" },
+    ]);
+    expect(takeover.value).toBe("both");
+    const start = container.querySelector(
+      '[data-setting="preview-start-alert-takeover-on"]',
+    ) as HTMLElement & { checked: boolean };
+    expect(start.checked).toBe(false);
+    start.checked = true;
+    start.dispatchEvent(new Event("change"));
+    expect(changed).toHaveBeenCalledWith("start_alert_takeover_on", true);
+  });
+
   it("uses one shared heading and one short explanation for each Preview option", () => {
     const { container } = setup();
     const sections = [...container.querySelectorAll(".segmented-setting")];
@@ -110,8 +133,8 @@ describe("Preview settings presentation", () => {
     ).toEqual([
       "Camera Groups",
       "Camera Live",
-      "Highlight Camera",
-      "Alert Takeover",
+      "Alert and Detection Highlight",
+      "Alert and Detection Takeover",
       "Show Meta Information",
       "Snapshot Update Frequency",
     ]);

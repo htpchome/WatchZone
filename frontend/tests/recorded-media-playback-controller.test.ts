@@ -169,6 +169,7 @@ describe("RecordedMediaPlaybackController", () => {
           transport: "hls" as const,
         })),
       });
+      expect(ready).toHaveBeenCalledWith(true);
       expect(ready).toHaveBeenCalledOnce();
       expect(failed).not.toHaveBeenCalled();
       expect(
@@ -280,6 +281,7 @@ describe("RecordedMediaPlaybackController", () => {
         "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=exact",
         "https://ha.example/api/frigate/main/vod/front/init-v1.mp4?authSig=exact",
       ]);
+      expect(ready).toHaveBeenCalledWith(false);
       expect(ready).toHaveBeenCalledOnce();
       const remoteSources = [
         ...video.querySelectorAll<HTMLSourceElement>(

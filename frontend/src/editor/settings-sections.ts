@@ -197,6 +197,16 @@ function renderActivityClassificationMode(
   </div>`;
 }
 
+function takeoverOptions(
+  localize: LocalizeFunction,
+): readonly SegmentedControlOption[] {
+  return [
+    { label: localize("filter.alerts"), value: "alerts" },
+    { label: localize("filter.detections"), value: "detections" },
+    { label: localize("editor.alert_detection_takeover_both"), value: "both" },
+  ];
+}
+
 interface PreviewPageSettingsOptions {
   readonly config?: CardConfig;
   readonly hass?: HomeAssistant;
@@ -209,6 +219,27 @@ interface PreviewPageSettingsOptions {
     key: keyof PreviewPageConfig,
     value: unknown,
   ) => void;
+}
+
+function renderPreviewBooleanOption(
+  options: PreviewPageSettingsOptions,
+  key: "show_meta" | "start_alert_takeover_on",
+  label: string,
+  value: boolean,
+) {
+  return html`<div class="boolean-row">
+    <ha-switch
+      class="boolean-option row-boolean-option"
+      data-setting=${`preview-${key.replaceAll("_", "-")}`}
+      aria-label=${label}
+      .checked=${value}
+      @change=${booleanControlValueChanged}
+      @value-changed=${(event: ValueChangedEvent) => options.onPreviewChange(key, event.detail.value)}
+      ><span class="boolean-label segmented-setting-label"
+        >${label}</span
+      ></ha-switch
+    >
+  </div>`;
 }
 
 export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
@@ -293,44 +324,25 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
     )}
     ${renderActivityClassificationMode(
       "preview-highlight",
-      localize("editor.preview_highlight"),
+      localize("editor.alert_detection_highlight"),
       localize,
       preview?.highlight ?? "both",
       (event) => onPreviewChange("highlight", event.detail.value),
-      [
-        { label: localize("filter.alerts"), value: "alerts" },
-        { label: localize("filter.detections"), value: "detections" },
-        {
-          label: localize("editor.alert_detection_takeover_both"),
-          value: "both",
-        },
-        { label: localize("preview.none"), value: "off" },
-      ],
+      undefined,
       localize("editor.preview_highlight_help"),
     )}
     ${renderActivityClassificationMode(
       "preview-takeover",
-      localize("editor.preview_takeover"),
+      localize("editor.alert_detection_takeover"),
       localize,
-      preview?.takeover ?? "off",
+      preview?.takeover ?? "both",
       (event) => onPreviewChange("takeover", event.detail.value),
-      undefined,
+      takeoverOptions(localize),
       localize("editor.preview_takeover_help"),
     )}
+    ${renderPreviewBooleanOption(options, "start_alert_takeover_on", localize("editor.start_alert_takeover_on"), preview?.start_alert_takeover_on === true)}
     <div class="segmented-setting">
-      <div class="boolean-row">
-        <ha-switch
-          class="boolean-option row-boolean-option"
-          data-setting="preview-show-meta"
-          aria-label=${localize("editor.preview_show_meta")}
-          .checked=${preview?.show_meta !== false}
-          @change=${booleanControlValueChanged}
-          @value-changed=${(event: ValueChangedEvent) => onPreviewChange("show_meta", event.detail.value)}
-          ><span class="boolean-label segmented-setting-label"
-            >${localize("editor.preview_show_meta")}</span
-          ></ha-switch
-        >
-      </div>
+      ${renderPreviewBooleanOption(options, "show_meta", localize("editor.preview_show_meta"), preview?.show_meta !== false)}
       <span class="segmented-setting-description"
         >${localize("editor.preview_meta_help")}</span
       >
@@ -493,42 +505,15 @@ export function renderLiveMediaPlayerSettings(
       config?.alert_detection_highlight ?? "both",
       options.onActivityHighlightModeChange,
     )}
-    <div class="segmented-setting">
-      <span class="segmented-setting-label">
-        ${localize("editor.alert_detection_takeover")}
-      </span>
-      <span class="segmented-setting-description">
-        ${localize("editor.alert_detection_takeover_description")}
-      </span>
-      <wzc-segmented-control
-        class="editor-segmented-control"
-        data-setting="alert-detection-takeover"
-        appearance="compact"
-        .label=${localize("editor.alert_detection_takeover")}
-        .options=${
-          [
-            {
-              label: localize("editor.alert_detection_takeover_off"),
-              value: "off",
-            },
-            {
-              label: localize("editor.alert_detection_takeover_alerts"),
-              value: "alerts",
-            },
-            {
-              label: localize("editor.alert_detection_takeover_detections"),
-              value: "detections",
-            },
-            {
-              label: localize("editor.alert_detection_takeover_both"),
-              value: "both",
-            },
-          ] satisfies readonly SegmentedControlOption[]
-        }
-        .value=${config?.alert_detection_takeover ?? "both"}
-        @wzc-segmented-control-value=${options.onAlertTakeoverModeChange}
-      ></wzc-segmented-control>
-    </div>
+    ${renderActivityClassificationMode(
+      "alert-detection-takeover",
+      localize("editor.alert_detection_takeover"),
+      localize,
+      config?.alert_detection_takeover ?? "both",
+      options.onAlertTakeoverModeChange,
+      takeoverOptions(localize),
+      localize("editor.alert_detection_takeover_description"),
+    )}
     ${renderBooleanOption(
       options,
       "start_alert_takeover_on",

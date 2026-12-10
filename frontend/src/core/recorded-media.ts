@@ -61,6 +61,7 @@ export interface RecordedMediaDayHistory {
 }
 
 export interface RecordedMediaRequest {
+  readonly fallbackImageUrls?: readonly string[];
   readonly history?: RecordedMediaDayHistory;
   readonly initialTimestamp?: number;
   readonly onProgress?: (progress: RecordedMediaProgress) => void;

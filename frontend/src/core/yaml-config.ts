@@ -118,6 +118,12 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
         ],
     ),
   );
+  // Non-default eligibility with no state was the old enabled Preview shape.
+  if (
+    config.preview_page.takeover !== "both" &&
+    !config.preview_page.start_alert_takeover_on
+  )
+    preview.start_alert_takeover_on = false;
   if (Object.keys(preview).length) yaml.preview_page = preview;
   else delete yaml.preview_page;
   if (config.ptz_overlay_control === "start_open") {

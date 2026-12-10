@@ -368,6 +368,192 @@ describe("recorded media player", () => {
     expect(dialog?.dataset.testPopoverOpen).toBe("true");
   });
 
+  it("announces alternate playback only after it starts and clears the notice on replacement", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.api = {
+      callWS: async (message: { path: string }) => ({ path: message.path }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.local").href,
+    } as never;
+    player.request = {
+      ...request,
+      sources: [
+        request.sources[0]!,
+        { ...request.sources[0]!, url: "/backup.mp4" },
+      ],
+    };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
+    expect(player.shadowRoot!.querySelector(".playback-notice")).toBeNull();
+    video.dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(video.src).toBe("https://ha.local/backup.mp4"),
+    );
+    expect(player.shadowRoot!.querySelector(".playback-notice")).toBeNull();
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+      ).toContain("Fallback playback"),
+    );
+    expect(
+      player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+    ).toContain("Audio may be unavailable");
+    expect(player.shadowRoot!.querySelector(".fallback-image")).toBeNull();
+    player.request = { ...request, id: "replacement" };
+    await player.updateComplete;
+    expect(player.shadowRoot!.querySelector("video")).toBe(video);
+    expect(player.shadowRoot!.querySelector(".playback-notice")).toBeNull();
+    await vi.waitFor(() => expect(video.src).toBe("https://ha.local/clip.mp4"));
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".loading-presentation"),
+      ).toBeNull(),
+    );
+    expect(player.shadowRoot!.querySelector(".playback-notice")).toBeNull();
+  });
+
+  it("falls through failed stills, ignores retired image events and labels a loaded thumbnail", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.api = {
+      callWS: async (message: { path: string }) => ({ path: message.path }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.local").href,
+    } as never;
+    player.request = {
+      ...request,
+      fallbackImageUrls: ["/snapshot.jpg", "/thumbnail.webp"],
+    };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toContain("/clip.mp4"));
+    expect(player.shadowRoot!.querySelector(".fallback-image")).toBeNull();
+    video.dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+      ).toContain("Video unavailable"),
+    );
+    expect(
+      player.shadowRoot!.querySelector(".loading-presentation"),
+    ).toBeNull();
+    expect(player.shadowRoot!.querySelector(".transport-row")).toBeNull();
+    const snapshot =
+      player.shadowRoot!.querySelector<HTMLImageElement>(".fallback-image")!;
+    expect(snapshot.src).toBe("https://ha.local/snapshot.jpg");
+    snapshot.dispatchEvent(new Event("error"));
+    await player.updateComplete;
+    const thumbnail =
+      player.shadowRoot!.querySelector<HTMLImageElement>(".fallback-image")!;
+    expect(thumbnail.src).toBe("https://ha.local/thumbnail.webp");
+    expect(thumbnail).not.toBe(snapshot);
+    Object.defineProperties(snapshot, {
+      naturalWidth: { value: 640 },
+      naturalHeight: { value: 360 },
+    });
+    snapshot.dispatchEvent(new Event("load"));
+    expect(
+      player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+    ).not.toContain("Showing a still image");
+    Object.defineProperties(thumbnail, {
+      naturalWidth: { value: 640 },
+      naturalHeight: { value: 360 },
+    });
+    thumbnail.dispatchEvent(new Event("load"));
+    await player.updateComplete;
+    expect(thumbnail.classList.contains("loaded")).toBe(true);
+    expect(
+      player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+    ).toContain("Showing a still image");
+    expect(video.hasAttribute("src")).toBe(false);
+  });
+
+  it("keeps a camera placeholder after all images fail and resets failures for the next request", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    const failures = vi.fn();
+    player.addEventListener("wzc-recorded-media-error", failures);
+    player.api = {
+      callWS: async (message: { path: string }) => ({ path: message.path }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.local").href,
+    } as never;
+    player.request = {
+      ...request,
+      fallbackImageUrls: ["https://ha.local/poster.jpg"],
+    };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toContain("/clip.mp4"));
+    video.dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".fallback-image"),
+      ).not.toBeNull(),
+    );
+    const image = player.shadowRoot!.querySelector(".fallback-image")!;
+    image.dispatchEvent(new Event("error"));
+    await player.updateComplete;
+    expect(player.shadowRoot!.querySelector(".fallback-image")).toBeNull();
+    expect(
+      player.shadowRoot!.querySelector(".unavailable-placeholder svg"),
+    ).not.toBeNull();
+    expect(
+      player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+    ).not.toContain("Showing a still image");
+    expect(failures).toHaveBeenCalledOnce();
+    player.request = { ...request, id: "new-attempt" };
+    await player.updateComplete;
+    expect(player.shadowRoot!.querySelector(".playback-notice")).toBeNull();
+    await vi.waitFor(() => expect(video.src).toContain("/clip.mp4"));
+    video.dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".fallback-image"),
+      ).not.toBeNull(),
+    );
+    expect(player.shadowRoot!.querySelector(".fallback-image")).not.toBe(image);
+    expect(failures).toHaveBeenCalledTimes(2);
+  });
+
+  it("handles a native video failure after readiness without restarting a failed source", async () => {
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.api = {
+      callWS: async (message: { path: string }) => ({ path: message.path }),
+      resolveUrl: (path: string) => new URL(path, "https://ha.local").href,
+    } as never;
+    player.request = { ...request, posterUrl: undefined };
+    document.body.append(player);
+    await player.updateComplete;
+    const video = player.shadowRoot!.querySelector("video")!;
+    await vi.waitFor(() => expect(video.src).toContain("/clip.mp4"));
+    video.dispatchEvent(new Event("loadeddata"));
+    await vi.waitFor(() =>
+      expect(
+        player.shadowRoot!.querySelector(".loading-presentation"),
+      ).toBeNull(),
+    );
+    video.dispatchEvent(new Event("error"));
+    await player.updateComplete;
+    expect(
+      player.shadowRoot!.querySelector(".playback-notice")?.textContent,
+    ).toContain("Video unavailable");
+    expect(player.shadowRoot!.querySelector(".fallback-image")).toBeNull();
+    expect(
+      player.shadowRoot!.querySelector(".unavailable-placeholder svg"),
+    ).not.toBeNull();
+    expect(video.hasAttribute("src")).toBe(false);
+  });
+
   it("opens direct file playback muted and disconnects without reloading the signed source", async () => {
     const player = document.createElement(
       "wzc-recorded-video-player",

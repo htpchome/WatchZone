@@ -59,6 +59,9 @@ export function activityRecordedMediaRequest(
   const posterUrl = previewUrl
     ? (api?.resolveUrl(previewUrl) ?? previewUrl)
     : undefined;
+  const fallbackImageUrls = [item.snapshotUrl, item.thumbnailUrl].filter(
+    (url): url is string => Boolean(url),
+  );
   const title = activityMediaTitle(item, api?.locale);
   const snapshotVariant = item.snapshotUrl
     ? {
@@ -124,6 +127,7 @@ export function activityRecordedMediaRequest(
     if (!snapshotVariant) return undefined;
     return {
       ...snapshotVariant,
+      fallbackImageUrls,
       actions,
       metadata,
       presentation,
@@ -133,6 +137,7 @@ export function activityRecordedMediaRequest(
   if (!videoVariant) return undefined;
   return {
     ...videoVariant,
+    fallbackImageUrls,
     actions,
     metadata,
     presentation,

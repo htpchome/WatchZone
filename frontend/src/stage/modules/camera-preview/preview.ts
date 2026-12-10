@@ -119,7 +119,7 @@ export class CameraPreviewModule extends LitElement {
       entityIds: this.cameras.map((camera) => camera.entity_id),
       highlightMode: "both",
       takeoverMode: this.settings.takeover,
-      startTakeoverEnabled: this.settings.takeover !== "off",
+      startTakeoverEnabled: this.settings.start_alert_takeover_on,
       onTakeover: (entityId) => this.navigation?.openCamera(entityId),
       onTakeoverEnd: () => true,
     }),

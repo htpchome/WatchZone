@@ -172,7 +172,7 @@ test("hovering portable top controls does not hide the other camera controls", a
   ).not.toContain(false);
 });
 
-test("unconfigured takeover is visibly disabled in the camera overlay", async ({
+test("legacy Off keeps takeover paused while allowing its runtime toggle", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -191,16 +191,10 @@ test("unconfigured takeover is visibly disabled in the camera overlay", async ({
     'wzc-activity-takeover-toggle[presentation="overlay"] button',
   );
   await expect(button).toBeVisible();
-  await expect(button).toBeDisabled();
-  await expect
-    .poll(async () =>
-      Number(
-        await button.evaluate((element) => getComputedStyle(element).opacity),
-      ),
-    )
-    .toBeLessThan(1);
-  await button.evaluate((element) => (element as HTMLButtonElement).click());
+  await expect(button).toBeEnabled();
   await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.evaluate((element) => (element as HTMLButtonElement).click());
+  await expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Preview retains its own takeover header button on a phone", async ({

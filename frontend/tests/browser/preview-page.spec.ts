@@ -416,7 +416,10 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
   await expect(preview).toBeVisible();
   await expect(
     preview.locator("wzc-activity-takeover-toggle button"),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(
+    preview.locator("wzc-activity-takeover-toggle button"),
+  ).toHaveAttribute("aria-pressed", "false");
   await page.locator("camera-optics-card").evaluate((element) => {
     const fixture = (
       window as unknown as {
@@ -425,7 +428,7 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
     ).previewFixture;
     fixture.config = {
       ...fixture.config,
-      preview_page: { takeover: "alerts" },
+      preview_page: { takeover: "alerts", start_alert_takeover_on: true },
     };
     (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
       fixture.config,

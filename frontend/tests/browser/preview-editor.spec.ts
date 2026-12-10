@@ -87,7 +87,25 @@ test("Preview editor saves an independent policy and restores defaults without r
   );
   await expect(
     section.locator('[data-setting="preview-highlight"] button'),
-  ).toHaveText(["Alerts", "Detections", "Both", "None"]);
+  ).toHaveText(["Off", "Alerts Only", "Detections Only", "Both"]);
+  const takeover = section.locator('[data-setting="preview-takeover"]');
+  const start = section.locator(
+    '[data-setting="preview-start-alert-takeover-on"]',
+  );
+  await expect(takeover.locator("button")).toHaveText([
+    "Alerts",
+    "Detections",
+    "Both",
+  ]);
+  await expect(takeover.locator('[data-value="both"]')).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(start).toHaveJSProperty("checked", false);
+  await start.evaluate((element) => {
+    (element as HTMLElement & { checked: boolean }).checked = true;
+    element.dispatchEvent(new Event("change"));
+  });
   await live.locator('button[data-value="both"]').click();
   await section
     .locator('[data-setting="preview-highlight"] button[data-value="alerts"]')
@@ -127,7 +145,7 @@ test("Preview editor saves an independent policy and restores defaults without r
           capture.preview === document.querySelector("camera-optics-card"),
       };
     }),
-  ).toEqual({ changes: 0, writes: 6, samePreview: true });
+  ).toEqual({ changes: 0, writes: 7, samePreview: true });
   await page
     .locator("#preview-policy-dialog button[slot=primaryAction]")
     .click();
@@ -142,6 +160,7 @@ test("Preview editor saves an independent policy and restores defaults without r
     live: "both",
     highlight: "alerts",
     takeover: "detections",
+    start_alert_takeover_on: true,
     show_meta: false,
     snapshot_interval: 30,
   });
@@ -179,7 +198,7 @@ test("Preview editor saves an independent policy and restores defaults without r
     .locator('[data-setting="preview-highlight"] button[data-value="both"]')
     .click();
   await section
-    .locator('[data-setting="preview-takeover"] button[data-value="off"]')
+    .locator('[data-setting="preview-takeover"] button[data-value="both"]')
     .click();
   await section
     .locator(
@@ -192,6 +211,10 @@ test("Preview editor saves an independent policy and restores defaults without r
       (element as HTMLElement & { checked: boolean }).checked = true;
       element.dispatchEvent(new Event("change"));
     });
+  await start.evaluate((element) => {
+    (element as HTMLElement & { checked: boolean }).checked = false;
+    element.dispatchEvent(new Event("change"));
+  });
   await page
     .locator("#preview-policy-dialog button[slot=primaryAction]")
     .click();

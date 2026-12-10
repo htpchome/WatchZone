@@ -87,7 +87,6 @@
   "events.loading": "Cargando eventos…",
   "events.empty": "No hay eventos recientes para esta cámara.",
   "events.load_failed": "No se pudieron cargar los eventos de la cámara.",
-  "events.thumbnail": "Miniatura del evento {label}",
   "events.clip": "Clip",
   "events.download_clip": "Descargar clip",
   "events.view_snapshot": "Ver captura",

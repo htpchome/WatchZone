@@ -89,7 +89,6 @@
   "events.loading": "Caricamento eventi…",
   "events.empty": "Nessun evento recente per questa videocamera.",
   "events.load_failed": "Impossibile caricare gli eventi della videocamera.",
-  "events.thumbnail": "Miniatura dell'evento {label}",
   "events.clip": "Clip",
   "events.download_clip": "Scarica clip",
   "events.view_snapshot": "Visualizza istantanea",

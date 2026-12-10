@@ -130,6 +130,63 @@ export const recordedVideoPlayerStyles = css`
     pointer-events: none;
   }
 
+  .playback-unavailable video {
+    visibility: hidden;
+  }
+
+  .unavailable-placeholder,
+  .fallback-image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+  }
+
+  .unavailable-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--wzc-recorded-media-background);
+    color: var(--wzc-color-text-3);
+  }
+
+  .unavailable-placeholder svg {
+    inline-size: 4rem;
+    block-size: 4rem;
+  }
+
+  .fallback-image {
+    object-fit: contain;
+    visibility: hidden;
+  }
+
+  .fallback-image.loaded {
+    visibility: visible;
+  }
+
+  .playback-notice {
+    position: absolute;
+    inset-block-start: 0.75rem;
+    inset-inline: 1rem;
+    margin-inline: auto;
+    inline-size: fit-content;
+    max-inline-size: min(32rem, calc(100% - 2rem));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--wzc-color-border);
+    border-radius: var(--wzc-radius-small);
+    background: var(--wzc-task-dialog-background);
+    color: var(--wzc-color-text-1);
+    font-size: var(--wzc-font-size-small);
+    text-align: center;
+    line-height: 1.35;
+    pointer-events: none;
+    z-index: 2;
+  }
+
   .loading-presentation {
     align-items: center;
     background: var(--wzc-recorded-media-background);

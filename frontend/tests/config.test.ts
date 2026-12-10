@@ -61,7 +61,8 @@ describe("CameraOptics card configuration", () => {
         camera_groups: null,
         live: "alert",
         highlight: "both",
-        takeover: "off",
+        takeover: "both",
+        start_alert_takeover_on: false,
         show_meta: true,
         snapshot_interval: 10,
       },
@@ -369,6 +370,15 @@ describe("CameraOptics card configuration", () => {
     ).toMatchObject({
       alert_detection_takeover: "alerts",
       start_alert_takeover_on: true,
+    });
+    expect(
+      normalizeCardConfig({
+        alert_detection_takeover: "off",
+        start_alert_takeover_on: true,
+      }),
+    ).toMatchObject({
+      alert_detection_takeover: "both",
+      start_alert_takeover_on: false,
     });
     expect(() =>
       normalizeCardConfig({ alert_detection_takeover: "clips" }),

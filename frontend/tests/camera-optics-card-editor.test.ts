@@ -1158,6 +1158,13 @@ describe("camera-optics-card-editor", () => {
     const takeover = editor.shadowRoot?.querySelector<SegmentedControl>(
       '[data-setting="alert-detection-takeover"]',
     );
+    expect(
+      takeover?.options.map(({ value, label }) => ({ value, label })),
+    ).toEqual([
+      { value: "alerts", label: "Alerts" },
+      { value: "detections", label: "Detections" },
+      { value: "both", label: "Both" },
+    ]);
     takeover?.shadowRoot
       ?.querySelector<HTMLButtonElement>('[data-value="alerts"]')
       ?.click();

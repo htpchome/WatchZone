@@ -1,5 +1,6 @@
 import { RECORDED_MEDIA_PROGRESS_EVENT } from "../../core/recorded-media";
 import { LitElement } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
@@ -53,6 +54,7 @@ import type {
   RecordedMediaProgress,
   RecordingTimeline,
 } from "../../core/recorded-media";
+import { renderIcon } from "../../ui/icons";
 import { ZoomController } from "../../ui/zoom";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import { MediaOverlayVisibilityController } from "../../ui/media-overlay/visibility.controller";
@@ -165,7 +167,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   public play(): void {
-    if (this._playbackLoading) return;
+    if (this._playbackLoading || this._playbackFailed) return;
     const video = this._video();
     if (video) void playMediaElement(video).catch(() => this._reportError());
   }
@@ -210,6 +212,10 @@ export class RecordedVideoPlayer extends LitElement {
   private _nativePlaybackRate = 1;
   private _paused = true;
   private _playbackLoading = true;
+  private _fallbackPlayback = false;
+  private _playbackFailed = false;
+  private _loadedFallbackImage?: string;
+  private readonly _failedFallbackImages = new Set<string>();
   private _diagnosticSeekStarted?: number;
   private _diagnosticBufferStarted?: number;
   private _initialPositionApplied = false;
@@ -239,7 +245,7 @@ export class RecordedVideoPlayer extends LitElement {
   private readonly _playback = new RecordedMediaPlaybackController(
     () => this.api,
     () => this._reportError(),
-    () => this._handlePlaybackReady(),
+    (fallback) => this._handlePlaybackReady(fallback),
     (available) => {
       if (available === this._remotePlaybackSourceAvailable) return;
       this._remotePlaybackSourceAvailable = available;
@@ -294,7 +300,7 @@ export class RecordedVideoPlayer extends LitElement {
       this._remotePlaybackSourceAvailable && airPlaySupported(video, true);
     return staticHtml`<div class="player-frame">
       <div
-        class="viewport"
+        class=${`viewport${this._playbackFailed ? " playback-unavailable" : ""}`}
         tabindex="0"
         @pointerenter=${this._overlay.handlePointerEnter}
         @pointermove=${this._overlay.handlePointerMove}
@@ -316,6 +322,7 @@ export class RecordedVideoPlayer extends LitElement {
             muted
             playsinline
             preload="auto"
+            @error=${this._handleVideoError}
             @loadedmetadata=${this._handleMediaDimensionsChanged}
             @resize=${this._handleMediaDimensionsChanged}
             @emptied=${this._handleMediaDimensionsChanged}
@@ -337,9 +344,10 @@ export class RecordedVideoPlayer extends LitElement {
             @leavepictureinpicture=${this._syncControlState}
             @webkitpresentationmodechanged=${this._syncControlState}
           ></video>
-          ${this.frameOverlay}
+          ${this._playbackFailed ? this._renderFallbackImage() : this.frameOverlay}
           ${
-            (this.request && this._playbackLoading) || this.externalLoading
+            !this._playbackFailed &&
+            ((this.request && this._playbackLoading) || this.externalLoading)
               ? staticHtml`<div
                   class=${this.frameOverlay ? "loading-presentation retained" : "loading-presentation"}
                   role="status"
@@ -352,8 +360,11 @@ export class RecordedVideoPlayer extends LitElement {
           }
         </div>
         </div>
+        ${this._renderPlaybackNotice()}
         ${
-          this.controlsMode === "overlay" && this.controlsEnabled
+          this.controlsMode === "overlay" &&
+          this.controlsEnabled &&
+          !this._playbackFailed
             ? staticHtml`<${overlayControlsTag}
           class="overlay-controls"
           .controls=${this._overlayDescriptors(fullscreenSupported, pictureInPictureSupported)}
@@ -367,7 +378,7 @@ export class RecordedVideoPlayer extends LitElement {
         }
       </div>
       ${
-        this.controlsMode === "transport"
+        this.controlsMode === "transport" && !this._playbackFailed
           ? staticHtml`<${transportTag}
         class="transport-row"
         .currentTime=${this._currentTime}
@@ -391,7 +402,10 @@ export class RecordedVideoPlayer extends LitElement {
     </div>
     <slot name="media-resize-handle"></slot>
     ${
-      timeline && !this.hideRecordingTools && this.controlsMode === "transport"
+      timeline &&
+      !this._playbackFailed &&
+      !this.hideRecordingTools &&
+      this.controlsMode === "transport"
         ? staticHtml`<${recordingScrubberTag}
             .api=${this.api}
             .currentTimestamp=${mediaTimeToRecordingTimestamp(
@@ -409,7 +423,10 @@ export class RecordedVideoPlayer extends LitElement {
         : null
     }
     ${
-      timeline && !this.hideRecordingTools && this.controlsMode === "transport"
+      timeline &&
+      !this._playbackFailed &&
+      !this.hideRecordingTools &&
+      this.controlsMode === "transport"
         ? staticHtml`<div class="playback-options">
             <span class="rate-label"
               >${this.localize("media_player.playback_speed")}</span
@@ -469,7 +486,10 @@ export class RecordedVideoPlayer extends LitElement {
         : null
     }
     ${
-      timeline && this._segment.active && this.controlsMode === "transport"
+      timeline &&
+      !this._playbackFailed &&
+      this._segment.active &&
+      this.controlsMode === "transport"
         ? staticHtml`<${recordingSegmentManagerTag}
             .downloading=${this._segment.downloading}
             .exporting=${this._segment.exporting}
@@ -503,6 +523,10 @@ export class RecordedVideoPlayer extends LitElement {
       this._initialPositionApplied = false;
       this._pendingTimestamp = undefined;
       this._playbackLoading = true;
+      this._fallbackPlayback = false;
+      this._playbackFailed = false;
+      this._loadedFallbackImage = undefined;
+      this._failedFallbackImages.clear();
       this._playbackRate = 1;
       this._segmentPreviewActive = false;
       this._segmentPreviewTimeline = undefined;
@@ -565,8 +589,19 @@ export class RecordedVideoPlayer extends LitElement {
 
   private _observeMediaPresentation(): void {
     this._overlay.attach(this._viewport());
-    this._zoom.attach(this._viewport(), this._video());
+    this._zoom.attach(
+      this._viewport(),
+      this._playbackFailed && this._loadedFallbackImage
+        ? (this.renderRoot.querySelector<HTMLImageElement>(".fallback-image") ??
+            undefined)
+        : this._video(),
+    );
   }
+
+  private readonly _handleVideoError = (): void => {
+    // Startup errors belong to the controller's complete candidate sequence.
+    if (!this._playbackLoading) this._reportError();
+  };
 
   private readonly _handleMediaDimensionsChanged = (): void => {
     this._syncMediaDimensions();
@@ -575,7 +610,9 @@ export class RecordedVideoPlayer extends LitElement {
     this._syncControlState();
   };
 
-  private _handlePlaybackReady(): void {
+  private _handlePlaybackReady(fallback: boolean): void {
+    this._fallbackPlayback = fallback;
+    this._playbackFailed = false;
     this._setPlaybackLoading(false);
     if (!this._initialPositionApplied) {
       this._initialPositionApplied = true;
@@ -602,6 +639,7 @@ export class RecordedVideoPlayer extends LitElement {
       ),
       paused: this._paused,
       ready:
+        !this._playbackFailed &&
         !this._playbackLoading &&
         (this._video()?.readyState ?? 0) >= 2 &&
         this._video()?.seeking !== true,
@@ -1193,13 +1231,93 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _reportError(): void {
+    if (this._playbackFailed) return;
+    this._playbackFailed = true;
+    this._fallbackPlayback = false;
+    this._playback.stop(this._video());
+    this._stopRateAcceleration();
     this._setPlaybackLoading(false);
+    this.requestUpdate();
     this.dispatchEvent(
       new CustomEvent(RECORDED_MEDIA_ERROR_EVENT, {
         bubbles: true,
         composed: true,
       }),
     );
+  }
+
+  private get _fallbackImageUrl(): string | undefined {
+    const urls = [
+      ...(this.request?.fallbackImageUrls ?? []),
+      this.request?.posterUrl,
+    ]
+      .filter((url): url is string => Boolean(url))
+      .map((url) => this.api?.resolveUrl(url) ?? url);
+    return urls.find((url) => !this._failedFallbackImages.has(url));
+  }
+
+  private _renderPlaybackNotice() {
+    if (!this._playbackFailed && !this._fallbackPlayback) return null;
+    return staticHtml`<div class="playback-notice" role="status" aria-live="polite">
+      <strong>${this.localize(this._playbackFailed ? "media_player.video_unavailable" : "media_player.fallback_playback")}</strong>
+      <span>${this.localize(
+        this._playbackFailed
+          ? this._loadedFallbackImage
+            ? "media_player.still_fallback"
+            : "media_player.load_failed"
+          : "media_player.fallback_detail",
+      )}</span>
+    </div>`;
+  }
+
+  private _renderFallbackImage() {
+    const url = this._fallbackImageUrl;
+    return staticHtml`<div class="unavailable-placeholder" aria-hidden="true">${renderIcon("camera")}</div>
+      ${
+        url
+          ? keyed(
+              url,
+              staticHtml`<img class=${`fallback-image${this._loadedFallbackImage === url ? " loaded" : ""}`}
+        src=${url} alt=${this.request?.title ?? ""} draggable="false"
+        @load=${(event: Event) => this._handleFallbackImage(event, url, true)}
+        @error=${(event: Event) => this._handleFallbackImage(event, url, false)} />`,
+            )
+          : null
+      }`;
+  }
+
+  private _handleFallbackImage(
+    event: Event,
+    url: string,
+    loaded: boolean,
+  ): void {
+    const image = event.currentTarget;
+    if (
+      !this.isConnected ||
+      !this._playbackFailed ||
+      url !== this._fallbackImageUrl ||
+      image !== this.renderRoot.querySelector(".fallback-image") ||
+      !(image instanceof HTMLImageElement)
+    )
+      return;
+    if (loaded && image.naturalWidth > 0 && image.naturalHeight > 0) {
+      this._loadedFallbackImage = url;
+      this._zoom.setMediaDimensions(image.naturalWidth, image.naturalHeight);
+      this.dispatchEvent(
+        new CustomEvent<RecordedMediaDimensions>(
+          RECORDED_MEDIA_DIMENSIONS_EVENT,
+          {
+            bubbles: true,
+            composed: true,
+            detail: { width: image.naturalWidth, height: image.naturalHeight },
+          },
+        ),
+      );
+    } else {
+      this._loadedFallbackImage = undefined;
+      this._failedFallbackImages.add(url);
+    }
+    this.requestUpdate();
   }
 
   private _emitSegmentState(): void {
