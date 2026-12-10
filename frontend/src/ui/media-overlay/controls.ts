@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../tooltip";
+import { controlTooltipStyles } from "../tooltip.styles";
 import { html, LitElement, nothing } from "lit";
 
 import {
@@ -184,15 +186,15 @@ export class MediaControlsOverlay extends LitElement {
                   class="control-button more-toggle"
                   type="button"
                   aria-label=${this.moreLabel}
-                  title=${this.moreLabel}
+                  id="more-control"
                   aria-expanded=${this._moreExpanded}
                   aria-controls="overflow-actions"
                   ?disabled=${overflow.every((control) => control.reserved)}
                   @pointerup=${releaseTouchFocus}
                   @click=${this._toggleMore}
                 >
-                  ${renderIcon("dotsVertical")}
-                </button>
+                  ${renderIcon("dotsVertical")}</button
+                >${renderControlTooltip("more-control", this.moreLabel)}
               </div>`
             : nothing
         }
@@ -247,34 +249,34 @@ export class MediaControlsOverlay extends LitElement {
     const audio =
       this.live && control.action === "mute" && this.volumeControllable;
     return html`<button
-      class=${`control-button${control.toggle && control.active ? " active" : ""}`}
-      type="button"
-      data-control=${control.action}
-      title=${control.label}
-      aria-label=${control.label}
-      aria-busy=${control.pending ? "true" : "false"}
-      aria-pressed=${control.active ? "true" : "false"}
-      aria-expanded=${audio ? String(this._volumeExpanded) : nothing}
-      ?disabled=${control.disabled || control.pending}
-      @pointerenter=${audio ? this._hoverVolume : nothing}
-      @pointerleave=${audio ? this._leaveVolume : nothing}
-      @focusout=${audio ? this._leaveVolumeFocus : nothing}
-      @pointerdown=${audio ? this._volumePress.handlePointerDown : nothing}
-      @pointerup=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
-      @pointercancel=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
-      @click=${(event: MouseEvent) => {
-        if (audio) {
-          const suppressed = this._suppressVolumeClick;
-          this._suppressVolumeClick = false;
-          if (suppressed && event.detail > 0) return;
-          this._showVolume();
-        }
-        event.stopPropagation();
-        this._dispatch(control.action);
-      }}
-    >
-      ${renderIcon(control.icon)}
-    </button>`;
+        class=${`control-button${control.toggle && control.active ? " active" : ""}`}
+        type="button"
+        data-control=${control.action}
+        id=${`media-control-${control.action}`}
+        aria-label=${control.label}
+        aria-busy=${control.pending ? "true" : "false"}
+        aria-pressed=${control.active ? "true" : "false"}
+        aria-expanded=${audio ? String(this._volumeExpanded) : nothing}
+        ?disabled=${control.disabled || control.pending}
+        @pointerenter=${audio ? this._hoverVolume : nothing}
+        @pointerleave=${audio ? this._leaveVolume : nothing}
+        @focusout=${audio ? this._leaveVolumeFocus : nothing}
+        @pointerdown=${audio ? this._volumePress.handlePointerDown : nothing}
+        @pointerup=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
+        @pointercancel=${audio ? this._handleAudioPointerEnd : releaseTouchFocus}
+        @click=${(event: MouseEvent) => {
+          if (audio) {
+            const suppressed = this._suppressVolumeClick;
+            this._suppressVolumeClick = false;
+            if (suppressed && event.detail > 0) return;
+            this._showVolume();
+          }
+          event.stopPropagation();
+          this._dispatch(control.action);
+        }}
+      >
+        ${renderIcon(control.icon)}</button
+      >${renderControlTooltip(`media-control-${control.action}`, control.label)}`;
   }
 
   protected updated(): void {
@@ -520,7 +522,11 @@ export class MediaControlsOverlay extends LitElement {
     );
   }
 
-  static styles = [mediaOverlayControlButtonStyles, mediaControlsOverlayStyles];
+  static styles = [
+    controlTooltipStyles,
+    mediaOverlayControlButtonStyles,
+    mediaControlsOverlayStyles,
+  ];
 }
 
 if (!customElements.get(MEDIA_CONTROLS_TAG)) {

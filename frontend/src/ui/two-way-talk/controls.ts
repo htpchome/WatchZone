@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../tooltip";
+import { controlTooltipStyles } from "../tooltip.styles";
 import { html, LitElement, nothing } from "lit";
 
 import {
@@ -191,25 +193,25 @@ export class TwoWayTalkControls extends LitElement {
     busy = false,
   ) {
     return html`<button
-      class=${className}
-      type="button"
-      data-talk-action=${action}
-      aria-busy=${busy ? "true" : "false"}
-      aria-expanded=${this.presentation === "toolbar" && (action === "connect" || action === "stop") ? String(this.status === "connected") : nothing}
-      aria-controls=${this.presentation === "toolbar" && action === "stop" ? "active-talk-controls" : nothing}
-      aria-label=${label}
-      title=${label}
-      ?disabled=${disabled}
-      @click=${this._preventClick}
-      @pointerdown=${this._press.handlePointerDown}
-      @pointerup=${this._press.handlePointerUp}
-      @pointercancel=${this._press.handlePointerCancel}
-      @lostpointercapture=${this._press.handlePointerCancel}
-      @keydown=${this._press.handleKeyDown}
-      @keyup=${this._press.handleKeyUp}
-    >
-      ${icon}${busy ? html`<span class="connecting-spinner"></span>` : nothing}
-    </button>`;
+        class=${className}
+        type="button"
+        data-talk-action=${action}
+        aria-busy=${busy ? "true" : "false"}
+        aria-expanded=${this.presentation === "toolbar" && (action === "connect" || action === "stop") ? String(this.status === "connected") : nothing}
+        aria-controls=${this.presentation === "toolbar" && action === "stop" ? "active-talk-controls" : nothing}
+        aria-label=${label}
+        id=${`talk-${action}`}
+        ?disabled=${disabled}
+        @click=${this._preventClick}
+        @pointerdown=${this._press.handlePointerDown}
+        @pointerup=${this._press.handlePointerUp}
+        @pointercancel=${this._press.handlePointerCancel}
+        @lostpointercapture=${this._press.handlePointerCancel}
+        @keydown=${this._press.handleKeyDown}
+        @keyup=${this._press.handleKeyUp}
+      >
+        ${icon}${busy ? html`<span class="connecting-spinner"></span>` : nothing}</button
+      >${renderControlTooltip(`talk-${action}`, label)}`;
   }
 
   private _dispatch(action: TalkControlAction): void {
@@ -230,6 +232,7 @@ export class TwoWayTalkControls extends LitElement {
     event.preventDefault();
 
   static styles = [
+    controlTooltipStyles,
     roundButtonStyles,
     twoWayTalkControlsStyles,
     mediaOverlaySurfaceStyles,

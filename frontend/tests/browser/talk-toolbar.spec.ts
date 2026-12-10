@@ -142,12 +142,17 @@ for (const touch of [false, true]) {
           return {
             outline: style.boxShadow,
             alpha: context.getImageData(0, 0, 1, 1).data[3],
+            opacity: style.opacity,
+            waveOpacity: getComputedStyle(element.querySelector("canvas")!)
+              .opacity,
           };
         });
       const toolbarSurface = await surface();
       expect(toolbarSurface.outline).toContain("1px");
       expect(toolbarSurface.outline).toContain("inset");
-      expect(toolbarSurface.alpha).toBeGreaterThan(0);
+      expect(toolbarSurface.alpha).toBeGreaterThan(235);
+      expect(toolbarSurface.opacity).toBe("1");
+      expect(toolbarSurface.waveOpacity).toBe("1");
       expect(toolbarSurface.alpha).toBeLessThan(255);
       const box = (await panel.boundingBox())!;
       await page.locator("#covered-talk-content").evaluate((button, box) => {

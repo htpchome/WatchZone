@@ -606,9 +606,10 @@ export const themeTokens = css`
     --wzc-talk-connecting-color: var(--ha-color-blue-50, #3b82f6);
     --wzc-talk-muted-color: var(--wzc-activity-detection-color);
     --wzc-talk-panel-color: var(--wzc-capability-control-color);
+    --wzc-talk-panel-opacity: 94%;
     --wzc-talk-panel-background: color-mix(
       in srgb,
-      var(--wzc-capability-control-background) var(--wzc-media-overlay-opacity),
+      var(--wzc-capability-control-background) var(--wzc-talk-panel-opacity),
       transparent
     );
     --wzc-talk-panel-border-color: var(--wzc-capability-control-border-color);

@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../tooltip";
+import { controlTooltipStyles } from "../tooltip.styles";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -163,7 +165,7 @@ export class LightControls extends LitElement {
         <button
           class=${`light-trigger ${this.presentation === "overlay" ? "round-button wzc-media-overlay-surface" : "wzc-toolbar-icon-button no-hover"}${on ? " active" : ""}`}
           type="button"
-          title=${label}
+          id="light-trigger"
           aria-label=${label}
           aria-description=${this.localize(on ? "light.any_on" : "light.none_on")}
           aria-haspopup="dialog"
@@ -178,6 +180,7 @@ export class LightControls extends LitElement {
         >
           <ha-icon .icon=${icon}></ha-icon>
         </button>
+        ${renderControlTooltip("light-trigger", label)}
       </div>
       ${this._open ? this._renderPanel() : this._renderNotices("overlay")}
     </div>`;
@@ -442,6 +445,7 @@ export class LightControls extends LitElement {
   }
 
   static styles = [
+    controlTooltipStyles,
     roundButtonStyles,
     toolbarIconButtonStyles,
     lightControlsStyles,

@@ -89,6 +89,11 @@ export const twoWayTalkControlsStyles = css`
   }
 
   .talk-controls.wzc-media-overlay-surface {
+    background: color-mix(
+      in srgb,
+      var(--wzc-media-overlay-surface) var(--wzc-talk-panel-opacity),
+      transparent
+    );
     --wzc-talk-panel-color: var(--wzc-media-overlay-color);
     --wzc-talk-panel-border-color: var(--wzc-media-overlay-border-color);
   }

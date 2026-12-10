@@ -5393,7 +5393,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
     "border-radius",
     "21px",
   );
-  await expect(activityList.locator(".placeholder svg")).toHaveCount(1);
+  await expect(activityList.locator(".placeholder svg")).toHaveCount(6);
+  await expect(
+    activityList.locator(".thumbnail-wrap:not(:has(img)) .placeholder svg"),
+  ).toHaveCount(1);
   await expect(activityList).toContainText("back_yard");
   await expect(activityList).toContainText("5:13 PM");
   await expect(activityList.locator("wzc-badge").first()).toHaveText("Person");
@@ -9812,9 +9815,11 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   await expect(ptz).toHaveAttribute("data-control-region", "trailing");
   await expect(lightButton).toBeVisible();
   await expect(lightIcon).toBeVisible();
-  await expect(lightButton).toHaveAttribute("title", "Linked light controls");
   await expect(lightButton).toHaveAttribute(
     "aria-label",
+    "Linked light controls",
+  );
+  await expect(lights.locator('ha-tooltip[for="light-trigger"]')).toHaveText(
     "Linked light controls",
   );
 
@@ -10369,7 +10374,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
     'button[data-talk-action="connect"]',
   );
   await expect(persistentTalkRestart).toHaveAttribute(
-    "title",
+    "aria-label",
     "Restart two-way talk",
   );
   await expect(persistentSharedControls.locator("button")).toHaveCount(1);
@@ -10396,7 +10401,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   await persistentTalkRestart.click();
   await expect(persistentSharedControls.locator("button")).toHaveCount(3);
   await expect(persistentTalkStop).toHaveAttribute(
-    "title",
+    "aria-label",
     "End two-way talk and keep this control available",
   );
   const desktopPersistentTalkBox = await persistentTalk.boundingBox();
@@ -11133,7 +11138,7 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   });
 
   const reviewsNavigation = page.locator(
-    "wzc-activity-stack-navigation button[title='Reviews']",
+    "wzc-activity-stack-navigation button[aria-label='Reviews']",
   );
   const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
   await expect(reviewsNavigation).toHaveAttribute("aria-pressed", "true");
@@ -11281,7 +11286,7 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   });
 
   const reviewsNavigation = page.locator(
-    "wzc-activity-stack-navigation button[title='Reviews']",
+    "wzc-activity-stack-navigation button[aria-label='Reviews']",
   );
   const ptzToggle = page.locator("wzc-ptz-panel-toggle button");
   const panelModule = page.locator("wzc-ptz-panel");

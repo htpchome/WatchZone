@@ -67,11 +67,15 @@ def test_recording_segments_are_grouped_into_hour_ranges() -> None:
     )
     assert hours[1].preferred_transport == "hls"
     assert [source.transport for source in hours[1].playback_sources] == [
-        "file",
         "hls",
+        "hls",
+        "file",
     ]
     assert (
-        hours[1].playback_sources[1].url.endswith(f"/index.m3u8?v={hours[1].revision}")
+        hours[1].playback_sources[0].url.endswith(f"/index.m3u8?v={hours[1].revision}")
+    )
+    assert hours[1].playback_sources[1].url == hours[1].playback_sources[0].url.replace(
+        "/index.m3u8", "/index-v1.m3u8"
     )
     assert "/api/frigate/frigate-main/recording/front/start/" in hours[1].download_url
 
@@ -174,7 +178,11 @@ async def test_segment_download_is_resolved_by_the_frigate_provider(
     )
     assert download.filename == "front door-1700000000-1700000061.mp4"
     assert [source.transport for source in download.playback_sources] == [
-        "file",
         "hls",
+        "hls",
+        "file",
     ]
+    assert download.playback_sources[1].url == download.playback_sources[0].url.replace(
+        "/index.m3u8", "/index-v1.m3u8"
+    )
     assert download.preferred_transport == "hls"

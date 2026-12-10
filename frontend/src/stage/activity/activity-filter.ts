@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../ui/tooltip";
+import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, nothing } from "lit";
 
 import { ACTIVITY_FILTER_TAG } from "../../core/constants";
@@ -120,11 +122,12 @@ export class ActivityFilter extends LitElement {
         aria-expanded=${this._open ? "true" : "false"}
         aria-haspopup="dialog"
         aria-label=${this.localize("filter.open")}
-        title=${this.localize("filter.open")}
+        id="filter-trigger"
         @click=${this._toggle}
       >
         ${renderIcon("filter")}
       </button>
+      ${renderControlTooltip("filter-trigger", this.localize("filter.open"))}
       ${this._open ? this._renderPopover() : nothing}
     `;
   }
@@ -391,7 +394,11 @@ export class ActivityFilter extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(".filter-trigger")?.focus();
   }
 
-  static styles = [...activityFilterStyles, bottomSheetStyles];
+  static styles = [
+    controlTooltipStyles,
+    ...activityFilterStyles,
+    bottomSheetStyles,
+  ];
 }
 
 function hasFilters(state: ActivityFilterState): boolean {

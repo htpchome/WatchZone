@@ -179,6 +179,7 @@ export class ActivityList extends LitElement {
   public selectedDate?: string;
   public shadows = true;
 
+  private readonly _loadedMedia = new Set<string>();
   private readonly _failedMedia = new Set<string>();
   private _activeDateKey?: string;
   private _badgeLayoutFrame?: number;
@@ -264,8 +265,10 @@ export class ActivityList extends LitElement {
             .map((url) => mediaKey(item, url)),
         ),
       );
-      for (const key of this._failedMedia) {
-        if (!current.has(key)) this._failedMedia.delete(key);
+      for (const keys of [this._failedMedia, this._loadedMedia]) {
+        for (const key of keys) {
+          if (!current.has(key)) keys.delete(key);
+        }
       }
     }
     this._restoreScrollAnchor();
@@ -500,21 +503,24 @@ export class ActivityList extends LitElement {
           : null
       }
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
+        <div class="placeholder" aria-hidden="true">
+          ${renderIcon("camera")}
+        </div>
         ${
           previewUrl
             ? html`<img
-                class="thumbnail"
+                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
                 loading="lazy"
                 src=${this.resolveUrl?.(previewUrl) ?? previewUrl}
-                alt=${this.localize("events.thumbnail", {
-                  label: objectLabels[0] ?? this.localize("reviews.activity"),
-                })}
+                alt=""
+                @load=${() => {
+                  this._loadedMedia.add(mediaKey(item, previewUrl));
+                  this.requestUpdate();
+                }}
                 @error=${(event: Event) =>
                   this._mediaFailed(event, item, previewUrl)}
               />`
-            : html`<div class="placeholder" aria-hidden="true">
-                ${renderIcon("account")}
-              </div>`
+            : nothing
         }
         <span class="duration">${formatDuration(duration, this.locale)}</span>
         ${
@@ -1172,8 +1178,9 @@ export class ActivityList extends LitElement {
     url: string,
   ): void {
     if (event.currentTarget instanceof HTMLImageElement) {
-      event.currentTarget.hidden = true;
+      event.currentTarget.classList.remove("loaded");
     }
+    this._loadedMedia.delete(mediaKey(item, url));
     this._failedMedia.add(mediaKey(item, url));
     this._dispatch({ kind: "retry_media", item, url });
     this.requestUpdate();

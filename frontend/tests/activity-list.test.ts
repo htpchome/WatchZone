@@ -189,8 +189,10 @@ describe("activity list media failures", () => {
       'img[src="/thumbnail.webp?v=active"]',
     );
     expect(thumbnail).not.toBeNull();
+    expect(thumbnail?.classList.contains("loaded")).toBe(false);
+    expect(list.shadowRoot?.querySelector(".placeholder svg")).not.toBeNull();
     thumbnail?.dispatchEvent(new Event("error"));
-    expect(thumbnail?.hidden).toBe(true);
+    expect(thumbnail?.classList.contains("loaded")).toBe(false);
     await list.updateComplete;
 
     expect(
@@ -210,8 +212,12 @@ describe("activity list media failures", () => {
     const snapshot = list.shadowRoot?.querySelector<HTMLImageElement>(
       'img[src="/snapshot.jpg?v=active"]',
     );
+    expect(snapshot?.classList.contains("loaded")).toBe(false);
+    snapshot?.dispatchEvent(new Event("load"));
+    await list.updateComplete;
+    expect(snapshot?.classList.contains("loaded")).toBe(true);
     snapshot?.dispatchEvent(new Event("error"));
-    expect(snapshot?.hidden).toBe(true);
+    expect(snapshot?.classList.contains("loaded")).toBe(false);
     await list.updateComplete;
     expect(list.shadowRoot?.querySelector(".placeholder")).not.toBeNull();
 

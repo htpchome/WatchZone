@@ -18,7 +18,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from ..media import PlaybackSource
 from ..reviews import (
     ReviewItem,
     ReviewQuery,
@@ -29,6 +28,7 @@ from ..reviews import (
     ReviewTrackingEventKind,
 )
 from .on_demand_recording import normalize_legacy_recording_labels
+from .recorded_media import recording_playback_sources
 from .source import FrigateSource, async_resolve_source
 
 _REQUEST_TIMEOUT = ClientTimeout(total=15)
@@ -536,19 +536,7 @@ def _normalize_review(
         ),
         clip_url=recording_url,
         download_url=f"{recording_url}?download=true",
-        playback_sources=(
-            PlaybackSource(
-                f"{vod_base}/index.m3u8",
-                "application/vnd.apple.mpegurl",
-                "hls",
-            ),
-            PlaybackSource(
-                f"{vod_base}/master.m3u8",
-                "application/vnd.apple.mpegurl",
-                "hls",
-            ),
-            PlaybackSource(recording_url, "video/mp4", "file"),
-        ),
+        playback_sources=recording_playback_sources(vod_base, recording_url),
         preferred_transport="hls",
         zones=zones,
         revision=revision,

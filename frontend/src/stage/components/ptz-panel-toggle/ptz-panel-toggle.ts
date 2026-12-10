@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../../ui/tooltip";
+import { controlTooltipStyles } from "../../../ui/tooltip.styles";
 import { html, LitElement, type PropertyValues } from "lit";
 
 import { PTZ_PANEL_TOGGLE_TAG } from "../../../core/constants";
@@ -54,15 +56,15 @@ export class PtzPanelToggleComponent extends LitElement {
   protected render() {
     const label = this.localize("navigation.ptz");
     return html`<button
-      class=${`wzc-toolbar-icon-button no-hover${this._state.open ? " active" : ""}`}
-      type="button"
-      aria-label=${label}
-      aria-pressed=${this._state.open ? "true" : "false"}
-      title=${label}
-      @click=${this._toggle}
-    >
-      ${renderIcon("ptz")}
-    </button>`;
+        class=${`wzc-toolbar-icon-button no-hover${this._state.open ? " active" : ""}`}
+        type="button"
+        aria-label=${label}
+        aria-pressed=${this._state.open ? "true" : "false"}
+        id="toolbar-control"
+        @click=${this._toggle}
+      >
+        ${renderIcon("ptz")}</button
+      >${renderControlTooltip("toolbar-control", label)}`;
   }
 
   private _subscribe(): void {
@@ -85,7 +87,7 @@ export class PtzPanelToggleComponent extends LitElement {
     this.presentationContext?.toggle(this.targetPresentationId);
   };
 
-  static styles = ptzPanelToggleStyles;
+  static styles = [controlTooltipStyles, ptzPanelToggleStyles];
 }
 
 if (!customElements.get(PTZ_PANEL_TOGGLE_TAG)) {

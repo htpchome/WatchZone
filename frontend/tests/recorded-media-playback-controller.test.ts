@@ -8,6 +8,7 @@ import {
 
 const hlsTestState = vi.hoisted(() => ({
   attachCount: 0,
+  rejectAudio: false,
   openedUrls: [] as string[],
   preferManagedMediaSource: false,
   progressive: false,
@@ -64,6 +65,21 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     }
 
     public loadSource(url: string): void {
+      if (
+        hlsTestState.rejectAudio &&
+        new URL(url).pathname.endsWith("/index.m3u8")
+      ) {
+        queueMicrotask(() =>
+          this.handlers.get("error")?.forEach((handler) =>
+            handler("error", {
+              fatal: true,
+              details: "fragLoadError",
+              response: { code: 502 },
+            }),
+          ),
+        );
+        return;
+      }
       const xhr = {
         open: (_method: string, openedUrl: string) => {
           hlsTestState.openedUrls.push(openedUrl);
@@ -115,8 +131,52 @@ describe("RecordedMediaPlaybackController", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     hlsTestState.useFetch = true;
+    hlsTestState.rejectAudio = false;
     hlsTestState.fetchSetup = undefined;
   });
+
+  it.each(["review", "recording"] as const)(
+    "advances %s to video-only HLS after audio segments fail with 502",
+    async (presentation) => {
+      hlsTestState.rejectAudio = true;
+      hlsTestState.openedUrls.length = 0;
+      const ready = vi.fn(),
+        failed = vi.fn();
+      const api = {
+        callWS: async (message: Readonly<Record<string, unknown>>) => ({
+          path: `${String(message.path)}?authSig=exact`,
+        }),
+        resolveUrl: (path: string) => new URL(path, "https://ha.example").href,
+      };
+      const controller = new RecordedMediaPlaybackController(
+        () => api as never,
+        failed,
+        ready,
+      );
+      const video = document.createElement("video");
+      vi.spyOn(video, "load").mockImplementation(() => undefined);
+      vi.spyOn(video, "pause").mockImplementation(() => undefined);
+      vi.spyOn(video, "play").mockResolvedValue(undefined);
+      await controller.load(video, {
+        id: presentation,
+        kind: "video",
+        presentation,
+        preferredTransport: "hls",
+        title: "Hall",
+        sources: ["index.m3u8", "index-v1.m3u8"].map((name) => ({
+          url: `/api/frigate/main/vod/hall/start/1796860800/end/1796864400/${name}`,
+          content_type: "application/vnd.apple.mpegurl",
+          transport: "hls" as const,
+        })),
+      });
+      expect(ready).toHaveBeenCalledOnce();
+      expect(failed).not.toHaveBeenCalled();
+      expect(
+        hlsTestState.openedUrls.some((url) => url.includes("/index-v1.m3u8")),
+      ).toBe(true);
+      controller.stop(video);
+    },
+  );
 
   it("prefers managed HLS when both engines are available", () => {
     expect(selectRecordedHlsEngine({ isCatalyst: false }, true, true)).toBe(

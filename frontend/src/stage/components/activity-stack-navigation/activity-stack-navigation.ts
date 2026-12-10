@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../../ui/tooltip";
+import { controlTooltipStyles } from "../../../ui/tooltip.styles";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
@@ -53,23 +55,23 @@ export class ActivityStackNavigationComponent extends LitElement {
       ${repeat(
         this._state.items,
         ({ id }) => id,
-        (item) => {
+        (item, index) => {
           const active = item.id === this._state.activeId;
           const label = item.labelKey ? this.localize(item.labelKey) : item.id;
           return html`<button
-            class=${`round-button stage-stack-button${active ? " active" : ""}`}
-            type="button"
-            aria-label=${label}
-            aria-pressed=${active ? "true" : "false"}
-            title=${label}
-            @pointerenter=${this._handlePointerEnter}
-            @pointerleave=${this._handlePointerLeave}
-            @pointerdown=${this._handlePointerDown}
-            @click=${() =>
-              this.navigationContext?.select(this.targetStackId, item.id)}
-          >
-            ${item.icon && isIconName(item.icon) ? renderIcon(item.icon) : label}
-          </button>`;
+              class=${`round-button stage-stack-button${active ? " active" : ""}`}
+              type="button"
+              aria-label=${label}
+              aria-pressed=${active ? "true" : "false"}
+              id=${`activity-control-${index}`}
+              @pointerenter=${this._handlePointerEnter}
+              @pointerleave=${this._handlePointerLeave}
+              @pointerdown=${this._handlePointerDown}
+              @click=${() =>
+                this.navigationContext?.select(this.targetStackId, item.id)}
+            >
+              ${item.icon && isIconName(item.icon) ? renderIcon(item.icon) : label}</button
+            >${renderControlTooltip(`activity-control-${index}`, label)}`;
         },
       )}
     </nav>`;
@@ -105,7 +107,7 @@ export class ActivityStackNavigationComponent extends LitElement {
     }
   };
 
-  static styles = activityStackNavigationStyles;
+  static styles = [controlTooltipStyles, activityStackNavigationStyles];
 }
 
 if (!customElements.get(ACTIVITY_STACK_NAVIGATION_TAG)) {

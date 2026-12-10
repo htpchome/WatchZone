@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 from yarl import URL
 
-from ..media import RecordedMediaProvider, RecordedMediaResource
+from ..media import PlaybackSource, RecordedMediaProvider, RecordedMediaResource
 from .source import async_resolve_source
 
 
@@ -40,6 +40,22 @@ class FrigateRecordedMediaProvider:
             filename=asset,
             verify_ssl=source.client.validate_ssl,
         )
+
+
+def recording_playback_sources(
+    vod_base: str, file_url: str, revision: str | None = None
+) -> tuple[PlaybackSource, ...]:
+    """Keep audio first; allow silent playback of mixed-audio recording ranges."""
+    query = f"?v={revision}" if revision else ""
+    return (
+        PlaybackSource(
+            f"{vod_base}/index.m3u8{query}", "application/vnd.apple.mpegurl", "hls"
+        ),
+        PlaybackSource(
+            f"{vod_base}/index-v1.m3u8{query}", "application/vnd.apple.mpegurl", "hls"
+        ),
+        PlaybackSource(file_url, "video/mp4", "file"),
+    )
 
 
 def _timestamp(value: float) -> str:

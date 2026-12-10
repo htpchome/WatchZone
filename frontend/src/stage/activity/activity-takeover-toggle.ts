@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../ui/tooltip";
+import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 
 import type { ActiveCameraSession } from "../../core/camera-session";
@@ -83,36 +85,36 @@ export class ActivityTakeoverToggle extends LitElement {
       if (!this._activeCamera) return nothing;
       const visible = this._activeCamera.overlayVisible;
       return html`<button
-        class=${["overlay-toggle", "wzc-media-overlay-button", visible ? "visible" : "", enabled ? "active" : ""].filter(Boolean).join(" ")}
-        type="button"
-        ?disabled=${!available}
-        ?inert=${!visible}
-        aria-hidden=${visible ? "false" : "true"}
-        aria-label=${label}
-        aria-pressed=${enabled ? "true" : "false"}
-        title=${label}
-        @click=${this._toggle}
-        @pointerdown=${this._handlePointerDown}
-        @pointerenter=${this._overlay.handlePointerEnter}
-        @pointerleave=${this._overlay.handlePointerLeave}
-        @pointerup=${releaseTouchFocus}
-        @focusin=${this._overlay.handleFocusIn}
-        @focusout=${this._overlay.handleFocusOut}
-      >
-        ${renderIcon("shieldAlert")}
-      </button>`;
+          class=${["overlay-toggle", "wzc-media-overlay-button", visible ? "visible" : "", enabled ? "active" : ""].filter(Boolean).join(" ")}
+          type="button"
+          ?disabled=${!available}
+          ?inert=${!visible}
+          aria-hidden=${visible ? "false" : "true"}
+          aria-label=${label}
+          aria-pressed=${enabled ? "true" : "false"}
+          id="toolbar-control"
+          @click=${this._toggle}
+          @pointerdown=${this._handlePointerDown}
+          @pointerenter=${this._overlay.handlePointerEnter}
+          @pointerleave=${this._overlay.handlePointerLeave}
+          @pointerup=${releaseTouchFocus}
+          @focusin=${this._overlay.handleFocusIn}
+          @focusout=${this._overlay.handleFocusOut}
+        >
+          ${renderIcon("shieldAlert")}</button
+        >${renderControlTooltip("toolbar-control", label)}`;
     }
     return html`<button
-      class=${`wzc-toolbar-icon-button no-hover${enabled ? " active" : ""}`}
-      type="button"
-      ?disabled=${!available}
-      aria-label=${label}
-      aria-pressed=${enabled ? "true" : "false"}
-      title=${label}
-      @click=${this._toggle}
-    >
-      ${renderIcon("shieldAlert")}
-    </button>`;
+        class=${`wzc-toolbar-icon-button no-hover${enabled ? " active" : ""}`}
+        type="button"
+        ?disabled=${!available}
+        aria-label=${label}
+        aria-pressed=${enabled ? "true" : "false"}
+        id="toolbar-control"
+        @click=${this._toggle}
+      >
+        ${renderIcon("shieldAlert")}</button
+      >${renderControlTooltip("toolbar-control", label)}`;
   }
 
   protected updated(): void {
@@ -162,7 +164,7 @@ export class ActivityTakeoverToggle extends LitElement {
     this.cameraSelection?.toggleTakeover(this.targetModuleId);
   };
 
-  static styles = activityTakeoverToggleStyles;
+  static styles = [controlTooltipStyles, activityTakeoverToggleStyles];
 }
 
 if (!customElements.get(ACTIVITY_TAKEOVER_TOGGLE_TAG)) {

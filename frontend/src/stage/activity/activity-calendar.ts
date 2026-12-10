@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../ui/tooltip";
+import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, nothing } from "lit";
 
 import { ACTIVITY_CALENDAR_TAG } from "../../core/constants";
@@ -156,19 +158,21 @@ export class ActivityCalendar extends LitElement {
                   : "calendar.open",
               )
         }
-        title=${
-          this.disabled && this.disabledLabel
-            ? this.disabledLabel
-            : this.localize(
-                this.mode === "recordings"
-                  ? "recordings.calendar_open"
-                  : "calendar.open",
-              )
-        }
+        id="calendar-trigger"
         @click=${this._toggle}
       >
         ${renderIcon("calendar")}
       </button>
+      ${renderControlTooltip(
+        "calendar-trigger",
+        this.disabled && this.disabledLabel
+          ? this.disabledLabel
+          : this.localize(
+              this.mode === "recordings"
+                ? "recordings.calendar_open"
+                : "calendar.open",
+            ),
+      )}
       ${this._open ? this._renderPopover(markedDates) : nothing}
     `;
   }
@@ -480,7 +484,11 @@ export class ActivityCalendar extends LitElement {
       ?.focus();
   }
 
-  static styles = [...activityCalendarStyles, bottomSheetStyles];
+  static styles = [
+    controlTooltipStyles,
+    ...activityCalendarStyles,
+    bottomSheetStyles,
+  ];
 }
 
 function abstractDateFormatter(

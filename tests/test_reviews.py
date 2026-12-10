@@ -124,6 +124,9 @@ def test_review_normalization_preserves_classification_and_media() -> None:
     assert "/vod/front/start/1699999993.1/end/1700000029.2/index.m3u8" in (
         item.playback_sources[0].url
     )
+    assert item.playback_sources[1].url == item.playback_sources[0].url.replace(
+        "/index.m3u8", "/index-v1.m3u8"
+    )
     assert item.playback_sources[-1].url == item.clip_url
 
 

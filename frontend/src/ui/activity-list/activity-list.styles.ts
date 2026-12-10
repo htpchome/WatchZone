@@ -384,7 +384,13 @@ export const activityListStyles = css`
     inline-size: 100%;
   }
 
+  .thumbnail:not(.loaded) {
+    visibility: hidden;
+  }
+
   .thumbnail {
+    position: absolute;
+    inset: 0;
     background: var(--wzc-event-thumbnail-placeholder-background);
     color: var(--wzc-event-thumbnail-placeholder-color);
     object-fit: cover;

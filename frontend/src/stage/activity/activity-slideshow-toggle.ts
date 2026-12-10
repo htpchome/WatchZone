@@ -1,3 +1,5 @@
+import { renderControlTooltip } from "../../ui/tooltip";
+import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, type PropertyValues } from "lit";
 
 import { ACTIVITY_SLIDESHOW_TOGGLE_TAG } from "../../core/constants";
@@ -57,16 +59,16 @@ export class ActivitySlideshowToggle extends LitElement {
             enabled ? "camera.slideshow_disable" : "camera.slideshow_enable",
           );
     return html`<button
-      class=${`wzc-toolbar-icon-button no-hover${enabled ? " active" : ""}`}
-      type="button"
-      ?disabled=${!available}
-      aria-label=${label}
-      aria-pressed=${enabled ? "true" : "false"}
-      title=${label}
-      @click=${this._toggle}
-    >
-      ${renderIcon("presentationPlay")}
-    </button>`;
+        class=${`wzc-toolbar-icon-button no-hover${enabled ? " active" : ""}`}
+        type="button"
+        ?disabled=${!available}
+        aria-label=${label}
+        aria-pressed=${enabled ? "true" : "false"}
+        id="toolbar-control"
+        @click=${this._toggle}
+      >
+        ${renderIcon("presentationPlay")}</button
+      >${renderControlTooltip("toolbar-control", label)}`;
   }
 
   private _subscribe(): void {
@@ -87,7 +89,7 @@ export class ActivitySlideshowToggle extends LitElement {
     this.cameraSelection?.toggleSlideshow(this.targetModuleId);
   };
 
-  static styles = activitySlideshowToggleStyles;
+  static styles = [controlTooltipStyles, activitySlideshowToggleStyles];
 }
 
 if (!customElements.get(ACTIVITY_SLIDESHOW_TOGGLE_TAG)) {

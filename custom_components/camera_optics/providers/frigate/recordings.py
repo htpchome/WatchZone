@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from ..media import PlaybackSource, RecordedMediaResource
+from ..media import RecordedMediaResource
 from ..recordings import (
     RecordingAvailabilitySpan,
     RecordingHour,
@@ -33,6 +33,7 @@ from ..recordings import (
     RecordingTimelineWindow,
     RecordingWindow,
 )
+from .recorded_media import recording_playback_sources
 from .recording_timeline import async_get_timeline, async_resolve_preview
 from .source import FrigateSource, async_resolve_source
 
@@ -74,17 +75,14 @@ class FrigateRecordingsProvider:
             f"/api/frigate/{instance}/recording/{camera}/"
             f"start/{path_start}/end/{path_end}"
         )
-        hls_path = (
+        vod_base = (
             f"/api/frigate/{instance}/vod/{camera}/"
-            f"start/{path_start}/end/{path_end}/index.m3u8"
+            f"start/{path_start}/end/{path_end}"
         )
         return RecordingSegmentMedia(
             path=(f"{file_path}?download=true"),
             filename=f"{source.camera_name}-{path_start}-{path_end}.mp4",
-            playback_sources=(
-                PlaybackSource(file_path, "video/mp4", "file"),
-                PlaybackSource(hls_path, "application/vnd.apple.mpegurl", "hls"),
-            ),
+            playback_sources=recording_playback_sources(vod_base, file_path),
             preferred_transport="hls",
         )
 
@@ -307,10 +305,9 @@ def _normalize_hour(
     file_url = (
         f"/api/frigate/{instance}/recording/{camera}/start/{path_start}/end/{path_end}"
     )
-    hls_url = (
+    vod_base = (
         f"/api/frigate/{instance}/vod/{camera}/"
-        f"start/{path_start}/end/{path_end}/"
-        f"index.m3u8?v={revision}"
+        f"start/{path_start}/end/{path_end}"
     )
     return RecordingHour(
         id=f"{source.frigate_instance_id}:{source.camera_name}:{path_start}",
@@ -328,10 +325,7 @@ def _normalize_hour(
             for start, end in selection_merged
         ),
         markers=markers,
-        playback_sources=(
-            PlaybackSource(file_url, "video/mp4", "file"),
-            PlaybackSource(hls_url, "application/vnd.apple.mpegurl", "hls"),
-        ),
+        playback_sources=recording_playback_sources(vod_base, file_url, revision),
         preferred_transport="hls",
         download_url=file_url,
         revision=revision,
