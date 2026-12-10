@@ -1,29 +1,11 @@
 import { css } from "lit";
 
 export const cameraSuspendDialogStyles = css`
-  :host {
-    color: var(--wzc-color-text-1);
-    font-family: var(--wzc-font-family);
-  }
-
   dialog {
-    box-sizing: border-box;
-    inline-size: min(32rem, calc(100vw - 2rem));
-    max-block-size: calc(100vh - 2rem);
-    padding: 0;
-    overflow: auto;
-    color: var(--wzc-color-text-1);
     background: var(--wzc-task-dialog-background);
-    border: 1px solid var(--wzc-color-border);
     border-radius: var(--wzc-task-dialog-radius);
     box-shadow: var(--wzc-task-dialog-shadow);
-    opacity: 1;
     backdrop-filter: var(--wzc-task-dialog-backdrop-filter);
-  }
-
-  dialog::backdrop {
-    background: var(--wzc-dialog-scrim-background);
-    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
   }
 
   form {
@@ -37,7 +19,7 @@ export const cameraSuspendDialogStyles = css`
     margin: 0;
   }
 
-  header {
+  .description {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
@@ -46,54 +28,6 @@ export const cameraSuspendDialogStyles = css`
 
   dialog.wzc-phone-bottom-sheet {
     --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
-  }
-
-  dialog.wzc-phone-bottom-sheet header {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-
-  dialog.wzc-phone-bottom-sheet header .sheet-close {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  dialog.wzc-phone-bottom-sheet header .dialog-icon {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  dialog.wzc-phone-bottom-sheet header .heading-copy {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .sheet-close {
-    align-items: center;
-    appearance: none;
-    background: transparent;
-    border: 0;
-    border-radius: var(--wzc-radius-pill);
-    block-size: 2.75rem;
-    color: var(--wzc-color-text-1);
-    display: inline-flex;
-    inline-size: 2.75rem;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .sheet-close svg {
-    block-size: 1.5rem;
-    inline-size: 1.5rem;
-  }
-
-  .sheet-close:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: -2px;
-  }
-
-  .heading-copy {
-    display: grid;
-    gap: 0.35rem;
   }
 
   .dialog-icon {
@@ -120,11 +54,6 @@ export const cameraSuspendDialogStyles = css`
     inline-size: 1.5rem;
     block-size: 1.5rem;
     fill: currentColor;
-  }
-
-  h2 {
-    font-size: 1.25rem;
-    line-height: var(--wzc-line-height-condensed);
   }
 
   p {
@@ -252,7 +181,7 @@ export const cameraSuspendDialogStyles = css`
     border-color: var(--wzc-color-success);
   }
 
-  button[type="button"] {
+  footer button[type="button"] {
     background: var(--wzc-color-surface-secondary);
   }
 

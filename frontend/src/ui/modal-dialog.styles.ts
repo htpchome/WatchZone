@@ -1,7 +1,7 @@
 import { css } from "lit";
 
-/** Shared Reviews-owned modal frame for analysis and tracking presentations. */
-export const reviewDialogBaseStyles = css`
+/** Shared modal frame and leading close control for task and information dialogs. */
+export const modalDialogStyles = css`
   :host {
     color: var(--wzc-color-text-1);
     font-family: var(--wzc-font-family);
@@ -55,17 +55,20 @@ export const reviewDialogBaseStyles = css`
     background: transparent;
     border: 0;
     border-radius: var(--wzc-radius-pill);
-    block-size: 2.75rem;
+    block-size: max(44px, 2.75rem);
     color: var(--wzc-color-text-1);
     cursor: pointer;
     display: inline-flex;
-    inline-size: 2.75rem;
+    inline-size: max(44px, 2.75rem);
     justify-content: center;
     padding: 0;
   }
 
-  .close ha-icon {
+  .close ha-icon,
+  .close svg {
     --mdc-icon-size: 1.5rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
   }
 
   .close:focus-visible {

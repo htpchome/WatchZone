@@ -43,6 +43,7 @@ export class RecordingHourlyModule extends LitElement {
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
     targetModuleId: { attribute: false },
+    stackedNavigation: { type: Boolean },
   };
 
   public api?: HomeAssistantApi;
@@ -54,6 +55,7 @@ export class RecordingHourlyModule extends LitElement {
   public roundedCorners = true;
   public shadows = true;
   public targetModuleId = "";
+  public stackedNavigation = false;
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
     () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
@@ -100,13 +102,17 @@ export class RecordingHourlyModule extends LitElement {
           "--wzc-recording-tile-shadow": this.shadows ? undefined : "none",
         })}
       >
-        <wzc-recording-navigation
-          .dateLabel=${this._dayLabel(hours)}
-          .previousDate=${previousDate}
-          .nextDate=${nextDate}
-          .localize=${this.localize}
-          .locale=${this.api?.locale}
-        ></wzc-recording-navigation>
+        ${
+          this.stackedNavigation
+            ? null
+            : html` <wzc-recording-navigation
+                .dateLabel=${this._dayLabel(hours)}
+                .previousDate=${previousDate}
+                .nextDate=${nextDate}
+                .localize=${this.localize}
+                .locale=${this.api?.locale}
+              ></wzc-recording-navigation>`
+        }
         <div class="scroller" @scroll=${this._handleScroll}>
           ${
             this._recordings.loading && hours.length === 0

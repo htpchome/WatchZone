@@ -18,15 +18,17 @@ import {
   DEFAULT_EVENT_HISTORY_DAYS,
   RECORDING_EVENTS_TAG,
 } from "../../../core/constants";
-import type {
-  HomeAssistantApi,
-  HomeAssistantLocale,
-} from "../../../core/home-assistant";
+import type { HomeAssistantApi } from "../../../core/home-assistant";
 import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
-import "../../../ui/activity-list/media-day-header";
+import "../../../ui/recording-navigation";
+import { RecordingDayController } from "../../../features/recording-browser";
+import {
+  RECORDING_NAVIGATION_EVENT,
+  type RecordingNavigationIntent,
+} from "../../../core/recording-history";
 import { ToastManager } from "../../../ui/toast/manager";
 import { recordingEventsStyles } from "./recording-events.styles";
 
@@ -43,6 +45,11 @@ export class RecordingEventsModule extends LitElement {
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
     targetModuleId: { attribute: false },
+    stackedNavigation: {
+      type: Boolean,
+      reflect: true,
+      attribute: "stacked-navigation",
+    },
   };
 
   public api?: HomeAssistantApi;
@@ -55,8 +62,8 @@ export class RecordingEventsModule extends LitElement {
   public roundedCorners = true;
   public shadows = true;
   public targetModuleId = "";
+  public stackedNavigation = false;
 
-  private _dateOwnerEntityId?: string;
   private readonly _toasts = new ToastManager(this);
   private _publishedActivity?: readonly EventItem[];
   private _publishedEntityId?: string;
@@ -65,8 +72,21 @@ export class RecordingEventsModule extends LitElement {
   private _reviewFacetScope = "";
   private _reviewFacetsEnabled = false;
   private _reviewFacetsFailed = false;
-  private _publishedDateEntityId?: string;
-  private _publishedDateContext?: MediaDateContext;
+  private readonly _day = new RecordingDayController(
+    this,
+    () => ({
+      api: this.api,
+      cameraSelection: this.cameraSelection,
+      mediaDate: this.mediaDate,
+      targetModuleId: this.targetModuleId,
+      dateOwner: this.mediaDateOwner,
+    }),
+    () =>
+      this._toasts.error(this.localize("recordings.load_failed"), {
+        key: "event-recording-days-failed",
+      }),
+  );
+
   private readonly _filter = new ActivityFilterController(
     this,
     () => this.activityFilter,
@@ -124,15 +144,25 @@ export class RecordingEventsModule extends LitElement {
     this._reviewFacetScope = "";
     this._reviewFacetsEnabled = false;
     super.connectedCallback();
+    this.addEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._navigate as EventListener,
+    );
   }
 
+  private readonly _navigate = (
+    event: CustomEvent<RecordingNavigationIntent>,
+  ): void => {
+    event.stopPropagation();
+    const date = this._day.adjacentDate(event.detail.direction);
+    if (date) this._day.selectDate(date);
+  };
+
   public disconnectedCallback(): void {
-    this._clearPublishedDates();
-    const context = this.mediaDate;
-    queueMicrotask(() => {
-      if (!this.isConnected && !this.mediaDateOwner)
-        context?.releaseTemporary(this);
-    });
+    this.removeEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._navigate as EventListener,
+    );
     super.disconnectedCallback();
   }
 
@@ -142,13 +172,6 @@ export class RecordingEventsModule extends LitElement {
       return;
     }
     const entityId = this._activity.activeEntityId;
-    if (entityId && entityId !== this._dateOwnerEntityId) {
-      if (this._dateOwnerEntityId)
-        this.mediaDate?.releaseTemporary(this.mediaDateOwner ?? this);
-      this._dateOwnerEntityId = entityId;
-    }
-    if (entityId)
-      this.mediaDate?.adoptTemporary(entityId, this.mediaDateOwner ?? this);
     const reviewFacetsEnabled = this._needsReviewFacets();
     const reviewFacetScope = `${this._activity.activeEntityIds.join(",")}:${this._selectedDate()}:${resolvedHomeAssistantTimeZone(this.api?.locale)}`;
     if (
@@ -205,7 +228,6 @@ export class RecordingEventsModule extends LitElement {
           })),
       );
     }
-    this._publishAvailableDates();
     super.update(changed);
   }
 
@@ -229,43 +251,9 @@ export class RecordingEventsModule extends LitElement {
     );
   }
 
-  private _publishAvailableDates(): void {
-    const entityId = this._activity.activeEntityId;
-    const context = this.mediaDate;
-    if (
-      this._publishedDateContext &&
-      this._publishedDateEntityId &&
-      (this._publishedDateContext !== context ||
-        this._publishedDateEntityId !== entityId)
-    ) {
-      this._publishedDateContext.clearAvailableDates(
-        this._publishedDateEntityId,
-        this,
-      );
-    }
-    this._publishedDateContext = context;
-    this._publishedDateEntityId = entityId;
-    if (!context || !entityId) return;
-    context.publishAvailableDates(
-      entityId,
-      this,
-      activityDates(this._activity.items, this.api?.locale),
-    );
-  }
-
-  private _clearPublishedDates(): void {
-    if (this._publishedDateContext && this._publishedDateEntityId) {
-      this._publishedDateContext.clearAvailableDates(
-        this._publishedDateEntityId,
-        this,
-      );
-    }
-    this._publishedDateContext = undefined;
-    this._publishedDateEntityId = undefined;
-  }
-
   private _selectedDate(): string {
     return (
+      this._day.selectedDate() ??
       this.mediaDate?.selectedDate(this._activity.activeEntityId ?? "") ??
       homeAssistantDateKey(Date.now() / 1000, this.api?.locale)
     );
@@ -296,9 +284,17 @@ export class RecordingEventsModule extends LitElement {
         }
       : undefined;
     return html`<div class="viewport">
-        <wzc-media-day-header
-          .label=${formatHomeAssistantDateKey(this._selectedDate(), this.api?.locale)}
-        ></wzc-media-day-header>
+        ${
+          this.stackedNavigation
+            ? null
+            : html`<wzc-recording-navigation
+                .dateLabel=${formatHomeAssistantDateKey(this._selectedDate(), this.api?.locale)}
+                .previousDate=${this._day.adjacentDate(-1)}
+                .nextDate=${this._day.adjacentDate(1)}
+                .localize=${this.localize}
+                .locale=${this.api?.locale}
+              ></wzc-recording-navigation>`
+        }
         <wzc-recording-history-list
           class="history-content"
           .api=${this.api}
@@ -333,17 +329,6 @@ export class RecordingEventsModule extends LitElement {
 
 if (!customElements.get(RECORDING_EVENTS_TAG)) {
   customElements.define(RECORDING_EVENTS_TAG, RecordingEventsModule);
-}
-
-function activityDates(
-  items: readonly EventItem[],
-  locale: HomeAssistantLocale | undefined,
-): readonly string[] {
-  return [
-    ...new Set(
-      items.map(({ start_time }) => homeAssistantDateKey(start_time, locale)),
-    ),
-  ].sort();
 }
 
 declare global {

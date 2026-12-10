@@ -13,6 +13,16 @@ import type {
   ModuleStackNavigationContext,
   ModuleStackNavigationState,
 } from "../../module-stack-navigation-context";
+import type { CameraSelectionContext } from "../../camera-selection-context";
+import type { MediaDateContext } from "../../media-date-context";
+import type { HomeAssistantLocale } from "../../../core/home-assistant";
+import { formatHomeAssistantDateKey } from "../../../core/date-time";
+import {
+  RECORDING_NAVIGATION_EVENT,
+  type RecordingNavigationIntent,
+} from "../../../core/recording-history";
+import "../../../ui/recording-navigation";
+import { DayNavigationController } from "./day-navigation.controller";
 import { activityStackNavigationStyles } from "./activity-stack-navigation.styles";
 
 const EMPTY_STATE: ModuleStackNavigationState = { items: [] };
@@ -21,6 +31,10 @@ const EMPTY_STATE: ModuleStackNavigationState = { items: [] };
 export class ActivityStackNavigationComponent extends LitElement {
   public static properties = {
     localize: { attribute: false },
+    cameraSelection: { attribute: false },
+    mediaDate: { attribute: false },
+    locale: { attribute: false },
+    dayNavigationOwner: { attribute: false },
     navigationContext: { attribute: false },
     targetStackId: { attribute: false },
     presentation: { type: String, reflect: true },
@@ -31,21 +45,53 @@ export class ActivityStackNavigationComponent extends LitElement {
   public targetStackId = "";
   public presentation: "icons" | "tabs" = "icons";
 
+  public cameraSelection?: CameraSelectionContext;
+  public mediaDate?: MediaDateContext;
+  public locale?: HomeAssistantLocale;
+  public dayNavigationOwner?: object;
+
   private _state = EMPTY_STATE;
+  private readonly _day = new DayNavigationController(this, () => ({
+    cameraSelection: this.cameraSelection,
+    mediaDate: this.mediaDate,
+    locale: this.locale,
+    owner: this.dayNavigationOwner,
+    targetModuleId: this._dayNavigation
+      ? this._state.items.find((item) => item.id === this._state.activeId)
+          ?.accessories?.targetModuleId
+      : undefined,
+  }));
+  private get _dayNavigation(): boolean {
+    return (
+      this.presentation === "tabs" &&
+      Boolean(this.dayNavigationOwner) &&
+      this._state.items.find((item) => item.id === this._state.activeId)
+        ?.accessories?.dayNavigation === true
+    );
+  }
   private _unsubscribe?: () => void;
 
   public connectedCallback(): void {
     super.connectedCallback();
     this._subscribe();
+    this.addEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._handleDayNavigation as EventListener,
+    );
   }
 
   public disconnectedCallback(): void {
+    this.removeEventListener(
+      RECORDING_NAVIGATION_EVENT,
+      this._handleDayNavigation as EventListener,
+    );
     this._unsubscribe?.();
     this._unsubscribe = undefined;
     super.disconnectedCallback();
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    if (!this.isConnected) return;
     if (changed.has("navigationContext") || changed.has("targetStackId")) {
       this._subscribe();
     }
@@ -84,7 +130,8 @@ export class ActivityStackNavigationComponent extends LitElement {
 
   private _renderTabs() {
     if (this._state.items.length < 2) return nothing;
-    return html`<nav
+    const tabs = html`<nav
+      slot=${this._dayNavigation ? "navigation" : nothing}
       class="stage-stack-tabs"
       role="tablist"
       aria-label=${this.localize(this._state.labelKey ?? "navigation.activity")}
@@ -106,7 +153,25 @@ export class ActivityStackNavigationComponent extends LitElement {
           </button>`,
       )}
     </nav>`;
+    return this._dayNavigation
+      ? html`<wzc-recording-navigation
+          .withNavigation=${true}
+          .dateLabel=${formatHomeAssistantDateKey(this._day.date(), this.locale)}
+          .previousDate=${this._day.adjacent(-1)}
+          .nextDate=${this._day.adjacent(1)}
+          .localize=${this.localize}
+          .locale=${this.locale}
+          >${tabs}</wzc-recording-navigation
+        >`
+      : tabs;
   }
+
+  private readonly _handleDayNavigation = (
+    event: CustomEvent<RecordingNavigationIntent>,
+  ): void => {
+    event.stopPropagation();
+    this._day.select(event.detail.direction);
+  };
 
   private _handleTabKeyDown(event: KeyboardEvent, id: string): void {
     const items = this._state.items;

@@ -38,6 +38,7 @@ export class ActivityFilterController implements ReactiveController {
   public state = EMPTY_STATE;
 
   private _activeEntityId?: string;
+  private _activeDateScopeId?: string;
   private _connected = false;
   private _subscribedContext?: ActivityFilterContext;
   private _subscribedEntityId?: string;
@@ -150,13 +151,20 @@ export class ActivityFilterController implements ReactiveController {
     this._subscribedSelection = selection;
     this._subscribedTarget = target;
     this._activeEntityId = undefined;
+    this._activeDateScopeId = undefined;
     if (selection && target) {
       this._unsubscribeSelection = selection.subscribe(
         target,
-        ({ activeEntityId, settled }) => {
+        ({ activeEntityId, activeSelectionId, settled }) => {
           if (settled === false) return;
-          if (activeEntityId === this._activeEntityId) return;
+          const dateScopeId = activeSelectionId ?? activeEntityId;
+          if (
+            activeEntityId === this._activeEntityId &&
+            dateScopeId === this._activeDateScopeId
+          )
+            return;
           this._activeEntityId = activeEntityId;
+          this._activeDateScopeId = dateScopeId;
           this._syncFilter();
           this._syncDate();
         },
@@ -195,7 +203,7 @@ export class ActivityFilterController implements ReactiveController {
 
   private _syncDate(): void {
     const context = this._dateContext();
-    const entityId = this._activeEntityId;
+    const entityId = this._activeDateScopeId;
     if (
       context === this._subscribedDateContext &&
       entityId === this._subscribedDateEntityId

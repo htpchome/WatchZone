@@ -69,6 +69,7 @@ export const moduleDefinition: ModuleDefinition<
     events.localize = context.localize ?? englishLocalize;
     events.mediaDate = context.mediaDate;
     events.mediaDateOwner = context.mediaDateOwner;
+    events.stackedNavigation = Boolean(context.stackNavigationId);
     events.historyDays = config.historyDays;
     events.roundedCorners = config.roundedCorners;
     events.shadows = config.shadows;

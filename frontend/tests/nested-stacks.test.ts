@@ -79,6 +79,7 @@ function fixture() {
                 : "navigation.events",
       },
       stackAccessories: () => ({
+        dayNavigation: type.startsWith("recording-"),
         calendar:
           type === "reviews" || type === "recording-events"
             ? "activity"
@@ -180,8 +181,20 @@ describe("nested Stage stacks", () => {
         id: "recordings-stack",
         icon: "movie",
         labelKey: "navigation.recordings",
-        accessories: { calendar: "recordings", filter: "none" },
+        accessories: {
+          calendar: "recordings",
+          filter: "none",
+          dayNavigation: false,
+        },
       });
+      let inner: ModuleStackNavigationState | undefined;
+      const stopInner = f
+        .navigation()
+        .subscribe("recordings-stack", (state) => {
+          inner = state;
+        });
+      expect(inner?.items[0]?.accessories?.dayNavigation).toBe(true);
+      stopInner();
       f.navigation().select("activity-stack", "recordings-stack");
       await vi.waitFor(() => {
         f.draw();

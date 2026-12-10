@@ -140,11 +140,11 @@ test("day pills use the navigation container threshold and preserve accessible i
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       const visual = (await button.locator(".day-content").boundingBox())!;
-      expect(visual.height).toBe(32);
+      expect(visual.height).toBe(36);
       expect(visual.height).toBeLessThan(bounds.height);
       if (width <= 600) {
         const icon = (await button.locator(".day-circle").boundingBox())!;
-        expect(visual.width).toBe(32);
+        expect(visual.width).toBe(36);
         expect(
           Math.abs(icon.x + icon.width / 2 - visual.x - visual.width / 2),
         ).toBeLessThan(0.1);
@@ -174,5 +174,198 @@ test("day pills use the navigation container threshold and preserve accessible i
   ]);
   await page.screenshot({
     path: testInfo.outputPath("recording-day-compact.png"),
+  });
+});
+
+async function installResponsiveNavigation(page: Page) {
+  await page.goto("/");
+  await page.waitForFunction(() => customElements.get("camera-optics-card"));
+  await page.evaluate(async () => {
+    const navigationSource = "/src/ui/recording-navigation.ts";
+    const tabSource = "/src/ui/tab.styles.ts";
+    await import(navigationSource);
+    const { tabStyles } = await import(tabSource);
+    const host = document.createElement("section");
+    host.id = "responsive-navigation-fixture";
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = `${tabStyles.cssText}
+      :host { display:block; --wzc-font-family:Arial,sans-serif; --wzc-font-size-medium:1rem; --wzc-font-size-small:.75rem; --wzc-font-weight-semibold:600; --wzc-color-text-1:black; --wzc-color-text-2:#555; --wzc-color-primary:blue; --wzc-color-text-reversed:white; --wzc-color-primary-dark:navy; --wzc-radius-pill:999px; }
+      .fixture-tabs { display:flex; width:100%; min-width:0; overflow-x:auto; margin:0; padding:0; gap:0; }
+      .fixture-tabs > .tab { flex:1 0 0; min-inline-size:max-content; }
+    `;
+    const navigation = document.createElement(
+      "wzc-recording-navigation",
+    ) as HTMLElement & {
+      withNavigation: boolean;
+      dateLabel: string;
+      previousDate: string;
+      nextDate: string;
+    };
+    navigation.withNavigation = true;
+    navigation.dateLabel = "Wednesday, December 9";
+    navigation.previousDate = "2026-12-08";
+    navigation.nextDate = "2026-12-10";
+    navigation.style.inlineSize = "900px";
+    const tabs = document.createElement("nav");
+    tabs.className = "fixture-tabs";
+    tabs.slot = "navigation";
+    tabs.setAttribute("role", "tablist");
+    for (const label of ["Hourly", "Timeline", "Details", "Events"]) {
+      const button = document.createElement("button");
+      button.className = "tab";
+      button.setAttribute("role", "tab");
+      button.textContent = label;
+      tabs.append(button);
+    }
+    navigation.append(tabs);
+    root.append(style, navigation);
+    document.body.append(host);
+  });
+  return page.locator(
+    "#responsive-navigation-fixture wzc-recording-navigation",
+  );
+}
+
+async function navigationWidth(
+  header: ReturnType<Page["locator"]>,
+  width: number,
+) {
+  await header.evaluate(async (element, width) => {
+    (element as HTMLElement).style.inlineSize = `${width}px`;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+  }, width);
+}
+
+test("recording day arrows compact on one row before wrapping at the actual tab minimum", async ({
+  page,
+}) => {
+  const header = await installResponsiveNavigation(page);
+  const row = header.locator(".row"),
+    previous = header.locator(".previous"),
+    next = header.locator(".next"),
+    tabs = header.getByRole("tablist");
+  await navigationWidth(header, 900);
+  await expect(previous.locator(".day-label")).toBeVisible();
+  await expect(row).not.toHaveClass(/wrapped/);
+  const sameLine = async () => {
+    const [a, b, c] = await Promise.all([
+      previous.boundingBox(),
+      tabs.boundingBox(),
+      next.boundingBox(),
+    ]);
+    expect(Math.abs(a!.y + a!.height / 2 - b!.y - b!.height / 2)).toBeLessThan(
+      1,
+    );
+    expect(Math.abs(c!.y + c!.height / 2 - b!.y - b!.height / 2)).toBeLessThan(
+      1,
+    );
+    expect(b!.x - a!.x - a!.width).toBeGreaterThanOrEqual(7.99);
+    expect(c!.x - b!.x - b!.width).toBeGreaterThanOrEqual(7.99);
+  };
+  await sameLine();
+  await navigationWidth(header, 600);
+  await expect(previous.locator(".day-label")).toBeHidden();
+  await expect(row).not.toHaveClass(/wrapped/);
+  await sameLine();
+  let narrow = 200,
+    wide = 600;
+  while (wide - narrow > 1) {
+    const width = Math.floor((narrow + wide) / 2);
+    await navigationWidth(header, width);
+    if (await row.evaluate((element) => element.classList.contains("wrapped")))
+      narrow = width;
+    else wide = width;
+  }
+  await navigationWidth(header, wide);
+  await expect(row).not.toHaveClass(/wrapped/);
+  await sameLine();
+  for (const button of await tabs.getByRole("tab").all()) {
+    expect(
+      await button.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+  }
+  await navigationWidth(header, narrow);
+  await expect(row).toHaveClass(/wrapped/);
+  await expect(previous.locator(".day-label")).toBeHidden();
+  const [tabBox, arrowBox, dateBox] = await Promise.all([
+    tabs.boundingBox(),
+    previous.boundingBox(),
+    header.locator(".date").boundingBox(),
+  ]);
+  expect(arrowBox!.y).toBeGreaterThanOrEqual(tabBox!.y + tabBox!.height - 1);
+  expect(
+    Math.abs(
+      dateBox!.y + dateBox!.height / 2 - arrowBox!.y - arrowBox!.height / 2,
+    ),
+  ).toBeLessThan(1);
+});
+
+test("recording header remeasures translated labels, font size and reconnection", async ({
+  page,
+}) => {
+  const header = await installResponsiveNavigation(page);
+  await navigationWidth(header, 900);
+  await expect(header.locator(".row")).not.toHaveClass(/wrapped/);
+  await header
+    .getByRole("tab")
+    .nth(1)
+    .evaluate((element) => {
+      element.textContent = "Chronologische Aufzeichnungen der Kamera";
+    });
+  let iconOnlyWidth: number | undefined;
+  for (let width = 900; width > 600; width -= 8) {
+    await navigationWidth(header, width);
+    const classes = await header.locator(".row").getAttribute("class");
+    if (classes?.includes("icons-only") && !classes.includes("wrapped")) {
+      iconOnlyWidth = width;
+      break;
+    }
+  }
+  expect(iconOnlyWidth).toBeGreaterThan(600);
+  await expect(header.locator(".day-label").first()).toBeHidden();
+  await expect(header.locator(".row")).not.toHaveClass(/wrapped/);
+  await header.evaluate((element) => {
+    element.style.setProperty("--wzc-font-size-medium", "24px");
+  });
+  await expect(header.locator(".row")).toHaveClass(/wrapped/);
+  await header.evaluate((element) => {
+    element.remove();
+    document
+      .querySelector("#responsive-navigation-fixture")!
+      .shadowRoot!.append(element);
+  });
+  await navigationWidth(header, 1200);
+  await expect(header.locator(".row")).not.toHaveClass(/wrapped/);
+  await expect(header.locator(".day-label").first()).toBeVisible();
+});
+
+test.describe("touch recording header", () => {
+  test.use({ hasTouch: true });
+  test("day pills and interaction targets retain their fixed minimums at a 14px root", async ({
+    page,
+  }) => {
+    const header = await installResponsiveNavigation(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "14px";
+    });
+    for (const width of [900, 600, 300]) {
+      await navigationWidth(header, width);
+      for (const button of await header.locator(".day").all()) {
+        const target = (await button.boundingBox())!,
+          pill = (await button.locator(".day-content").boundingBox())!;
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        expect(pill.height).toBeGreaterThanOrEqual(36);
+        expect(pill.width).toBeGreaterThanOrEqual(36);
+      }
+    }
   });
 });

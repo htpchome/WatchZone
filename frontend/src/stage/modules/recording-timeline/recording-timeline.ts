@@ -36,6 +36,7 @@ export class RecordingTimelineModule extends LitElement {
     mediaDateOwner: { attribute: false },
     mediaDate: { attribute: false },
     targetModuleId: { attribute: false },
+    stackedNavigation: { type: Boolean },
     localize: { attribute: false },
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
@@ -46,6 +47,7 @@ export class RecordingTimelineModule extends LitElement {
   public mediaDate?: MediaDateContext;
   public mediaDateOwner?: object;
   public targetModuleId = "";
+  public stackedNavigation = false;
   public localize: LocalizeFunction = englishLocalize;
   public roundedCorners = true;
   public shadows = true;
@@ -207,13 +209,17 @@ export class RecordingTimelineModule extends LitElement {
   protected render() {
     const date = this._day.binding.snapshot().selectedDate;
     return html`<div class="viewport">
-        <wzc-recording-navigation
-          .dateLabel=${formatHomeAssistantDateKey(date, this.api?.locale)}
-          .previousDate=${this._day.adjacentDate(-1)}
-          .nextDate=${this._day.adjacentDate(1)}
-          .localize=${this.localize}
-          .locale=${this.api?.locale}
-        ></wzc-recording-navigation>
+        ${
+          this.stackedNavigation
+            ? null
+            : html` <wzc-recording-navigation
+                .dateLabel=${formatHomeAssistantDateKey(date, this.api?.locale)}
+                .previousDate=${this._day.adjacentDate(-1)}
+                .nextDate=${this._day.adjacentDate(1)}
+                .localize=${this.localize}
+                .locale=${this.api?.locale}
+              ></wzc-recording-navigation>`
+        }
         ${this._request ? html`<wzc-recording-history class="history-content" .api=${this.api} .localize=${this.localize} .request=${this._request}></wzc-recording-history>` : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
       </div>
       <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>`;

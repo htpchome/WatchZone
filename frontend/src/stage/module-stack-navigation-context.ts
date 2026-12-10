@@ -3,6 +3,7 @@ import type { TranslationKey } from "../core/localization";
 export interface StageStackAccessoryConfiguration {
   readonly calendar: "activity" | "disabled" | "recordings";
   readonly filter: "activity" | "disabled" | "exports" | "none";
+  readonly dayNavigation?: boolean;
   readonly historyDays?: number;
   readonly targetModuleId?: string;
 }

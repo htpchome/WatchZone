@@ -25,6 +25,8 @@ export interface PlaceableBaseRuntimeContext {
   readonly placeableId: string;
   /** Stable temporary-date scope shared by siblings in their nearest stack. */
   readonly mediaDateOwner?: object;
+  /** Nearest stack supplying its own tab navigation instead of module-local controls. */
+  readonly stackNavigationId?: string;
   /** True when Home Assistant is rendering the disposable editor preview. */
   readonly preview?: boolean;
   readonly stagePresentation?: StagePresentationClass;

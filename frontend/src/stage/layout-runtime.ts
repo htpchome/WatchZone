@@ -20,7 +20,7 @@ import { CameraSelectionContext } from "./camera-selection-context";
 import type { ActivityFilterContext } from "./activity/activity-filter-context";
 import type { AuxiliaryPresentationContext } from "./auxiliary-presentation-context";
 import type { ExportFilterContext } from "./export-filter-context";
-import { MediaDateContext } from "./media-date-context";
+import type { MediaDateContext } from "./media-date-context";
 import { ModuleStackNavigationContext } from "./module-stack-navigation-context";
 import type {
   HomeAssistant,
@@ -84,7 +84,8 @@ export class LayoutRuntime implements ReactiveController {
   private readonly _cameraSelection = new CameraSelectionContext();
   private readonly _cameraSession = new CameraSessionContext();
   private _exportFilter?: ExportFilterContext;
-  private readonly _mediaDate = new MediaDateContext();
+  private _mediaDate?: MediaDateContext;
+  private _tabbedStacks = new Set<string>();
   private readonly _dateOwners = new Map<string, object>();
   private readonly _moduleStackNavigation = new ModuleStackNavigationContext(
     (stackId, moduleId) => this._showStackModule(stackId, moduleId),
@@ -318,6 +319,16 @@ export class LayoutRuntime implements ReactiveController {
       this._host.requestUpdate();
       return;
     }
+    this._tabbedStacks = new Set(
+      stageNodes(variant.root.children)
+        .filter(
+          (node) =>
+            node.kind === "stack" &&
+            node.presentation === "tabs" &&
+            node.children.length > 1,
+        )
+        .map((node) => node.id),
+    );
     const nodes = collectPlaceables(
       variant.root.children,
       this._activeStackModules,
@@ -487,8 +498,12 @@ export class LayoutRuntime implements ReactiveController {
             child.kind === "stack"
               ? child.navigation
               : registration?.navigation;
+          const accessories = registration?.stackAccessories?.(leaf.config);
           return {
-            accessories: registration?.stackAccessories?.(leaf.config),
+            accessories:
+              child.kind === "stack" && accessories
+                ? { ...accessories, dayNavigation: false }
+                : accessories,
             config: leaf.config,
             icon: navigation?.icon,
             id: child.id,
@@ -595,7 +610,7 @@ export class LayoutRuntime implements ReactiveController {
   private _retainDateOwners(scopeIds: ReadonlySet<string>): void {
     for (const [id, owner] of this._dateOwners) {
       if (scopeIds.has(id)) continue;
-      this._mediaDate.releaseTemporary(owner);
+      this._mediaDate?.releaseTemporary(owner);
       this._dateOwners.delete(id);
     }
   }
@@ -619,7 +634,7 @@ export class LayoutRuntime implements ReactiveController {
       existing.node = node;
       existing.scopeId = scopeId;
       if (existing.visible && !visible) {
-        this._mediaDate.releaseTemporary(existing.element);
+        this._mediaDate?.releaseTemporary(existing.element);
         this._releasePreparation(existing);
       }
       const becameVisible = visible && !existing.visible;
@@ -734,6 +749,11 @@ export class LayoutRuntime implements ReactiveController {
         record.definition = definition;
         record.config = config;
         await Promise.all([
+          definition.contextKeys?.includes("mediaDate") && !this._mediaDate
+            ? import("./media-date-context").then(({ MediaDateContext }) => {
+                this._mediaDate ??= new MediaDateContext();
+              })
+            : undefined,
           definition.contextKeys?.includes("activityFilter") &&
           !this._activityFilter
             ? import("./activity/activity-filter-context").then(
@@ -831,7 +851,7 @@ export class LayoutRuntime implements ReactiveController {
         return activity.channel(activityOwnerId);
       },
       exportFilter: this._exportFilter!,
-      mediaDate: this._mediaDate,
+      mediaDate: this._mediaDate!,
       moduleStackNavigation: this._moduleStackNavigation,
     };
     const selected: Partial<
@@ -848,6 +868,9 @@ export class LayoutRuntime implements ReactiveController {
       mediaDateOwner: record.visible
         ? this._dateOwner(record.scopeId)
         : this._dateOwners.get(record.scopeId),
+      stackNavigationId: this._tabbedStacks.has(record.scopeId)
+        ? record.scopeId
+        : undefined,
       stagePresentation: this._layoutProfile?.presentation,
     } as PlaceableRuntimeContext;
   }
@@ -862,7 +885,7 @@ export class LayoutRuntime implements ReactiveController {
 
   private _removeRecord(record: PlaceableRecord): void {
     record.generation += 1;
-    this._mediaDate.releaseTemporary(record.element);
+    this._mediaDate?.releaseTemporary(record.element);
     this._releasePreparation(record);
     record.element?.remove();
   }

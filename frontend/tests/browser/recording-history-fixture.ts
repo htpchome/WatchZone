@@ -19,6 +19,7 @@ export async function installRecordings(
     eventCount?: number;
     eventThumbnail?: string | null;
     hourCount?: number;
+    retainedDates?: readonly string[];
     mixedReviews?: boolean;
     previewUrl?: string;
     standalone?: "hourly" | "timeline" | "details" | "events";
@@ -152,7 +153,9 @@ export async function installRecordings(
         if (message.type === "camera_optics/live/camera/ready")
           return { ready: false };
         if (message.type === "camera_optics/reviews/dates")
-          return { dates: ["2026-12-04", "2026-12-05"] };
+          return {
+            dates: options.retainedDates ?? ["2026-12-04", "2026-12-05"],
+          };
         if (message.type === "camera_optics/reviews/list")
           return {
             items: Array.from(
@@ -208,7 +211,7 @@ export async function installRecordings(
           const date = String(message.selected_date ?? "2026-12-05");
           const dayHour = Date.parse(`${date}T15:00:00Z`) / 1000;
           return {
-            days: ["2026-12-04", "2026-12-05"],
+            days: options.retainedDates ?? ["2026-12-04", "2026-12-05"],
             hours: Array.from(
               { length: options.hourCount ?? 1 },
               (_, index) => {
@@ -267,15 +270,18 @@ export async function installRecordings(
               },
             ],
           };
-        if (message.type === "camera_optics/events/list")
+        if (message.type === "camera_optics/events/list") {
+          const eventStart = message.selected_date
+            ? Date.parse(`${message.selected_date}T15:00:00Z`) / 1000
+            : start;
           return {
             items: Array.from(
               { length: options.eventCount ?? options.reviewCount ?? 2 },
               (_, index) => ({
                 id: `person-review-${index + 1}`,
                 camera: "front",
-                start_time: start + 1 + index * 4,
-                end_time: start + 4 + index * 4,
+                start_time: eventStart + 1 + index * 4,
+                end_time: eventStart + 4 + index * 4,
                 label: options.mixedReviews && index === 1 ? "car" : "person",
                 sub_label:
                   options.mixedReviews && index === 1 ? "DeliveryDriver" : null,
@@ -298,6 +304,7 @@ export async function installRecordings(
               }),
             ),
           };
+        }
         if (message.type === "camera_optics/exports/list") return { items: [] };
         return undefined;
       },

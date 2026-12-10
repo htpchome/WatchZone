@@ -40,6 +40,7 @@ export const moduleDefinition: ModuleDefinition<
     view.activityFilter = context.activityFilter;
     view.mediaDate = context.mediaDate;
     view.mediaDateOwner = context.mediaDateOwner;
+    view.stackedNavigation = Boolean(context.stackNavigationId);
     view.localize = context.localize ?? englishLocalize;
     view.targetModuleId = config.targetModuleId;
     view.roundedCorners = config.roundedCorners;

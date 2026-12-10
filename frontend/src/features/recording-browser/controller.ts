@@ -8,7 +8,10 @@ import {
 } from "../../core/date-time";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { CameraSelectionContext } from "../../stage/camera-selection-context";
-import type { MediaDateContext } from "../../stage/media-date-context";
+import {
+  adjacentAvailableDate,
+  type MediaDateContext,
+} from "../../stage/media-date-context";
 
 export interface RecordingDayConfig {
   readonly api?: HomeAssistantApi;
@@ -137,14 +140,7 @@ export class RecordingDayController implements ReactiveController {
     if (!api) return undefined;
     const current =
       this._selectedDate ?? homeAssistantDateKey(Date.now() / 1000, api.locale);
-    const dates = [...new Set(this.availableDates)].sort();
-    if (direction > 0) return dates.find((date) => date > current);
-    let previous: string | undefined;
-    for (const date of dates) {
-      if (date >= current) break;
-      previous = date;
-    }
-    return previous;
+    return adjacentAvailableDate(this.availableDates, current, direction);
   }
 
   public selectDate(selectedDate: string): void {

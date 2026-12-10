@@ -60,6 +60,7 @@ function recordingsStackAccessories(config: unknown) {
   const source = stackConfig(config);
   return {
     calendar: "recordings" as const,
+    dayNavigation: true,
     filter: "activity" as const,
     targetModuleId: source.targetModuleId,
   };
@@ -129,7 +130,10 @@ const moduleLoaders = {
     load: () => import("./modules/recording-events").then(getModuleDefinition),
     navigation: { icon: "events", labelKey: "navigation.events" },
     placeholder: "activity",
-    stackAccessories: activityStackAccessories,
+    stackAccessories: (config) => ({
+      ...recordingsStackAccessories(config),
+      historyDays: stackConfig(config).historyDays,
+    }),
   },
   [RECORDING_HOURLY_MODULE_TYPE]: {
     load: () => import("./modules/recording-hourly").then(getModuleDefinition),

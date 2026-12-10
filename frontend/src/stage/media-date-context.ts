@@ -111,3 +111,15 @@ export class MediaDateContext {
     for (const listener of this._listeners) listener();
   }
 }
+
+/** Nearest retained civil day, shared by inline and composed day controls. */
+export function adjacentAvailableDate(
+  dates: readonly string[],
+  current: string,
+  direction: -1 | 1,
+): string | undefined {
+  const ordered = [...new Set(dates)].sort();
+  return direction > 0
+    ? ordered.find((date) => date > current)
+    : ordered.filter((date) => date < current).at(-1);
+}

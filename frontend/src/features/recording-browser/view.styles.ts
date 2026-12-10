@@ -21,6 +21,7 @@ export const recordingViewStyles = css`
     overflow: hidden;
   }
   .history-content {
+    grid-row: 2;
     min-block-size: 0;
     align-self: stretch;
     overflow: hidden;

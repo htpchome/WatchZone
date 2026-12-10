@@ -6934,8 +6934,8 @@ test("switches activity and recordings through the shared media calendar", async
     "rgb(180, 180, 180)",
   );
   await page.mouse.move(0, 0);
-  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
-    "Mon, Nov 9 — Recordings",
+  await expect(recordings.locator("wzc-recording-navigation .date")).toHaveText(
+    "Mon, Nov 9",
   );
   await expect(recordings.locator(".range").first()).toHaveText(
     "10:00 AM – 10:27 AM",
@@ -6965,14 +6965,14 @@ test("switches activity and recordings through the shared media calendar", async
     });
   expect(Math.abs(recordingHeaderOffset)).toBeLessThanOrEqual(1);
   await previousRecordingDay.click();
-  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
-    "Sun, Nov 8 — Recordings",
+  await expect(recordings.locator("wzc-recording-navigation .date")).toHaveText(
+    "Sun, Nov 8",
   );
   await expect(previousRecordingDay).toBeDisabled();
   await expect(nextRecordingDay).toHaveCount(1);
   await nextRecordingDay.click();
-  await expect(recordings.locator("wzc-recording-navigation")).toContainText(
-    "Mon, Nov 9 — Recordings",
+  await expect(recordings.locator("wzc-recording-navigation .date")).toHaveText(
+    "Mon, Nov 9",
   );
   expect(
     await page
@@ -7062,8 +7062,11 @@ test("switches activity and recordings through the shared media calendar", async
   const recordingScroll = await recordingViewport.evaluate((viewport) => {
     const before = viewport.scrollTop;
     const top = viewport.getBoundingClientRect().top;
+    // A stacked header belongs to Stage; the local viewport must leave no empty row.
     const headerBottom =
-      viewport.previousElementSibling?.getBoundingClientRect().bottom ?? -1;
+      viewport.previousElementSibling?.getBoundingClientRect().bottom ??
+      viewport.parentElement?.getBoundingClientRect().top ??
+      -1;
     const firstTileGap =
       (viewport.querySelector(".tile")?.getBoundingClientRect().top ?? -1) -
       top;

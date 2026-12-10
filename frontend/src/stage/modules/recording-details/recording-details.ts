@@ -31,6 +31,7 @@ export class RecordingDetailsModule extends LitElement {
     mediaDateOwner: { attribute: false },
     mediaDate: { attribute: false },
     targetModuleId: { attribute: false },
+    stackedNavigation: { type: Boolean },
     localize: { attribute: false },
     roundedCorners: { attribute: false },
     shadows: { attribute: false },
@@ -42,6 +43,7 @@ export class RecordingDetailsModule extends LitElement {
   public mediaDate?: MediaDateContext;
   public mediaDateOwner?: object;
   public targetModuleId = "";
+  public stackedNavigation = false;
   public localize: LocalizeFunction = englishLocalize;
   public roundedCorners = true;
   public shadows = true;
@@ -147,13 +149,17 @@ export class RecordingDetailsModule extends LitElement {
   protected render() {
     const snapshot = this._day.binding.snapshot();
     return html`<div class="viewport">
-        <wzc-recording-navigation
-          .dateLabel=${formatHomeAssistantDateKey(snapshot.selectedDate, this.api?.locale)}
-          .previousDate=${this._day.adjacentDate(-1)}
-          .nextDate=${this._day.adjacentDate(1)}
-          .localize=${this.localize}
-          .locale=${this.api?.locale}
-        ></wzc-recording-navigation>
+        ${
+          this.stackedNavigation
+            ? null
+            : html` <wzc-recording-navigation
+                .dateLabel=${formatHomeAssistantDateKey(snapshot.selectedDate, this.api?.locale)}
+                .previousDate=${this._day.adjacentDate(-1)}
+                .nextDate=${this._day.adjacentDate(1)}
+                .localize=${this.localize}
+                .locale=${this.api?.locale}
+              ></wzc-recording-navigation>`
+        }
         ${this._ready && snapshot.entityId ? html`<wzc-recording-history-list class="history-content" .api=${this.api} .localize=${this.localize} .descriptor=${{ entityId: snapshot.entityId, cameraLabel: snapshot.cameraLabel, selectedDate: snapshot.selectedDate, view: "details", roundedCorners: this.roundedCorners, shadows: this.shadows }} .onReviews=${this._reviewsChanged} .includeReview=${(review: ReviewItem) => this._filter.includesReview({ classification: review.classification, labels: [...review.labels, ...review.sub_labels], reviewed: review.reviewed, startTime: review.start_time, zones: review.zones })}></wzc-recording-history-list>` : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
       </div>
       <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>`;

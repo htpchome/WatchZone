@@ -5,6 +5,7 @@ import { navigationGeometryStyles } from "./tab.styles";
 export const recordingNavigationStyles = css`
   ${navigationGeometryStyles}
   :host {
+    --wzc-recording-day-pill-size: max(36px, 2.25rem);
     display: block;
     min-inline-size: 0;
     color: var(--wzc-color-text-1);
@@ -15,14 +16,53 @@ export const recordingNavigationStyles = css`
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
+    column-gap: 8px;
+  }
+  .previous {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .next {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .navigation {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+  }
+  .navigation[hidden] {
+    display: none;
+  }
+  .date {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .with-navigation .date {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .wrapped .navigation {
+    grid-column: 1 / -1;
+  }
+  .wrapped {
+    row-gap: 8px;
+  }
+  .wrapped .previous,
+  .wrapped .next {
+    grid-row: 2;
+  }
+  .wrapped .date {
+    grid-column: 2;
+    grid-row: 2;
   }
   .day {
     appearance: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-block-size: var(--wzc-navigation-control-size);
-    min-inline-size: var(--wzc-navigation-control-size);
+    min-block-size: max(44px, var(--wzc-navigation-control-size));
+    min-inline-size: max(44px, var(--wzc-navigation-control-size));
     padding: 0;
     border: 0;
     border-radius: var(--wzc-radius-pill);
@@ -38,7 +78,7 @@ export const recordingNavigationStyles = css`
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    block-size: var(--wzc-navigation-pill-size);
+    block-size: var(--wzc-recording-day-pill-size);
     box-sizing: border-box;
     padding-inline: 0.25rem 0.65rem;
     border-radius: var(--wzc-radius-pill);
@@ -87,13 +127,25 @@ export const recordingNavigationStyles = css`
     font-weight: var(--wzc-font-weight-semibold);
     text-align: center;
   }
+  .icons-only .day-label {
+    display: none;
+  }
+  .icons-only .day .day-content {
+    inline-size: var(--wzc-recording-day-pill-size);
+    padding: 0;
+    justify-content: center;
+  }
+  .icons-only .day-circle {
+    background: transparent;
+    color: inherit;
+  }
   @container (max-width: ${responsiveWidths.narrow}) {
     .day-label {
       display: none;
     }
     .day:first-child .day-content,
     .day:last-child .day-content {
-      inline-size: var(--wzc-navigation-pill-size);
+      inline-size: var(--wzc-recording-day-pill-size);
       padding: 0;
       justify-content: center;
     }
@@ -101,5 +153,16 @@ export const recordingNavigationStyles = css`
       background: transparent;
       color: inherit;
     }
+  }
+  .row[data-measuring] .day-label {
+    display: inline;
+  }
+  .row[data-measuring] .previous .day-content {
+    inline-size: auto;
+    padding-inline: 0.25rem 0.65rem;
+  }
+  .row[data-measuring] .next .day-content {
+    inline-size: auto;
+    padding-inline: 0.65rem 0.25rem;
   }
 `;

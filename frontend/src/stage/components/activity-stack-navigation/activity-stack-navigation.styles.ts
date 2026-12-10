@@ -30,6 +30,11 @@ export const activityStackNavigationStyles = [
       inline-size: 100%;
     }
 
+    wzc-recording-navigation {
+      display: block;
+      inline-size: 100%;
+    }
+
     .stage-stack-tabs {
       display: flex;
       inline-size: 100%;

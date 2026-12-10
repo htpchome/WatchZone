@@ -33,7 +33,8 @@ import { activityBadgePresentations } from "../../../ui/activity-list/badge-pres
 import type { ActivityTypeBadge } from "../../../ui/activity-list";
 import "../../../ui/badge";
 import { renderIcon } from "../../../ui/icons";
-import { reviewDialogBaseStyles } from "./review-dialog.styles";
+import { modalDialogStyles } from "../../../ui/modal-dialog.styles";
+import { ModalDialogInputController } from "../../../ui/modal-dialog-input.controller";
 import { reviewTrackingDialogStyles } from "./review-tracking-dialog.styles";
 
 export interface ReviewTrackingDialogModel {
@@ -63,6 +64,7 @@ export class ReviewTrackingDialog extends LitElement {
 
   private _activeEventId?: string;
   private _activeEventPlacement: "above" | "below" = "below";
+  private readonly _modalInput = new ModalDialogInputController(this);
   private readonly _bottomSheet = new BottomSheetController(
     () => CLIENT_PROFILE.isPhone,
     () => this.renderRoot.querySelector("dialog"),
@@ -72,6 +74,7 @@ export class ReviewTrackingDialog extends LitElement {
   protected render() {
     const model = this.model;
     return html`<dialog
+      data-media-touch-ignore
       class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
       aria-labelledby="tracking-heading"
       @cancel=${this._close}
@@ -429,7 +432,7 @@ export class ReviewTrackingDialog extends LitElement {
   };
 
   static styles = [
-    reviewDialogBaseStyles,
+    modalDialogStyles,
     reviewTrackingDialogStyles,
     bottomSheetStyles,
   ];

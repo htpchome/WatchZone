@@ -45,11 +45,20 @@ const event: EventItem = {
   thumbnail_url: "/thumbnail.jpg",
   zones: ["driveway"],
 };
-function fixture(callWS = vi.fn().mockResolvedValue({ items: [event] })) {
+function fixture(
+  callWS = vi.fn().mockResolvedValue({ items: [event] }),
+  recordingCalls = vi.fn().mockResolvedValue({
+    days: ["1969-12-29", "1970-01-01", "1970-01-04"],
+    hours: [],
+  }),
+) {
   const updates: ((payload: unknown) => void)[] = [];
   const unsubscribe = vi.fn();
   const api = {
-    callWS,
+    callWS: (request: { type: string }) =>
+      request.type === "camera_optics/recordings/list"
+        ? recordingCalls(request)
+        : callWS(request),
     identity: {},
     locale: { language: "en", time_zone: "UTC" },
     resolveUrl: (path: string) => `https://ha.local${path}`,
@@ -86,6 +95,7 @@ function fixture(callWS = vi.fn().mockResolvedValue({ items: [event] })) {
     module,
     api,
     callWS,
+    recordingCalls,
     updates,
     unsubscribe,
     selection,
@@ -163,6 +173,193 @@ describe("standalone recording Events", () => {
       }),
     );
   });
+  it("navigates sparse retained recording days while keeping actual event queries", async () => {
+    const callWS = vi.fn(async (request: { selected_date: string }) => ({
+      items: [
+        {
+          ...event,
+          id: request.selected_date,
+          start_time:
+            Date.parse(`${request.selected_date}T00:00:00Z`) / 1000 + 100,
+        },
+      ],
+    }));
+    const f = fixture(callWS);
+    await rows(f.module, 1);
+    const available = vi.fn();
+    const unsubscribe = f.dates.subscribeAvailableDates(
+      "camera.front",
+      available,
+    );
+    await vi.waitFor(() =>
+      expect(available).toHaveBeenLastCalledWith([
+        "1969-12-29",
+        "1970-01-01",
+        "1970-01-04",
+      ]),
+    );
+    const buttons = () =>
+      f.module
+        .shadowRoot!.querySelector("wzc-recording-navigation")!
+        .shadowRoot!.querySelectorAll<HTMLButtonElement>(".day");
+    buttons()[0]!.click();
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "camera_optics/events/list",
+          selected_date: "1969-12-29",
+        }),
+      ),
+    );
+    await rows(f.module, 1);
+    expect(f.dates.selectedDate("camera.front")).toBe("1969-12-29");
+    expect(buttons()[0]!.disabled).toBe(true);
+    buttons()[1]!.click();
+    await vi.waitFor(() =>
+      expect(f.dates.selectedDate("camera.front")).toBe("1970-01-01"),
+    );
+    await f.module.updateComplete;
+    buttons()[1]!.click();
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "camera_optics/events/list",
+          selected_date: "1970-01-04",
+        }),
+      ),
+    );
+    expect(available).toHaveBeenLastCalledWith([
+      "1969-12-29",
+      "1970-01-01",
+      "1970-01-04",
+    ]);
+    expect(f.recordingCalls).toHaveBeenCalledWith(
+      expect.objectContaining({ selected_date: "1970-01-04" }),
+    );
+    unsubscribe();
+  });
+
+  it("keeps actual Events usable when recording-day availability fails", async () => {
+    const recordingCalls = vi
+      .fn()
+      .mockRejectedValue(new Error("Recording availability unavailable"));
+    const f = fixture(
+      vi.fn().mockResolvedValue({ items: [event] }),
+      recordingCalls,
+    );
+    await rows(f.module, 1);
+    expect(
+      root(f.module)?.querySelector('[data-event-id="event-1"]'),
+    ).not.toBeNull();
+    const nav = f.module.shadowRoot!.querySelector("wzc-recording-navigation")!;
+    await vi.waitFor(() =>
+      expect(
+        [...nav.shadowRoot!.querySelectorAll<HTMLButtonElement>(".day")].every(
+          (button) => button.disabled,
+        ),
+      ).toBe(true),
+    );
+    expect(recordingCalls).toHaveBeenCalledOnce();
+  });
+
+  it("browses the selected group day without replacing the calendar baseline", async () => {
+    const callWS = vi.fn(
+      async (request: { entity_id: string; selected_date: string }) => ({
+        items: [
+          {
+            ...event,
+            id: `${request.entity_id}:${request.selected_date}`,
+            start_time:
+              Date.parse(`${request.selected_date}T00:00:00Z`) / 1000 + 100,
+          },
+        ],
+      }),
+    );
+    const f = fixture(callWS);
+    await rows(f.module, 1);
+    f.selection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        activeEntityIds: ["camera.front", "camera.back"],
+        activeSelectionId: "group:front-back",
+        items: [
+          {
+            entityId: "group:front-back",
+            entityIds: ["camera.front", "camera.back"],
+            label: "Group",
+          },
+        ],
+      },
+      vi.fn(),
+    );
+    await rows(f.module, 2);
+    const nav = f.module.shadowRoot!.querySelector("wzc-recording-navigation")!;
+    nav.shadowRoot!.querySelectorAll<HTMLButtonElement>(".day")[1]!.click();
+    await vi.waitFor(() =>
+      expect(callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity_id: "camera.back",
+          selected_date: "1970-01-04",
+        }),
+      ),
+    );
+    await rows(f.module, 2);
+    expect(f.dates.selectedDate("group:front-back")).toBe("1970-01-04");
+    expect(f.dates.selectedDate("camera.front")).toBe("1970-01-01");
+    expect(f.recordingCalls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entity_id: "camera.front",
+        selected_date: "1970-01-04",
+      }),
+    );
+    f.module.remove();
+    await Promise.resolve();
+    expect(f.dates.selectedDate("group:front-back")).toBe("1970-01-01");
+  });
+
+  it("omits its private header when the stack presents navigation", async () => {
+    const f = fixture();
+    await rows(f.module, 1);
+    expect(
+      f.module.shadowRoot!.querySelector("wzc-recording-navigation"),
+    ).not.toBeNull();
+    f.module.stackedNavigation = true;
+    await f.module.updateComplete;
+    expect(
+      f.module.shadowRoot!.querySelector("wzc-recording-navigation"),
+    ).toBeNull();
+    expect(root(f.module)?.querySelectorAll(".event-tile")).toHaveLength(1);
+    f.module.stackedNavigation = false;
+    await f.module.updateComplete;
+    expect(
+      f.module.shadowRoot!.querySelector("wzc-recording-navigation"),
+    ).not.toBeNull();
+  });
+
+  it("stops retained-day refresh when disconnected", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      const today = new Date().toISOString().slice(0, 10);
+      f.dates.select(today);
+      await vi.advanceTimersByTimeAsync(0);
+      await f.module.updateComplete;
+      expect(f.recordingCalls).toHaveBeenCalled();
+      const before = f.recordingCalls.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(f.recordingCalls).toHaveBeenCalledTimes(before + 1);
+      f.module.remove();
+      await Promise.resolve();
+      const after = f.recordingCalls.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(f.recordingCalls).toHaveBeenCalledTimes(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("falls back from thumbnail to snapshot and then the camera placeholder", async () => {
     const f = fixture();
     await rows(f.module, 1);

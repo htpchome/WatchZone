@@ -15,9 +15,9 @@ let definitionPromise: Promise<void> | undefined;
 
 export const componentDefinition: ComponentDefinition<
   ActivityStackNavigationConfig,
-  "moduleStackNavigation"
+  "moduleStackNavigation" | "cameraSelection" | "mediaDate"
 > = {
-  contextKeys: ["moduleStackNavigation"],
+  contextKeys: ["moduleStackNavigation", "cameraSelection", "mediaDate"],
   type: ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
   createElement: () => document.createElement(ACTIVITY_STACK_NAVIGATION_TAG),
   define: () =>
@@ -29,6 +29,13 @@ export const componentDefinition: ComponentDefinition<
     const navigation = element as ActivityStackNavigationComponent;
     navigation.localize = context.localize ?? englishLocalize;
     navigation.navigationContext = context.moduleStackNavigation;
+    navigation.cameraSelection = context.cameraSelection;
+    navigation.mediaDate = context.mediaDate;
+    navigation.locale = context.api?.locale;
+    navigation.dayNavigationOwner =
+      context.stackNavigationId === config.targetStackId
+        ? context.mediaDateOwner
+        : undefined;
     navigation.targetStackId = config.targetStackId;
     navigation.presentation = config.presentation ?? "icons";
   },
