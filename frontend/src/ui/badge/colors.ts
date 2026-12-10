@@ -49,6 +49,7 @@ const COLOR_FAMILIES: Readonly<Record<BadgeColor, string>> = {
  * palette entry so the same object is presented consistently throughout WZC.
  */
 export const OBJECT_BADGE_COLORS: Readonly<Record<string, BadgeColor>> = {
+  on_demand: "orange",
   person: "blue",
   car: "purple",
   motion: "amber",

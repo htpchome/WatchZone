@@ -140,12 +140,11 @@ async def test_stale_owner_cannot_end_a_different_native_recording(
         patch.object(adapter, "_source", AsyncMock(return_value=_source())),
         patch.object(adapter, "async_request_json", request),
     ):
-        assert (
+        with pytest.raises(HomeAssistantError, match="verify scheduled recording"):
             await provider.async_set_recording(
                 hass, "camera.front", False, "old-owned-id"
             )
-        ).recording
-    assert request.await_count == 1
+    assert request.await_count == 2
     assert request.call_args.args[2] == "GET"
 
 
@@ -554,3 +553,46 @@ async def test_external_stop_verification_is_not_delayed_by_old_stop_tombstones(
             await provider.async_get_recording_state(hass, "camera.front")
         ).recording
     assert verified[-1] == "external-current"
+
+
+async def test_restored_deadline_verifies_exact_capture_before_stopping(
+    hass: HomeAssistant,
+):
+    provider = adapter.FrigateCameraRecordingProvider()
+    request = AsyncMock(
+        side_effect=[[], [_event(event_id="restored")], {"success": True}]
+    )
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+    ):
+        state = await provider.async_set_recording(
+            hass, "camera.front", False, "restored"
+        )
+    assert not state.recording
+    assert request.await_args_list[1].kwargs["params"]["event_id"] == "restored"
+    assert request.await_args_list[2].args[2:] == ("PUT", "api/events/restored/end")
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        [{"id": "restored", "camera": "other", "label": "on_demand", "end_time": None}],
+    ],
+)
+async def test_restored_deadline_cannot_accept_missing_or_foreign_capture(
+    hass: HomeAssistant, rows
+):
+    provider = adapter.FrigateCameraRecordingProvider()
+    request = AsyncMock(return_value=rows)
+    with (
+        patch.object(adapter, "_source", AsyncMock(return_value=_source())),
+        patch.object(adapter, "async_request_json", request),
+    ):
+        with pytest.raises(
+            HomeAssistantError, match="verify scheduled recording|does not belong"
+        ):
+            await provider.async_set_recording(hass, "camera.front", False, "restored")
+    assert request.await_count <= 2
+    assert all(call.args[2] == "GET" for call in request.await_args_list)

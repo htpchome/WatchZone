@@ -67,7 +67,9 @@ async def test_close_does_not_stop_ongoing_native_recording(
     assert not connection.subscriptions
     _close(connection)
     await hass.async_block_till_done()
-    service.async_set_recording.assert_awaited_once_with("camera.front", True, None)
+    service.async_set_recording.assert_awaited_once_with(
+        "camera.front", True, None, duration_seconds=None
+    )
 
 
 async def test_close_during_start_does_not_cancel_late_recording(
@@ -78,7 +80,7 @@ async def test_close_during_start_does_not_cancel_late_recording(
     service = Mock(async_set_recording=AsyncMock(side_effect=lambda *_args: result))
 
     # AsyncMock returns an awaitable side effect result as-is; explicitly await it.
-    async def start(*_args):
+    async def start(*_args, **_kwargs):
         return await result
 
     service = Mock(async_set_recording=AsyncMock(side_effect=start))
@@ -87,7 +89,9 @@ async def test_close_during_start_does_not_cancel_late_recording(
     _close(connection)
     result.set_result(_snapshot("late"))
     await task
-    service.async_set_recording.assert_awaited_once_with("camera.front", True, None)
+    service.async_set_recording.assert_awaited_once_with(
+        "camera.front", True, None, duration_seconds=None
+    )
     assert not connection.subscriptions
 
 
@@ -100,5 +104,7 @@ async def test_explicit_stop_from_another_connection_ends_native_recording(
     )
     await _command(hass, first, service)
     await _command(hass, second, service, False)
-    service.async_set_recording.assert_awaited_with("camera.front", False, None)
+    service.async_set_recording.assert_awaited_with(
+        "camera.front", False, None, duration_seconds=None
+    )
     assert not first.subscriptions and not second.subscriptions

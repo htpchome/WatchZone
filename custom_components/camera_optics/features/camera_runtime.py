@@ -26,6 +26,7 @@ from ..providers.camera import (
     CameraRuntimeProvider,
     CameraRuntimeState,
 )
+from .recording_schedules import RecordingSchedules
 
 _STORAGE_KEY = f"{DOMAIN}.camera_suspensions"
 _STORAGE_VERSION = 1
@@ -83,6 +84,9 @@ class CameraRuntimeService:
         self._snapshot_failures: set[str] = set()
         self._recording_cache: dict[str, tuple[CameraRecordingState, bool]] = {}
         self._recording_locks: dict[str, asyncio.Lock] = {}
+        self._recording_schedules = RecordingSchedules(
+            hass, self._async_stop_scheduled_recording
+        )
         self._closed = False
 
     async def async_wait_ready(self, entity_id: str) -> bool:
@@ -101,6 +105,7 @@ class CameraRuntimeService:
 
     async def async_setup(self) -> None:
         """Restore persisted resume schedules and reconcile provider truth."""
+        await self._recording_schedules.async_setup()
         stored = await self._store.async_load() or {}
         raw_schedules = stored.get("schedules", stored.get("intents", {}))
         if isinstance(raw_schedules, dict):
@@ -189,20 +194,30 @@ class CameraRuntimeService:
             )
 
     async def async_set_recording(
-        self, entity_id: str, recording: bool, recording_id: str | None = None
+        self,
+        entity_id: str,
+        recording: bool,
+        recording_id: str | None = None,
+        *,
+        duration_seconds: int | None = None,
     ) -> CameraRuntimeSnapshot:
         """Serialize shared recording commands without changing live sessions."""
+        if duration_seconds is not None and not recording:
+            raise HomeAssistantError("Duration is only valid when starting a recording")
         entry = er.async_get(self._hass).async_get(entity_id)
         provider = self._providers.camera_recording(entry.platform) if entry else None
         if provider is None:
             raise HomeAssistantError("On-demand recording is not supported")
         async with self._recording_locks.setdefault(entity_id, asyncio.Lock()):
-            # Resolve unrelated runtime state before creating an indefinite event.
+            # Resolve unrelated runtime state before creating a native event.
             # No provider read after acceptance may prevent delivery of its ID.
             base = await self._async_runtime_snapshot(entity_id)
             try:
                 state = await provider.async_set_recording(
-                    self._hass, entity_id, recording, recording_id
+                    self._hass,
+                    entity_id,
+                    recording,
+                    recording_id,
                 )
             except HomeAssistantError:
                 cached = self._recording_cache.get(entity_id)
@@ -210,6 +225,23 @@ class CameraRuntimeService:
                     self._recording_cache[entity_id] = (cached[0], False)
                 self._start_snapshot_notification(entity_id)
                 raise
+            if recording and duration_seconds is not None and state.recording_id:
+                try:
+                    await self._recording_schedules.async_add(
+                        entity_id,
+                        state.recording_id,
+                        dt_util.utcnow() + timedelta(seconds=duration_seconds),
+                    )
+                except Exception as err:
+                    # A failed durable timer must not leave the new capture indefinite.
+                    await provider.async_set_recording(
+                        self._hass, entity_id, False, state.recording_id
+                    )
+                    raise HomeAssistantError(
+                        "Unable to save recording duration"
+                    ) from err
+            elif not recording:
+                await self._recording_schedules.async_remove(entity_id, recording_id)
             self._recording_cache[entity_id] = (state, True)
             snapshot = replace(
                 base,
@@ -219,6 +251,11 @@ class CameraRuntimeService:
             )
             self._notify_subscribers(entity_id, snapshot)
             return replace(snapshot, recording_id=state.recording_id)
+
+    async def _async_stop_scheduled_recording(
+        self, entity_id: str, recording_id: str
+    ) -> None:
+        await self.async_set_recording(entity_id, False, recording_id)
 
     async def async_set_suspended(
         self,
@@ -351,6 +388,7 @@ class CameraRuntimeService:
     async def async_close(self) -> None:
         """Cancel timers, listeners, and reconciliation tasks."""
         self._closed = True
+        await self._recording_schedules.async_close()
         self._recording_cache.clear()
         self._recording_locks.clear()
         for cancel in self._timers.values():

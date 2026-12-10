@@ -278,8 +278,65 @@ class FrigateCameraRecordingProvider:
             # One fresh shared query catches recordings started in Frigate or
             # another browser, without ten repeated read-after-write requests.
             known = instance.known_events.get(recording_id) if recording_id else None
+            refreshed = False
+            if (
+                not recording
+                and recording_id
+                and known is None
+                and recording_id not in instance.stopped_events
+            ):
+                await self._refresh(hass, source, instance, force=True)
+                refreshed = True
+                known = instance.known_events.get(recording_id)
             if known is not None and known["camera"] != source.camera_name:
                 raise HomeAssistantError("Recording does not belong to this camera")
+            if (
+                not recording
+                and recording_id
+                and known is None
+                and recording_id not in instance.stopped_events
+            ):
+                # A durable deadline can outlive this provider's in-memory discovery.
+                # Verify ownership by exact ID; an empty/stale active list cannot
+                # acknowledge completion and discard that deadline.
+                rows = await async_request_json(
+                    hass,
+                    source,
+                    "GET",
+                    "api/events",
+                    params={
+                        "event_id": recording_id,
+                        "include_thumbnails": "0",
+                        "limit": "1",
+                    },
+                    bypass_cache=True,
+                )
+                verified = (
+                    next(
+                        (
+                            row
+                            for row in rows
+                            if isinstance(row, dict)
+                            and row.get("id") == recording_id
+                            and row.get("camera") == source.camera_name
+                            and row.get("label") == _NATIVE_LABEL
+                        ),
+                        None,
+                    )
+                    if isinstance(rows, list)
+                    else None
+                )
+                if verified is None:
+                    raise HomeAssistantError("Unable to verify scheduled recording")
+                if verified.get("end_time") is None:
+                    if (
+                        len(instance.known_events) + len(instance.stopped_events)
+                        >= _EVENT_LIMIT
+                    ):
+                        raise HomeAssistantError("Too many active on-demand recordings")
+                    instance.known_events[recording_id] = verified
+                    instance.events.append(verified)
+                    known = verified
             # Retained camera IDs are already validated. Explicit camera Stop
             # must not depend on a successful discovery read to end those IDs.
             stop_known = not recording and (
@@ -292,7 +349,7 @@ class FrigateCameraRecordingProvider:
                     )
                 )
             )
-            if not stop_known:
+            if not stop_known and not refreshed:
                 await self._refresh(hass, source, instance, force=True)
             active = [
                 row for row in instance.events if row["camera"] == source.camera_name

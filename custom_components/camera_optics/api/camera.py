@@ -133,6 +133,9 @@ async def ws_camera_runtime_set(
         vol.Required("type"): f"{DOMAIN}/camera/recording/set",
         vol.Required("entity_id"): cv.entity_id,
         vol.Required("recording"): bool,
+        vol.Optional("duration_seconds"): vol.All(
+            vol.Coerce(int), vol.Range(min=60, max=24 * 60 * 60)
+        ),
         vol.Optional("recording_id"): vol.All(cv.string, vol.Length(min=1, max=200)),
     }
 )
@@ -144,7 +147,10 @@ async def ws_camera_recording_set(
     try:
         _require_entity_permission(connection, msg["entity_id"], POLICY_CONTROL)
         snapshot = await runtime_from_hass(hass).camera_runtime.async_set_recording(
-            msg["entity_id"], msg["recording"], msg.get("recording_id")
+            msg["entity_id"],
+            msg["recording"],
+            msg.get("recording_id"),
+            duration_seconds=msg.get("duration_seconds"),
         )
     except HomeAssistantError as err:
         send_api_error(

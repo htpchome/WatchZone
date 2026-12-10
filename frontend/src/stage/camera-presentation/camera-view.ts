@@ -5,6 +5,9 @@ import {
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_RECORDING_TOGGLE_EVENT,
   CAMERA_SUSPEND_DIALOG_TAG,
+  CAMERA_RECORDING_DIALOG_TAG,
+  CAMERA_RECORDING_CONFIRM_EVENT,
+  CAMERA_RECORDING_CANCEL_EVENT,
   CAMERA_VIEW_TAG,
   MEDIA_VOLUME_CHANGE_EVENT,
   TOAST_REGION_TAG,
@@ -44,11 +47,16 @@ import {
 } from "./stage-resize.controller";
 import type { CameraSuspendConfirmDetail } from "./suspend-dialog";
 import "./suspend-dialog";
+import "./recording-dialog";
+import type { CameraRecordingConfirmDetail } from "./recording-dialog";
 
 const volumeChangeEvent = unsafeStatic(MEDIA_VOLUME_CHANGE_EVENT);
 const recordingToggleEvent = unsafeStatic(CAMERA_RECORDING_TOGGLE_EVENT);
 const presentationTag = unsafeStatic(CAMERA_LIVE_PRESENTATION_TAG);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
+const recordingDialogTag = unsafeStatic(CAMERA_RECORDING_DIALOG_TAG);
+const recordingConfirmEvent = unsafeStatic(CAMERA_RECORDING_CONFIRM_EVENT);
+const recordingCancelEvent = unsafeStatic(CAMERA_RECORDING_CANCEL_EVENT);
 const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 
 /** Owns one camera view's live, runtime, audio, and stage presentation. */
@@ -117,6 +125,8 @@ export class CameraView extends LitElement {
     (size) => this._handleStageSizeChange(size),
   );
   private _suspendDialogActive = false;
+  private _recordingDialogActive = false;
+  private _recordingDialogEntity?: string;
   private readonly _recording = new CameraRecordingController(this, (message) =>
     this._toasts.error(message ?? this.localize("media_player.load_failed"), {
       key: "recording-stage",
@@ -158,6 +168,13 @@ export class CameraView extends LitElement {
   }
 
   protected willUpdate(): void {
+    if (
+      this._recordingDialogActive &&
+      (!this.active ||
+        this._recordingDialogEntity !== this.entityId ||
+        this._recording.active)
+    )
+      this._recordingDialogActive = false;
     this._recording.configure(
       this.cameraSession,
       this.connect && this.entityId ? [this.entityId] : [],
@@ -278,6 +295,9 @@ export class CameraView extends LitElement {
         >
           ${renderIcon("chevronDown")}
         </button>
+        <${recordingDialogTag} .active=${this._recordingDialogActive} .currentRecording=${this.recordingActive}
+          .pending=${this.recordingPending} .localize=${this.localize}
+          @${recordingConfirmEvent}=${this._confirmRecording} @${recordingCancelEvent}=${this._cancelRecording}></${recordingDialogTag}>
         <${suspendDialogTag}
           .active=${this._suspendDialogActive}
           .currentSuspended=${suspended}
@@ -437,7 +457,10 @@ export class CameraView extends LitElement {
   public get recordingPending(): boolean {
     return this._runtime.recordingPending;
   }
-  public async setRecording(recording: boolean): Promise<void> {
+  public async setRecording(
+    recording: boolean,
+    durationSeconds?: number,
+  ): Promise<void> {
     if (
       !this.recordingSupported ||
       !this.recordingAvailable ||
@@ -446,7 +469,7 @@ export class CameraView extends LitElement {
       return;
     const entityId = this.entityId;
     try {
-      await this._runtime.setRecording(recording);
+      await this._runtime.setRecording(recording, durationSeconds);
       if (entityId !== this.entityId) return;
       this._toasts.success(
         this.localize(
@@ -462,7 +485,32 @@ export class CameraView extends LitElement {
     }
   }
   private readonly _handleRecordingToggle = (): void => {
-    void this.setRecording(!this.recordingActive);
+    if (
+      !this.recordingSupported ||
+      !this.recordingAvailable ||
+      this.recordingPending
+    )
+      return;
+    this._recordingDialogEntity = this.entityId;
+    this._recordingDialogActive = true;
+    this.requestUpdate();
+  };
+
+  private readonly _cancelRecording = (): void => {
+    if (this.recordingPending) return;
+    this._recordingDialogActive = false;
+    this.requestUpdate();
+  };
+  private readonly _confirmRecording = (
+    event: CustomEvent<CameraRecordingConfirmDetail>,
+  ): void => {
+    if (this.recordingPending) return;
+    this._recordingDialogActive = false;
+    this.requestUpdate();
+    void this.setRecording(
+      event.detail.recording,
+      event.detail.durationSeconds,
+    );
   };
 
   public get suspendPending(): boolean {

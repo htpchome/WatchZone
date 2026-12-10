@@ -50,10 +50,14 @@ export function setCameraRecording(
   api: HomeAssistantApi,
   entityId: string,
   recording: boolean,
+  durationSeconds?: number,
 ): Promise<CameraRuntimeSnapshot> {
   return api.callWS<CameraRuntimeSnapshot>({
     type: `${INTEGRATION_ID}/camera/recording/set`,
     entity_id: entityId,
     recording,
+    ...(durationSeconds === undefined
+      ? {}
+      : { duration_seconds: durationSeconds }),
   });
 }

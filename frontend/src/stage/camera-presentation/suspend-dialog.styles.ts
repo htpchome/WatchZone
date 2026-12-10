@@ -1,176 +1,18 @@
 import { css } from "lit";
-
 export const cameraSuspendDialogStyles = css`
-  dialog {
-    background: var(--wzc-task-dialog-background);
-    border-radius: var(--wzc-task-dialog-radius);
-    box-shadow: var(--wzc-task-dialog-shadow);
-    backdrop-filter: var(--wzc-task-dialog-backdrop-filter);
-  }
-
-  form {
-    display: grid;
-    gap: 1rem;
-    padding: clamp(1rem, 5cqi, 1.5rem);
-  }
-
-  h2,
-  p {
-    margin: 0;
-  }
-
-  .description {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: 0.75rem;
-  }
-
-  dialog.wzc-phone-bottom-sheet {
-    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
-  }
-
-  .dialog-icon {
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-  }
-
   .dialog-icon.suspend {
     color: var(--wzc-color-error);
     background: var(--wzc-color-fill-error-quiet);
   }
-
   .dialog-icon.resume {
     color: var(--wzc-color-success);
     background: var(--wzc-color-fill-success-quiet);
   }
-
-  .dialog-icon svg {
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
-    fill: currentColor;
-  }
-
-  p {
-    color: var(--wzc-color-text-2);
-    line-height: 1.45;
-  }
-
   .warning {
     padding: 0.75rem;
     color: var(--wzc-suspend-warning-color);
     background: var(--wzc-suspend-warning-background);
     border: 1px solid var(--wzc-suspend-warning-border-color);
     border-radius: var(--wzc-radius-medium);
-  }
-
-  .timer-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-block-size: 2.75rem;
-  }
-
-  .timer-switch {
-    position: relative;
-    display: block;
-    box-sizing: border-box;
-    inline-size: 2.75rem;
-    block-size: 1.5rem;
-    margin: 0;
-    appearance: none;
-    background: var(--wzc-color-surface-secondary);
-    border: 1px solid var(--wzc-color-border-control);
-    border-radius: var(--wzc-radius-pill);
-    cursor: pointer;
-  }
-
-  .timer-switch input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .timer-knob {
-    position: absolute;
-    inset-block-start: 0.1875rem;
-    inset-inline-start: 0.1875rem;
-    inline-size: 1rem;
-    block-size: 1rem;
-    background: var(--wzc-color-text-2);
-    border-radius: 50%;
-  }
-
-  .timer-switch.enabled {
-    background: var(--wzc-color-primary);
-    border-color: var(--wzc-color-primary);
-  }
-
-  .timer-switch.enabled .timer-knob {
-    inset-inline-start: calc(100% - 1.1875rem);
-    background: var(--wzc-color-text-reversed);
-  }
-
-  .timer-switch:focus-within {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 2px;
-  }
-
-  label {
-    color: var(--wzc-color-text-2);
-    font-size: var(--wzc-font-size-small);
-  }
-
-  footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-block-start: 0.25rem;
-  }
-
-  button {
-    min-block-size: 2.5rem;
-    padding-inline: 1rem;
-    color: var(--wzc-color-text-1);
-    background: transparent;
-    border: 1px solid var(--wzc-color-border-control);
-    border-radius: var(--wzc-radius-medium);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button.primary {
-    color: var(--wzc-color-on-error);
-    background: var(--wzc-color-fill-error);
-    border-color: var(--wzc-color-border-danger);
-  }
-
-  button.resume {
-    color: var(--wzc-color-on-success);
-    background: var(--wzc-color-fill-success);
-    border-color: var(--wzc-color-success);
-  }
-
-  footer button[type="button"] {
-    background: var(--wzc-color-surface-secondary);
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  input:disabled {
-    cursor: not-allowed;
   }
 `;

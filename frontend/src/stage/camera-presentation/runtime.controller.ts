@@ -86,7 +86,10 @@ export class CameraRuntimeController implements ReactiveController {
     }
   }
 
-  public async setRecording(recording: boolean): Promise<void> {
+  public async setRecording(
+    recording: boolean,
+    durationSeconds?: number,
+  ): Promise<void> {
     if (!this._api || !this._entityId || this._recordingCommand) return;
     const command = Symbol("recording");
     this._recordingCommand = command;
@@ -97,6 +100,7 @@ export class CameraRuntimeController implements ReactiveController {
         this._api,
         this._entityId,
         recording,
+        durationSeconds,
       );
       if (generation === this._generation) this._snapshot = snapshot;
     } finally {

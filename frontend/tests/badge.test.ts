@@ -34,6 +34,8 @@ describe("badge system", () => {
 
   it("keeps known and unknown object colors deterministic", () => {
     expect(OBJECT_BADGE_COLORS.person).toBe("blue");
+    expect(badgeColorForLabel("On_demand")).toBe("orange");
+    expect(badgeColorForLabel("ON DEMAND")).toBe("orange");
     expect(badgeColorForLabel("Person-Verified")).toBe("indigo");
     expect(badgeColorForLabel("CAT")).toBe("pink");
     expect(badgeColorForLabel("Northern Cardinal")).toBe("red");

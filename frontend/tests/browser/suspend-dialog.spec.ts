@@ -288,6 +288,14 @@ test("automatic resume defaults to one minute and uses the duration wheels", asy
   await minutes.press("Enter");
   await expect(dialog).toBeVisible();
   expect(await commandCount(page)).toBe(0);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await open(page);
+  await expect(dialog.getByRole("switch")).not.toBeChecked();
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(0);
+  await dialog.getByRole("switch").check();
+  await expect(minutes).toHaveValue("01");
+  await minutes.fill("2");
+  await minutes.press("Tab");
   await dialog
     .getByRole("button", { name: "Suspend camera", exact: true })
     .click();

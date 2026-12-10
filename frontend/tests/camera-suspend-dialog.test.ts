@@ -91,6 +91,25 @@ async function fixture(phone = false) {
 }
 
 describe("Suspend confirmation lifecycle", () => {
+  it("resets automatic resume and duration on each opening", async () => {
+    const f = await fixture();
+    f.dialog.querySelector("wzc-duration-control")!.dispatchEvent(
+      new CustomEvent("wzc-duration-control-change", {
+        detail: { enabled: true, value: 5 },
+      }),
+    );
+    await f.element.updateComplete;
+    f.element.active = false;
+    await f.element.updateComplete;
+    f.element.active = true;
+    await f.element.updateComplete;
+    const control = f.dialog.querySelector("wzc-duration-control")!;
+    await control.updateComplete;
+    expect(control.enabled).toBe(false);
+    expect(control.value).toBe(1);
+    expect(control.shadowRoot!.querySelector("wzc-duration-picker")).toBeNull();
+  });
+
   it.each([
     [1, 60],
     [2, 120],
@@ -98,20 +117,23 @@ describe("Suspend confirmation lifecycle", () => {
     "defaults to one minute and submits %s minute(s) as %s seconds",
     async (minutes, seconds) => {
       const f = await fixture();
-      const toggle = f.dialog.querySelector<HTMLInputElement>(
+      const duration = f.dialog.querySelector("wzc-duration-control")!;
+      await duration.updateComplete;
+      const toggle = duration.shadowRoot!.querySelector<HTMLInputElement>(
         'input[role="switch"]',
       )!;
       toggle.checked = true;
       toggle.dispatchEvent(new Event("change"));
       await f.element.updateComplete;
-      const picker = f.dialog.querySelector("wzc-duration-picker")!;
+      await duration.updateComplete;
+      const picker = duration.shadowRoot!.querySelector("wzc-duration-picker")!;
       await picker.updateComplete;
       expect(picker.value).toBe(1);
       expect(picker.min).toBe(1);
       if (minutes !== 1)
-        picker.dispatchEvent(
-          new CustomEvent("wzc-duration-picker-change", {
-            detail: { value: minutes },
+        duration.dispatchEvent(
+          new CustomEvent("wzc-duration-control-change", {
+            detail: { enabled: true, value: minutes },
           }),
         );
       f.dialog

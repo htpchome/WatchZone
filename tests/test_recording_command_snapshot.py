@@ -64,7 +64,7 @@ async def test_command_returns_accepted_state_without_post_write_reads(
             raise HomeAssistantError("runtime became unavailable")
         return CameraRuntimeState(True, "example", True, False)
 
-    async def change(*_args):
+    async def change(*_args, **_kwargs):
         sequence.append("recording")
         return CameraRecordingState(True, active, "created" if active else None)
 
@@ -94,5 +94,72 @@ async def test_runtime_failure_happens_before_recording_mutation(
         with pytest.raises(HomeAssistantError, match="offline"):
             await service.async_set_recording(entity_id, True)
         recording.async_set_recording.assert_not_awaited()
+    finally:
+        await service.async_close()
+
+
+async def test_timed_start_persists_exact_id_and_stop_rejects_duration(
+    hass: HomeAssistant,
+) -> None:
+    service, entity_id, _runtime, recording = _service(hass)
+    recording.async_set_recording.return_value = CameraRecordingState(
+        True, True, "timed"
+    )
+    schedules = service._recording_schedules
+    schedules._store.async_save = AsyncMock()
+    try:
+        await service.async_set_recording(entity_id, True, duration_seconds=300)
+        recording.async_set_recording.assert_awaited_once_with(
+            hass, entity_id, True, None
+        )
+        assert (entity_id, "timed") in schedules._deadlines
+        schedules._store.async_save.assert_awaited_once()
+        with pytest.raises(HomeAssistantError, match="Duration"):
+            await service.async_set_recording(entity_id, False, duration_seconds=300)
+        assert recording.async_set_recording.await_count == 1
+    finally:
+        await service.async_close()
+
+
+async def test_timer_storage_failure_ends_only_the_new_capture(
+    hass: HomeAssistant,
+) -> None:
+    service, entity_id, _runtime, recording = _service(hass)
+    recording.async_set_recording.side_effect = [
+        CameraRecordingState(True, True, "new"),
+        CameraRecordingState(True, False),
+    ]
+    service._recording_schedules._store.async_save = AsyncMock(
+        side_effect=OSError("disk full")
+    )
+    try:
+        with pytest.raises(HomeAssistantError, match="save recording duration"):
+            await service.async_set_recording(entity_id, True, duration_seconds=120)
+        assert recording.async_set_recording.await_args_list[-1].args == (
+            hass,
+            entity_id,
+            False,
+            "new",
+        )
+        assert not service._recording_schedules._timers
+    finally:
+        await service.async_close()
+
+
+async def test_explicit_early_stop_retires_the_deadline(hass: HomeAssistant) -> None:
+    service, entity_id, _runtime, recording = _service(hass)
+    recording.async_set_recording.side_effect = [
+        CameraRecordingState(True, True, "new"),
+        CameraRecordingState(True, False),
+    ]
+    service._recording_schedules._store.async_save = AsyncMock()
+    try:
+        await service.async_set_recording(entity_id, True, duration_seconds=300)
+        await service.async_set_recording(entity_id, False)
+        assert not service._recording_schedules._deadlines
+        assert not service._recording_schedules._timers
+        assert service._recording_schedules._store.async_save.await_args.args == (
+            {"deadlines": []},
+        )
     finally:
         await service.async_close()

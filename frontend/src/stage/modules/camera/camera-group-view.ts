@@ -6,6 +6,9 @@ import {
   CAMERA_GROUP_VIEW_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
   CAMERA_SUSPEND_DIALOG_TAG,
+  CAMERA_RECORDING_DIALOG_TAG,
+  CAMERA_RECORDING_CONFIRM_EVENT,
+  CAMERA_RECORDING_CANCEL_EVENT,
   CAMERA_VIEW_TAG,
   MEDIA_OVERLAY_INTERACTION_EVENT,
   MEDIA_VOLUME_CHANGE_EVENT,
@@ -41,6 +44,8 @@ import { downloadSnapshot } from "../../../ui/media-overlay/frame-capture";
 import type { CameraToastRequestDetail } from "../../camera-presentation/live/presentation";
 import type { CameraSuspendConfirmDetail } from "../../camera-presentation/suspend-dialog";
 import "../../camera-presentation/suspend-dialog";
+import "../../camera-presentation/recording-dialog";
+import type { CameraRecordingConfirmDetail } from "../../camera-presentation/recording-dialog";
 import { cameraGroupViewStyles } from "./camera-group-view.styles";
 import { VisibilityMotion } from "../../../ui/motion";
 import { recordingLoadingStyles } from "../../camera-presentation/recording.styles";
@@ -73,6 +78,9 @@ const controlsTag = unsafeStatic(CAMERA_CONTROLS_TAG);
 const mediaOverlayInteractionEvent = unsafeStatic(
   MEDIA_OVERLAY_INTERACTION_EVENT,
 );
+const recordingDialogTag = unsafeStatic(CAMERA_RECORDING_DIALOG_TAG);
+const recordingConfirmEvent = unsafeStatic(CAMERA_RECORDING_CONFIRM_EVENT);
+const recordingCancelEvent = unsafeStatic(CAMERA_RECORDING_CANCEL_EVENT);
 const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 
 export class CameraGroupView extends LitElement {
@@ -107,6 +115,8 @@ export class CameraGroupView extends LitElement {
   private _snapshotPending = false;
   private _touchSurfaceActivation = false;
   private _suspendDialogActive = false;
+  private _recordingDialogActive = false;
+  private _recordingDialogScope = "";
   private readonly _stageSizeEvents = new CameraStageSizeEventController(this);
   private readonly _stageResize = new CameraStageResizeController(
     this,
@@ -231,6 +241,9 @@ export class CameraGroupView extends LitElement {
         @camera-control=${this._handleControl}
         @${mediaOverlayInteractionEvent}=${this._revealOverlay}
       ></${controlsTag}>
+      <${recordingDialogTag} .active=${this._recordingDialogActive} .currentRecording=${this._visibleViews.some((view) => view.recordingActive)}
+        .pending=${this._visibleViews.some((view) => view.recordingPending)} .localize=${this.localize}
+        @${recordingConfirmEvent}=${this._confirmRecording} @${recordingCancelEvent}=${this._cancelRecording}></${recordingDialogTag}>
       <${suspendDialogTag}
         .active=${this._suspendDialogActive}
         .currentSuspended=${this._visibleViews.every((view) => view.suspended)}
@@ -295,6 +308,12 @@ export class CameraGroupView extends LitElement {
           )
           .map((camera) => camera.entityId)
       : [];
+    if (
+      this._recordingDialogActive &&
+      (this._recordingDialogScope !== ids.join("\u0000") ||
+        this._recording.active)
+    )
+      this._recordingDialogActive = false;
     this._recording.configure(
       this.cameraSession,
       ids,
@@ -622,12 +641,11 @@ export class CameraGroupView extends LitElement {
       const session = focus?.getSession();
       if (session) focus?.setMuted(!session.muted);
     } else if (event.detail.action === "recording") {
-      const recording = !this._visibleViews.some(
-        (view) => view.recordingActive,
-      );
-      void Promise.all(
-        this._visibleViews.map((view) => view.setRecording(recording)),
-      );
+      this._recordingDialogScope = this._visibleViews
+        .map((view) => view.entityId)
+        .join("\u0000");
+      this._recordingDialogActive = true;
+      this.requestUpdate();
     } else if (event.detail.action === "snapshot") {
       void this._takeSnapshot();
     } else if (event.detail.action === "suspend") {
@@ -672,6 +690,23 @@ export class CameraGroupView extends LitElement {
       this.requestUpdate();
     }
   }
+
+  private readonly _cancelRecording = (): void => {
+    this._recordingDialogActive = false;
+    this.requestUpdate();
+  };
+  private readonly _confirmRecording = (
+    event: CustomEvent<CameraRecordingConfirmDetail>,
+  ): void => {
+    if (this._visibleViews.some((view) => view.recordingPending)) return;
+    this._recordingDialogActive = false;
+    void Promise.all(
+      this._visibleViews.map((view) =>
+        view.setRecording(event.detail.recording, event.detail.durationSeconds),
+      ),
+    ).finally(() => this.requestUpdate());
+    this.requestUpdate();
+  };
 
   private readonly _cancelSuspend = (): void => {
     this._suspendDialogActive = false;
