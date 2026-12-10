@@ -9928,7 +9928,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
     });
 
   const overlayAreas = camera.locator(
-    ".camera-overlay-grid > slot, .camera-overlay-lower",
+    ".camera-overlay-grid > slot, .camera-overlay-grid > .overlay-top, .camera-overlay-lower",
   );
   await expect(overlayAreas).toHaveCount(6);
   expect(
@@ -9936,7 +9936,9 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
       areas.map((area) =>
         area instanceof HTMLSlotElement
           ? area.name.replace("overlay-", "")
-          : "lower",
+          : area.classList.contains("overlay-top")
+            ? "top"
+            : "lower",
       ),
     ),
   ).toEqual(["top", "left", "media", "right", "lower", "metadata"]);
@@ -9947,7 +9949,9 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         return [
           area instanceof HTMLSlotElement
             ? area.name.replace("overlay-", "")
-            : "lower",
+            : area.classList.contains("overlay-top")
+              ? "top"
+              : "lower",
           {
             bottom: rect.bottom,
             height: rect.height,
@@ -10932,6 +10936,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         pointerType: "touch",
       });
       await selectedLiveViewport.dispatchEvent("click");
+      await expect(lightButton).toBeVisible();
       await lightButton.focus();
       await lightButton.press("Enter");
       await expect(dimmer).toBeVisible();
@@ -15748,7 +15753,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
   await dispatchLiveTouchTap();
   await dispatchLiveTouchTap();
   await expect(mediaSurface).toHaveAttribute("style", /scale\(2\)/);
-  await expect(controls.first()).toBeVisible();
+  await expect(controls.first()).toBeHidden();
   await dispatchLiveTouchTap();
   await dispatchLiveTouchTap();
   await expect(mediaSurface).toHaveAttribute("style", /scale\(1\)/);
@@ -16131,6 +16136,13 @@ test("restores controls after pre-editor and retains a replaced live connection"
     .toBe(2);
 
   await page.mouse.move(0, 0);
+  await page.locator("body").dispatchEvent("pointerdown", {
+    button: 0,
+    isPrimary: true,
+    pointerId: 90,
+    pointerType: "mouse",
+  });
+  await expect(mute).toBeHidden();
   await viewport.dispatchEvent("pointerdown", {
     isPrimary: true,
     pointerId: 1,
@@ -16189,7 +16201,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerId: 22,
     pointerType: "mouse",
   });
-  await expect(mute).toBeVisible();
+  await expect(mute).toBeHidden();
   await page.waitForTimeout(400);
   await viewport.evaluate((element) => {
     (
@@ -16211,7 +16223,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     pointerType: "touch",
   });
   await viewport.dispatchEvent("click");
-  await expect(mute).toBeVisible();
+  await expect(mute).toBeHidden();
 
   await page.waitForTimeout(400);
   await viewport.dispatchEvent("pointerdown", {

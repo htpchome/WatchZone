@@ -3,7 +3,7 @@ import type { MediaSessionRequest } from "../../src/core/media-session-manager";
 
 interface RecordingFixture {
   finish(): void;
-  external(recording: boolean): void;
+  external(recording: boolean, entityId?: string, endsAt?: string): void;
   visibility(visible: boolean): void;
   support(supported: boolean): void;
   available(available: boolean): void;
@@ -171,147 +171,226 @@ test("recording toggle shares the live rail, confirms commands and hides with co
   expect(errors).toEqual([]);
 });
 
-async function installLiveRecording(page: Page, grouped = false) {
+async function installLiveRecording(
+  page: Page,
+  grouped = false,
+  module = false,
+) {
   await page.goto("/");
   await page.waitForFunction(() => customElements.get("camera-optics-card"));
-  await page.evaluate(async (grouped) => {
-    const viewPath = "/src/stage/camera-presentation/camera-view.ts";
-    const contextPath = "/src/stage/camera-session-context.ts";
-    const tokensPath = "/src/styles/theme-tokens.ts";
-    const managerPath = "/src/core/media-session-manager.ts";
-    const constantsPath = "/src/core/constants.ts";
-    const [
-      { CameraSessionContext },
-      { themeTokens },
-      { getMediaSessionManager },
-      { PTZ_TAG },
-    ] = await Promise.all([
-      import(contextPath),
-      import(tokensPath),
-      import(managerPath),
-      import(constantsPath),
-      import(viewPath),
-    ]);
-    if (grouped) {
-      const groupPath = "/src/stage/modules/camera/camera-group-view.ts";
-      await import(groupPath);
-    }
-    window.installRecordingFixture = () => {
-      let finishLoading: () => void = () => undefined;
-      const loading = new Promise<void>((resolve) => {
-        finishLoading = resolve;
-      });
-      const manager = getMediaSessionManager();
-      const acquire = manager.acquire.bind(manager);
-      manager.acquire = (request: MediaSessionRequest) =>
-        acquire({
-          ...request,
-          factory: async () => {
-            await loading;
-            const video = document.createElement("video");
-            video.play = async () => undefined;
-            video.pause = () => undefined;
-            return {
-              video,
-              transport: "hls_native",
-              close: () => video.remove(),
-            };
+  await page.evaluate(
+    async ({ grouped, module }) => {
+      const viewPath = "/src/stage/camera-presentation/camera-view.ts";
+      const contextPath = "/src/stage/camera-session-context.ts";
+      const tokensPath = "/src/styles/theme-tokens.ts";
+      const managerPath = "/src/core/media-session-manager.ts";
+      const constantsPath = "/src/core/constants.ts";
+      const [
+        { CameraSessionContext },
+        { themeTokens },
+        { getMediaSessionManager },
+        { PTZ_TAG },
+      ] = await Promise.all([
+        import(contextPath),
+        import(tokensPath),
+        import(managerPath),
+        import(constantsPath),
+        import(viewPath),
+      ]);
+      if (grouped) {
+        const groupPath = "/src/stage/modules/camera/camera-group-view.ts";
+        await import(groupPath);
+      }
+      const selectionPath = "/src/stage/camera-selection-context.ts";
+      const { CameraSelectionContext } = await import(selectionPath);
+      if (module) {
+        const modulePath = "/src/stage/modules/camera/camera.ts";
+        const slideshowPath = "/src/stage/components/slideshow/slideshow.ts";
+        const switcherPath =
+          "/src/stage/components/camera-switcher/camera-switcher.ts";
+        await Promise.all([
+          import(modulePath),
+          import(slideshowPath),
+          import(switcherPath),
+        ]);
+      }
+      window.installRecordingFixture = () => {
+        let finishLoading: () => void = () => undefined;
+        const loading = new Promise<void>((resolve) => {
+          finishLoading = resolve;
+        });
+        const manager = getMediaSessionManager();
+        const acquire = manager.acquire.bind(manager);
+        manager.acquire = (request: MediaSessionRequest) =>
+          acquire({
+            ...request,
+            factory: async () => {
+              await loading;
+              const video = document.createElement("video");
+              video.play = async () => undefined;
+              video.pause = () => undefined;
+              return {
+                video,
+                transport: "hls_native",
+                close: () => video.remove(),
+              };
+            },
+          });
+        const host = document.createElement("div");
+        host.id = "real-recording-view";
+        const root = host;
+        const style = document.createElement("style");
+        style.textContent =
+          themeTokens.cssText.replaceAll(":host", "#real-recording-view") +
+          "wzc-camera, wzc-camera-view, wzc-camera-group-view { display:block;width:var(--fixture-width,640px);height:360px }";
+        const view = document.createElement(
+          module
+            ? "wzc-camera"
+            : grouped
+              ? "wzc-camera-group-view"
+              : "wzc-camera-view",
+        );
+        const cameraSession = new CameraSessionContext();
+        const cameraSelection = new CameraSelectionContext();
+        cameraSession.setOverlayAction(
+          {},
+          {
+            action: PTZ_TAG,
+            active: false,
+            entityId: "camera.front",
+            icon: "ptz",
+            label: "Expand PTZ controls",
+            activate: () => undefined,
+          },
+        );
+        const state = {
+          entity_id: "camera.front",
+          available: true,
+          provider: "example",
+          supported: false,
+          suspended: false,
+          resume_at: null,
+          recording_supported: true,
+          recording: false,
+          recording_available: true,
+          recording_ends_at: null as string | null,
+        };
+        const states = new Map<string, typeof state>();
+        const callbacks = new Map<string, (snapshot: typeof state) => void>();
+        const requests: { recording: boolean }[] = [];
+        Object.assign(view, {
+          active: true,
+          interactionActive: true,
+          connect: true,
+          available: true,
+          overlayVisible: true,
+          entityId: "camera.front",
+          cameraSession,
+          cameraSelection,
+          selectionId: "fixture-camera",
+          transition: "none",
+          ...(grouped || module
+            ? {
+                cameras: ["front", "back"].map((name) => ({
+                  available: true,
+                  connection: "hls",
+                  entityId: `camera.${name}`,
+                  label: name,
+                  lowLatencyHls: false,
+                  startUnmutedPcTablet: false,
+                  startUnmutedPhone: false,
+                })),
+              }
+            : {}),
+          api: {
+            identity: {},
+            subscribeMessage: async (
+              callback: (snapshot: typeof state) => void,
+              message: { entity_id: string },
+            ) => {
+              const snapshot = states.get(message.entity_id) ?? {
+                ...state,
+                entity_id: message.entity_id,
+              };
+              states.set(message.entity_id, snapshot);
+              callbacks.set(message.entity_id, callback);
+              callback(snapshot);
+              return () => {
+                callbacks.delete(message.entity_id);
+              };
+            },
+            callWS: async (message: {
+              type: string;
+              recording: boolean;
+              entity_id: string;
+              duration_seconds?: number;
+            }) => {
+              if (message.type !== "camera_optics/camera/recording/set")
+                throw new Error("Unexpected live command");
+              requests.push(message);
+              const snapshot = {
+                ...state,
+                entity_id: message.entity_id,
+                recording: message.recording,
+                recording_ends_at:
+                  message.recording && message.duration_seconds
+                    ? new Date(
+                        Date.now() + message.duration_seconds * 1000,
+                      ).toISOString()
+                    : null,
+              };
+              states.set(message.entity_id, snapshot);
+              callbacks.get(message.entity_id)?.(snapshot);
+              return snapshot;
+            },
+            resolveUrl: (path: string) => path,
           },
         });
-      const host = document.createElement("div");
-      host.id = "real-recording-view";
-      const root = host;
-      const style = document.createElement("style");
-      style.textContent =
-        themeTokens.cssText.replaceAll(":host", "#real-recording-view") +
-        "wzc-camera-view, wzc-camera-group-view { display:block;width:640px;height:360px }";
-      const view = document.createElement(
-        grouped ? "wzc-camera-group-view" : "wzc-camera-view",
-      );
-      const cameraSession = new CameraSessionContext();
-      cameraSession.setOverlayAction(
-        {},
-        {
-          action: PTZ_TAG,
-          active: false,
-          entityId: "camera.front",
-          icon: "ptz",
-          label: "Expand PTZ controls",
-          activate: () => undefined,
-        },
-      );
-      let state = {
-        entity_id: "camera.front",
-        available: true,
-        provider: "example",
-        supported: false,
-        suspended: false,
-        resume_at: null,
-        recording_supported: true,
-        recording: false,
-        recording_available: true,
-      };
-      const requests: { recording: boolean }[] = [];
-      Object.assign(view, {
-        active: true,
-        interactionActive: true,
-        connect: true,
-        available: true,
-        overlayVisible: true,
-        entityId: "camera.front",
-        cameraSession,
-        ...(grouped
-          ? {
-              cameras: ["front", "back"].map((name) => ({
-                available: true,
-                connection: "hls",
-                entityId: `camera.${name}`,
-                label: name,
-                lowLatencyHls: false,
-                startUnmutedPcTablet: false,
-                startUnmutedPhone: false,
-              })),
-            }
-          : {}),
-        api: {
-          identity: {},
-          subscribeMessage: async (
-            callback: (snapshot: typeof state) => void,
-            message: { entity_id: string },
-          ) => {
-            callback({ ...state, entity_id: message.entity_id });
-            return () => undefined;
+        if (module) {
+          for (const [tag, type] of [
+            ["wzc-slideshow", "slideshow"],
+            ["wzc-camera-switcher", "camera_switcher"],
+          ]) {
+            const component = document.createElement(tag);
+            component.slot = "overlay-top";
+            component.setAttribute("data-component-type", type);
+            Object.assign(component, {
+              cameraSession,
+              cameraSelection,
+              targetModuleId: "fixture-camera",
+            });
+            view.append(component);
+          }
+        }
+        root.append(style, view);
+        const card = document.querySelector(
+          "camera-optics-card",
+        ) as HTMLElement;
+        card.style.display = "none";
+        document.body.append(host);
+        window.recordingFixture = {
+          requests,
+          finish: () => finishLoading(),
+          external: (recording, entityId = "camera.front", endsAt) => {
+            const snapshot = {
+              ...state,
+              entity_id: entityId,
+              recording,
+              recording_ends_at: recording ? (endsAt ?? null) : null,
+            };
+            states.set(entityId, snapshot);
+            callbacks.get(entityId)?.(snapshot);
           },
-          callWS: async (message: {
-            type: string;
-            recording: boolean;
-            entity_id: string;
-          }) => {
-            if (message.type !== "camera_optics/camera/recording/set")
-              throw new Error("Unexpected live command");
-            requests.push(message);
-            state = { ...state, recording: message.recording };
-            return { ...state, entity_id: message.entity_id };
-          },
-          resolveUrl: (path: string) => path,
-        },
-      });
-      root.append(style, view);
-      const card = document.querySelector("camera-optics-card") as HTMLElement;
-      card.style.display = "none";
-      document.body.append(host);
-      window.recordingFixture = {
-        requests,
-        finish: () => finishLoading(),
-        external: () => undefined,
-        visibility: () => undefined,
-        support: () => undefined,
-        available: () => undefined,
-        unchangedVideo: () => true,
+          visibility: () => undefined,
+          support: () => undefined,
+          available: () => undefined,
+          unchangedVideo: () => true,
+        };
       };
-    };
-    return true;
-  }, grouped);
+      return true;
+    },
+    { grouped, module },
+  );
   await page.evaluate(() => {
     window.installRecordingFixture();
     return true;
@@ -522,4 +601,181 @@ test("one grouped dialog applies the chosen duration to both visible cameras", a
       window.recordingFixture.requests.map((r) => r.recording),
     ),
   ).toEqual([true, true, false, false]);
+});
+
+for (const dark of [false, true]) {
+  test(`recording preset and Start labels contrast with solid primary buttons in ${dark ? "dark" : "light"} HA themes`, async ({
+    page,
+  }) => {
+    await installLiveRecording(page);
+    await page.locator("#real-recording-view").evaluate((host, dark) => {
+      // HA's normal foreground belongs on a pale fill and can equal primary.
+      // Solid primary actions must use its loud foreground instead.
+      (host as HTMLElement).style.cssText = dark
+        ? "--primary-color:#78c7e8;--ha-color-on-primary-normal:#78c7e8;--ha-color-on-primary-loud:#10222b;--ha-color-text-primary:#eee;--primary-background-color:#181818;color-scheme:dark"
+        : "--primary-color:#008fb7;--ha-color-on-primary-normal:#008fb7;--ha-color-on-primary-loud:#fff;--ha-color-text-primary:#222;--primary-background-color:#fafafa;color-scheme:light";
+    }, dark);
+    await page.evaluate(() => window.recordingFixture.finish());
+    await openRecording(page.locator("#real-recording-view wzc-camera-view"));
+    const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
+    const foreground = dark ? "rgb(16, 34, 43)" : "rgb(255, 255, 255)";
+    const background = dark ? "rgb(120, 199, 232)" : "rgb(0, 143, 183)";
+    for (const name of ["2 Min", "5 Min"]) {
+      const button = dialog.getByRole("button", { name, exact: true });
+      await expect(button).toHaveCSS("color", foreground);
+      await expect(button).toHaveCSS("background-color", background);
+    }
+    await dialog.getByRole("switch").check();
+    const start = dialog.getByRole("button", { name: "Start", exact: true });
+    await expect(start).toHaveCSS("color", foreground);
+    await expect(start).toHaveCSS("background-color", background);
+  });
+}
+
+for (const width of [320, 480, 600, 1024]) {
+  test(`active recording indicator sits left of Slideshow and dims with controls at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 850 });
+    await installLiveRecording(page, false, true);
+    await page.locator("#real-recording-view").evaluate((host, width) => {
+      const target = host as HTMLElement;
+      target.style.setProperty("--fixture-width", `${width}px`);
+      target.style.setProperty(
+        "--wzc-camera-switcher-inline-size",
+        width <= 600 ? "114px" : `${Math.min(224, width * 0.2)}px`,
+      );
+      target.style.setProperty(
+        "--wzc-camera-control-size",
+        width <= 480 ? "30px" : width <= 600 ? "36px" : "44px",
+      );
+    }, width);
+    await page.evaluate(() => window.recordingFixture.finish());
+    const camera = page.locator("#real-recording-view wzc-camera");
+    const indicator = camera.locator(".recording-indicator");
+    await expect(indicator).toHaveCount(0);
+    await page.evaluate(() => window.recordingFixture.external(true));
+    await expect(indicator).toBeVisible();
+    await expect(indicator).toHaveClass(/dimmed/);
+    await camera.hover();
+    await expect(indicator).not.toHaveClass(/dimmed/);
+    const slideshow = camera.locator("wzc-slideshow button");
+    for (const active of [false, true]) {
+      if (active) await slideshow.click();
+      const [record, slide, frame] = await Promise.all([
+        indicator.boundingBox(),
+        slideshow.boundingBox(),
+        camera.boundingBox(),
+      ]);
+      expect(Math.abs(record!.y - slide!.y)).toBeLessThan(1);
+      expect(Math.abs(slide!.x - record!.x - record!.width - 8)).toBeLessThan(
+        1,
+      );
+      expect(record!.x).toBeGreaterThanOrEqual(frame!.x + 24);
+      const picker = (await camera
+        .locator("wzc-camera-switcher")
+        .boundingBox())!;
+      expect(picker.x + picker.width).toBeLessThanOrEqual(
+        frame!.x + frame!.width - 24,
+      );
+    }
+    await indicator.click();
+    const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
+    await expect(
+      dialog.getByRole("button", {
+        name: "Stop on-demand recording",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(dialog.getByRole("timer")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.evaluate(() => window.recordingFixture.external(false));
+    await expect(indicator).toHaveCount(0);
+  });
+}
+
+test("the Stop dialog counts down the backend deadline and scopes the indicator to the selected camera", async ({
+  page,
+}) => {
+  await installLiveRecording(page, false, true);
+  await page.evaluate(() => window.recordingFixture.finish());
+  const camera = page.locator("#real-recording-view wzc-camera");
+  const indicator = camera.locator(".recording-indicator");
+  await page.evaluate(() =>
+    window.recordingFixture.external(
+      true,
+      "camera.front",
+      new Date(Date.now() + 65000).toISOString(),
+    ),
+  );
+  await indicator.click();
+  const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
+  await expect(dialog.getByRole("timer")).toBeVisible();
+  const first = await dialog.getByRole("timer").textContent();
+  await expect
+    .poll(() => dialog.getByRole("timer").textContent())
+    .not.toBe(first);
+  expect(await page.evaluate(() => window.recordingFixture.requests)).toEqual(
+    [],
+  );
+  await expect(dialog.locator(".dialog-icon")).toHaveCSS(
+    "color",
+    "rgb(219, 68, 55)",
+  );
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.mouse.move(1190, 840);
+  await camera.hover();
+  await camera
+    .getByRole("button", { name: "Next camera", exact: true })
+    .click();
+  await expect(indicator).toHaveCount(0);
+  await page.evaluate(() =>
+    window.recordingFixture.external(true, "camera.back"),
+  );
+  await expect(indicator).toBeVisible();
+  await indicator.click();
+  await expect(dialog.getByRole("timer")).toHaveCount(0);
+  await page.evaluate(() =>
+    window.recordingFixture.external(false, "camera.back"),
+  );
+  await expect(dialog).toHaveCount(0);
+  await expect(indicator).toHaveCount(0);
+});
+
+test("grouped video double-click hides shared controls without a pending single reveal", async ({
+  page,
+}) => {
+  await installLiveRecording(page, true);
+  await page.evaluate(() => window.recordingFixture.finish());
+  const group = page.locator("#real-recording-view wzc-camera-group-view");
+  const surface = group.locator("wzc-camera-view .media-surface").first();
+  const mute = group.locator('.group-controls [data-control="mute"]');
+  await surface.dblclick({ position: { x: 70, y: 100 } });
+  await expect(surface).toHaveAttribute("style", /scale\(2\)/);
+  await expect(mute).toBeHidden();
+  await page.waitForTimeout(600);
+  await expect(mute).toBeHidden();
+  await group
+    .locator("wzc-camera-live .viewport")
+    .first()
+    .click({ position: { x: 70, y: 100 } });
+  await expect(mute).toBeVisible();
+});
+
+test.describe("grouped touch zoom", () => {
+  test.use({ hasTouch: true });
+  test("double touch zoom hides the shared controls once", async ({ page }) => {
+    await installLiveRecording(page, true);
+    await page.evaluate(() => window.recordingFixture.finish());
+    const group = page.locator("#real-recording-view wzc-camera-group-view");
+    const surface = group.locator("wzc-camera-view .media-surface").first();
+    const box = (await surface.boundingBox())!;
+    await page.touchscreen.tap(box.x + 70, box.y + 100);
+    await page.touchscreen.tap(box.x + 70, box.y + 100);
+    await expect(surface).toHaveAttribute("style", /scale\(2\)/);
+    const mute = group.locator('.group-controls [data-control="mute"]');
+    await expect(mute).toBeHidden();
+    await page.waitForTimeout(600);
+    await expect(mute).toBeHidden();
+  });
 });

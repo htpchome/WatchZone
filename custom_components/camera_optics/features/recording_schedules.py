@@ -74,6 +74,15 @@ class RecordingSchedules:
             self._deadlines = deadlines
             self._arm(key, stop_at)
 
+    def deadline(self, entity_id: str, active_ids: tuple[str, ...]) -> str | None:
+        """Expose a timer only for a capture the provider still reports active."""
+        deadlines = [
+            self._deadlines[(entity_id, recording_id)]
+            for recording_id in active_ids
+            if (entity_id, recording_id) in self._deadlines
+        ]
+        return min(deadlines).isoformat() if deadlines else None
+
     async def async_remove(
         self, entity_id: str, recording_id: str | None = None
     ) -> None:

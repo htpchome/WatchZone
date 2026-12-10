@@ -42,7 +42,7 @@ async def test_start_uses_exact_native_payload_and_no_confirmation_burst(
         patch.object(adapter, "async_request_json", request),
     ):
         state = await provider.async_set_recording(hass, "camera.front", True)
-        assert state == CameraRecordingState(True, True, "native-1")
+        assert state == CameraRecordingState(True, True, "native-1", ("native-1",))
         assert (
             await provider.async_get_recording_state(hass, "camera.front")
         ).recording
@@ -159,7 +159,7 @@ async def test_existing_capture_does_not_become_ours_and_failure_is_not_success(
     ):
         assert await provider.async_set_recording(
             hass, "camera.front", True
-        ) == CameraRecordingState(True, True)
+        ) == CameraRecordingState(True, True, active_ids=("event-1",))
         with pytest.raises(HomeAssistantError):
             await provider.async_set_recording(hass, "camera.front", False)
 

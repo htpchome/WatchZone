@@ -10,6 +10,9 @@ import {
   CAMERA_RECORDING_CONFIRM_EVENT,
   CAMERA_RECORDING_CANCEL_EVENT,
   CAMERA_VIEW_TAG,
+  CAMERA_VIEW_SESSION_CHANGE_EVENT,
+  CAMERA_SURFACE_ACTIVATION_EVENT,
+  CAMERA_LIVE_PRESENTATION_TAG,
   MEDIA_OVERLAY_INTERACTION_EVENT,
   MEDIA_VOLUME_CHANGE_EVENT,
 } from "../../../core/constants";
@@ -78,6 +81,8 @@ const controlsTag = unsafeStatic(CAMERA_CONTROLS_TAG);
 const mediaOverlayInteractionEvent = unsafeStatic(
   MEDIA_OVERLAY_INTERACTION_EVENT,
 );
+const surfaceActivationEvent = unsafeStatic(CAMERA_SURFACE_ACTIVATION_EVENT);
+const viewSessionChangeEvent = unsafeStatic(CAMERA_VIEW_SESSION_CHANGE_EVENT);
 const recordingDialogTag = unsafeStatic(CAMERA_RECORDING_DIALOG_TAG);
 const recordingConfirmEvent = unsafeStatic(CAMERA_RECORDING_CONFIRM_EVENT);
 const recordingCancelEvent = unsafeStatic(CAMERA_RECORDING_CANCEL_EVENT);
@@ -109,6 +114,7 @@ export class CameraGroupView extends LitElement {
   private _audioFocus: 0 | 1 = 0;
   private _fullscreenActive = false;
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
+    revealOnPointerDown: false,
     onVisibilityChange: (visible) => this._emitOverlayVisibility(visible),
   });
   private readonly _feedActionsMotion = new VisibilityMotion();
@@ -116,6 +122,7 @@ export class CameraGroupView extends LitElement {
   private _touchSurfaceActivation = false;
   private _suspendDialogActive = false;
   private _recordingDialogActive = false;
+  private _recordingDialogWasRecording = false;
   private _recordingDialogScope = "";
   private readonly _stageSizeEvents = new CameraStageSizeEventController(this);
   private readonly _stageResize = new CameraStageResizeController(
@@ -150,7 +157,7 @@ export class CameraGroupView extends LitElement {
     const visible = this._overlay.visible;
     return staticHtml`<div
       class=${this._recording.active ? "group recorded media-overlay-layout" : "group media-overlay-layout"}
-      @camera-view-session-changed=${this._handleSessionChanged}
+      @${viewSessionChangeEvent}=${this._handleSessionChanged}
       @pointerenter=${this._handlePointerEnter}
       @pointermove=${this._handlePointerMove}
       @pointerleave=${this._handlePointerLeave}
@@ -158,6 +165,7 @@ export class CameraGroupView extends LitElement {
       @pointerup=${this._handlePointerEnd}
       @pointercancel=${this._handlePointerCancel}
       @click=${this._handleClick}
+      @${surfaceActivationEvent}=${this._handleSurfaceActivation}
       @focusin=${this._overlay.handleFocusIn}
       @focusout=${this._overlay.handleFocusOut}
     >
@@ -242,7 +250,7 @@ export class CameraGroupView extends LitElement {
         @${mediaOverlayInteractionEvent}=${this._revealOverlay}
       ></${controlsTag}>
       <${recordingDialogTag} .active=${this._recordingDialogActive} .currentRecording=${this._visibleViews.some((view) => view.recordingActive)}
-        .pending=${this._visibleViews.some((view) => view.recordingPending)} .localize=${this.localize}
+        .pending=${this.recordingPending} .localize=${this.localize} .locale=${this.api?.locale} .timers=${this._visibleViews.flatMap((view) => view.recordingTimers.map((timer) => ({ ...timer, label: this._visibleViews.length > 1 ? view.label : undefined })))}
         @${recordingConfirmEvent}=${this._confirmRecording} @${recordingCancelEvent}=${this._cancelRecording}></${recordingDialogTag}>
       <${suspendDialogTag}
         .active=${this._suspendDialogActive}
@@ -296,6 +304,12 @@ export class CameraGroupView extends LitElement {
       resized: this.stageResized,
     });
     this._publishSession();
+    this.dispatchEvent(
+      new CustomEvent(CAMERA_VIEW_SESSION_CHANGE_EVENT, {
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   protected willUpdate(): void {
@@ -311,9 +325,12 @@ export class CameraGroupView extends LitElement {
     if (
       this._recordingDialogActive &&
       (this._recordingDialogScope !== ids.join("\u0000") ||
-        this._recording.active)
+        (this._recording.active && !this.recordingActive) ||
+        (this._recordingDialogWasRecording && !this.recordingActive))
     )
       this._recordingDialogActive = false;
+    if (this._recordingDialogActive && this.recordingActive)
+      this._recordingDialogWasRecording = true;
     this._recording.configure(
       this.cameraSession,
       ids,
@@ -457,8 +474,28 @@ export class CameraGroupView extends LitElement {
     this._overlay.handlePointerEnd(event);
   };
 
+  private readonly _handleSurfaceActivation = (
+    event: CustomEvent<{
+      input: "pointer" | "touch";
+      doubleActivation: boolean;
+    }>,
+  ): void => {
+    event.stopPropagation();
+    if (event.detail.doubleActivation) this._overlay.dismissFromSurface();
+    else this._overlay.toggleFromSurface(event.detail.input);
+  };
   private readonly _handleClick = (event: MouseEvent): void => {
-    if (mediaInteractionOriginatesFromControl(event)) return;
+    if (
+      mediaInteractionOriginatesFromControl(event) ||
+      event
+        .composedPath()
+        .some(
+          (node) =>
+            node instanceof HTMLElement &&
+            node.localName === CAMERA_LIVE_PRESENTATION_TAG,
+        )
+    )
+      return;
     if (this._touchSurfaceActivation) {
       this._touchSurfaceActivation = false;
       this._overlay.revealFromTouch();
@@ -644,6 +681,7 @@ export class CameraGroupView extends LitElement {
       this._recordingDialogScope = this._visibleViews
         .map((view) => view.entityId)
         .join("\u0000");
+      this._recordingDialogWasRecording = this.recordingActive;
       this._recordingDialogActive = true;
       this.requestUpdate();
     } else if (event.detail.action === "snapshot") {
@@ -691,6 +729,29 @@ export class CameraGroupView extends LitElement {
     }
   }
 
+  public get recordingActive(): boolean {
+    return this._visibleViews.some((view) => view.recordingActive);
+  }
+  public get recordingPending(): boolean {
+    return this._visibleViews.some((view) => view.recordingPending);
+  }
+  public get recordingAvailable(): boolean {
+    return this._visibleViews.every((view) => view.recordingAvailable);
+  }
+  public openRecordingDialog(): void {
+    if (
+      !this.recordingActive ||
+      this.recordingPending ||
+      !this.recordingAvailable
+    )
+      return;
+    this._recordingDialogScope = this._visibleViews
+      .map((view) => view.entityId)
+      .join("\u0000");
+    this._recordingDialogWasRecording = this.recordingActive;
+    this._recordingDialogActive = true;
+    this.requestUpdate();
+  }
   private readonly _cancelRecording = (): void => {
     this._recordingDialogActive = false;
     this.requestUpdate();

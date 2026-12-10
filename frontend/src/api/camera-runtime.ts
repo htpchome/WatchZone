@@ -13,6 +13,7 @@ export interface CameraRuntimeSnapshot {
   readonly recording_available?: boolean;
   /** Provider event identifier returned only for newly created recordings. */
   readonly recording_id?: string | null;
+  readonly recording_ends_at?: string | null;
 }
 
 export function subscribeCameraRuntime(

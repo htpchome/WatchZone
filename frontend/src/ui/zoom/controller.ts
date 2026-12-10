@@ -17,6 +17,7 @@ interface CompletedActivation {
 }
 
 export interface ZoomControllerOptions {
+  readonly deferSingleActivation?: boolean;
   readonly onActivation?: (
     input: "pointer" | "touch",
     doubleActivation: boolean,
@@ -33,6 +34,8 @@ export class ZoomController implements ReactiveController {
   private _touchClickPending = false;
   private _touchDoubleActivationPending = false;
   private _ignoreClick = false;
+  private _singleActivationTimer?: ReturnType<typeof setTimeout>;
+  private _pendingSingleInput?: "pointer" | "touch";
   private readonly _touch: ZoomTouchGestureInterpreter;
   private readonly _zoom: ZoomTransformController;
 
@@ -197,8 +200,7 @@ export class ZoomController implements ReactiveController {
       this._touchClickPending = false;
       // Reveal only after this click's target is fixed, so the first touch
       // cannot activate a control that it has just made visible.
-      if (!this._touchDoubleActivationPending)
-        this._options.onActivation?.("touch", false);
+      if (!this._touchDoubleActivationPending) this._singleActivation("touch");
       this._touchDoubleActivationPending = false;
       return;
     }
@@ -215,7 +217,8 @@ export class ZoomController implements ReactiveController {
       event.clientY,
     );
     if (doubleActivation) event.preventDefault();
-    this._options.onActivation?.("pointer", doubleActivation);
+    if (doubleActivation) this._options.onActivation?.("pointer", true);
+    else this._singleActivation("pointer");
   };
 
   public readonly handleWheel = (event: WheelEvent): void =>
@@ -271,7 +274,13 @@ export class ZoomController implements ReactiveController {
     ) {
       event.preventDefault();
     } else {
+      this._clearActivation();
       this._zoom.handleDoubleClick(event);
+      if (
+        this._options.deferSingleActivation &&
+        !mediaInteractionOriginatesFromControl(event)
+      )
+        this._options.onActivation?.("pointer", true);
     }
     event.stopPropagation();
   };
@@ -301,13 +310,41 @@ export class ZoomController implements ReactiveController {
       return false;
     }
 
+    this._cancelSingleActivation();
     this._lastActivation = undefined;
     this._lastZoomActivationTime = now;
     this._zoom.toggleAt(clientX, clientY);
     return true;
   }
 
+  private _singleActivation(input: "pointer" | "touch"): void {
+    if (!this._options.deferSingleActivation) {
+      this._options.onActivation?.(input, false);
+      return;
+    }
+    const previousInput = this._pendingSingleInput;
+    this._cancelSingleActivation();
+    if (previousInput) this._options.onActivation?.(previousInput, false);
+    this._pendingSingleInput = input;
+    const delay = Math.max(
+      0,
+      DOUBLE_ACTIVATION_DELAY_MS -
+        (performance.now() - (this._lastActivation?.time ?? performance.now())),
+    );
+    this._singleActivationTimer = setTimeout(() => {
+      this._singleActivationTimer = undefined;
+      this._pendingSingleInput = undefined;
+      this._lastActivation = undefined;
+      this._options.onActivation?.(input, false);
+    }, delay);
+  }
+  private _cancelSingleActivation(): void {
+    clearTimeout(this._singleActivationTimer);
+    this._singleActivationTimer = undefined;
+    this._pendingSingleInput = undefined;
+  }
   private _clearActivation(): void {
+    this._cancelSingleActivation();
     this._lastActivation = undefined;
   }
 

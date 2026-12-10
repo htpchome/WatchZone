@@ -53,7 +53,7 @@ export class CameraSuspendDialog extends TaskDialog {
     return html`<form @submit=${this._confirm}>
       <div class="description">
         <span
-          class=${suspending ? "dialog-icon suspend" : "dialog-icon resume"}
+          class=${suspending ? "dialog-icon danger" : "dialog-icon resume"}
           aria-hidden="true"
           >${renderIcon("power")}</span
         >

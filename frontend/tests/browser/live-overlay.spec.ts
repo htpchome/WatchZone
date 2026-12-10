@@ -481,7 +481,7 @@ test("single video click dismisses hovered controls until a new hover or activat
 
 test.describe("live surface touch toggle", () => {
   test.use({ hasTouch: true });
-  test("completed touch hides and reveals once, and double tap zoom still reveals", async ({
+  test("completed touch toggles once, while double tap zoom hides without a single-tap reveal", async ({
     page,
   }) => {
     const live = await installOverlay(page, 600);
@@ -498,6 +498,29 @@ test.describe("live surface touch toggle", () => {
       "style",
       /scale\(2\)/,
     );
-    await expect(mute).toBeVisible();
+    await expect(mute).toBeHidden();
+    await page.waitForTimeout(600);
+    await expect(mute).toBeHidden();
   });
+});
+
+test("desktop double-click zoom hides controls and consumes the pending single click", async ({
+  page,
+}) => {
+  const live = await installOverlay(page, 600);
+  const mute = live.locator('[data-control="mute"]');
+  await live
+    .locator(".media-surface")
+    .dblclick({ position: { x: 100, y: 100 } });
+  await expect(live.locator(".media-surface")).toHaveAttribute(
+    "style",
+    /scale\(2\)/,
+  );
+  await expect(mute).toBeHidden();
+  await page.waitForTimeout(600);
+  await expect(mute).toBeHidden();
+  await page.mouse.move(110, 110);
+  await expect(mute).toBeHidden();
+  await page.mouse.click(110, 110);
+  await expect(mute).toBeVisible();
 });

@@ -49,7 +49,10 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
           const style = document.createElement("style");
           style.textContent =
             themeTokens.cssText +
-            cameraStyles.cssText +
+            [cameraStyles]
+              .flat(5)
+              .map((style) => style.cssText)
+              .join("") +
             cardStyles.cssText +
             `
         .stage-grid {position:absolute;inset:0}

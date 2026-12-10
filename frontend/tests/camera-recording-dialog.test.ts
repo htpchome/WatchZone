@@ -126,3 +126,22 @@ describe("Recording task dialog", () => {
     expect(f.confirm).not.toHaveBeenCalled();
   });
 });
+
+it("updates the backend countdown only while the Stop dialog is open", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-10T21:00:00Z"));
+  try {
+    const f = await fixture(true);
+    f.element.timers = [{ endsAt: "2026-12-10T21:01:05Z" }];
+    await f.element.updateComplete;
+    expect(f.dialog.querySelector("time")?.textContent).toBe("1m 5s");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(f.dialog.querySelector("time")?.textContent).toBe("1m 3s");
+    f.element.active = false;
+    await f.element.updateComplete;
+    expect(vi.getTimerCount()).toBe(0);
+    expect(f.confirm).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues } from "lit";
+import { LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -10,6 +10,7 @@ import {
   CAMERA_STAGE_SIZE_CHANGE_EVENT,
   CAMERA_TAG,
   CAMERA_VIEW_TAG,
+  CAMERA_VIEW_SESSION_CHANGE_EVENT,
 } from "../../../core/constants";
 import { CLIENT_PROFILE } from "../../../core/client-profile";
 import type { CameraSessionContext } from "../../camera-session-context";
@@ -36,7 +37,8 @@ import type { CameraNativeFullscreenChangeDetail } from "../../../core/fullscree
 import type { CameraOverlayVisibilityDetail } from "../../camera-presentation/live/presentation";
 import "../../camera-presentation/camera-view";
 import "./camera-group-view";
-import type { CameraGroupMode } from "./camera-group-view";
+import type { CameraView } from "../../camera-presentation/camera-view";
+import type { CameraGroupView, CameraGroupMode } from "./camera-group-view";
 import { cameraStyles } from "./camera.styles";
 import { CameraCarouselController } from "./carousel.controller";
 import type { DeepLinkController } from "../../../features/deep-links";
@@ -46,9 +48,9 @@ import type { StageLiveActivityContext } from "../../live-activity-context";
 import {
   DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
   type CameraStageSizeChangeDetail,
-  type CameraStageSize,
 } from "../../camera-presentation/stage-resize.controller";
 import { CameraSlideshowController } from "./slideshow.controller";
+import { OverlayInteractionController } from "../../overlay-interaction.controller";
 import { VisibilityMotion } from "../../../ui/motion";
 
 export type CameraShadowStyle = "medium" | "none" | "small";
@@ -82,6 +84,7 @@ interface CameraPresentationItem {
   readonly layout?: "side_by_side" | "stacked";
 }
 
+const viewSessionChangeEvent = unsafeStatic(CAMERA_VIEW_SESSION_CHANGE_EVENT);
 const cameraViewTag = unsafeStatic(CAMERA_VIEW_TAG);
 const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
 
@@ -113,6 +116,10 @@ export class CameraModule extends LitElement {
   };
 
   private _activeIndex = 0;
+  private _recordingState = "";
+  private readonly _recordingOverlay = new OverlayInteractionController(this);
+  private _hasTopSwitcher = false;
+  private _hasTopSlideshow = false;
   private readonly _groupModes = new Map<string, CameraGroupMode>();
   private _deepLinkLoad?: Promise<void>;
   private _deepLink?: DeepLinkController;
@@ -120,7 +127,7 @@ export class CameraModule extends LitElement {
   private _releaseNavigationOverlayHold?: () => void;
   private _selectionSettled = true;
   private readonly _overlayVisibilityByCamera = new Map<string, boolean>();
-  private _stageSize: CameraStageSize = {
+  private _stageSize: CameraStageSizeChangeDetail = {
     heightRatio: DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
     resized: false,
   };
@@ -316,6 +323,9 @@ export class CameraModule extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    this._recordingOverlay.configure(this.cameraSession?.session);
+    if (!this._activeControlView?.recordingActive)
+      this._recordingOverlay.release();
     if (changed.has("stageConstrained")) this._applyStageSize();
     this._activeIndex = Math.max(
       0,
@@ -354,6 +364,7 @@ export class CameraModule extends LitElement {
             ]
               .filter(Boolean)
               .join(" ")}
+      @${viewSessionChangeEvent}=${this._handleViewSessionChanged}
       role="region"
       aria-label=${this.localize("camera.views")}
       aria-roledescription="carousel"
@@ -423,10 +434,22 @@ export class CameraModule extends LitElement {
         )}
       </div>
       <div class="camera-overlay-grid media-overlay-layout" aria-hidden="false">
-        <slot
-          name="overlay-top"
-          @slotchange=${this._handleOverlayTopSlotChange}
-        ></slot>
+        <div class=${["overlay-top", !this._hasTopSwitcher ? "without-switcher" : "", !this._hasTopSlideshow || this._carouselItems.length < 2 ? "without-slideshow" : "", this._activeControlView?.recordingActive ? "with-recording" : "", this._slideshow.enabled ? "slideshow-running" : ""].filter(Boolean).join(" ")}>
+          ${
+            this._activeControlView?.recordingActive
+              ? staticHtml`<button
+            class=${`recording-indicator wzc-media-overlay-button ${this._overlayVisibilityByCamera.get(this._activePresentation?.id ?? "") ? "" : "dimmed"}`}
+            type="button" aria-label=${this.localize("camera.stop_recording")} title=${this.localize("camera.stop_recording")}
+            ?disabled=${this._activeControlView.recordingPending || !this._activeControlView.recordingAvailable}
+            @pointerdown=${this._stopPointerPropagation} @pointerup=${releaseTouchFocus}
+            @pointerenter=${this._recordingOverlay.handlePointerEnter} @pointerleave=${this._recordingOverlay.handlePointerLeave}
+            @focusin=${this._recordingOverlay.handleFocusIn} @focusout=${this._recordingOverlay.handleFocusOut}
+            @click=${this._openRecordingDialog}
+          >${renderIcon("recordCircleOutline")}</button>`
+              : nothing
+          }
+          <slot name="overlay-top" @slotchange=${this._handleOverlayTopSlotChange}></slot>
+        </div>
         <slot name="overlay-left" class="overlay-left"></slot>
         <slot name="overlay-media" class="overlay-media"></slot>
         <slot name="overlay-right" class="overlay-right"></slot>
@@ -553,6 +576,31 @@ export class CameraModule extends LitElement {
     this._publishSelection();
   }
 
+  private get _activeControlView(): CameraView | CameraGroupView | undefined {
+    return (
+      this.renderRoot.querySelector<CameraView | CameraGroupView>(
+        `.swiper-slide:nth-child(${this._activeIndex + 1}) .camera-view`,
+      ) ?? undefined
+    );
+  }
+  private readonly _handleViewSessionChanged = (): void => {
+    const view = this._activeControlView;
+    const state = view?.recordingActive
+      ? [
+          this._activeIndex,
+          true,
+          view.recordingPending,
+          view.recordingAvailable,
+        ].join("/")
+      : "";
+    if (state === this._recordingState) return;
+    this._recordingState = state;
+    if (!this._stageSize.transient) this.requestUpdate();
+  };
+  private readonly _openRecordingDialog = (): void => {
+    this._activeControlView?.openRecordingDialog();
+  };
+
   private readonly _handleNavigationPointerEnter = (
     event: PointerEvent,
   ): void => {
@@ -564,20 +612,21 @@ export class CameraModule extends LitElement {
   private readonly _handleOverlayTopSlotChange = (event: Event): void => {
     const slot = event.currentTarget as HTMLSlotElement;
     const assigned = slot.assignedElements();
-    slot.classList.toggle(
-      "without-switcher",
-      !assigned.some(
-        (element) =>
-          element.getAttribute("data-component-type") === "camera_switcher",
-      ),
+    const switcher = assigned.some(
+      (element) =>
+        element.getAttribute("data-component-type") === "camera_switcher",
     );
-    slot.classList.toggle(
-      "without-slideshow",
-      !assigned.some(
-        (element) =>
-          element.getAttribute("data-component-type") === "slideshow",
-      ),
+    const slideshow = assigned.some(
+      (element) => element.getAttribute("data-component-type") === "slideshow",
     );
+    if (
+      switcher !== this._hasTopSwitcher ||
+      slideshow !== this._hasTopSlideshow
+    ) {
+      this._hasTopSwitcher = switcher;
+      this._hasTopSlideshow = slideshow;
+      this.requestUpdate();
+    }
   };
 
   private readonly _handleNavigationPointerLeave = (): void => {

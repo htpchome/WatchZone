@@ -253,8 +253,13 @@ class FrigateCameraRecordingProvider:
     def _state(
         source: _Source, instance: _Instance, created_id: str | None = None
     ) -> CameraRecordingState:
-        active = any(row["camera"] == source.camera_name for row in instance.events)
-        return CameraRecordingState(source.supported or active, active, created_id)
+        active_ids = tuple(
+            row["id"] for row in instance.events if row["camera"] == source.camera_name
+        )
+        active = bool(active_ids)
+        return CameraRecordingState(
+            source.supported or active, active, created_id, active_ids
+        )
 
     async def async_get_recording_state(
         self, hass: HomeAssistant, entity_id: str

@@ -42,6 +42,11 @@ export const taskDialogStyles = css`
     border-radius: 50%;
   }
 
+  .dialog-icon.danger {
+    color: var(--wzc-color-error);
+    background: var(--wzc-color-fill-error-quiet);
+  }
+
   .dialog-icon svg {
     inline-size: 1.5rem;
     block-size: 1.5rem;
@@ -96,7 +101,7 @@ export const taskDialogStyles = css`
     cursor: not-allowed;
   }
   button.primary {
-    color: var(--wzc-color-on-primary);
+    color: var(--wzc-color-text-reversed);
     background: var(--wzc-color-primary);
     border-color: var(--wzc-color-primary);
   }

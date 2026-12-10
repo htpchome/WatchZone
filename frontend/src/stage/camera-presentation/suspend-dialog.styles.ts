@@ -1,9 +1,5 @@
 import { css } from "lit";
 export const cameraSuspendDialogStyles = css`
-  .dialog-icon.suspend {
-    color: var(--wzc-color-error);
-    background: var(--wzc-color-fill-error-quiet);
-  }
   .dialog-icon.resume {
     color: var(--wzc-color-success);
     background: var(--wzc-color-fill-success-quiet);

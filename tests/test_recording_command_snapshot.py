@@ -163,3 +163,37 @@ async def test_explicit_early_stop_retires_the_deadline(hass: HomeAssistant) -> 
         )
     finally:
         await service.async_close()
+
+
+async def test_deadline_snapshot_tracks_only_matching_provider_active_ids(
+    hass: HomeAssistant,
+) -> None:
+    service, entity_id, _runtime, recording = _service(hass)
+    schedules = service._recording_schedules
+    schedules._store.async_save = AsyncMock()
+    recording.async_set_recording.return_value = CameraRecordingState(
+        True, True, "timed", ("timed",)
+    )
+    try:
+        started = await service.async_set_recording(
+            entity_id, True, duration_seconds=120
+        )
+        assert started.recording_ends_at is not None
+        recording.async_get_recording_state.return_value = CameraRecordingState(
+            True, True, active_ids=("timed",)
+        )
+        assert (
+            await service.async_snapshot(entity_id)
+        ).recording_ends_at == started.recording_ends_at
+        recording.async_get_recording_state.return_value = CameraRecordingState(
+            True, True, active_ids=("another-client",)
+        )
+        assert (await service.async_snapshot(entity_id)).recording_ends_at is None
+        # An old deadline stays exact-ID scoped and never describes the new capture.
+        assert (entity_id, "timed") in schedules._deadlines
+        recording.async_get_recording_state.return_value = CameraRecordingState(
+            True, False
+        )
+        assert (await service.async_snapshot(entity_id)).recording_ends_at is None
+    finally:
+        await service.async_close()

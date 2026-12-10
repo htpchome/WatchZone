@@ -51,6 +51,7 @@ class CameraRuntimeSnapshot:
     recording: bool = False
     recording_available: bool = False
     recording_id: str | None = None
+    recording_ends_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +192,11 @@ class CameraRuntimeService:
                 recording_supported=state.supported,
                 recording=state.recording,
                 recording_available=available,
+                recording_ends_at=self._recording_schedules.deadline(
+                    entity_id, state.active_ids
+                )
+                if state.recording
+                else None,
             )
 
     async def async_set_recording(
@@ -248,6 +254,11 @@ class CameraRuntimeService:
                 recording_supported=state.supported,
                 recording=state.recording,
                 recording_available=True,
+                recording_ends_at=self._recording_schedules.deadline(
+                    entity_id, state.active_ids
+                )
+                if state.recording
+                else None,
             )
             self._notify_subscribers(entity_id, snapshot)
             return replace(snapshot, recording_id=state.recording_id)

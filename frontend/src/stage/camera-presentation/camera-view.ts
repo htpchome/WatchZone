@@ -9,6 +9,7 @@ import {
   CAMERA_RECORDING_CONFIRM_EVENT,
   CAMERA_RECORDING_CANCEL_EVENT,
   CAMERA_VIEW_TAG,
+  CAMERA_VIEW_SESSION_CHANGE_EVENT,
   MEDIA_VOLUME_CHANGE_EVENT,
   TOAST_REGION_TAG,
 } from "../../core/constants";
@@ -126,6 +127,7 @@ export class CameraView extends LitElement {
   );
   private _suspendDialogActive = false;
   private _recordingDialogActive = false;
+  private _recordingDialogWasRecording = false;
   private _recordingDialogEntity?: string;
   private readonly _recording = new CameraRecordingController(this, (message) =>
     this._toasts.error(message ?? this.localize("media_player.load_failed"), {
@@ -172,9 +174,12 @@ export class CameraView extends LitElement {
       this._recordingDialogActive &&
       (!this.active ||
         this._recordingDialogEntity !== this.entityId ||
-        this._recording.active)
+        (this._recording.active && !this.recordingActive) ||
+        (this._recordingDialogWasRecording && !this.recordingActive))
     )
       this._recordingDialogActive = false;
+    if (this._recordingDialogActive && this.recordingActive)
+      this._recordingDialogWasRecording = true;
     this._recording.configure(
       this.cameraSession,
       this.connect && this.entityId ? [this.entityId] : [],
@@ -296,7 +301,7 @@ export class CameraView extends LitElement {
           ${renderIcon("chevronDown")}
         </button>
         <${recordingDialogTag} .active=${this._recordingDialogActive} .currentRecording=${this.recordingActive}
-          .pending=${this.recordingPending} .localize=${this.localize}
+          .pending=${this.recordingPending} .localize=${this.localize} .locale=${this.api?.locale} .timers=${this.recordingTimers}
           @${recordingConfirmEvent}=${this._confirmRecording} @${recordingCancelEvent}=${this._cancelRecording}></${recordingDialogTag}>
         <${suspendDialogTag}
           .active=${this._suspendDialogActive}
@@ -326,7 +331,7 @@ export class CameraView extends LitElement {
     this._audio.syncMediaState();
     this._publishCameraSession();
     this.dispatchEvent(
-      new CustomEvent("camera-view-session-changed", {
+      new CustomEvent(CAMERA_VIEW_SESSION_CHANGE_EVENT, {
         bubbles: true,
         composed: true,
       }),
@@ -454,6 +459,14 @@ export class CameraView extends LitElement {
   public get recordingAvailable(): boolean {
     return this._runtime.snapshot?.recording_available === true;
   }
+  public get recordingTimers() {
+    const endsAt =
+      this.recordingActive && this._runtime.snapshot?.recording_ends_at;
+    return endsAt ? [{ endsAt }] : [];
+  }
+  public openRecordingDialog(): void {
+    if (this.recordingActive) this._handleRecordingToggle();
+  }
   public get recordingPending(): boolean {
     return this._runtime.recordingPending;
   }
@@ -492,6 +505,7 @@ export class CameraView extends LitElement {
     )
       return;
     this._recordingDialogEntity = this.entityId;
+    this._recordingDialogWasRecording = this.recordingActive;
     this._recordingDialogActive = true;
     this.requestUpdate();
   };

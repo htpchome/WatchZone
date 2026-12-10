@@ -43,6 +43,7 @@ class CameraRecordingState:
     supported: bool = False
     recording: bool = False
     recording_id: str | None = None
+    active_ids: tuple[str, ...] = ()
 
 
 class CameraRecordingProvider(Protocol):

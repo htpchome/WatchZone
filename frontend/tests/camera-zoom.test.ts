@@ -1101,3 +1101,40 @@ describe("camera media zoom", () => {
     ).not.toBeNull();
   });
 });
+
+describe("deferred live surface activation", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  for (const input of ["mouse", "touch"] as const) {
+    it(`defers a single ${input} activation and consumes both parts of a double`, () => {
+      vi.useFakeTimers();
+      const activation = vi.fn();
+      const controller = new ZoomController(createHost(), {
+        deferSingleActivation: true,
+        onActivation: activation,
+      });
+      const surface = createSurface();
+      controller.attach(surface);
+      tap(surface, input);
+      expect(activation).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(200);
+      tap(surface, input);
+      expect(activation.mock.calls).toEqual([
+        [input === "mouse" ? "pointer" : "touch", true],
+      ]);
+      vi.advanceTimersByTime(600);
+      expect(activation).toHaveBeenCalledTimes(1);
+      tap(surface, input);
+      vi.advanceTimersByTime(451);
+      expect(activation.mock.calls.at(-1)).toEqual([
+        input === "mouse" ? "pointer" : "touch",
+        false,
+      ]);
+      tap(surface, input);
+      controller.hostDisconnected();
+      vi.advanceTimersByTime(1000);
+      expect(activation).toHaveBeenCalledTimes(2);
+    });
+  }
+});

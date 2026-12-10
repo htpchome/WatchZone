@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
+  CAMERA_SURFACE_ACTIVATION_EVENT,
   CAMERA_CONTROLS_TAG,
   CAMERA_RECORDING_TOGGLE_EVENT,
   CAMERA_GESTURE_LOCK_EVENT,
@@ -141,11 +142,20 @@ export class CameraLivePresentation extends LitElement {
     onVisibilityChange: (visible) => this._emitOverlayVisibility(visible),
   });
   private readonly _zoom = new ZoomController(this, {
+    deferSingleActivation: true,
     onActivation: (input, doubleActivation) => {
-      if (!this.overlayInteractionEnabled) return;
-      if (!doubleActivation) this._overlay.toggleFromSurface(input);
-      else if (input === "touch") this._overlay.revealFromTouch();
-      else this._overlay.reveal();
+      if (!this.overlayInteractionEnabled) {
+        this.dispatchEvent(
+          new CustomEvent(CAMERA_SURFACE_ACTIVATION_EVENT, {
+            bubbles: true,
+            composed: true,
+            detail: { input, doubleActivation },
+          }),
+        );
+        return;
+      }
+      if (doubleActivation) this._overlay.dismissFromSurface();
+      else this._overlay.toggleFromSurface(input);
     },
     onTouchInteraction: () => {
       if (this.overlayInteractionEnabled)

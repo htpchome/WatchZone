@@ -1,8 +1,9 @@
 import { css } from "lit";
 
+import { mediaOverlayButtonStyles } from "../../../ui/media-overlay/button.styles";
 import { mediaOverlayLayoutStyles } from "../../../ui/media-overlay/layout.styles";
 
-export const cameraStyles = css`
+const cameraPrivateStyles = css`
   ${mediaOverlayLayoutStyles}
   :host,
   .camera-carousel,
@@ -73,7 +74,7 @@ export const cameraStyles = css`
     pointer-events: none;
   }
 
-  slot[name="overlay-top"] {
+  .overlay-top {
     grid-column: 1 / -1;
     padding-inline: var(--wzc-camera-control-inline-inset);
     grid-row: 1;
@@ -87,6 +88,59 @@ export const cameraStyles = css`
     padding-block: var(--wzc-camera-overlay-block-inset);
   }
 
+  .overlay-top.with-recording:not(.without-switcher) {
+    grid-template-columns:
+      minmax(
+        calc(var(--wzc-camera-control-size) + var(--wzc-control-dock-gap)),
+        1fr
+      )
+      var(--wzc-slideshow-control-inline-size) var(--wzc-control-dock-gap)
+      var(--wzc-camera-switcher-inline-size) var(--wzc-control-dock-gap)
+      var(--wzc-camera-control-size) minmax(0, 1fr);
+  }
+
+  .overlay-top slot::slotted(*) {
+    grid-row: 1;
+  }
+
+  slot[name="overlay-top"] {
+    display: contents;
+  }
+  .recording-indicator {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    display: grid;
+    place-items: center;
+    inline-size: var(--wzc-camera-control-size);
+    margin-inline-end: calc(
+      var(--wzc-camera-control-size) + var(--wzc-control-dock-gap)
+    );
+    padding: 0;
+    pointer-events: auto;
+    background: var(--wzc-media-overlay-hover-background);
+    box-shadow: var(--wzc-media-overlay-shadow);
+  }
+  .recording-indicator.dimmed {
+    opacity: var(--wzc-media-overlay-dimmed-opacity);
+  }
+  .recording-indicator:disabled {
+    cursor: not-allowed;
+  }
+  .overlay-top.slideshow-running .recording-indicator {
+    margin-inline-end: calc(
+      var(--wzc-slideshow-control-inline-size) + var(--wzc-control-dock-gap)
+    );
+  }
+  .overlay-top.without-switcher .recording-indicator {
+    grid-column: 4;
+  }
+  .overlay-top.without-slideshow .recording-indicator {
+    margin-inline-end: 0;
+  }
+  .overlay-top.without-switcher.without-slideshow .recording-indicator {
+    grid-column: 2;
+  }
   slot[name="overlay-top"]::slotted([data-component-type="camera_switcher"]) {
     grid-column: 4;
     justify-self: stretch;
@@ -102,7 +156,7 @@ export const cameraStyles = css`
     justify-self: start;
   }
 
-  slot[name="overlay-top"].without-switcher {
+  .overlay-top.without-switcher {
     grid-template-columns:
       minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
       var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
@@ -110,16 +164,14 @@ export const cameraStyles = css`
       minmax(0, 1fr);
   }
 
-  slot[name="overlay-top"].without-switcher::slotted(
-      [data-component-type="slideshow"]
-    ) {
+  .overlay-top.without-switcher
+    slot::slotted([data-component-type="slideshow"]) {
     --wzc-slideshow-justify-items: center;
     grid-column: 4;
   }
 
-  slot[name="overlay-top"].without-switcher.without-slideshow::slotted(
-      [data-component-type="activity_alerts"]
-    ) {
+  .overlay-top.without-switcher.without-slideshow
+    slot::slotted([data-component-type="activity_alerts"]) {
     grid-column: 4;
     justify-self: center;
   }
@@ -288,3 +340,5 @@ export const cameraStyles = css`
     }
   }
 `;
+
+export const cameraStyles = [mediaOverlayButtonStyles, cameraPrivateStyles];

@@ -95,11 +95,16 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   public toggleFromSurface(input: "pointer" | "touch"): void {
     if (!this._interactionEnabled || !this._active) return;
     if (this.visible) {
-      this._dismissedBySurface = true;
-      this._focused = false;
-      this.hide();
+      this.dismissFromSurface();
     } else if (input === "touch") this.revealFromTouch();
     else this.reveal();
+  }
+
+  public dismissFromSurface(): void {
+    if (!this._interactionEnabled || !this._active) return;
+    this._dismissedBySurface = true;
+    this._focused = false;
+    this.hide();
   }
 
   /** Touch must use its timer even after a browser leaves stale hover/focus. */
