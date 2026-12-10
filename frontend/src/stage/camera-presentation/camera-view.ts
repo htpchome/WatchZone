@@ -66,6 +66,7 @@ export class CameraView extends LitElement {
     active: { attribute: false, type: Boolean },
     connect: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
+    sourceStatusEnabled: { attribute: false, type: Boolean },
     discardSessionsOnDisconnect: { attribute: false, type: Boolean },
     api: { attribute: false },
     cameraSession: { attribute: false },
@@ -139,6 +140,7 @@ export class CameraView extends LitElement {
   public active = false;
   public connect = false;
   public controlsEnabled = true;
+  public sourceStatusEnabled = true;
   public discardSessionsOnDisconnect = false;
   public api?: HomeAssistantApi;
   public cameraSession?: CameraSessionContext;
@@ -260,6 +262,7 @@ export class CameraView extends LitElement {
                 .suspendSupported=${runtime?.supported === true}
                 .suspended=${suspended}
                 .transport=${this._session.transport}
+                .sourceStatusEnabled=${this.sourceStatusEnabled}
                 .webRtcMedia=${this._session.webRtcVideo}
                 .webRtcStream=${this._session.webRtcStream}
                 .zoomKey=${this.entityId}
@@ -450,6 +453,9 @@ export class CameraView extends LitElement {
     this.requestUpdate();
   }
 
+  public get sourceStatus() {
+    return this._presentation?.sourceStatus;
+  }
   public get recordingSupported(): boolean {
     return this._runtime.snapshot?.recording_supported === true;
   }

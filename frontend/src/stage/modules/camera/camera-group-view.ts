@@ -49,6 +49,8 @@ import type { CameraSuspendConfirmDetail } from "../../camera-presentation/suspe
 import "../../camera-presentation/suspend-dialog";
 import "../../camera-presentation/recording-dialog";
 import type { CameraRecordingConfirmDetail } from "../../camera-presentation/recording-dialog";
+import { MediaSourceStatusController } from "../../../ui/media-source-status.controller";
+import { mediaSourceStatusStyles } from "../../../ui/media-source-status.styles";
 import { cameraGroupViewStyles } from "./camera-group-view.styles";
 import { VisibilityMotion } from "../../../ui/motion";
 import { recordingLoadingStyles } from "../../camera-presentation/recording.styles";
@@ -112,6 +114,16 @@ export class CameraGroupView extends LitElement {
     ),
   );
   private _audioFocus: 0 | 1 = 0;
+  private readonly _sources = [0, 1].map(
+    (index) =>
+      new MediaSourceStatusController(
+        this,
+        `.feed-action-set[data-feed-index="${index}"] .source-indicator`,
+      ),
+  );
+  private get _combined(): boolean {
+    return !CLIENT_PROFILE.isPhone && this.mode === "combined";
+  }
   private _fullscreenActive = false;
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     revealOnPointerDown: false,
@@ -152,7 +164,7 @@ export class CameraGroupView extends LitElement {
     if (!main || !secondary) return html``;
     const phone = CLIENT_PROFILE.isPhone;
     const visibleIndex = this.mode === "secondary" ? 1 : 0;
-    const combined = !phone && this.mode === "combined";
+    const combined = this._combined;
     const focus = this._audioFocus === 1 ? this._secondaryView : this._mainView;
     const visible = this._overlay.visible;
     return staticHtml`<div
@@ -190,6 +202,7 @@ export class CameraGroupView extends LitElement {
               .active=${this.active && this._audioFocus === index}
               .connect=${this.active && shown}
               .controlsEnabled=${false}
+              .sourceStatusEnabled=${!combined}
               .publishSession=${false}
               .resizeEnabled=${false}
               .api=${this.api}
@@ -232,13 +245,14 @@ export class CameraGroupView extends LitElement {
         .pictureInPictureSupported=${Boolean(
           pictureInPictureMethod(focus?.activeVideo),
         )}
-        .recordingSupported=${!this._recording.active && this._visibleViews.length > 0 && this._visibleViews.every((view) => view.recordingSupported)}
+        .recordingSupported=${!combined && !this._recording.active && this._visibleViews.length > 0 && this._visibleViews.every((view) => view.recordingSupported)}
         .recordingActive=${this._visibleViews.some((view) => view.recordingActive)}
         .recordingPending=${this._visibleViews.some((view) => view.recordingPending)}
         .recordingAvailable=${this._visibleViews.every((view) => view.recordingAvailable)}
         .snapshotPending=${this._snapshotPending}
         .suspendPending=${this._visibleViews.some((view) => view.suspendPending)}
         .suspendSupported=${
+          !combined &&
           this._visibleViews.length > 0 &&
           this._visibleViews.every((view) => view.suspendSupported)
         }
@@ -322,6 +336,10 @@ export class CameraGroupView extends LitElement {
           )
           .map((camera) => camera.entityId)
       : [];
+    if (this._combined) {
+      this._suspendDialogActive = false;
+      this._recordingDialogActive = false;
+    }
     if (
       this._recordingDialogActive &&
       (this._recordingDialogScope !== ids.join("\u0000") ||
@@ -584,7 +602,7 @@ export class CameraGroupView extends LitElement {
         ? ([0, 1] as const)
         : ([this.mode === "secondary" ? 1 : 0] as const);
     return html`<div
-      class=${visible ? "feed-actions visible" : "feed-actions"}
+      class=${["feed-actions", this._combined ? `combined ${this.layout === "stacked" ? "stacked" : "side-by-side"}` : "", visible ? "visible" : ""].filter(Boolean).join(" ")}
       aria-hidden=${visible ? "false" : "true"}
       ?inert=${!visible}
     >
@@ -592,6 +610,7 @@ export class CameraGroupView extends LitElement {
         const position = index === 0 ? "A" : "B";
         const target = index === 0 ? "main" : "secondary";
         return html`<div class="feed-action-set" data-feed-index=${index}>
+          ${this._combined ? this._sources[index]!.render(this._views[index]?.sourceStatus, visible, this.localize) : null}
           <button
             class=${
               this._audioFocus === index
@@ -673,6 +692,11 @@ export class CameraGroupView extends LitElement {
     event: CustomEvent<CameraControlEventDetail>,
   ): void => {
     event.stopPropagation();
+    if (
+      this._combined &&
+      (event.detail.action === "recording" || event.detail.action === "suspend")
+    )
+      return;
     const focus = this._audioFocus === 1 ? this._secondaryView : this._mainView;
     if (event.detail.action === "mute") {
       const session = focus?.getSession();
@@ -730,7 +754,9 @@ export class CameraGroupView extends LitElement {
   }
 
   public get recordingActive(): boolean {
-    return this._visibleViews.some((view) => view.recordingActive);
+    return (
+      !this._combined && this._visibleViews.some((view) => view.recordingActive)
+    );
   }
   public get recordingPending(): boolean {
     return this._visibleViews.some((view) => view.recordingPending);
@@ -740,6 +766,7 @@ export class CameraGroupView extends LitElement {
   }
   public openRecordingDialog(): void {
     if (
+      this._combined ||
       !this.recordingActive ||
       this.recordingPending ||
       !this.recordingAvailable
@@ -759,7 +786,11 @@ export class CameraGroupView extends LitElement {
   private readonly _confirmRecording = (
     event: CustomEvent<CameraRecordingConfirmDetail>,
   ): void => {
-    if (this._visibleViews.some((view) => view.recordingPending)) return;
+    if (
+      this._combined ||
+      this._visibleViews.some((view) => view.recordingPending)
+    )
+      return;
     this._recordingDialogActive = false;
     void Promise.all(
       this._visibleViews.map((view) =>
@@ -777,6 +808,7 @@ export class CameraGroupView extends LitElement {
   private readonly _confirmSuspend = (
     event: CustomEvent<CameraSuspendConfirmDetail>,
   ): void => {
+    if (this._combined) return;
     this._suspendDialogActive = false;
     void Promise.all(
       this._visibleViews.map((view) =>
@@ -871,6 +903,7 @@ export class CameraGroupView extends LitElement {
     stageResizeHandleStyles,
     mediaOverlayControlButtonStyles,
     cameraGroupViewStyles,
+    mediaSourceStatusStyles,
   ];
 }
 

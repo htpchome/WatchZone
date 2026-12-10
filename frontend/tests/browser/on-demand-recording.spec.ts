@@ -267,7 +267,7 @@ async function installLiveRecording(
           entity_id: "camera.front",
           available: true,
           provider: "example",
-          supported: false,
+          supported: grouped,
           suspended: false,
           resume_at: null,
           recording_supported: true,
@@ -362,6 +362,12 @@ async function installLiveRecording(
             view.append(component);
           }
         }
+        if (grouped)
+          view.addEventListener("camera-group-mode", (event) => {
+            Object.assign(view, {
+              mode: (event as CustomEvent<{ mode: string }>).detail.mode,
+            });
+          });
         root.append(style, view);
         const card = document.querySelector(
           "camera-optics-card",
@@ -563,7 +569,7 @@ for (const platform of ["iOS", "Android"] as const) {
   });
 }
 
-test("one grouped dialog applies the chosen duration to both visible cameras", async ({
+test("paired views hide Suspend and Record, and solo recording targets only the chosen camera", async ({
   page,
 }) => {
   await installLiveRecording(page, true);
@@ -573,34 +579,65 @@ test("one grouped dialog applies the chosen duration to both visible cameras", a
   await view.hover();
   const more = rail.locator(".more-toggle");
   if (await more.isVisible()) await more.click();
-  const toggle = rail.locator('button[data-control="recording"]');
-  await toggle.click();
-  const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
-  await expect(dialog).toHaveCount(1);
-  await dialog.getByRole("button", { name: "2 Min", exact: true }).click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  expect(
-    await page.evaluate(() => window.recordingFixture.requests),
-  ).toMatchObject([
-    { entity_id: "camera.front", recording: true, duration_seconds: 120 },
-    { entity_id: "camera.back", recording: true, duration_seconds: 120 },
-  ]);
+  await expect(
+    rail.locator('[data-control="recording"], [data-control="suspend"]'),
+  ).toHaveCount(0);
+  await rail.evaluate((element) => {
+    for (const action of ["recording", "suspend"])
+      element.dispatchEvent(
+        new CustomEvent("camera-control", {
+          bubbles: true,
+          composed: true,
+          detail: { action },
+        }),
+      );
+  });
+  await expect(view.locator("dialog:visible")).toHaveCount(0);
+  expect(await page.evaluate(() => window.recordingFixture.requests)).toEqual(
+    [],
+  );
+  await view.locator(".solo-target").first().click();
   await view.hover();
   if (
     (await more.isVisible()) &&
     (await more.getAttribute("aria-expanded")) !== "true"
   )
     await more.click();
-  await toggle.click();
-  await dialog
-    .getByRole("button", { name: "Stop on-demand recording", exact: true })
-    .click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const record = rail.locator('[data-control="recording"]');
+  await expect(rail.locator('[data-control="suspend"]')).toBeVisible();
+  await record.click();
+  const dialog = view.locator("wzc-camera-recording-dialog dialog:visible");
+  await dialog.getByRole("button", { name: "2 Min", exact: true }).click();
   expect(
-    await page.evaluate(() =>
-      window.recordingFixture.requests.map((r) => r.recording),
-    ),
-  ).toEqual([true, true, false, false]);
+    await page.evaluate(() => window.recordingFixture.requests),
+  ).toMatchObject([
+    { entity_id: "camera.front", recording: true, duration_seconds: 120 },
+  ]);
+  await expect(dialog).toHaveCount(0);
+  await view.hover();
+  await view.locator(".solo-target").click();
+  await expect(
+    rail.locator('[data-control="recording"], [data-control="suspend"]'),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => window.recordingFixture.requests.length),
+  ).toBe(1);
+  await view.locator(".solo-target").nth(1).click();
+  await view.hover();
+  if (
+    (await more.isVisible()) &&
+    (await more.getAttribute("aria-expanded")) !== "true"
+  )
+    await more.click();
+  await expect(record).toHaveAttribute("aria-pressed", "false");
+  await record.click();
+  await dialog.getByRole("button", { name: "5 Min", exact: true }).click();
+  expect(
+    await page.evaluate(() => window.recordingFixture.requests),
+  ).toMatchObject([
+    { entity_id: "camera.front", recording: true, duration_seconds: 120 },
+    { entity_id: "camera.back", recording: true, duration_seconds: 300 },
+  ]);
 });
 
 for (const dark of [false, true]) {
@@ -779,3 +816,95 @@ test.describe("grouped touch zoom", () => {
     await expect(mute).toBeHidden();
   });
 });
+
+for (const layout of ["side_by_side", "stacked"] as const) {
+  for (const width of [480, 1024]) {
+    test(`${layout} A/B actions and source badges follow their feeds at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1200, height: 900 });
+      await installLiveRecording(page, true);
+      await page.locator("#real-recording-view").evaluate((host, width) => {
+        (host as HTMLElement).style.setProperty(
+          "--fixture-width",
+          `${width}px`,
+        );
+        (host as HTMLElement).style.setProperty(
+          "--wzc-camera-control-size",
+          width <= 480 ? "30px" : "44px",
+        );
+      }, width);
+      const group = page.locator("#real-recording-view wzc-camera-group-view");
+      await group.evaluate(
+        (element, layout) => Object.assign(element, { layout }),
+        layout,
+      );
+      await page.evaluate(() => window.recordingFixture.finish());
+      await group.hover();
+      const sets = group.locator(".feed-action-set");
+      await expect(sets).toHaveCount(2);
+      await expect(sets.locator(".source-indicator")).toHaveCount(2);
+      await expect(
+        group.locator("wzc-camera-live .source-indicator"),
+      ).toHaveCount(0);
+      const feeds = await group.locator(".feed").evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect();
+          return {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          };
+        }),
+      );
+      if (layout === "side_by_side") {
+        expect(feeds[1].x - feeds[0].x).toBeCloseTo(width / 2, 0);
+        expect(feeds[1].y).toBeCloseTo(feeds[0].y, 0);
+      } else {
+        expect(feeds[1].x).toBeCloseTo(feeds[0].x, 0);
+        expect(feeds[1].y).toBeGreaterThan(feeds[0].y + 100);
+      }
+      const buttons = await sets.locator(".audio-target").all();
+      const a = (await buttons[0].boundingBox())!;
+      const b = (await buttons[1].boundingBox())!;
+      expect(b.y).toBeGreaterThan(a.y + 80);
+      expect(b.x - a.x).toBeCloseTo(
+        layout === "side_by_side" ? width / 2 : 0,
+        0,
+      );
+      for (const set of await sets.all()) {
+        const badge = set.locator(".source-indicator");
+        await expect(badge).toContainText("HLS");
+        const source = (await badge.boundingBox())!;
+        const audio = (await set.locator(".audio-target").boundingBox())!;
+        expect(source.y + source.height).toBeLessThanOrEqual(audio.y);
+        const frame = (await group.boundingBox())!;
+        expect(source.x).toBeGreaterThanOrEqual(frame.x);
+        expect(source.x + source.width).toBeLessThanOrEqual(
+          frame.x + frame.width,
+        );
+      }
+      await expect(
+        group.locator('[data-control="suspend"], [data-control="recording"]'),
+      ).toHaveCount(0);
+      await sets.nth(1).locator(".solo-target").click();
+      await expect(group.locator(".feed:not(.hidden)")).toHaveCount(1);
+      await expect(
+        group.locator(".feed-actions .source-indicator"),
+      ).toHaveCount(0);
+      await expect(
+        group.locator("wzc-camera-live .source-indicator:visible"),
+      ).toHaveCount(1);
+      await expect(group.locator('[data-control="suspend"]')).toHaveCount(1);
+      await expect(group.locator('[data-control="recording"]')).toHaveCount(1);
+      await group.locator(".solo-target").click();
+      await expect(
+        group.locator(".feed-actions .source-indicator"),
+      ).toHaveCount(2);
+      await expect(
+        group.locator("wzc-camera-live .source-indicator"),
+      ).toHaveCount(0);
+    });
+  }
+}

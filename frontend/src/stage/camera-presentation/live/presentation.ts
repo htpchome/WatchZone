@@ -8,7 +8,6 @@ import {
   CAMERA_GESTURE_LOCK_EVENT,
   CAMERA_LIVE_PRESENTATION_TAG,
   CAMERA_OVERLAY_VISIBILITY_EVENT,
-  BADGE_TAG,
   MEDIA_OVERLAY_INTERACTION_EVENT,
   TOAST_REGION_TAG,
 } from "../../../core/constants";
@@ -31,7 +30,11 @@ import type {
   CameraControlEventDetail,
 } from "../controls-overlay";
 import "../controls-overlay";
-import { mediaOverlayBadgeSizingStyles } from "../../../ui/controls/overlay-control.styles";
+import {
+  MediaSourceStatusController,
+  type MediaSourceStatus,
+} from "../../../ui/media-source-status.controller";
+import { mediaSourceStatusStyles } from "../../../ui/media-source-status.styles";
 import { cameraLiveViewStyles } from "../live-view.styles";
 import {
   isPictureInPictureActive,
@@ -45,11 +48,6 @@ import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
 import { renderCameraSuspendedPresentation } from "../suspended-presentation";
-import {
-  OwnedMotion,
-  reducedMotionRequested,
-  VisibilityMotion,
-} from "../../../ui/motion";
 
 interface MediaDimensions {
   readonly height: number;
@@ -82,7 +80,6 @@ const controlsTag = unsafeStatic(CAMERA_CONTROLS_TAG);
 const mediaOverlayInteractionEvent = unsafeStatic(
   MEDIA_OVERLAY_INTERACTION_EVENT,
 );
-const badgeTag = unsafeStatic(BADGE_TAG);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 
 /** Renders one camera's live presentation and owns browser presentation APIs. */
@@ -95,6 +92,7 @@ export class CameraLivePresentation extends LitElement {
     displayZoomEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
+    sourceStatusEnabled: { attribute: false, type: Boolean },
     failed: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
     lowLatencyHls: { attribute: false, type: Boolean },
@@ -132,9 +130,7 @@ export class CameraLivePresentation extends LitElement {
   private _presentedSourceIntroductionRevision = 0;
   private _reportedGestureLocked = false;
   private _webRtcAdvanceCleanup?: () => void;
-  private readonly _sourceVisibilityMotion = new VisibilityMotion();
-  private readonly _spinnerMotion = new OwnedMotion();
-  private _spinnerElement?: HTMLElement;
+  private readonly _sourceStatus = new MediaSourceStatusController(this);
   private readonly _deviceProfile = new DeviceProfileController(this);
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
     dismissOnOutsidePointer: true,
@@ -193,6 +189,7 @@ export class CameraLivePresentation extends LitElement {
   public displayZoomEnabled = true;
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
+  public sourceStatusEnabled = true;
   public failed = false;
   public fallbackVideo?: HTMLVideoElement;
   public lowLatencyHls = true;
@@ -297,9 +294,6 @@ export class CameraLivePresentation extends LitElement {
       this._detachWebRtcVideo();
       this._setActiveVideo(undefined);
     });
-    this._sourceVisibilityMotion.disconnect();
-    this._spinnerMotion.cancel();
-    this._spinnerElement = undefined;
     super.disconnectedCallback();
   }
 
@@ -332,25 +326,27 @@ export class CameraLivePresentation extends LitElement {
     }
   }
 
-  protected render() {
-    const sourceLabel =
-      mediaTransportLabel(this.transport, this.lowLatencyHls) ??
-      this.idleSourceLabel ??
-      "HLS";
+  public get sourceStatus(): MediaSourceStatus | undefined {
     const connecting =
       !this.suspended && this.available && !this.failed && !this.selected;
-    const resolvedSource = Boolean(
-      !this.suspended && this.selected && this.transport,
-    );
-    const idleSource =
+    const resolved = !this.suspended && this.selected && this.transport;
+    const idle =
       !this.suspended && !this.available && Boolean(this.idleSourceLabel);
-    const sourceVisible = Boolean(
-      connecting ||
-      ((resolvedSource || idleSource) &&
-        (this.externalOverlayVisible ||
-          this._overlay.sourceVisible ||
-          this._overlay.visible)),
-    );
+    if (!connecting && !resolved && !idle) return undefined;
+    return {
+      label:
+        mediaTransportLabel(this.transport, this.lowLatencyHls) ??
+        this.idleSourceLabel ??
+        "HLS",
+      connecting,
+      idle,
+    };
+  }
+  protected render() {
+    const sourceVisible =
+      this.externalOverlayVisible ||
+      this._overlay.sourceVisible ||
+      this._overlay.visible;
     return staticHtml`
       <div
         class="viewport media-overlay-layout"
@@ -393,42 +389,7 @@ export class CameraLivePresentation extends LitElement {
                   <div class="webrtc-host"></div>`
           }
         </div>
-        ${
-          connecting || resolvedSource || idleSource
-            ? staticHtml`<${badgeTag}
-                class=${
-                  sourceVisible
-                    ? "source-indicator visible"
-                    : "source-indicator"
-                }
-                role="status"
-                shape="pill"
-                size="small"
-                variant="neutral"
-                aria-live="polite"
-                aria-hidden=${sourceVisible ? "false" : "true"}
-                aria-label=${
-                  !connecting
-                    ? idleSource
-                      ? sourceLabel
-                      : this.localize("camera.live_source", {
-                          source: sourceLabel,
-                        })
-                    : this.localize("camera.connecting_label")
-                }
-              >
-                ${
-                  !connecting
-                    ? sourceLabel
-                    : html`<span
-                          class="connection-spinner"
-                          aria-hidden="true"
-                        ></span>
-                        <span>${this.localize("camera.connecting")}</span>`
-                }
-              </${badgeTag}>`
-            : nothing
-        }
+        ${this.sourceStatusEnabled ? this._sourceStatus.render(this.sourceStatus, sourceVisible, this.localize) : nothing}
         ${
           this.controlsEnabled &&
           (this.selected || this.suspended || this.cameraSession)
@@ -468,27 +429,6 @@ export class CameraLivePresentation extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    const sourceIndicator =
-      this.renderRoot.querySelector<HTMLElement>(".source-indicator") ??
-      undefined;
-    this._sourceVisibilityMotion.update(
-      sourceIndicator,
-      sourceIndicator?.classList.contains("visible") ?? false,
-    );
-    const spinner =
-      this.renderRoot.querySelector<HTMLElement>(".connection-spinner") ??
-      undefined;
-    if (spinner !== this._spinnerElement) {
-      this._spinnerMotion.cancel();
-      this._spinnerElement = spinner;
-      if (spinner && !reducedMotionRequested()) {
-        this._spinnerMotion.start(
-          spinner,
-          { transform: ["rotate(0deg)", "rotate(360deg)"] },
-          { duration: 0.8, ease: "linear", repeat: Infinity },
-        );
-      }
-    }
     const viewport =
       this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined;
     this._zoom.attach(
@@ -803,7 +743,7 @@ export class CameraLivePresentation extends LitElement {
     );
   }
 
-  static styles = [mediaOverlayBadgeSizingStyles, cameraLiveViewStyles];
+  static styles = [mediaSourceStatusStyles, cameraLiveViewStyles];
 }
 
 if (!customElements.get(CAMERA_LIVE_PRESENTATION_TAG)) {

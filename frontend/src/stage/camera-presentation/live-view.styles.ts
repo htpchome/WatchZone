@@ -1,13 +1,11 @@
 import { css } from "lit";
 
-import { mediaOverlayBadgeSurfaceStyles } from "../../ui/controls/overlay-control.styles";
 import { mediaOverlayLayoutStyles } from "../../ui/media-overlay/layout.styles";
 import { cameraSuspendedPresentationStyles } from "./suspended-presentation.styles";
 
 export const cameraLiveViewStyles = css`
   ${mediaOverlayLayoutStyles}
   ${cameraSuspendedPresentationStyles}
-  ${mediaOverlayBadgeSurfaceStyles}
 
   :host {
     position: relative;
@@ -183,14 +181,5 @@ export const cameraLiveViewStyles = css`
     align-self: stretch;
     justify-self: stretch;
     z-index: 2;
-  }
-
-  .connection-spinner {
-    box-sizing: border-box;
-    inline-size: 0.7rem;
-    block-size: 0.7rem;
-    border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
-    border-block-start-color: currentColor;
-    border-radius: 50%;
   }
 `;

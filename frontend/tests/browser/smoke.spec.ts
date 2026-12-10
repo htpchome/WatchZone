@@ -1970,7 +1970,7 @@ test("cycles a grouped camera from combined to each member and back", async ({
       return geometry;
     });
     expect(groupActionsBox.x).toBeCloseTo(groupBox.x, 1);
-    expect(groupActionsBox.width).toBeCloseTo(railGeometry.rail, 1);
+    expect(groupActionsBox.width).toBeCloseTo(groupBox.width, 1);
     const firstGroupButtonBox = await firstFeedActions
       .locator(".feed-action")
       .first()
