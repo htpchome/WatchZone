@@ -6,6 +6,7 @@ export interface MediaOverlayVisibilityOptions {
   readonly dismissOnOutsidePointer?: boolean;
   readonly hideAfterDelayWhileHovered?: boolean;
   readonly revealOnPointerDown?: boolean;
+  readonly pointerLeaveDelayMs?: number;
   readonly onVisibilityChange?: (visible: boolean) => void;
 }
 
@@ -167,7 +168,9 @@ export class MediaOverlayVisibilityController implements ReactiveController {
         this._holds.size > 0
       )
         return;
-      this.hide();
+      const delay = this._options.pointerLeaveDelayMs ?? 0;
+      if (delay > 0) this._scheduleHide(delay);
+      else this.hide();
     });
   };
 
@@ -239,7 +242,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
     this._host.requestUpdate();
   }
 
-  private _scheduleHide(): void {
+  private _scheduleHide(delay = MEDIA_OVERLAY_HIDE_DELAY_MS): void {
     this._clearHideTimer();
     if (
       (this._hovered && !this._options.hideAfterDelayWhileHovered) ||
@@ -260,7 +263,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
       this.sourceVisible = false;
       this._options.onVisibilityChange?.(false);
       this._host.requestUpdate();
-    }, MEDIA_OVERLAY_HIDE_DELAY_MS);
+    }, delay);
   }
 
   private _clearHideTimer(): void {

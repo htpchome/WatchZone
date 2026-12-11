@@ -4,6 +4,7 @@ import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const recordedVideoTransportStyles = css`
   :host {
+    position: relative;
     display: block;
     box-sizing: border-box;
     container-name: recorded-transport;
@@ -38,9 +39,13 @@ export const recordedVideoTransportStyles = css`
   }
 
   .resize-handle {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
     display: flex;
     justify-content: center;
-    block-size: 24px;
+    block-size: var(--wzc-recorded-overlay-handle-size, 12px);
   }
 
   .resize-handle slot,

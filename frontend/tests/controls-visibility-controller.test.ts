@@ -87,6 +87,31 @@ describe("media overlay visibility controller", () => {
     expect(visibility).toEqual([true, false]);
   });
 
+  it("uses a cancellable pointer-leave grace period without changing the touch timer", () => {
+    vi.useFakeTimers();
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      hideAfterDelayWhileHovered: true,
+      pointerLeaveDelayMs: 1000,
+    });
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    controller.handlePointerLeave(pointerEvent("mouse"));
+    vi.advanceTimersToNextFrame();
+    vi.advanceTimersByTime(999);
+    expect(controller.visible).toBe(true);
+    controller.handlePointerEnter(pointerEvent("mouse"));
+    vi.advanceTimersByTime(1);
+    expect(controller.visible).toBe(true);
+    controller.handlePointerLeave(pointerEvent("mouse"));
+    vi.advanceTimersToNextFrame();
+    vi.advanceTimersByTime(1000);
+    expect(controller.visible).toBe(false);
+    controller.revealFromTouch();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS - 1);
+    expect(controller.visible).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(controller.visible).toBe(false);
+  });
+
   it("does not flash during the event checkpoint between media exit and a portable-control hold", async () => {
     vi.useFakeTimers();
     const visibility: boolean[] = [];

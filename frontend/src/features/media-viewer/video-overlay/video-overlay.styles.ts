@@ -30,6 +30,9 @@ export const videoOverlayStyles = css`
     inline-size: 100%;
     block-size: 100%;
   }
+  wzc-recorded-video-player {
+    --wzc-recorded-overlay-handle-size: 12px;
+  }
   .stage-resize-handle {
     position: absolute;
     inset-block-end: 0;
@@ -46,12 +49,21 @@ export const videoOverlayStyles = css`
   }
 
   wzc-recorded-video-player > .stage-resize-handle {
+    pointer-events: auto;
     display: block;
-    margin-inline: auto;
-    position: relative;
-    inset: auto;
-    transform: none;
-    block-size: 24px;
+    margin: 0;
+    block-size: var(--wzc-recorded-overlay-handle-size);
+  }
+
+  wzc-recorded-video-player > .stage-resize-handle::before {
+    background: var(--wzc-recorded-transport-track);
+    box-shadow: none;
+    block-size: 8px;
+    inset-block-end: 2px;
+  }
+
+  wzc-recorded-video-player > .stage-resize-handle svg {
+    display: none;
   }
 
   .title {

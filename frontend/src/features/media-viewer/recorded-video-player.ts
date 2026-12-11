@@ -283,6 +283,9 @@ export class RecordedVideoPlayer extends LitElement {
       get hideAfterDelayWhileHovered() {
         return transportOverlay();
       },
+      get pointerLeaveDelayMs() {
+        return transportOverlay() ? 1000 : 0;
+      },
       get revealOnPointerDown() {
         return !transportOverlay();
       },

@@ -74,12 +74,33 @@ for (const tab of ["Reviews", "Recordings", "Exports"]) {
       44,
     );
     const dock = (await transport.boundingBox())!;
+    expect(dock.height).toBe(44);
     expect(dock.y + dock.height).toBeCloseTo(box.y + box.height, 0);
     const handle = (await shell.locator(".stage-resize-handle").boundingBox())!;
     expect(handle.y + handle.height).toBeCloseTo(dock.y + dock.height, 0);
+    expect(handle.x + handle.width / 2).toBeCloseTo(dock.x + dock.width / 2, 0);
+    const seek = (await transport.locator("input.timeline").boundingBox())!;
+    expect(handle.y).toBeGreaterThan(seek.y + seek.height / 2);
     await expect(
       shell.locator("wzc-recording-scrubber, .playback-options"),
     ).toHaveCount(0);
+    await expect
+      .poll(() =>
+        shell
+          .locator("video")
+          .evaluate((el) => (el as HTMLVideoElement).paused),
+      )
+      .toBe(false);
+    await transport
+      .locator('[data-control="toggle_play"]')
+      .click({ position: { x: 4, y: 42 }, timeout: 1000 });
+    await expect
+      .poll(() =>
+        shell
+          .locator("video")
+          .evaluate((el) => (el as HTMLVideoElement).paused),
+      )
+      .toBe(true);
     await shell.locator(".close").click();
     await expect(shell).toHaveCount(0);
     await expect(frame).toHaveAttribute("open", "");
@@ -323,7 +344,9 @@ test("Video Overlay uses timed reveal, single activation toggling and double-cli
   await page.mouse.move(x, y);
   await expect(transport).not.toHaveAttribute("inert", "");
   await page.mouse.move(0, 1000);
-  await expect(transport).toHaveAttribute("inert", "");
+  await page.waitForTimeout(650);
+  await expect(transport).not.toHaveAttribute("inert", "");
+  await expect(transport).toHaveAttribute("inert", "", { timeout: 1500 });
 });
 
 test.describe("touch Video Overlay", () => {
