@@ -958,6 +958,14 @@ export const activityListStyles = css`
   }
 
   .viewport.thumbnail-presentation {
+    --wzc-event-tile-background: var(--wzc-media-overlay-surface);
+    --wzc-event-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-event-tile-border-width: 1px;
+    --wzc-event-tile-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-event-tile-radius: var(--wzc-media-overlay-radius);
+    --wzc-event-tile-shadow: none;
+    --wzc-event-thumbnail-radius: var(--wzc-media-overlay-radius);
+    color: var(--wzc-media-overlay-color);
     --wzc-event-list-gap: 8px;
     --wzc-event-list-padding: 4px;
     --wzc-media-day-header-gap: 0px;
@@ -979,8 +987,13 @@ export const activityListStyles = css`
   }
 
   .viewport.thumbnail-presentation .thumbnail-wrap {
+    border-radius: var(--wzc-media-overlay-radius);
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .viewport.thumbnail-presentation .empty {
+    color: var(--wzc-media-overlay-color);
   }
 
   .viewport.thumbnail-presentation .duration {

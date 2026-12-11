@@ -65,6 +65,67 @@ for (const width of [320, 600, 1100]) {
     await expect(page.locator("wzc-reviews .tile").first()).toBeVisible();
     await expect(camera.locator(".overlay-top")).toHaveAttribute("inert", "");
     const panel = (await frame.locator(".panel").boundingBox())!;
+    expect(panel.x).toBeCloseTo(before.x, 1);
+    expect(panel.y).toBeCloseTo(before.y, 1);
+    expect(panel.height).toBeCloseTo(before.height, 1);
+    const expectedWidth =
+      before.width <= 480
+        ? 120
+        : before.width <= 600
+          ? 136
+          : before.width <= 767
+            ? 152
+            : before.width <= 1023
+              ? 180
+              : 220;
+    expect(panel.width).toBeCloseTo(expectedWidth, 1);
+    const [handleBox, tabBox, calendarBox] = await Promise.all([
+      frame.locator(".handle").boundingBox(),
+      frame.getByRole("tab", { name: "Reviews", exact: true }).boundingBox(),
+      frame.locator("wzc-activity-calendar .calendar-trigger").boundingBox(),
+    ]);
+    expect(handleBox!.height).toBeGreaterThanOrEqual(80);
+    expect(handleBox!.width).toBeLessThanOrEqual(30);
+    expect(handleBox!.x).toBeCloseTo(panel.x + panel.width, 1);
+    expect(tabBox!.x).toBeCloseTo(panel.x + panel.width, 1);
+    expect(calendarBox!.y).toBeGreaterThanOrEqual(before.y);
+    expect(calendarBox!.y + calendarBox!.height).toBeLessThanOrEqual(
+      before.y + before.height + 1,
+    );
+    const filterBox = (await frame
+      .locator("wzc-activity-filter .filter-trigger")
+      .boundingBox())!;
+    expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(
+      before.y + before.height + 1,
+    );
+    if (calendarBox!.x < handleBox!.x + handleBox!.width) {
+      expect(calendarBox!.y).toBeGreaterThanOrEqual(
+        handleBox!.y + handleBox!.height,
+      );
+      expect(
+        calendarBox!.y - (handleBox!.y + handleBox!.height),
+      ).toBeLessThanOrEqual(10);
+    }
+    const up = frame.locator(".page.previous");
+    await expect(up).toBeDisabled();
+    await expect(up).toHaveCSS("opacity", "1");
+    const upBox = (await up.boundingBox())!;
+    expect(upBox.width).toBeGreaterThan(44);
+    expect(upBox.height).toBeLessThan(36);
+    const review = page.locator("wzc-reviews .tile").first();
+    expect(
+      await review.evaluate((tile) => {
+        const probe = document.createElement("span");
+        probe.style.background = "var(--wzc-media-overlay-surface)";
+        tile.append(probe);
+        const matches =
+          getComputedStyle(tile).backgroundColor ===
+          getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return matches;
+      }),
+    ).toBe(true);
+    await expect(review).toHaveCSS("box-shadow", "none");
     expect(panel.y).toBeGreaterThanOrEqual(before.y);
     expect(panel.y + panel.height).toBeLessThanOrEqual(
       before.y + before.height + 1,
@@ -93,6 +154,23 @@ for (const width of [320, 600, 1100]) {
     await expect(
       page.locator("wzc-recording-hourly wzc-recording-navigation"),
     ).toHaveCount(0);
+    const movie = page.locator("wzc-recording-hourly .tile .movie").first();
+    expect(
+      await movie
+        .locator("svg")
+        .evaluate((icon) => icon.getBoundingClientRect().width),
+    ).toBeGreaterThanOrEqual(28);
+    expect(
+      await movie.evaluate((pane) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--wzc-media-overlay-color)";
+        pane.append(probe);
+        const matches =
+          getComputedStyle(pane).color === getComputedStyle(probe).color;
+        probe.remove();
+        return matches;
+      }),
+    ).toBe(true);
   });
 }
 

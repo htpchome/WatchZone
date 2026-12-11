@@ -217,6 +217,16 @@ export const recordingHourlyStyles = css`
   }
 
   :host([presentation="thumbnail"]) {
+    --wzc-recording-color: var(--wzc-media-overlay-color);
+    --wzc-recording-secondary-color: var(--wzc-media-overlay-color);
+    --wzc-recording-tile-background: var(--wzc-media-overlay-surface);
+    --wzc-recording-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-recording-tile-border-width: 1px;
+    --wzc-recording-tile-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-recording-tile-radius: var(--wzc-media-overlay-radius);
+    --wzc-recording-tile-shadow: none;
+    --wzc-recording-icon-background: transparent;
+    --wzc-recording-icon-color: var(--wzc-media-overlay-color);
     container-type: inline-size;
   }
 
@@ -246,8 +256,16 @@ export const recordingHourlyStyles = css`
   }
 
   :host([presentation="thumbnail"]) .movie {
+    background: var(--wzc-media-overlay-background);
+    border-radius: var(--wzc-media-overlay-radius);
     grid-row: 1;
     min-block-size: 0;
+  }
+
+  :host([presentation="thumbnail"]) .movie svg {
+    inline-size: clamp(28px, 28cqi, 52px);
+    block-size: clamp(28px, 28cqi, 52px);
+    fill: currentColor;
   }
 
   :host([presentation="thumbnail"]) .details {

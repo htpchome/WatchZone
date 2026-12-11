@@ -114,12 +114,10 @@ describe("exports module", () => {
       module.shadowRoot?.querySelector(".viewport.thumbnail-presentation"),
     ).not.toBeNull();
     expect(module.shadowRoot?.querySelector(".layout-toggle")).toBeNull();
-    const actions = module.shadowRoot?.querySelector<HTMLDetailsElement>(
-      ".tile .thumbnail-actions",
-    );
+    const actions =
+      module.shadowRoot?.querySelector<HTMLElement>(".tile > .actions");
     expect(actions?.querySelectorAll("button")).toHaveLength(4);
-    actions?.querySelector<HTMLElement>("summary")?.click();
-    expect(actions?.open).toBe(true);
+    expect(module.shadowRoot?.querySelector("details, summary")).toBeNull();
     expect(opened).not.toHaveBeenCalled();
     actions
       ?.querySelector<HTMLButtonElement>('button[aria-label="Edit title"]')
@@ -173,9 +171,8 @@ describe("exports module", () => {
     await module.updateComplete;
     const tile = module.shadowRoot?.querySelector(".case-tile");
     expect(tile?.querySelector(".title")?.textContent).toBe(evidenceCase.name);
-    expect(tile?.querySelectorAll(".thumbnail-actions button")).toHaveLength(3);
-    tile?.querySelector<HTMLElement>("summary")?.click();
-    await module.updateComplete;
+    expect(tile?.querySelectorAll(".case-item-actions button")).toHaveLength(3);
+    expect(tile?.querySelector("details, summary")).toBeNull();
     expect(module.shadowRoot?.querySelector(".case-summary")).toBeNull();
     tile?.querySelector<HTMLButtonElement>(".case-tile-open")?.click();
     await module.updateComplete;

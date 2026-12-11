@@ -349,6 +349,7 @@ export class CameraModule extends LitElement {
   }
 
   protected render() {
+    const navigationVisible = this._navigationVisible && !this.headerHidden;
     return staticHtml`<div
             class=${[
               "camera-carousel",
@@ -466,16 +467,17 @@ export class CameraModule extends LitElement {
         <slot name="overlay-metadata" class="overlay-metadata"></slot>
       </div>
       <button
+        ?hidden=${this.headerHidden}
         class=${
-          this._navigationVisible
+          navigationVisible
             ? "carousel-navigation previous visible"
             : "carousel-navigation previous"
         }
         type="button"
         aria-label=${this.localize("camera.previous")}
-        aria-hidden=${this._navigationVisible ? "false" : "true"}
-        ?inert=${!this._navigationVisible}
-        tabindex=${this._navigationVisible ? "0" : "-1"}
+        aria-hidden=${navigationVisible ? "false" : "true"}
+        ?inert=${!navigationVisible}
+        tabindex=${navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
         @pointerenter=${this._handleNavigationPointerEnter}
         @pointerleave=${this._handleNavigationPointerLeave}
@@ -486,16 +488,17 @@ export class CameraModule extends LitElement {
         ${renderIcon("chevronLeft")}
       </button>
       <button
+        ?hidden=${this.headerHidden}
         class=${
-          this._navigationVisible
+          navigationVisible
             ? "carousel-navigation next visible"
             : "carousel-navigation next"
         }
         type="button"
         aria-label=${this.localize("camera.next")}
-        aria-hidden=${this._navigationVisible ? "false" : "true"}
-        ?inert=${!this._navigationVisible}
-        tabindex=${this._navigationVisible ? "0" : "-1"}
+        aria-hidden=${navigationVisible ? "false" : "true"}
+        ?inert=${!navigationVisible}
+        tabindex=${navigationVisible ? "0" : "-1"}
         ?disabled=${this._carouselItems.length < 2}
         @pointerenter=${this._handleNavigationPointerEnter}
         @pointerleave=${this._handleNavigationPointerLeave}

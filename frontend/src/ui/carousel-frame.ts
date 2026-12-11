@@ -135,7 +135,8 @@ export class CarouselFrame extends LitElement {
       <div class="edge" ?hidden=${!this.open && !this.handleVisible}>
         ${
           this.open
-            ? html` <nav
+            ? html`
+                <nav
                   role="tablist"
                   aria-orientation=${this.orientation}
                   aria-label=${this.label}
@@ -157,19 +158,22 @@ export class CarouselFrame extends LitElement {
                       </button>`,
                   )}
                 </nav>
-                <div class="accessories"><slot name="accessories"></slot></div>`
+              `
             : nothing
         }
-        <button
-          class="handle"
-          type="button"
-          aria-expanded=${this.open}
-          aria-label=${this.open ? this.closeLabel : this.openLabel}
-          title=${this.open ? this.closeLabel : this.openLabel}
-          @click=${() => this._change(!this.open)}
-        >
-          ${renderIcon(this.orientation === "vertical" ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
-        </button>
+        <div class="edge-actions">
+          <button
+            class="handle"
+            type="button"
+            aria-expanded=${this.open}
+            aria-label=${this.open ? this.closeLabel : this.openLabel}
+            title=${this.open ? this.closeLabel : this.openLabel}
+            @click=${() => this._change(!this.open)}
+          >
+            ${renderIcon(this.orientation === "vertical" ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+          </button>
+          ${this.open ? html`<div class="accessories"><slot name="accessories"></slot></div>` : nothing}
+        </div>
       </div>
     </div>`;
   }

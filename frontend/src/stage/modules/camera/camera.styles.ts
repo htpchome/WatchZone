@@ -89,7 +89,7 @@ const cameraPrivateStyles = css`
   }
 
   .overlay-top.covered {
-    visibility: hidden;
+    display: none;
     pointer-events: none;
   }
 
@@ -297,6 +297,10 @@ const cameraPrivateStyles = css`
     cursor: pointer;
     pointer-events: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .carousel-navigation[hidden] {
+    display: none;
   }
 
   .carousel-navigation.previous {

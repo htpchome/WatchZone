@@ -714,6 +714,11 @@ export const exportsStyles = css`
 
   /* Thumbnail is an explicit module presentation, independent of card width. */
   .thumbnail-presentation {
+    --wzc-media-tile-background: var(--wzc-media-overlay-surface);
+    --wzc-media-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-export-tile-radius: var(--wzc-media-overlay-radius);
+    --wzc-export-tile-shadow: none;
+    color: var(--wzc-media-overlay-color);
     min-block-size: 0;
     max-block-size: none;
     --wzc-export-list-padding: 4px;
@@ -729,7 +734,13 @@ export const exportsStyles = css`
     inline-size: 100%;
   }
 
+  .thumbnail-presentation
+    :is(.case-control, .case-title, .metadata, .case-description, .empty) {
+    color: var(--wzc-media-overlay-color);
+  }
+
   .thumbnail-presentation .case-tabs .tab {
+    color: var(--wzc-media-overlay-color);
     flex: 1;
     gap: 0;
     min-inline-size: 0;
@@ -747,13 +758,19 @@ export const exportsStyles = css`
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .thumbnail-presentation .scroller {
+    container-type: size;
+  }
+
   .thumbnail-presentation .tile,
   .thumbnail-presentation .case-tile {
     box-sizing: border-box;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) 23px;
+    grid-template-rows: minmax(0, 1fr) 23px auto;
     min-block-size: 0;
-    block-size: calc((100cqi - 16px) * 9 / 16 + 31px);
+    max-block-size: calc(100cqb - 2 * var(--wzc-export-list-padding));
+    border: 1px solid var(--wzc-media-overlay-border-color);
+    block-size: auto;
     padding: 4px;
   }
 
@@ -762,8 +779,9 @@ export const exportsStyles = css`
     grid-column: 1;
     grid-row: 1;
     aspect-ratio: 16 / 9;
-    block-size: 100%;
+    block-size: auto;
     min-block-size: 0;
+    max-block-size: 100%;
     inline-size: 100%;
     border-radius: var(--wzc-radius-small);
   }
@@ -789,73 +807,48 @@ export const exportsStyles = css`
     display: none;
   }
 
-  .thumbnail-presentation .thumbnail-actions {
-    display: block;
-    grid-column: 1 / -1;
-    grid-row: 1 / -1;
-    align-self: start;
-    justify-self: end;
-    max-inline-size: 100%;
-    padding: 0;
-    pointer-events: none;
-  }
-
-  .thumbnail-actions > summary {
+  .thumbnail-presentation :is(.tile, .case-tile) > .actions {
     display: grid;
-    place-items: center;
-    list-style: none;
-    inline-size: 44px;
-    block-size: 44px;
-    margin-inline-start: auto;
-    border-radius: var(--wzc-radius-button);
-    background: var(--wzc-media-overlay-surface);
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+    grid-auto-rows: 30px;
+    gap: 2px;
+    padding: 2px 0 0;
+  }
+
+  .thumbnail-presentation :is(.action, .action-slot) {
+    block-size: 30px;
+    inline-size: 30px;
+    min-block-size: 30px;
+    min-inline-size: 30px;
+    justify-self: center;
     color: var(--wzc-media-overlay-color);
-    cursor: pointer;
-    pointer-events: auto;
   }
 
-  .thumbnail-actions > summary::-webkit-details-marker {
-    display: none;
+  .thumbnail-presentation .action ha-icon {
+    --mdc-icon-size: 18px;
+    block-size: 18px;
+    inline-size: 18px;
   }
 
-  .thumbnail-actions > summary svg {
-    inline-size: 20px;
-    block-size: 20px;
-  }
-
-  .thumbnail-actions > summary:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: -2px;
-  }
-
-  .thumbnail-actions[open] {
-    position: absolute;
-    inset: 4px;
-    align-self: stretch;
-    justify-self: stretch;
-    box-sizing: border-box;
-    inline-size: calc(100% - 8px);
-    block-size: calc(100% - 8px);
-    min-block-size: 0;
-    max-inline-size: none;
-    overflow: auto;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-    background: var(--wzc-task-dialog-background);
-    border-radius: var(--wzc-radius-small);
-    pointer-events: auto;
-  }
-
-  .thumbnail-actions .actions {
-    grid-column: auto;
-    grid-row: auto;
-    justify-content: start;
-    gap: 0;
-    padding: 0;
+  .thumbnail-presentation
+    .wzc-paged-carousel[data-carousel-orientation="horizontal"]
+    :is(.tile, .case-tile) {
+    block-size: auto;
   }
 
   .thumbnail-presentation .case-summary-heading {
     grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .thumbnail-presentation .case-summary-heading > .case-item-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(3, minmax(30px, 1fr));
+    gap: 2px;
+    padding: 0;
   }
 
   .thumbnail-presentation .case-description {
@@ -882,16 +875,6 @@ export const exportsStyles = css`
     line-height: 20px;
   }
 
-  .thumbnail-actions[open] > summary {
-    float: inline-end;
-    position: sticky;
-    inset-block-start: 0;
-  }
-
-  .thumbnail-actions[open] .actions {
-    inline-size: calc(100% - 44px);
-  }
-
   .thumbnail-presentation .thumbnail .draft-status {
     position: absolute;
     inset: 0;
@@ -905,8 +888,5 @@ export const exportsStyles = css`
     font-size: var(--wzc-font-size-small);
     padding: 4px;
     box-sizing: border-box;
-  }
-  .thumbnail-presentation .draft > .actions {
-    display: none;
   }
 `;

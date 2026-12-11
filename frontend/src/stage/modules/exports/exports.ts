@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
@@ -410,18 +410,15 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCaseActions(item: ExportCase) {
-    return this._renderActionDisclosure(
-      html`<div
-        class="actions case-item-actions"
-        role="group"
-        aria-label=${this.localize("cases.actions")}
-      >
-        ${this._action("mdi:pencil", this.localize("cases.edit"), () => this._beginEditCase(item), this._mutating, "case-edit")}
-        ${this._action("mdi:delete", this.localize("cases.remove"), () => this._beginDeleteCase(item), this._mutating, "case-remove delete")}
-        ${this._action("mdi:download", this.localize("cases.download"), () => void this._downloadCase(item), this._mutating, "case-download")}
-      </div>`,
-      this.localize("cases.actions"),
-    );
+    return html`<div
+      class="actions case-item-actions"
+      role="group"
+      aria-label=${this.localize("cases.actions")}
+    >
+      ${this._action("mdi:pencil", this.localize("cases.edit"), () => this._beginEditCase(item), this._mutating, "case-edit")}
+      ${this._action("mdi:delete", this.localize("cases.remove"), () => this._beginDeleteCase(item), this._mutating, "case-remove delete")}
+      ${this._action("mdi:download", this.localize("cases.download"), () => void this._downloadCase(item), this._mutating, "case-download")}
+    </div>`;
   }
 
   private _renderCaseContents(item: ExportCase) {
@@ -458,7 +455,7 @@ export class ExportsModule extends LitElement {
           <h3 class="case-title" title=${item.name}>${item.name}</h3>
           ${this.presentation === "thumbnail" ? nothing : html`<span class="metadata">${this._caseMetadata(item, this._caseItems(item))} · ${item.scope_name}</span>`}
         </div>
-        ${this.presentation === "thumbnail" ? nothing : this._renderCaseActions(item)}
+        ${this._renderCaseActions(item)}
       </div>
       ${this.presentation !== "thumbnail" && item.description ? html`<p class="case-description">${item.description}</p>` : nothing}
     </section>`;
@@ -579,47 +576,48 @@ export class ExportsModule extends LitElement {
                 >`
         }
       </div>
-      ${this._renderActionDisclosure(
-        html` <div class="actions">
-          ${this._action(
-            "mdi:pencil",
-            this.localize("exports.edit_title"),
-            () => this._beginEdit(item),
-            item.in_progress,
-          )}
-          ${this._action(
-            "mdi:delete",
-            this.localize("exports.remove"),
-            () => this._beginDelete(item),
-            item.in_progress && !stalled,
-            "delete",
-          )}
-          ${this._action(
-            "mdi:download",
-            this.localize("exports.download"),
-            () => void this._download(item),
-            item.in_progress,
-          )}
-          ${
-            item.case_id
-              ? this._action(
-                  "mdi:briefcase-remove-outline",
-                  this.localize("cases.remove_export"),
-                  () => void this._removeFromCase(item),
-                  item.in_progress,
-                )
-              : this._action(
-                  "mdi:briefcase-plus-outline",
-                  this.localize("cases.assign_export"),
-                  () => this._beginAssignCase(item),
-                  item.in_progress ||
-                    (this._matchingCases(item).length === 0 &&
-                      !this._hasCaseScope(item)),
-                )
-          }
-        </div>`,
-        this.localize("exports.actions"),
-      )}
+      <div
+        class="actions"
+        role="group"
+        aria-label=${this.localize("exports.actions")}
+      >
+        ${this._action(
+          "mdi:pencil",
+          this.localize("exports.edit_title"),
+          () => this._beginEdit(item),
+          item.in_progress,
+        )}
+        ${this._action(
+          "mdi:delete",
+          this.localize("exports.remove"),
+          () => this._beginDelete(item),
+          item.in_progress && !stalled,
+          "delete",
+        )}
+        ${this._action(
+          "mdi:download",
+          this.localize("exports.download"),
+          () => void this._download(item),
+          item.in_progress,
+        )}
+        ${
+          item.case_id
+            ? this._action(
+                "mdi:briefcase-remove-outline",
+                this.localize("cases.remove_export"),
+                () => void this._removeFromCase(item),
+                item.in_progress,
+              )
+            : this._action(
+                "mdi:briefcase-plus-outline",
+                this.localize("cases.assign_export"),
+                () => this._beginAssignCase(item),
+                item.in_progress ||
+                  (this._matchingCases(item).length === 0 &&
+                    !this._hasCaseScope(item)),
+              )
+        }
+      </div>
     </article>`;
   }
 
@@ -667,21 +665,10 @@ export class ExportsModule extends LitElement {
         }
         ${this.presentation === "thumbnail" ? nothing : status}
       </div>
-      <div class="actions" aria-hidden="true"></div>
+      <div class="actions" aria-hidden="true">
+        ${this.presentation === "thumbnail" ? Array.from({ length: 4 }, () => html`<span class="action-slot"></span>`) : nothing}
+      </div>
     </article>`;
-  }
-
-  private _renderActionDisclosure(content: TemplateResult, label: string) {
-    if (this.presentation !== "thumbnail") return content;
-    return html`<details
-      class="thumbnail-actions actions"
-      @toggle=${() => this.requestUpdate()}
-    >
-      <summary title=${label} aria-label=${label}>
-        ${renderIcon("dotsVertical")}
-      </summary>
-      ${content}
-    </details>`;
   }
 
   private _action(
