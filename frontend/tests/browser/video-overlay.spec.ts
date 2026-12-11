@@ -489,7 +489,7 @@ test("details drawer overlays surrounding content and reuses recording tools wit
 for (const width of [480, 481]) {
   test(`shared transport places time ${width === 480 ? "below" : "beside"} seek at ${width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await open(page);
     await expect
       .poll(() =>
@@ -503,14 +503,22 @@ for (const width of [480, 481]) {
     const transport = page.locator(
       `${shellSelector} wzc-recorded-video-transport`,
     );
-    await transport.evaluate((el, width) => {
-      (el as HTMLElement).style.inlineSize = `${width}px`;
-    }, width);
+    await page.setViewportSize({ width, height: 1100 });
+    await expect
+      .poll(async () => (await transport.boundingBox())?.width)
+      .toBe(width);
     const time = (await transport.locator(".time").boundingBox())!;
     const seek = (await transport.locator(".timeline").boundingBox())!;
     if (width === 480)
-      expect(time.y).toBeGreaterThanOrEqual(seek.y + seek.height);
+      expect(time.y).toBeGreaterThanOrEqual(seek.y + seek.height / 2 + 7);
     else expect(time.y).toBeLessThan(seek.y + seek.height);
+    expect((await transport.boundingBox())!.height).toBeCloseTo(44, 2);
+    expect(time.y + time.height).toBeLessThanOrEqual(
+      (await transport.boundingBox())!.y + 44,
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`transport-${width}.png`),
+    });
     await expect(
       transport.locator('[data-control="toggle_details"]'),
     ).toBeVisible();
@@ -640,4 +648,96 @@ test("drawer joins behind Camera's corners and retains its configured settled sh
           b.y + b.height <= a.y,
       ).toBe(true);
     }
+});
+
+test("recording activity preview floats above video and its scrolling drawer", async ({
+  page,
+}, testInfo) => {
+  const frame = await open(page);
+  const shell = page.locator(shellSelector);
+  await shell.locator(".close").click();
+  await frame.getByRole("tab", { name: "Recordings", exact: true }).click();
+  await page.locator("wzc-recording-hourly .tile-player").first().click();
+  const player = shell.locator("wzc-recorded-video-player");
+  await player.locator('[data-control="toggle_details"]').click();
+  const scrubber = player.locator("wzc-recording-scrubber");
+  await scrubber.locator(".marker").first().hover();
+  const preview = scrubber.locator(".preview");
+  await expect
+    .poll(() => preview.evaluate((el) => el.matches(":popover-open")))
+    .toBe(true);
+  await expect(preview.locator("img")).toBeVisible();
+  await expect(preview.locator(".preview-label")).toContainText("Alert");
+  await expect(preview).toHaveAttribute("data-placement", "above");
+  const marker = (await scrubber.locator(".marker").first().boundingBox())!;
+  const caption = (await preview.locator(".preview-label").boundingBox())!;
+  expect(caption.y + caption.height).toBeLessThan(marker.y);
+  await page.screenshot({ path: testInfo.outputPath("activity-preview.png") });
+  await page.mouse.move(999, 1099);
+  await scrubber.locator(".marker").first().focus();
+  await expect(preview).toHaveAttribute("data-placement", "above");
+  await player.locator(".details-panel").evaluate((el) => {
+    (el as HTMLElement).style.maxHeight = "180px";
+  });
+  const beforeScroll = (await preview.boundingBox())!.y;
+  await player.locator(".details-content").evaluate((el) => {
+    el.scrollTop = 8;
+  });
+  await expect
+    .poll(async () => (await preview.boundingBox())!.y)
+    .toBeLessThan(beforeScroll - 4);
+  await player.locator(".details-close").click();
+  await expect(preview).toHaveCount(0);
+});
+
+test("sliding transport cannot paint below the video during dismissal", async ({
+  page,
+}) => {
+  await open(page);
+  const shell = page.locator(shellSelector);
+  const transport = shell.locator("wzc-recorded-video-transport");
+  await expect
+    .poll(() =>
+      shell
+        .locator(".surface")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  await page.mouse.move(999, 1099);
+  await expect(transport).toHaveAttribute("inert", "");
+  // Freeze the visual halfway through its exit, including on fast test hosts
+  // where the transition may already have completed before this assertion.
+  await transport.evaluate((el) => {
+    const animations = el.getAnimations();
+    for (const animation of animations) {
+      animation.pause();
+      const duration = animation.effect?.getComputedTiming().duration;
+      if (typeof duration === "number") animation.currentTime = duration / 2;
+    }
+    (el as HTMLElement).style.visibility = "visible";
+    if (!animations.length)
+      (el as HTMLElement).style.transform = "translateY(22px)";
+  });
+  const frame = (await shell.locator("dialog").boundingBox())!;
+  const pixel = await page.screenshot({
+    clip: {
+      x: Math.floor(frame.x + frame.width / 2),
+      y: Math.ceil(frame.y + frame.height) + 4,
+      width: 1,
+      height: 1,
+    },
+  });
+  const rgb = await page.evaluate(async (encoded) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${encoded}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(img, 0, 0);
+    return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+  }, pixel.toString("base64"));
+  expect(rgb.every((value) => value > 170)).toBe(true);
 });

@@ -841,7 +841,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const unmute = transport.locator('[data-control="toggle_mute"]');
   await expect(transport).toBeVisible();
   const transportBarBox = await transportBar.boundingBox();
-  expect(transportBarBox?.height).toBeCloseTo(60, 0);
+  expect(transportBarBox?.height).toBeCloseTo(44, 0);
   const transportPadding = await transportBar.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
@@ -876,7 +876,12 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const narrowFullscreenBox = await transport
     .locator('[data-control="fullscreen"]')
     .boundingBox();
-  expect(narrowTimeBox?.y ?? 0).toBeGreaterThanOrEqual(
+  expect(narrowTimeBox?.y ?? 0).toBeGreaterThan(
+    (narrowAudioBox?.y ?? 0) + (narrowAudioBox?.height ?? 0) / 2,
+  );
+  expect(
+    (narrowTimeBox?.y ?? 0) + (narrowTimeBox?.height ?? 0),
+  ).toBeLessThanOrEqual(
     (narrowAudioBox?.y ?? 0) + (narrowAudioBox?.height ?? 0),
   );
   expect(

@@ -41,6 +41,7 @@ export class AnchoredPopoverController implements ReactiveController {
   private _listening = false;
   private _popover?: HTMLElement;
   private _positionFrame?: number;
+  private _scrollRoot?: Node;
   private readonly _layer: PresentationLayerController;
 
   public constructor(
@@ -88,6 +89,8 @@ export class AnchoredPopoverController implements ReactiveController {
   private _startPositioning(): void {
     if (this._listening) return;
     this._listening = true;
+    this._scrollRoot = this._host.getRootNode();
+    this._scrollRoot.addEventListener("scroll", this._schedulePosition, true);
     window.addEventListener("resize", this._schedulePosition);
     window.addEventListener("scroll", this._schedulePosition, true);
     window.visualViewport?.addEventListener("resize", this._schedulePosition);
@@ -103,6 +106,12 @@ export class AnchoredPopoverController implements ReactiveController {
     }
     if (!this._listening) return;
     this._listening = false;
+    this._scrollRoot?.removeEventListener(
+      "scroll",
+      this._schedulePosition,
+      true,
+    );
+    this._scrollRoot = undefined;
     window.removeEventListener("resize", this._schedulePosition);
     window.removeEventListener("scroll", this._schedulePosition, true);
     window.visualViewport?.removeEventListener(

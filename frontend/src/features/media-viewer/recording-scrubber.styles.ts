@@ -304,10 +304,11 @@ export const recordingScrubberStyles = css`
   }
 
   .preview {
-    position: absolute;
-    z-index: 8;
-    inset-block-end: calc(100% + 0.35rem);
-    inline-size: min(12rem, calc(100% - 0.5rem));
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    inline-size: min(12rem, calc(100vw - 32px));
     overflow: hidden;
     color: var(--wzc-recording-scrubber-text);
     background: var(--wzc-recording-scrubber-preview-surface);
@@ -315,7 +316,6 @@ export const recordingScrubberStyles = css`
     border-radius: var(--wzc-recording-scrubber-radius);
     box-shadow: var(--wzc-recording-scrubber-preview-shadow);
     pointer-events: none;
-    transform: translateX(-50%);
   }
 
   .preview img {

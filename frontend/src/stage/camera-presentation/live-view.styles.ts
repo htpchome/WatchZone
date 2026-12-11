@@ -149,13 +149,13 @@ export const cameraLiveViewStyles = css`
   }
 
   .source-indicator {
-    grid-area: var(--wzc-live-source-grid-area, 1 / 3 / 2 / 4);
+    grid-area: var(--wzc-live-source-grid-area, 1 / 1 / 2 / -1);
     align-self: var(--wzc-live-source-block-alignment, center);
-    justify-self: var(--wzc-live-source-inline-alignment, center);
+    justify-self: var(--wzc-live-source-inline-alignment, end);
     z-index: 1;
     inline-size: max-content;
-    max-inline-size: none;
-    margin: var(--wzc-live-source-margin, 0);
+    max-inline-size: calc(100% - 16px);
+    margin: var(--wzc-live-source-margin, 0 8px 0 0);
     box-sizing: border-box;
     block-size: auto;
     display: inline-flex;

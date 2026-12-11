@@ -292,7 +292,7 @@ export const recordedVideoTransportStyles = css`
       grid-template-columns:
         var(--wzc-recorded-transport-control-size) minmax(0, 1fr)
         repeat(3, var(--wzc-recorded-transport-control-size));
-      grid-template-rows: var(--wzc-recorded-transport-control-size) 16px;
+      grid-template-rows: var(--wzc-recorded-transport-control-size);
       row-gap: 0;
     }
     .transport.with-details {
@@ -300,14 +300,41 @@ export const recordedVideoTransportStyles = css`
         var(--wzc-recorded-transport-control-size) minmax(0, 1fr)
         repeat(4, var(--wzc-recorded-transport-control-size));
     }
+    [data-control="toggle_play"] {
+      grid-column: 1;
+      grid-row: 1;
+    }
     .time {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      padding-inline-start: calc(
-        var(--wzc-recorded-transport-control-size) +
-          var(--wzc-recorded-transport-gap)
+      grid-column: 1 / 3;
+      grid-row: 1;
+      align-self: end;
+      justify-self: start;
+      margin-block-end: 2px;
+      min-inline-size: 0;
+      font-size: 10px;
+      line-height: 12px;
+      /* Align under Seek when space permits; keep long hour readouts clear
+         of the centered resize grip in the smallest cameras. */
+      padding-inline-start: min(
+        calc(
+          var(--wzc-recorded-transport-control-size) +
+            var(--wzc-recorded-transport-gap)
+        ),
+        max(
+          0px,
+          calc(
+            50cqi - var(--wzc-stage-resize-handle-visual-inline-size, 7rem) /
+              2 - 12px - 18ch
+          )
+        )
       );
+      pointer-events: none;
       text-align: start;
+    }
+    .timeline[type="range"] {
+      grid-column: 2;
+      grid-row: 1;
+      padding-block-end: 12px;
     }
     .audio-control {
       grid-column: 3;

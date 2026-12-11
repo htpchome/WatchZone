@@ -524,3 +524,41 @@ test("desktop double-click zoom hides controls and consumes the pending single c
   await page.mouse.click(110, 110);
   await expect(mute).toBeVisible();
 });
+
+for (const width of [320, 480, 1024]) {
+  test(`source and connecting pills stay inside the video at ${width}px`, async ({
+    page,
+  }) => {
+    const live = await installOverlay(page, width);
+    for (const connecting of [false, true]) {
+      await live.evaluate((el, connecting) => {
+        const presentation = el as HTMLElement & {
+          selected?: string;
+          lowLatencyHls: boolean;
+          requestUpdate(): void;
+        };
+        presentation.selected = connecting ? undefined : "fallback";
+        presentation.lowLatencyHls = true;
+        presentation.requestUpdate();
+      }, connecting);
+      const badge = live.locator(".source-indicator");
+      await expect(badge).toBeVisible();
+      await expect(badge).toContainText(connecting ? "Connecting" : "HLS");
+      const bounds = (await live.locator(".viewport").boundingBox())!;
+      const pill = (await badge.boundingBox())!;
+      expect(pill.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(pill.x + pill.width).toBeLessThanOrEqual(
+        bounds.x + bounds.width - 7,
+      );
+      expect(pill.y).toBeGreaterThanOrEqual(bounds.y);
+      expect(pill.y + pill.height).toBeLessThanOrEqual(
+        bounds.y + bounds.height,
+      );
+      expect(
+        await badge
+          .locator(".badge")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    }
+  });
+}

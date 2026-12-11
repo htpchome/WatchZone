@@ -32,6 +32,7 @@ export const recordedVideoPlayerStyles = css`
     z-index: 2;
     block-size: 100%;
     border-radius: inherit;
+    overflow: hidden;
   }
   :host([transport-overlay]) .viewport {
     block-size: 100%;

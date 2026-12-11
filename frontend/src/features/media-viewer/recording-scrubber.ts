@@ -23,6 +23,7 @@ import type {
 } from "../../core/recorded-media";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import { renderIcon } from "../../ui/icons";
+import { AnchoredPopoverController } from "../../ui/popover/anchored-popover.controller";
 import { recordingScrubberStyles } from "./recording-scrubber.styles";
 import {
   selectableEnd,
@@ -64,6 +65,29 @@ export class RecordingScrubber extends LitElement {
 
   private _dragging?: "end" | "start";
   private _preview?: RecordingTimelineMarker;
+  private _previewAnchor?: HTMLElement;
+  private readonly _previewPopover = new AnchoredPopoverController(
+    this,
+    () => Boolean(this._preview),
+    () => this._previewAnchor ?? null,
+    ".preview",
+    () => true,
+    { alignment: "center", preferredPlacement: "above" },
+  );
+
+  public disconnectedCallback(): void {
+    this._preview = undefined;
+    this._previewAnchor = undefined;
+    this.requestUpdate();
+    super.disconnectedCallback();
+  }
+
+  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("timeline")) {
+      this._preview = undefined;
+      this._previewAnchor = undefined;
+    }
+  }
 
   protected render() {
     const timeline = this.timeline;
@@ -152,7 +176,7 @@ export class RecordingScrubber extends LitElement {
                   >${formatTimelineTime(current, this.api?.locale, true)}</span
                 >
               </span>
-              ${this._renderPreview(timeline)}
+              ${this._renderPreview()}
             </div>
             <div class="labels" aria-hidden="true">
               ${ticks.map(
@@ -294,32 +318,23 @@ export class RecordingScrubber extends LitElement {
       style=${positionStyle(marker.startTime, marker.endTime, timeline)}
       title=${label}
       aria-label=${label}
-      @pointerenter=${() => this._showPreview(marker)}
+      @pointerenter=${(event: PointerEvent) => this._showPreview(marker, event.currentTarget as HTMLElement)}
       @pointerleave=${() => this._hidePreview(marker)}
-      @focus=${() => this._showPreview(marker)}
+      @focus=${(event: FocusEvent) => this._showPreview(marker, event.currentTarget as HTMLElement)}
       @blur=${() => this._hidePreview(marker)}
       @click=${(event: MouseEvent) => this._seekMarker(event, marker)}
     ></button>`;
   }
 
-  private _renderPreview(timeline: RecordingTimeline) {
+  private _renderPreview() {
     const marker = this._preview;
     if (!marker) return nothing;
-    const center = percentage(
-      (marker.startTime + marker.endTime) / 2,
-      timeline,
-    );
-    const clampedCenter = clamp(center, 16, 84);
     const classification = this.localize(`reviews.${marker.classification}`);
     const label = `${classification} - ${formatTimelineTime(
       marker.startTime,
       this.api?.locale,
     )}`;
-    return html`<div
-      class="preview"
-      style=${`inset-inline-start: ${clampedCenter}%`}
-      role="status"
-    >
+    return html`<div class="preview" popover="manual" role="status">
       <img
         src=${this.api?.resolveUrl(marker.thumbnailUrl) ?? marker.thumbnailUrl}
         alt=""
@@ -409,15 +424,20 @@ export class RecordingScrubber extends LitElement {
     this._dispatch({ action: "seek_and_play", timestamp: marker.startTime });
   }
 
-  private _showPreview(marker: RecordingTimelineMarker): void {
+  private _showPreview(
+    marker: RecordingTimelineMarker,
+    anchor: HTMLElement,
+  ): void {
     if (this._preview === marker) return;
     this._preview = marker;
+    this._previewAnchor = anchor;
     this.requestUpdate();
   }
 
   private _hidePreview(marker: RecordingTimelineMarker): void {
     if (this._preview !== marker) return;
     this._preview = undefined;
+    this._previewAnchor = undefined;
     this.requestUpdate();
   }
 
