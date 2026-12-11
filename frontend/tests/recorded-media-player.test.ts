@@ -645,8 +645,6 @@ describe("recorded media player", () => {
       "fullscreen",
       "more",
       "picture_in_picture",
-      "cast",
-      "airplay",
     ]);
   });
 

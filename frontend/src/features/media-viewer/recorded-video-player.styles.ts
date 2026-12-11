@@ -28,10 +28,17 @@ export const recordedVideoPlayerStyles = css`
   :host([transport-overlay]) .player-frame {
     position: relative;
     block-size: 100%;
+    border-radius: inherit;
   }
   :host([transport-overlay]) .viewport {
     block-size: 100%;
     aspect-ratio: auto;
+  }
+  :host([transport-overlay]) .viewport {
+    border-radius: inherit;
+  }
+  :host([transport-overlay]) {
+    border-radius: inherit;
   }
   :host([transport-overlay]) .playback-notice {
     inset-block-start: 52px;
@@ -40,6 +47,95 @@ export const recordedVideoPlayerStyles = css`
     z-index: 2;
     position: absolute;
     inset: auto 0 0;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+
+  .details-viewport {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    overflow: hidden;
+    visibility: hidden;
+    border-radius: inherit;
+    z-index: 3;
+  }
+  .details-panel {
+    box-sizing: border-box;
+    max-block-size: var(--wzc-recorded-details-max-height, 60vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--wzc-task-dialog-background);
+    color: var(--wzc-color-text-1);
+    border-radius: inherit;
+    box-shadow: var(--wzc-dialog-shadow);
+  }
+  .details-header {
+    position: sticky;
+    inset-block-start: 0;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    background: var(--wzc-task-dialog-background);
+    z-index: 2;
+  }
+  .wzc-bottom-sheet-handle {
+    block-size: 44px;
+    display: grid;
+    place-items: center;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wzc-bottom-sheet-handle::before {
+    content: "";
+    inline-size: 40px;
+    block-size: 4px;
+    border-radius: var(--wzc-radius-pill);
+    background: var(--wzc-color-border);
+  }
+  .details-panel:focus {
+    outline: none;
+  }
+  .details-actions {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .details-action {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--wzc-radius-small);
+    color: var(--wzc-color-text-1);
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .details-action[aria-pressed="true"] {
+    color: var(--wzc-color-primary);
+  }
+  .details-action:disabled {
+    cursor: default;
+    opacity: var(--wzc-control-disabled-opacity);
+  }
+  .details-action svg {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  .details-action:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .details-action:hover:not(:disabled) {
+      background: var(--wzc-recorded-media-control-hover-background);
+    }
   }
 
   .overlay-controls {

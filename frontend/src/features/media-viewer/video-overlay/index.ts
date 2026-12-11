@@ -25,6 +25,7 @@ import { MediaStageResizeController } from "../../../ui/media-overlay/stage-resi
 import { stageResizeHandleStyles } from "../../../ui/media-overlay/stage-resize-handle.styles";
 import { renderIcon } from "../../../ui/icons";
 import type { RecordedVideoPlayer } from "../recorded-video-player";
+import { activityActionStyles } from "../../../ui/activity-list/action.styles";
 import { buttonBaseStyles } from "../../../ui/controls/button.styles";
 import { recordedMediaHeading } from "../media-information";
 import { RecordedMediaDialogContent } from "../dialog-content";
@@ -184,6 +185,8 @@ export class RecordedMediaVideoOverlay extends LitElement {
     const surface = this.renderRoot.querySelector<HTMLElement>(".surface");
     if (!surface) return;
     this._motion.stop();
+    const dialog = this._dialog();
+    if (dialog) dialog.style.overflow = "hidden";
     const start = entering
       ? "translateY(100%)"
       : getComputedStyle(surface).transform;
@@ -200,7 +203,10 @@ export class RecordedMediaVideoOverlay extends LitElement {
           if (generation !== this._generation) return;
           this._motion.cancel();
           surface.style.transform = target;
-          if (!closing) return;
+          if (!closing) {
+            if (dialog) dialog.style.overflow = "visible";
+            return;
+          }
           this._dismiss();
           if (this._opener?.isConnected)
             this._opener.focus({ preventScroll: true });
@@ -224,10 +230,15 @@ export class RecordedMediaVideoOverlay extends LitElement {
     const bounds = this._anchor()?.getActiveCameraStageRect();
     if (!dialog || !bounds) return;
     Object.assign(dialog.style, {
+      borderRadius:
+        this._anchor()?.getActiveCameraStageRounded?.() === false
+          ? "0px"
+          : "var(--wzc-live-radius)",
       left: `${bounds.left}px`,
       top: `${bounds.top}px`,
       width: `${bounds.width}px`,
       height: `${bounds.height}px`,
+      "--wzc-recorded-details-max-height": `${Math.max(120, window.innerHeight - bounds.bottom - 8)}px`,
     });
   };
 
@@ -278,6 +289,7 @@ export class RecordedMediaVideoOverlay extends LitElement {
 
   public static styles = [
     buttonBaseStyles,
+    activityActionStyles,
     stageResizeHandleStyles,
     videoOverlayStyles,
   ];

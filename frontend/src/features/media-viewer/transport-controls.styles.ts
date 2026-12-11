@@ -38,6 +38,20 @@ export const recordedVideoTransportStyles = css`
     border-radius: 0;
   }
 
+  .transport.with-details {
+    grid-template-columns:
+      var(--wzc-recorded-transport-control-size) minmax(2rem, 1fr)
+      max-content max-content repeat(
+        3,
+        var(--wzc-recorded-transport-control-size)
+      );
+  }
+
+  .transport-button ha-icon {
+    --mdc-icon-size: var(--wzc-recorded-transport-icon-size);
+    pointer-events: none;
+  }
+
   .resize-handle {
     pointer-events: none;
     position: absolute;
@@ -114,6 +128,7 @@ export const recordedVideoTransportStyles = css`
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    gap: 4px;
     inline-size: var(--wzc-recorded-transport-control-size);
     inset-block-end: calc(100% - 1px);
     inset-inline-end: 0;
@@ -207,6 +222,9 @@ export const recordedVideoTransportStyles = css`
     .transport-button:hover:not(:disabled) {
       color: var(--wzc-recorded-transport-icon-hover-color);
     }
+    .more-popover .transport-button:hover:not(:disabled) {
+      background: var(--wzc-media-overlay-hover-background);
+    }
   }
 
   @container recorded-transport (max-width: ${responsiveWidths.narrow}) {
@@ -267,6 +285,45 @@ export const recordedVideoTransportStyles = css`
         pointer-events: auto;
         visibility: visible;
       }
+    }
+  }
+  @container recorded-transport (max-width: ${responsiveWidths.compact}) {
+    .transport {
+      grid-template-columns:
+        var(--wzc-recorded-transport-control-size) minmax(0, 1fr)
+        repeat(3, var(--wzc-recorded-transport-control-size));
+      grid-template-rows: var(--wzc-recorded-transport-control-size) 16px;
+      row-gap: 0;
+    }
+    .transport.with-details {
+      grid-template-columns:
+        var(--wzc-recorded-transport-control-size) minmax(0, 1fr)
+        repeat(4, var(--wzc-recorded-transport-control-size));
+    }
+    .time {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      padding-inline-start: calc(
+        var(--wzc-recorded-transport-control-size) +
+          var(--wzc-recorded-transport-gap)
+      );
+      text-align: start;
+    }
+    .audio-control {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    [data-control="fullscreen"] {
+      grid-column: 4;
+      grid-row: 1;
+    }
+    .more-control {
+      grid-column: 5;
+      grid-row: 1;
+    }
+    .details-toggle {
+      grid-column: 6;
+      grid-row: 1;
     }
   }
 `;

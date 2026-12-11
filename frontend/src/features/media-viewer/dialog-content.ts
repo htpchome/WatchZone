@@ -204,9 +204,18 @@ export class RecordedMediaDialogContent {
       .localize=${options.localize}
       .request=${request}
       .controlsMode=${options.overlay ? "transport-overlay" : "transport"}
-      .hideRecordingTools=${options.overlay || Boolean(request.history)}
+      .hideRecordingTools=${Boolean(request.history)}
       @${recordingSegmentStateEvent}=${this._handleSegmentState}
-      >${options.mediaResizeControl}</${playerTag}>`;
+      >${options.mediaResizeControl}
+      ${
+        options.overlay
+          ? staticHtml`<${informationTag}
+        slot="media-information" .locale=${options.api?.locale} .localize=${options.localize} .request=${request}
+      ></${informationTag}>
+      <div slot="media-actions" class="overlay-media-actions">${renderRecordedMediaActions(request, options.localize, this._host)}</div>`
+          : null
+      }
+      </${playerTag}>`;
   }
 
   private readonly _toggleSegmentSelection = (): void => {

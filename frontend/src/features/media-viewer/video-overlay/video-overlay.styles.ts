@@ -22,7 +22,8 @@ export const videoOverlayStyles = css`
     position: absolute;
     inset: 0;
     background: var(--wzc-recorded-media-background);
-    overflow: hidden;
+    border-radius: inherit;
+    overflow: visible;
   }
   wzc-recorded-video-player,
   wzc-recorded-snapshot-player {
@@ -30,8 +31,22 @@ export const videoOverlayStyles = css`
     inline-size: 100%;
     block-size: 100%;
   }
+  wzc-recorded-snapshot-player {
+    border-radius: inherit;
+    overflow: hidden;
+  }
   wzc-recorded-video-player {
-    --wzc-recorded-overlay-handle-size: 12px;
+    --wzc-recorded-overlay-handle-size: 18px;
+  }
+  .overlay-media-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .overlay-media-actions button {
+    inline-size: 44px;
+    block-size: 44px;
+    background: transparent;
+    color: var(--wzc-color-text-1);
   }
   .stage-resize-handle {
     position: absolute;
@@ -56,14 +71,15 @@ export const videoOverlayStyles = css`
   }
 
   wzc-recorded-video-player > .stage-resize-handle::before {
-    background: var(--wzc-recorded-transport-track);
-    box-shadow: none;
-    block-size: 8px;
+    block-size: 14px;
     inset-block-end: 2px;
   }
 
   wzc-recorded-video-player > .stage-resize-handle svg {
-    display: none;
+    block-size: 14px;
+    inline-size: 14px;
+    inset-inline-start: calc(50% - 7px);
+    inset-block-end: 2px;
   }
 
   .title {

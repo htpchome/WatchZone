@@ -279,6 +279,16 @@ test("PTZ shares toggle styling and overlay hiding without collapsed artifacts",
   await expect(toggle.locator("svg")).toHaveCSS("color", "rgb(255, 255, 255)");
   await page.mouse.move(0, 0);
   await expect(dial).toBeVisible();
+  await expect(dial).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const up = dial.locator(".wedge.up");
+  await expect(up).toHaveCSS(
+    "background-color",
+    await mute.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  const upBox = (await up.boundingBox())!;
+  await up.hover({ position: { x: upBox.width / 2, y: 8 } });
+  await expect(up).toHaveCSS("background-color", activeBackground);
+  await page.mouse.move(0, 0);
   await expect(
     fixture.locator(".pad-center, .center-toggle, .center-hub"),
   ).toHaveCount(0);

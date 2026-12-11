@@ -55,6 +55,10 @@ import type {
   RecordingTimeline,
 } from "../../core/recorded-media";
 import { renderIcon } from "../../ui/icons";
+import {
+  BottomSheetController,
+  renderBottomSheetHandle,
+} from "../../ui/bottom-sheet";
 import { ZoomController } from "../../ui/zoom";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import { MediaOverlayVisibilityController } from "../../ui/media-overlay/visibility.controller";
@@ -107,6 +111,7 @@ export class RecordedVideoPlayer extends LitElement {
     localize: { attribute: false },
     request: { attribute: false },
     hideRecordingTools: { attribute: false, type: Boolean },
+    _detailsOpen: { state: true },
     controlsMode: { attribute: false },
     frameOverlay: { attribute: false },
     externalLoading: { attribute: false },
@@ -242,6 +247,16 @@ export class RecordedVideoPlayer extends LitElement {
   private _loadingSpinnerElement?: HTMLElement;
   private readonly _overlay: MediaOverlayVisibilityController;
   private readonly _zoom: ZoomController;
+  private _detailsOpen = false;
+  private _detailsRelease?: ReturnType<
+    MediaOverlayVisibilityController["hold"]
+  >;
+  private readonly _detailsSheet = new BottomSheetController(
+    () => this.controlsMode === "transport-overlay",
+    () => this.renderRoot.querySelector<HTMLElement>(".details-panel"),
+    () => this._finishDetailsClose(),
+    -1,
+  );
   private readonly _transportMotion = new OwnedMotion();
   private _transportElement?: HTMLElement;
   private _transportVisible?: boolean;
@@ -320,6 +335,7 @@ export class RecordedVideoPlayer extends LitElement {
       "webkitfullscreenchange",
       this._syncControlState,
     );
+    this._resetDetails();
     this._transportMotion.cancel();
     this._transportElement = undefined;
     this._transportVisible = undefined;
@@ -436,6 +452,8 @@ export class RecordedVideoPlayer extends LitElement {
         @pointerdown=${this._handleTransportPointerDown}
         @pointerup=${this._handleTransportPointerEnd}
         @pointercancel=${this._handleTransportPointerEnd}
+        .detailsAvailable=${this.controlsMode === "transport-overlay" && !this._fullscreenActive}
+        .detailsExpanded=${this._detailsOpen}
         .resizeHandle=${this.controlsMode === "transport-overlay" && !this._fullscreenActive}
         .currentTime=${this._currentTime}
         .airPlaySupported=${airplaySupported}
@@ -459,8 +477,45 @@ export class RecordedVideoPlayer extends LitElement {
     ${this.controlsMode !== "transport-overlay" ? staticHtml`<slot name="media-resize-handle"></slot>` : null}
     ${
       this.controlsMode === "transport-overlay"
-        ? null
-        : staticHtml`<div class="recording-tools">
+        ? staticHtml`<div class="details-viewport" ?inert=${!this._detailsOpen}
+          aria-hidden=${String(!this._detailsOpen)}
+          @keydown=${this._handleDetailsKeyDown}
+          @pointerdown=${stopPropagation} @dblclick=${stopPropagation} @click=${stopPropagation}
+        ><section class="details-panel" aria-label=${this.localize("media_player.information")}>
+          <div class="details-header">
+            <button class="details-action details-close" type="button"
+              title=${this.localize("media_player.close")} aria-label=${this.localize("media_player.close")}
+              @click=${() => this._detailsSheet.requestClose()}
+            >${renderIcon("close")}</button>
+            ${renderBottomSheetHandle(this._detailsSheet)}
+          </div>
+          <slot name="media-information"></slot>
+          <div class="details-actions">
+            ${
+              timeline && !this.hideRecordingTools
+                ? staticHtml`<button
+              class="details-action" type="button" title=${this.localize("recording_segments.activate")}
+              aria-label=${this.localize("recording_segments.activate")} aria-pressed=${String(this._segment.active)}
+              @click=${() => this.toggleSegmentSelection()}
+            ><ha-icon icon="mdi:filmstrip" aria-hidden="true"></ha-icon></button>`
+                : null
+            }
+            <button class="details-action" type="button"
+              title=${this.localize("camera.take_snapshot")} aria-label=${this.localize("camera.take_snapshot")}
+              ?disabled=${this._playbackLoading || this._playbackFailed || this._snapshotPending}
+              @click=${() => this._saveSnapshot()}
+            >${renderIcon("camera")}</button>
+            <slot name="media-actions"></slot>
+          </div>
+          ${this._renderRecordingTools()}
+        </section></div>`
+        : this._renderRecordingTools()
+    }`;
+  }
+
+  private _renderRecordingTools(): unknown {
+    const timeline = this.request?.timeline;
+    return staticHtml`<div class="recording-tools">
     ${
       timeline &&
       !this._playbackFailed &&
@@ -560,8 +615,7 @@ export class RecordedVideoPlayer extends LitElement {
             @${recordingSegmentManagerEvent}=${this._handleSegmentManager}
           ></${recordingSegmentManagerTag}>`
         : null
-    }</div>`
-    }`;
+    }</div>`;
   }
 
   protected firstUpdated(): void {
@@ -586,6 +640,7 @@ export class RecordedVideoPlayer extends LitElement {
         this.request,
       )
     ) {
+      this._resetDetails();
       this._transportStarted = false;
       this._loadingOverlayRelease?.({ scheduleHide: false });
       this._loadingOverlayRelease = undefined;
@@ -634,6 +689,7 @@ export class RecordedVideoPlayer extends LitElement {
     }
     this._syncLoadingSpinner();
     this._syncTransportVisibility();
+    this._syncDetailsVisibility();
     this._observeMediaPresentation();
     refreshNativePictureInPictureSuppression(this._video());
   }
@@ -1158,7 +1214,8 @@ export class RecordedVideoPlayer extends LitElement {
     event.stopPropagation();
     if (this.controlsMode === "transport-overlay") this._overlay.reveal();
     const { action, value } = event.detail;
-    if (action === "airplay") this._openAirPlayPicker();
+    if (action === "toggle_details") this._setDetailsOpen(!this._detailsOpen);
+    else if (action === "airplay") this._openAirPlayPicker();
     else if (action === "cast") void this._openCastPicker();
     else if (action === "toggle_play") void this._togglePlayback();
     else if (action === "toggle_mute") this._toggleMute();
@@ -1231,6 +1288,49 @@ export class RecordedVideoPlayer extends LitElement {
         },
       },
     );
+  }
+
+  private _setDetailsOpen(open: boolean): void {
+    if (!open) {
+      this._detailsSheet.requestClose();
+      return;
+    }
+    this._detailsOpen = true;
+    this._detailsRelease ??= this._overlay.hold();
+    this.requestUpdate();
+  }
+
+  private _resetDetails(): void {
+    this._detailsSheet.deactivate();
+    this._detailsOpen = false;
+    this._detailsRelease?.({ scheduleHide: false });
+    this._detailsRelease = undefined;
+  }
+
+  private _finishDetailsClose(): void {
+    this._detailsOpen = false;
+    this._detailsRelease?.();
+    this._detailsRelease = undefined;
+    this.requestUpdate();
+    this.renderRoot
+      .querySelector<HTMLElement>(".transport-row")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>(".details-toggle")
+      ?.focus({ preventScroll: true });
+  }
+
+  private readonly _handleDetailsKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    event.preventDefault();
+    this._detailsSheet.requestClose();
+  };
+
+  private _syncDetailsVisibility(): void {
+    const viewport =
+      this.renderRoot.querySelector<HTMLElement>(".details-viewport");
+    if (!viewport) return;
+    viewport.style.visibility = this._detailsOpen ? "visible" : "hidden";
+    if (this._detailsOpen) this._detailsSheet.open();
   }
 
   private _syncMediaCapabilities(): void {

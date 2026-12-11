@@ -57,6 +57,28 @@ export const ptzStyles = css`
     --wzc-ptz-pad-shadow: var(--wzc-ptz-overlay-pad-shadow);
   }
 
+  /* Paint only the dividers behind the wedges; a solid pad would erase
+     the shared overlay transparency in both normal and hover states. */
+  .ptz-control::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+    background:
+      linear-gradient(
+        45deg,
+        transparent calc(50% - 0.5px),
+        var(--wzc-ptz-pad-divider-color) calc(50% - 0.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      ),
+      linear-gradient(
+        -45deg,
+        transparent calc(50% - 0.5px),
+        var(--wzc-ptz-pad-divider-color) calc(50% - 0.5px) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      );
+  }
+
   .ptz-control.expanded {
     inline-size: var(--wzc-ptz-panel-size);
     block-size: var(--wzc-ptz-panel-size);

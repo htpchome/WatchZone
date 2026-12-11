@@ -109,11 +109,14 @@ export const carouselFrameStyles = css`
   }
   .tab {
     min-block-size: var(--wzc-carousel-action-size);
-    padding: 4px 6px;
+    padding: 4px 2px;
     border-inline-start: 0;
     border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
     font-size: var(--wzc-carousel-tab-font-size);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-inline-size: 0;
     text-align: center;
   }
   .tab[aria-selected="true"] {

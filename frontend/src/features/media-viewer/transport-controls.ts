@@ -24,6 +24,7 @@ export type RecordedVideoTransportAction =
   | "picture_in_picture"
   | "seek"
   | "toggle_mute"
+  | "toggle_details"
   | "toggle_play"
   | "volume";
 
@@ -37,6 +38,8 @@ export class RecordedVideoTransport extends LitElement {
   public static properties = {
     currentTime: { attribute: false, type: Number },
     resizeHandle: { attribute: false, type: Boolean },
+    detailsAvailable: { attribute: false, type: Boolean },
+    detailsExpanded: { attribute: false, type: Boolean },
     controlsVisible: { attribute: false, type: Boolean },
     airPlaySupported: { attribute: false, type: Boolean },
     castSupported: { attribute: false, type: Boolean },
@@ -61,6 +64,8 @@ export class RecordedVideoTransport extends LitElement {
 
   public controlsVisible = true;
   public resizeHandle = false;
+  public detailsAvailable = false;
+  public detailsExpanded = false;
   public airPlaySupported = false;
   public castSupported = false;
   public currentTime = 0;
@@ -104,7 +109,7 @@ export class RecordedVideoTransport extends LitElement {
       : Math.max(0, Math.min(1, this.volume));
     const volumeProgress = displayedVolume * 100;
     return html`<div
-        class="transport"
+        class=${`transport${this.detailsAvailable ? " with-details" : ""}`}
         role="toolbar"
         aria-label=${this.localize("media_player.controls")}
         @click=${stopPropagation}
@@ -262,32 +267,59 @@ export class RecordedVideoTransport extends LitElement {
             >
               ${renderIcon("pipPopOut")}
             </button>
-            <button
-              class="transport-button"
-              type="button"
-              role="menuitem"
-              data-control="cast"
-              title=${this.localize("media_player.cast")}
-              aria-label=${this.localize("media_player.cast")}
-              ?disabled=${!this.castSupported}
-              @click=${() => this._selectMoreAction("cast")}
-            >
-              ${renderIcon("cast")}
-            </button>
-            <button
-              class="transport-button"
-              type="button"
-              role="menuitem"
-              data-control="airplay"
-              title=${this.localize("media_player.airplay")}
-              aria-label=${this.localize("media_player.airplay")}
-              ?disabled=${!this.airPlaySupported}
-              @click=${() => this._selectMoreAction("airplay")}
-            >
-              ${renderIcon("castVariant")}
-            </button>
+            ${
+              this.castSupported
+                ? html`<button
+                    class="transport-button"
+                    type="button"
+                    role="menuitem"
+                    data-control="cast"
+                    title=${this.localize("media_player.cast")}
+                    aria-label=${this.localize("media_player.cast")}
+                    ?disabled=${!this.castSupported}
+                    @click=${() => this._selectMoreAction("cast")}
+                  >
+                    ${renderIcon("cast")}
+                  </button>`
+                : null
+            }
+            ${
+              this.airPlaySupported
+                ? html`<button
+                    class="transport-button"
+                    type="button"
+                    role="menuitem"
+                    data-control="airplay"
+                    title=${this.localize("media_player.airplay")}
+                    aria-label=${this.localize("media_player.airplay")}
+                    ?disabled=${!this.airPlaySupported}
+                    @click=${() => this._selectMoreAction("airplay")}
+                  >
+                    ${renderIcon("castVariant")}
+                  </button>`
+                : null
+            }
           </div>
         </div>
+        ${
+          this.detailsAvailable
+            ? html`<button
+                class="transport-button details-toggle"
+                type="button"
+                data-control="toggle_details"
+                title=${this.localize("media_player.information")}
+                aria-label=${this.localize("media_player.information")}
+                aria-expanded=${String(this.detailsExpanded)}
+                @pointerup=${releaseTouchFocus}
+                @click=${() => this._dispatch("toggle_details")}
+              >
+                <ha-icon
+                  icon="mdi:archive-arrow-down-outline"
+                  aria-hidden="true"
+                ></ha-icon>
+              </button>`
+            : null
+        }
       </div>
       ${this.resizeHandle ? html`<div class="resize-handle"><slot name="resize-handle"></slot></div>` : null}`;
   }

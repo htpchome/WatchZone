@@ -9,7 +9,7 @@ const MIN_CLOSE_DISTANCE_PX = 72;
 const CLOSE_DISTANCE_RATIO = 0.25;
 const MAX_CLOSE_DISTANCE_PX = 180;
 
-/** Owns phone bottom-sheet entrance, swipe dismissal, and lifecycle cleanup. */
+/** Owns sheet entrance, directional swipe dismissal, and lifecycle cleanup. */
 export class BottomSheetController {
   private _activeSurface?: HTMLElement;
   private _closing = false;
@@ -24,6 +24,7 @@ export class BottomSheetController {
     private readonly _enabled: () => boolean,
     private readonly _surface: () => HTMLElement | null,
     private readonly _dismiss: () => void,
+    private readonly _direction: 1 | -1 = 1,
   ) {}
 
   public open(): void {
@@ -38,10 +39,15 @@ export class BottomSheetController {
     const height = surface.getBoundingClientRect().height;
     const generation = ++this._transitionGeneration;
     this._offset = 0;
-    surface.style.transform = `translateY(${height}px)`;
+    surface.style.transform = `translateY(${height * this._direction}px)`;
     this._motion.start(
       surface,
-      { transform: [`translateY(${height}px)`, "translateY(0px)"] },
+      {
+        transform: [
+          `translateY(${height * this._direction}px)`,
+          "translateY(0px)",
+        ],
+      },
       {
         duration: motionDurations.layout,
         ease: motionEasings.out,
@@ -97,7 +103,10 @@ export class BottomSheetController {
     const gesture = this._gesture;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     event.preventDefault();
-    this._pendingOffset = Math.max(0, event.clientY - gesture.startY);
+    this._pendingOffset = Math.max(
+      0,
+      (event.clientY - gesture.startY) * this._direction,
+    );
     this._dragFrame ??= requestAnimationFrame(this._commitGestureOffset);
   };
 
@@ -144,8 +153,8 @@ export class BottomSheetController {
       surface,
       {
         transform: [
-          `translateY(${Math.max(0, this._offset)}px)`,
-          `translateY(${height}px)`,
+          `translateY(${Math.max(0, this._offset) * this._direction}px)`,
+          `translateY(${height * this._direction}px)`,
         ],
       },
       {
@@ -174,7 +183,7 @@ export class BottomSheetController {
       surface,
       {
         transform: [
-          `translateY(${Math.max(0, this._offset)}px)`,
+          `translateY(${Math.max(0, this._offset) * this._direction}px)`,
           "translateY(0px)",
         ],
       },
@@ -200,7 +209,8 @@ export class BottomSheetController {
     this._dragFrame = undefined;
     this._offset = this._pendingOffset;
     const surface = this._surface();
-    if (surface) surface.style.transform = `translateY(${this._offset}px)`;
+    if (surface)
+      surface.style.transform = `translateY(${this._offset * this._direction}px)`;
   };
 
   private _flushGestureOffset(): void {

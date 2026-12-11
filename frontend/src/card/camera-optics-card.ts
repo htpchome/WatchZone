@@ -558,6 +558,12 @@ export class DashboardCard extends LitElement {
       ?.setStageSize(size);
   }
 
+  public getActiveCameraStageRounded(): boolean | undefined {
+    return this.renderRoot.querySelector<
+      HTMLElement & { roundedCorners?: boolean }
+    >(CAMERA_TAG)?.roundedCorners;
+  }
+
   public getActiveCameraStageRect(): DOMRectReadOnly | undefined {
     const camera = this.renderRoot.querySelector<
       HTMLElement & { getActiveStageRect?(): DOMRectReadOnly | undefined }

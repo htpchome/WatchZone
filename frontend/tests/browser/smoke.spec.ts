@@ -810,6 +810,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
       inline-size: 390px;
       margin-block-start: 220px;
       --wzc-recorded-transport-background: #111;
+      --wzc-media-overlay-hover-background: #007fa3;
       --wzc-recorded-transport-color: #fff;
       --wzc-recorded-transport-control-size: 44px;
       --wzc-recorded-transport-icon-size: 24px;
@@ -840,7 +841,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const unmute = transport.locator('[data-control="toggle_mute"]');
   await expect(transport).toBeVisible();
   const transportBarBox = await transportBar.boundingBox();
-  expect(transportBarBox?.height).toBeCloseTo(44, 0);
+  expect(transportBarBox?.height).toBeCloseTo(60, 0);
   const transportPadding = await transportBar.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
@@ -875,10 +876,9 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   const narrowFullscreenBox = await transport
     .locator('[data-control="fullscreen"]')
     .boundingBox();
-  expect(
-    (narrowAudioBox?.x ?? 0) -
-      ((narrowTimeBox?.x ?? 0) + (narrowTimeBox?.width ?? 0)),
-  ).toBeCloseTo(4, 1);
+  expect(narrowTimeBox?.y ?? 0).toBeGreaterThanOrEqual(
+    (narrowAudioBox?.y ?? 0) + (narrowAudioBox?.height ?? 0),
+  );
   expect(
     (narrowFullscreenBox?.x ?? 0) -
       ((narrowAudioBox?.x ?? 0) + (narrowAudioBox?.width ?? 0)),
@@ -972,7 +972,12 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await expect(moreMenu).toBeVisible();
   const moreBox = await more.boundingBox();
   const moreMenuBox = await moreMenu.boundingBox();
-  expect(moreMenuBox?.height).toBeCloseTo(132, 0);
+  expect(moreMenuBox?.height).toBeCloseTo(140, 0);
+  await expect(moreMenu).toHaveCSS("gap", "4px");
+  const pipMenuItem = moreMenu.locator('[data-control="picture_in_picture"]');
+  await pipMenuItem.hover();
+  await expect(pipMenuItem).toHaveCSS("background-color", "rgb(0, 127, 163)");
+  await page.mouse.move(1, 1);
   expect(moreMenuBox?.x).toBeCloseTo(moreBox?.x ?? 0, 1);
   expect(
     Math.abs(
@@ -993,6 +998,12 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   });
   await expect(transport.locator("input.volume")).toHaveCount(0);
   await expect(unmute).not.toHaveAttribute("aria-expanded");
+  await transport.evaluate((element) => {
+    Object.assign(element, { airPlaySupported: false, castSupported: false });
+  });
+  await expect(
+    transport.locator('[data-control="cast"], [data-control="airplay"]'),
+  ).toHaveCount(0);
 });
 
 test("renders the fixed zero-network community card picker preview", async ({

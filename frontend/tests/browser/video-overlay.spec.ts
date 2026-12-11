@@ -81,9 +81,11 @@ for (const tab of ["Reviews", "Recordings", "Exports"]) {
     expect(handle.x + handle.width / 2).toBeCloseTo(dock.x + dock.width / 2, 0);
     const seek = (await transport.locator("input.timeline").boundingBox())!;
     expect(handle.y).toBeGreaterThan(seek.y + seek.height / 2);
-    await expect(
-      shell.locator("wzc-recording-scrubber, .playback-options"),
-    ).toHaveCount(0);
+    await expect(shell.locator(".details-viewport")).toHaveAttribute(
+      "inert",
+      "",
+    );
+    await expect(shell.locator("wzc-recording-scrubber")).not.toBeVisible();
     await expect
       .poll(() =>
         shell
@@ -414,4 +416,130 @@ test("an active seek drag keeps the dock visible until release", async ({
   await page.mouse.up();
   await page.mouse.move(0, 1000);
   await expect(transport).toHaveAttribute("inert", "");
+});
+
+test("details drawer overlays surrounding content and reuses recording tools without resizing Camera", async ({
+  page,
+}) => {
+  const frame = await open(page);
+  const shell = page.locator(shellSelector);
+  await shell.locator(".close").click();
+  await frame.getByRole("tab", { name: "Recordings", exact: true }).click();
+  await page.locator("wzc-recording-hourly .tile-player").first().click();
+  const player = shell.locator("wzc-recorded-video-player");
+  const transport = player.locator("wzc-recorded-video-transport");
+  const toggle = transport.locator('[data-control="toggle_details"]');
+  const before = await stageHeight(page);
+  const video = await player.locator("video").elementHandle();
+  await toggle.click();
+  const drawer = player.locator(".details-viewport");
+  await expect(drawer).toHaveAttribute("aria-hidden", "false");
+  await expect
+    .poll(() =>
+      player
+        .locator(".details-panel")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  const cameraBounds = (await shell.locator("dialog").boundingBox())!;
+  const drawerBounds = (await drawer.boundingBox())!;
+  expect(drawerBounds.y).toBeCloseTo(cameraBounds.y + cameraBounds.height, 0);
+  expect(drawerBounds.width).toBeCloseTo(cameraBounds.width, 0);
+  expect(await stageHeight(page)).toBe(before);
+  await expect(player.locator("wzc-recording-scrubber")).toBeVisible();
+  await expect(
+    player.locator("wzc-recorded-media-information .information"),
+  ).toBeVisible();
+  await drawer
+    .getByRole("button", { name: "Select recording segment", exact: true })
+    .click();
+  await expect(player.locator("wzc-recording-segment-manager")).toBeVisible();
+  expect(await video!.evaluate((el) => el.isConnected)).toBe(true);
+  await expect(player.locator("video")).toHaveCount(1);
+  await drawer.press("Escape");
+  await expect(drawer).toHaveAttribute("inert", "");
+  await expect(toggle).toBeFocused();
+  expect(await stageHeight(page)).toBe(before);
+});
+
+for (const width of [480, 481]) {
+  test(`shared transport places time ${width === 480 ? "below" : "beside"} seek at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page);
+    await expect
+      .poll(() =>
+        page
+          .locator(`${shellSelector} .surface`)
+          .evaluate(
+            (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+          ),
+      )
+      .toBe(0);
+    const transport = page.locator(
+      `${shellSelector} wzc-recorded-video-transport`,
+    );
+    await transport.evaluate((el, width) => {
+      (el as HTMLElement).style.inlineSize = `${width}px`;
+    }, width);
+    const time = (await transport.locator(".time").boundingBox())!;
+    const seek = (await transport.locator(".timeline").boundingBox())!;
+    if (width === 480)
+      expect(time.y).toBeGreaterThanOrEqual(seek.y + seek.height);
+    else expect(time.y).toBeLessThan(seek.y + seek.height);
+    await expect(
+      transport.locator('[data-control="toggle_details"]'),
+    ).toBeVisible();
+  });
+}
+
+test("details drawer closes from its close button and upward swipe without replacing playback", async ({
+  page,
+}) => {
+  await open(page);
+  const player = page.locator(`${shellSelector} wzc-recorded-video-player`);
+  const toggle = player.locator('[data-control="toggle_details"]');
+  const drawer = player.locator(".details-viewport");
+  const video = await player.locator("video").elementHandle();
+  await toggle.click();
+  await expect(drawer).not.toHaveAttribute("inert", "");
+  await player.locator(".details-close").click();
+  await expect(drawer).toHaveAttribute("inert", "");
+  await toggle.click();
+  await expect
+    .poll(() =>
+      player
+        .locator(".details-panel")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  const handle = player.locator(".wzc-bottom-sheet-handle");
+  const box = (await handle.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 20, { steps: 3 });
+  await page.mouse.up();
+  await expect
+    .poll(() =>
+      player
+        .locator(".details-panel")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  await expect(drawer).not.toHaveAttribute("inert", "");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 220, { steps: 8 });
+  await page.mouse.up();
+  await expect(drawer).toHaveAttribute("inert", "");
+  await expect(toggle).toBeFocused();
+  expect(await video!.evaluate((el) => el.isConnected)).toBe(true);
 });

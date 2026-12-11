@@ -622,16 +622,14 @@ export const themeTokens = css`
     --wzc-ptz-pad-arrow-offset: 15%;
     --wzc-ptz-pad-center-size: 34%;
     --wzc-ptz-pad-zoom-font-size: clamp(1rem, 5cqi, 1.75rem);
-    --wzc-ptz-overlay-pad-background: var(--wzc-ptz-overlay-pad-divider-color);
+    --wzc-ptz-overlay-pad-background: transparent;
     --wzc-ptz-overlay-pad-color: var(--wzc-media-overlay-color);
-    --wzc-ptz-overlay-pad-button-background: color-mix(
-      in srgb,
-      var(--wzc-media-overlay-surface) var(--wzc-media-overlay-opacity),
-      transparent
+    --wzc-ptz-overlay-pad-button-background: var(
+      --wzc-media-overlay-background
     );
     --wzc-ptz-overlay-pad-divider-color: var(--wzc-media-overlay-border-color);
     --wzc-ptz-overlay-pad-hover-background: var(
-      --wzc-neutral-control-hover-background
+      --wzc-media-overlay-hover-background
     );
     --wzc-ptz-overlay-pad-active-background: var(
       --wzc-media-overlay-hover-background
