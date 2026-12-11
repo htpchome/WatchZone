@@ -334,16 +334,8 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     type: CARD_TYPE,
     title,
   };
-  normalized.card_height_mode =
-    source.card_height_mode === "fit_viewport" ||
-    source.card_height_mode === "fill_container"
-      ? source.card_height_mode
-      : "auto";
-  normalized.card_height_mode_phone =
-    source.card_height_mode_phone === "fit_viewport" ||
-    source.card_height_mode_phone === "fill_container"
-      ? source.card_height_mode_phone
-      : "auto";
+  normalized.card_height_mode = source.card_height_mode ?? "auto";
+  normalized.card_height_mode_phone = source.card_height_mode_phone ?? "auto";
   for (const legacyKey of [
     "camera_entity",
     "companion_rotate_action",
@@ -376,16 +368,13 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "preview_camera_rounded_corners_phone",
     "preview_camera_shadows",
     "preview_camera_shadows_phone",
+    "display_event_type_badges",
+    "display_object_badges",
+    "display_zone",
   ] as const)
     normalized[key] = source[key] !== false;
-  normalized.display_event_type_badges =
-    source.display_event_type_badges !== false;
-  normalized.display_object_badges = source.display_object_badges !== false;
-  normalized.display_zone = source.display_zone !== false;
   normalized.event_history_days =
-    typeof eventHistoryDays === "number"
-      ? eventHistoryDays
-      : DEFAULT_EVENT_HISTORY_DAYS;
+    eventHistoryDays ?? DEFAULT_EVENT_HISTORY_DAYS;
   normalized.alert_detection_highlight =
     source.alert_detection_highlight === "off" ||
     source.alert_detection_highlight === "alerts" ||
@@ -395,11 +384,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
         ? "off"
         : "both";
   normalized.alert_detection_thumbnail_outline =
-    source.alert_detection_thumbnail_outline === "off" ||
-    source.alert_detection_thumbnail_outline === "alerts" ||
-    source.alert_detection_thumbnail_outline === "detections"
-      ? source.alert_detection_thumbnail_outline
-      : "both";
+    source.alert_detection_thumbnail_outline ?? "both";
   delete normalized.highlight_camera_on_activity;
   for (const key of DEFAULT_ENABLED_CARD_FLAGS)
     normalized[key] = source[key] !== false;
@@ -804,14 +789,16 @@ function normalizeActionConfig(
   const source = value as Record<string, unknown>;
   const action = source.action;
   if (
-    action !== "assist" &&
-    action !== "open-live-view" &&
-    action !== "more-info" &&
-    action !== "navigate" &&
-    action !== "none" &&
-    action !== "perform-action" &&
-    action !== "toggle" &&
-    action !== "url"
+    ![
+      "assist",
+      "open-live-view",
+      "more-info",
+      "navigate",
+      "none",
+      "perform-action",
+      "toggle",
+      "url",
+    ].includes(action as string)
   ) {
     throw new Error(`${APP_NAME} interaction action is not supported.`);
   }
@@ -822,8 +809,8 @@ function normalizeStageFlow(
   value: unknown,
   stageType: AvailableStageType,
 ): ConfiguredStageFlow {
-  if (stageType !== "full") return defaultStageFlow(stageType);
-  if (value === undefined) return defaultStageFlow(stageType);
+  if (stageType !== "full" || value === undefined)
+    return defaultStageFlow(stageType);
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${APP_NAME} stage_flow must be an object.`);
   }
