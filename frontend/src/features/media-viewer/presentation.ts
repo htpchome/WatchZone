@@ -2,6 +2,7 @@ import {
   EVENT_MEDIA_DIALOG_TAG,
   EXPORT_MEDIA_DIALOG_TAG,
   RECORDED_MEDIA_BOTTOM_DRAWER_TAG,
+  RECORDED_MEDIA_VIDEO_OVERLAY_TAG,
   RECORDING_MEDIA_DIALOG_TAG,
   REVIEW_MEDIA_DIALOG_TAG,
 } from "../../core/constants";
@@ -46,6 +47,12 @@ export function mediaViewerPresentation(
     return {
       load: () => import("./bottom-drawer"),
       tagName: RECORDED_MEDIA_BOTTOM_DRAWER_TAG,
+    };
+  }
+  if (playerType === "video_overlay") {
+    return {
+      load: () => import("./video-overlay"),
+      tagName: RECORDED_MEDIA_VIDEO_OVERLAY_TAG,
     };
   }
   return presentations[presentation];

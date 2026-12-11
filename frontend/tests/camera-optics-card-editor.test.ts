@@ -257,7 +257,9 @@ describe("camera-optics-card-editor", () => {
       "Mobile Phones will Always use the Bottom Drawer.",
     );
     expect(
-      recordedMediaType?.shadowRoot?.querySelector('[data-value="future"]'),
+      recordedMediaType?.shadowRoot?.querySelector(
+        '[data-value="video_overlay"]',
+      ),
     ).toHaveProperty("disabled", true);
     const reviews = await openEditorSection(editor, "reviews");
     expect(recordedMedia.childElementCount).toBe(0);
@@ -979,6 +981,77 @@ describe("camera-optics-card-editor", () => {
       title: "Camera",
       mobile_data_saving: true,
     });
+  });
+
+  it("restores Video Overlay only within an unsaved Camera Only draft", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    editor.setConfig({
+      type: CARD_TYPE,
+      stage_type: "camera_only",
+      recorded_media_player_type: "video_overlay",
+    });
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    document.body.append(editor);
+    await editor.updateComplete;
+    await openEditorSection(editor, "stage-management");
+    await openEditorSection(editor, "recorded-media-player");
+    const switchStage = async (value: string) => {
+      await openEditorSection(editor, "stage-management");
+      const input = editor.shadowRoot!.querySelector<HTMLInputElement>(
+        `input[name="stage-type"][value="${value}"]`,
+      )!;
+      input.checked = true;
+      input.dispatchEvent(new Event("change"));
+      await editor.updateComplete;
+    };
+    await switchStage("full");
+    const full = changed.mock.calls.at(-1)![0].detail.config;
+    expect(full.recorded_media_player_type).toBeUndefined();
+    await openEditorSection(editor, "recorded-media-player");
+    const control = editor.shadowRoot!.querySelector<SegmentedControl>(
+      '[data-setting="recorded-media-player-type"]',
+    )!;
+    await control.updateComplete;
+    expect(
+      control.shadowRoot!.querySelector<HTMLButtonElement>(
+        '[data-value="video_overlay"]',
+      )!.disabled,
+    ).toBe(true);
+    expect(
+      control.shadowRoot!.querySelector("ha-tooltip")?.textContent,
+    ).toContain("Only available in Camera Only Stage");
+    const tooltip = control.shadowRoot!.querySelector("ha-tooltip")!;
+    expect(
+      control.shadowRoot!.getElementById(tooltip.getAttribute("for")!),
+    ).not.toBeNull();
+    await switchStage("camera_only");
+    await openEditorSection(editor, "recorded-media-player");
+    expect(
+      editor.shadowRoot!.querySelector<SegmentedControl>(
+        '[data-setting="recorded-media-player-type"]',
+      )!.value,
+    ).toBe("video_overlay");
+    const reopened = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    reopened.setConfig(full);
+    const committed = vi.fn();
+    reopened.addEventListener("config-changed", committed);
+    document.body.append(reopened);
+    await reopened.updateComplete;
+    await openEditorSection(reopened, "stage-management");
+    const input = reopened.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[value="camera_only"]',
+    )!;
+    input.checked = true;
+    input.dispatchEvent(new Event("change"));
+    await reopened.updateComplete;
+    expect(
+      committed.mock.calls.at(-1)![0].detail.config.recorded_media_player_type,
+    ).toBeUndefined();
   });
 
   it("defaults and saves the recorded media player type", async () => {

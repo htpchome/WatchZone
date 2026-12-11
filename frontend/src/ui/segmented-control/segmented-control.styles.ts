@@ -38,6 +38,12 @@ export const segmentedControlStyles = css`
     box-shadow: var(--wzc-segmented-shadow);
   }
 
+  .tooltip-option {
+    display: flex;
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
   .segmented-control-option {
     flex: 1 1 0;
     box-sizing: border-box;

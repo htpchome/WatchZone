@@ -115,7 +115,8 @@ export class RecordedVideoPlayer extends LitElement {
   public hideRecordingTools = false;
   public frameOverlay?: HTMLCanvasElement;
   public externalLoading = false;
-  public controlsMode: "transport" | "overlay" = "transport";
+  public controlsMode: "transport" | "overlay" | "transport-overlay" =
+    "transport";
   public controlsEnabled = true;
   public snapshotCapture?: () => Promise<Blob>;
 
@@ -378,7 +379,7 @@ export class RecordedVideoPlayer extends LitElement {
         }
       </div>
       ${
-        this.controlsMode === "transport" && !this._playbackFailed
+        this.controlsMode !== "overlay" && !this._playbackFailed
           ? staticHtml`<${transportTag}
         class="transport-row"
         .currentTime=${this._currentTime}
@@ -401,11 +402,12 @@ export class RecordedVideoPlayer extends LitElement {
       }
     </div>
     <slot name="media-resize-handle"></slot>
+    <div class="recording-tools">
     ${
       timeline &&
       !this._playbackFailed &&
       !this.hideRecordingTools &&
-      this.controlsMode === "transport"
+      this.controlsMode !== "overlay"
         ? staticHtml`<${recordingScrubberTag}
             .api=${this.api}
             .currentTimestamp=${mediaTimeToRecordingTimestamp(
@@ -426,7 +428,7 @@ export class RecordedVideoPlayer extends LitElement {
       timeline &&
       !this._playbackFailed &&
       !this.hideRecordingTools &&
-      this.controlsMode === "transport"
+      this.controlsMode !== "overlay"
         ? staticHtml`<div class="playback-options">
             <span class="rate-label"
               >${this.localize("media_player.playback_speed")}</span
@@ -489,7 +491,7 @@ export class RecordedVideoPlayer extends LitElement {
       timeline &&
       !this._playbackFailed &&
       this._segment.active &&
-      this.controlsMode === "transport"
+      this.controlsMode !== "overlay"
         ? staticHtml`<${recordingSegmentManagerTag}
             .downloading=${this._segment.downloading}
             .exporting=${this._segment.exporting}
@@ -500,7 +502,7 @@ export class RecordedVideoPlayer extends LitElement {
             @${recordingSegmentManagerEvent}=${this._handleSegmentManager}
           ></${recordingSegmentManagerTag}>`
         : null
-    }`;
+    }</div>`;
   }
 
   protected firstUpdated(): void {
@@ -510,6 +512,10 @@ export class RecordedVideoPlayer extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     const overlay = this.controlsMode === "overlay";
+    this.toggleAttribute(
+      "transport-overlay",
+      this.controlsMode === "transport-overlay",
+    );
     this.toggleAttribute("overlay-controls", overlay);
     this._overlay.setActive(overlay && this.controlsEnabled);
     this._overlay.setInteractionEnabled(overlay && this.controlsEnabled);

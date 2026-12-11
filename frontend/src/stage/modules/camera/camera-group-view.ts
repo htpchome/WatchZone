@@ -54,7 +54,7 @@ import { mediaSourceStatusStyles } from "../../../ui/media-source-status.styles"
 import { cameraGroupViewStyles } from "./camera-group-view.styles";
 import { VisibilityMotion } from "../../../ui/motion";
 import { recordingLoadingStyles } from "../../camera-presentation/recording.styles";
-import { stageResizeHandleStyles } from "../../camera-presentation/stage-resize-handle.styles";
+import { stageResizeHandleStyles } from "../../../ui/media-overlay/stage-resize-handle.styles";
 import {
   CameraStageResizeController,
   CameraStageSizeEventController,

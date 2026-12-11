@@ -21,6 +21,33 @@ export const recordedVideoPlayerStyles = css`
     max-block-size: none;
   }
 
+  :host([transport-overlay]) {
+    position: relative;
+    block-size: 100%;
+  }
+  :host([transport-overlay]) .player-frame {
+    position: relative;
+    block-size: 100%;
+  }
+  :host([transport-overlay]) .viewport {
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+  :host([transport-overlay]) .playback-notice {
+    inset-block-start: 52px;
+  }
+  :host([transport-overlay]) .transport-row {
+    position: absolute;
+    inset: auto 0 var(--wzc-recorded-overlay-handle-space, 0px);
+  }
+  :host([transport-overlay]) .recording-tools {
+    position: absolute;
+    inset: auto 0 calc(44px + var(--wzc-recorded-overlay-handle-space, 0px));
+    max-block-size: 40%;
+    overflow: auto;
+    background: var(--wzc-recorded-transport-background);
+  }
+
   .overlay-controls {
     position: absolute;
     inset: 0;

@@ -16,7 +16,7 @@ export async function installRecordings(
     takeoverMode?: "both" | "off";
     phone?: boolean;
     phonePlatform?: "Android" | "iOS";
-    playerType?: "draggable" | "bottom_drawer";
+    playerType?: "draggable" | "bottom_drawer" | "video_overlay";
     reviewCount?: number;
     eventCount?: number;
     eventThumbnail?: string | null;

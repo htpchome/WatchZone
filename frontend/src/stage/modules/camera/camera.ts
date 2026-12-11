@@ -48,6 +48,7 @@ import type { StageLiveActivityContext } from "../../live-activity-context";
 import {
   DEFAULT_CAMERA_STAGE_HEIGHT_RATIO,
   type CameraStageSizeChangeDetail,
+  type CameraStageSize,
 } from "../../camera-presentation/stage-resize.controller";
 import { CameraSlideshowController } from "./slideshow.controller";
 import { OverlayInteractionController } from "../../overlay-interaction.controller";
@@ -235,6 +236,13 @@ export class CameraModule extends LitElement {
         `.swiper-slide:nth-child(${this._activeIndex + 1}) .camera-view`,
       )
       ?.getStageRect?.();
+  }
+
+  public setStageSize(size: CameraStageSize): void {
+    if (this.stageConstrained) return;
+    this._stageSize = size;
+    this._applyStageSize();
+    this.requestUpdate();
   }
 
   /** Restores the shared camera stage to its non-resized presentation. */

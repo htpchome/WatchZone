@@ -15,6 +15,10 @@ export async function preloadRecordedMediaPresentationShells(
     await import("./bottom-drawer");
     return;
   }
+  if (playerType === "video_overlay") {
+    await import("./video-overlay");
+    return;
+  }
   await Promise.all([
     import("./event-media-dialog"),
     import("./export-media-dialog"),

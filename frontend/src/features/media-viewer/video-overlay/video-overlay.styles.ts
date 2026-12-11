@@ -1,0 +1,83 @@
+import { css } from "lit";
+
+export const videoOverlayStyles = css`
+  :host {
+    display: contents;
+  }
+  dialog {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--wzc-live-radius);
+    background: transparent;
+    overflow: hidden;
+    color: var(--wzc-media-overlay-color);
+  }
+  .surface {
+    position: absolute;
+    inset: 0;
+    background: var(--wzc-recorded-media-background);
+    overflow: hidden;
+  }
+  wzc-recorded-video-player,
+  wzc-recorded-snapshot-player {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    --wzc-recorded-overlay-handle-space: 24px;
+  }
+  .stage-resize-handle {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+
+  .title {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    max-inline-size: calc(100% - 112px);
+    padding: 4px 10px;
+    border-radius: var(--wzc-radius-pill);
+    color: var(--wzc-media-overlay-color);
+    background: var(--wzc-media-overlay-background);
+    font-size: var(--wzc-font-size-small);
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .close {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    display: grid;
+    place-items: center;
+    inline-size: 38px;
+    block-size: 38px;
+    padding: 0;
+    border: 1px solid var(--wzc-media-overlay-border-color);
+    border-radius: 50%;
+    color: var(--wzc-media-overlay-color);
+    background: var(--wzc-media-overlay-background);
+  }
+  .close:hover {
+    background: var(--wzc-media-overlay-hover-background);
+  }
+  .close svg {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  wzc-toast-region {
+    position: absolute;
+    inset: auto 8px 52px;
+  }
+`;

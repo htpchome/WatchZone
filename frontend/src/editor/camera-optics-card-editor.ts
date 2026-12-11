@@ -174,6 +174,7 @@ export class CardEditor extends LitElement {
       "type" in config &&
       config.type === CARD_TYPE,
   );
+  private _cameraOnlyPlayerType?: RecordedMediaPlayerType;
   private _baseline?: CardConfig;
   private _baselineSignature = "";
   private _config?: CardConfig;
@@ -1855,7 +1856,13 @@ export class CardEditor extends LitElement {
   ): void => {
     if (!this._config) return;
     const value = event.detail.value as RecordedMediaPlayerType;
-    if (value !== "draggable" && value !== "bottom_drawer") return;
+    if (
+      value !== "draggable" &&
+      value !== "bottom_drawer" &&
+      !(value === "video_overlay" && this._config.stage_type === "camera_only")
+    )
+      return;
+    this._cameraOnlyPlayerType = value;
     this._applyDraft(
       normalizeCardConfig({
         ...this._config,
@@ -1876,9 +1883,16 @@ export class CardEditor extends LitElement {
       stageType !== "minimal_camera_only"
     )
       return;
+    if (this._config.stage_type === "camera_only")
+      this._cameraOnlyPlayerType = this._config.recorded_media_player_type;
     this._applyDraft(
       normalizeCardConfig({
         ...this._config,
+        recorded_media_player_type:
+          stageType === "camera_only"
+            ? (this._cameraOnlyPlayerType ??
+              this._config.recorded_media_player_type)
+            : this._config.recorded_media_player_type,
         stage_flow: defaultStageFlow(stageType),
         stage_type: stageType,
       }),
@@ -2203,6 +2217,7 @@ export class CardEditor extends LitElement {
     if (!this._config || !this._haEditor.isSaveClick(event)) {
       return;
     }
+    this._cameraOnlyPlayerType = undefined;
     const yamlConfig = this._serializeDraft(this._config);
     if (!this._haEditor.commitDraftForSave(yamlConfig)) {
       this._dispatchConfigChange(this._config);

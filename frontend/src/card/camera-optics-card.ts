@@ -510,7 +510,7 @@ export class DashboardCard extends LitElement {
 
   private _openRecordedMedia(request: RecordedMediaRequest): void {
     this._mediaRequest = request;
-    this._mediaInitialSize = this._activeCameraStageSize();
+    this._mediaInitialSize = this.getActiveCameraStageRect();
     if (this._recordedVideoViewerReady) {
       this.requestUpdate();
       return;
@@ -545,16 +545,26 @@ export class DashboardCard extends LitElement {
     return this._recordedVideoViewerLoad;
   }
 
-  private _activeCameraStageSize(): RecordedMediaInitialGeometry | undefined {
+  public setActiveCameraStageSize(size: {
+    heightRatio: number;
+    resized: boolean;
+  }): void {
+    this.renderRoot
+      .querySelector<
+        HTMLElement & {
+          setStageSize(value: { heightRatio: number; resized: boolean }): void;
+        }
+      >(CAMERA_TAG)
+      ?.setStageSize(size);
+  }
+
+  public getActiveCameraStageRect(): DOMRectReadOnly | undefined {
     const camera = this.renderRoot.querySelector<
       HTMLElement & { getActiveStageRect?(): DOMRectReadOnly | undefined }
     >(CAMERA_TAG);
     const rect = camera?.getActiveStageRect?.();
     if (!rect || rect.width <= 0 || rect.height <= 0) return undefined;
-    return {
-      height: rect.height,
-      width: rect.width,
-    };
+    return rect;
   }
 
   private _syncLayout(config: CardConfig): void {

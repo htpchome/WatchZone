@@ -162,7 +162,26 @@ describe("CameraOptics card configuration", () => {
     ).toBe("bottom_drawer");
     expect(() =>
       normalizeCardConfig({ recorded_media_player_type: "future" }),
-    ).toThrow("recorded_media_player_type must be draggable or bottom_drawer");
+    ).toThrow(
+      "recorded_media_player_type must be draggable, bottom_drawer, or video_overlay",
+    );
+  });
+
+  it("restricts Video Overlay to Camera Only and preserves the phone drawer policy", () => {
+    for (const stage_type of [
+      "full",
+      "minimal_camera_only",
+      "camera_only",
+    ] as const) {
+      const config = normalizeCardConfig({
+        stage_type,
+        recorded_media_player_type: "video_overlay",
+      });
+      expect(config.recorded_media_player_type).toBe(
+        stage_type === "camera_only" ? "video_overlay" : "draggable",
+      );
+      expect(activeRecordedMediaPlayerType(config, true)).toBe("bottom_drawer");
+    }
   });
 
   it("always selects the bottom drawer on a physical phone", () => {

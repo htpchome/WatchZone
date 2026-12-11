@@ -56,7 +56,8 @@ export type AlertTakeoverMode = ActivityClassificationMode;
 export type AdditionalCameraLayout = "side_by_side" | "stacked";
 export type MinimalCameraMenuPosition = "top_left" | "top_right";
 export type CardHeightMode = "auto" | "fit_viewport" | "fill_container";
-export type RecordedMediaPlayerType = "draggable" | "bottom_drawer";
+export type RecordedMediaPlayerType =
+  "draggable" | "bottom_drawer" | "video_overlay";
 export type CameraLiveMode = "detection" | "alert" | "both" | "always";
 export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
 
@@ -302,45 +303,24 @@ export function normalizeCardConfig(value: unknown): CardConfig {
         `${APP_NAME} ${key} must be off, alerts, detections, or both.`,
       );
   }
-  if (
-    source.ptz_overlay_control !== undefined &&
-    source.ptz_overlay_control !== "none" &&
-    source.ptz_overlay_control !== "start_closed" &&
-    source.ptz_overlay_control !== "start_open"
-  ) {
-    throw new Error(
-      `${APP_NAME} ptz_overlay_control must be none, start_closed, or start_open.`,
-    );
-  }
-  if (
-    source.recorded_media_player_type !== undefined &&
-    source.recorded_media_player_type !== "draggable" &&
-    source.recorded_media_player_type !== "bottom_drawer"
-  ) {
-    throw new Error(
-      `${APP_NAME} recorded_media_player_type must be draggable or bottom_drawer.`,
-    );
-  }
-  if (
-    source.slide_transition !== undefined &&
-    source.slide_transition !== "none" &&
-    source.slide_transition !== "slide" &&
-    source.slide_transition !== "fade"
-  ) {
-    throw new Error(
-      `${APP_NAME} slide_transition must be none, slide, or fade.`,
-    );
-  }
-  if (
-    source.slide_advance_time !== undefined &&
-    source.slide_advance_time !== 5 &&
-    source.slide_advance_time !== 10 &&
-    source.slide_advance_time !== 20 &&
-    source.slide_advance_time !== 30
-  ) {
-    throw new Error(
-      `${APP_NAME} slide_advance_time must be 5, 10, 20, or 30 seconds.`,
-    );
+  for (const [key, choices, suffix] of [
+    ["ptz_overlay_control", ["none", "start_closed", "start_open"], ""],
+    [
+      "recorded_media_player_type",
+      ["draggable", "bottom_drawer", "video_overlay"],
+      "",
+    ],
+    ["slide_transition", ["none", "slide", "fade"], ""],
+    ["slide_advance_time", [5, 10, 20, 30], " seconds"],
+  ] as const) {
+    if (
+      source[key] !== undefined &&
+      !(choices as readonly unknown[]).includes(source[key])
+    ) {
+      throw new Error(
+        `${APP_NAME} ${key} must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}${suffix}.`,
+      );
+    }
   }
   const normalized: Record<string, unknown> = {
     ...source,
@@ -437,25 +417,14 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.alert_detection_takeover === "detections"
       ? source.alert_detection_takeover
       : "both";
-  normalized.ptz_overlay_control =
-    source.ptz_overlay_control === "none" ||
-    source.ptz_overlay_control === "start_closed"
-      ? source.ptz_overlay_control
-      : "start_open";
+  normalized.ptz_overlay_control = source.ptz_overlay_control ?? "start_open";
   normalized.recorded_media_player_type =
-    source.recorded_media_player_type === "bottom_drawer"
-      ? "bottom_drawer"
-      : "draggable";
-  normalized.slide_transition =
-    source.slide_transition === "none" || source.slide_transition === "fade"
-      ? source.slide_transition
-      : "slide";
-  normalized.slide_advance_time =
-    source.slide_advance_time === 5 ||
-    source.slide_advance_time === 20 ||
-    source.slide_advance_time === 30
-      ? source.slide_advance_time
-      : 10;
+    source.recorded_media_player_type === "video_overlay" &&
+    stageType !== "camera_only"
+      ? "draggable"
+      : (source.recorded_media_player_type ?? "draggable");
+  normalized.slide_transition = source.slide_transition ?? "slide";
+  normalized.slide_advance_time = source.slide_advance_time ?? 10;
   normalized.view_timelapse_on_thumbnail_hover =
     source.view_timelapse_on_thumbnail_hover !== false;
   delete normalized.edge_to_edge_non_phone;

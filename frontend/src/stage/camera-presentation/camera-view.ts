@@ -28,7 +28,7 @@ import { ToastManager } from "../../ui/toast/manager";
 import { renderIcon } from "../../ui/icons";
 import { cameraViewStyles } from "./camera-view.styles";
 import { recordingLoadingStyles } from "./recording.styles";
-import { stageResizeHandleStyles } from "./stage-resize-handle.styles";
+import { stageResizeHandleStyles } from "../../ui/media-overlay/stage-resize-handle.styles";
 import { CameraAudioController } from "./live/audio.controller";
 import type {
   CameraLivePresentation,

@@ -1,4 +1,5 @@
 import { html, type LitElement } from "lit";
+import { renderIcon } from "../../ui/icons";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
@@ -34,6 +35,7 @@ const progressEvent = unsafeStatic(RECORDED_MEDIA_PROGRESS_EVENT);
 
 interface DialogContentOptions {
   readonly active: boolean;
+  readonly overlay?: boolean;
   readonly api?: HomeAssistantApi;
   readonly close: () => void;
   readonly localize: LocalizeFunction;
@@ -65,36 +67,18 @@ export class RecordedMediaDialogContent {
 
   public render(options: DialogContentOptions): unknown {
     const { request } = options;
+    if (options.overlay) {
+      return html`<div class="surface">
+        ${this._renderMedia(options)}${this._renderHeader(options)}
+        ${options.mediaResizeControl}
+        <wzc-toast-region
+          mode="overlay"
+          .notices=${options.notices}
+        ></wzc-toast-region>
+      </div>`;
+    }
     return staticHtml`
-      <div
-        class="header"
-        @pointerdown=${options.onHeaderPointerDown}
-        @pointermove=${options.onHeaderPointerMove}
-        @pointerup=${options.onHeaderPointerUp}
-        @pointercancel=${options.onHeaderPointerCancel}
-        @lostpointercapture=${options.onHeaderPointerCancel}
-        @dblclick=${options.onHeaderDoubleClick}
-      >
-        ${options.headerHandle}
-        <button
-          class="close"
-          type="button"
-          title=${options.localize("media_player.close")}
-          aria-label=${options.localize("media_player.close")}
-          @pointerdown=${(event: Event) => event.stopPropagation()}
-          @dblclick=${(event: Event) => event.stopPropagation()}
-          @click=${options.close}
-        >
-          <ha-icon icon="mdi:close"></ha-icon>
-        </button>
-        <span class="title"
-          >${recordedMediaHeading(
-            request,
-            options.localize,
-            options.api?.locale,
-          )}</span
-        >
-      </div>
+      ${this._renderHeader(options)}
       <div class=${request?.history ? "body history-body" : "body"} @scroll=${options.onBodyScroll} @${progressEvent}=${this._handleProgress}>
         <div class="media-container">
           ${this._renderMedia(options)}
@@ -141,6 +125,40 @@ export class RecordedMediaDialogContent {
     `;
   }
 
+  private _renderHeader(options: DialogContentOptions): unknown {
+    return html`
+      <div
+        class="header"
+        @pointerdown=${options.onHeaderPointerDown}
+        @pointermove=${options.onHeaderPointerMove}
+        @pointerup=${options.onHeaderPointerUp}
+        @pointercancel=${options.onHeaderPointerCancel}
+        @lostpointercapture=${options.onHeaderPointerCancel}
+        @dblclick=${options.onHeaderDoubleClick}
+      >
+        ${options.headerHandle}
+        <button
+          class=${options.overlay ? "close wzc-icon-button" : "close"}
+          type="button"
+          title=${options.localize("media_player.close")}
+          aria-label=${options.localize("media_player.close")}
+          @pointerdown=${(event: Event) => event.stopPropagation()}
+          @dblclick=${(event: Event) => event.stopPropagation()}
+          @click=${options.close}
+        >
+          ${options.overlay ? renderIcon("close") : html`<ha-icon icon="mdi:close"></ha-icon>`}
+        </button>
+        <span class="title"
+          >${recordedMediaHeading(
+            options.request,
+            options.localize,
+            options.api?.locale,
+          )}</span
+        >
+      </div>
+    `;
+  }
+
   private readonly _handleProgress = (
     event: CustomEvent<RecordedMediaProgress>,
   ): void => {
@@ -173,10 +191,11 @@ export class RecordedMediaDialogContent {
       const path = request.sources[0]?.url ?? "";
       return staticHtml`<${snapshotPlayerTag}
         class="media-surface"
+        ?fill-frame=${options.overlay}
         .alt=${request.title}
         .localize=${options.localize}
         .source=${options.api?.resolveUrl(path) ?? path}
-        >${options.mediaResizeControl}</${snapshotPlayerTag}>
+        >${options.overlay ? null : options.mediaResizeControl}</${snapshotPlayerTag}>
       `;
     }
     return staticHtml`<${playerTag}
@@ -184,9 +203,10 @@ export class RecordedMediaDialogContent {
       .api=${options.api}
       .localize=${options.localize}
       .request=${request}
-      .hideRecordingTools=${Boolean(request.history)}
+      .controlsMode=${options.overlay ? "transport-overlay" : "transport"}
+      .hideRecordingTools=${!options.overlay && Boolean(request.history)}
       @${recordingSegmentStateEvent}=${this._handleSegmentState}
-      >${options.mediaResizeControl}</${playerTag}>`;
+      >${options.overlay ? null : options.mediaResizeControl}</${playerTag}>`;
   }
 
   private readonly _toggleSegmentSelection = (): void => {

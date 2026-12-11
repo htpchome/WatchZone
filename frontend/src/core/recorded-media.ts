@@ -180,3 +180,12 @@ declare global {
     [RECORDED_MEDIA_OPEN_EVENT]: CustomEvent<RecordedMediaRequest>;
   }
 }
+
+/** Card-owned geometry for a recorded presentation covering its live Camera. */
+export interface RecordedMediaCameraAnchor extends HTMLElement {
+  getActiveCameraStageRect(): DOMRectReadOnly | undefined;
+  setActiveCameraStageSize(size: {
+    readonly heightRatio: number;
+    readonly resized: boolean;
+  }): void;
+}

@@ -21,6 +21,12 @@ export const recordedSnapshotPlayerStyles = css`
     touch-action: pan-y;
   }
 
+  :host([fill-frame]),
+  :host([fill-frame]) .viewport {
+    block-size: 100%;
+    aspect-ratio: auto;
+  }
+
   .viewport.pannable {
     touch-action: none;
   }

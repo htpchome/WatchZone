@@ -5,12 +5,15 @@ import {
   SEGMENTED_CONTROL_TAG,
   SEGMENTED_CONTROL_VALUE_EVENT,
 } from "../../core/constants";
+import { controlTooltipStyles } from "../tooltip.styles";
+import { renderControlTooltip } from "../tooltip";
 import { segmentedControlStyles } from "./segmented-control.styles";
 import { renderIcon, type IconName } from "../icons";
 
 export interface SegmentedControlOption {
   readonly accessibleLabel?: string;
   readonly disabled?: boolean;
+  readonly tooltip?: string;
   readonly indicator?: {
     readonly icon: IconName;
     readonly tone: "danger" | "warning";
@@ -71,6 +74,7 @@ export class SegmentedControl extends LitElement {
             indicator,
             label,
             leadingIcon,
+            tooltip,
             value,
           },
           index,
@@ -78,7 +82,8 @@ export class SegmentedControl extends LitElement {
           const selected = value === this.value;
           const tabbable =
             index === (selectedIndex >= 0 ? selectedIndex : fallbackIndex);
-          return html`<button
+          const button = html`<button
+            id=${tooltip ? nothing : `option-${index}`}
             class="segmented-control-option"
             part=${`option${selected ? " selected" : ""}${
               disabled ? " disabled" : ""
@@ -117,6 +122,11 @@ export class SegmentedControl extends LitElement {
               <span class="option-label">${label}</span>
             </span>
           </button>`;
+          return tooltip
+            ? html`<span class="tooltip-option" id=${`option-${index}`}
+                >${button}${renderControlTooltip(`option-${index}`, tooltip)}</span
+              >`
+            : button;
         },
       )}
     </div>`;
@@ -181,7 +191,7 @@ export class SegmentedControl extends LitElement {
     });
   };
 
-  static styles = segmentedControlStyles;
+  static styles = [segmentedControlStyles, controlTooltipStyles];
 }
 
 if (!customElements.get(SEGMENTED_CONTROL_TAG)) {
