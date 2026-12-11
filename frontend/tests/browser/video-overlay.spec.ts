@@ -26,6 +26,39 @@ const stageHeight = (page: Page) =>
         ).getActiveCameraStageRect().height,
     );
 
+test("Full Stage plays reviews over Camera and restores its content", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 1100 });
+  await installRecordings(page, { dark: false, playerType: "video_overlay" });
+  const camera = await page.locator("wzc-camera").elementHandle();
+  await page.getByRole("button", { name: "Reviews", exact: true }).click();
+  await page.locator("wzc-reviews .tile-player").first().click();
+  const shell = page.locator(shellSelector);
+  await expect(shell.locator("dialog")).toBeVisible();
+  const bounds = await page
+    .locator("camera-optics-card")
+    .evaluate((el) =>
+      (el as HTMLElement & { getActiveCameraStageRect(): DOMRect })
+        .getActiveCameraStageRect()
+        .toJSON(),
+    );
+  const box = (await shell.locator("dialog").boundingBox())!;
+  expect(box.x).toBeCloseTo(bounds.x, 0);
+  expect(box.y).toBeCloseTo(bounds.y, 0);
+  expect(box.width).toBeCloseTo(bounds.width, 0);
+  expect(box.height).toBeCloseTo(bounds.height, 0);
+  await expect
+    .poll(() =>
+      shell.locator("video").evaluate((el) => (el as HTMLVideoElement).paused),
+    )
+    .toBe(false);
+  await shell.locator(".close").click();
+  await expect(shell).toHaveCount(0);
+  await expect(page.locator("wzc-reviews .tile-player").first()).toBeVisible();
+  expect(await camera!.evaluate((el) => el.isConnected)).toBe(true);
+});
+
 for (const tab of ["Reviews", "Recordings", "Exports"]) {
   test(`Video Overlay covers Camera and restores the ${tab} carousel`, async ({
     page,

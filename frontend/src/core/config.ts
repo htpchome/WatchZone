@@ -405,7 +405,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   normalized.ptz_overlay_control = source.ptz_overlay_control ?? "start_open";
   normalized.recorded_media_player_type =
     source.recorded_media_player_type === "video_overlay" &&
-    stageType !== "camera_only"
+    stageType === "minimal_camera_only"
       ? "draggable"
       : (source.recorded_media_player_type ?? "draggable");
   normalized.slide_transition = source.slide_transition ?? "slide";

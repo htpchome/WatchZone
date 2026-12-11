@@ -653,14 +653,7 @@ export function renderRecordedMediaPlayerSettings(
               value: "bottom_drawer" satisfies RecordedMediaPlayerType,
             },
             {
-              disabled: config?.stage_type !== "camera_only",
               label: localize("editor.recorded_media_player_video_overlay"),
-              tooltip:
-                config?.stage_type !== "camera_only"
-                  ? localize(
-                      "editor.recorded_media_player_video_overlay_unavailable",
-                    )
-                  : undefined,
               value: "video_overlay" satisfies RecordedMediaPlayerType,
             },
           ] satisfies readonly SegmentedControlOption[]

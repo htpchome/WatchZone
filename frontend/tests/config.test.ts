@@ -167,7 +167,7 @@ describe("CameraOptics card configuration", () => {
     );
   });
 
-  it("restricts Video Overlay to Camera Only and preserves the phone drawer policy", () => {
+  it("allows Video Overlay in Full and Camera Only and preserves the phone drawer policy", () => {
     for (const stage_type of [
       "full",
       "minimal_camera_only",
@@ -178,7 +178,7 @@ describe("CameraOptics card configuration", () => {
         recorded_media_player_type: "video_overlay",
       });
       expect(config.recorded_media_player_type).toBe(
-        stage_type === "camera_only" ? "video_overlay" : "draggable",
+        stage_type === "minimal_camera_only" ? "draggable" : "video_overlay",
       );
       expect(activeRecordedMediaPlayerType(config, true)).toBe("bottom_drawer");
     }

@@ -260,7 +260,7 @@ describe("camera-optics-card-editor", () => {
       recordedMediaType?.shadowRoot?.querySelector(
         '[data-value="video_overlay"]',
       ),
-    ).toHaveProperty("disabled", true);
+    ).toHaveProperty("disabled", false);
     const reviews = await openEditorSection(editor, "reviews");
     expect(recordedMedia.childElementCount).toBe(0);
     expect(
@@ -983,7 +983,7 @@ describe("camera-optics-card-editor", () => {
     });
   });
 
-  it("restores Video Overlay only within an unsaved Camera Only draft", async () => {
+  it("preserves Video Overlay across Full and Camera Only switches and reopening", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",
     ) as CardEditor;
@@ -1009,7 +1009,7 @@ describe("camera-optics-card-editor", () => {
     };
     await switchStage("full");
     const full = changed.mock.calls.at(-1)![0].detail.config;
-    expect(full.recorded_media_player_type).toBeUndefined();
+    expect(full.recorded_media_player_type).toBe("video_overlay");
     await openEditorSection(editor, "recorded-media-player");
     const control = editor.shadowRoot!.querySelector<SegmentedControl>(
       '[data-setting="recorded-media-player-type"]',
@@ -1019,14 +1019,8 @@ describe("camera-optics-card-editor", () => {
       control.shadowRoot!.querySelector<HTMLButtonElement>(
         '[data-value="video_overlay"]',
       )!.disabled,
-    ).toBe(true);
-    expect(
-      control.shadowRoot!.querySelector("ha-tooltip")?.textContent,
-    ).toContain("Only available in Camera Only Stage");
-    const tooltip = control.shadowRoot!.querySelector("ha-tooltip")!;
-    expect(
-      control.shadowRoot!.getElementById(tooltip.getAttribute("for")!),
-    ).not.toBeNull();
+    ).toBe(false);
+    expect(control.shadowRoot!.querySelector("ha-tooltip")).toBeNull();
     await switchStage("camera_only");
     await openEditorSection(editor, "recorded-media-player");
     expect(
@@ -1051,36 +1045,39 @@ describe("camera-optics-card-editor", () => {
     await reopened.updateComplete;
     expect(
       committed.mock.calls.at(-1)![0].detail.config.recorded_media_player_type,
-    ).toBeUndefined();
+    ).toBe("video_overlay");
   });
 
-  it("defaults and saves the recorded media player type", async () => {
-    const editor = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    editor.setConfig({ type: CARD_TYPE, title: "Camera" });
-    const changed = vi.fn();
-    editor.addEventListener("config-changed", changed);
-    document.body.append(editor);
-    await editor.updateComplete;
-    await openEditorSection(editor, "recorded-media-player");
+  it.each(["bottom_drawer", "video_overlay"])(
+    "saves %s from Full Stage",
+    async (playerType) => {
+      const editor = document.createElement(
+        "camera-optics-card-editor",
+      ) as CardEditor;
+      editor.setConfig({ type: CARD_TYPE, title: "Camera" });
+      const changed = vi.fn();
+      editor.addEventListener("config-changed", changed);
+      document.body.append(editor);
+      await editor.updateComplete;
+      await openEditorSection(editor, "recorded-media-player");
 
-    const control = editor.shadowRoot?.querySelector<SegmentedControl>(
-      '[data-setting="recorded-media-player-type"]',
-    );
-    expect(control?.value).toBe("draggable");
+      const control = editor.shadowRoot?.querySelector<SegmentedControl>(
+        '[data-setting="recorded-media-player-type"]',
+      );
+      expect(control?.value).toBe("draggable");
 
-    control?.shadowRoot
-      ?.querySelector<HTMLButtonElement>('[data-value="bottom_drawer"]')
-      ?.click();
-    await editor.updateComplete;
+      control?.shadowRoot
+        ?.querySelector<HTMLButtonElement>(`[data-value="${playerType}"]`)
+        ?.click();
+      await editor.updateComplete;
 
-    expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
-      type: CARD_TYPE,
-      title: "Camera",
-      recorded_media_player_type: "bottom_drawer",
-    });
-  });
+      expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
+        type: CARD_TYPE,
+        title: "Camera",
+        recorded_media_player_type: playerType,
+      });
+    },
+  );
 
   it("shows system versions and the effective Home Assistant time zone", async () => {
     const editor = document.createElement(
