@@ -10,6 +10,7 @@ export async function installRecordings(
   options: {
     dark: boolean;
     cameraOnly?: boolean;
+    exportLibrary?: boolean;
     cameraSwitcher?: boolean;
     takeover?: boolean;
     takeoverMode?: "both" | "off";
@@ -312,27 +313,31 @@ export async function installRecordings(
         }
         if (message.type === "camera_optics/exports/list")
           return {
-            items: options.cameraOnly
-              ? [
-                  {
-                    camera: "front",
-                    entity_id: "camera.front",
-                    id: "export-1",
-                    case_id: null,
-                    case_scope_id: null,
-                    provider_name: "Frigate",
-                    created_time: start,
-                    name: "Saved visitor",
-                    in_progress: false,
-                    revision: "one",
-                    thumbnail_path: "/history-thumbnail.svg",
-                    video_path: "/history-recording.mp4",
-                    download_path: "/history-recording.mp4?download=true",
-                  },
-                ]
-              : [],
+            items:
+              options.cameraOnly || options.exportLibrary
+                ? [
+                    {
+                      camera: "front",
+                      entity_id: "camera.front",
+                      id: "export-1",
+                      case_id: null,
+                      case_scope_id: "house",
+                      provider_name: "Frigate",
+                      created_time: start,
+                      name: "Saved visitor",
+                      in_progress: false,
+                      revision: "one",
+                      thumbnail_path: "/history-thumbnail.svg",
+                      video_path: "/history-recording.mp4",
+                      download_path: "/history-recording.mp4?download=true",
+                    },
+                  ]
+                : [],
           };
-        if (message.type === "camera_optics/cases/list" && options.cameraOnly)
+        if (
+          message.type === "camera_optics/cases/list" &&
+          (options.cameraOnly || options.exportLibrary)
+        )
           return {
             items: [
               {

@@ -10,7 +10,10 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import { buttonBaseStyles } from "../../ui/controls/button.styles";
-import { centerDialogOnCard } from "../../ui/popover/dialog-position";
+import { CardModalController } from "../../ui/popover/card-modal.controller";
+import { cardModalStyles } from "../../ui/popover/card-modal.styles";
+import { modalDialogStyles } from "../../ui/modal-dialog.styles";
+import { renderIcon } from "../../ui/icons";
 import { MAX_EXPORT_TITLE_LENGTH, normalizeExportTitle } from "./title";
 import { exportNameDialogStyles } from "./export-name-dialog.styles";
 
@@ -38,6 +41,15 @@ export class ExportNameDialog extends LitElement {
   private _draft?: ExportNameDraft;
   private _name = "";
 
+  public constructor() {
+    super();
+    new CardModalController(
+      this,
+      () => !!this.draft,
+      () => true,
+    );
+  }
+
   public get draft(): ExportNameDraft | undefined {
     return this._draft;
   }
@@ -53,6 +65,10 @@ export class ExportNameDialog extends LitElement {
   protected render() {
     const segment = this.variant === "segment";
     return html`<dialog
+      class="card-modal"
+      data-wzc-card-scrim
+      data-media-touch-ignore
+      tabindex="-1"
       aria-labelledby="export-heading"
       @cancel=${this._close}
       @click=${this._dialogClick}
@@ -62,6 +78,16 @@ export class ExportNameDialog extends LitElement {
         this.draft
           ? html`<form @submit=${this._confirm}>
               <header>
+                <button
+                  class="close"
+                  type="button"
+                  data-export-action="close"
+                  title=${this.localize("common.close")}
+                  aria-label=${this.localize("common.close")}
+                  ?disabled=${this.submitting}
+                >
+                  ${renderIcon("close")}
+                </button>
                 <h2 id="export-heading">
                   ${this.localize(
                     segment
@@ -119,15 +145,9 @@ export class ExportNameDialog extends LitElement {
     </dialog>`;
   }
 
-  protected updated(changed: Map<PropertyKey, unknown>): void {
+  protected updated(): void {
     const dialog = this.renderRoot.querySelector("dialog");
-    if (!dialog || !changed.has("draft")) return;
-    if (this.draft && !dialog.open) {
-      dialog.showModal();
-      centerDialogOnCard(this, dialog);
-    } else if (!this.draft && dialog.open) {
-      dialog.close();
-    }
+    if (!this.draft && dialog?.open) dialog.close();
   }
 
   private readonly _titleChanged = (event: InputEvent): void => {
@@ -152,7 +172,16 @@ export class ExportNameDialog extends LitElement {
 
   private readonly _dialogClick = (event: MouseEvent): void => {
     if (event.target === event.currentTarget) {
-      this._close(event);
+      const rect = (
+        event.currentTarget as HTMLDialogElement
+      ).getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        this._close(event);
       return;
     }
     const action = (event.target as Element | null)?.closest<HTMLButtonElement>(
@@ -181,7 +210,12 @@ export class ExportNameDialog extends LitElement {
     );
   };
 
-  static styles = [buttonBaseStyles, exportNameDialogStyles];
+  static styles = [
+    buttonBaseStyles,
+    modalDialogStyles,
+    cardModalStyles,
+    exportNameDialogStyles,
+  ];
 }
 
 if (!customElements.get(EXPORT_NAME_DIALOG_TAG)) {

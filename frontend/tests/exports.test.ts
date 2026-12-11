@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   EXPORT_NAME_CONFIRM_EVENT,
@@ -21,6 +21,15 @@ import { ExportFilterContext } from "../src/stage/export-filter-context";
 import type { ExportsModule } from "../src/stage/modules/exports/exports";
 import "../src/stage/modules/exports/exports";
 import { ExportsController } from "../src/stage/modules/exports/exports.controller";
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (): void {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function (): void {
+    this.removeAttribute("open");
+  };
+});
 
 const readyExport = {
   camera: "front",

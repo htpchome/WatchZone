@@ -539,15 +539,6 @@ export const exportsStyles = css`
     backdrop-filter: var(--wzc-task-dialog-backdrop-filter);
   }
 
-  dialog.wzc-phone-bottom-sheet {
-    --wzc-bottom-sheet-radius: var(--wzc-task-dialog-radius);
-  }
-
-  dialog::backdrop {
-    background: var(--wzc-dialog-scrim-background);
-    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
-  }
-
   .dialog-content {
     display: grid;
     gap: 0.75rem;
@@ -557,18 +548,6 @@ export const exportsStyles = css`
   .dialog-content h3,
   .dialog-content p {
     margin: 0;
-  }
-
-  .dialog-heading {
-    align-items: start;
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .dialog-heading > div {
-    display: grid;
-    gap: 0.35rem;
   }
 
   .dialog-content label {
@@ -595,11 +574,6 @@ export const exportsStyles = css`
   .dialog-content textarea {
     min-block-size: 5rem;
     resize: vertical;
-  }
-
-  .sheet-close {
-    block-size: var(--wzc-navigation-control-size);
-    inline-size: var(--wzc-navigation-control-size);
   }
 
   .dialog-actions {

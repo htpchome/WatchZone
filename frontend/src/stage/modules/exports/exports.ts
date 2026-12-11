@@ -15,7 +15,6 @@ import {
   type ExportItem,
 } from "../../../api/exports";
 import { EXPORTS_TAG } from "../../../core/constants";
-import { CLIENT_PROFILE } from "../../../core/client-profile";
 import {
   MAX_CASE_DESCRIPTION_LENGTH,
   MAX_CASE_NAME_LENGTH,
@@ -42,11 +41,9 @@ import {
 import { openRecordedMedia } from "../../../core/recorded-media";
 import { buttonBaseStyles } from "../../../ui/controls/button.styles";
 import { renderIcon } from "../../../ui/icons";
-import {
-  BottomSheetController,
-  bottomSheetStyles,
-  renderBottomSheetHandle,
-} from "../../../ui/bottom-sheet";
+import { modalDialogStyles } from "../../../ui/modal-dialog.styles";
+import { CardModalController } from "../../../ui/popover/card-modal.controller";
+import { cardModalStyles } from "../../../ui/popover/card-modal.styles";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { PagedCarouselController } from "../../../ui/paged-carousel.controller";
 import { pagedCarouselStyles } from "../../../ui/paged-carousel.styles";
@@ -127,11 +124,6 @@ export class ExportsModule extends LitElement {
   private _selectedCase?: ExportCase;
   private readonly _thumbnailVideoPendingKeys = new Set<string>();
   private _thumbnailVideoUrls = new Map<string, string>();
-  private readonly _bottomSheet = new BottomSheetController(
-    () => CLIENT_PROFILE.isPhone,
-    () => this.renderRoot.querySelector("dialog"),
-    () => this._finishDialogClose(),
-  );
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
     () =>
@@ -170,6 +162,11 @@ export class ExportsModule extends LitElement {
 
   public constructor() {
     super();
+    new CardModalController(
+      this,
+      () => !!this._dialogTitle,
+      () => true,
+    );
     new PagedCarouselController(this, {
       viewport: () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
       itemSelector: ".tile, .case-tile",
@@ -179,19 +176,6 @@ export class ExportsModule extends LitElement {
         this._clearHoverPreview();
       },
     });
-  }
-
-  protected updated(): void {
-    const dialog = this.shadowRoot?.querySelector<HTMLDialogElement>("dialog");
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-    this._bottomSheet.open();
-  }
-
-  public disconnectedCallback(): void {
-    this._bottomSheet.disconnect();
-    super.disconnectedCallback();
   }
 
   protected render() {
@@ -535,6 +519,7 @@ export class ExportsModule extends LitElement {
         ${
           !item.in_progress &&
           this.hoverPreviewEnabled &&
+          this.presentation !== "thumbnail" &&
           this._hoveredPreviewId === item.id &&
           this._hoveredPreviewUrl
             ? html`<video
@@ -690,35 +675,59 @@ export class ExportsModule extends LitElement {
     </button>`;
   }
 
+  private get _dialogTitle(): string | undefined {
+    const key = this._assigning
+      ? "cases.assign_export"
+      : this._creatingCase || this._editingCase
+        ? this._editingCase
+          ? "cases.edit"
+          : "cases.add"
+        : this._deletingCase
+          ? "cases.remove"
+          : this._editing
+            ? "exports.edit_title"
+            : this._deleting
+              ? "exports.remove_title"
+              : undefined;
+    return key ? this.localize(key) : undefined;
+  }
+
   private _renderDialog() {
+    const title = this._dialogTitle;
+    if (!title) return nothing;
+    return html`<dialog
+      class="card-modal"
+      data-wzc-card-scrim
+      data-media-touch-ignore
+      tabindex="-1"
+      aria-labelledby="export-dialog-title"
+      @cancel=${this._cancelDialog}
+      @close=${this._dialogClosed}
+      @click=${this._backdropClick}
+    >
+      <header>
+        <button
+          class="close"
+          type="button"
+          title=${this.localize("common.close")}
+          aria-label=${this.localize("common.close")}
+          ?disabled=${this._mutating}
+          @click=${this._closeDialog}
+        >
+          ${renderIcon("close")}
+        </button>
+        <h2 id="export-dialog-title">${title}</h2>
+      </header>
+      ${this._renderDialogBody()}
+    </dialog>`;
+  }
+
+  private _renderDialogBody() {
     if (this._assigning) {
       const cases = this._matchingCases(this._assigning);
-      return html`<dialog
-        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
-        @cancel=${this._cancelDialog}
-        @close=${this._finishDialogClose}
-      >
-        ${
-          CLIENT_PROFILE.isPhone
-            ? renderBottomSheetHandle(this._bottomSheet)
-            : nothing
-        }
+      return html`
         <form class="dialog-content" @submit=${this._saveCaseAssignment}>
-          <div class="dialog-heading">
-            <div>
-              <h3>${this.localize("cases.assign_export")}</h3>
-              <p>${this.localize("cases.assign_export_description")}</p>
-            </div>
-            <button
-              class="sheet-close wzc-icon-button"
-              type="button"
-              title=${this.localize("common.close")}
-              aria-label=${this.localize("common.close")}
-              @click=${this._closeDialog}
-            >
-              ${renderIcon("close")}
-            </button>
-          </div>
+          <p>${this.localize("cases.assign_export_description")}</p>
           <label class="assignment-selector">
             <select
               name="case"
@@ -784,44 +793,14 @@ export class ExportsModule extends LitElement {
             </button>
           </div>
         </form>
-      </dialog>`;
+      `;
     }
     if (this._creatingCase || this._editingCase) {
-      return html`<dialog
-        aria-label=${this.localize(this._editingCase ? "cases.edit" : "cases.add")}
-        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
-        @cancel=${this._cancelDialog}
-        @close=${this._finishDialogClose}
-      >
-        ${
-          CLIENT_PROFILE.isPhone
-            ? renderBottomSheetHandle(this._bottomSheet)
-            : nothing
-        }
+      return html`
         <form class="dialog-content" @submit=${this._saveCase}>
-          <div class="dialog-heading">
-            <div>
-              <h3>
-                ${this.localize(this._editingCase ? "cases.edit" : "cases.add")}
-              </h3>
-              <p>
-                ${this.localize(this._editingCase ? "cases.edit_description" : "cases.add_description")}
-              </p>
-            </div>
-            ${
-              CLIENT_PROFILE.isPhone
-                ? html`<button
-                    class="sheet-close wzc-icon-button"
-                    type="button"
-                    title=${this.localize("common.close")}
-                    aria-label=${this.localize("common.close")}
-                    @click=${this._closeDialog}
-                  >
-                    ${renderIcon("close")}
-                  </button>`
-                : nothing
-            }
-          </div>
+          <p>
+            ${this.localize(this._editingCase ? "cases.edit_description" : "cases.add_description")}
+          </p>
           <label>
             <span>${this.localize("cases.name")}</span>
             <input
@@ -875,18 +854,11 @@ export class ExportsModule extends LitElement {
             </button>
           </div>
         </form>
-      </dialog>`;
+      `;
     }
     if (this._deletingCase) {
-      return html`<dialog
-        aria-label=${this.localize("cases.remove")}
-        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
-        @cancel=${this._cancelDialog}
-        @close=${this._finishDialogClose}
-      >
-        ${CLIENT_PROFILE.isPhone ? renderBottomSheetHandle(this._bottomSheet) : nothing}
+      return html`
         <section class="dialog-content">
-          <h3>${this.localize("cases.remove")}</h3>
           <p>
             ${this.localize("cases.remove_confirm", { name: this._deletingCase.name })}
           </p>
@@ -908,22 +880,11 @@ export class ExportsModule extends LitElement {
             </button>
           </div>
         </section>
-      </dialog>`;
+      `;
     }
     if (this._editing) {
-      return html`<dialog
-        aria-label=${this.localize("exports.edit_title")}
-        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
-        @cancel=${this._cancelDialog}
-        @close=${this._finishDialogClose}
-      >
-        ${
-          CLIENT_PROFILE.isPhone
-            ? renderBottomSheetHandle(this._bottomSheet)
-            : nothing
-        }
+      return html`
         <form class="dialog-content" @submit=${this._saveTitle}>
-          <h3>${this.localize("exports.edit_title")}</h3>
           <input
             name="title"
             maxlength=${String(MAX_EXPORT_TITLE_LENGTH)}
@@ -955,21 +916,11 @@ export class ExportsModule extends LitElement {
             </button>
           </div>
         </form>
-      </dialog>`;
+      `;
     }
     if (this._deleting) {
-      return html`<dialog
-        class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
-        @cancel=${this._cancelDialog}
-        @close=${this._finishDialogClose}
-      >
-        ${
-          CLIENT_PROFILE.isPhone
-            ? renderBottomSheetHandle(this._bottomSheet)
-            : nothing
-        }
+      return html`
         <section class="dialog-content">
-          <h3>${this.localize("exports.remove_title")}</h3>
           <p>
             ${this.localize("exports.remove_confirm", {
               title: this._deleting.name,
@@ -993,7 +944,7 @@ export class ExportsModule extends LitElement {
             </button>
           </div>
         </section>
-      </dialog>`;
+      `;
     }
     return nothing;
   }
@@ -1129,11 +1080,12 @@ export class ExportsModule extends LitElement {
 
   private readonly _closeDialog = (): void => {
     if (this._mutating) return;
-    this._bottomSheet.requestClose();
+    this._finishDialogClose();
   };
 
   private readonly _finishDialogClose = (): void => {
-    this._bottomSheet.deactivate();
+    const dialog = this.renderRoot.querySelector("dialog");
+    if (dialog?.open) dialog.close();
     this._creatingCase = false;
     this._editingCase = undefined;
     this._deletingCase = undefined;
@@ -1146,6 +1098,25 @@ export class ExportsModule extends LitElement {
     this._caseName = "";
     this._caseDescription = "";
     this._draftTitle = "";
+  };
+
+  private readonly _dialogClosed = (): void => {
+    if (!this.renderRoot.querySelector<HTMLDialogElement>("dialog")?.open)
+      this._closeDialog();
+  };
+
+  private readonly _backdropClick = (event: MouseEvent): void => {
+    if (event.target !== event.currentTarget) return;
+    const rect = (
+      event.currentTarget as HTMLDialogElement
+    ).getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    )
+      this._closeDialog();
   };
 
   private readonly _cancelDialog = (event: Event): void => {
@@ -1443,6 +1414,7 @@ export class ExportsModule extends LitElement {
     if (
       event.pointerType !== "mouse" ||
       !this.hoverPreviewEnabled ||
+      this.presentation === "thumbnail" ||
       item.in_progress
     )
       return;
@@ -1472,6 +1444,7 @@ export class ExportsModule extends LitElement {
     if (
       this._isActionEvent(event) ||
       !this.hoverPreviewEnabled ||
+      this.presentation === "thumbnail" ||
       item.in_progress ||
       !this._isInsideThumbnail(event)
     ) {
@@ -1579,7 +1552,8 @@ export class ExportsModule extends LitElement {
 
   static styles = [
     buttonBaseStyles,
-    bottomSheetStyles,
+    modalDialogStyles,
+    cardModalStyles,
     tabStyles,
     exportsStyles,
     pagedCarouselStyles,

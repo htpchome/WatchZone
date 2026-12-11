@@ -76,7 +76,10 @@ export class PresentationLayerController {
 
   private readonly _syncScrim = (): void => {
     if (!this._card || !this._dialog) return;
-    if (!this._card.hasAttribute("data-wzc-card-scrim")) {
+    if (
+      !this._card.hasAttribute("data-wzc-card-scrim") &&
+      !this._dialog.hasAttribute("data-wzc-card-scrim")
+    ) {
       this._dialog.style.removeProperty("--wzc-dialog-scrim-mask");
       return;
     }
