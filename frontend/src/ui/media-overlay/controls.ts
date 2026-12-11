@@ -164,6 +164,7 @@ export class MediaControlsOverlay extends LitElement {
     const volumeVisible = this.visible && this._volumeExpanded;
     return html`<div
         class=${`control-group${this.visible ? " visible" : ""}`}
+        data-media-touch-ignore
         role="toolbar"
         aria-label=${this.label}
         aria-hidden=${this.visible ? "false" : "true"}

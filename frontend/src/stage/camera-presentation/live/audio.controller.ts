@@ -47,6 +47,7 @@ export class CameraAudioController implements ReactiveController {
   private _unsubscribeForcedMute?: () => void;
   private _volume = 1;
   private _syncingMedia = false;
+  private _connected = false;
 
   public constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -68,6 +69,7 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public hostConnected(): void {
+    this._connected = true;
     document.addEventListener("visibilitychange", this._handleVisibilityChange);
     document.addEventListener("freeze", this._handleFreeze);
     document.addEventListener("resume", this._handleResume);
@@ -88,6 +90,7 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    this._connected = false;
     document.removeEventListener(
       "visibilitychange",
       this._handleVisibilityChange,
@@ -142,9 +145,20 @@ export class CameraAudioController implements ReactiveController {
   }
 
   public syncMediaState(): void {
+    const state = this._callbacks.getMediaState();
+    const selectedVideo =
+      state.selected === "webrtc"
+        ? state.webRtc
+        : state.selected === "fallback"
+          ? state.fallback
+          : undefined;
+    if (this._connected && !this._activeVideo && selectedVideo) {
+      this.handleActiveVideoChanged(selectedVideo);
+      return;
+    }
     this._syncingMedia = true;
     try {
-      const { fallback, selected, webRtc } = this._callbacks.getMediaState();
+      const { fallback, selected, webRtc } = state;
       if (webRtc) {
         setMediaElementMuted(
           webRtc,

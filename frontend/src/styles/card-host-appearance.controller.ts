@@ -8,12 +8,14 @@ const CARD_RADIUS_PROPERTY = "--wzc-card-radius";
 const THEME_CARD_RADIUS_PROPERTY = "--wzc-theme-card-radius";
 const HA_CARD_RADIUS_PROPERTY = "--ha-card-border-radius";
 const HA_CARD_SHADOW_PROPERTY = "--ha-card-box-shadow";
+const CARD_SCRIM_ATTRIBUTE = "data-wzc-card-scrim";
 
 type AppearanceHost = HTMLElement & ReactiveControllerHost;
 
 interface CardHostAppearance {
   readonly outerShadows: boolean;
   readonly roundedCorners: boolean;
+  readonly cardScrim: boolean;
 }
 
 interface InlineStyleSnapshot {
@@ -29,6 +31,7 @@ interface HostAppearanceSnapshot {
 const MANAGED_ATTRIBUTES = [
   SQUARE_CORNERS_ATTRIBUTE,
   NO_SHADOW_ATTRIBUTE,
+  CARD_SCRIM_ATTRIBUTE,
 ] as const;
 
 const MANAGED_STYLES = [
@@ -45,6 +48,7 @@ export class CardHostAppearanceController implements ReactiveController {
   private _appearance: CardHostAppearance = {
     outerShadows: true,
     roundedCorners: true,
+    cardScrim: false,
   };
   private _connected = false;
   private _snapshot?: HostAppearanceSnapshot;
@@ -58,6 +62,7 @@ export class CardHostAppearanceController implements ReactiveController {
     this._appearance = {
       outerShadows: minimal || config.outer_shadows !== false,
       roundedCorners: minimal || config.rounded_outer_corners !== false,
+      cardScrim: config.stage_type === "camera_only",
     };
     if (this._connected) this._apply();
   }
@@ -75,6 +80,10 @@ export class CardHostAppearanceController implements ReactiveController {
   }
 
   private _apply(): void {
+    this._host.toggleAttribute(
+      CARD_SCRIM_ATTRIBUTE,
+      this._appearance.cardScrim,
+    );
     const { outerShadows, roundedCorners } = this._appearance;
     this._host.toggleAttribute(SQUARE_CORNERS_ATTRIBUTE, !roundedCorners);
     this._host.toggleAttribute(NO_SHADOW_ATTRIBUTE, !outerShadows);

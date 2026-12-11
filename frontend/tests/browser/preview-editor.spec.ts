@@ -127,25 +127,27 @@ test("Preview editor saves an independent policy and restores defaults without r
       element.dispatchEvent(new Event("change"));
     });
 
-  expect(
-    await page.evaluate(() => {
-      const capture = (
-        window as unknown as {
-          previewEditorCapture: {
-            changes: number;
-            writes: unknown[];
-            preview: Element;
-          };
-        }
-      ).previewEditorCapture;
-      return {
-        changes: capture.changes,
-        writes: capture.writes.length,
-        samePreview:
-          capture.preview === document.querySelector("camera-optics-card"),
-      };
-    }),
-  ).toEqual({ changes: 0, writes: 7, samePreview: true });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const capture = (
+          window as unknown as {
+            previewEditorCapture: {
+              changes: number;
+              writes: unknown[];
+              preview: Element;
+            };
+          }
+        ).previewEditorCapture;
+        return {
+          changes: capture.changes,
+          writes: capture.writes.length,
+          samePreview:
+            capture.preview === document.querySelector("camera-optics-card"),
+        };
+      }),
+    )
+    .toEqual({ changes: 0, writes: 7, samePreview: true });
   await page
     .locator("#preview-policy-dialog button[slot=primaryAction]")
     .click();

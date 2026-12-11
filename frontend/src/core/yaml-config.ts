@@ -1,6 +1,6 @@
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
-  MINIMAL_CAMERA_BOOLEAN_KEYS,
+  DEFAULT_ENABLED_CARD_FLAGS,
   type CameraConfig,
   type CardConfig,
 } from "./config";
@@ -25,15 +25,10 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (config.card_height_mode_phone === "auto") {
     delete yaml.card_height_mode_phone;
   }
-  if (config.rounded_outer_corners !== false) {
-    delete yaml.rounded_outer_corners;
-  }
   if (!config.rounded_outer_corners_phone) {
     delete yaml.rounded_outer_corners_phone;
   }
-  if (config.outer_shadows !== false) delete yaml.outer_shadows;
   if (!config.outer_shadows_phone) delete yaml.outer_shadows_phone;
-  if (config.outer_padding !== false) delete yaml.outer_padding;
   if (!config.outer_padding_phone) delete yaml.outer_padding_phone;
   if (config.camera_rounded_corners !== false) {
     delete yaml.camera_rounded_corners;
@@ -51,16 +46,6 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   ] as const)
     if (config[key] !== false) delete yaml[key];
   if (!config.camera_switcher_overlay) delete yaml.camera_switcher_overlay;
-  if (config.camera_bar_rounded_corners !== false) {
-    delete yaml.camera_bar_rounded_corners;
-  }
-  if (config.camera_bar_rounded_corners_phone !== false) {
-    delete yaml.camera_bar_rounded_corners_phone;
-  }
-  if (config.camera_bar_shadows !== false) delete yaml.camera_bar_shadows;
-  if (config.camera_bar_shadows_phone !== false) {
-    delete yaml.camera_bar_shadows_phone;
-  }
   if (config.display_event_type_badges !== false) {
     delete yaml.display_event_type_badges;
   }
@@ -69,16 +54,6 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   }
   if (config.display_zone !== false) delete yaml.display_zone;
   if (config.edge_to_edge_phone) delete yaml.edge_to_edge_phone;
-  if (config.event_rounded_corners !== false) {
-    delete yaml.event_rounded_corners;
-  }
-  if (config.event_rounded_corners_phone !== false) {
-    delete yaml.event_rounded_corners_phone;
-  }
-  if (config.event_shadows !== false) delete yaml.event_shadows;
-  if (config.event_shadows_phone !== false) {
-    delete yaml.event_shadows_phone;
-  }
   if (config.event_history_days === DEFAULT_EVENT_HISTORY_DAYS) {
     delete yaml.event_history_days;
   }
@@ -88,7 +63,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (config.alert_detection_thumbnail_outline === "both") {
     delete yaml.alert_detection_thumbnail_outline;
   }
-  for (const key of MINIMAL_CAMERA_BOOLEAN_KEYS) {
+  for (const key of DEFAULT_ENABLED_CARD_FLAGS) {
     if (config[key] !== false) delete yaml[key];
   }
   if (config.minimal_camera_menu_position === "top_left") {

@@ -347,6 +347,42 @@ describe("camera media zoom", () => {
     controller.hostDisconnected();
   });
 
+  it("ignores native double-clicks from nested controls before the zoom capture handler", () => {
+    const surface = createSurface();
+    const control = document.createElement("div");
+    const root = control.attachShadow({ mode: "open" });
+    const button = document.createElement("button");
+    root.append(button);
+    surface.append(control);
+    const activated = vi.fn();
+    const controller = new ZoomController(createHost(), {
+      deferSingleActivation: true,
+      onActivation: activated,
+    });
+    controller.attach(surface);
+    button.dispatchEvent(
+      new MouseEvent("dblclick", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    expect(controller.scale).toBe(1);
+    expect(activated).not.toHaveBeenCalled();
+    const controlArea = document.createElement("div");
+    controlArea.setAttribute("data-media-touch-ignore", "");
+    surface.append(controlArea);
+    controlArea.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+    );
+    expect(controller.scale).toBe(1);
+    surface.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+    );
+    expect(controller.scale).toBe(2);
+    controller.hostDisconnected();
+  });
+
   it("pinches in and back to 1x through the shared media touch owner", () => {
     const surface = createSurface();
     const onTouchInteraction = vi.fn();

@@ -20,7 +20,18 @@ import {
   type ConfiguredStageFlow,
 } from "./stage";
 
-export const MINIMAL_CAMERA_BOOLEAN_KEYS = [
+export const DEFAULT_ENABLED_CARD_FLAGS = [
+  "camera_bar_rounded_corners",
+  "camera_bar_rounded_corners_phone",
+  "camera_bar_shadows",
+  "camera_bar_shadows_phone",
+  "event_rounded_corners",
+  "event_rounded_corners_phone",
+  "event_shadows",
+  "event_shadows_phone",
+  "rounded_outer_corners",
+  "outer_shadows",
+  "outer_padding",
   "minimal_camera_show_fullscreen_button",
   "minimal_camera_show_mute_button",
   "minimal_camera_show_pip_button",
@@ -224,10 +235,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   }
 
   for (const key of [
-    "camera_bar_rounded_corners",
-    "camera_bar_rounded_corners_phone",
-    "camera_bar_shadows",
-    "camera_bar_shadows_phone",
     "camera_rounded_corners",
     "camera_rounded_corners_phone",
     "camera_shadows",
@@ -240,21 +247,14 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "display_event_type_badges",
     "display_object_badges",
     "display_zone",
-    ...MINIMAL_CAMERA_BOOLEAN_KEYS,
+    ...DEFAULT_ENABLED_CARD_FLAGS,
     "edge_to_edge_phone",
-    "event_rounded_corners",
-    "event_rounded_corners_phone",
-    "event_shadows",
-    "event_shadows_phone",
     "highlight_camera_on_activity",
     "start_alert_takeover_on",
     "use_theme_video_background",
     "view_timelapse_on_thumbnail_hover",
-    "rounded_outer_corners",
     "rounded_outer_corners_phone",
-    "outer_shadows",
     "outer_shadows_phone",
-    "outer_padding",
     "outer_padding_phone",
     "mobile_data_saving",
   ] as const) {
@@ -414,22 +414,10 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "preview_camera_shadows_phone",
   ] as const)
     normalized[key] = source[key] !== false;
-  normalized.camera_bar_rounded_corners =
-    source.camera_bar_rounded_corners !== false;
-  normalized.camera_bar_rounded_corners_phone =
-    source.camera_bar_rounded_corners_phone !== false;
-  normalized.camera_bar_shadows = source.camera_bar_shadows !== false;
-  normalized.camera_bar_shadows_phone =
-    source.camera_bar_shadows_phone !== false;
   normalized.display_event_type_badges =
     source.display_event_type_badges !== false;
   normalized.display_object_badges = source.display_object_badges !== false;
   normalized.display_zone = source.display_zone !== false;
-  normalized.event_rounded_corners = source.event_rounded_corners !== false;
-  normalized.event_rounded_corners_phone =
-    source.event_rounded_corners_phone !== false;
-  normalized.event_shadows = source.event_shadows !== false;
-  normalized.event_shadows_phone = source.event_shadows_phone !== false;
   normalized.event_history_days =
     typeof eventHistoryDays === "number"
       ? eventHistoryDays
@@ -449,7 +437,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       ? source.alert_detection_thumbnail_outline
       : "both";
   delete normalized.highlight_camera_on_activity;
-  for (const key of MINIMAL_CAMERA_BOOLEAN_KEYS)
+  for (const key of DEFAULT_ENABLED_CARD_FLAGS)
     normalized[key] = source[key] !== false;
   normalized.minimal_camera_menu_position =
     source.minimal_camera_menu_position === "top_right"
@@ -485,9 +473,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.view_timelapse_on_thumbnail_hover !== false;
   delete normalized.edge_to_edge_non_phone;
   normalized.edge_to_edge_phone = source.edge_to_edge_phone !== false;
-  normalized.rounded_outer_corners = source.rounded_outer_corners !== false;
-  normalized.outer_shadows = source.outer_shadows !== false;
-  normalized.outer_padding = source.outer_padding !== false;
   const config = normalized as CardConfig;
   explicitConfigKeys.set(
     config,

@@ -268,6 +268,10 @@ export class ZoomController implements ReactiveController {
   }
 
   private readonly _preventNativeDoubleClick = (event: MouseEvent): void => {
+    if (mediaInteractionOriginatesFromControl(event)) {
+      this._clearActivation();
+      return;
+    }
     if (
       performance.now() - this._lastZoomActivationTime <=
       NATIVE_DOUBLE_CLICK_SUPPRESSION_MS
@@ -276,10 +280,7 @@ export class ZoomController implements ReactiveController {
     } else {
       this._clearActivation();
       this._zoom.handleDoubleClick(event);
-      if (
-        this._options.deferSingleActivation &&
-        !mediaInteractionOriginatesFromControl(event)
-      )
+      if (this._options.deferSingleActivation)
         this._options.onActivation?.("pointer", true);
     }
     event.stopPropagation();

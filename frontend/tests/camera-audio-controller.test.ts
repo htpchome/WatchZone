@@ -11,6 +11,7 @@ describe("camera audio controller talk policy", () => {
     getMediaSessionManager().releaseForcedMute(recordedOwner);
     controller?.hostDisconnected();
     controller = undefined;
+    document.body.replaceChildren();
     vi.restoreAllMocks();
   });
 
@@ -103,6 +104,22 @@ describe("camera audio controller talk policy", () => {
 
     expect(controller.muted).toBe(true);
   });
+  it("restores volume support after a retained presentation reconnects without a new source selection", () => {
+    const video = document.createElement("video");
+    controller = createController(video, true);
+    controller.hostConnected();
+    controller.configure("camera.retained-stage-volume", false, false, true);
+    controller.setUserVolume(0.41);
+    expect(controller.volumeControllable).toBe(true);
+    controller.hostDisconnected();
+    expect(controller.volumeControllable).toBe(false);
+    controller.hostConnected();
+    expect(controller.volumeControllable).toBe(true);
+    expect(controller.volume).toBe(0.41);
+    controller.setUserVolume(0.62);
+    expect(video.volume).toBe(0.62);
+  });
+
   it("restores per-camera volume after mute, zero, source replacement and controller recreation", () => {
     const entityId = "camera.remembered-volume";
     const first = document.createElement("video");
@@ -154,7 +171,10 @@ describe("camera audio controller talk policy", () => {
   });
 });
 
-function createController(video?: HTMLVideoElement): CameraAudioController {
+function createController(
+  video?: HTMLVideoElement,
+  connected = false,
+): CameraAudioController {
   const host = document.createElement("div") as unknown as HTMLElement & {
     addController(controller: unknown): void;
     removeController(controller: unknown): void;
@@ -167,6 +187,7 @@ function createController(video?: HTMLVideoElement): CameraAudioController {
   Object.defineProperty(host, "updateComplete", {
     value: Promise.resolve(true),
   });
+  if (connected) document.body.append(host);
   return new CameraAudioController(host, {
     dismissToast: vi.fn(),
     getAutoplayWarning: () => "Audio blocked",

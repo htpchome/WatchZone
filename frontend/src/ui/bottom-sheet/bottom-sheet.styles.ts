@@ -40,6 +40,7 @@ export const bottomSheetStyles = css`
   }
 
   .wzc-phone-bottom-sheet::backdrop {
+    mask-image: var(--wzc-dialog-scrim-mask, none);
     background: var(--wzc-dialog-scrim-background);
     backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
   }

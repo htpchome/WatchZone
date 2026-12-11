@@ -54,6 +54,7 @@ import {
   OwnedMotion,
 } from "../../../ui/motion";
 import { MinimalLiveDialogController } from "./minimal-live-dialog.controller";
+import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 
 interface MinimalCameraConfig {
   readonly connection: LiveConnectionType;
@@ -86,7 +87,6 @@ export class CameraMinimalModule extends LitElement {
     showSourceLabel: { attribute: false, type: Boolean },
     showSnapshotButton: { attribute: false, type: Boolean },
     tapAction: { attribute: false },
-    _controlsExpanded: { state: true },
     _snapshotError: { state: true },
     _snapshotPending: { state: true },
   };
@@ -96,7 +96,14 @@ export class CameraMinimalModule extends LitElement {
   private _webRtcAdvanceCleanup?: () => void;
   private _holdFired = false;
   private _holdTimer?: ReturnType<typeof setTimeout>;
-  private _controlsExpanded = false;
+  private readonly _menuVisibility = new MediaOverlayVisibilityController(
+    this,
+    { revealOnPointerDown: false },
+  );
+  private _menuTouch = false;
+  private get _controlsExpanded(): boolean {
+    return this._menuVisibility.visible;
+  }
   private _snapshotError?: string;
   private _snapshotPending = false;
   private _nativeFullscreenActive = false;
@@ -182,6 +189,8 @@ export class CameraMinimalModule extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this._closeControlMenu();
+    this._menuTouch = false;
     document.addEventListener("fullscreenchange", this._handleFullscreenChange);
     document.addEventListener(
       "webkitfullscreenchange",
@@ -252,6 +261,7 @@ export class CameraMinimalModule extends LitElement {
         : undefined;
     return html`<div
         class=${`viewport${this._activity.classification ? ` activity-${this._activity.classification}` : ""}`}
+        @pointerleave=${this._menuVisibility.handlePointerLeave}
       >
         <div class="media">
           ${
@@ -328,6 +338,7 @@ export class CameraMinimalModule extends LitElement {
         </header>
         <div
           class=${`live-dialog-media${this._activity.classification ? ` activity-${this._activity.classification}` : ""}`}
+          @pointerleave=${this._menuVisibility.handlePointerLeave}
           style=${
             videoAspectRatio
               ? `--wzc-minimal-live-dialog-aspect-ratio: ${videoAspectRatio}`
@@ -557,6 +568,11 @@ export class CameraMinimalModule extends LitElement {
 
   private readonly _stopControlEvent = (event: Event): void => {
     event.stopPropagation();
+    if (event instanceof PointerEvent) {
+      this._menuTouch = event.pointerType === "touch";
+      if (this._menuTouch && this._controlsExpanded)
+        this._menuVisibility.revealFromTouch();
+    }
   };
 
   private readonly _toggleMute = (event: Event): void => {
@@ -566,6 +582,7 @@ export class CameraMinimalModule extends LitElement {
 
   private readonly _setVolume = (event: Event): void => {
     event.stopPropagation();
+    if (this._menuTouch) this._menuVisibility.revealFromTouch();
     const input = event.currentTarget as HTMLInputElement;
     const volume = Number(input.value);
     this._audio.setUserVolume(volume);
@@ -735,11 +752,15 @@ export class CameraMinimalModule extends LitElement {
       this._closeControlMenu();
       return;
     }
-    this._controlsExpanded = true;
+    if (this._menuTouch) this._menuVisibility.revealFromTouch();
+    else {
+      this._menuVisibility.handlePointerEnter(event as PointerEvent);
+      this._menuVisibility.reveal();
+    }
   };
 
   private _closeControlMenu(): void {
-    this._controlsExpanded = false;
+    this._menuVisibility.hide();
   }
 
   private _openLiveDialog(): void {
