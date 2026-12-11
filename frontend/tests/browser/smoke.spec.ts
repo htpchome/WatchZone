@@ -2819,6 +2819,34 @@ test("applies configured camera carousel transitions to swipe and arrow navigati
     )
     .toBe(0);
 
+  await expect(carousel).not.toHaveClass(/camera-carousel-transitioning/);
+  await expect
+    .poll(() =>
+      carousel
+        .locator(".swiper-slide")
+        .evaluateAll((slides) =>
+          slides.map((slide) => Number(getComputedStyle(slide).opacity)),
+        ),
+    )
+    .toEqual([1, 0]);
+  await page
+    .locator('wzc-camera-navigation button[data-value="camera.back"]')
+    .click();
+  await expect(carousel).not.toHaveClass(/camera-carousel-transitioning/);
+  await expect
+    .poll(() =>
+      carousel
+        .locator(".swiper-slide")
+        .evaluateAll((slides) =>
+          slides.map((slide) => Number(getComputedStyle(slide).opacity)),
+        ),
+    )
+    .toEqual([0, 1]);
+
+  await page
+    .locator('wzc-camera-navigation button[data-value="camera.front"]')
+    .click();
+  await expect(carousel).not.toHaveClass(/camera-carousel-transitioning/);
   await setTransition("none");
   await expect(carousel).not.toHaveClass(/swiper-fade/);
   await expect
@@ -2877,6 +2905,8 @@ test("applies configured camera carousel transitions to swipe and arrow navigati
             };
           }
         ).swiper;
+        swiper.emit("touchStart", swiper);
+        swiper.emit("sliderFirstMove", swiper);
         swiper.touches.diff = gesture.difference;
         swiper.swipeDirection = gesture.direction;
         swiper.emit("touchEnd", swiper);
@@ -15429,6 +15459,33 @@ test("restores controls after pre-editor and retains a replaced live connection"
     )
     .toBe(1);
 
+  // Exercise the retained video before a replacement can repair its binding.
+  await page
+    .locator(
+      'wzc-camera wzc-camera-controls [data-control="picture_in_picture"]',
+    )
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { __wzcTestPipCount: number })
+            .__wzcTestPipCount,
+      ),
+    )
+    .toBe(1);
+  await initialVideo.evaluate((video) => {
+    Object.defineProperty(document, "pictureInPictureElement", {
+      configurable: true,
+      value: null,
+      writable: true,
+    });
+    video.dispatchEvent(new Event("leavepictureinpicture"));
+    (
+      window as typeof window & { __wzcTestPipCount: number }
+    ).__wzcTestPipCount = 0;
+  });
+
   await page.evaluate(() => {
     const testWindow = window as unknown as Window & {
       __wzcTestHass: unknown;
@@ -15515,6 +15572,10 @@ test("restores controls after pre-editor and retains a replaced live connection"
       replacementVideo.dispatchEvent(new Event("enterpictureinpicture"));
       return {} as PictureInPictureWindow;
     };
+  });
+  await page.locator("wzc-camera wzc-camera-live").evaluate((element) => {
+    // Installing a browser capability mock does not itself notify Lit.
+    (element as HTMLElement & { requestUpdate(): void }).requestUpdate();
   });
   await expect(video).toHaveAttribute("disablepictureinpicture", "");
   await expect(video).toHaveAttribute("controlslist", /nopictureinpicture/);

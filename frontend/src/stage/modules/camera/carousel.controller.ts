@@ -21,7 +21,6 @@ export class CameraCarouselController implements ReactiveController {
   private _activeIndex = 0;
   private readonly _animations = new Set<MotionAnimation>();
   private readonly _boundaryElements = new Set<HTMLElement>();
-  private _boundaryFrame?: number;
   private _boundaryTarget?: number;
   private _container?: HTMLElement;
   private _generation = 0;
@@ -32,7 +31,8 @@ export class CameraCarouselController implements ReactiveController {
   private _resizeFrame?: number;
   private _resizeObserver?: ResizeObserver;
   private _swiper?: Swiper;
-  private _touchReleaseTransform?: string;
+  private _touchOriginIndex?: number;
+  private _touchDragging = false;
   private _transitionGeneration = 0;
   private _transition: SlideTransition = "slide";
 
@@ -108,7 +108,7 @@ export class CameraCarouselController implements ReactiveController {
     this.select((this._activeIndex - 1 + this._slideCount) % this._slideCount);
   }
 
-  public select(index: number): void {
+  public select(index: number, fadeFromOpacities?: readonly number[]): void {
     const next = Math.max(0, Math.min(this._slideCount - 1, Math.trunc(index)));
     if (next === this._activeIndex) {
       this._onSelectionChanged?.(next, true);
@@ -117,6 +117,7 @@ export class CameraCarouselController implements ReactiveController {
     if (
       this._swiper &&
       !this._swiper.destroyed &&
+      this._transition === "slide" &&
       this._isBoundaryMove(this._activeIndex, next)
     ) {
       this._animateBoundarySelection(this._swiper, next);
@@ -138,6 +139,7 @@ export class CameraCarouselController implements ReactiveController {
         next,
         next,
         fromTransform,
+        fadeFromOpacities,
       );
       return;
     }
@@ -192,12 +194,21 @@ export class CameraCarouselController implements ReactiveController {
       this._swiper = new SwiperConstructor(container, {
         allowTouchMove: this._canMove(),
         effect: this._transition === "fade" ? "fade" : "slide",
+        fadeEffect: { crossFade: true },
         initialSlide: this._activeIndex,
         modules: fadeModule ? [fadeModule] : [],
         nested: true,
         noSwiping: true,
         noSwipingClass: "swiper-no-swiping",
         on: {
+          touchStart: (swiper) => {
+            this._touchOriginIndex = swiper.activeIndex;
+            this._touchDragging = false;
+          },
+          sliderFirstMove: () => {
+            this._touchDragging = true;
+            this._cancelAnimations();
+          },
           slideChange: (swiper) => {
             if (this._syncingGeometry) return;
             const selectionChanged = swiper.activeIndex !== this._activeIndex;
@@ -208,41 +219,58 @@ export class CameraCarouselController implements ReactiveController {
             if (selectionChanged) {
               this._activeIndex = swiper.activeIndex;
               this._onSelectionChanged?.(swiper.activeIndex, false);
-              this._animateSelection(
-                swiper,
-                swiper.previousIndex,
-                swiper.activeIndex,
-                swiper.activeIndex,
-                this._touchReleaseTransform,
-              );
-              this._touchReleaseTransform = undefined;
+              if (!this._touchDragging) {
+                this._animateSelection(
+                  swiper,
+                  swiper.previousIndex,
+                  swiper.activeIndex,
+                  swiper.activeIndex,
+                );
+              }
             }
           },
           touchEnd: (swiper) => {
-            this._touchReleaseTransform = getComputedStyle(
-              swiper.wrapperEl,
-            ).transform;
+            const origin = this._touchOriginIndex;
+            if (!this._touchDragging || origin === undefined) {
+              this._touchOriginIndex = undefined;
+              return;
+            }
+            const fromTransform = getComputedStyle(swiper.wrapperEl).transform;
+            const opacities =
+              this._transition === "fade"
+                ? swiper.slides.map((slide) =>
+                    Number(getComputedStyle(slide).opacity),
+                  )
+                : undefined;
             const target =
               Math.abs(swiper.touches.diff) >= 20 &&
               swiper.swipeDirection === "prev" &&
-              swiper.activeIndex === 0
+              origin === 0
                 ? this._slideCount - 1
                 : Math.abs(swiper.touches.diff) >= 20 &&
                     swiper.swipeDirection === "next" &&
-                    swiper.activeIndex === this._slideCount - 1
+                    origin === this._slideCount - 1
                   ? 0
                   : undefined;
-            if (target !== undefined) {
-              this._touchReleaseTransform = undefined;
-              if (this._boundaryFrame !== undefined) {
-                cancelAnimationFrame(this._boundaryFrame);
+            // Swiper snaps synchronously after touchEnd. Settle from the
+            // finger's last position once that zero-duration snap has finished.
+            queueMicrotask(() => {
+              this._touchDragging = false;
+              this._touchOriginIndex = undefined;
+              if (swiper.destroyed || swiper !== this._swiper) return;
+              if (target !== undefined) {
+                this._animateBoundarySelection(swiper, target, opacities);
+              } else {
+                this._animateSelection(
+                  swiper,
+                  origin,
+                  swiper.activeIndex,
+                  swiper.activeIndex,
+                  fromTransform,
+                  opacities,
+                );
               }
-              this._boundaryFrame = requestAnimationFrame(() => {
-                this._boundaryFrame = undefined;
-                if (swiper.destroyed || swiper !== this._swiper) return;
-                this._animateBoundarySelection(swiper, target);
-              });
-            }
+            });
           },
         },
         resizeObserver: false,
@@ -283,19 +311,22 @@ export class CameraCarouselController implements ReactiveController {
     );
   }
 
-  private _animateBoundarySelection(swiper: Swiper, targetIndex: number): void {
+  private _animateBoundarySelection(
+    swiper: Swiper,
+    targetIndex: number,
+    fadeFromOpacities?: readonly number[],
+  ): void {
+    if (this._transition !== "slide") {
+      this.select(targetIndex, fadeFromOpacities);
+      return;
+    }
     this._cancelAnimations();
     const fromIndex = swiper.activeIndex;
     const slides = [...swiper.slides] as HTMLElement[];
     const outgoing = slides[fromIndex];
     const incoming = slides[targetIndex];
     this._activeIndex = targetIndex;
-    if (
-      !outgoing ||
-      !incoming ||
-      this._transition === "none" ||
-      reducedMotionRequested()
-    ) {
+    if (!outgoing || !incoming || reducedMotionRequested()) {
       swiper.slideTo(targetIndex, 0, false);
       this._onSelectionChanged?.(targetIndex, true);
       return;
@@ -331,14 +362,7 @@ export class CameraCarouselController implements ReactiveController {
     animations.push(
       animateElement(
         outgoing,
-        this._transition === "fade"
-          ? { opacity: [1, 0], transform: ["none", "none"] }
-          : {
-              transform: [
-                "none",
-                `translateX(${travelDirection * distance}px)`,
-              ],
-            },
+        { transform: ["none", `translateX(${travelDirection * distance}px)`] },
         {
           duration: motionDurations.carousel,
           ease: motionEasings.standard,
@@ -348,7 +372,7 @@ export class CameraCarouselController implements ReactiveController {
       animateElement(
         incoming,
         {
-          opacity: this._transition === "fade" ? [0, 1] : [1, 1],
+          opacity: [1, 1],
           transform: [
             `translateX(${incomingStart}px)`,
             `translateX(${incomingEnd}px)`,
@@ -370,6 +394,7 @@ export class CameraCarouselController implements ReactiveController {
     toIndex: number,
     selectedIndex: number,
     fromTransform?: string,
+    fadeFromOpacities?: readonly number[],
   ): void {
     this._cancelAnimations();
     const generation = ++this._transitionGeneration;
@@ -379,12 +404,12 @@ export class CameraCarouselController implements ReactiveController {
     }
     const animations: MotionAnimation[] = [];
     const slides = [...swiper.slides] as HTMLElement[];
-    const outgoing = slides[fromIndex];
-    const incoming = slides[toIndex];
-    let remaining =
-      this._transition === "fade"
-        ? Number(Boolean(outgoing)) + Number(Boolean(incoming))
-        : 1;
+    const fades = slides.flatMap((slide, index) => {
+      const from = fadeFromOpacities?.[index] ?? (index === fromIndex ? 1 : 0);
+      const to = index === toIndex ? 1 : 0;
+      return from === to ? [] : [{ slide, from, to }];
+    });
+    let remaining = this._transition === "fade" ? fades.length : 1;
     if (remaining === 0) {
       this._onSelectionChanged?.(selectedIndex, true);
       return;
@@ -399,26 +424,16 @@ export class CameraCarouselController implements ReactiveController {
       }
     };
     if (this._transition === "fade") {
-      if (outgoing) {
+      const duration =
+        motionDurations.carousel *
+        Math.max(...fades.map(({ from, to }) => Math.abs(to - from)));
+      for (const { slide, from, to } of fades) {
         animations.push(
           animateElement(
-            outgoing,
-            { opacity: [1, 0] },
+            slide,
+            { opacity: [from, to] },
             {
-              duration: motionDurations.carousel,
-              ease: motionEasings.standard,
-              onComplete: complete,
-            },
-          ),
-        );
-      }
-      if (incoming) {
-        animations.push(
-          animateElement(
-            incoming,
-            { opacity: [0, 1] },
-            {
-              duration: motionDurations.carousel,
+              duration,
               ease: motionEasings.standard,
               onComplete: complete,
             },
@@ -452,10 +467,6 @@ export class CameraCarouselController implements ReactiveController {
 
   private _cancelAnimations(): void {
     this._transitionGeneration += 1;
-    if (this._boundaryFrame !== undefined) {
-      cancelAnimationFrame(this._boundaryFrame);
-      this._boundaryFrame = undefined;
-    }
     if (
       this._boundaryTarget !== undefined &&
       this._swiper &&
@@ -533,6 +544,8 @@ export class CameraCarouselController implements ReactiveController {
   }
 
   private _destroy(): void {
+    this._touchOriginIndex = undefined;
+    this._touchDragging = false;
     this._cancelAnimations();
     if (this._resizeFrame !== undefined)
       cancelAnimationFrame(this._resizeFrame);

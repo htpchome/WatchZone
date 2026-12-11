@@ -276,6 +276,7 @@ export class CameraLivePresentation extends LitElement {
   public connectedCallback(): void {
     this._disconnectGeneration += 1;
     super.connectedCallback();
+    this._controls.setActiveVideo(this._activeVideo);
     document.addEventListener("visibilitychange", this._handleVisibilityChange);
   }
 
