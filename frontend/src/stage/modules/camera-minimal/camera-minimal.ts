@@ -3,6 +3,8 @@ import { html, LitElement, nothing } from "lit";
 import { CAMERA_MINIMAL_TAG } from "../../../core/constants";
 import type {
   ActivityHighlightMode,
+  CameraLiveMode,
+  CameraSnapshotInterval,
   FrigateFallbackTransport,
   HomeAssistantActionConfig,
   LiveConnectionType,
@@ -44,6 +46,7 @@ import {
   downloadSnapshot,
 } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "../../camera-presentation/live/source-label";
+import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import { renderCameraSuspendedPresentation } from "../../camera-presentation/suspended-presentation";
@@ -81,6 +84,10 @@ export class CameraMinimalModule extends LitElement {
     activityHighlightMode: { attribute: false },
     localize: { attribute: false },
     menuPosition: { attribute: false },
+    liveMode: { attribute: false },
+    snapshotInterval: { attribute: false },
+    _snapshotRevision: { state: true },
+    _visible: { state: true },
     showFullscreenButton: { attribute: false, type: Boolean },
     showMuteButton: { attribute: false, type: Boolean },
     showPictureInPictureButton: { attribute: false, type: Boolean },
@@ -91,6 +98,11 @@ export class CameraMinimalModule extends LitElement {
     _snapshotPending: { state: true },
   };
 
+  private _snapshotRevision = 0;
+  private _visible = true;
+  private _visibilityObserver?: IntersectionObserver;
+  private _snapshotTimer?: ReturnType<typeof setTimeout>;
+  private readonly _snapshot = new CameraSnapshotController(this);
   private _activeVideo?: HTMLVideoElement;
   private _attachedWebRtcVideo?: HTMLVideoElement;
   private _webRtcAdvanceCleanup?: () => void;
@@ -176,6 +188,8 @@ export class CameraMinimalModule extends LitElement {
   public available = false;
   public camera?: MinimalCameraConfig;
   public activityHighlightMode: ActivityHighlightMode = "both";
+  public liveMode: CameraLiveMode = "always";
+  public snapshotInterval: CameraSnapshotInterval = 10;
   public localize: LocalizeFunction = englishLocalize;
   public menuPosition: MinimalCameraMenuPosition = "top_left";
   public showFullscreenButton = true;
@@ -191,6 +205,13 @@ export class CameraMinimalModule extends LitElement {
     super.connectedCallback();
     this._closeControlMenu();
     this._menuTouch = false;
+    document.addEventListener("visibilitychange", this._visibilityChanged);
+    if (typeof IntersectionObserver === "function") {
+      this._visibilityObserver = new IntersectionObserver(([entry]) => {
+        this._visible = entry?.isIntersecting ?? false;
+      });
+      this._visibilityObserver.observe(this);
+    }
     document.addEventListener("fullscreenchange", this._handleFullscreenChange);
     document.addEventListener(
       "webkitfullscreenchange",
@@ -198,11 +219,18 @@ export class CameraMinimalModule extends LitElement {
     );
   }
 
-  protected willUpdate(): void {
+  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     const camera = this.camera;
     this._runtime.configure(this.api, camera?.entityId);
     const runtime = this._runtime.snapshot;
     const suspended = runtime?.suspended === true;
+    this._activity.configure(
+      this.api,
+      camera?.entityId,
+      this.activityHighlightMode,
+      this.liveMode !== "always",
+    );
+    const live = this._liveRequested;
     this._audio.configure(
       camera?.entityId,
       camera?.startUnmutedPcTablet ?? false,
@@ -214,6 +242,7 @@ export class CameraMinimalModule extends LitElement {
       this.api,
       camera?.entityId,
       this.available &&
+        live &&
         runtime !== undefined &&
         runtime.available !== false &&
         !suspended,
@@ -224,11 +253,28 @@ export class CameraMinimalModule extends LitElement {
       false,
       camera?.frigateStream,
     );
-    this._activity.configure(
-      this.api,
+    const visible =
+      this._visible && document.visibilityState !== "hidden" && !suspended;
+    const snapshots =
+      this.liveMode !== "always" &&
+      visible &&
+      (!live || !this._session.selected);
+    this._snapshot.configure(
       camera?.entityId,
-      this.activityHighlightMode,
+      camera?.posterUrl,
+      snapshots,
+      this._snapshotRevision,
     );
+    if (changed.has("snapshotInterval") || !snapshots) {
+      clearTimeout(this._snapshotTimer);
+      this._snapshotTimer = undefined;
+    }
+    if (snapshots && this._snapshotTimer === undefined) {
+      this._snapshotTimer = setTimeout(() => {
+        this._snapshotTimer = undefined;
+        this._snapshotRevision++;
+      }, this.snapshotInterval * 1000);
+    }
   }
 
   protected render() {
@@ -245,15 +291,17 @@ export class CameraMinimalModule extends LitElement {
     const controls = {
       snapshot: !suspended && this.showSnapshotButton,
       fullscreen: showFullscreen,
-      mute: !suspended && this.showMuteButton,
+      mute: !suspended && this._liveRequested && this.showMuteButton,
       pictureInPicture: showPictureInPicture,
       source:
-        !suspended && this.showSourceLabel && this._session.transport
-          ? mediaTransportLabel(
-              this._session.transport,
-              this._session.effectiveLowLatencyHls,
-            )
-          : undefined,
+        !suspended && this.showSourceLabel && !this._liveRequested
+          ? this.localize("preview.snapshot")
+          : !suspended && this.showSourceLabel && this._session.transport
+            ? mediaTransportLabel(
+                this._session.transport,
+                this._session.effectiveLowLatencyHls,
+              )
+            : undefined,
     };
     const videoAspectRatio =
       this._activeVideo?.videoWidth && this._activeVideo.videoHeight
@@ -268,8 +316,14 @@ export class CameraMinimalModule extends LitElement {
             suspended
               ? renderCameraSuspendedPresentation(this.localize)
               : !selected
-                ? this.camera?.posterUrl
-                  ? html`<img src=${this.camera.posterUrl} alt="" />`
+                ? (this._snapshot.poster ??
+                  (this.liveMode === "always"
+                    ? this.camera?.posterUrl
+                    : undefined))
+                  ? html`<img
+                      src=${this._snapshot.poster ?? (this.liveMode === "always" ? this.camera?.posterUrl : undefined)}
+                      alt=""
+                    />`
                   : html`<div class="placeholder" aria-hidden="true">
                       ${renderIcon("camera")}
                     </div>`
@@ -425,6 +479,11 @@ export class CameraMinimalModule extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    clearTimeout(this._snapshotTimer);
+    this._snapshotTimer = undefined;
+    this._visibilityObserver?.disconnect();
+    this._visibilityObserver = undefined;
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._audioControlMotion.cancel();
     this._volumeMotion.cancel();
     this._cancelHold();
@@ -441,6 +500,19 @@ export class CameraMinimalModule extends LitElement {
     );
     super.disconnectedCallback();
   }
+
+  private get _liveRequested(): boolean {
+    return (
+      this._dialog.openState ||
+      isPictureInPictureActive(this._activeVideo) ||
+      this._nativeFullscreenActive ||
+      this._activity.hasActivity(this.liveMode)
+    );
+  }
+
+  private readonly _visibilityChanged = (): void => {
+    this.requestUpdate();
+  };
 
   private get _viewport(): HTMLElement | undefined {
     return (
@@ -596,12 +668,15 @@ export class CameraMinimalModule extends LitElement {
     event: Event,
   ): Promise<void> => {
     event.stopPropagation();
-    if (!this._activeVideo || this._snapshotPending) return;
+    if ((!this._activeVideo && !this._snapshot.poster) || this._snapshotPending)
+      return;
     this._snapshotPending = true;
     this._snapshotError = undefined;
     try {
       downloadSnapshot(
-        await captureVideoFrame(this._activeVideo),
+        this._activeVideo
+          ? await captureVideoFrame(this._activeVideo)
+          : await (await fetch(this._snapshot.poster!)).blob(),
         this.camera?.entityId,
       );
     } catch {
@@ -648,7 +723,7 @@ export class CameraMinimalModule extends LitElement {
                 type="button"
                 aria-label=${this.localize("camera.take_snapshot")}
                 title=${this._snapshotError ?? this.localize("camera.take_snapshot")}
-                ?disabled=${this._snapshotPending || !this._activeVideo}
+                ?disabled=${this._snapshotPending || (!this._activeVideo && !this._snapshot.poster)}
                 @pointerdown=${this._stopControlEvent}
                 @click=${this._downloadLiveSnapshot}
               >

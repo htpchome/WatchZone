@@ -1186,7 +1186,7 @@ describe("layout composition", () => {
     );
   });
 
-  it("keeps carousel activity lazy and restores its visited leaf while suppressing only its camera header", async () => {
+  it("keeps only the selected carousel collection warm while hiding its closed frame and camera header only when open", async () => {
     const base = layoutWithModules("camera");
     const root = defaultVariant(base).root;
     const design = validateStageDesign({
@@ -1260,7 +1260,11 @@ describe("layout composition", () => {
       expect(container.querySelector("#camera")).toBeTruthy();
       expect(container.querySelector(CAROUSEL_FRAME_TAG)).toBeTruthy();
     });
-    expect(reviews).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      render(runtime.render(), container);
+      expect(container.querySelector("#reviews")).toBeTruthy();
+    });
+    expect(reviews).toHaveBeenCalledOnce();
     expect(exportsLoad).not.toHaveBeenCalled();
     const change = (open: boolean, id?: string) => {
       container.querySelector(CAROUSEL_FRAME_TAG)!.dispatchEvent(
@@ -1280,7 +1284,7 @@ describe("layout composition", () => {
       container.querySelector<HTMLElement>("#camera")?.dataset.headerHidden,
     ).toBe("true");
     change(false);
-    expect(container.querySelector("#reviews")).toBeNull();
+    expect(container.querySelector("#reviews")).toBe(first);
     expect(
       container.querySelector<HTMLElement>("#camera")?.dataset.headerHidden,
     ).toBe("false");

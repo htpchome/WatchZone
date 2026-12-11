@@ -78,6 +78,7 @@ function applyImmediately(
 /** Owns one replaceable animation and guarantees teardown cancellation. */
 export class OwnedMotion {
   private _animation?: MotionAnimation;
+  private _element?: Element;
 
   public start(
     element: Element,
@@ -87,17 +88,21 @@ export class OwnedMotion {
     this.stop();
     const animation = animateElement(element, keyframes, options);
     this._animation = animation;
+    this._element = element;
     return animation;
   }
 
   public stop(): void {
-    this._animation?.stop();
+    if (this._element?.getClientRects().length) this._animation?.stop();
+    else this._animation?.cancel();
     this._animation = undefined;
+    this._element = undefined;
   }
 
   public cancel(): void {
     this._animation?.cancel();
     this._animation = undefined;
+    this._element = undefined;
   }
 }
 

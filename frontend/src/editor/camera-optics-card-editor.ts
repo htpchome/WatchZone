@@ -420,6 +420,13 @@ export class CardEditor extends LitElement {
             (settings) =>
               settings.renderMinimalCameraSettings({
                 ...commonSettings,
+                onPlaybackChange: (key, value) => {
+                  if (this._config)
+                    this._applyDraft(
+                      normalizeCardConfig({ ...this._config, [key]: value }),
+                      true,
+                    );
+                },
                 onActivityHighlightModeChange:
                   this._handleActivityHighlightModeChange,
                 onMenuPositionChange:

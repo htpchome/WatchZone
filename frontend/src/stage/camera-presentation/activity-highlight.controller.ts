@@ -4,6 +4,7 @@ import { ACTIVITY_UPDATE_SUBSCRIBE_RETRY_MS } from "../../core/constants";
 import {
   activityClassificationModeIncludes,
   type ActivityHighlightMode,
+  type CameraLiveMode,
 } from "../../core/config";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import { subscribeActivityUpdates } from "../../api/activity-updates";
@@ -14,6 +15,7 @@ export type CameraActivityClassification = "alert" | "detection";
 export class CameraActivityHighlightController implements ReactiveController {
   public classification?: CameraActivityClassification;
 
+  private _activityKey = "";
   private _api?: HomeAssistantApi;
   private _connected = false;
   private _entityId?: string;
@@ -31,8 +33,9 @@ export class CameraActivityHighlightController implements ReactiveController {
     api: HomeAssistantApi | undefined,
     entityId: string | undefined,
     highlightMode: ActivityHighlightMode,
+    observeActivity = false,
   ): void {
-    const enabled = highlightMode !== "off";
+    const enabled = observeActivity || highlightMode !== "off";
     const nextApi = enabled ? api : undefined;
     const nextEntityId = enabled ? entityId : undefined;
     if (
@@ -51,6 +54,14 @@ export class CameraActivityHighlightController implements ReactiveController {
     this._entityId = nextEntityId;
     this._highlightMode = highlightMode;
     if (this._connected) this._start();
+  }
+
+  public hasActivity(mode: CameraLiveMode): boolean {
+    const values = [...this._reviews.values()];
+    return (
+      mode === "always" ||
+      (mode === "both" ? values.length > 0 : values.includes(mode))
+    );
   }
 
   public hostConnected(): void {
@@ -102,7 +113,10 @@ export class CameraActivityHighlightController implements ReactiveController {
       : values.includes("detection")
         ? "detection"
         : undefined;
-    if (next === this.classification) return;
+    const activityKey = `${[...this._reviews.values()].includes("alert")}:${[...this._reviews.values()].includes("detection")}`;
+    if (next === this.classification && activityKey === this._activityKey)
+      return;
+    this._activityKey = activityKey;
     this.classification = next;
     this._host.requestUpdate();
   }
@@ -117,6 +131,7 @@ export class CameraActivityHighlightController implements ReactiveController {
 
   private _clearActivity(): void {
     this._reviews.clear();
+    this._activityKey = "";
     this.classification = undefined;
   }
 }

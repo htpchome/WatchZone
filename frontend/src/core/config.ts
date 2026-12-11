@@ -57,17 +57,17 @@ export type AdditionalCameraLayout = "side_by_side" | "stacked";
 export type MinimalCameraMenuPosition = "top_left" | "top_right";
 export type CardHeightMode = "auto" | "fit_viewport" | "fill_container";
 export type RecordedMediaPlayerType = "draggable" | "bottom_drawer";
-export type PreviewCameraLiveMode = "detection" | "alert" | "both" | "always";
-export type PreviewSnapshotInterval = 5 | 10 | 30 | 60;
+export type CameraLiveMode = "detection" | "alert" | "both" | "always";
+export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
 
 export interface PreviewPageConfig {
   readonly camera_groups: readonly string[] | null;
-  readonly live: PreviewCameraLiveMode;
+  readonly live: CameraLiveMode;
   readonly highlight: ActivityHighlightMode;
   readonly takeover: AlertTakeoverMode;
   readonly start_alert_takeover_on: boolean;
   readonly show_meta: boolean;
-  readonly snapshot_interval: PreviewSnapshotInterval;
+  readonly snapshot_interval: CameraSnapshotInterval;
 }
 
 export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
@@ -146,6 +146,8 @@ export interface CardConfig {
   readonly alert_detection_takeover: AlertTakeoverMode;
   readonly minimal_camera_show_fullscreen_button: boolean;
   readonly minimal_camera_menu_position: MinimalCameraMenuPosition;
+  readonly minimal_camera_live: CameraLiveMode;
+  readonly minimal_camera_snapshot_interval: CameraSnapshotInterval;
   readonly minimal_camera_show_mute_button: boolean;
   readonly minimal_camera_show_pip_button: boolean;
   readonly minimal_camera_show_source_label: boolean;
@@ -263,17 +265,19 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     }
   }
 
+  for (const [key, choices] of [
+    ["minimal_camera_live", ["detection", "alert", "both", "always"]],
+    ["minimal_camera_snapshot_interval", [5, 10, 30, 60]],
+    ["minimal_camera_menu_position", ["top_left", "top_right"]],
+  ] as const) {
+    if (
+      source[key] !== undefined &&
+      !(choices as readonly unknown[]).includes(source[key])
+    )
+      throw new Error(`${APP_NAME} ${key} is invalid.`);
+  }
   const cameras = normalizeCameras(source);
   const eventHistoryDays = source.event_history_days;
-  if (
-    source.minimal_camera_menu_position !== undefined &&
-    source.minimal_camera_menu_position !== "top_left" &&
-    source.minimal_camera_menu_position !== "top_right"
-  ) {
-    throw new Error(
-      `${APP_NAME} minimal_camera_menu_position must be top_left or top_right.`,
-    );
-  }
   if (
     eventHistoryDays !== undefined &&
     (typeof eventHistoryDays !== "number" ||
@@ -285,38 +289,18 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       `${APP_NAME} event_history_days must be an integer from ${MIN_EVENT_HISTORY_DAYS} to ${MAX_EVENT_HISTORY_DAYS}.`,
     );
   }
-  if (
-    source.alert_detection_highlight !== undefined &&
-    source.alert_detection_highlight !== "off" &&
-    source.alert_detection_highlight !== "alerts" &&
-    source.alert_detection_highlight !== "detections" &&
-    source.alert_detection_highlight !== "both"
-  ) {
-    throw new Error(
-      `${APP_NAME} alert_detection_highlight must be off, alerts, detections, or both.`,
-    );
-  }
-  if (
-    source.alert_detection_thumbnail_outline !== undefined &&
-    source.alert_detection_thumbnail_outline !== "off" &&
-    source.alert_detection_thumbnail_outline !== "alerts" &&
-    source.alert_detection_thumbnail_outline !== "detections" &&
-    source.alert_detection_thumbnail_outline !== "both"
-  ) {
-    throw new Error(
-      `${APP_NAME} alert_detection_thumbnail_outline must be off, alerts, detections, or both.`,
-    );
-  }
-  if (
-    source.alert_detection_takeover !== undefined &&
-    source.alert_detection_takeover !== "off" &&
-    source.alert_detection_takeover !== "alerts" &&
-    source.alert_detection_takeover !== "detections" &&
-    source.alert_detection_takeover !== "both"
-  ) {
-    throw new Error(
-      `${APP_NAME} alert_detection_takeover must be off, alerts, detections, or both.`,
-    );
+  for (const key of [
+    "alert_detection_highlight",
+    "alert_detection_thumbnail_outline",
+    "alert_detection_takeover",
+  ] as const) {
+    if (
+      source[key] !== undefined &&
+      !["off", "alerts", "detections", "both"].includes(source[key] as string)
+    )
+      throw new Error(
+        `${APP_NAME} ${key} must be off, alerts, detections, or both.`,
+      );
   }
   if (
     source.ptz_overlay_control !== undefined &&
@@ -439,10 +423,13 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   delete normalized.highlight_camera_on_activity;
   for (const key of DEFAULT_ENABLED_CARD_FLAGS)
     normalized[key] = source[key] !== false;
+  normalized.minimal_camera_live = (source.minimal_camera_live ??
+    "always") as CameraLiveMode;
+  normalized.minimal_camera_snapshot_interval =
+    (source.minimal_camera_snapshot_interval ?? 10) as CameraSnapshotInterval;
   normalized.minimal_camera_menu_position =
-    source.minimal_camera_menu_position === "top_right"
-      ? "top_right"
-      : "top_left";
+    (source.minimal_camera_menu_position ??
+      "top_left") as MinimalCameraMenuPosition;
   if (source.alert_detection_takeover === "off")
     normalized.start_alert_takeover_on = false;
   normalized.alert_detection_takeover =
@@ -1018,7 +1005,7 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
         : selected === null
           ? null
           : [...new Set(selected as string[])],
-    live: (source.live ?? "alert") as PreviewCameraLiveMode,
+    live: (source.live ?? "alert") as CameraLiveMode,
     highlight: (source.highlight ?? "both") as ActivityHighlightMode,
     takeover: (source.takeover === "off"
       ? "both"
@@ -1030,6 +1017,6 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
         source.takeover !== undefined)) as boolean,
     show_meta: source.show_meta !== false,
     snapshot_interval: (source.snapshot_interval ??
-      10) as PreviewSnapshotInterval,
+      10) as CameraSnapshotInterval,
   };
 }

@@ -117,7 +117,7 @@ export class CarouselStackController {
         if (event.detail.id) owner.navigation.select(node.id, event.detail.id);
         owner.changed();
       }}>
-      ${open && active ? html`<div class="stage-stack-content">${active.kind === "stack" ? owner.renderStack(active) : owner.renderRecord(active, "stage-stack-module")}</div>` : nothing}
+      ${active ? html`<div class="stage-stack-content">${active.kind === "stack" ? owner.renderStack(active) : owner.renderRecord(active, "stage-stack-module")}</div>` : nothing}
       ${open ? html`<div slot="accessories" style="--wzc-stage-stack-button-size: var(--wzc-carousel-action-size); --wzc-toolbar-icon-button-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;">${this.accessories(node).map((accessory) => owner.renderRecord(accessory))}</div>` : nothing}
     </${carouselTag}>`;
   }

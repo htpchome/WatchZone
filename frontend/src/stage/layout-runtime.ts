@@ -935,14 +935,7 @@ function collectPlaceables(
           }))
         : []),
       ...node.children.flatMap((child) =>
-        collect(
-          child,
-          visible &&
-            child.id === active &&
-            (node.presentation !== "carousel" ||
-              carousel?.openStacks.has(node.id) === true),
-          node.id,
-        ),
+        collect(child, visible && child.id === active, node.id),
       ),
     ];
   };

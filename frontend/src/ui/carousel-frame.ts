@@ -69,10 +69,7 @@ export class CarouselFrame extends LitElement {
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("orientation"))
       this._viewport?.setOrientation(this.orientation);
-    if (
-      !this.open ||
-      (changed.has("activeId") && !this._viewport?.element.isConnected)
-    )
+    if (changed.has("activeId") && !this._viewport?.element.isConnected)
       this._viewport = undefined;
   }
   private readonly _receiveViewport = (
@@ -105,33 +102,29 @@ export class CarouselFrame extends LitElement {
         }
       }}
     >
-      ${
-        this.open
-          ? html`<section class="panel" aria-label=${this.label}>
-              <button
-                class="page previous"
-                type="button"
-                aria-label=${this.previousLabel}
-                title=${this.previousLabel}
-                ?disabled=${!this._viewport?.previous}
-                @click=${() => this._viewport?.page(-1)}
-              >
-                ${renderIcon(this.orientation === "vertical" ? "chevronUp" : "chevronLeft")}
-              </button>
-              <div class="content"><slot></slot></div>
-              <button
-                class="page next"
-                type="button"
-                aria-label=${this.nextLabel}
-                title=${this.nextLabel}
-                ?disabled=${!this._viewport?.next}
-                @click=${() => this._viewport?.page(1)}
-              >
-                ${renderIcon(this.orientation === "vertical" ? "chevronDown" : "chevronRight")}
-              </button>
-            </section>`
-          : nothing
-      }
+      <section class="panel" ?hidden=${!this.open} aria-label=${this.label}>
+        <button
+          class="page previous"
+          type="button"
+          aria-label=${this.previousLabel}
+          title=${this.previousLabel}
+          ?disabled=${!this._viewport?.previous}
+          @click=${() => this._viewport?.page(-1)}
+        >
+          ${renderIcon(this.orientation === "vertical" ? "chevronUp" : "chevronLeft")}
+        </button>
+        <div class="content"><slot></slot></div>
+        <button
+          class="page next"
+          type="button"
+          aria-label=${this.nextLabel}
+          title=${this.nextLabel}
+          ?disabled=${!this._viewport?.next}
+          @click=${() => this._viewport?.page(1)}
+        >
+          ${renderIcon(this.orientation === "vertical" ? "chevronDown" : "chevronRight")}
+        </button>
+      </section>
       <div class="edge" ?hidden=${!this.open && !this.handleVisible}>
         ${
           this.open

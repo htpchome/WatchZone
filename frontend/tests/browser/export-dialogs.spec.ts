@@ -131,9 +131,10 @@ test("Camera Only carousel disables hover and long-press previews without loadin
         type === "camera_optics/recordings/list",
     ),
   ).toHaveLength(0);
-  await expect(
-    page.locator("wzc-reviews, wzc-recording-hourly, wzc-exports"),
-  ).toHaveCount(0);
+  await expect(page.locator("wzc-reviews")).toHaveCount(1);
+  await expect(page.locator("wzc-recording-hourly, wzc-exports")).toHaveCount(
+    0,
+  );
   await page.locator("wzc-camera .viewport").first().hover({ force: true });
   await frame.locator(".handle").click();
   const thumb = page.locator("wzc-reviews .thumbnail-wrap").first();

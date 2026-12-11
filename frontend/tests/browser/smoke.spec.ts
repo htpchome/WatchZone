@@ -11084,18 +11084,30 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         0,
       );
 
-      await selectedLiveViewport.dispatchEvent("pointerdown", {
-        isPrimary: true,
-        pointerId: 100,
-        pointerType: "touch",
-      });
-      await selectedLiveViewport.dispatchEvent("pointerup", {
-        isPrimary: true,
-        pointerId: 100,
-        pointerType: "touch",
-      });
-      await selectedLiveViewport.dispatchEvent("click");
+      // A fading launcher can still be painted after becoming inert. Reveal
+      // according to its semantic state before trying keyboard activation.
+      if (
+        await lightButton.evaluate((button) =>
+          Boolean(button.closest("[inert]")),
+        )
+      ) {
+        await selectedLiveViewport.dispatchEvent("pointerdown", {
+          isPrimary: true,
+          pointerId: 100,
+          pointerType: "touch",
+        });
+        await selectedLiveViewport.dispatchEvent("pointerup", {
+          isPrimary: true,
+          pointerId: 100,
+          pointerType: "touch",
+        });
+        await selectedLiveViewport.dispatchEvent("click");
+      }
       await expect(lightButton).toBeVisible();
+      await expect(lights.locator(".light-launcher")).not.toHaveAttribute(
+        "inert",
+        "",
+      );
       await lightButton.focus();
       await lightButton.press("Enter");
       await expect(dimmer).toBeVisible();
@@ -13715,7 +13727,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await minimalConfiguration.locator("summary").click();
   await expect(interactionForm).toHaveCount(0);
   const snapshotSetting = minimalConfiguration.locator(
-    'ha-switch[aria-label="Take snapshot"]',
+    'ha-switch[aria-label="Show Take Snapshot Button"]',
   );
   await expect(snapshotSetting).toHaveJSProperty("checked", true);
   await snapshotSetting.evaluate((element) => {

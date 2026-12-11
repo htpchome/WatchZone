@@ -10,6 +10,7 @@ import type { ComponentDefinition } from "../../placeable";
 export interface ActivityAlertsConfig {
   readonly targetModuleId: string;
   readonly presentation?: "overlay";
+  readonly adaptivePlacement?: boolean;
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -31,7 +32,10 @@ export const componentDefinition: ComponentDefinition<
     control.cameraSession = context.cameraSession;
     control.presentation = config.presentation ?? "toolbar";
     control.toggleAttribute("phone", CLIENT_PROFILE.isPhone);
-    control.toggleAttribute("adaptive-placement", true);
+    control.toggleAttribute(
+      "adaptive-placement",
+      config.adaptivePlacement !== false,
+    );
     control.localize = context.localize ?? englishLocalize;
     control.targetModuleId = config.targetModuleId;
   },
@@ -49,6 +53,17 @@ export const componentDefinition: ComponentDefinition<
         "Activity alerts presentation must be overlay when specified.",
       );
     }
-    return { targetModuleId, ...(presentation ? { presentation } : {}) };
+    const adaptivePlacement = (value as Record<string, unknown>)
+      .adaptivePlacement;
+    if (
+      adaptivePlacement !== undefined &&
+      typeof adaptivePlacement !== "boolean"
+    )
+      throw new Error("Activity alerts adaptivePlacement must be a boolean.");
+    return {
+      targetModuleId,
+      ...(presentation ? { presentation } : {}),
+      ...(adaptivePlacement === false ? { adaptivePlacement } : {}),
+    };
   },
 };

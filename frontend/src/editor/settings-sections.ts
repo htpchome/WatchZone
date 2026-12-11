@@ -81,6 +81,10 @@ interface GeneralSettingsOptions extends CommonSectionOptions {
 }
 
 interface MinimalCameraSettingsOptions extends CommonSectionOptions {
+  readonly onPlaybackChange: (
+    key: "minimal_camera_live" | "minimal_camera_snapshot_interval",
+    value: unknown,
+  ) => void;
   readonly onActivityHighlightModeChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -309,18 +313,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       localize,
       preview?.live ?? "alert",
       (event) => onPreviewChange("live", event.detail.value),
-      [
-        {
-          label: localize("editor.preview_live_detection"),
-          value: "detection",
-        },
-        { label: localize("editor.preview_live_alert"), value: "alert" },
-        {
-          label: localize("editor.alert_detection_takeover_both"),
-          value: "both",
-        },
-        { label: localize("editor.preview_live_always"), value: "always" },
-      ],
+      cameraLiveOptions(localize),
       localize("editor.preview_live_help"),
     )}
     ${renderActivityClassificationMode(
@@ -355,13 +348,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       String(preview?.snapshot_interval ?? 10),
       (event) =>
         onPreviewChange("snapshot_interval", Number(event.detail.value)),
-      [5, 10, 30, 60].map((seconds) => ({
-        label:
-          seconds === 60
-            ? localize("editor.preview_one_minute")
-            : localize("editor.preview_seconds", { seconds }),
-        value: String(seconds),
-      })),
+      snapshotIntervalOptions(localize),
       localize("editor.preview_snapshot_help"),
     )}
   `;
@@ -402,80 +389,134 @@ export function renderMobileAndTouchSettings(
   `;
 }
 
+function cameraLiveOptions(localize: LocalizeFunction) {
+  return [
+    {
+      label: localize("editor.preview_live_detection"),
+      value: "detection",
+    },
+    { label: localize("editor.preview_live_alert"), value: "alert" },
+    {
+      label: localize("editor.alert_detection_takeover_both"),
+      value: "both",
+    },
+    { label: localize("editor.preview_live_always"), value: "always" },
+  ];
+}
+function snapshotIntervalOptions(localize: LocalizeFunction) {
+  return [5, 10, 30, 60].map((seconds) => ({
+    label:
+      seconds === 60
+        ? localize("editor.preview_one_minute")
+        : localize("editor.preview_seconds", { seconds }),
+    value: String(seconds),
+  }));
+}
+
 export function renderMinimalCameraSettings(
   options: MinimalCameraSettingsOptions,
 ) {
   const { config, localize } = options;
-  return html`
-    ${renderBooleanOption(
-      options,
-      "edge_to_edge_phone",
-      localize("editor.edge_to_edge_phone"),
-      config?.edge_to_edge_phone !== false,
-    )}
-    ${renderActivityClassificationMode(
-      "alert-detection-highlight",
-      localize("editor.alert_detection_highlight"),
-      localize,
-      config?.alert_detection_highlight ?? "both",
-      options.onActivityHighlightModeChange,
-    )}
-    ${renderBooleanOption(
-      options,
-      "minimal_camera_show_snapshot_button",
-      localize("camera.take_snapshot"),
-      config?.minimal_camera_show_snapshot_button !== false,
-    )}
-    ${renderBooleanOption(
-      options,
-      "minimal_camera_show_mute_button",
-      localize("editor.minimal_camera_show_mute_button"),
-      config?.minimal_camera_show_mute_button !== false,
-    )}
-    ${renderBooleanOption(
-      options,
-      "minimal_camera_show_fullscreen_button",
-      localize("editor.minimal_camera_show_fullscreen_button"),
-      config?.minimal_camera_show_fullscreen_button !== false,
-    )}
-    ${renderBooleanOption(
-      options,
-      "minimal_camera_show_pip_button",
-      localize("editor.minimal_camera_show_pip_button"),
-      config?.minimal_camera_show_pip_button !== false,
-    )}
-    ${renderBooleanOption(
-      options,
-      "minimal_camera_show_source_label",
-      localize("editor.minimal_camera_show_source_label"),
-      config?.minimal_camera_show_source_label !== false,
-    )}
-    <div class="segmented-setting">
-      <span class="segmented-setting-label">
-        ${localize("editor.minimal_camera_menu_position")}
-      </span>
-      <wzc-segmented-control
-        class="editor-segmented-control"
-        data-setting="minimal-camera-menu-position"
-        appearance="compact"
-        .label=${localize("editor.minimal_camera_menu_position")}
-        .options=${
-          [
-            {
-              label: localize("editor.minimal_camera_menu_left"),
-              value: "top_left",
-            },
-            {
-              label: localize("editor.minimal_camera_menu_right"),
-              value: "top_right",
-            },
-          ] satisfies readonly SegmentedControlOption[]
-        }
-        .value=${config?.minimal_camera_menu_position ?? "top_left"}
-        @wzc-segmented-control-value=${options.onMenuPositionChange}
-      ></wzc-segmented-control>
+  return html`<div class="minimal-camera-selectors">
+      ${renderActivityClassificationMode(
+        "minimal-camera-live",
+        localize("editor.preview_camera_live"),
+        localize,
+        config?.minimal_camera_live ?? "always",
+        (event) =>
+          options.onPlaybackChange("minimal_camera_live", event.detail.value),
+        cameraLiveOptions(localize),
+        localize("editor.preview_live_help"),
+      )}
+      ${renderActivityClassificationMode(
+        "alert-detection-highlight",
+        localize("editor.alert_detection_highlight"),
+        localize,
+        config?.alert_detection_highlight ?? "both",
+        options.onActivityHighlightModeChange,
+        undefined,
+        localize("editor.preview_highlight_help"),
+      )}
+      ${renderActivityClassificationMode(
+        "minimal-camera-snapshot-interval",
+        localize("editor.preview_snapshot_interval"),
+        localize,
+        String(config?.minimal_camera_snapshot_interval ?? 10),
+        (event) =>
+          options.onPlaybackChange(
+            "minimal_camera_snapshot_interval",
+            Number(event.detail.value),
+          ),
+        snapshotIntervalOptions(localize),
+        localize("editor.preview_snapshot_help"),
+      )}
+      <div class="segmented-setting">
+        <span class="segmented-setting-label">
+          ${localize("editor.minimal_camera_menu_position")}
+        </span>
+        <span class="segmented-setting-description"
+          >${localize("editor.minimal_camera_menu_position_help")}</span
+        >
+        <wzc-segmented-control
+          class="editor-segmented-control"
+          data-setting="minimal-camera-menu-position"
+          appearance="compact"
+          .label=${localize("editor.minimal_camera_menu_position")}
+          .options=${
+            [
+              {
+                label: localize("editor.minimal_camera_menu_left"),
+                value: "top_left",
+              },
+              {
+                label: localize("editor.minimal_camera_menu_right"),
+                value: "top_right",
+              },
+            ] satisfies readonly SegmentedControlOption[]
+          }
+          .value=${config?.minimal_camera_menu_position ?? "top_left"}
+          @wzc-segmented-control-value=${options.onMenuPositionChange}
+        ></wzc-segmented-control>
+      </div>
     </div>
-  `;
+    <div class="divided-settings-list">
+      ${renderBooleanOption(
+        options,
+        "edge_to_edge_phone",
+        localize("editor.edge_to_edge_phone"),
+        config?.edge_to_edge_phone !== false,
+      )}
+      ${renderBooleanOption(
+        options,
+        "minimal_camera_show_snapshot_button",
+        localize("editor.minimal_camera_show_snapshot_button"),
+        config?.minimal_camera_show_snapshot_button !== false,
+      )}
+      ${renderBooleanOption(
+        options,
+        "minimal_camera_show_mute_button",
+        localize("editor.minimal_camera_show_mute_button"),
+        config?.minimal_camera_show_mute_button !== false,
+      )}
+      ${renderBooleanOption(
+        options,
+        "minimal_camera_show_fullscreen_button",
+        localize("editor.minimal_camera_show_fullscreen_button"),
+        config?.minimal_camera_show_fullscreen_button !== false,
+      )}
+      ${renderBooleanOption(
+        options,
+        "minimal_camera_show_pip_button",
+        localize("editor.minimal_camera_show_pip_button"),
+        config?.minimal_camera_show_pip_button !== false,
+      )}
+      ${renderBooleanOption(
+        options,
+        "minimal_camera_show_source_label",
+        localize("editor.minimal_camera_show_source_label"),
+        config?.minimal_camera_show_source_label !== false,
+      )}
+    </div>`;
 }
 
 export function renderLiveMediaPlayerSettings(

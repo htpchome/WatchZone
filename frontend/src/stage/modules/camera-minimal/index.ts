@@ -5,6 +5,8 @@ import {
 import { cameraImageUrl } from "../../../core/home-assistant";
 import type {
   ActivityHighlightMode,
+  CameraLiveMode,
+  CameraSnapshotInterval,
   FrigateFallbackTransport,
   HomeAssistantActionConfig,
   LiveConnectionType,
@@ -28,6 +30,8 @@ export interface CameraMinimalModuleConfig {
   readonly activityHighlightMode: ActivityHighlightMode;
   readonly holdAction: HomeAssistantActionConfig;
   readonly menuPosition: MinimalCameraMenuPosition;
+  readonly liveMode: CameraLiveMode;
+  readonly snapshotInterval: CameraSnapshotInterval;
   readonly showFullscreenButton: boolean;
   readonly showMuteButton: boolean;
   readonly showPictureInPictureButton: boolean;
@@ -64,6 +68,8 @@ export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
     camera.activityHighlightMode = config.activityHighlightMode;
     camera.holdAction = config.holdAction;
     camera.menuPosition = config.menuPosition;
+    camera.liveMode = config.liveMode;
+    camera.snapshotInterval = config.snapshotInterval;
     camera.showFullscreenButton = config.showFullscreenButton;
     camera.showMuteButton = config.showMuteButton;
     camera.showPictureInPictureButton = config.showPictureInPictureButton;
@@ -108,6 +114,15 @@ function validateMinimalCameraConfig(
       "Minimal camera requires a valid activityHighlightMode setting.",
     );
   }
+  if (
+    !["always", "detection", "alert", "both"].includes(
+      String(source.liveMode),
+    ) ||
+    ![5, 10, 30, 60].includes(source.snapshotInterval as number)
+  )
+    throw new Error(
+      "Minimal camera requires valid liveMode and snapshotInterval settings.",
+    );
   if (
     source.menuPosition !== "top_left" &&
     source.menuPosition !== "top_right"

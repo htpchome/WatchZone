@@ -5,6 +5,28 @@ import { CARD_TYPE, DEFAULT_CARD_TITLE } from "../src/core/constants";
 import { toYamlCardConfig } from "../src/core/yaml-config";
 
 describe("CameraOptics YAML configuration manager", () => {
+  it("omits Minimal Camera playback defaults and preserves chosen policies", () => {
+    const defaults = toYamlCardConfig(normalizeCardConfig({}));
+    expect(defaults).not.toHaveProperty("minimal_camera_live");
+    expect(defaults).not.toHaveProperty("minimal_camera_snapshot_interval");
+    const yaml = toYamlCardConfig(
+      normalizeCardConfig({
+        minimal_camera_live: "both",
+        minimal_camera_snapshot_interval: 30,
+      }),
+    );
+    expect(yaml).toMatchObject({
+      minimal_camera_live: "both",
+      minimal_camera_snapshot_interval: 30,
+    });
+    expect(normalizeCardConfig(yaml)).toEqual(
+      normalizeCardConfig({
+        minimal_camera_live: "both",
+        minimal_camera_snapshot_interval: 30,
+      }),
+    );
+  });
+
   it("persists a Frigate live-only stream selection", () => {
     expect(
       toYamlCardConfig(

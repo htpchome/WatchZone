@@ -59,6 +59,8 @@
   "editor.minimal_camera_show_fullscreen_button": "Show Fullscreen Button",
   "editor.minimal_camera_show_pip_button": "Show PIP Button",
   "editor.minimal_camera_show_source_label": "Show Source Label",
+  "editor.minimal_camera_show_snapshot_button": "Show Take Snapshot Button",
+  "editor.minimal_camera_menu_position_help": "Choose the top corner for camera controls.",
   "editor.minimal_camera_menu_position": "Menu Button Position",
   "editor.minimal_camera_menu_left": "Top Left",
   "editor.minimal_camera_menu_right": "Top Right",

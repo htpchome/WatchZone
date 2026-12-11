@@ -543,7 +543,7 @@ export class ActivityList extends LitElement {
             ></button>`
           : null
       }
-      ${this._renderThumbnail(item, previewUrl, duration)}
+      ${this._renderThumbnail(item, previewUrl, duration, index)}
       ${
         this.presentation === "thumbnail"
           ? html`<footer class="thumbnail-footer">
@@ -568,6 +568,7 @@ export class ActivityList extends LitElement {
     item: ActivityListItem,
     previewUrl: string | undefined,
     duration: number,
+    index: number,
   ) {
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
@@ -578,7 +579,8 @@ export class ActivityList extends LitElement {
           previewUrl
             ? html`<img
                 class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
-                loading="lazy"
+                loading=${this.presentation === "thumbnail" && index < 4 ? "eager" : "lazy"}
+                fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
                 src=${this.resolveUrl?.(previewUrl) ?? previewUrl}
                 alt=""
                 @load=${() => {

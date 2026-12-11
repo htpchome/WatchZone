@@ -66,6 +66,9 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   for (const key of DEFAULT_ENABLED_CARD_FLAGS) {
     if (config[key] !== false) delete yaml[key];
   }
+  if (config.minimal_camera_live === "always") delete yaml.minimal_camera_live;
+  if (config.minimal_camera_snapshot_interval === 10)
+    delete yaml.minimal_camera_snapshot_interval;
   if (config.minimal_camera_menu_position === "top_left") {
     delete yaml.minimal_camera_menu_position;
   }

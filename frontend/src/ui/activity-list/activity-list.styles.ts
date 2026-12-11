@@ -965,6 +965,10 @@ export const activityListStyles = css`
     --wzc-event-tile-radius: var(--wzc-media-overlay-radius);
     --wzc-event-tile-shadow: none;
     --wzc-event-thumbnail-radius: var(--wzc-media-overlay-radius);
+    --wzc-event-thumbnail-placeholder-background: var(
+      --wzc-media-overlay-surface
+    );
+    --wzc-event-thumbnail-placeholder-color: var(--wzc-media-overlay-color);
     color: var(--wzc-media-overlay-color);
     --wzc-event-list-gap: 8px;
     --wzc-event-list-padding: 4px;

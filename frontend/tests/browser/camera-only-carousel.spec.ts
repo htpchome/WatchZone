@@ -51,11 +51,16 @@ for (const width of [320, 600, 1100]) {
     page,
   }) => {
     const frame = await setup(page, { width });
-    await expect(frame.locator(".panel")).toHaveCount(0);
+    await expect(frame.locator(".panel")).toBeHidden();
     await expect(frame.getByRole("tab")).toHaveCount(0);
-    await expect(
-      page.locator("wzc-reviews, wzc-recording-hourly, wzc-exports"),
-    ).toHaveCount(0);
+    await expect(page.locator("wzc-reviews")).toHaveCount(1);
+    await expect(page.locator("wzc-reviews img.thumbnail").first()).toHaveClass(
+      /loaded/,
+    );
+    const retainedReview = await page.locator("wzc-reviews").elementHandle();
+    await expect(page.locator("wzc-recording-hourly, wzc-exports")).toHaveCount(
+      0,
+    );
     const camera = page.locator("wzc-camera");
     const original = await camera.elementHandle();
     const before = (await camera.boundingBox())!;
@@ -63,6 +68,11 @@ for (const width of [320, 600, 1100]) {
     await frame.locator(".handle").click();
     await expect(frame).toHaveAttribute("open", "");
     await expect(page.locator("wzc-reviews .tile").first()).toBeVisible();
+    expect(
+      await page
+        .locator("wzc-reviews")
+        .evaluate((node, previous) => node === previous, retainedReview),
+    ).toBe(true);
     await expect(camera.locator(".overlay-top")).toHaveAttribute("inert", "");
     const panel = (await frame.locator(".panel").boundingBox())!;
     expect(panel.x).toBeCloseTo(before.x, 1);
@@ -132,7 +142,7 @@ for (const width of [320, 600, 1100]) {
     );
     expect((await camera.boundingBox())!.height).toBeCloseTo(before.height, 1);
     await frame.locator(".handle").click();
-    await expect(frame.locator(".panel")).toHaveCount(0);
+    await expect(frame.locator(".panel")).toBeHidden();
     await expect(camera.locator(".overlay-top")).not.toHaveAttribute(
       "inert",
       "",

@@ -14,6 +14,24 @@ import {
 } from "../src/core/constants";
 
 describe("CameraOptics card configuration", () => {
+  it("validates Minimal Camera live and snapshot settings independently of Preview", () => {
+    const config = normalizeCardConfig({
+      minimal_camera_live: "detection",
+      minimal_camera_snapshot_interval: 5,
+    });
+    expect(config.minimal_camera_live).toBe("detection");
+    expect(config.minimal_camera_snapshot_interval).toBe(5);
+    expect(config.preview_page.live).toBe("alert");
+    for (const value of ["off", null, 3, {}])
+      expect(() => normalizeCardConfig({ minimal_camera_live: value })).toThrow(
+        "minimal_camera_live",
+      );
+    for (const value of [1, 2, 20, "5", null])
+      expect(() =>
+        normalizeCardConfig({ minimal_camera_snapshot_interval: value }),
+      ).toThrow("minimal_camera_snapshot_interval");
+  });
+
   it("sanitizes and bounds the card title", () => {
     const title = `  Front\u0000\n  Door   ${"x".repeat(80)}`;
     const normalized = normalizeCardConfig({ title }).title;
@@ -53,6 +71,8 @@ describe("CameraOptics card configuration", () => {
       alert_detection_thumbnail_outline: "both",
       alert_detection_takeover: "both",
       minimal_camera_menu_position: "top_left",
+      minimal_camera_live: "always",
+      minimal_camera_snapshot_interval: 10,
       minimal_camera_show_fullscreen_button: true,
       minimal_camera_show_mute_button: true,
       minimal_camera_show_pip_button: true,

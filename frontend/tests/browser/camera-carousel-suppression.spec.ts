@@ -27,6 +27,11 @@ for (const width of [320, 600, 1100]) {
       (element as HTMLElement & { requestUpdate(): void }).requestUpdate(),
     );
     await camera.locator(".viewport").first().hover({ force: true });
+    await expect(
+      page.locator(
+        'wzc-activity-takeover-toggle[presentation="overlay"] button',
+      ),
+    ).toBeVisible();
     const header = camera.locator(".overlay-top");
     const indicator = header.locator(".recording-indicator");
     await expect(indicator).toBeVisible();
