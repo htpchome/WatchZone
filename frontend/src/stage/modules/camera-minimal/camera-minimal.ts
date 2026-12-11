@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 
-import { MINIMAL_CAMERA_TAG } from "../../../core/constants";
+import { CAMERA_MINIMAL_TAG } from "../../../core/constants";
 import type {
   ActivityHighlightMode,
   FrigateFallbackTransport,
@@ -47,7 +47,7 @@ import { mediaTransportLabel } from "../../camera-presentation/live/source-label
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import { renderCameraSuspendedPresentation } from "../../camera-presentation/suspended-presentation";
-import { minimalCameraStyles } from "./minimal-camera.styles";
+import { cameraMinimalStyles } from "./camera-minimal.styles";
 import {
   motionDurations,
   motionEasings,
@@ -70,7 +70,7 @@ interface MinimalCameraConfig {
 const HOLD_DELAY_MS = 500;
 const DOUBLE_TAP_DELAY_MS = 250;
 
-export class MinimalCameraModule extends LitElement {
+export class CameraMinimalModule extends LitElement {
   public static properties = {
     api: { attribute: false },
     available: { attribute: false, type: Boolean },
@@ -84,6 +84,7 @@ export class MinimalCameraModule extends LitElement {
     showMuteButton: { attribute: false, type: Boolean },
     showPictureInPictureButton: { attribute: false, type: Boolean },
     showSourceLabel: { attribute: false, type: Boolean },
+    showSnapshotButton: { attribute: false, type: Boolean },
     tapAction: { attribute: false },
     _controlsExpanded: { state: true },
     _snapshotError: { state: true },
@@ -174,6 +175,7 @@ export class MinimalCameraModule extends LitElement {
   public showMuteButton = true;
   public showPictureInPictureButton = true;
   public showSourceLabel = true;
+  public showSnapshotButton = true;
   public tapAction: HomeAssistantActionConfig = { action: "open-live-view" };
   public holdAction: HomeAssistantActionConfig = { action: "none" };
   public doubleTapAction: HomeAssistantActionConfig = { action: "none" };
@@ -232,6 +234,7 @@ export class MinimalCameraModule extends LitElement {
       this.showPictureInPictureButton &&
       pictureInPictureMethod(this._activeVideo) !== undefined;
     const controls = {
+      snapshot: !suspended && this.showSnapshotButton,
       fullscreen: showFullscreen,
       mute: !suspended && this.showMuteButton,
       pictureInPicture: showPictureInPicture,
@@ -592,12 +595,14 @@ export class MinimalCameraModule extends LitElement {
   };
 
   private _renderControlMenu(controls: {
+    readonly snapshot: boolean;
     readonly fullscreen: boolean;
     readonly mute: boolean;
     readonly pictureInPicture: boolean;
     readonly source?: string;
   }) {
     if (
+      !controls.snapshot &&
       !controls.fullscreen &&
       !controls.mute &&
       !controls.pictureInPicture &&
@@ -619,6 +624,21 @@ export class MinimalCameraModule extends LitElement {
         ${renderIcon("menu")}
       </button>
       <div class="controls" ?hidden=${!this._controlsExpanded}>
+        ${
+          controls.snapshot
+            ? html`<button
+                class="control-button round snapshot-control"
+                type="button"
+                aria-label=${this.localize("camera.take_snapshot")}
+                title=${this._snapshotError ?? this.localize("camera.take_snapshot")}
+                ?disabled=${this._snapshotPending || !this._activeVideo}
+                @pointerdown=${this._stopControlEvent}
+                @click=${this._downloadLiveSnapshot}
+              >
+                ${renderIcon("takeSnapshot")}
+              </button>`
+            : nothing
+        }
         ${
           controls.fullscreen
             ? html`<button
@@ -774,15 +794,15 @@ export class MinimalCameraModule extends LitElement {
     dispatchCameraNativeFullscreenChange(this, active);
   }
 
-  static styles = minimalCameraStyles;
+  static styles = cameraMinimalStyles;
 }
 
-if (!customElements.get(MINIMAL_CAMERA_TAG)) {
-  customElements.define(MINIMAL_CAMERA_TAG, MinimalCameraModule);
+if (!customElements.get(CAMERA_MINIMAL_TAG)) {
+  customElements.define(CAMERA_MINIMAL_TAG, CameraMinimalModule);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [MINIMAL_CAMERA_TAG]: MinimalCameraModule;
+    [CAMERA_MINIMAL_TAG]: CameraMinimalModule;
   }
 }

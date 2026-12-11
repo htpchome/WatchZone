@@ -52,6 +52,7 @@ export type BooleanConfigFlag =
   | "minimal_camera_show_mute_button"
   | "minimal_camera_show_pip_button"
   | "minimal_camera_show_source_label"
+  | "minimal_camera_show_snapshot_button"
   | "mobile_data_saving"
   | "outer_padding"
   | "outer_padding_phone"
@@ -418,6 +419,12 @@ export function renderMinimalCameraSettings(
       localize,
       config?.alert_detection_highlight ?? "both",
       options.onActivityHighlightModeChange,
+    )}
+    ${renderBooleanOption(
+      options,
+      "minimal_camera_show_snapshot_button",
+      localize("camera.take_snapshot"),
+      config?.minimal_camera_show_snapshot_button !== false,
     )}
     ${renderBooleanOption(
       options,

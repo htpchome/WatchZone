@@ -151,7 +151,7 @@ describe("nested Stage stacks", () => {
     expect(() => validateStageDesign(value)).toThrow("node.duplicate");
   });
 
-  it.each([undefined, "minimal_camera", "reviews"])(
+  it.each([undefined, "camera-minimal", "reviews"])(
     "rejects Timeline without a compatible Camera (%s)",
     (cameraType) => {
       const design = nestedDesign();

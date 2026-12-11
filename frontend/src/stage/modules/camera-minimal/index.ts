@@ -1,6 +1,6 @@
 import {
-  MINIMAL_CAMERA_MODULE_TYPE,
-  MINIMAL_CAMERA_TAG,
+  CAMERA_MINIMAL_MODULE_TYPE,
+  CAMERA_MINIMAL_TAG,
 } from "../../../core/constants";
 import { cameraImageUrl } from "../../../core/home-assistant";
 import type {
@@ -11,9 +11,9 @@ import type {
   MinimalCameraMenuPosition,
 } from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
-import type { MinimalCameraModule } from "./minimal-camera";
+import type { CameraMinimalModule } from "./camera-minimal";
 
-export interface MinimalCameraModuleConfig {
+export interface CameraMinimalModuleConfig {
   readonly camera: {
     readonly connection: LiveConnectionType;
     readonly entityId: string;
@@ -32,26 +32,27 @@ export interface MinimalCameraModuleConfig {
   readonly showMuteButton: boolean;
   readonly showPictureInPictureButton: boolean;
   readonly showSourceLabel: boolean;
+  readonly showSnapshotButton: boolean;
   readonly tapAction: HomeAssistantActionConfig;
 }
 
 let definitionPromise: Promise<void> | undefined;
 
-export const moduleDefinition: ModuleDefinition<MinimalCameraModuleConfig> = {
+export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
   contextKeys: [],
-  type: MINIMAL_CAMERA_MODULE_TYPE,
+  type: CAMERA_MINIMAL_MODULE_TYPE,
   validateConfig: validateMinimalCameraConfig,
   getEntityIds: ({ camera }) => [camera.entityId],
   define() {
-    return (definitionPromise ??= import("./minimal-camera").then(
+    return (definitionPromise ??= import("./camera-minimal").then(
       () => undefined,
     ));
   },
   createElement() {
-    return document.createElement(MINIMAL_CAMERA_TAG);
+    return document.createElement(CAMERA_MINIMAL_TAG);
   },
   updateElement(element, config, context) {
-    const camera = element as MinimalCameraModule;
+    const camera = element as CameraMinimalModule;
     camera.api = context.api;
     if (context.localize) camera.localize = context.localize;
     camera.available = Boolean(context.hass?.states[config.camera.entityId]);
@@ -67,17 +68,18 @@ export const moduleDefinition: ModuleDefinition<MinimalCameraModuleConfig> = {
     camera.showMuteButton = config.showMuteButton;
     camera.showPictureInPictureButton = config.showPictureInPictureButton;
     camera.showSourceLabel = config.showSourceLabel;
+    camera.showSnapshotButton = config.showSnapshotButton;
     camera.tapAction = config.tapAction;
   },
 };
 
 function validateMinimalCameraConfig(
   value: unknown,
-): MinimalCameraModuleConfig {
+): CameraMinimalModuleConfig {
   if (typeof value !== "object" || value === null) {
     throw new Error("Minimal camera configuration is required.");
   }
-  const source = value as Partial<MinimalCameraModuleConfig>;
+  const source = value as Partial<CameraMinimalModuleConfig>;
   if (
     typeof source.camera !== "object" ||
     source.camera === null ||
@@ -90,6 +92,7 @@ function validateMinimalCameraConfig(
     ["showMuteButton", source.showMuteButton],
     ["showPictureInPictureButton", source.showPictureInPictureButton],
     ["showSourceLabel", source.showSourceLabel],
+    ["showSnapshotButton", source.showSnapshotButton],
   ] as const) {
     if (typeof setting !== "boolean") {
       throw new Error(`Minimal camera requires a ${name} setting.`);
@@ -111,5 +114,5 @@ function validateMinimalCameraConfig(
   ) {
     throw new Error("Minimal camera requires a valid menuPosition setting.");
   }
-  return value as MinimalCameraModuleConfig;
+  return value as CameraMinimalModuleConfig;
 }

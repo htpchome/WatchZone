@@ -429,7 +429,7 @@ const minimalCameraComponentStyles = css`
   }
 `;
 
-export const minimalCameraStyles = [
+export const cameraMinimalStyles = [
   mediaOverlayControlButtonStyles,
   mediaOverlayBadgeSizingStyles,
   mediaOverlayBadgeSurfaceStyles,

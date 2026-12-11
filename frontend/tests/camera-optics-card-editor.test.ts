@@ -416,7 +416,6 @@ describe("camera-optics-card-editor", () => {
       "general",
       "stage-management",
       "minimal-camera-configuration",
-      "mobile-and-touch",
       "interactions",
     ]);
     const cameraSettings = await openEditorSection(editor, "camera");
@@ -428,6 +427,11 @@ describe("camera-optics-card-editor", () => {
       "minimal-camera-configuration",
     );
     expect(minimalConfiguration?.heading).toBe("Minimal Camera Configuration");
+    expect(
+      minimalConfiguration?.querySelector<TestBooleanSelector>(
+        '[data-config-key="minimal_camera_show_snapshot_button"]',
+      )?.checked,
+    ).toBe(true);
     expect(
       minimalConfiguration
         ?.querySelector('[data-config-key="minimal_camera_show_pip_button"]')

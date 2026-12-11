@@ -13,7 +13,7 @@ import {
   SLIDESHOW_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
-  MINIMAL_CAMERA_MODULE_TYPE,
+  CAMERA_MINIMAL_MODULE_TYPE,
   RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
@@ -401,7 +401,7 @@ function hydrateModule(
       },
     };
   }
-  if (node.moduleType === MINIMAL_CAMERA_MODULE_TYPE) {
+  if (node.moduleType === CAMERA_MINIMAL_MODULE_TYPE) {
     const first = cameraPresentationItems(config.cameras)[0]?.cameras[0];
     if (!first) return undefined;
     return {
@@ -425,6 +425,7 @@ function hydrateModule(
         showMuteButton: config.minimal_camera_show_mute_button,
         showPictureInPictureButton: config.minimal_camera_show_pip_button,
         showSourceLabel: config.minimal_camera_show_source_label,
+        showSnapshotButton: config.minimal_camera_show_snapshot_button,
         tapAction: config.tap_action,
       },
     };

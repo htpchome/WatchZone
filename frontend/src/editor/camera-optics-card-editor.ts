@@ -429,7 +429,9 @@ export class CardEditor extends LitElement {
         </${accordionItemTag}>`
             : null
         }
-        <${accordionItemTag}
+        ${
+          !minimal
+            ? staticHtml`<${accordionItemTag}
           heading=${this._t("editor.mobile_and_touch")}
           item-key="mobile-and-touch"
           .icon=${"tune"}
@@ -439,7 +441,9 @@ export class CardEditor extends LitElement {
               ...commonSettings,
             }),
           )}
-        </${accordionItemTag}>
+        </${accordionItemTag}>`
+            : nothing
+        }
         ${
           minimal
             ? staticHtml`<${accordionItemTag}

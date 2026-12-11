@@ -20,6 +20,14 @@ import {
   type ConfiguredStageFlow,
 } from "./stage";
 
+export const MINIMAL_CAMERA_BOOLEAN_KEYS = [
+  "minimal_camera_show_fullscreen_button",
+  "minimal_camera_show_mute_button",
+  "minimal_camera_show_pip_button",
+  "minimal_camera_show_source_label",
+  "minimal_camera_show_snapshot_button",
+] as const;
+
 export interface LinkedLightConfig {
   readonly entity_id: string;
   readonly icon?: string;
@@ -130,6 +138,7 @@ export interface CardConfig {
   readonly minimal_camera_show_mute_button: boolean;
   readonly minimal_camera_show_pip_button: boolean;
   readonly minimal_camera_show_source_label: boolean;
+  readonly minimal_camera_show_snapshot_button: boolean;
   readonly preview_page: PreviewPageConfig;
   readonly ptz_overlay_control: PtzOverlayControl;
   readonly recorded_media_player_type: RecordedMediaPlayerType;
@@ -231,16 +240,13 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "display_event_type_badges",
     "display_object_badges",
     "display_zone",
+    ...MINIMAL_CAMERA_BOOLEAN_KEYS,
     "edge_to_edge_phone",
     "event_rounded_corners",
     "event_rounded_corners_phone",
     "event_shadows",
     "event_shadows_phone",
     "highlight_camera_on_activity",
-    "minimal_camera_show_fullscreen_button",
-    "minimal_camera_show_mute_button",
-    "minimal_camera_show_pip_button",
-    "minimal_camera_show_source_label",
     "start_alert_takeover_on",
     "use_theme_video_background",
     "view_timelapse_on_thumbnail_hover",
@@ -443,18 +449,12 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       ? source.alert_detection_thumbnail_outline
       : "both";
   delete normalized.highlight_camera_on_activity;
-  normalized.minimal_camera_show_fullscreen_button =
-    source.minimal_camera_show_fullscreen_button !== false;
+  for (const key of MINIMAL_CAMERA_BOOLEAN_KEYS)
+    normalized[key] = source[key] !== false;
   normalized.minimal_camera_menu_position =
     source.minimal_camera_menu_position === "top_right"
       ? "top_right"
       : "top_left";
-  normalized.minimal_camera_show_mute_button =
-    source.minimal_camera_show_mute_button !== false;
-  normalized.minimal_camera_show_pip_button =
-    source.minimal_camera_show_pip_button !== false;
-  normalized.minimal_camera_show_source_label =
-    source.minimal_camera_show_source_label !== false;
   if (source.alert_detection_takeover === "off")
     normalized.start_alert_takeover_on = false;
   normalized.alert_detection_takeover =

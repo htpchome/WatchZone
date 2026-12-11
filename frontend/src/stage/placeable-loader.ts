@@ -3,7 +3,7 @@ import {
   CAMERA_SWITCHER_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
-  MINIMAL_CAMERA_MODULE_TYPE,
+  CAMERA_MINIMAL_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
   RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
@@ -115,8 +115,8 @@ const moduleLoaders = {
     load: () => import("./modules/camera").then(getModuleDefinition),
     placeholder: "camera",
   },
-  [MINIMAL_CAMERA_MODULE_TYPE]: {
-    load: () => import("./modules/minimal-camera").then(getModuleDefinition),
+  [CAMERA_MINIMAL_MODULE_TYPE]: {
+    load: () => import("./modules/camera-minimal").then(getModuleDefinition),
     placeholder: "camera",
   },
   [PANEL_MODULE_TYPE]: {

@@ -390,7 +390,7 @@ describe("layout composition", () => {
     expect(stageSet.designs).toHaveLength(1);
     const module = moduleAt(stageSet.designs[0]!, 0);
     expect(module).toMatchObject({
-      moduleType: "minimal_camera",
+      moduleType: "camera-minimal",
       config: {
         camera: { entityId: "camera.doorbell", title: "" },
         doubleTapAction: { action: "none" },

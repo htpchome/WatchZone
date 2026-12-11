@@ -169,6 +169,7 @@ describe("CameraOptics YAML configuration manager", () => {
           minimal_camera_show_mute_button: false,
           minimal_camera_show_pip_button: false,
           minimal_camera_show_source_label: false,
+          minimal_camera_show_snapshot_button: false,
           start_alert_takeover_on: true,
           view_timelapse_on_thumbnail_hover: false,
           cameras: [
@@ -219,6 +220,7 @@ describe("CameraOptics YAML configuration manager", () => {
       minimal_camera_show_mute_button: false,
       minimal_camera_show_pip_button: false,
       minimal_camera_show_source_label: false,
+      minimal_camera_show_snapshot_button: false,
       start_alert_takeover_on: true,
       view_timelapse_on_thumbnail_hover: false,
       cameras: [

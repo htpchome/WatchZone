@@ -18,9 +18,9 @@
             },
             "node": {
               "config": {},
-              "id": "minimal-camera-module",
+              "id": "camera-minimal-module",
               "kind": "module",
-              "moduleType": "minimal_camera"
+              "moduleType": "camera-minimal"
             }
           }
         ],
@@ -42,9 +42,9 @@
             },
             "node": {
               "config": {},
-              "id": "minimal-camera-module",
+              "id": "camera-minimal-module",
               "kind": "module",
-              "moduleType": "minimal_camera"
+              "moduleType": "camera-minimal"
             }
           }
         ],

@@ -57,6 +57,7 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_mute_button: true,
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
+      minimal_camera_show_snapshot_button: true,
       preview_page: {
         camera_groups: null,
         live: "alert",
@@ -337,6 +338,7 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_mute_button: true,
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
+      minimal_camera_show_snapshot_button: true,
     });
     expect(
       normalizeCardConfig({
@@ -344,12 +346,14 @@ describe("CameraOptics card configuration", () => {
         minimal_camera_show_mute_button: false,
         minimal_camera_show_pip_button: false,
         minimal_camera_show_source_label: false,
+        minimal_camera_show_snapshot_button: false,
       }),
     ).toMatchObject({
       minimal_camera_show_fullscreen_button: false,
       minimal_camera_show_mute_button: false,
       minimal_camera_show_pip_button: false,
       minimal_camera_show_source_label: false,
+      minimal_camera_show_snapshot_button: false,
     });
     expect(() =>
       normalizeCardConfig({ minimal_camera_show_pip_button: "false" }),

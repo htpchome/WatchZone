@@ -3504,7 +3504,7 @@ test("keeps minimal camera actions and media controls independent", async ({
     };
   });
 
-  const minimal = page.locator("wzc-minimal-camera");
+  const minimal = page.locator("wzc-camera-minimal");
   await expect(minimal).toBeVisible();
   await minimal.evaluate((element) => {
     element.style.setProperty("--wzc-camera-control-size", "1.875rem");
@@ -3690,6 +3690,37 @@ test("keeps minimal camera actions and media controls independent", async ({
           .minimalHassActionCount,
     ),
   ).toBe(0);
+  await minimal.evaluate(async (element) => {
+    const camera = element as HTMLElement & { _activeVideo: HTMLVideoElement };
+    const video = camera._activeVideo;
+    video.muted = true;
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("Snapshot fixture did not load"));
+      video.src = "/tests/browser/fixtures/recording.mp4";
+      video.load();
+    });
+  });
+  const snapshot = minimal.locator(
+    ".viewport > .control-menu .snapshot-control",
+  );
+  await expect(snapshot).toBeEnabled();
+  const downloadPromise = page.waitForEvent("download");
+  await snapshot.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^camera.front_.*\.jpg$/);
+  await expect(liveDialog).toBeHidden();
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { minimalHassActionCount: number })
+          .minimalHassActionCount,
+    ),
+  ).toBe(0);
+  await minimal.evaluate((element) =>
+    Object.assign(element, { showSnapshotButton: false }),
+  );
+  await expect(snapshot).toHaveCount(0);
 });
 
 test("blocks suspended Frigate playback in the minimal camera stage", async ({
@@ -3753,7 +3784,7 @@ test("blocks suspended Frigate playback in the minimal camera stage", async ({
     };
   });
 
-  const minimal = page.locator("wzc-minimal-camera");
+  const minimal = page.locator("wzc-camera-minimal");
   await expect(minimal.getByRole("status")).toContainText("Camera suspended");
   await expect(minimal.getByRole("status")).toContainText(
     "Resume this camera to restore live video.",
@@ -13579,6 +13610,9 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const interactions = editor.locator(
     'wzc-accordion-item[item-key="interactions"]',
   );
+  await expect(
+    editor.locator('wzc-accordion-item[item-key="mobile-and-touch"]'),
+  ).toHaveCount(0);
   await expect(interactions).toHaveCount(1);
   await interactions.locator("summary").click();
   const interactionForm = interactions.locator("ha-form.primary-interaction");
@@ -13650,6 +13684,17 @@ test("editor uses exclusive accordions and shared draft status", async ({
   );
   await minimalConfiguration.locator("summary").click();
   await expect(interactionForm).toHaveCount(0);
+  const snapshotSetting = minimalConfiguration.locator(
+    'ha-switch[aria-label="Take snapshot"]',
+  );
+  await expect(snapshotSetting).toHaveJSProperty("checked", true);
+  await snapshotSetting.evaluate((element) => {
+    (element as HTMLElement & { checked: boolean }).checked = false;
+    element.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
+    );
+  });
+  await expect(snapshotSetting).toHaveJSProperty("checked", false);
   await expect(
     minimalConfiguration.locator('ha-switch[aria-label="Show Source Label"]'),
   ).toHaveCount(1);

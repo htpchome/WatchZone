@@ -1,5 +1,6 @@
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
+  MINIMAL_CAMERA_BOOLEAN_KEYS,
   type CameraConfig,
   type CardConfig,
 } from "./config";
@@ -87,20 +88,11 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   if (config.alert_detection_thumbnail_outline === "both") {
     delete yaml.alert_detection_thumbnail_outline;
   }
-  if (config.minimal_camera_show_fullscreen_button !== false) {
-    delete yaml.minimal_camera_show_fullscreen_button;
+  for (const key of MINIMAL_CAMERA_BOOLEAN_KEYS) {
+    if (config[key] !== false) delete yaml[key];
   }
   if (config.minimal_camera_menu_position === "top_left") {
     delete yaml.minimal_camera_menu_position;
-  }
-  if (config.minimal_camera_show_mute_button !== false) {
-    delete yaml.minimal_camera_show_mute_button;
-  }
-  if (config.minimal_camera_show_pip_button !== false) {
-    delete yaml.minimal_camera_show_pip_button;
-  }
-  if (config.minimal_camera_show_source_label !== false) {
-    delete yaml.minimal_camera_show_source_label;
   }
   if (config.alert_detection_takeover === "both") {
     delete yaml.alert_detection_takeover;

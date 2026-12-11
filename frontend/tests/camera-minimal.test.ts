@@ -9,8 +9,8 @@ import type {
   ConnectionFactory,
   MediaConnection,
 } from "../src/core/media-session-manager";
-import "../src/stage/modules/minimal-camera/minimal-camera";
-import type { MinimalCameraModule } from "../src/stage/modules/minimal-camera/minimal-camera";
+import "../src/stage/modules/camera-minimal/camera-minimal";
+import type { CameraMinimalModule } from "../src/stage/modules/camera-minimal/camera-minimal";
 import {
   installTestMediaSessionManager,
   removeTestMediaSessionManager,
@@ -76,8 +76,8 @@ describe("minimal camera module", () => {
       ),
     );
     const camera = document.createElement(
-      "wzc-minimal-camera",
-    ) as MinimalCameraModule;
+      "wzc-camera-minimal",
+    ) as CameraMinimalModule;
     const requestUpdate = vi.spyOn(camera, "requestUpdate");
     camera.api = createApi();
     camera.available = true;
@@ -111,6 +111,26 @@ describe("minimal camera module", () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(requestUpdate).toHaveBeenCalledTimes(settledUpdateCount);
     expect(webRtcFactory).toHaveBeenCalledOnce();
+
+    camera.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".menu-toggle")
+      ?.click();
+    await camera.updateComplete;
+    const snapshot =
+      camera.shadowRoot?.querySelector<HTMLButtonElement>(".snapshot-control");
+    expect(snapshot?.disabled).toBe(false);
+    snapshot?.click();
+    await vi.waitFor(() => expect(objectUrl).toHaveBeenCalledOnce());
+    expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 640, 360);
+    expect(
+      camera.shadowRoot?.querySelector<HTMLDialogElement>(".live-dialog")?.open,
+    ).toBe(false);
+    camera.showSnapshotButton = false;
+    await camera.updateComplete;
+    expect(camera.shadowRoot?.querySelector(".snapshot-control")).toBeNull();
+    camera.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".menu-toggle")
+      ?.click();
 
     camera.shadowRoot
       ?.querySelector<HTMLButtonElement>(".interaction-surface")
@@ -167,7 +187,7 @@ describe("minimal camera module", () => {
     );
     expect(download?.textContent).toContain("Download Snapshot");
     download?.click();
-    await vi.waitFor(() => expect(objectUrl).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(objectUrl).toHaveBeenCalledTimes(2));
     expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 640, 360);
     camera.shadowRoot
       ?.querySelector<HTMLButtonElement>(".dialog-close")
@@ -232,10 +252,10 @@ describe("minimal camera module", () => {
           return () => undefined;
         }),
       };
-      const createCamera = (): MinimalCameraModule => {
+      const createCamera = (): CameraMinimalModule => {
         const camera = document.createElement(
-          "wzc-minimal-camera",
-        ) as MinimalCameraModule;
+          "wzc-camera-minimal",
+        ) as CameraMinimalModule;
         camera.api = api;
         camera.available = true;
         camera.camera = {
@@ -289,8 +309,8 @@ describe("minimal camera module", () => {
   it("opens its live dialog by default without treating controls as taps", async () => {
     vi.useFakeTimers();
     const camera = document.createElement(
-      "wzc-minimal-camera",
-    ) as MinimalCameraModule;
+      "wzc-camera-minimal",
+    ) as CameraMinimalModule;
     camera.camera = {
       connection: "home_assistant",
       entityId: "camera.front",
@@ -321,8 +341,8 @@ describe("minimal camera module", () => {
   it("keeps the control menu open until the menu button closes it", async () => {
     vi.useFakeTimers();
     const camera = document.createElement(
-      "wzc-minimal-camera",
-    ) as MinimalCameraModule;
+      "wzc-camera-minimal",
+    ) as CameraMinimalModule;
     camera.camera = {
       connection: "home_assistant",
       entityId: "camera.front",
@@ -352,8 +372,8 @@ describe("minimal camera module", () => {
   it("uses the configured double-tap action instead of also firing tap", async () => {
     vi.useFakeTimers();
     const camera = document.createElement(
-      "wzc-minimal-camera",
-    ) as MinimalCameraModule;
+      "wzc-camera-minimal",
+    ) as CameraMinimalModule;
     camera.camera = {
       connection: "home_assistant",
       entityId: "camera.front",
