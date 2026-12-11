@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const recordedVideoPlayerStyles = css`
   :host {
@@ -24,9 +25,11 @@ export const recordedVideoPlayerStyles = css`
   :host([transport-overlay]) {
     position: relative;
     block-size: 100%;
+    container: recorded-player / inline-size;
   }
   :host([transport-overlay]) .player-frame {
     position: relative;
+    z-index: 2;
     block-size: 100%;
     border-radius: inherit;
   }
@@ -53,31 +56,70 @@ export const recordedVideoPlayerStyles = css`
 
   .details-viewport {
     position: absolute;
-    inset-block-start: 100%;
+    inset-block-start: calc(100% - var(--wzc-recorded-details-radius, 0px));
     inset-inline: 0;
-    overflow: hidden;
+    /* Clip the upward-moving panel at its seam while preserving side/bottom
+       shadows. Only the panel itself contributes interactive hit targets. */
+    clip-path: inset(0 -100vmax -100vmax);
     visibility: hidden;
-    border-radius: inherit;
-    z-index: 3;
+    z-index: 1;
   }
   .details-panel {
     box-sizing: border-box;
-    max-block-size: var(--wzc-recorded-details-max-height, 60vh);
-    overflow: auto;
-    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    max-block-size: calc(
+      var(--wzc-recorded-details-max-height, 60vh) +
+        var(--wzc-recorded-details-radius, 0px)
+    );
     background: var(--wzc-task-dialog-background);
     color: var(--wzc-color-text-1);
-    border-radius: inherit;
-    box-shadow: var(--wzc-dialog-shadow);
+    border: 1px solid var(--wzc-color-border);
+    border-block-start: 0;
+    border-radius: 0 0 var(--wzc-recorded-details-radius, 0px)
+      var(--wzc-recorded-details-radius, 0px);
+    box-shadow: var(--wzc-recorded-details-shadow, none);
   }
-  .details-header {
-    position: sticky;
-    inset-block-start: 0;
+  .details-content {
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block-start: var(--wzc-recorded-details-radius, 0px);
+  }
+  .details-footer {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
     align-items: center;
-    background: var(--wzc-task-dialog-background);
-    z-index: 2;
+    flex: none;
+    gap: 4px;
+    padding-inline: 8px;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+    overflow: hidden;
+  }
+  .details-close {
+    justify-self: start;
+  }
+  .details-footer .details-actions {
+    justify-self: end;
+    padding: 0;
+  }
+  @container recorded-player (max-width: ${responsiveWidths.compact}) {
+    .details-footer {
+      grid-template-columns: 44px minmax(0, 1fr);
+    }
+    .details-close {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .details-footer .details-actions {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .details-footer .wzc-bottom-sheet-handle {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
   .wzc-bottom-sheet-handle {
     block-size: 44px;

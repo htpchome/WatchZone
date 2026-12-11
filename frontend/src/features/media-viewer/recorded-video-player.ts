@@ -482,14 +482,16 @@ export class RecordedVideoPlayer extends LitElement {
           @keydown=${this._handleDetailsKeyDown}
           @pointerdown=${stopPropagation} @dblclick=${stopPropagation} @click=${stopPropagation}
         ><section class="details-panel" aria-label=${this.localize("media_player.information")}>
-          <div class="details-header">
+          <div class="details-content">
+            ${this._renderRecordingTools()}
+            <slot name="media-information"></slot>
+          </div>
+          <footer class="details-footer">
             <button class="details-action details-close" type="button"
               title=${this.localize("media_player.close")} aria-label=${this.localize("media_player.close")}
               @click=${() => this._detailsSheet.requestClose()}
             >${renderIcon("close")}</button>
             ${renderBottomSheetHandle(this._detailsSheet)}
-          </div>
-          <slot name="media-information"></slot>
           <div class="details-actions">
             ${
               timeline && !this.hideRecordingTools
@@ -500,14 +502,18 @@ export class RecordedVideoPlayer extends LitElement {
             ><ha-icon icon="mdi:filmstrip" aria-hidden="true"></ha-icon></button>`
                 : null
             }
-            <button class="details-action" type="button"
+            ${
+              !this.request?.actions?.variants?.snapshot
+                ? staticHtml`<button class="details-action" type="button"
               title=${this.localize("camera.take_snapshot")} aria-label=${this.localize("camera.take_snapshot")}
               ?disabled=${this._playbackLoading || this._playbackFailed || this._snapshotPending}
               @click=${() => this._saveSnapshot()}
-            >${renderIcon("camera")}</button>
+            >${renderIcon("camera")}</button>`
+                : null
+            }
             <slot name="media-actions"></slot>
           </div>
-          ${this._renderRecordingTools()}
+          </footer>
         </section></div>`
         : this._renderRecordingTools()
     }`;

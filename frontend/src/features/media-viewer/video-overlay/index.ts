@@ -229,17 +229,29 @@ export class RecordedMediaVideoOverlay extends LitElement {
     const dialog = this._dialog();
     const bounds = this._anchor()?.getActiveCameraStageRect();
     if (!dialog || !bounds) return;
+    const appearance = this._anchor()?.getActiveCameraStageAppearance?.();
+    const radius =
+      appearance?.rounded === false ? "0px" : "var(--wzc-live-radius)";
     Object.assign(dialog.style, {
-      borderRadius:
-        this._anchor()?.getActiveCameraStageRounded?.() === false
-          ? "0px"
-          : "var(--wzc-live-radius)",
+      borderRadius: radius,
       left: `${bounds.left}px`,
       top: `${bounds.top}px`,
       width: `${bounds.width}px`,
       height: `${bounds.height}px`,
-      "--wzc-recorded-details-max-height": `${Math.max(120, window.innerHeight - bounds.bottom - 8)}px`,
     });
+    dialog.style.setProperty("--wzc-recorded-details-radius", radius);
+    dialog.style.setProperty(
+      "--wzc-recorded-details-shadow",
+      appearance?.shadow === "none"
+        ? "none"
+        : appearance?.shadow === "small"
+          ? "var(--wzc-shadow-small)"
+          : "var(--wzc-live-shadow)",
+    );
+    dialog.style.setProperty(
+      "--wzc-recorded-details-max-height",
+      `${Math.max(120, window.innerHeight - bounds.bottom - 8)}px`,
+    );
   };
 
   private _anchor(): RecordedMediaCameraAnchor | undefined {

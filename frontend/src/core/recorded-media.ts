@@ -184,7 +184,10 @@ declare global {
 /** Card-owned geometry for a recorded presentation covering its live Camera. */
 export interface RecordedMediaCameraAnchor extends HTMLElement {
   getActiveCameraStageRect(): DOMRectReadOnly | undefined;
-  getActiveCameraStageRounded?(): boolean | undefined;
+  getActiveCameraStageAppearance?(): {
+    readonly rounded?: boolean;
+    readonly shadow?: "medium" | "none" | "small";
+  };
   setActiveCameraStageSize(size: {
     readonly heightRatio: number;
     readonly resized: boolean;

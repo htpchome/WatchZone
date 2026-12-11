@@ -445,10 +445,32 @@ test("details drawer overlays surrounding content and reuses recording tools wit
     .toBe(0);
   const cameraBounds = (await shell.locator("dialog").boundingBox())!;
   const drawerBounds = (await drawer.boundingBox())!;
-  expect(drawerBounds.y).toBeCloseTo(cameraBounds.y + cameraBounds.height, 0);
+  const radius = await shell
+    .locator("dialog")
+    .evaluate((el) => parseFloat(getComputedStyle(el).borderBottomLeftRadius));
+  expect(drawerBounds.y).toBeCloseTo(
+    cameraBounds.y + cameraBounds.height - radius,
+    0,
+  );
   expect(drawerBounds.width).toBeCloseTo(cameraBounds.width, 0);
   expect(await stageHeight(page)).toBe(before);
   await expect(player.locator("wzc-recording-scrubber")).toBeVisible();
+  const scrubber = (await player
+    .locator("wzc-recording-scrubber")
+    .boundingBox())!;
+  const information = (await player
+    .locator("wzc-recorded-media-information")
+    .boundingBox())!;
+  const footer = (await player.locator(".details-footer").boundingBox())!;
+  expect(scrubber.y).toBeGreaterThanOrEqual(
+    cameraBounds.y + cameraBounds.height,
+  );
+  expect(scrubber.y).toBeLessThan(information.y);
+  expect(footer.y).toBeGreaterThan(information.y);
+  await expect(player.locator(".details-footer .details-close")).toBeVisible();
+  await expect(
+    player.locator(".details-footer .wzc-bottom-sheet-handle"),
+  ).toBeVisible();
   await expect(
     player.locator("wzc-recorded-media-information .information"),
   ).toBeVisible();
@@ -542,4 +564,80 @@ test("details drawer closes from its close button and upward swipe without repla
   await expect(drawer).toHaveAttribute("inert", "");
   await expect(toggle).toBeFocused();
   expect(await video!.evaluate((el) => el.isConnected)).toBe(true);
+});
+
+test("drawer joins behind Camera's corners and retains its configured settled shadow and borders", async ({
+  page,
+}) => {
+  await open(page);
+  const shell = page.locator(shellSelector);
+  const player = shell.locator("wzc-recorded-video-player");
+  await player.locator('[data-control="toggle_details"]').click();
+  const panel = player.locator(".details-panel");
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+      ),
+    )
+    .toBe(0);
+  for (const [rounded, shadow] of [
+    [true, "medium"],
+    [true, "small"],
+    [false, "none"],
+  ] as const) {
+    await page.locator("wzc-camera").evaluate(
+      async (el, appearance) => {
+        const camera = el as HTMLElement & {
+          roundedCorners: boolean;
+          shadowStyle: string;
+          updateComplete: Promise<unknown>;
+        };
+        camera.roundedCorners = appearance.rounded;
+        camera.shadowStyle = appearance.shadow;
+        await camera.updateComplete;
+        window.dispatchEvent(new Event("resize"));
+      },
+      { rounded, shadow },
+    );
+    const camera = page.locator("wzc-camera .camera-carousel");
+    await expect
+      .poll(() => panel.evaluate((el) => getComputedStyle(el).boxShadow))
+      .toBe(await camera.evaluate((el) => getComputedStyle(el).boxShadow));
+    await expect(panel).toHaveCSS("border-top-left-radius", "0px");
+    await expect(panel).toHaveCSS("border-top-right-radius", "0px");
+    await expect(panel).toHaveCSS(
+      "border-bottom-left-radius",
+      await camera.evaluate(
+        (el) => getComputedStyle(el).borderBottomLeftRadius,
+      ),
+    );
+    for (const side of ["left", "right", "bottom"])
+      await expect(panel).toHaveCSS(`border-${side}-width`, "1px");
+    await expect(panel).toHaveCSS("border-top-width", "0px");
+    const seam = (await shell.locator("dialog").boundingBox())!;
+    const bounds = (await panel.boundingBox())!;
+    expect(bounds.y).toBeLessThanOrEqual(seam.y + seam.height);
+    expect(bounds.y + bounds.height).toBeGreaterThan(seam.y + seam.height);
+  }
+  await page.setViewportSize({ width: 360, height: 1000 });
+  await expect
+    .poll(() => panel.evaluate((el) => el.clientWidth))
+    .toBeLessThanOrEqual(360);
+  const targets = await Promise.all(
+    [".details-close", ".wzc-bottom-sheet-handle", ".details-actions"].map(
+      (selector) => player.locator(selector).boundingBox(),
+    ),
+  );
+  for (let i = 0; i < targets.length; i++)
+    for (let j = i + 1; j < targets.length; j++) {
+      const a = targets[i]!;
+      const b = targets[j]!;
+      expect(
+        a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y,
+      ).toBe(true);
+    }
 });
