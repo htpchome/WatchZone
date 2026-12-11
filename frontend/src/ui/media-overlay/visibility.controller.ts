@@ -208,7 +208,7 @@ export class MediaOverlayVisibilityController implements ReactiveController {
   public readonly handleFocusIn = (event: FocusEvent): void => {
     if (!this._interactionEnabled) return;
     if (this._pointerFocusPending) return;
-    const target = event.target;
+    const target = event.composedPath?.()[0] ?? event.target;
     // Only keyboard-visible focus may hold an overlay. Pointer-created focus
     // is deliberately transient, especially on touch browsers.
     if (target instanceof HTMLElement && !target.matches(":focus-visible")) {

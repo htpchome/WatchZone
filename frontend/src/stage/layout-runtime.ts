@@ -457,7 +457,14 @@ export class LayoutRuntime implements ReactiveController {
       this.#activeStackModules.get(node.id) ?? node.children[0]?.id;
     const active = node.children.find(({ id }) => id === activeId);
     if (node.presentation === "carousel")
-      return this.#carousel?.render(node, placementStyle, activeId) ?? html``;
+      return (
+        this.#carousel?.render(
+          node,
+          placementStyle,
+          activeId,
+          this.#records.get(node.targetModuleId ?? "")?.element,
+        ) ?? html``
+      );
     return html`<div
       class=${`stage-placement stage-stack${node.presentation === "tabs" && node.children.length > 1 ? " stage-stack-with-tabs" : ""}${
         this.#optionalContexts.auxiliaryPresentation?.anyOpen

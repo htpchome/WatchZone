@@ -10,6 +10,8 @@ export const recordedVideoTransportStyles = css`
     container-type: inline-size;
     inline-size: 100%;
     color: var(--wzc-recorded-transport-color);
+    background: var(--wzc-recorded-transport-background);
+    box-shadow: var(--wzc-media-overlay-shadow);
   }
 
   :host([viewport-edge]) {
@@ -31,9 +33,21 @@ export const recordedVideoTransportStyles = css`
     inline-size: 100%;
     padding: var(--wzc-recorded-transport-padding);
     color: inherit;
-    background: var(--wzc-recorded-transport-background);
+    background: transparent;
     border-radius: 0;
-    box-shadow: var(--wzc-media-overlay-shadow);
+  }
+
+  .resize-handle {
+    display: flex;
+    justify-content: center;
+    block-size: 24px;
+  }
+
+  .resize-handle slot,
+  ::slotted(slot) {
+    display: flex;
+    justify-content: center;
+    inline-size: 100%;
   }
 
   .transport-button {

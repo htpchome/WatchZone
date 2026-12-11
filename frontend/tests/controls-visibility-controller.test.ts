@@ -218,6 +218,31 @@ describe("media overlay visibility controller", () => {
     expect(controller.visible).toBe(false);
   });
 
+  it("keeps keyboard focus inside a nested control shadow root visible", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    const button = document.createElement("button");
+    root.append(button);
+    vi.spyOn(button, "matches").mockReturnValue(true);
+    const controller = new MediaOverlayVisibilityController(new TestHost(), {
+      hideAfterDelayWhileHovered: true,
+    });
+    controller.handleFocusIn({
+      target: host,
+      composedPath: () => [button, root, host],
+    } as unknown as FocusEvent);
+    controller.reveal();
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS * 2);
+    expect(controller.visible).toBe(true);
+    controller.handleFocusOut({
+      currentTarget: host,
+      relatedTarget: null,
+    } as unknown as FocusEvent);
+    vi.advanceTimersByTime(MEDIA_OVERLAY_HIDE_DELAY_MS);
+    expect(controller.visible).toBe(false);
+  });
+
   it("cleans up a pending timer on disconnect", () => {
     vi.useFakeTimers();
     const controller = new MediaOverlayVisibilityController(new TestHost());

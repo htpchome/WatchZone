@@ -108,6 +108,7 @@ export class RecordedMediaVideoOverlay extends LitElement {
   private _renderResizeHandle(): unknown {
     return html`<button
       class="stage-resize-handle"
+      slot="media-resize-handle"
       type="button"
       role="slider"
       aria-label=${this.localize("camera.stage_height")}

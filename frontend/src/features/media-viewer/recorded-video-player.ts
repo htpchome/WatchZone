@@ -67,7 +67,12 @@ import {
   captureVideoFrame,
   downloadSnapshot,
 } from "../../ui/media-overlay/frame-capture";
-import { OwnedMotion, reducedMotionRequested } from "../../ui/motion";
+import {
+  OwnedMotion,
+  reducedMotionRequested,
+  motionDurations,
+  motionEasings,
+} from "../../ui/motion";
 import { RecordedMediaPlaybackController } from "./recorded-media-playback.controller";
 import { recordedVideoPlayerStyles } from "./recorded-video-player.styles";
 import {
@@ -235,14 +240,16 @@ export class RecordedVideoPlayer extends LitElement {
   private _snapshotPending = false;
   private readonly _loadingSpinnerMotion = new OwnedMotion();
   private _loadingSpinnerElement?: HTMLElement;
-  private readonly _overlay = new MediaOverlayVisibilityController(this);
-  private readonly _zoom = new ZoomController(this, {
-    onActivation: (input) =>
-      input === "touch"
-        ? this._overlay.revealFromTouch()
-        : this._overlay.reveal(),
-    onTouchInteraction: () => this._overlay.revealFromTouch(),
-  });
+  private readonly _overlay: MediaOverlayVisibilityController;
+  private readonly _zoom: ZoomController;
+  private readonly _transportMotion = new OwnedMotion();
+  private _transportElement?: HTMLElement;
+  private _transportVisible?: boolean;
+  private _transportStarted = false;
+  private _loadingOverlayRelease?: (options?: {
+    readonly scheduleHide?: boolean;
+  }) => void;
+  private _transportInteractionRelease?: () => void;
   private readonly _playback = new RecordedMediaPlaybackController(
     () => this.api,
     () => this._reportError(),
@@ -269,6 +276,35 @@ export class RecordedVideoPlayer extends LitElement {
     (intent) => this._dispatchExport(intent),
   );
 
+  public constructor() {
+    super();
+    const transportOverlay = () => this.controlsMode === "transport-overlay";
+    this._overlay = new MediaOverlayVisibilityController(this, {
+      get hideAfterDelayWhileHovered() {
+        return transportOverlay();
+      },
+      get revealOnPointerDown() {
+        return !transportOverlay();
+      },
+    });
+    this._zoom = new ZoomController(this, {
+      get deferSingleActivation() {
+        return transportOverlay();
+      },
+      onActivation: (input, doubleActivation) => {
+        if (this.controlsMode === "transport-overlay") {
+          if (doubleActivation) this._overlay.dismissFromSurface();
+          else this._overlay.toggleFromSurface(input);
+        } else if (input === "touch") this._overlay.revealFromTouch();
+        else this._overlay.reveal();
+      },
+      onTouchInteraction: () =>
+        this.controlsMode === "transport-overlay"
+          ? this._overlay.revealFromTouchGesture()
+          : this._overlay.revealFromTouch(),
+    });
+  }
+
   public connectedCallback(): void {
     super.connectedCallback();
     document.addEventListener("fullscreenchange", this._syncControlState);
@@ -281,6 +317,13 @@ export class RecordedVideoPlayer extends LitElement {
       "webkitfullscreenchange",
       this._syncControlState,
     );
+    this._transportMotion.cancel();
+    this._transportElement = undefined;
+    this._transportVisible = undefined;
+    this._loadingOverlayRelease?.({ scheduleHide: false });
+    this._loadingOverlayRelease = undefined;
+    this._transportInteractionRelease?.();
+    this._transportInteractionRelease = undefined;
     this._loadingSpinnerMotion.cancel();
     this._loadingSpinnerElement = undefined;
     this._stopRateAcceleration();
@@ -299,10 +342,7 @@ export class RecordedVideoPlayer extends LitElement {
     const castSupported = remotePlaybackSupported(video);
     const airplaySupported =
       this._remotePlaybackSourceAvailable && airPlaySupported(video, true);
-    return staticHtml`<div class="player-frame">
-      <div
-        class=${`viewport${this._playbackFailed ? " playback-unavailable" : ""}`}
-        tabindex="0"
+    return staticHtml`<div class="player-frame"
         @pointerenter=${this._overlay.handlePointerEnter}
         @pointermove=${this._overlay.handlePointerMove}
         @pointerleave=${this._overlay.handlePointerLeave}
@@ -311,6 +351,11 @@ export class RecordedVideoPlayer extends LitElement {
         @pointercancel=${this._overlay.handlePointerEnd}
         @focusin=${this._overlay.handleFocusIn}
         @focusout=${this._overlay.handleFocusOut}
+
+>
+      <div
+        class=${`viewport${this._playbackFailed ? " playback-unavailable" : ""}`}
+        tabindex="0"
         aria-label=${this.localize("media_player.zoom_view", {
           percent: Math.round(this._zoom.scale * 100),
         })}
@@ -382,6 +427,13 @@ export class RecordedVideoPlayer extends LitElement {
         this.controlsMode !== "overlay" && !this._playbackFailed
           ? staticHtml`<${transportTag}
         class="transport-row"
+        ?inert=${this.controlsMode === "transport-overlay" && !this._overlay.visible}
+        aria-hidden=${String(this.controlsMode === "transport-overlay" && !this._overlay.visible)}
+        .controlsVisible=${this.controlsMode !== "transport-overlay" || this._overlay.visible}
+        @pointerdown=${this._handleTransportPointerDown}
+        @pointerup=${this._handleTransportPointerEnd}
+        @pointercancel=${this._handleTransportPointerEnd}
+        .resizeHandle=${this.controlsMode === "transport-overlay" && !this._fullscreenActive}
         .currentTime=${this._currentTime}
         .airPlaySupported=${airplaySupported}
         .castSupported=${castSupported}
@@ -397,12 +449,15 @@ export class RecordedVideoPlayer extends LitElement {
         .volume=${this._volume}
         .volumeControllable=${this._volumeControllable}
         @${transportEvent}=${this._handleTransport}
-      ></${transportTag}>`
+      >${this.controlsMode === "transport-overlay" ? staticHtml`<slot name="media-resize-handle" slot="resize-handle"></slot>` : null}</${transportTag}>`
           : null
       }
     </div>
-    <slot name="media-resize-handle"></slot>
-    <div class="recording-tools">
+    ${this.controlsMode !== "transport-overlay" ? staticHtml`<slot name="media-resize-handle"></slot>` : null}
+    ${
+      this.controlsMode === "transport-overlay"
+        ? null
+        : staticHtml`<div class="recording-tools">
     ${
       timeline &&
       !this._playbackFailed &&
@@ -502,7 +557,8 @@ export class RecordedVideoPlayer extends LitElement {
             @${recordingSegmentManagerEvent}=${this._handleSegmentManager}
           ></${recordingSegmentManagerTag}>`
         : null
-    }</div>`;
+    }</div>`
+    }`;
   }
 
   protected firstUpdated(): void {
@@ -517,8 +573,9 @@ export class RecordedVideoPlayer extends LitElement {
       this.controlsMode === "transport-overlay",
     );
     this.toggleAttribute("overlay-controls", overlay);
-    this._overlay.setActive(overlay && this.controlsEnabled);
-    this._overlay.setInteractionEnabled(overlay && this.controlsEnabled);
+    const transient = overlay || this.controlsMode === "transport-overlay";
+    this._overlay.setActive(transient && this.controlsEnabled);
+    this._overlay.setInteractionEnabled(transient && this.controlsEnabled);
     if (
       changed.has("request") &&
       !sameHistoryRecording(
@@ -526,6 +583,9 @@ export class RecordedVideoPlayer extends LitElement {
         this.request,
       )
     ) {
+      this._transportStarted = false;
+      this._loadingOverlayRelease?.({ scheduleHide: false });
+      this._loadingOverlayRelease = undefined;
       this._initialPositionApplied = false;
       this._pendingTimestamp = undefined;
       this._playbackLoading = true;
@@ -544,6 +604,16 @@ export class RecordedVideoPlayer extends LitElement {
       this._zoom.configure(this.request?.id);
       this._segment.configure(this.request?.timeline);
     }
+    if (
+      this.controlsMode === "transport-overlay" &&
+      !this._transportStarted &&
+      this.request
+    )
+      this._loadingOverlayRelease ??= this._overlay.hold();
+    else if (this.controlsMode !== "transport-overlay") {
+      this._loadingOverlayRelease?.({ scheduleHide: false });
+      this._loadingOverlayRelease = undefined;
+    }
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -560,6 +630,7 @@ export class RecordedVideoPlayer extends LitElement {
       } else void this._loadRequest();
     }
     this._syncLoadingSpinner();
+    this._syncTransportVisibility();
     this._observeMediaPresentation();
     refreshNativePictureInPictureSuppression(this._video());
   }
@@ -594,7 +665,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   private _observeMediaPresentation(): void {
-    this._overlay.attach(this._viewport());
+    this._overlay.attach(this._playerFrame());
     this._zoom.attach(
       this._viewport(),
       this._playbackFailed && this._loadedFallbackImage
@@ -760,6 +831,12 @@ export class RecordedVideoPlayer extends LitElement {
   };
 
   private readonly _handleDiagnosticPlaying = (): void => {
+    if (this.controlsMode === "transport-overlay" && !this._transportStarted) {
+      this._transportStarted = true;
+      this._loadingOverlayRelease?.();
+      this._loadingOverlayRelease = undefined;
+      this._overlay.reveal();
+    }
     if (this._diagnosticBufferStarted !== undefined) {
       this._playback.recordDiagnostic("recorded_resumed", {
         elapsed_ms: performance.now() - this._diagnosticBufferStarted,
@@ -1076,6 +1153,7 @@ export class RecordedVideoPlayer extends LitElement {
     event: CustomEvent<RecordedVideoTransportEventDetail>,
   ): void => {
     event.stopPropagation();
+    if (this.controlsMode === "transport-overlay") this._overlay.reveal();
     const { action, value } = event.detail;
     if (action === "airplay") this._openAirPlayPicker();
     else if (action === "cast") void this._openCastPicker();
@@ -1087,6 +1165,70 @@ export class RecordedVideoPlayer extends LitElement {
     } else if (action === "seek" && value !== undefined) this._seek(value);
     else if (action === "volume" && value !== undefined) this._setVolume(value);
   };
+
+  private readonly _handleTransportPointerDown = Object.assign(
+    (event: PointerEvent): void => {
+      if (this.controlsMode !== "transport-overlay") return;
+      this._overlay.handlePointerDown(event);
+      this._transportInteractionRelease ??= this._overlay.hold();
+    },
+    { capture: true },
+  );
+
+  private readonly _handleTransportPointerEnd = Object.assign(
+    (event: PointerEvent): void => {
+      this._transportInteractionRelease?.();
+      this._transportInteractionRelease = undefined;
+      const target = event.composedPath()[0];
+      if (event.pointerType === "touch" && target instanceof HTMLElement)
+        target.blur();
+    },
+    { capture: true },
+  );
+
+  private _syncTransportVisibility(): void {
+    const element =
+      this.controlsMode === "transport-overlay"
+        ? (this.renderRoot.querySelector<HTMLElement>(".transport-row") ??
+          undefined)
+        : undefined;
+    const visible = this._overlay.visible;
+    if (
+      element === this._transportElement &&
+      visible === this._transportVisible
+    )
+      return;
+    const first = element !== this._transportElement;
+    this._transportMotion.stop();
+    this._transportElement = element;
+    this._transportVisible = visible;
+    if (!element) return;
+    const target = visible ? "translateY(0%)" : "translateY(100%)";
+    element.style.visibility = "visible";
+    if (first) {
+      element.style.transform = target;
+      if (!visible) element.style.visibility = "hidden";
+      return;
+    }
+    this._transportMotion.start(
+      element,
+      { transform: target },
+      {
+        duration: motionDurations.settle,
+        ease: motionEasings.standard,
+        onComplete: () => {
+          if (
+            element !== this._transportElement ||
+            visible !== this._transportVisible
+          )
+            return;
+          this._transportMotion.cancel();
+          element.style.transform = target;
+          element.style.visibility = visible ? "visible" : "hidden";
+        },
+      },
+    );
+  }
 
   private _syncMediaCapabilities(): void {
     const controllable = mediaElementVolumeControllable(this._video());

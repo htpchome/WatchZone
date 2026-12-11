@@ -37,15 +37,9 @@ export const recordedVideoPlayerStyles = css`
     inset-block-start: 52px;
   }
   :host([transport-overlay]) .transport-row {
+    z-index: 2;
     position: absolute;
-    inset: auto 0 var(--wzc-recorded-overlay-handle-space, 0px);
-  }
-  :host([transport-overlay]) .recording-tools {
-    position: absolute;
-    inset: auto 0 calc(44px + var(--wzc-recorded-overlay-handle-space, 0px));
-    max-block-size: 40%;
-    overflow: auto;
-    background: var(--wzc-recorded-transport-background);
+    inset: auto 0 0;
   }
 
   .overlay-controls {

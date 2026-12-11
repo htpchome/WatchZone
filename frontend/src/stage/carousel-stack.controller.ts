@@ -88,14 +88,19 @@ export class CarouselStackController {
     node: StageStackNode,
     style: string,
     activeId?: string,
+    camera?: HTMLElement,
   ): TemplateResult {
     const open = this.openStacks.has(node.id);
     const active = node.children.find(({ id }) => id === activeId);
     const owner = this._owner;
     const state = owner.navigation.state(node.id);
+    const rounded = (
+      camera as (HTMLElement & { roundedCorners?: boolean }) | undefined
+    )?.roundedCorners;
+    const radius = rounded === false ? "0px" : "var(--wzc-live-radius)";
     return staticHtml`<${carouselTag}
       class="stage-placement stage-carousel" data-layout-node=${node.id} data-media-touch-ignore
-      style=${`${style};${carouselStackInlineStyles}`} .open=${open} .activeId=${activeId}
+      style=${`${style};${carouselStackInlineStyles};border-radius:${radius};clip-path:inset(0 round ${radius})`} .open=${open} .activeId=${activeId}
       .handleVisible=${owner.cameraSession.session?.overlayVisible === true}
       @pointerenter=${this._interaction.handlePointerEnter}
       @pointerleave=${this._interaction.handlePointerLeave}

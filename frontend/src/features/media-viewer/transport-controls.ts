@@ -36,6 +36,8 @@ export interface RecordedVideoTransportEventDetail {
 export class RecordedVideoTransport extends LitElement {
   public static properties = {
     currentTime: { attribute: false, type: Number },
+    resizeHandle: { attribute: false, type: Boolean },
+    controlsVisible: { attribute: false, type: Boolean },
     airPlaySupported: { attribute: false, type: Boolean },
     castSupported: { attribute: false, type: Boolean },
     duration: { attribute: false, type: Number },
@@ -57,6 +59,8 @@ export class RecordedVideoTransport extends LitElement {
     _volumeExpanded: { state: true },
   };
 
+  public controlsVisible = true;
+  public resizeHandle = false;
   public airPlaySupported = false;
   public castSupported = false;
   public currentTime = 0;
@@ -100,192 +104,200 @@ export class RecordedVideoTransport extends LitElement {
       : Math.max(0, Math.min(1, this.volume));
     const volumeProgress = displayedVolume * 100;
     return html`<div
-      class="transport"
-      role="toolbar"
-      aria-label=${this.localize("media_player.controls")}
-      @click=${stopPropagation}
-      @keydown=${this._handleKeyDown}
-      @pointerdown=${this._beginPointerInteraction}
-      @pointerup=${this._endPointerInteraction}
-      @pointercancel=${this._endPointerInteraction}
-    >
-      <button
-        class="transport-button"
-        type="button"
-        data-control="toggle_play"
-        title=${this.localize(
-          this.paused ? "media_player.play" : "media_player.pause",
-        )}
-        aria-label=${this.localize(
-          this.paused ? "media_player.play" : "media_player.pause",
-        )}
-        @pointerup=${releaseTouchFocus}
-        @click=${() => this._dispatch("toggle_play")}
-      >
-        ${renderIcon(this.paused ? "play" : "pause")}
-      </button>
-      <input
-        class="timeline"
-        type="range"
-        min="0"
-        max=${String(duration)}
-        step="0.01"
-        .value=${String(currentTime)}
-        style=${rangeProgressStyle(timelineProgress)}
-        aria-label=${this.localize("media_player.seek")}
-        aria-valuetext=${timeLabel}
-        @input=${this._previewSeek}
-        @change=${this._commitSeek}
-      />
-      <output class="time" aria-hidden="true">${timeLabel}</output>
-      <div
-        class=${`audio-control${this.muted ? " muted" : ""}${
-          this._volumeExpanded ? " volume-expanded" : ""
-        }`}
+        class="transport"
+        role="toolbar"
+        aria-label=${this.localize("media_player.controls")}
+        @click=${stopPropagation}
+        @keydown=${this._handleKeyDown}
+        @pointerdown=${this._beginPointerInteraction}
+        @pointerup=${this._endPointerInteraction}
+        @pointercancel=${this._endPointerInteraction}
       >
         <button
-          class="transport-button volume-toggle"
+          class="transport-button"
           type="button"
-          data-control="toggle_mute"
+          data-control="toggle_play"
           title=${this.localize(
-            this.muted ? "media_player.unmute" : "media_player.mute",
+            this.paused ? "media_player.play" : "media_player.pause",
           )}
           aria-label=${this.localize(
-            this.muted ? "media_player.unmute" : "media_player.mute",
+            this.paused ? "media_player.play" : "media_player.pause",
           )}
-          aria-expanded=${ifDefined(
-            this.volumeControllable
-              ? this._volumeExpanded
-                ? "true"
-                : "false"
-              : undefined,
-          )}
-          @pointerdown=${this._handleVolumePointerDown}
-          @pointerup=${this._volumePress.handlePointerUp}
-          @pointercancel=${this._volumePress.handlePointerCancel}
-          @click=${this._handleVolumeClick}
-        >
-          ${renderIcon(
-            this.muted || this.volume === 0 ? "volumeOff" : "volumeOn",
-          )}
-        </button>
-        ${
-          this.volumeControllable
-            ? html`<div
-                class="volume-popover"
-                @pointerenter=${this._beginPopoverHover}
-                @pointerleave=${this._endPopoverHover}
-              >
-                <input
-                  class="volume"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  .value=${String(displayedVolume)}
-                  style=${rangeProgressStyle(volumeProgress)}
-                  aria-label=${this.localize("media_player.volume")}
-                  @pointerdown=${this._beginPopoverInteraction}
-                  @pointerup=${this._endPopoverInteraction}
-                  @pointercancel=${this._endPopoverInteraction}
-                  @focusin=${this._restartPopoverDismissTimer}
-                  @input=${this._changeVolume}
-                />
-              </div>`
-            : null
-        }
-      </div>
-      <button
-        class="transport-button"
-        type="button"
-        data-control="fullscreen"
-        title=${this.localize(
-          this.fullscreenActive
-            ? "media_player.exit_fullscreen"
-            : "media_player.enter_fullscreen",
-        )}
-        aria-label=${this.localize(
-          this.fullscreenActive
-            ? "media_player.exit_fullscreen"
-            : "media_player.enter_fullscreen",
-        )}
-        ?disabled=${!this.fullscreenSupported}
-        @pointerup=${releaseTouchFocus}
-        @click=${() => this._dispatch("fullscreen")}
-      >
-        ${renderIcon(this.fullscreenActive ? "fullscreenExit" : "fullscreen")}
-      </button>
-      <div class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}>
-        <button
-          class="transport-button more-toggle"
-          type="button"
-          data-control="more"
-          title=${this.localize("media_player.more_actions")}
-          aria-label=${this.localize("media_player.more_actions")}
-          aria-haspopup="menu"
-          aria-expanded=${this._moreExpanded ? "true" : "false"}
           @pointerup=${releaseTouchFocus}
-          @click=${this._toggleMoreMenu}
+          @click=${() => this._dispatch("toggle_play")}
         >
-          ${renderIcon("dotsVertical")}
+          ${renderIcon(this.paused ? "play" : "pause")}
         </button>
+        <input
+          class="timeline"
+          type="range"
+          min="0"
+          max=${String(duration)}
+          step="0.01"
+          .value=${String(currentTime)}
+          style=${rangeProgressStyle(timelineProgress)}
+          aria-label=${this.localize("media_player.seek")}
+          aria-valuetext=${timeLabel}
+          @input=${this._previewSeek}
+          @change=${this._commitSeek}
+        />
+        <output class="time" aria-hidden="true">${timeLabel}</output>
         <div
-          class="more-popover"
-          role="menu"
-          @pointerenter=${this._beginPopoverHover}
-          @pointerleave=${this._endPopoverHover}
-          @focusin=${this._restartPopoverDismissTimer}
+          class=${`audio-control${this.muted ? " muted" : ""}${
+            this._volumeExpanded ? " volume-expanded" : ""
+          }`}
         >
           <button
-            class="transport-button"
+            class="transport-button volume-toggle"
             type="button"
-            role="menuitem"
-            data-control="picture_in_picture"
+            data-control="toggle_mute"
             title=${this.localize(
-              this.pictureInPictureActive
-                ? "media_player.exit_pip"
-                : "media_player.enter_pip",
+              this.muted ? "media_player.unmute" : "media_player.mute",
             )}
             aria-label=${this.localize(
-              this.pictureInPictureActive
-                ? "media_player.exit_pip"
-                : "media_player.enter_pip",
+              this.muted ? "media_player.unmute" : "media_player.mute",
             )}
-            ?disabled=${!this.pictureInPictureSupported}
-            @click=${() => this._selectMoreAction("picture_in_picture")}
+            aria-expanded=${ifDefined(
+              this.volumeControllable
+                ? this._volumeExpanded
+                  ? "true"
+                  : "false"
+                : undefined,
+            )}
+            @pointerdown=${this._handleVolumePointerDown}
+            @pointerup=${this._volumePress.handlePointerUp}
+            @pointercancel=${this._volumePress.handlePointerCancel}
+            @click=${this._handleVolumeClick}
           >
-            ${renderIcon("pipPopOut")}
+            ${renderIcon(
+              this.muted || this.volume === 0 ? "volumeOff" : "volumeOn",
+            )}
           </button>
+          ${
+            this.volumeControllable
+              ? html`<div
+                  class="volume-popover"
+                  @pointerenter=${this._beginPopoverHover}
+                  @pointerleave=${this._endPopoverHover}
+                >
+                  <input
+                    class="volume"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    .value=${String(displayedVolume)}
+                    style=${rangeProgressStyle(volumeProgress)}
+                    aria-label=${this.localize("media_player.volume")}
+                    @pointerdown=${this._beginPopoverInteraction}
+                    @pointerup=${this._endPopoverInteraction}
+                    @pointercancel=${this._endPopoverInteraction}
+                    @focusin=${this._restartPopoverDismissTimer}
+                    @input=${this._changeVolume}
+                  />
+                </div>`
+              : null
+          }
+        </div>
+        <button
+          class="transport-button"
+          type="button"
+          data-control="fullscreen"
+          title=${this.localize(
+            this.fullscreenActive
+              ? "media_player.exit_fullscreen"
+              : "media_player.enter_fullscreen",
+          )}
+          aria-label=${this.localize(
+            this.fullscreenActive
+              ? "media_player.exit_fullscreen"
+              : "media_player.enter_fullscreen",
+          )}
+          ?disabled=${!this.fullscreenSupported}
+          @pointerup=${releaseTouchFocus}
+          @click=${() => this._dispatch("fullscreen")}
+        >
+          ${renderIcon(this.fullscreenActive ? "fullscreenExit" : "fullscreen")}
+        </button>
+        <div
+          class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}
+        >
           <button
-            class="transport-button"
+            class="transport-button more-toggle"
             type="button"
-            role="menuitem"
-            data-control="cast"
-            title=${this.localize("media_player.cast")}
-            aria-label=${this.localize("media_player.cast")}
-            ?disabled=${!this.castSupported}
-            @click=${() => this._selectMoreAction("cast")}
+            data-control="more"
+            title=${this.localize("media_player.more_actions")}
+            aria-label=${this.localize("media_player.more_actions")}
+            aria-haspopup="menu"
+            aria-expanded=${this._moreExpanded ? "true" : "false"}
+            @pointerup=${releaseTouchFocus}
+            @click=${this._toggleMoreMenu}
           >
-            ${renderIcon("cast")}
+            ${renderIcon("dotsVertical")}
           </button>
-          <button
-            class="transport-button"
-            type="button"
-            role="menuitem"
-            data-control="airplay"
-            title=${this.localize("media_player.airplay")}
-            aria-label=${this.localize("media_player.airplay")}
-            ?disabled=${!this.airPlaySupported}
-            @click=${() => this._selectMoreAction("airplay")}
+          <div
+            class="more-popover"
+            role="menu"
+            @pointerenter=${this._beginPopoverHover}
+            @pointerleave=${this._endPopoverHover}
+            @focusin=${this._restartPopoverDismissTimer}
           >
-            ${renderIcon("castVariant")}
-          </button>
+            <button
+              class="transport-button"
+              type="button"
+              role="menuitem"
+              data-control="picture_in_picture"
+              title=${this.localize(
+                this.pictureInPictureActive
+                  ? "media_player.exit_pip"
+                  : "media_player.enter_pip",
+              )}
+              aria-label=${this.localize(
+                this.pictureInPictureActive
+                  ? "media_player.exit_pip"
+                  : "media_player.enter_pip",
+              )}
+              ?disabled=${!this.pictureInPictureSupported}
+              @click=${() => this._selectMoreAction("picture_in_picture")}
+            >
+              ${renderIcon("pipPopOut")}
+            </button>
+            <button
+              class="transport-button"
+              type="button"
+              role="menuitem"
+              data-control="cast"
+              title=${this.localize("media_player.cast")}
+              aria-label=${this.localize("media_player.cast")}
+              ?disabled=${!this.castSupported}
+              @click=${() => this._selectMoreAction("cast")}
+            >
+              ${renderIcon("cast")}
+            </button>
+            <button
+              class="transport-button"
+              type="button"
+              role="menuitem"
+              data-control="airplay"
+              title=${this.localize("media_player.airplay")}
+              aria-label=${this.localize("media_player.airplay")}
+              ?disabled=${!this.airPlaySupported}
+              @click=${() => this._selectMoreAction("airplay")}
+            >
+              ${renderIcon("castVariant")}
+            </button>
+          </div>
         </div>
       </div>
-    </div>`;
+      ${this.resizeHandle ? html`<div class="resize-handle"><slot name="resize-handle"></slot></div>` : null}`;
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (!this.controlsVisible) {
+      this._cancelVolumePress();
+      this._closeVolumePopover(false);
+      this._closeMoreMenu(false);
+    }
     if (
       (changed.has("muted") && this.muted) ||
       (changed.has("volumeControllable") && !this.volumeControllable)

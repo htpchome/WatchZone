@@ -9,6 +9,7 @@ export async function installRecordings(
   page: Page,
   options: {
     dark: boolean;
+    roundedCorners?: boolean;
     cameraOnly?: boolean;
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
@@ -122,6 +123,7 @@ export async function installRecordings(
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
       recorded_media_player_type: options.playerType ?? "draggable",
       camera_switcher_overlay: options.cameraSwitcher ?? false,
+      camera_rounded_corners: options.roundedCorners ?? true,
       ...(options.takeover !== undefined || options.takeoverMode !== undefined
         ? {
             alert_detection_takeover: options.takeoverMode ?? "both",

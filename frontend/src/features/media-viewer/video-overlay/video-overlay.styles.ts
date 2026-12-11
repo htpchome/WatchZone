@@ -29,7 +29,6 @@ export const videoOverlayStyles = css`
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    --wzc-recorded-overlay-handle-space: 24px;
   }
   .stage-resize-handle {
     position: absolute;
@@ -37,6 +36,22 @@ export const videoOverlayStyles = css`
     inset-inline-start: 50%;
     transform: translateX(-50%);
     z-index: 2;
+  }
+
+  .header {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  wzc-recorded-video-player > .stage-resize-handle {
+    display: block;
+    margin-inline: auto;
+    position: relative;
+    inset: auto;
+    transform: none;
+    block-size: 24px;
   }
 
   .title {
@@ -56,6 +71,7 @@ export const videoOverlayStyles = css`
     pointer-events: none;
   }
   .close {
+    pointer-events: auto;
     position: absolute;
     inset-block-start: 8px;
     inset-inline-end: 8px;

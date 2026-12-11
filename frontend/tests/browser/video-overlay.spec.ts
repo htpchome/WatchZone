@@ -70,10 +70,16 @@ for (const tab of ["Reviews", "Recordings", "Exports"]) {
     expect(box.height).toBeCloseTo(bounds.height, 0);
     const transport = shell.locator("wzc-recorded-video-transport");
     await expect(transport).toBeVisible();
-    expect((await transport.boundingBox())!.height).toBe(44);
-    expect((await transport.boundingBox())!.y).toBeLessThan(
-      box.y + box.height - 44,
+    expect((await transport.locator(".transport").boundingBox())!.height).toBe(
+      44,
     );
+    const dock = (await transport.boundingBox())!;
+    expect(dock.y + dock.height).toBeCloseTo(box.y + box.height, 0);
+    const handle = (await shell.locator(".stage-resize-handle").boundingBox())!;
+    expect(handle.y + handle.height).toBeCloseTo(dock.y + dock.height, 0);
+    await expect(
+      shell.locator("wzc-recording-scrubber, .playback-options"),
+    ).toHaveCount(0);
     await shell.locator(".close").click();
     await expect(shell).toHaveCount(0);
     await expect(frame).toHaveAttribute("open", "");
@@ -242,4 +248,147 @@ test("unavailable playback leaves the overlay title and close control clear", as
   );
   await shell.locator(".close").click();
   await expect(shell).toHaveCount(0);
+});
+
+test("loading keeps the transport visible and the close button above the pending source", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 850 });
+  const frame = await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    playerType: "video_overlay",
+  });
+  let pending: import("@playwright/test").Route | undefined;
+  await page.route("**/history-recording.mp4*", (route) => {
+    pending = route;
+  });
+  await page.locator("wzc-camera .viewport").first().hover({ force: true });
+  await frame.locator(".handle").click();
+  await page.locator("wzc-reviews .tile-player").first().click();
+  const shell = page.locator(shellSelector);
+  await expect(shell.locator(".loading-presentation")).toBeVisible();
+  await page.waitForTimeout(2800);
+  await expect(shell.locator("wzc-recorded-video-transport")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("pending-source.png") });
+  await shell.locator(".close").click({ timeout: 1000 });
+  await expect(shell).toHaveCount(0);
+  await pending?.abort();
+});
+
+test("Video Overlay uses timed reveal, single activation toggling and double-click zoom dismissal", async ({
+  page,
+}) => {
+  await open(page);
+  const shell = page.locator(shellSelector);
+  const transport = shell.locator("wzc-recorded-video-transport");
+  const viewport = shell.locator("wzc-recorded-video-player .viewport");
+  await expect
+    .poll(() =>
+      shell.locator("video").evaluate((el) => (el as HTMLVideoElement).paused),
+    )
+    .toBe(false);
+  await expect
+    .poll(() =>
+      shell
+        .locator(".surface")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await expect(transport).toBeVisible();
+  await expect(transport).toHaveAttribute("inert", "", { timeout: 3500 });
+  await page.waitForTimeout(500);
+  await page.mouse.click(x, y);
+  await expect(transport).not.toHaveAttribute("inert", "");
+  await page.waitForTimeout(500);
+  await page.mouse.click(x, y);
+  await expect(transport).toHaveAttribute("inert", "");
+  await page.waitForTimeout(500);
+  await page.mouse.click(x, y);
+  await expect(transport).not.toHaveAttribute("inert", "");
+  await page.waitForTimeout(500);
+  const beforeZoom = await viewport.getAttribute("aria-label");
+  await page.mouse.dblclick(x, y);
+  await expect(transport).toHaveAttribute("inert", "");
+  await expect(viewport).not.toHaveAttribute("aria-label", beforeZoom!);
+  await page.mouse.move(x + 30, y);
+  await expect(transport).toHaveAttribute("inert", "");
+  await page.mouse.move(0, 1000);
+  await page.mouse.move(x, y);
+  await expect(transport).not.toHaveAttribute("inert", "");
+  await page.mouse.move(0, 1000);
+  await expect(transport).toHaveAttribute("inert", "");
+});
+
+test.describe("touch Video Overlay", () => {
+  test.use({ hasTouch: true });
+  test("tap toggles, inactivity hides, and double tap zooms without revealing controls", async ({
+    page,
+  }) => {
+    await open(page);
+    const shell = page.locator(shellSelector);
+    const viewport = shell.locator("wzc-recorded-video-player .viewport");
+    const transport = shell.locator("wzc-recorded-video-transport");
+    await expect
+      .poll(() =>
+        shell
+          .locator(".surface")
+          .evaluate(
+            (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+          ),
+      )
+      .toBe(0);
+    await expect
+      .poll(() =>
+        shell
+          .locator("video")
+          .evaluate((el) => (el as HTMLVideoElement).paused),
+      )
+      .toBe(false);
+    const box = (await viewport.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    await expect(transport).toHaveAttribute("inert", "");
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(x, y);
+    await expect(transport).not.toHaveAttribute("inert", "");
+    await expect(transport).toHaveAttribute("inert", "", { timeout: 3500 });
+    const beforeZoom = await viewport.getAttribute("aria-label");
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(viewport).not.toHaveAttribute("aria-label", beforeZoom!);
+    await expect(transport).toHaveAttribute("inert", "");
+  });
+});
+
+test("an active seek drag keeps the dock visible until release", async ({
+  page,
+}) => {
+  await open(page);
+  const shell = page.locator(shellSelector);
+  const transport = shell.locator("wzc-recorded-video-transport");
+  await expect
+    .poll(() =>
+      shell
+        .locator(".surface")
+        .evaluate(
+          (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42,
+        ),
+    )
+    .toBe(0);
+  const seek = (await transport.locator("input.timeline").boundingBox())!;
+  await page.mouse.move(seek.x + seek.width / 3, seek.y + seek.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(2800);
+  await expect(transport).not.toHaveAttribute("inert", "");
+  await page.mouse.up();
+  await page.mouse.move(0, 1000);
+  await expect(transport).toHaveAttribute("inert", "");
 });

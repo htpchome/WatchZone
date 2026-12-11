@@ -312,3 +312,41 @@ for (const playerType of ["draggable", "bottom_drawer"] as const) {
     await expect(exports).toContainText("Visitor case");
   });
 }
+
+for (const roundedCorners of [true, false]) {
+  test(`carousel clips to the owning camera corner policy: rounded=${roundedCorners}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 850 });
+    const frame = await installRecordings(page, {
+      dark: false,
+      cameraOnly: true,
+      roundedCorners,
+    });
+    await page.locator("wzc-camera .viewport").first().hover({ force: true });
+    await frame.locator(".handle").click();
+    const corner = await frame.evaluate((element) => ({
+      radius: Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
+      clipPath: getComputedStyle(element).clipPath,
+    }));
+    expect(corner.radius > 0).toBe(roundedCorners);
+    expect(corner.clipPath).not.toBe("none");
+    const box = (await frame.boundingBox())!;
+    const hit = async (y: number) =>
+      page.evaluate(
+        ({ x, y }) => {
+          let current = document.elementFromPoint(x, y);
+          while (current?.shadowRoot) {
+            if (current.localName === "wzc-carousel-frame") return true;
+            const next = current.shadowRoot.elementFromPoint(x, y);
+            if (!next || next === current) break;
+            current = next;
+          }
+          return current?.localName === "wzc-carousel-frame";
+        },
+        { x: box.x + 1, y },
+      );
+    expect(await hit(box.y + 1)).toBe(!roundedCorners);
+    expect(await hit(box.y + box.height - 1)).toBe(!roundedCorners);
+  });
+}

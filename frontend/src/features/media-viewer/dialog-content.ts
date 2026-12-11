@@ -70,7 +70,7 @@ export class RecordedMediaDialogContent {
     if (options.overlay) {
       return html`<div class="surface">
         ${this._renderMedia(options)}${this._renderHeader(options)}
-        ${options.mediaResizeControl}
+        ${request?.kind === "snapshot" ? options.mediaResizeControl : null}
         <wzc-toast-region
           mode="overlay"
           .notices=${options.notices}
@@ -204,9 +204,9 @@ export class RecordedMediaDialogContent {
       .localize=${options.localize}
       .request=${request}
       .controlsMode=${options.overlay ? "transport-overlay" : "transport"}
-      .hideRecordingTools=${!options.overlay && Boolean(request.history)}
+      .hideRecordingTools=${options.overlay || Boolean(request.history)}
       @${recordingSegmentStateEvent}=${this._handleSegmentState}
-      >${options.overlay ? null : options.mediaResizeControl}</${playerTag}>`;
+      >${options.mediaResizeControl}</${playerTag}>`;
   }
 
   private readonly _toggleSegmentSelection = (): void => {
