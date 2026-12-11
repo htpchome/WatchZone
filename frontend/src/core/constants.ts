@@ -216,3 +216,8 @@ export const TALK_SUCCESS_TOAST_DURATION_MS = 2_200;
 export const TALK_ERROR_TOAST_DURATION_MS = 3_600;
 export const RUNTIME_DIAGNOSTICS_KEY = APP_ID;
 export const MEDIA_SESSION_RUNTIME_KEY = `${APP_ID}:media-session-manager`;
+
+export const CAROUSEL_FRAME_TAG = `${APP_ID}-carousel-frame`;
+export const CAROUSEL_FRAME_CHANGE_EVENT = `${CAROUSEL_FRAME_TAG}-change`;
+
+export const PAGED_CAROUSEL_VIEWPORT_EVENT = `${APP_ID}-paged-carousel-viewport`;

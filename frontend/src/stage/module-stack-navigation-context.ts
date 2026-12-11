@@ -55,6 +55,10 @@ export class ModuleStackNavigationContext {
     }
   }
 
+  public state(stackId: string): ModuleStackNavigationState {
+    return this._channels.get(stackId)?.state ?? EMPTY_STATE;
+  }
+
   public select(stackId: string, moduleId: string): void {
     const state = this._channels.get(stackId)?.state;
     if (!state?.items.some(({ id }) => id === moduleId)) return;

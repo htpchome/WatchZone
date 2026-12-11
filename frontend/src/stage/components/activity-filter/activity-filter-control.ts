@@ -26,6 +26,7 @@ export class ActivityFilterControlComponent extends LitElement {
     exportFilter: { attribute: false },
     locale: { attribute: false },
     localize: { attribute: false },
+    presentation: { attribute: false },
     navigationContext: { attribute: false },
     targetStackId: { attribute: false },
   };
@@ -37,6 +38,7 @@ export class ActivityFilterControlComponent extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public navigationContext?: ModuleStackNavigationContext;
   public targetStackId = "";
+  public presentation: "popover" | "card-modal" = "popover";
 
   private _state = EMPTY_STATE;
   private _unsubscribe?: () => void;
@@ -68,6 +70,7 @@ export class ActivityFilterControlComponent extends LitElement {
     if (accessories.filter === "exports") {
       exportFilterDefinition ??= import("../../export-filter");
       return html`<wzc-export-filter
+        .presentation=${this.presentation}
         .disabled=${this._state.accessoriesDisabled === true}
         .filterContext=${this.exportFilter}
         .localize=${this.localize}
@@ -75,6 +78,7 @@ export class ActivityFilterControlComponent extends LitElement {
       ></wzc-export-filter>`;
     }
     return html`<wzc-activity-filter
+      .presentation=${this.presentation}
       .cameraSelection=${this.cameraSelection}
       .disabled=${
         this._state.accessoriesDisabled === true ||

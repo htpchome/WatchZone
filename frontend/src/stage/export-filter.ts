@@ -1,3 +1,5 @@
+import { CardModalController } from "../ui/popover/card-modal.controller";
+import { cardModalStyles } from "../ui/popover/card-modal.styles";
 import { html, LitElement, nothing } from "lit";
 
 import { EXPORT_FILTER_TAG } from "../core/constants";
@@ -29,6 +31,7 @@ export class ExportFilter extends LitElement {
     disabled: { type: Boolean },
     filterContext: { attribute: false },
     localize: { attribute: false },
+    presentation: { attribute: false },
     scopeId: { attribute: false },
     _open: { state: true },
     _state: { state: true },
@@ -37,7 +40,22 @@ export class ExportFilter extends LitElement {
   public disabled = false;
   public filterContext?: ExportFilterContext;
   public localize: LocalizeFunction = englishLocalize;
+  public presentation: "popover" | "card-modal" = "popover";
   public scopeId = "";
+
+  private get _sheet(): boolean {
+    return CLIENT_PROFILE.isPhone && this.presentation !== "card-modal";
+  }
+
+  private get _modal(): boolean {
+    return this._sheet || this.presentation === "card-modal";
+  }
+
+  private readonly _cardModal = new CardModalController(
+    this,
+    () => this.presentation === "card-modal",
+    () => this._open,
+  );
 
   private _open = false;
   private _state = EMPTY_STATE;
@@ -49,7 +67,7 @@ export class ExportFilter extends LitElement {
     () => this._open,
     ".filter-trigger",
     ".popover",
-    () => !CLIENT_PROFILE.isPhone,
+    () => !this._modal,
   );
   private readonly _popoverInteraction = new PopoverInteractionController(
     this,
@@ -58,11 +76,11 @@ export class ExportFilter extends LitElement {
       this._open = open;
     },
     ".filter-trigger",
-    () => !CLIENT_PROFILE.isPhone,
+    () => !this._modal,
   );
   private _restoreTriggerAfterClose = false;
   private readonly _bottomSheet = new BottomSheetController(
-    () => CLIENT_PROFILE.isPhone,
+    () => this._sheet,
     () => this.renderRoot.querySelector<HTMLElement>(".popover"),
     () => this._finishClose(),
   );
@@ -103,7 +121,7 @@ export class ExportFilter extends LitElement {
     if (changed.has("disabled") && this.disabled && this._open) {
       this._requestClose(false);
     }
-    if (!CLIENT_PROFILE.isPhone) return;
+    if (!this._sheet) return;
     const dialog =
       this.renderRoot.querySelector<HTMLDialogElement>("dialog.popover");
     if (!this._open || !dialog) return;
@@ -132,15 +150,11 @@ export class ExportFilter extends LitElement {
     const selected = this._hasActiveFilter();
     const title = this.localize("exports.filter_title");
     const content = html`
-      ${
-        CLIENT_PROFILE.isPhone
-          ? renderBottomSheetHandle(this._bottomSheet)
-          : nothing
-      }
-      <div class=${CLIENT_PROFILE.isPhone ? "title-row" : ""}>
+      ${this._sheet ? renderBottomSheetHandle(this._bottomSheet) : nothing}
+      <div class=${this._modal ? "title-row" : ""}>
         <h3 class="title">${title}</h3>
         ${
-          CLIENT_PROFILE.isPhone
+          this._modal
             ? html`<button
                 class="sheet-close"
                 type="button"
@@ -207,9 +221,10 @@ export class ExportFilter extends LitElement {
         </button>
       </footer>
     `;
-    return CLIENT_PROFILE.isPhone
+    return this._modal
       ? html`<dialog
-          class="popover wzc-phone-bottom-sheet"
+          class=${this._sheet ? "popover wzc-phone-bottom-sheet" : "popover card-modal"}
+          tabindex="-1"
           aria-label=${title}
           @cancel=${this._closeFromControl}
           @click=${this._backdropClick}
@@ -265,9 +280,10 @@ export class ExportFilter extends LitElement {
 
   private _requestClose(restoreTrigger: boolean): void {
     if (!this._open) return;
-    if (!CLIENT_PROFILE.isPhone) {
+    if (!this._sheet) {
       this._open = false;
-      if (restoreTrigger) this._focusTrigger();
+      if (restoreTrigger)
+        void this.updateComplete.then(() => this._focusTrigger());
       return;
     }
     this._restoreTriggerAfterClose ||= restoreTrigger;
@@ -286,7 +302,7 @@ export class ExportFilter extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(".filter-trigger")?.focus();
   }
 
-  static styles = [...exportFilterStyles, bottomSheetStyles];
+  static styles = [...exportFilterStyles, bottomSheetStyles, cardModalStyles];
 }
 
 if (!customElements.get(EXPORT_FILTER_TAG)) {

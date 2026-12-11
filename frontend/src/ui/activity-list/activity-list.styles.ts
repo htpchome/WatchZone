@@ -79,7 +79,7 @@ export const activityListStyles = css`
     --wzc-review-state-padding: 0;
   }
 
-  .viewport.reviews:not(.compact-dense) {
+  .viewport.reviews:not(.compact-dense):not(.thumbnail-presentation) {
     --wzc-event-tile-block-size: var(--wzc-review-tile-block-size);
     --wzc-event-metadata-safety-inline-size: 9rem;
     --wzc-review-state-padding: 0.09rem 0.1rem;
@@ -955,5 +955,98 @@ export const activityListStyles = css`
     .review-state-indicator {
       ${reviewStateIndicatorIconProperties}
     }
+  }
+
+  .viewport.thumbnail-presentation {
+    --wzc-event-list-gap: 8px;
+    --wzc-event-list-padding: 4px;
+    --wzc-media-day-header-gap: 0px;
+
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+    max-block-size: none;
+  }
+
+  .viewport.thumbnail-presentation .scroller {
+    --wzc-event-tile-block-size: calc((100cqi - 18px) * 9 / 16 + 30px);
+  }
+
+  .viewport.thumbnail-presentation .tile {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 20px;
+    gap: 0;
+    padding: 4px;
+  }
+
+  .viewport.thumbnail-presentation .thumbnail-wrap {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .viewport.thumbnail-presentation .duration {
+    display: none;
+  }
+
+  .thumbnail-footer {
+    align-items: center;
+    display: flex;
+    gap: 4px;
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: space-between;
+    min-inline-size: 0;
+    font-size: var(--wzc-font-size-small);
+    line-height: 1;
+  }
+
+  .thumbnail-footer span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .thumbnail-footer time {
+    flex: 0 0 auto;
+  }
+
+  .viewport.thumbnail-presentation .analysis-title {
+    grid-area: 1 / 1 / -1 / -1;
+    align-self: start;
+    justify-self: start;
+    margin: 0;
+    z-index: 2;
+    align-items: start;
+    background: transparent;
+    border: 0;
+    block-size: 44px;
+    inline-size: 44px;
+    inset: 4px auto auto 4px;
+    justify-content: start;
+    padding: 0;
+    position: absolute;
+  }
+
+  .viewport.thumbnail-presentation .analysis-title::before {
+    display: none;
+  }
+
+  .viewport.thumbnail-presentation .analysis-title ha-icon {
+    --mdc-icon-size: 20px;
+    background: var(--wzc-media-overlay-background);
+    border: 1px solid var(--wzc-media-overlay-border-color);
+    border-radius: var(--wzc-radius-pill);
+    block-size: 24px;
+    color: var(--wzc-media-overlay-color);
+    display: grid;
+    inline-size: 24px;
+    place-items: center;
+  }
+
+  .viewport.thumbnail-presentation .analysis-title span {
+    display: none;
+  }
+
+  .viewport.thumbnail-presentation .wzc-paged-carousel-track.virtualized .tile {
+    position: absolute;
   }
 `;

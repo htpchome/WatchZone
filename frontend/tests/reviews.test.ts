@@ -406,6 +406,7 @@ describe("reviews module", () => {
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
     const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
+    module.presentation = "thumbnail";
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -439,6 +440,10 @@ describe("reviews module", () => {
     );
     await (analysisDialog as LitElement | null)?.updateComplete;
     const dialog = analysisDialog?.shadowRoot?.querySelector("dialog");
+    expect(dialog?.classList.contains("card-modal")).toBe(true);
+    expect(
+      activityRoot(module)?.querySelector("wzc-media-day-header"),
+    ).toBeNull();
     expect(dialog?.hasAttribute("open")).toBe(true);
     expect(dialog?.textContent).toContain("AI Analysis");
     expect(dialog?.textContent).toContain(

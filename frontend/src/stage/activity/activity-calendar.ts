@@ -1,3 +1,5 @@
+import { CardModalController } from "../../ui/popover/card-modal.controller";
+import { cardModalStyles } from "../../ui/popover/card-modal.styles";
 import { renderControlTooltip } from "../../ui/tooltip";
 import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, nothing } from "lit";
@@ -37,6 +39,7 @@ export class ActivityCalendar extends LitElement {
     disabledLabel: { attribute: false },
     historyDays: { attribute: false },
     localize: { attribute: false },
+    presentation: { attribute: false },
     locale: { attribute: false },
     mode: { attribute: false },
     targetModuleId: { attribute: false },
@@ -51,9 +54,24 @@ export class ActivityCalendar extends LitElement {
   public disabledLabel = "";
   public historyDays = 5;
   public localize: LocalizeFunction = englishLocalize;
+  public presentation: "popover" | "card-modal" = "popover";
   public locale?: HomeAssistantLocale;
   public mode: ActivityCalendarMode = "activity";
   public targetModuleId = "";
+
+  private get _sheet(): boolean {
+    return CLIENT_PROFILE.isPhone && this.presentation !== "card-modal";
+  }
+
+  private get _modal(): boolean {
+    return this._sheet || this.presentation === "card-modal";
+  }
+
+  private readonly _cardModal = new CardModalController(
+    this,
+    () => this.presentation === "card-modal",
+    () => this._open,
+  );
 
   private _open = false;
   private _selectedDate?: string;
@@ -74,11 +92,11 @@ export class ActivityCalendar extends LitElement {
     () => this._open,
     ".calendar-trigger",
     ".popover",
-    () => !CLIENT_PROFILE.isPhone,
+    () => !this._modal,
   );
   private _restoreTriggerAfterClose = false;
   private readonly _bottomSheet = new BottomSheetController(
-    () => CLIENT_PROFILE.isPhone,
+    () => this._sheet,
     () => this.renderRoot.querySelector(".popover"),
     () => this._finishClose(),
   );
@@ -178,7 +196,7 @@ export class ActivityCalendar extends LitElement {
   }
 
   protected updated(): void {
-    if (!CLIENT_PROFILE.isPhone) return;
+    if (!this._sheet) return;
     const dialog =
       this.renderRoot.querySelector<HTMLDialogElement>("dialog.popover");
     if (!this._open || !dialog) return;
@@ -206,8 +224,8 @@ export class ActivityCalendar extends LitElement {
     );
     const content = html`
       ${
-        CLIENT_PROFILE.isPhone
-          ? html`${renderBottomSheetHandle(this._bottomSheet)}
+        this._modal
+          ? html`${this._sheet ? renderBottomSheetHandle(this._bottomSheet) : nothing}
               <div class="sheet-heading">
                 <h3>${title}</h3>
                 <button
@@ -281,9 +299,10 @@ export class ActivityCalendar extends LitElement {
         </button>
       </footer>
     `;
-    return CLIENT_PROFILE.isPhone
+    return this._modal
       ? html`<dialog
-          class="popover wzc-phone-bottom-sheet"
+          class=${this._sheet ? "popover wzc-phone-bottom-sheet" : "popover card-modal"}
+          tabindex="-1"
           aria-label=${title}
           @cancel=${this._closeFromControl}
           @click=${this._backdropClick}
@@ -433,17 +452,13 @@ export class ActivityCalendar extends LitElement {
   }
 
   private readonly _handleDocumentPointerDown = (event: PointerEvent): void => {
-    if (
-      CLIENT_PROFILE.isPhone ||
-      !this._open ||
-      event.composedPath().includes(this)
-    )
+    if (this._modal || !this._open || event.composedPath().includes(this))
       return;
     this._open = false;
   };
 
   private readonly _handleDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (CLIENT_PROFILE.isPhone || !this._open || event.key !== "Escape") return;
+    if (this._modal || !this._open || event.key !== "Escape") return;
     this._open = false;
     this.shadowRoot
       ?.querySelector<HTMLButtonElement>(".calendar-trigger")
@@ -461,9 +476,10 @@ export class ActivityCalendar extends LitElement {
 
   private _requestClose(restoreTrigger: boolean): void {
     if (!this._open) return;
-    if (!CLIENT_PROFILE.isPhone) {
+    if (!this._sheet) {
       this._open = false;
-      if (restoreTrigger) this._focusTrigger();
+      if (restoreTrigger)
+        void this.updateComplete.then(() => this._focusTrigger());
       return;
     }
     this._restoreTriggerAfterClose ||= restoreTrigger;
@@ -488,6 +504,7 @@ export class ActivityCalendar extends LitElement {
     controlTooltipStyles,
     ...activityCalendarStyles,
     bottomSheetStyles,
+    cardModalStyles,
   ];
 }
 

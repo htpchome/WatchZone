@@ -215,4 +215,63 @@ export const recordingHourlyStyles = css`
       color: var(--wzc-recording-action-hover-color);
     }
   }
+
+  :host([presentation="thumbnail"]) {
+    container-type: inline-size;
+  }
+
+  :host([presentation="thumbnail"]) .viewport {
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+    max-block-size: none;
+  }
+
+  :host([presentation="thumbnail"]) .scroller {
+    grid-row: 1;
+    padding: 4px;
+  }
+
+  :host([presentation="thumbnail"]) .list {
+    gap: 8px;
+    margin-block-start: 0;
+  }
+
+  :host([presentation="thumbnail"]) .tile {
+    block-size: calc((100cqi - 18px) * 9 / 16 + 30px);
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 20px;
+    min-block-size: 0;
+    padding: 4px;
+  }
+
+  :host([presentation="thumbnail"]) .movie {
+    grid-row: 1;
+    min-block-size: 0;
+  }
+
+  :host([presentation="thumbnail"]) .details {
+    align-items: center;
+    display: flex;
+    gap: 4px;
+    grid-row: 2;
+    justify-content: space-between;
+    padding: 0;
+    font-size: var(--wzc-font-size-small);
+    line-height: 1;
+  }
+
+  :host([presentation="thumbnail"]) .hour-kind {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :host([presentation="thumbnail"]) time {
+    flex: 0 0 auto;
+  }
+
+  :host([presentation="thumbnail"]) .download {
+    display: none;
+  }
 `;

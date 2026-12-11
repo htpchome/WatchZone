@@ -22,6 +22,8 @@ import type { RecordedMediaProgress } from "../../../core/recorded-media";
 import type { RecordingNavigationIntent } from "../../../core/recording-history";
 import { formatRecordingDuration } from "../../../ui/recording-duration";
 import { renderIcon } from "../../../ui/icons";
+import { PagedCarouselController } from "../../../ui/paged-carousel.controller";
+import { pagedCarouselStyles } from "../../../ui/paged-carousel.styles";
 import "../../../ui/recording-navigation";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
 import { ToastManager } from "../../../ui/toast/manager";
@@ -35,6 +37,7 @@ import { recordingHourlyStyles } from "./recording-hourly.styles";
 export class RecordingHourlyModule extends LitElement {
   public static properties = {
     api: { attribute: false },
+    presentation: { reflect: true },
     cameraSelection: { attribute: false },
     cameraSession: { attribute: false },
     localize: { attribute: false },
@@ -47,6 +50,7 @@ export class RecordingHourlyModule extends LitElement {
   };
 
   public api?: HomeAssistantApi;
+  public presentation?: "thumbnail";
   public cameraSelection?: CameraSelectionContext;
   public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
@@ -58,9 +62,17 @@ export class RecordingHourlyModule extends LitElement {
   public stackedNavigation = false;
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
-    () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+    () =>
+      this.presentation === "thumbnail"
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>(".scroller"),
   );
 
+  private readonly _pages = new PagedCarouselController(this, {
+    viewport: () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+    itemSelector: ".tile",
+    enabled: () => this.presentation === "thumbnail",
+  });
   private readonly _toasts = new ToastManager(this);
   private readonly _recordings = new RecordingDayController(
     this,
@@ -103,7 +115,7 @@ export class RecordingHourlyModule extends LitElement {
         })}
       >
         ${
-          this.stackedNavigation
+          this.stackedNavigation || this.presentation === "thumbnail"
             ? null
             : html` <wzc-recording-navigation
                 .dateLabel=${this._dayLabel(hours)}
@@ -143,7 +155,7 @@ export class RecordingHourlyModule extends LitElement {
         </div>
         <wzc-scroll-top
           .label=${this.localize("common.top")}
-          ?hidden=${!this._scrollTopVisibility.visible}
+          ?hidden=${this.presentation === "thumbnail" || !this._scrollTopVisibility.visible}
           @click=${this._scrollToTop}
         ></wzc-scroll-top>
       </div>
@@ -191,7 +203,8 @@ export class RecordingHourlyModule extends LitElement {
 
   private readonly _handleScroll = (event: Event): void => {
     const scroller = event.currentTarget as HTMLElement;
-    this._scrollTopVisibility.sync(scroller);
+    if (this.presentation !== "thumbnail")
+      this._scrollTopVisibility.sync(scroller);
   };
 
   private _renderHour(hour: RecordingHour) {
@@ -220,8 +233,17 @@ export class RecordingHourlyModule extends LitElement {
         }</span
       >
       <span class="details">
-        <span class="range">${this._range(hour)}</span>
-        <span class="duration">${this._duration(hour.duration)}</span>
+        ${
+          this.presentation === "thumbnail"
+            ? html`<span class="hour-kind"
+                  >${this.localize("recordings.recording")}</span
+                ><time
+                  datetime=${new Date(hour.start_time * 1000).toISOString()}
+                  >${formatHomeAssistantTime(new Date(hour.start_time * 1000), this.api?.locale)}</time
+                >`
+            : html`<span class="range">${this._range(hour)}</span
+                ><span class="duration">${this._duration(hour.duration)}</span>`
+        }
       </span>
       <button
         class="download"
@@ -409,7 +431,7 @@ export class RecordingHourlyModule extends LitElement {
     return formatRecordingDuration(seconds, this.api?.locale, this.localize);
   }
 
-  static styles = recordingHourlyStyles;
+  static styles = [recordingHourlyStyles, pagedCarouselStyles];
 }
 
 if (!customElements.get(RECORDING_HOURLY_TAG)) {

@@ -1,3 +1,5 @@
+import { CardModalController } from "../../ui/popover/card-modal.controller";
+import { cardModalStyles } from "../../ui/popover/card-modal.styles";
 import { renderControlTooltip } from "../../ui/tooltip";
 import { controlTooltipStyles } from "../../ui/tooltip.styles";
 import { html, LitElement, nothing } from "lit";
@@ -43,6 +45,7 @@ export class ActivityFilter extends LitElement {
     filterContext: { attribute: false },
     locale: { attribute: false },
     localize: { attribute: false },
+    presentation: { attribute: false },
     targetModuleId: { attribute: false },
     _open: { state: true },
     _state: { state: true },
@@ -53,9 +56,24 @@ export class ActivityFilter extends LitElement {
   public filterContext?: ActivityFilterContext;
   public locale?: HomeAssistantLocale;
   public localize: LocalizeFunction = englishLocalize;
+  public presentation: "popover" | "card-modal" = "popover";
   public targetModuleId = "";
 
   private _activeEntityId?: string;
+  private get _sheet(): boolean {
+    return CLIENT_PROFILE.isPhone && this.presentation !== "card-modal";
+  }
+
+  private get _modal(): boolean {
+    return this._sheet || this.presentation === "card-modal";
+  }
+
+  private readonly _cardModal = new CardModalController(
+    this,
+    () => this.presentation === "card-modal",
+    () => this._open,
+  );
+
   private _open = false;
   private _state = EMPTY_STATE;
   private _subscribedContext?: ActivityFilterContext;
@@ -68,7 +86,7 @@ export class ActivityFilter extends LitElement {
     () => this._open,
     ".filter-trigger",
     ".popover",
-    () => !CLIENT_PROFILE.isPhone,
+    () => !this._modal,
   );
   private readonly _popoverInteraction = new PopoverInteractionController(
     this,
@@ -77,11 +95,11 @@ export class ActivityFilter extends LitElement {
       this._open = open;
     },
     ".filter-trigger",
-    () => !CLIENT_PROFILE.isPhone,
+    () => !this._modal,
   );
   private _restoreTriggerAfterClose = false;
   private readonly _bottomSheet = new BottomSheetController(
-    () => CLIENT_PROFILE.isPhone,
+    () => this._sheet,
     () => this.renderRoot.querySelector<HTMLElement>(".popover"),
     () => this._finishClose(),
   );
@@ -104,7 +122,7 @@ export class ActivityFilter extends LitElement {
       this._requestClose(false);
     }
     this._syncSelection();
-    if (!CLIENT_PROFILE.isPhone) return;
+    if (!this._sheet) return;
     const dialog =
       this.renderRoot.querySelector<HTMLDialogElement>("dialog.popover");
     if (!this._open || !dialog) return;
@@ -147,15 +165,11 @@ export class ActivityFilter extends LitElement {
     );
     const title = this.localize("filter.title");
     const content = html`
-      ${
-        CLIENT_PROFILE.isPhone
-          ? renderBottomSheetHandle(this._bottomSheet)
-          : nothing
-      }
-      <div class=${CLIENT_PROFILE.isPhone ? "title-row" : ""}>
+      ${this._sheet ? renderBottomSheetHandle(this._bottomSheet) : nothing}
+      <div class=${this._modal ? "title-row" : ""}>
         <h3 class="title">${title}</h3>
         ${
-          CLIENT_PROFILE.isPhone
+          this._modal
             ? html`<button
                 class="sheet-close"
                 type="button"
@@ -225,9 +239,10 @@ export class ActivityFilter extends LitElement {
         </button>
       </footer>
     `;
-    return CLIENT_PROFILE.isPhone
+    return this._modal
       ? html`<dialog
-          class="popover wzc-phone-bottom-sheet"
+          class=${this._sheet ? "popover wzc-phone-bottom-sheet" : "popover card-modal"}
+          tabindex="-1"
           aria-label=${title}
           @cancel=${this._closeFromControl}
           @click=${this._backdropClick}
@@ -373,9 +388,10 @@ export class ActivityFilter extends LitElement {
 
   private _requestClose(restoreTrigger: boolean): void {
     if (!this._open) return;
-    if (!CLIENT_PROFILE.isPhone) {
+    if (!this._sheet) {
       this._open = false;
-      if (restoreTrigger) this._focusTrigger();
+      if (restoreTrigger)
+        void this.updateComplete.then(() => this._focusTrigger());
       return;
     }
     this._restoreTriggerAfterClose ||= restoreTrigger;
@@ -398,6 +414,7 @@ export class ActivityFilter extends LitElement {
     controlTooltipStyles,
     ...activityFilterStyles,
     bottomSheetStyles,
+    cardModalStyles,
   ];
 }
 

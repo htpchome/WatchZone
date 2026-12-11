@@ -28,6 +28,7 @@ export interface ReviewsModuleConfig {
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly targetModuleId: string;
+  readonly presentation?: "thumbnail";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -87,7 +88,18 @@ export const moduleDefinition: ModuleDefinition<
     if (typeof source.hoverPreviewEnabled !== "boolean") {
       throw new Error("Reviews module hoverPreviewEnabled must be a boolean.");
     }
+    if (
+      source.presentation !== undefined &&
+      source.presentation !== "thumbnail"
+    ) {
+      throw new Error(
+        "Reviews module presentation must be thumbnail when supplied.",
+      );
+    }
     return {
+      ...(source.presentation === "thumbnail"
+        ? { presentation: "thumbnail" as const }
+        : {}),
       activityThumbnailOutlineMode:
         source.activityThumbnailOutlineMode === "off" ||
         source.activityThumbnailOutlineMode === "alerts" ||
@@ -124,7 +136,8 @@ export const moduleDefinition: ModuleDefinition<
     reviews.hoverPreviewEnabled = config.hoverPreviewEnabled;
     reviews.localize = context.localize ?? englishLocalize;
     reviews.mediaDate = context.mediaDate;
-    reviews.presentation = reviewPresentation(context.stagePresentation);
+    reviews.presentation =
+      config.presentation ?? reviewPresentation(context.stagePresentation);
     reviews.roundedCorners = config.roundedCorners;
     reviews.shadows = config.shadows;
     reviews.targetModuleId = config.targetModuleId;

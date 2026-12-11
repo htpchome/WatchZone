@@ -88,6 +88,11 @@ const cameraPrivateStyles = css`
     padding-block: var(--wzc-camera-overlay-block-inset);
   }
 
+  .overlay-top.covered {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .overlay-top.with-recording:not(.without-switcher) {
     grid-template-columns:
       minmax(

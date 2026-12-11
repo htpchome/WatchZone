@@ -5,8 +5,9 @@ export const toolbarIconButtonStyles = css`
   .wzc-toolbar-icon-button {
     align-items: center;
     appearance: none;
-    background: transparent;
-    border: 0;
+    background: var(--wzc-toolbar-icon-button-background, transparent);
+    border: var(--wzc-toolbar-icon-button-border, 0);
+    border-radius: var(--wzc-toolbar-icon-button-radius, 0);
     block-size: var(--wzc-toolbar-icon-button-size);
     box-sizing: border-box;
     color: var(--wzc-toolbar-icon-button-color);
@@ -22,6 +23,10 @@ export const toolbarIconButtonStyles = css`
   .wzc-toolbar-icon-button:is(.active, .selected),
   .wzc-toolbar-icon-button:hover:not(:disabled, .no-hover) {
     color: var(--wzc-toolbar-icon-button-active-color);
+    background: var(
+      --wzc-toolbar-icon-button-active-background,
+      var(--wzc-toolbar-icon-button-background, transparent)
+    );
   }
 
   .wzc-toolbar-icon-button:disabled {

@@ -4,6 +4,7 @@ import type { ModuleDefinition } from "../../placeable";
 import type { ExportsModule } from "./exports";
 
 export interface ExportsModuleConfig {
+  readonly presentation: "standard" | "thumbnail";
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly hoverPreviewEnabled: boolean;
@@ -26,7 +27,16 @@ export const moduleDefinition: ModuleDefinition<
     if (typeof source.targetModuleId !== "string" || !source.targetModuleId) {
       throw new Error("Exports modules require a target camera module.");
     }
+    if (
+      source.presentation !== undefined &&
+      source.presentation !== "standard" &&
+      source.presentation !== "thumbnail"
+    ) {
+      throw new Error("Exports modules require a valid presentation.");
+    }
     return {
+      presentation:
+        source.presentation === "thumbnail" ? "thumbnail" : "standard",
       roundedCorners: source.roundedCorners !== false,
       shadows: source.shadows !== false,
       hoverPreviewEnabled: source.hoverPreviewEnabled !== false,
@@ -48,6 +58,7 @@ export const moduleDefinition: ModuleDefinition<
     exports.hoverPreviewEnabled = config.hoverPreviewEnabled;
     exports.localize = context.localize ?? englishLocalize;
     exports.placeableId = context.placeableId;
+    exports.presentation = config.presentation;
     exports.roundedCorners = config.roundedCorners;
     exports.shadows = config.shadows;
     exports.targetModuleId = config.targetModuleId;

@@ -92,6 +92,7 @@ const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
 export class CameraModule extends LitElement {
   public static properties = {
     api: { attribute: false },
+    headerHidden: { attribute: false, type: Boolean },
     alertTakeoverMode: { attribute: false },
     cameraSession: { attribute: false },
     cameraSelection: { attribute: false },
@@ -160,6 +161,7 @@ export class CameraModule extends LitElement {
   private readonly _previousNavigationMotion = new VisibilityMotion();
   private readonly _nextNavigationMotion = new VisibilityMotion();
 
+  public headerHidden = false;
   public api?: HomeAssistantApi;
   public alertTakeoverMode: AlertTakeoverMode = "both";
   public cameraSession?: CameraSessionContext;
@@ -434,7 +436,7 @@ export class CameraModule extends LitElement {
         )}
       </div>
       <div class="camera-overlay-grid media-overlay-layout" aria-hidden="false">
-        <div class=${["overlay-top", !this._hasTopSwitcher ? "without-switcher" : "", !this._hasTopSlideshow || this._carouselItems.length < 2 ? "without-slideshow" : "", this._activeControlView?.recordingActive ? "with-recording" : "", this._slideshow.enabled ? "slideshow-running" : ""].filter(Boolean).join(" ")}>
+        <div ?inert=${this.headerHidden} aria-hidden=${this.headerHidden} class=${["overlay-top", this.headerHidden ? "covered" : "", !this._hasTopSwitcher ? "without-switcher" : "", !this._hasTopSlideshow || this._carouselItems.length < 2 ? "without-slideshow" : "", this._activeControlView?.recordingActive ? "with-recording" : "", this._slideshow.enabled ? "slideshow-running" : ""].filter(Boolean).join(" ")}>
           ${
             this._activeControlView?.recordingActive
               ? staticHtml`<button

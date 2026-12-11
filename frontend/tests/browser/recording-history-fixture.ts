@@ -9,6 +9,7 @@ export async function installRecordings(
   page: Page,
   options: {
     dark: boolean;
+    cameraOnly?: boolean;
     cameraSwitcher?: boolean;
     takeover?: boolean;
     takeoverMode?: "both" | "off";
@@ -102,10 +103,12 @@ export async function installRecordings(
       clip_url: null,
       snapshot_url: null,
       preview_url: options.previewUrl ?? null,
-      analysis_description: null,
+      analysis_description: options.cameraOnly
+        ? "A visitor walked past the porch."
+        : null,
       analysis_concerns: [],
       analysis_score: null,
-      analysis_title: null,
+      analysis_title: options.cameraOnly ? "Visitor at porch" : null,
       score: 0.9,
     });
     card.style.cssText = `display:block;width:100%;--ha-font-family-body:Arial,sans-serif;--ha-card-background:${options.dark ? "rgb(25,28,31)" : "rgb(245,246,247)"};--primary-text-color:${options.dark ? "#eee" : "#222"};--secondary-text-color:${options.dark ? "#aaa" : "#555"};--primary-color:#008fb7;--text-primary-color:#fff;color-scheme:${options.dark ? "dark" : "light"}`;
@@ -114,6 +117,8 @@ export async function installRecordings(
     card.setConfig({
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
+      stage_type: options.cameraOnly ? "camera_only" : "full",
+      ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
       recorded_media_player_type: options.playerType ?? "draggable",
       camera_switcher_overlay: options.cameraSwitcher ?? false,
       ...(options.takeover !== undefined || options.takeoverMode !== undefined
@@ -129,7 +134,7 @@ export async function installRecordings(
     });
     const calls: Record<string, unknown>[] = [];
     Object.assign(window, { recordingFixtureCalls: calls });
-    card.hass = {
+    const hass = {
       config: { time_zone: "UTC" },
       locale: { language: "en", time_zone: "server", time_format: "24" },
       states: {
@@ -305,11 +310,54 @@ export async function installRecordings(
             ),
           };
         }
-        if (message.type === "camera_optics/exports/list") return { items: [] };
+        if (message.type === "camera_optics/exports/list")
+          return {
+            items: options.cameraOnly
+              ? [
+                  {
+                    camera: "front",
+                    entity_id: "camera.front",
+                    id: "export-1",
+                    case_id: null,
+                    case_scope_id: null,
+                    provider_name: "Frigate",
+                    created_time: start,
+                    name: "Saved visitor",
+                    in_progress: false,
+                    revision: "one",
+                    thumbnail_path: "/history-thumbnail.svg",
+                    video_path: "/history-recording.mp4",
+                    download_path: "/history-recording.mp4?download=true",
+                  },
+                ]
+              : [],
+          };
+        if (message.type === "camera_optics/cases/list" && options.cameraOnly)
+          return {
+            items: [
+              {
+                id: "case-1",
+                name: "Visitor case",
+                description: null,
+                created_time: start,
+                updated_time: start,
+                download_path: "/case.zip",
+                entity_id: "camera.front",
+                scope_id: "house",
+                scope_name: "House",
+              },
+            ],
+            scopes: [{ id: "house", name: "House", entity_id: "camera.front" }],
+          };
         return undefined;
       },
     };
+    card.hass = hass;
   }, options);
+  if (options.cameraOnly) {
+    await expect(page.locator("wzc-carousel-frame")).toBeVisible();
+    return page.locator("wzc-carousel-frame");
+  }
   if (options.standalone) {
     await page.locator("wzc-camera").waitFor();
     await page.locator("camera-optics-card").evaluate(async (element, view) => {

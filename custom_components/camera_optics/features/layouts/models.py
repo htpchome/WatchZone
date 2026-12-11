@@ -92,7 +92,8 @@ class StageStackNode:
     children: tuple[StageModuleNode | StageStackNode, ...]
     id: str
     navigation: StageStackNavigation | None = None
-    presentation: Literal["tabs"] | None = None
+    presentation: Literal["tabs", "carousel"] | None = None
+    target_module_id: str | None = None
     kind: Literal["stack"] = "stack"
 
 
@@ -187,7 +188,8 @@ def _variant(value: object, name: str) -> StageVariant:
     ids: set[str] = set()
     source = _mapping(value, f"Stage variant {name}")
     root = _container(source.get("root"), ids)
-    modules = [node for node in _stage_nodes(root) if isinstance(node, StageModuleNode)]
+    nodes = _stage_nodes(root)
+    modules = [node for node in nodes if isinstance(node, StageModuleNode)]
     for module in modules:
         if module.module_type != "recording-timeline":
             continue
@@ -199,6 +201,15 @@ def _variant(value: object, name: str) -> StageVariant:
             raise HomeAssistantError(
                 f"Timeline {module.id} requires a Camera module in its variant"
             )
+    for node in nodes:
+        if isinstance(node, StageStackNode) and node.presentation == "carousel":
+            if not any(
+                camera.id == node.target_module_id and camera.module_type == "camera"
+                for camera in modules
+            ):
+                raise HomeAssistantError(
+                    f"Carousel {node.id} requires a Camera module in its variant"
+                )
     return StageVariant(root=root)
 
 
@@ -261,10 +272,13 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
     if not isinstance(children, list) or not children:
         raise HomeAssistantError(f"Stage stack {node_id} requires modules")
     presentation = source.get("presentation")
-    if "presentation" in source and presentation != "tabs":
+    if "presentation" in source and presentation not in ("tabs", "carousel"):
         raise HomeAssistantError(f"Invalid presentation for stage stack {node_id}")
     if presentation == "tabs" and len(children) > 1:
         _unique_id(f"{node_id}:navigation", ids)
+    if presentation == "carousel":
+        _unique_id(f"{node_id}:activity_calendar", ids)
+        _unique_id(f"{node_id}:activity_filter", ids)
     raw_navigation = source.get("navigation")
     navigation = None
     if "navigation" in source:
@@ -278,6 +292,9 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
         id=node_id,
         navigation=navigation,
         presentation=presentation,
+        target_module_id=_text(source.get("targetModuleId"), "Carousel camera")
+        if presentation == "carousel"
+        else None,
     )
 
 
@@ -430,6 +447,8 @@ def _remove_unset_placement_regions(value: object) -> None:
                 value.pop("navigation", None)
             if value.get("presentation") is None:
                 value.pop("presentation", None)
+            if value.get("targetModuleId") is None:
+                value.pop("targetModuleId", None)
         for item in value.values():
             _remove_unset_placement_regions(item)
     elif isinstance(value, list):

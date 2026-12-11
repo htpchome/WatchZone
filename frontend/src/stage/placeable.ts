@@ -18,6 +18,8 @@ import type { StagePresentationClass } from "./layout";
 export interface PlaceableBaseRuntimeContext {
   /** Public owning card boundary for card-scoped presentations. */
   readonly card?: HTMLElement;
+  /** A Stage overlay covers the targeted camera header without replacing media. */
+  readonly cameraHeaderHidden?: boolean;
   readonly api?: HomeAssistantApi;
   readonly hass?: HomeAssistant;
   readonly localize?: LocalizeFunction;

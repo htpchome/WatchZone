@@ -50,6 +50,68 @@ describe("activity list media failures", () => {
     ).not.toBeNull();
   });
 
+  it("presents thumbnail reviews with isolated AI and media actions and shared image fallback", async () => {
+    const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
+    list.presentation = "thumbnail";
+    list.reviewTiles = true;
+    list.items = [
+      {
+        ...item("rail"),
+        analysisTitle: "Person at door",
+        analysisDescription: "A person arrived.",
+      },
+    ];
+    const intents: ActivityListIntent[] = [];
+    list.addEventListener(ACTIVITY_LIST_INTENT_EVENT, (event) =>
+      intents.push((event as CustomEvent<ActivityListIntent>).detail),
+    );
+    document.body.append(list);
+    await list.updateComplete;
+    const root = list.shadowRoot!;
+    expect(
+      root.querySelector(".viewport.thumbnail-presentation"),
+    ).not.toBeNull();
+    expect(root.querySelector(".viewport.thumbnail")).toBeNull();
+    expect(root.querySelector("wzc-media-day-header")).toBeNull();
+    expect(root.querySelector(".details")).toBeNull();
+    expect(root.querySelector(".thumbnail-footer")?.textContent).toContain(
+      "Person",
+    );
+    expect(root.querySelector(".thumbnail-footer time")).not.toBeNull();
+    root.querySelector<HTMLButtonElement>(".analysis-title")!.click();
+    expect(intents.map(({ kind }) => kind)).toEqual(["open_analysis"]);
+    root.querySelector<HTMLButtonElement>(".tile-player")!.click();
+    expect(intents.map(({ kind }) => kind)).toEqual([
+      "open_analysis",
+      "open_media",
+    ]);
+    root.querySelector("img.thumbnail")!.dispatchEvent(new Event("error"));
+    await list.updateComplete;
+    expect(root.querySelector("img.thumbnail")?.getAttribute("src")).toBe(
+      "/snapshot.jpg?v=active",
+    );
+    root.querySelector("img.thumbnail")!.dispatchEvent(new Event("error"));
+    await list.updateComplete;
+    expect(root.querySelector("img.thumbnail")).toBeNull();
+    expect(root.querySelector(".placeholder svg")).not.toBeNull();
+  });
+
+  it("keeps thumbnail review dates out of the row geometry", async () => {
+    const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
+    list.presentation = "thumbnail";
+    list.estimatedDayCount = 4;
+    list.estimatedItemCount = 2;
+    list.items = [
+      item("first"),
+      { ...item("second"), id: "older", startTime: 100 - 86_400 },
+    ];
+    document.body.append(list);
+    await list.updateComplete;
+    expect(list.shadowRoot?.querySelectorAll(".day-group")).toHaveLength(1);
+    expect(list.shadowRoot?.querySelectorAll(".tile")).toHaveLength(2);
+    expect(list.shadowRoot?.querySelector(".unloaded-space")).toBeNull();
+  });
+
   it("combines Review time and date without changing Event metadata", async () => {
     const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
     list.listKey = "reviews.list";

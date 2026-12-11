@@ -137,6 +137,11 @@ function namespacePlacement(placement: StagePlacement): StagePlacement {
           ? {
               ...placement.node,
               children: placement.node.children.map(namespaceStackChild),
+              ...(placement.node.targetModuleId
+                ? {
+                    targetModuleId: namespacedId(placement.node.targetModuleId),
+                  }
+                : {}),
               id: namespacedId(placement.node.id),
             }
           : namespaceModule(placement.node),
@@ -152,6 +157,9 @@ function namespaceStackChild(
         ...node,
         id: namespacedId(node.id),
         children: node.children.map(namespaceStackChild),
+        ...(node.targetModuleId
+          ? { targetModuleId: namespacedId(node.targetModuleId) }
+          : {}),
       };
 }
 

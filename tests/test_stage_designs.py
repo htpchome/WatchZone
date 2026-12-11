@@ -509,3 +509,35 @@ def test_nested_stack_navigation_reserves_its_generated_id() -> None:
     ][0]["id"] = "recordings-stack:navigation"
     with pytest.raises(HomeAssistantError, match="Duplicate stage node ID"):
         validate_stage_design(value)
+
+
+def test_carousel_stack_roundtrips_and_requires_its_camera_target() -> None:
+    """Overlay layout remains composition rather than Camera importing activity."""
+    value = _design()
+    for variant in value["variants"].values():
+        root = variant["root"]
+        root["children"].append(
+            {
+                "grid": dict(root["children"][0]["grid"]),
+                "node": {
+                    "kind": "stack",
+                    "id": "rail",
+                    "presentation": "carousel",
+                    "targetModuleId": "camera-module",
+                    "children": [
+                        {
+                            "kind": "module",
+                            "id": "reviews",
+                            "moduleType": "reviews",
+                            "config": {},
+                        }
+                    ],
+                },
+            }
+        )
+    assert validate_stage_design(value).as_json() == value
+    value["variants"]["default"]["root"]["children"][1]["node"]["targetModuleId"] = (
+        "absent"
+    )
+    with pytest.raises(HomeAssistantError, match="requires a Camera"):
+        validate_stage_design(value)

@@ -244,6 +244,22 @@ describe("recordings module", () => {
         }),
       }),
     );
+    module.presentation = "thumbnail";
+    await module.updateComplete;
+    expect(
+      module.shadowRoot?.querySelector("wzc-recording-navigation"),
+    ).toBeNull();
+    expect(module.shadowRoot?.querySelector(".hour-kind")).not.toBeNull();
+    expect(module.shadowRoot?.querySelector("time")?.textContent).toBe(
+      "10:00 PM",
+    );
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".tile-player")
+      ?.click();
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.mock.calls[1]?.[0].detail.timeline).toEqual(
+      open.mock.calls[0]?.[0].detail.timeline,
+    );
   });
 
   it("renders disabled, labeled hourly rows while the first request loads", async () => {

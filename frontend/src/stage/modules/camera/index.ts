@@ -104,6 +104,7 @@ function updateCameraElement(
     if (!activeEntityIds.has(entityId)) friendlyNames.delete(entityId);
   }
   camera.api = context.api;
+  camera.headerHidden = context.cameraHeaderHidden === true;
   camera.alertTakeoverMode = config.alertTakeoverMode;
   camera.cameraSelection = context.cameraSelection;
   camera.liveActivity = context.liveActivity;

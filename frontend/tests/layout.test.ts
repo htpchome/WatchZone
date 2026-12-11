@@ -12,6 +12,8 @@ import { normalizeCardConfig } from "../src/core/config";
 import { activeDeviceAppearanceConfig } from "../src/features/card-layout";
 import {
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
+  CAROUSEL_FRAME_TAG,
+  CAROUSEL_FRAME_CHANGE_EVENT,
   DEFAULT_ACTIVITY_TOOLBAR_MODULE_NODE_ID,
   DEFAULT_ACTIVITY_STACK_NODE_ID,
   DEFAULT_REVIEWS_MODULE_NODE_ID,
@@ -347,7 +349,26 @@ describe("layout composition", () => {
       id: STANDARD_CAMERA_LAYOUT_ROOT_NODE_ID,
       rows: ["fraction"],
     });
-    expect(root?.children).toHaveLength(1);
+    expect(root?.children).toHaveLength(2);
+    expect(root?.children[1]?.node).toMatchObject({
+      kind: "stack",
+      presentation: "carousel",
+      targetModuleId: STANDARD_CAMERA_MODULE_NODE_ID,
+      children: [
+        { moduleType: "reviews", config: { presentation: "thumbnail" } },
+        {
+          kind: "stack",
+          navigation: { labelKey: "navigation.recordings" },
+          children: [
+            {
+              moduleType: "recording-hourly",
+              config: { presentation: "thumbnail" },
+            },
+          ],
+        },
+        { moduleType: "exports", config: { presentation: "thumbnail" } },
+      ],
+    });
     const camera = root?.children[0]?.node;
     expect(camera).toMatchObject({
       id: STANDARD_CAMERA_MODULE_NODE_ID,
@@ -1163,6 +1184,110 @@ describe("layout composition", () => {
     expect(container.querySelector("article")?.dataset.presentation).toBe(
       "wide-short",
     );
+  });
+
+  it("keeps carousel activity lazy and restores its visited leaf while suppressing only its camera header", async () => {
+    const base = layoutWithModules("camera");
+    const root = defaultVariant(base).root;
+    const design = validateStageDesign({
+      ...base,
+      variants: {
+        default: {
+          root: {
+            ...root,
+            children: [
+              {
+                ...root.children[0],
+                node: { ...root.children[0]!.node, moduleType: "camera" },
+              },
+              {
+                grid: root.children[0]!.grid,
+                node: {
+                  kind: "stack",
+                  id: "rail",
+                  presentation: "carousel",
+                  targetModuleId: "camera",
+                  children: [
+                    {
+                      id: "reviews",
+                      kind: "module",
+                      moduleType: "reviews",
+                      config: {},
+                    },
+                    {
+                      id: "exports",
+                      kind: "module",
+                      moduleType: "exports",
+                      config: {},
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    });
+    const definition = (type: string): ModuleDefinition => ({
+      type,
+      createElement: () =>
+        Object.assign(document.createElement("article"), { id: type }),
+      define: async () => undefined,
+      getEntityIds: () => [],
+      validateConfig: (value) => value,
+      updateElement: (element, _config, context) => {
+        element.dataset.headerHidden = String(context.cameraHeaderHidden);
+      },
+    });
+    const reviews = vi.fn(async () => definition("reviews"));
+    const exportsLoad = vi.fn(async () => definition("exports"));
+    const modules = new PlaceableLoader({
+      camera: { load: async () => definition("camera") },
+      reviews: { load: reviews },
+      exports: { load: exportsLoad },
+    });
+    const components = new PlaceableLoader({
+      activity_calendar: { load: async () => definition("calendar") },
+      activity_filter: { load: async () => definition("filter") },
+    });
+    const host = new RuntimeHost();
+    const runtime = new LayoutRuntime(host, modules, components);
+    const container = document.createElement("div");
+    host.connect();
+    setRuntimeStage(runtime, design);
+    await vi.waitFor(() => {
+      render(runtime.render(), container);
+      expect(container.querySelector("#camera")).toBeTruthy();
+      expect(container.querySelector(CAROUSEL_FRAME_TAG)).toBeTruthy();
+    });
+    expect(reviews).not.toHaveBeenCalled();
+    expect(exportsLoad).not.toHaveBeenCalled();
+    const change = (open: boolean, id?: string) => {
+      container.querySelector(CAROUSEL_FRAME_TAG)!.dispatchEvent(
+        new CustomEvent(CAROUSEL_FRAME_CHANGE_EVENT, {
+          detail: { open, id },
+        }),
+      );
+      render(runtime.render(), container);
+    };
+    change(true, "reviews");
+    await vi.waitFor(() => {
+      render(runtime.render(), container);
+      expect(container.querySelector("#reviews")).toBeTruthy();
+    });
+    const first = container.querySelector("#reviews");
+    expect(
+      container.querySelector<HTMLElement>("#camera")?.dataset.headerHidden,
+    ).toBe("true");
+    change(false);
+    expect(container.querySelector("#reviews")).toBeNull();
+    expect(
+      container.querySelector<HTMLElement>("#camera")?.dataset.headerHidden,
+    ).toBe("false");
+    change(true);
+    expect(container.querySelector("#reviews")).toBe(first);
+    expect(reviews).toHaveBeenCalledOnce();
+    expect(exportsLoad).not.toHaveBeenCalled();
   });
 
   it("shows one stacked module at a time and preserves visited elements", async () => {

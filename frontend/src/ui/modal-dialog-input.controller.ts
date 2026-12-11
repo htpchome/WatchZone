@@ -23,6 +23,7 @@ const MODAL_INPUT_EVENTS = [
 export class ModalDialogInputController implements ReactiveController {
   public constructor(
     private readonly _host: HTMLElement & ReactiveControllerHost,
+    private readonly _active: () => boolean = () => true,
   ) {
     _host.addController(this);
   }
@@ -37,5 +38,7 @@ export class ModalDialogInputController implements ReactiveController {
       this._host.removeEventListener(type, this._stop);
   }
 
-  private readonly _stop = (event: Event): void => event.stopPropagation();
+  private readonly _stop = (event: Event): void => {
+    if (this._active()) event.stopPropagation();
+  };
 }

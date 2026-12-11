@@ -366,6 +366,7 @@ export class ReviewsModule extends LitElement {
       ></wzc-activity-list>
       <wzc-review-analysis-dialog
         .analysis=${this._analysis}
+        .centered=${this.presentation === "thumbnail"}
         .localize=${this.localize}
         .locale=${this.api?.locale}
         @wzc-review-analysis-close=${this._closeAnalysis}

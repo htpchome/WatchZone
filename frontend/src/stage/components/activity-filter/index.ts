@@ -8,6 +8,7 @@ import type { ActivityFilterControlComponent } from "./activity-filter-control";
 
 export interface ActivityFilterControlConfig {
   readonly targetStackId: string;
+  readonly presentation: "popover" | "card-modal";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -41,6 +42,7 @@ export const componentDefinition: ComponentDefinition<
     filter.localize = context.localize ?? englishLocalize;
     filter.navigationContext = context.moduleStackNavigation;
     filter.targetStackId = config.targetStackId;
+    filter.presentation = config.presentation;
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -50,7 +52,18 @@ export const componentDefinition: ComponentDefinition<
     if (typeof targetStackId !== "string" || targetStackId.length === 0) {
       throw new Error("Activity filter requires a target stack.");
     }
-    return { targetStackId };
+    const presentation = (value as Record<string, unknown>).presentation;
+    if (
+      presentation !== undefined &&
+      presentation !== "popover" &&
+      presentation !== "card-modal"
+    ) {
+      throw new Error("Activity accessory requires a valid presentation.");
+    }
+    return {
+      targetStackId,
+      presentation: presentation === "card-modal" ? "card-modal" : "popover",
+    };
   },
 };
 

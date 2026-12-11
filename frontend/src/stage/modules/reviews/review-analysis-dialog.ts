@@ -17,7 +17,9 @@ import {
   renderBottomSheetHandle,
 } from "../../../ui/bottom-sheet";
 import { centerDialogOnCard } from "../../../ui/popover/dialog-position";
+import { CardModalController } from "../../../ui/popover/card-modal.controller";
 import { reviewAnalysisDialogStyles } from "./review-analysis-dialog.styles";
+import { cardModalStyles } from "../../../ui/popover/card-modal.styles";
 import { modalDialogStyles } from "../../../ui/modal-dialog.styles";
 import { ModalDialogInputController } from "../../../ui/modal-dialog-input.controller";
 
@@ -32,17 +34,27 @@ export interface ReviewAnalysis {
 export class ReviewAnalysisDialog extends LitElement {
   public static properties = {
     analysis: { attribute: false },
+    centered: { attribute: false, type: Boolean },
     localize: { attribute: false },
     locale: { attribute: false },
   };
 
   public analysis?: ReviewAnalysis;
+  public centered = false;
   public localize: LocalizeFunction = englishLocalize;
   public locale?: HomeAssistantLocale;
 
-  private readonly _modalInput = new ModalDialogInputController(this);
+  private readonly _modalInput = new ModalDialogInputController(
+    this,
+    () => !this.centered,
+  );
+  private readonly _cardModal = new CardModalController(
+    this,
+    () => this.centered,
+    () => Boolean(this.analysis),
+  );
   private readonly _bottomSheet = new BottomSheetController(
-    () => CLIENT_PROFILE.isPhone,
+    () => CLIENT_PROFILE.isPhone && !this.centered,
     () => this.renderRoot.querySelector("dialog"),
     () => this._dispatchClose(),
   );
@@ -51,7 +63,8 @@ export class ReviewAnalysisDialog extends LitElement {
     const analysis = this.analysis;
     return html`<dialog
       data-media-touch-ignore
-      class=${CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
+      class=${this.centered ? "card-modal" : CLIENT_PROFILE.isPhone ? "wzc-phone-bottom-sheet" : ""}
+      tabindex="-1"
       aria-labelledby="analysis-heading"
       @cancel=${this._close}
       @click=${this._backdropClick}
@@ -59,7 +72,7 @@ export class ReviewAnalysisDialog extends LitElement {
       ${
         analysis
           ? html`${
-                CLIENT_PROFILE.isPhone
+                CLIENT_PROFILE.isPhone && !this.centered
                   ? renderBottomSheetHandle(this._bottomSheet)
                   : nothing
               }
@@ -119,9 +132,11 @@ export class ReviewAnalysisDialog extends LitElement {
     if (!changed.has("analysis")) return;
     const dialog = this.renderRoot.querySelector("dialog");
     if (!dialog) return;
+    if (this.centered && this.analysis) return;
     if (this.analysis && !dialog.open) {
       dialog.showModal();
-      if (!CLIENT_PROFILE.isPhone) centerDialogOnCard(this, dialog);
+      if (!CLIENT_PROFILE.isPhone || this.centered)
+        centerDialogOnCard(this, dialog);
       this._bottomSheet.open();
     } else if (!this.analysis) {
       this._bottomSheet.deactivate();
@@ -154,6 +169,7 @@ export class ReviewAnalysisDialog extends LitElement {
 
   static styles = [
     modalDialogStyles,
+    cardModalStyles,
     reviewAnalysisDialogStyles,
     bottomSheetStyles,
   ];

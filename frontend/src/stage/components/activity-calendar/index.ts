@@ -8,6 +8,7 @@ import type { ActivityCalendarControlComponent } from "./activity-calendar-contr
 
 export interface ActivityCalendarControlConfig {
   readonly targetStackId: string;
+  readonly presentation: "popover" | "card-modal";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -32,6 +33,7 @@ export const componentDefinition: ComponentDefinition<
     calendar.localize = context.localize ?? englishLocalize;
     calendar.navigationContext = context.moduleStackNavigation;
     calendar.targetStackId = config.targetStackId;
+    calendar.presentation = config.presentation;
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -41,7 +43,18 @@ export const componentDefinition: ComponentDefinition<
     if (typeof targetStackId !== "string" || targetStackId.length === 0) {
       throw new Error("Activity calendar requires a target stack.");
     }
-    return { targetStackId };
+    const presentation = (value as Record<string, unknown>).presentation;
+    if (
+      presentation !== undefined &&
+      presentation !== "popover" &&
+      presentation !== "card-modal"
+    ) {
+      throw new Error("Activity accessory requires a valid presentation.");
+    }
+    return {
+      targetStackId,
+      presentation: presentation === "card-modal" ? "card-modal" : "popover",
+    };
   },
 };
 

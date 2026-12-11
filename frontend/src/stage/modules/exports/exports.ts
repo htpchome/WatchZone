@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 
@@ -48,6 +48,8 @@ import {
   renderBottomSheetHandle,
 } from "../../../ui/bottom-sheet";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
+import { PagedCarouselController } from "../../../ui/paged-carousel.controller";
+import { pagedCarouselStyles } from "../../../ui/paged-carousel.styles";
 import { ToastManager } from "../../../ui/toast/manager";
 import { ThumbnailPreviewPressController } from "../../../ui/activity-list/thumbnail-preview-press.controller";
 import type { CameraSelectionContext } from "../../camera-selection-context";
@@ -67,6 +69,7 @@ export class ExportsModule extends LitElement {
     shadows: { attribute: false, type: Boolean },
     localize: { attribute: false },
     placeableId: { attribute: false },
+    presentation: { attribute: false },
     targetModuleId: { attribute: false },
     _deleting: { state: true },
     _draftTitle: { state: true },
@@ -97,6 +100,7 @@ export class ExportsModule extends LitElement {
   public shadows = true;
   public localize: LocalizeFunction = englishLocalize;
   public placeableId = "";
+  public presentation: "standard" | "thumbnail" = "standard";
   public targetModuleId = "";
 
   private _deleting?: ExportItem;
@@ -130,7 +134,10 @@ export class ExportsModule extends LitElement {
   );
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
-    () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+    () =>
+      this.presentation === "thumbnail"
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>(".scroller"),
   );
   private readonly _touchPreview = new ThumbnailPreviewPressController<string>(
     this,
@@ -161,6 +168,19 @@ export class ExportsModule extends LitElement {
       }),
   );
 
+  public constructor() {
+    super();
+    new PagedCarouselController(this, {
+      viewport: () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+      itemSelector: ".tile, .case-tile",
+      enabled: () => this.presentation === "thumbnail",
+      onManipulation: () => {
+        this._touchPreview.cancel();
+        this._clearHoverPreview();
+      },
+    });
+  }
+
   protected updated(): void {
     const dialog = this.shadowRoot?.querySelector<HTMLDialogElement>("dialog");
     if (!dialog || dialog.open) return;
@@ -181,6 +201,7 @@ export class ExportsModule extends LitElement {
     const casesSupported = this._exports.caseScopes.length > 0;
     const hasCases = this._exports.cases.length > 0;
     const activePage = hasCases ? this._activePage : "exports";
+    const selectedCase = activePage === "cases" ? this._activeCase : undefined;
     const visibleRows =
       this._exports.loading && this._exports.items.length === 0
         ? 5
@@ -194,7 +215,7 @@ export class ExportsModule extends LitElement {
             ),
           );
     return html`<div
-        class="viewport"
+        class=${`viewport${this.presentation === "thumbnail" ? " thumbnail-presentation" : ""}${this.presentation === "thumbnail" && selectedCase ? " case-open" : ""}`}
         style=${styleMap({
           "--wzc-export-list-visible-rows": String(visibleRows),
           "--wzc-export-tile-radius": this.roundedCorners ? undefined : "0px",
@@ -206,6 +227,7 @@ export class ExportsModule extends LitElement {
           hasCases,
           activePage === "exports" || this._selectedCase !== undefined,
         )}
+        ${this.presentation === "thumbnail" && selectedCase ? this._renderCaseSummary(selectedCase) : nothing}
         <div class="scroller" @scroll=${this._handleScroll}>
           ${
             activePage === "cases"
@@ -236,7 +258,7 @@ export class ExportsModule extends LitElement {
         </div>
         <wzc-scroll-top
           .label=${this.localize("common.top")}
-          ?hidden=${!this._scrollTopVisibility.visible}
+          ?hidden=${this.presentation === "thumbnail" || !this._scrollTopVisibility.visible}
           @click=${this._scrollToTop}
         ></wzc-scroll-top>
       </div>
@@ -300,7 +322,7 @@ export class ExportsModule extends LitElement {
               </button>`
             : nothing
         }
-        ${showLayout ? this._renderLayoutToggle() : nothing}
+        ${showLayout && this.presentation !== "thumbnail" ? this._renderLayoutToggle() : nothing}
       </div>
     </div>`;
   }
@@ -322,14 +344,18 @@ export class ExportsModule extends LitElement {
     </button>`;
   }
 
+  private get _activeCase(): ExportCase | undefined {
+    return this._selectedCase
+      ? this._exports.cases.find(
+          (item) =>
+            item.id === this._selectedCase?.id &&
+            item.scope_id === this._selectedCase.scope_id,
+        )
+      : undefined;
+  }
+
   private _renderCases() {
-    const selected =
-      this._selectedCase &&
-      this._exports.cases.find(
-        (item) =>
-          item.id === this._selectedCase?.id &&
-          item.scope_id === this._selectedCase.scope_id,
-      );
+    const selected = this._activeCase;
     if (selected) return this._renderCaseContents(selected);
     if (this._exports.cases.length === 0) {
       return html`<div class="empty">${this.localize("cases.empty")}</div>`;
@@ -364,9 +390,15 @@ export class ExportsModule extends LitElement {
         ${firstExport ? this._renderThumbnail(firstExport) : renderIcon("export")}
       </span>
       <span class="case-details">
-        <span class="title">${item.name}</span>
-        ${item.description ? html`<span class="metadata case-description-preview">${item.description}</span>` : nothing}
-        <span class="metadata">${metadata} · ${item.scope_name}</span>
+        <span class="title" title=${item.name}>${item.name}</span>
+        ${
+          this.presentation === "thumbnail"
+            ? html`<time class="metadata"
+                >${formatHomeAssistantTime(new Date(item.created_time * 1000), this.api?.locale)}</time
+              >`
+            : html`${item.description ? html`<span class="metadata case-description-preview">${item.description}</span>` : nothing}
+                <span class="metadata">${metadata} · ${item.scope_name}</span>`
+        }
       </span>
       ${this._renderCaseActions(item)}
       <ha-icon
@@ -378,41 +410,24 @@ export class ExportsModule extends LitElement {
   }
 
   private _renderCaseActions(item: ExportCase) {
-    return html`<div
-      class="actions case-item-actions"
-      role="group"
-      aria-label=${this.localize("cases.actions")}
-    >
-      ${this._action("mdi:pencil", this.localize("cases.edit"), () => this._beginEditCase(item), this._mutating, "case-edit")}
-      ${this._action("mdi:delete", this.localize("cases.remove"), () => this._beginDeleteCase(item), this._mutating, "case-remove delete")}
-      ${this._action("mdi:download", this.localize("cases.download"), () => void this._downloadCase(item), this._mutating, "case-download")}
-    </div>`;
+    return this._renderActionDisclosure(
+      html`<div
+        class="actions case-item-actions"
+        role="group"
+        aria-label=${this.localize("cases.actions")}
+      >
+        ${this._action("mdi:pencil", this.localize("cases.edit"), () => this._beginEditCase(item), this._mutating, "case-edit")}
+        ${this._action("mdi:delete", this.localize("cases.remove"), () => this._beginDeleteCase(item), this._mutating, "case-remove delete")}
+        ${this._action("mdi:download", this.localize("cases.download"), () => void this._downloadCase(item), this._mutating, "case-download")}
+      </div>`,
+      this.localize("cases.actions"),
+    );
   }
 
   private _renderCaseContents(item: ExportCase) {
     const items = this._caseItems(item);
     return html`<div class="case-detail">
-      <section class="case-summary">
-        <div class="case-summary-heading">
-          <button
-            class="case-back wzc-icon-button"
-            type="button"
-            title=${this.localize("cases.back")}
-            aria-label=${this.localize("cases.back")}
-            @click=${this._showCases}
-          >
-            <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
-          </button>
-          <div class="case-summary-copy">
-            <h3 class="case-title">${item.name}</h3>
-            <span class="metadata"
-              >${this._caseMetadata(item, items)} · ${item.scope_name}</span
-            >
-          </div>
-          ${this._renderCaseActions(item)}
-        </div>
-        ${item.description ? html`<p class="case-description">${item.description}</p>` : nothing}
-      </section>
+      ${this.presentation === "thumbnail" ? nothing : this._renderCaseSummary(item)}
       ${
         items.length === 0
           ? html`<div class="empty">${this.localize("cases.no_exports")}</div>`
@@ -427,16 +442,30 @@ export class ExportsModule extends LitElement {
     </div>`;
   }
 
+  private _renderCaseSummary(item: ExportCase) {
+    return html` <section class="case-summary">
+      <div class="case-summary-heading">
+        <button
+          class="case-back wzc-icon-button"
+          type="button"
+          title=${this.localize("cases.back")}
+          aria-label=${this.localize("cases.back")}
+          @click=${this._showCases}
+        >
+          <ha-icon icon="mdi:arrow-left" aria-hidden="true"></ha-icon>
+        </button>
+        <div class="case-summary-copy">
+          <h3 class="case-title" title=${item.name}>${item.name}</h3>
+          ${this.presentation === "thumbnail" ? nothing : html`<span class="metadata">${this._caseMetadata(item, this._caseItems(item))} · ${item.scope_name}</span>`}
+        </div>
+        ${this.presentation === "thumbnail" ? nothing : this._renderCaseActions(item)}
+      </div>
+      ${this.presentation !== "thumbnail" && item.description ? html`<p class="case-description">${item.description}</p>` : nothing}
+    </section>`;
+  }
+
   private _activateCase(event: MouseEvent, item: ExportCase): void {
-    if (
-      event
-        .composedPath()
-        .some(
-          (target) =>
-            target instanceof Element && target.classList.contains("actions"),
-        )
-    )
-      return;
+    if (this._isActionEvent(event)) return;
     this._selectedCase = item;
   }
 
@@ -535,99 +564,124 @@ export class ExportsModule extends LitElement {
       </div>
       <div class="details">
         <span class="title" title=${item.name}>${item.name}</span>
-        <span class="metadata"
-          ><span class="camera-prefix">${camera} · </span
-          >${formatHomeAssistantEventDate(
-            new Date(item.created_time * 1000),
-            this.api?.locale,
-          )}
-          ${formatHomeAssistantTime(
-            new Date(item.created_time * 1000),
-            this.api?.locale,
-          )}</span
-        >
-        <span class="metadata provider-name">${item.provider_name}</span>
-      </div>
-      <div class="actions">
-        ${this._action(
-          "mdi:pencil",
-          this.localize("exports.edit_title"),
-          () => this._beginEdit(item),
-          item.in_progress,
-        )}
-        ${this._action(
-          "mdi:delete",
-          this.localize("exports.remove"),
-          () => this._beginDelete(item),
-          item.in_progress && !stalled,
-          "delete",
-        )}
-        ${this._action(
-          "mdi:download",
-          this.localize("exports.download"),
-          () => void this._download(item),
-          item.in_progress,
-        )}
         ${
-          item.case_id
-            ? this._action(
-                "mdi:briefcase-remove-outline",
-                this.localize("cases.remove_export"),
-                () => void this._removeFromCase(item),
-                item.in_progress,
-              )
-            : this._action(
-                "mdi:briefcase-plus-outline",
-                this.localize("cases.assign_export"),
-                () => this._beginAssignCase(item),
-                item.in_progress ||
-                  (this._matchingCases(item).length === 0 &&
-                    !this._hasCaseScope(item)),
-              )
+          this.presentation === "thumbnail"
+            ? html`<time class="metadata"
+                >${formatHomeAssistantTime(new Date(item.created_time * 1000), this.api?.locale)}</time
+              >`
+            : html`<span class="metadata"
+                  ><span class="camera-prefix">${camera} · </span
+                  >${formatHomeAssistantEventDate(new Date(item.created_time * 1000), this.api?.locale)}
+                  ${formatHomeAssistantTime(new Date(item.created_time * 1000), this.api?.locale)}</span
+                >
+                <span class="metadata provider-name"
+                  >${item.provider_name}</span
+                >`
         }
       </div>
+      ${this._renderActionDisclosure(
+        html` <div class="actions">
+          ${this._action(
+            "mdi:pencil",
+            this.localize("exports.edit_title"),
+            () => this._beginEdit(item),
+            item.in_progress,
+          )}
+          ${this._action(
+            "mdi:delete",
+            this.localize("exports.remove"),
+            () => this._beginDelete(item),
+            item.in_progress && !stalled,
+            "delete",
+          )}
+          ${this._action(
+            "mdi:download",
+            this.localize("exports.download"),
+            () => void this._download(item),
+            item.in_progress,
+          )}
+          ${
+            item.case_id
+              ? this._action(
+                  "mdi:briefcase-remove-outline",
+                  this.localize("cases.remove_export"),
+                  () => void this._removeFromCase(item),
+                  item.in_progress,
+                )
+              : this._action(
+                  "mdi:briefcase-plus-outline",
+                  this.localize("cases.assign_export"),
+                  () => this._beginAssignCase(item),
+                  item.in_progress ||
+                    (this._matchingCases(item).length === 0 &&
+                      !this._hasCaseScope(item)),
+                )
+          }
+        </div>`,
+        this.localize("exports.actions"),
+      )}
     </article>`;
   }
 
   private _renderDraft(job: ExportJob) {
     const camera = this._exports.cameraLabel(job.entityId, job.camera);
     const failed = job.status === "failed";
+    const status = failed
+      ? html`<span class="draft-status failed"
+          >${this.localize("reviews.export_failed_status")}</span
+        >`
+      : html`<span class="draft-status progress">
+          <ha-spinner size="small"></ha-spinner>
+          <span
+            >${
+              job.progressPercent === undefined
+                ? this.localize("exports.processing")
+                : this.localize("exports.processing_progress", {
+                    progress: Math.round(job.progressPercent),
+                  })
+            }</span
+          >
+        </span>`;
     return html`<article class=${`tile draft ${failed ? "failed" : ""}`}>
-      <div class="thumbnail">${renderIcon("export")}</div>
+      <div class="thumbnail">
+        ${renderIcon("export")}${this.presentation === "thumbnail" ? status : nothing}
+      </div>
       <div class="details">
-        <span class="title">${job.name}</span>
-        <span class="metadata"
-          >${camera} ·
-          ${formatHomeAssistantEventDate(
-            new Date(job.createdTime * 1000),
-            this.api?.locale,
-          )}
-          ${formatHomeAssistantTime(
-            new Date(job.createdTime * 1000),
-            this.api?.locale,
-          )}</span
-        >
+        <span class="title" title=${job.name}>${job.name}</span>
         ${
-          failed
-            ? html`<span class="draft-status failed"
-                >${this.localize("reviews.export_failed_status")}</span
+          this.presentation === "thumbnail"
+            ? html`<time class="metadata"
+                >${formatHomeAssistantTime(new Date(job.createdTime * 1000), this.api?.locale)}</time
               >`
-            : html`<span class="draft-status progress">
-                <ha-spinner size="small"></ha-spinner>
-                <span
-                  >${
-                    job.progressPercent === undefined
-                      ? this.localize("exports.processing")
-                      : this.localize("exports.processing_progress", {
-                          progress: Math.round(job.progressPercent),
-                        })
-                  }</span
-                >
-              </span>`
+            : html`<span class="metadata"
+                >${camera} ·
+                ${formatHomeAssistantEventDate(
+                  new Date(job.createdTime * 1000),
+                  this.api?.locale,
+                )}
+                ${formatHomeAssistantTime(
+                  new Date(job.createdTime * 1000),
+                  this.api?.locale,
+                )}</span
+              >`
         }
+        ${this.presentation === "thumbnail" ? nothing : status}
       </div>
       <div class="actions" aria-hidden="true"></div>
     </article>`;
+  }
+
+  private _renderActionDisclosure(content: TemplateResult, label: string) {
+    if (this.presentation !== "thumbnail") return content;
+    return html`<details
+      class="thumbnail-actions actions"
+      @toggle=${() => this.requestUpdate()}
+    >
+      <summary title=${label} aria-label=${label}>
+        ${renderIcon("dotsVertical")}
+      </summary>
+      ${content}
+    </details>`;
   }
 
   private _action(
@@ -1381,17 +1435,21 @@ export class ExportsModule extends LitElement {
   private _activateTile(event: MouseEvent, item: ExportItem): void {
     if (
       item.in_progress ||
-      event
-        .composedPath()
-        .some(
-          (target) =>
-            target instanceof Element && target.classList.contains("actions"),
-        ) ||
+      this._isActionEvent(event) ||
       this._touchPreview.consumeClick(item.id)
     ) {
       return;
     }
     this._open(item);
+  }
+
+  private _isActionEvent(event: Event): boolean {
+    return event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element && target.classList.contains("actions"),
+      );
   }
 
   private _updateHoverPreview(event: PointerEvent, item: ExportItem): void {
@@ -1401,6 +1459,10 @@ export class ExportsModule extends LitElement {
       item.in_progress
     )
       return;
+    if (this._isActionEvent(event)) {
+      this._clearHoverPreview(item.id);
+      return;
+    }
     const thumbnail = (event.currentTarget as HTMLElement).querySelector(
       ".thumbnail",
     );
@@ -1421,6 +1483,7 @@ export class ExportsModule extends LitElement {
 
   private _startTouchPreview(event: PointerEvent, item: ExportItem): void {
     if (
+      this._isActionEvent(event) ||
       !this.hoverPreviewEnabled ||
       item.in_progress ||
       !this._isInsideThumbnail(event)
@@ -1519,7 +1582,8 @@ export class ExportsModule extends LitElement {
   private readonly _handleScroll = (event: Event): void => {
     this._touchPreview.cancel();
     const scroller = event.currentTarget as HTMLElement;
-    this._scrollTopVisibility.sync(scroller);
+    if (this.presentation !== "thumbnail")
+      this._scrollTopVisibility.sync(scroller);
   };
 
   private readonly _scrollToTop = (): void => {
@@ -1531,6 +1595,7 @@ export class ExportsModule extends LitElement {
     bottomSheetStyles,
     tabStyles,
     exportsStyles,
+    pagedCarouselStyles,
   ];
 }
 

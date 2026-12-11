@@ -25,6 +25,8 @@ import {
   type TranslationKey,
 } from "../../core/localization";
 import { renderIcon } from "../icons";
+import { PagedCarouselController } from "../paged-carousel.controller";
+import { pagedCarouselStyles } from "../paged-carousel.styles";
 import { activityMediaTitle } from "../../core/activity-media";
 import type { BadgeVariant } from "../badge";
 import {
@@ -88,7 +90,8 @@ export interface ActivityListItem {
   readonly zones: readonly string[];
 }
 
-export type ActivityListPresentation = "compact" | "compact-dense" | "standard";
+export type ActivityListPresentation =
+  "compact" | "compact-dense" | "standard" | "thumbnail";
 
 export type ActivityListIntent =
   | {
@@ -194,7 +197,10 @@ export class ActivityList extends LitElement {
   private _rowHeight = 0;
   private readonly _scrollTopVisibility = new ScrollTopVisibilityController(
     this,
-    () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+    () =>
+      this.presentation === "thumbnail"
+        ? null
+        : this.renderRoot.querySelector<HTMLElement>(".scroller"),
   );
   private readonly _touchPreview = new ThumbnailPreviewPressController<string>(
     this,
@@ -206,6 +212,18 @@ export class ActivityList extends LitElement {
       deactivate: (itemId) => this._clearHoverPreview(itemId),
     },
   );
+  private readonly _pages = new PagedCarouselController(this, {
+    viewport: () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
+    itemSelector: ".tile",
+    enabled: () => this.presentation === "thumbnail",
+    onManipulation: () => {
+      this._touchPreview.cancel();
+      if (this._hoveredPreviewId !== undefined) {
+        this._hoveredPreviewId = undefined;
+        this.requestUpdate();
+      }
+    },
+  });
   private readonly _previewImage = new ThumbnailPreviewImageController(
     this,
     () => {
@@ -320,7 +338,9 @@ export class ActivityList extends LitElement {
     return html`<section
         class=${[
           "viewport",
-          this.presentation,
+          this.presentation === "thumbnail"
+            ? "thumbnail-presentation"
+            : this.presentation,
           this.reviewTiles ? "reviews" : "",
           this.roundedCorners ? "" : "square",
           this.shadows ? "" : "no-shadows",
@@ -331,7 +351,7 @@ export class ActivityList extends LitElement {
         aria-busy=${this.loading ? "true" : "false"}
         style=${styleMap(naturalRowStyle)}
       >
-        <wzc-media-day-header .label=${dayLabel}></wzc-media-day-header>
+        ${this.presentation === "thumbnail" ? nothing : html`<wzc-media-day-header .label=${dayLabel}></wzc-media-day-header>`}
         <div class="scroller" @scroll=${this._handleScroll}>
           ${
             this.loading && this.items.length === 0
@@ -351,7 +371,7 @@ export class ActivityList extends LitElement {
         </div>
         <wzc-scroll-top
           .label=${this.localize("common.top")}
-          ?hidden=${!this._scrollTopVisibility.visible}
+          ?hidden=${this.presentation === "thumbnail" || !this._scrollTopVisibility.visible}
           @click=${this._scrollToTop}
         ></wzc-scroll-top>
       </section>
@@ -379,7 +399,7 @@ export class ActivityList extends LitElement {
     const virtualized =
       this.items.length > VIRTUALIZATION_THRESHOLD &&
       this._rowHeight > 0 &&
-      this._dayHeaderHeight > 0;
+      (this.presentation === "thumbnail" || this._dayHeaderHeight > 0);
     const start = virtualized ? this._windowStart : 0;
     const end = virtualized
       ? Math.min(this.items.length, this._windowEnd)
@@ -413,7 +433,8 @@ export class ActivityList extends LitElement {
         localIndex,
       }))
       .filter(({ index }) => index >= start && index < end);
-    const hasDayHeading = group.startIndex > 0;
+    const hasDayHeading =
+      this.presentation !== "thumbnail" && group.startIndex > 0;
     const headingSize = hasDayHeading
       ? "var(--wzc-media-day-separator-block-size) + var(--wzc-media-day-header-gap) +"
       : "";
@@ -423,7 +444,15 @@ export class ActivityList extends LitElement {
       style=${styleMap(
         virtualized
           ? {
-              blockSize: `calc(${headingSize} ${group.items.length} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap)))`,
+              ...(this.presentation === "thumbnail" &&
+              this._pages.orientation === "horizontal"
+                ? {
+                    inlineSize: `calc(${group.items.length} * (var(--wzc-carousel-item-inline-size, 144px) + var(--wzc-event-list-gap)))`,
+                    blockSize: "100%",
+                  }
+                : {
+                    blockSize: `calc(${headingSize} ${group.items.length} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap)))`,
+                  }),
             }
           : {},
       )}
@@ -462,6 +491,14 @@ export class ActivityList extends LitElement {
     const duration = Math.max(1, Math.round(durationEnd - durationStart));
     const objectLabels = this.displayObjectBadges ? item.objectLabels : [];
     const typeBadge = this.displayTypeBadges ? item.typeBadge : undefined;
+    const thumbnailLabel =
+      this.presentation === "thumbnail"
+        ? item.objectLabels
+            .map((label) => capitalizeBadgeText(label, this.locale?.language))
+            .join(", ") ||
+          item.typeBadge?.label ||
+          item.cameraLabel
+        : "";
     const title = activityMediaTitle(item, this.locale);
     const playLabel = this.localize("media_player.open", { title });
     return html`<article
@@ -472,7 +509,11 @@ export class ActivityList extends LitElement {
       style=${styleMap(
         virtualized
           ? {
-              transform: `translateY(calc(${localIndex} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap))))`,
+              transform:
+                this.presentation === "thumbnail" &&
+                this._pages.orientation === "horizontal"
+                  ? `translateX(calc(${localIndex} * (var(--wzc-carousel-item-inline-size, 144px) + var(--wzc-event-list-gap))))`
+                  : `translateY(calc(${localIndex} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap))))`,
             }
           : {},
       )}
@@ -502,6 +543,33 @@ export class ActivityList extends LitElement {
             ></button>`
           : null
       }
+      ${this._renderThumbnail(item, previewUrl, duration)}
+      ${
+        this.presentation === "thumbnail"
+          ? html`<footer class="thumbnail-footer">
+                <span title=${thumbnailLabel}>${thumbnailLabel}</span>
+                <time datetime=${start.toISOString()}
+                  >${formatHomeAssistantTime(start, this.locale)}</time
+                >
+              </footer>
+              ${this._renderAnalysis(item)}`
+          : this._renderStandardContent(
+              item,
+              start,
+              objectLabels,
+              typeBadge,
+              snapshotUrl,
+            )
+      }
+    </article>`;
+  }
+
+  private _renderThumbnail(
+    item: ActivityListItem,
+    previewUrl: string | undefined,
+    duration: number,
+  ) {
+    return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
           ${renderIcon("camera")}
@@ -531,6 +599,17 @@ export class ActivityList extends LitElement {
             : null
         }
       </div>
+    `;
+  }
+
+  private _renderStandardContent(
+    item: ActivityListItem,
+    start: Date,
+    objectLabels: readonly string[],
+    typeBadge: ActivityTypeBadge | undefined,
+    snapshotUrl: string | null,
+  ) {
+    return html`
       ${this._renderBadges(item.cameraBadgeLabel, objectLabels, typeBadge)}
       ${this._renderDetails(item, start)} ${this._renderReviewAside(item)}
       ${
@@ -604,7 +683,7 @@ export class ActivityList extends LitElement {
               }
             </div>`
       }
-    </article>`;
+    `;
   }
 
   private _renderExportStatus(item: ActivityListItem) {
@@ -936,9 +1015,10 @@ export class ActivityList extends LitElement {
       this._hoveredPreviewId = undefined;
       this.requestUpdate();
     }
-    this._scrollTopVisibility.sync(
-      this.renderRoot.querySelector<HTMLElement>(".scroller"),
-    );
+    if (this.presentation !== "thumbnail")
+      this._scrollTopVisibility.sync(
+        this.renderRoot.querySelector<HTMLElement>(".scroller"),
+      );
     this._scheduleVirtualWindowSync();
     this._syncActiveDay();
     this._requestMoreIfNeeded();
@@ -949,13 +1029,19 @@ export class ActivityList extends LitElement {
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
     if (!scroller || scroller.clientHeight <= 0) return;
     const list = scroller.querySelector<HTMLElement>(".list");
-    const remaining = list
-      ? list.getBoundingClientRect().bottom -
-        scroller.getBoundingClientRect().bottom
+    const horizontal =
+      this.presentation === "thumbnail" &&
+      this._pages.orientation === "horizontal";
+    const listBox = list?.getBoundingClientRect();
+    const viewportBox = scroller.getBoundingClientRect();
+    const remaining = listBox
+      ? horizontal
+        ? listBox.right - viewportBox.right
+        : listBox.bottom - viewportBox.bottom
       : 0;
     const threshold = Math.max(
       this._rowHeight * 2,
-      scroller.clientHeight * 0.25,
+      (horizontal ? scroller.clientWidth : scroller.clientHeight) * 0.25,
     );
     if (remaining > threshold) return;
     this._loadMoreRequested = true;
@@ -963,6 +1049,7 @@ export class ActivityList extends LitElement {
   }
 
   private _unloadedSpace(groups: readonly ActivityDayGroup[]) {
+    if (this.presentation === "thumbnail") return null;
     const unloadedItems = Math.max(
       0,
       this.estimatedItemCount - this.items.length,
@@ -1085,23 +1172,46 @@ export class ActivityList extends LitElement {
     const dayHeader =
       list?.querySelector<HTMLElement>("wzc-media-day-header[separator]") ??
       this.renderRoot.querySelector<HTMLElement>("wzc-media-day-header");
-    if (!viewport || !list || !group || !tile || !dayHeader) return;
+    const thumbnailPresentation = this.presentation === "thumbnail";
+    if (
+      !viewport ||
+      !list ||
+      !group ||
+      !tile ||
+      (!thumbnailPresentation && !dayHeader)
+    )
+      return;
+    const horizontal =
+      thumbnailPresentation && this._pages.orientation === "horizontal";
+    const tileBounds = tile.getBoundingClientRect();
     const nextRowHeight =
-      Math.round(tile.getBoundingClientRect().height * 100) / 100;
-    const nextDayHeaderHeight =
-      Math.round(dayHeader.getBoundingClientRect().height * 100) / 100;
-    const nextRowGap = Number.parseFloat(getComputedStyle(group).rowGap) || 0;
-    if (nextRowHeight <= 0 || nextDayHeaderHeight <= 0) return;
+      Math.round((horizontal ? tileBounds.width : tileBounds.height) * 100) /
+      100;
+    const nextDayHeaderHeight = thumbnailPresentation
+      ? 0
+      : Math.round(dayHeader!.getBoundingClientRect().height * 100) / 100;
+    const groupStyle = getComputedStyle(group);
+    const nextRowGap =
+      Number.parseFloat(
+        horizontal ? groupStyle.columnGap : groupStyle.rowGap,
+      ) || 0;
+    if (
+      nextRowHeight <= 0 ||
+      (!thumbnailPresentation && nextDayHeaderHeight <= 0)
+    )
+      return;
     const stride = nextRowHeight + nextRowGap;
     const overscan = stride * VIRTUALIZATION_OVERSCAN_ROWS;
-    const visibleStart = Math.max(0, viewport.scrollTop - overscan);
-    const visibleEnd = viewport.scrollTop + viewport.clientHeight + overscan;
+    const offset = horizontal ? viewport.scrollLeft : viewport.scrollTop;
+    const extent = horizontal ? viewport.clientWidth : viewport.clientHeight;
+    const visibleStart = Math.max(0, offset - overscan);
+    const visibleEnd = offset + extent + overscan;
     let nextStart = this.items.length;
     let nextEnd = 0;
     let groupOffset = 0;
     for (const dayGroup of this._dayGroups()) {
       const headingHeight =
-        dayGroup.startIndex > 0
+        !thumbnailPresentation && dayGroup.startIndex > 0
           ? nextDayHeaderHeight + this._dayHeaderGap()
           : 0;
       for (
@@ -1144,7 +1254,10 @@ export class ActivityList extends LitElement {
       const date = new Date(item.startTime * 1000);
       const dateKey = homeAssistantDateKey(item.startTime, this.locale);
       const current = groups.at(-1);
-      if (current?.dateKey === dateKey) {
+      if (
+        current &&
+        (this.presentation === "thumbnail" || current.dateKey === dateKey)
+      ) {
         current.items.push(item);
         continue;
       }
@@ -1265,7 +1378,12 @@ export class ActivityList extends LitElement {
     this.requestUpdate();
   }
 
-  static styles = [buttonBaseStyles, activityActionStyles, activityListStyles];
+  static styles = [
+    buttonBaseStyles,
+    activityActionStyles,
+    activityListStyles,
+    pagedCarouselStyles,
+  ];
 }
 
 function mediaKey(item: ActivityListItem, url: string): string {

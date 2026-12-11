@@ -81,6 +81,59 @@
                 ]
               }
             }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "id": "standard-activity-carousel",
+              "kind": "stack",
+              "presentation": "carousel",
+              "targetModuleId": "standard-camera-module",
+              "children": [
+                {
+                  "id": "standard-carousel-reviews",
+                  "kind": "module",
+                  "moduleType": "reviews",
+                  "config": {
+                    "targetModuleId": "standard-camera-module",
+                    "presentation": "thumbnail"
+                  }
+                },
+                {
+                  "id": "standard-carousel-recordings",
+                  "kind": "stack",
+                  "navigation": {
+                    "icon": "movie",
+                    "labelKey": "navigation.recordings"
+                  },
+                  "children": [
+                    {
+                      "id": "standard-carousel-recordings-hourly",
+                      "kind": "module",
+                      "moduleType": "recording-hourly",
+                      "config": {
+                        "targetModuleId": "standard-camera-module",
+                        "presentation": "thumbnail"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "standard-carousel-exports",
+                  "kind": "module",
+                  "moduleType": "exports",
+                  "config": {
+                    "targetModuleId": "standard-camera-module",
+                    "presentation": "thumbnail"
+                  }
+                }
+              ]
+            }
           }
         ],
         "columns": 12,
@@ -163,6 +216,59 @@
                   }
                 ]
               }
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 4,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "id": "standard-activity-carousel",
+              "kind": "stack",
+              "presentation": "carousel",
+              "targetModuleId": "standard-camera-module",
+              "children": [
+                {
+                  "id": "standard-carousel-reviews",
+                  "kind": "module",
+                  "moduleType": "reviews",
+                  "config": {
+                    "targetModuleId": "standard-camera-module",
+                    "presentation": "thumbnail"
+                  }
+                },
+                {
+                  "id": "standard-carousel-recordings",
+                  "kind": "stack",
+                  "navigation": {
+                    "icon": "movie",
+                    "labelKey": "navigation.recordings"
+                  },
+                  "children": [
+                    {
+                      "id": "standard-carousel-recordings-hourly",
+                      "kind": "module",
+                      "moduleType": "recording-hourly",
+                      "config": {
+                        "targetModuleId": "standard-camera-module",
+                        "presentation": "thumbnail"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "standard-carousel-exports",
+                  "kind": "module",
+                  "moduleType": "exports",
+                  "config": {
+                    "targetModuleId": "standard-camera-module",
+                    "presentation": "thumbnail"
+                  }
+                }
+              ]
             }
           }
         ],

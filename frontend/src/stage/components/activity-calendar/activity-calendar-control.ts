@@ -23,6 +23,7 @@ export class ActivityCalendarControlComponent extends LitElement {
     dateContext: { attribute: false },
     locale: { attribute: false },
     localize: { attribute: false },
+    presentation: { attribute: false },
     navigationContext: { attribute: false },
     targetStackId: { attribute: false },
   };
@@ -33,6 +34,7 @@ export class ActivityCalendarControlComponent extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public navigationContext?: ModuleStackNavigationContext;
   public targetStackId = "";
+  public presentation: "popover" | "card-modal" = "popover";
 
   private _state = EMPTY_STATE;
   private _unsubscribe?: () => void;
@@ -61,6 +63,7 @@ export class ActivityCalendarControlComponent extends LitElement {
     const accessories = active?.accessories;
     if (!accessories) return nothing;
     return html`<wzc-activity-calendar
+      .presentation=${this.presentation}
       .cameraSelection=${this.cameraSelection}
       .dateContext=${this.dateContext}
       .disabled=${

@@ -1,6 +1,8 @@
 import type { StageType } from "../core/stage";
 import {
   CAMERA_MODULE_TYPE,
+  ACTIVITY_CALENDAR_COMPONENT_TYPE,
+  ACTIVITY_FILTER_COMPONENT_TYPE,
   RECORDING_TIMELINE_MODULE_TYPE,
 } from "../core/constants";
 import { RESPONSIVE_WIDTHS } from "../core/responsive-widths";
@@ -93,7 +95,8 @@ export interface StageStackNode {
   readonly id: string;
   readonly kind: "stack";
   readonly navigation?: { readonly icon: string; readonly labelKey: string };
-  readonly presentation?: "tabs";
+  readonly presentation?: "tabs" | "carousel";
+  readonly targetModuleId?: string;
 }
 
 export interface StageVariant {
@@ -267,20 +270,32 @@ function validateVariant(value: unknown, name: StageVariantName): StageVariant {
   const source = objectValue(value, `variant.${name}`);
   const ids = new Set<string>();
   const root = validateContainer(source.root, ids);
-  const modules = stageNodes(root.children).filter(
-    (node) => node.kind === "module",
-  );
-  for (const module of modules) {
-    if (module.moduleType !== RECORDING_TIMELINE_MODULE_TYPE) continue;
-    const config = objectValue(module.config, "timeline.config");
-    if (
-      !modules.some(
-        (camera) =>
-          camera.id === config.targetModuleId &&
-          camera.moduleType === CAMERA_MODULE_TYPE,
+  const nodes = stageNodes(root.children);
+  const cameras = new Set(
+    nodes
+      .filter(
+        (node) =>
+          node.kind === "module" && node.moduleType === CAMERA_MODULE_TYPE,
       )
+      .map(({ id }) => id),
+  );
+  for (const node of nodes) {
+    if (
+      node.kind === "module" &&
+      node.moduleType === RECORDING_TIMELINE_MODULE_TYPE
     ) {
-      fail(`timeline.camera:${module.id}`);
+      if (
+        !cameras.has(
+          objectValue(node.config, "timeline.config").targetModuleId as string,
+        )
+      )
+        fail(`timeline.camera:${node.id}`);
+    } else if (
+      node.kind === "stack" &&
+      node.presentation === "carousel" &&
+      !cameras.has(node.targetModuleId!)
+    ) {
+      fail(`carousel.camera:${node.id}`);
     }
   }
   return { root };
@@ -358,11 +373,19 @@ function validateStack(
   if (!Array.isArray(source.children) || source.children.length === 0) {
     fail(`stack.empty:${id}`);
   }
-  if (source.presentation !== undefined && source.presentation !== "tabs") {
+  if (
+    source.presentation !== undefined &&
+    source.presentation !== "tabs" &&
+    source.presentation !== "carousel"
+  ) {
     fail(`stack.presentation:${id}`);
   }
   if (source.presentation === "tabs" && source.children.length > 1)
     uniqueId(stackNavigationId(id), ids);
+  if (source.presentation === "carousel") {
+    uniqueId(`${id}:${ACTIVITY_CALENDAR_COMPONENT_TYPE}`, ids);
+    uniqueId(`${id}:${ACTIVITY_FILTER_COMPONENT_TYPE}`, ids);
+  }
   const navigation =
     source.navigation === undefined
       ? undefined
@@ -384,7 +407,17 @@ function validateStack(
           },
         }
       : {}),
-    ...(source.presentation ? { presentation: "tabs" as const } : {}),
+    ...(source.presentation
+      ? { presentation: source.presentation as "tabs" | "carousel" }
+      : {}),
+    ...(source.presentation === "carousel"
+      ? {
+          targetModuleId: nonEmptyString(
+            source.targetModuleId,
+            "carousel.target",
+          ),
+        }
+      : {}),
   };
 }
 

@@ -30,6 +30,7 @@ export const moduleDefinition: ModuleDefinition<
   updateElement(element, config, context) {
     const view = element as RecordingHourlyModule;
     view.api = context.api;
+    view.presentation = config.presentation;
     view.cameraSelection = context.cameraSelection;
     view.cameraSession = context.cameraSession;
     view.mediaDate = context.mediaDate;

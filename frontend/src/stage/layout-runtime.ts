@@ -17,10 +17,8 @@ import { StageLiveActivityRegistry } from "./live-activity-context";
 import type { StageNavigationContext } from "./stage-navigation-context";
 import { CameraSessionContext } from "./camera-session-context";
 import { CameraSelectionContext } from "./camera-selection-context";
-import type { ActivityFilterContext } from "./activity/activity-filter-context";
-import type { AuxiliaryPresentationContext } from "./auxiliary-presentation-context";
-import type { ExportFilterContext } from "./export-filter-context";
-import type { MediaDateContext } from "./media-date-context";
+import type { OptionalStageContexts } from "./optional-contexts";
+import type { CarouselStackController } from "./carousel-stack.controller";
 import { ModuleStackNavigationContext } from "./module-stack-navigation-context";
 import type {
   HomeAssistant,
@@ -77,36 +75,34 @@ interface PlaceableRecord {
 
 /** Owns validated stage rendering, lazy placeable loading, and local failures. */
 export class LayoutRuntime implements ReactiveController {
-  private _activityFilter?: ActivityFilterContext;
-  private _auxiliaryPresentation?: AuxiliaryPresentationContext;
-  private _connected = false;
-  private readonly _liveActivity: StageLiveActivityRegistry;
-  private readonly _cameraSelection = new CameraSelectionContext();
-  private readonly _cameraSession = new CameraSessionContext();
-  private _exportFilter?: ExportFilterContext;
-  private _mediaDate?: MediaDateContext;
-  private _tabbedStacks = new Set<string>();
-  private readonly _dateOwners = new Map<string, object>();
-  private readonly _moduleStackNavigation = new ModuleStackNavigationContext(
-    (stackId, moduleId) => this._showStackModule(stackId, moduleId),
+  #connected = false;
+  readonly #optionalContexts: OptionalStageContexts = {};
+  readonly #liveActivity: StageLiveActivityRegistry;
+  readonly #cameraSelection = new CameraSelectionContext();
+  readonly #cameraSession = new CameraSessionContext();
+  #tabbedStacks = new Set<string>();
+  #carousel?: CarouselStackController;
+  #carouselLoading?: Promise<void>;
+  readonly #dateOwners = new Map<string, object>();
+  readonly #moduleStackNavigation = new ModuleStackNavigationContext(
+    (stackId, moduleId) => this.#showStackModule(stackId, moduleId),
   );
-  private _context: Omit<PlaceableRuntimeContext<never>, "placeableId"> = {};
-  private readonly _activeStageIds: Partial<Record<StageVariantName, string>> =
-    {};
-  private _catalog?: StageCatalog;
-  private _designError?: string;
-  private _flow?: StageFlow;
-  private _flowName: StageVariantName = "default";
-  private _layoutProfile?: StageLayoutProfile;
-  private _stageNavigation: StageNavigationContext = {
+  #context: Omit<PlaceableRuntimeContext<never>, "placeableId"> = {};
+  readonly #activeStageIds: Partial<Record<StageVariantName, string>> = {};
+  #catalog?: StageCatalog;
+  #designError?: string;
+  #flow?: StageFlow;
+  #flowName: StageVariantName = "default";
+  #layoutProfile?: StageLayoutProfile;
+  #stageNavigation: StageNavigationContext = {
     previewAvailable: false,
     previewActive: false,
-    openPreview: () => this._openPreview(),
-    openCamera: (entityId) => this._openCamera(entityId),
+    openPreview: () => this.#openPreview(),
+    openCamera: (entityId) => this.#openCamera(entityId),
   };
-  private readonly _records = new Map<string, PlaceableRecord>();
-  private readonly _activeStackModules = new Map<string, string>();
-  private _variantName: StageVariantName = "default";
+  readonly #records = new Map<string, PlaceableRecord>();
+  readonly #activeStackModules = new Map<string, string>();
+  #variantName: StageVariantName = "default";
 
   public constructor(
     private readonly _host: ReactiveControllerHost,
@@ -114,68 +110,73 @@ export class LayoutRuntime implements ReactiveController {
     private readonly _componentLoader: PlaceableLoader = componentLoader,
     private readonly _showError?: (message: string, key: string) => void,
   ) {
-    this._liveActivity = new StageLiveActivityRegistry(_host, {
-      openCamera: (entityId) => this._openCamera(entityId, true),
-      openPreview: () => this._openPreview(false),
+    this.#liveActivity = new StageLiveActivityRegistry(_host, {
+      openCamera: (entityId) => this.#openCamera(entityId, true),
+      openPreview: () => this.#openPreview(false),
     });
     _host.addController(this);
   }
 
   public hostConnected(): void {
-    this._connected = true;
-    for (const record of this._records.values()) {
+    this.#connected = true;
+    this.#syncCarouselOverlay();
+    for (const record of this.#records.values()) {
       if (record.visible && record.status !== "ready" && !record.definition)
-        this._load(record);
-      else if (record.status === "ready") this._updateRecord(record, true);
+        this.#load(record);
+      else if (record.status === "ready") this.#updateRecord(record, true);
     }
   }
 
   public hostDisconnected(): void {
-    this._connected = false;
+    this.#connected = false;
+    this.#carousel?.disconnect();
     queueMicrotask(() => {
-      if (!this._connected) this._retainDateOwners(new Set());
+      if (!this.#connected) {
+        this.#retainDateOwners(new Set());
+        this.#carousel?.openStacks.clear();
+      }
     });
-    for (const record of this._records.values())
-      this._releasePreparation(record);
+    for (const record of this.#records.values())
+      this.#releasePreparation(record);
   }
 
   public hostUpdated(): void {
-    this._mountSlottedComponents();
-    for (const record of this._records.values()) {
-      if (record.element?.isConnected) this._releasePreparation(record);
+    this.#mountSlottedComponents();
+    for (const record of this.#records.values()) {
+      if (record.element?.isConnected) this.#releasePreparation(record);
     }
   }
 
   public setLayoutProfile(profile: StageLayoutProfile): void {
-    const firstMeasurement = !this._layoutProfile;
-    const variantChanged = profile.variantName !== this._variantName;
+    const firstMeasurement = !this.#layoutProfile;
+    const variantChanged = profile.variantName !== this.#variantName;
     const presentationChanged =
-      profile.presentation !== this._layoutProfile?.presentation;
-    this._layoutProfile = profile;
+      profile.presentation !== this.#layoutProfile?.presentation;
+    this.#layoutProfile = profile;
     if (!firstMeasurement && !variantChanged && !presentationChanged) return;
-    this._variantName = profile.variantName;
-    if (firstMeasurement || variantChanged) this._syncActiveVariant();
+    this.#variantName = profile.variantName;
+    if (firstMeasurement || variantChanged) this.#syncActiveVariant();
     else {
-      for (const record of this._records.values()) {
-        if (record.status === "ready") this._updateRecord(record, true);
+      for (const record of this.#records.values()) {
+        if (record.status === "ready") this.#updateRecord(record, true);
       }
       this._host.requestUpdate();
     }
   }
 
   public setFlowProfile(profile: StageVariantName): void {
-    if (profile === this._flowName) return;
-    this._flowName = profile;
-    this._syncActiveVariant();
+    if (profile === this.#flowName) return;
+    this.#flowName = profile;
+    this.#syncActiveVariant();
   }
 
   public setStageSet(designs: readonly unknown[], flow: unknown): void {
     try {
       const catalog = validateStageCatalog(designs);
       const validatedFlow = validateStageFlow(flow, catalog);
-      this._catalog = catalog;
-      this._flow = validatedFlow;
-      this._liveActivity.retain(
+      this.#catalog = catalog;
+      this.#flow = validatedFlow;
+      this.#liveActivity.retain(
         new Set(
           [...catalog.values()].flatMap((design) =>
             Object.values(design.variants).flatMap((variant) =>
@@ -187,52 +188,52 @@ export class LayoutRuntime implements ReactiveController {
           ),
         ),
       );
-      this._designError = undefined;
-      if (this._layoutProfile)
-        this._variantName = this._layoutProfile.variantName;
+      this.#designError = undefined;
+      if (this.#layoutProfile)
+        this.#variantName = this.#layoutProfile.variantName;
       for (const name of ["default", "phone"] as const) {
-        const current = this._activeStageIds[name];
+        const current = this.#activeStageIds[name];
         if (!current || !validatedFlow[name].includes(current)) {
-          this._activeStageIds[name] = validatedFlow[name][0];
+          this.#activeStageIds[name] = validatedFlow[name][0];
         }
       }
-      this._syncActiveVariant();
+      this.#syncActiveVariant();
     } catch (error) {
-      this._catalog = undefined;
-      this._flow = undefined;
-      this._liveActivity.retain(new Set());
-      this._designError = messageFrom(
+      this.#catalog = undefined;
+      this.#flow = undefined;
+      this.#liveActivity.retain(new Set());
+      this.#designError = messageFrom(
         error,
-        this._localize("layout.unable_to_load"),
+        this.#localize("layout.unable_to_load"),
       );
       this._showError?.(
-        this._localize("layout.unable_to_load"),
+        this.#localize("layout.unable_to_load"),
         "layout-stage",
       );
-      this._retainDateOwners(new Set());
-      this._removeMissingRecords(new Set());
+      this.#retainDateOwners(new Set());
+      this.#removeMissingRecords(new Set());
       this._host.requestUpdate();
     }
   }
 
   /** Release every placeable while the application shell is intentionally inert. */
   public clearStageSet(): void {
-    this._catalog = undefined;
-    this._flow = undefined;
-    this._liveActivity.retain(new Set());
-    this._designError = undefined;
-    this._retainDateOwners(new Set());
-    this._removeMissingRecords(new Set());
+    this.#catalog = undefined;
+    this.#flow = undefined;
+    this.#liveActivity.retain(new Set());
+    this.#designError = undefined;
+    this.#retainDateOwners(new Set());
+    this.#removeMissingRecords(new Set());
     this._host.requestUpdate();
   }
 
   /** Selects a stage already present in the active physical-client flow. */
   public showStage(stageId: string): boolean {
-    const flow = this._flow?.[this._flowName];
+    const flow = this.#flow?.[this.#flowName];
     if (!flow?.includes(stageId)) return false;
-    if (this._activeStageIds[this._flowName] === stageId) return true;
-    this._activeStageIds[this._flowName] = stageId;
-    this._syncActiveVariant();
+    if (this.#activeStageIds[this.#flowName] === stageId) return true;
+    this.#activeStageIds[this.#flowName] = stageId;
+    this.#syncActiveVariant();
     return true;
   }
 
@@ -242,18 +243,18 @@ export class LayoutRuntime implements ReactiveController {
     localize?: LocalizeFunction,
     preview = false,
   ): void {
-    const transportChanged = this._context.api?.identity !== api?.identity;
-    const localeChanged = this._context.localize !== localize;
-    const previewChanged = this._context.preview !== preview;
-    this._context = {
+    const transportChanged = this.#context.api?.identity !== api?.identity;
+    const localeChanged = this.#context.localize !== localize;
+    const previewChanged = this.#context.preview !== preview;
+    this.#context = {
       api,
       hass,
       localize,
       preview,
     };
-    for (const record of this._records.values()) {
+    for (const record of this.#records.values()) {
       if (record.status === "ready") {
-        this._updateRecord(
+        this.#updateRecord(
           record,
           transportChanged || localeChanged || previewChanged,
         );
@@ -262,64 +263,51 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   public render() {
-    if (this._designError) {
+    if (this.#designError) {
       return nothing;
     }
-    if (!this._layoutProfile) return nothing;
-    const variant = this._activeVariant();
+    if (!this.#layoutProfile) return nothing;
+    const variant = this.#activeVariant();
     if (!variant || variant.root.children.length === 0) {
       return html`<div class="layout-empty">
-        ${this._localize("layout.no_modules")}
+        ${this.#localize("layout.no_modules")}
       </div>`;
     }
-    const rows = gridRows(variant.root);
-    return html`<div
-      class="stage-grid"
-      data-layout-node=${variant.root.id}
-      data-stage-design=${this._activeStageId() ?? nothing}
-      data-stage-presentation=${this._layoutProfile.presentation}
-      data-stage-variant=${this._variantName}
-      style=${`--wzc-stage-grid-columns:${variant.root.columns};--wzc-stage-grid-rows:${rows}`}
-    >
-      ${repeat(
-        variant.root.children,
-        ({ node }) => node.id,
-        (placement) => this._renderPlacement(placement, variant.root.rows),
-      )}
-    </div>`;
+    return this.#renderContainer(variant.root);
   }
 
-  private _activeVariant() {
-    if (!this._layoutProfile) return undefined;
-    return this._activeDesign()?.variants[this._variantName];
+  #activeVariant() {
+    if (!this.#layoutProfile) return undefined;
+    return this.#activeDesign()?.variants[this.#variantName];
   }
 
-  private _activeDesign() {
-    const id = this._activeStageId();
-    return id ? this._catalog?.get(id) : undefined;
+  #activeDesign() {
+    const id = this.#activeStageId();
+    return id ? this.#catalog?.get(id) : undefined;
   }
 
-  private _activeStageId(): string | undefined {
-    return this._activeStageIds[this._flowName];
+  #activeStageId(): string | undefined {
+    return this.#activeStageIds[this.#flowName];
   }
 
-  private _syncActiveVariant(): void {
-    const preview = this._findPage(CAMERA_PREVIEW_MODULE_TYPE);
-    this._stageNavigation = {
+  #syncActiveVariant(): void {
+    const preview = this.#findPage(CAMERA_PREVIEW_MODULE_TYPE);
+    this.#stageNavigation = {
       previewAvailable: !!preview,
-      previewActive: preview?.stageId === this._activeStageId(),
-      openPreview: () => this._openPreview(),
-      openCamera: (entityId) => this._openCamera(entityId),
+      previewActive: preview?.stageId === this.#activeStageId(),
+      openPreview: () => this.#openPreview(),
+      openCamera: (entityId) => this.#openCamera(entityId),
     };
-    const variant = this._activeVariant();
+    const variant = this.#activeVariant();
     if (!variant) {
-      this._moduleStackNavigation.retain(new Set());
-      this._retainDateOwners(new Set());
-      this._removeMissingRecords(new Set());
+      this.#syncCarouselOverlay();
+      this.#moduleStackNavigation.retain(new Set());
+      this.#retainDateOwners(new Set());
+      this.#removeMissingRecords(new Set());
       this._host.requestUpdate();
       return;
     }
-    this._tabbedStacks = new Set(
+    this.#tabbedStacks = new Set(
       stageNodes(variant.root.children)
         .filter(
           (node) =>
@@ -329,27 +317,59 @@ export class LayoutRuntime implements ReactiveController {
         )
         .map((node) => node.id),
     );
+    this.#syncCarouselOverlay();
     const nodes = collectPlaceables(
       variant.root.children,
-      this._activeStackModules,
+      this.#activeStackModules,
+      this.#carousel,
     );
-    this._retainDateOwners(
+    this.#retainDateOwners(
       new Set(
         nodes.filter(({ visible }) => visible).map(({ scopeId }) => scopeId),
       ),
     );
-    this._publishModuleStacks(variant.root.children);
-    this._removeMissingRecords(new Set(nodes.map(({ node }) => node.id)));
+    this.#publishModuleStacks(variant.root.children);
+    this.#removeMissingRecords(new Set(nodes.map(({ node }) => node.id)));
     for (const { node, visible, scopeId } of nodes)
-      this._syncNode(node, visible, scopeId);
+      this.#syncNode(node, visible, scopeId);
     this._host.requestUpdate();
   }
 
-  private _findPage(moduleType: string) {
-    for (const stageId of this._flow?.[this._flowName] ?? []) {
-      const design = this._catalog?.get(stageId);
+  #syncCarouselOverlay(): void {
+    const nodes = stageNodes(this.#activeVariant()?.root.children ?? []).filter(
+      (node): node is StageStackNode =>
+        node.kind === "stack" && node.presentation === "carousel",
+    );
+    if (this.#carousel) this.#carousel.configure(nodes, this.#connected);
+    else if (nodes.length && this.#connected && !this.#carouselLoading)
+      this.#carouselLoading = import("./carousel-stack.controller")
+        .then(({ CarouselStackController }) => {
+          this.#carousel = new CarouselStackController({
+            host: this._host,
+            cameraSession: this.#cameraSession,
+            navigation: this.#moduleStackNavigation,
+            localize: (...parameters) => this.#localize(...parameters),
+            changed: () => this.#syncActiveVariant(),
+            renderRecord: (node, className) =>
+              this.#renderRecord(node, className),
+            renderStack: (node) => this.#renderStack(node),
+          });
+          this.#syncActiveVariant();
+        })
+        .catch(() => {
+          this.#carouselLoading = undefined;
+          this._showError?.(
+            this.#localize("layout.unable_to_load_module"),
+            "layout-carousel",
+          );
+        });
+  }
+
+  #findPage(moduleType: string) {
+    for (const stageId of this.#flow?.[this.#flowName] ?? []) {
+      const design = this.#catalog?.get(stageId);
       const variant =
-        design?.variants[this._variantName] ??
+        design?.variants[this.#variantName] ??
         design?.variants.default ??
         design?.variants.phone;
       const module = stageNodes(variant?.root.children ?? [])
@@ -360,17 +380,17 @@ export class LayoutRuntime implements ReactiveController {
     return undefined;
   }
 
-  private _openPreview(manual = true): boolean {
+  #openPreview(manual = true): boolean {
     if (manual) {
-      const camera = this._findPage(CAMERA_MODULE_TYPE);
-      if (camera) this._liveActivity.channel(camera.module.id).userNavigated();
+      const camera = this.#findPage(CAMERA_MODULE_TYPE);
+      if (camera) this.#liveActivity.channel(camera.module.id).userNavigated();
     }
-    const page = this._findPage(CAMERA_PREVIEW_MODULE_TYPE);
+    const page = this.#findPage(CAMERA_PREVIEW_MODULE_TYPE);
     return !!page && this.showStage(page.stageId);
   }
 
-  private _openCamera(entityId: string, takeover = false): boolean {
-    const page = this._findPage(CAMERA_MODULE_TYPE);
+  #openCamera(entityId: string, takeover = false): boolean {
+    const page = this.#findPage(CAMERA_MODULE_TYPE);
     const cameras = (
       page?.module.config as
         { cameras?: readonly { entityId: string }[] } | undefined
@@ -382,24 +402,24 @@ export class LayoutRuntime implements ReactiveController {
     )
       return false;
     if (!takeover)
-      this._liveActivity.channel(page.module.id).userNavigated(entityId);
-    this._cameraSelection.requestPhysical(page.module.id, entityId, takeover);
+      this.#liveActivity.channel(page.module.id).userNavigated(entityId);
+    this.#cameraSelection.requestPhysical(page.module.id, entityId, takeover);
     return this.showStage(page.stageId);
   }
 
-  private _renderPlacement(
+  #renderPlacement(
     placement: StagePlacement,
     rowSizing: StageContainerNode["rows"],
   ): TemplateResult | typeof nothing {
     const { column, columnSpan, row, rowSpan } = placement.grid;
     const placementStyle = `grid-column:${column}/span ${columnSpan};grid-row:${row}/span ${rowSpan}`;
     if (placement.node.kind === "container") {
-      return this._renderContainer(placement.node, placementStyle);
+      return this.#renderContainer(placement.node, placementStyle);
     }
     if (placement.node.kind === "stack") {
-      return this._renderStack(placement.node, placementStyle);
+      return this.#renderStack(placement.node, placementStyle);
     }
-    return this._renderRecord(
+    return this.#renderRecord(
       placement.node,
       rowSizing
         .slice(row - 1, row - 1 + rowSpan)
@@ -410,79 +430,85 @@ export class LayoutRuntime implements ReactiveController {
     );
   }
 
-  private _renderContainer(
+  #renderContainer(
     node: StageContainerNode,
-    placementStyle: string,
+    placementStyle = "",
   ): TemplateResult {
-    const rows = gridRows(node);
+    const root = !placementStyle;
+    const kind = root ? "grid" : "container";
     return html`<div
-      class="stage-placement stage-container"
+      class=${root ? "stage-grid" : "stage-placement stage-container"}
       data-layout-node=${node.id}
-      style=${`${placementStyle};--wzc-stage-container-columns:${node.columns};--wzc-stage-container-rows:${rows}`}
+      data-stage-design=${root ? this.#activeStageId() : nothing}
+      data-stage-presentation=${root ? this.#layoutProfile?.presentation : nothing}
+      data-stage-variant=${root ? this.#variantName : nothing}
+      style=${`${placementStyle};--wzc-stage-${kind}-columns:${node.columns};--wzc-stage-${kind}-rows:${gridRows(node)}`}
     >
       ${repeat(
         node.children,
         ({ node: child }) => child.id,
-        (child) => this._renderPlacement(child, node.rows),
+        (child) => this.#renderPlacement(child, node.rows),
       )}
     </div>`;
   }
 
-  private _renderStack(
-    node: StageStackNode,
-    placementStyle = "",
-  ): TemplateResult {
+  #renderStack(node: StageStackNode, placementStyle = ""): TemplateResult {
     const activeId =
-      this._activeStackModules.get(node.id) ?? node.children[0]?.id;
+      this.#activeStackModules.get(node.id) ?? node.children[0]?.id;
     const active = node.children.find(({ id }) => id === activeId);
+    if (node.presentation === "carousel")
+      return this.#carousel?.render(node, placementStyle, activeId) ?? html``;
     return html`<div
       class=${`stage-placement stage-stack${node.presentation === "tabs" && node.children.length > 1 ? " stage-stack-with-tabs" : ""}${
-        this._auxiliaryPresentation?.anyOpen ? " auxiliary-covered" : ""
+        this.#optionalContexts.auxiliaryPresentation?.anyOpen
+          ? " auxiliary-covered"
+          : ""
       }`}
       data-layout-node=${node.id}
-      aria-hidden=${this._auxiliaryPresentation?.anyOpen ? "true" : nothing}
-      ?inert=${this._auxiliaryPresentation?.anyOpen}
+      aria-hidden=${this.#optionalContexts.auxiliaryPresentation?.anyOpen ? "true" : nothing}
+      ?inert=${this.#optionalContexts.auxiliaryPresentation?.anyOpen}
       style=${placementStyle}
     >
-      ${node.presentation === "tabs" && node.children.length > 1 ? this._renderRecord(stackNavigationNode(node), "stage-stack-navigation") : nothing}
+      ${node.presentation === "tabs" && node.children.length > 1 ? this.#renderRecord(stackNavigationNode(node), "stage-stack-navigation") : nothing}
       <div class="stage-stack-content">
-        ${active ? (active.kind === "stack" ? this._renderStack(active) : this._renderRecord(active, "stage-stack-module")) : nothing}
+        ${active ? (active.kind === "stack" ? this.#renderStack(active) : this.#renderRecord(active, "stage-stack-module")) : nothing}
       </div>
     </div>`;
   }
 
-  private _showStackModule(stackId: string, moduleId: string): void {
-    const node = stageNodes(this._activeVariant()?.root.children ?? []).find(
+  #showStackModule(stackId: string, moduleId: string): void {
+    const node = stageNodes(this.#activeVariant()?.root.children ?? []).find(
       (node) => node.kind === "stack" && node.id === stackId,
     );
     if (!node || node.kind !== "stack") return;
     if (!node.children.some(({ id }) => id === moduleId)) return;
-    if (this._activeStackModules.get(node.id) === moduleId) {
-      this._auxiliaryPresentation?.closeAll();
+    if (this.#activeStackModules.get(node.id) === moduleId) {
+      this.#optionalContexts.auxiliaryPresentation?.closeAll();
       return;
     }
-    this._activeStackModules.set(node.id, moduleId);
-    this._syncActiveVariant();
-    this._auxiliaryPresentation?.closeAll();
+    this.#activeStackModules.set(node.id, moduleId);
+    this.#syncActiveVariant();
+    this.#optionalContexts.auxiliaryPresentation?.closeAll();
   }
 
-  private _publishActiveModuleStacks(): void {
-    const variant = this._activeVariant();
+  #publishActiveModuleStacks(): void {
+    const variant = this.#activeVariant();
     if (!variant) return;
-    this._publishModuleStacks(variant.root.children);
+    this.#publishModuleStacks(variant.root.children);
     this._host.requestUpdate();
   }
 
-  private _publishModuleStacks(placements: readonly StagePlacement[]): void {
+  #publishModuleStacks(placements: readonly StagePlacement[]): void {
     const stackIds = new Set<string>();
     for (const node of stageNodes(placements).filter(
       (node) => node.kind === "stack",
     )) {
       stackIds.add(node.id);
       const activeId =
-        this._activeStackModules.get(node.id) ?? node.children[0]?.id;
-      this._moduleStackNavigation.publish(node.id, {
-        accessoriesDisabled: this._auxiliaryPresentation?.anyOpen,
+        this.#activeStackModules.get(node.id) ?? node.children[0]?.id;
+      this.#moduleStackNavigation.publish(node.id, {
+        accessoriesDisabled:
+          this.#optionalContexts.auxiliaryPresentation?.anyOpen,
         labelKey:
           node.navigation?.labelKey &&
           Object.hasOwn(english, node.navigation.labelKey)
@@ -490,7 +516,7 @@ export class LayoutRuntime implements ReactiveController {
             : undefined,
         activeId,
         items: node.children.map((child) => {
-          const leaf = this._selectedLeaf(child);
+          const leaf = this.#selectedLeaf(child);
           const registration = this._moduleLoader.getRegistration(
             leaf.moduleType,
           );
@@ -516,25 +542,23 @@ export class LayoutRuntime implements ReactiveController {
         }),
       });
     }
-    this._moduleStackNavigation.retain(stackIds);
+    this.#moduleStackNavigation.retain(stackIds);
   }
 
-  private _selectedLeaf(
-    node: StageModuleNode | StageStackNode,
-  ): StageModuleNode {
+  #selectedLeaf(node: StageModuleNode | StageStackNode): StageModuleNode {
     if (node.kind === "module") return node;
-    const active = this._activeStackModules.get(node.id);
-    return this._selectedLeaf(
+    const active = this.#activeStackModules.get(node.id);
+    return this.#selectedLeaf(
       node.children.find((child) => child.id === active) ?? node.children[0]!,
     );
   }
 
-  private _renderRecord(
+  #renderRecord(
     node: PlaceableNode,
     extraClass = "",
     style?: string,
   ): TemplateResult | typeof nothing {
-    const record = this._records.get(node.id);
+    const record = this.#records.get(node.id);
     if (!record) return nothing;
     const classes = [
       node.kind === "module" ? "module-slot" : "component-node",
@@ -563,19 +587,19 @@ export class LayoutRuntime implements ReactiveController {
         record.status === "ready"
           ? record.element
           : record.status === "loading"
-            ? this._renderPlaceholder(record)
+            ? this.#renderPlaceholder(record)
             : nothing
       }
     </div>`;
   }
 
-  private _mountSlottedComponents(): void {
-    const variant = this._activeVariant();
+  #mountSlottedComponents(): void {
+    const variant = this.#activeVariant();
     if (!variant) return;
     for (const module of stageNodes(variant.root.children).filter(
       (node) => node.kind === "module",
     )) {
-      const moduleRecord = this._records.get(module.id);
+      const moduleRecord = this.#records.get(module.id);
       const host = moduleRecord?.element;
       if (!host || !moduleRecord.visible) continue;
       let insertionPoint = host.firstChild;
@@ -583,7 +607,7 @@ export class LayoutRuntime implements ReactiveController {
         module.slots ?? {},
       ) as Array<[StageSlotName, readonly StageComponentNode[]]>) {
         for (const [slotIndex, component] of (components ?? []).entries()) {
-          const record = this._records.get(component.id);
+          const record = this.#records.get(component.id);
           const element = record?.element;
           if (!element || !record?.visible || record.status !== "ready")
             continue;
@@ -607,35 +631,31 @@ export class LayoutRuntime implements ReactiveController {
     }
   }
 
-  private _retainDateOwners(scopeIds: ReadonlySet<string>): void {
-    for (const [id, owner] of this._dateOwners) {
+  #retainDateOwners(scopeIds: ReadonlySet<string>): void {
+    for (const [id, owner] of this.#dateOwners) {
       if (scopeIds.has(id)) continue;
-      this._mediaDate?.releaseTemporary(owner);
-      this._dateOwners.delete(id);
+      this.#optionalContexts.mediaDate?.releaseTemporary(owner);
+      this.#dateOwners.delete(id);
     }
   }
 
-  private _dateOwner(scopeId: string): object {
-    let owner = this._dateOwners.get(scopeId);
+  #dateOwner(scopeId: string): object {
+    let owner = this.#dateOwners.get(scopeId);
     if (!owner) {
       owner = {};
-      this._dateOwners.set(scopeId, owner);
+      this.#dateOwners.set(scopeId, owner);
     }
     return owner;
   }
 
-  private _syncNode(
-    node: PlaceableNode,
-    visible: boolean,
-    scopeId: string,
-  ): void {
-    const existing = this._records.get(node.id);
+  #syncNode(node: PlaceableNode, visible: boolean, scopeId: string): void {
+    const existing = this.#records.get(node.id);
     if (existing && placeableType(existing.node) === placeableType(node)) {
       existing.node = node;
       existing.scopeId = scopeId;
       if (existing.visible && !visible) {
-        this._mediaDate?.releaseTemporary(existing.element);
-        this._releasePreparation(existing);
+        this.#optionalContexts.mediaDate?.releaseTemporary(existing.element);
+        this.#releasePreparation(existing);
       }
       const becameVisible = visible && !existing.visible;
       existing.visible = visible;
@@ -643,21 +663,21 @@ export class LayoutRuntime implements ReactiveController {
         try {
           existing.config = existing.definition.validateConfig(node.config);
           existing.status = "ready";
-          this._updateRecord(existing, true);
+          this.#updateRecord(existing, true);
         } catch {
           this._showError?.(
-            this._localize("layout.invalid_module"),
+            this.#localize("layout.invalid_module"),
             `layout-placeable-${node.id}`,
           );
           existing.status = "error";
         }
       } else if (visible && (existing.status === "error" || becameVisible)) {
-        this._load(existing, true);
+        this.#load(existing, true);
       }
       return;
     }
-    if (existing) this._removeRecord(existing);
-    const loader = this._loaderFor(node);
+    if (existing) this.#removeRecord(existing);
+    const loader = this.#loaderFor(node);
     const registration = loader.getRegistration(placeableType(node));
     const record: PlaceableRecord = {
       entityRefs: new Map(),
@@ -668,29 +688,35 @@ export class LayoutRuntime implements ReactiveController {
       status: visible ? "loading" : "idle",
       visible,
     };
-    this._records.set(node.id, record);
-    if (this._connected && visible) this._load(record);
+    this.#records.set(node.id, record);
+    if (this.#connected && visible) this.#load(record);
   }
 
-  private _renderPlaceholder(record: PlaceableRecord): TemplateResult {
+  #renderPlaceholder(record: PlaceableRecord): TemplateResult {
     const config =
       typeof record.node.config === "object" && record.node.config !== null
         ? (record.node.config as Record<string, unknown>)
         : {};
     const status = html`<span class="visually-hidden">
-      ${this._localize("layout.preparing_module")}
+      ${this.#localize("layout.preparing_module")}
     </span>`;
-    if (
+    const activity =
       record.placeholder === "activity" ||
-      record.placeholder === "review-activity"
-    ) {
+      record.placeholder === "review-activity";
+    const navigation = record.placeholder === "camera-navigation";
+    if (activity || navigation) {
       return html`<div
         class=${[
           "module-placeholder",
-          "activity-skeleton",
+          activity ? "activity-skeleton" : "camera-navigation-skeleton",
           record.placeholder === "review-activity" &&
-          this._layoutProfile?.presentation !== "wide-short"
+          this.#layoutProfile?.presentation !== "wide-short"
             ? "review-skeleton"
+            : "",
+          navigation
+            ? config.roundedCorners === false
+              ? "square"
+              : "rounded"
             : "",
           config.shadows === false ? "no-shadows" : "",
         ]
@@ -699,30 +725,8 @@ export class LayoutRuntime implements ReactiveController {
         role="status"
       >
         ${status}
-        <span class="activity-skeleton-heading" aria-hidden="true"></span>
-        ${Array.from(
-          { length: 5 },
-          () => html`<span class="activity-skeleton-row"></span>`,
-        )}
-      </div>`;
-    }
-    if (record.placeholder === "camera-navigation") {
-      return html`<div
-        class=${[
-          "module-placeholder",
-          "camera-navigation-skeleton",
-          config.roundedCorners === false ? "square" : "rounded",
-          config.shadows === false ? "no-shadows" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        role="status"
-      >
-        ${status}
-        ${Array.from(
-          { length: 4 },
-          () => html`<span class="camera-navigation-skeleton-item"></span>`,
-        )}
+        ${activity ? html`<span class="activity-skeleton-heading" aria-hidden="true"></span>` : nothing}
+        ${Array.from({ length: activity ? 5 : 4 }, () => html`<span class=${activity ? "activity-skeleton-row" : "camera-navigation-skeleton-item"}></span>`)}
       </div>`;
     }
     if (record.placeholder === "control") {
@@ -731,65 +735,47 @@ export class LayoutRuntime implements ReactiveController {
       </span>`;
     }
     return html`<div class="module-placeholder" role="status">
-      ${this._localize("layout.preparing_module")}
+      ${this.#localize("layout.preparing_module")}
     </div>`;
   }
 
-  private _load(record: PlaceableRecord, retry = false): void {
+  #load(record: PlaceableRecord, retry = false): void {
     record.status = "loading";
     const generation = ++record.generation;
-    const loader = this._loaderFor(record.node);
+    const loader = this.#loaderFor(record.node);
     const request = retry
       ? loader.retry(placeableType(record.node))
       : loader.load(placeableType(record.node));
     void request
       .then(async (definition) => {
-        if (!this._isCurrent(record, generation)) return;
+        if (!this.#isCurrent(record, generation)) return;
         const config = definition.validateConfig(record.node.config);
         record.definition = definition;
         record.config = config;
-        await Promise.all([
-          definition.contextKeys?.includes("mediaDate") && !this._mediaDate
-            ? import("./media-date-context").then(({ MediaDateContext }) => {
-                this._mediaDate ??= new MediaDateContext();
-              })
-            : undefined,
-          definition.contextKeys?.includes("activityFilter") &&
-          !this._activityFilter
-            ? import("./activity/activity-filter-context").then(
-                ({ ActivityFilterContext }) => {
-                  this._activityFilter ??= new ActivityFilterContext();
-                },
-              )
-            : undefined,
-          definition.contextKeys?.includes("exportFilter") &&
-          !this._exportFilter
-            ? import("./export-filter-context").then(
-                ({ ExportFilterContext }) => {
-                  this._exportFilter ??= new ExportFilterContext();
-                },
-              )
-            : undefined,
-          definition.contextKeys?.includes("auxiliaryPresentation") &&
-          !this._auxiliaryPresentation
-            ? import("./auxiliary-presentation-context").then(
-                ({ AuxiliaryPresentationContext }) => {
-                  this._auxiliaryPresentation ??=
-                    new AuxiliaryPresentationContext(() =>
-                      this._publishActiveModuleStacks(),
-                    );
-                },
-              )
-            : undefined,
-        ]);
-        if (!this._isCurrent(record, generation)) return;
-        if (this._connected && record.visible && definition.prepare) {
+        const contextKeys = definition.contextKeys ?? [];
+        if (
+          contextKeys.some((key) =>
+            [
+              "mediaDate",
+              "activityFilter",
+              "exportFilter",
+              "auxiliaryPresentation",
+            ].includes(key),
+          )
+        ) {
+          const { prepareStageContexts } = await import("./optional-contexts");
+          await prepareStageContexts(contextKeys, this.#optionalContexts, () =>
+            this.#publishActiveModuleStacks(),
+          );
+        }
+        if (!this.#isCurrent(record, generation)) return;
+        if (this.#connected && record.visible && definition.prepare) {
           void definition
-            .prepare(config, this._runtimeContext(record))
+            .prepare(config, this.#runtimeContext(record))
             .then((preparation) => {
               if (
-                !this._isCurrent(record, generation) ||
-                !this._connected ||
+                !this.#isCurrent(record, generation) ||
+                !this.#connected ||
                 !record.visible ||
                 record.status === "error" ||
                 record.element?.isConnected
@@ -800,17 +786,17 @@ export class LayoutRuntime implements ReactiveController {
             .catch(() => undefined);
         }
         await definition.define();
-        if (!this._isCurrent(record, generation)) return;
+        if (!this.#isCurrent(record, generation)) return;
         record.element = definition.createElement();
         record.status = "ready";
-        this._updateRecord(record, true);
+        this.#updateRecord(record, true);
         this._host.requestUpdate();
       })
       .catch(() => {
-        if (!this._isCurrent(record, generation)) return;
-        this._releasePreparation(record);
+        if (!this.#isCurrent(record, generation)) return;
+        this.#releasePreparation(record);
         this._showError?.(
-          this._localize("layout.unable_to_load_module"),
+          this.#localize("layout.unable_to_load_module"),
           `layout-placeable-${record.node.id}`,
         );
         record.status = "error";
@@ -818,41 +804,38 @@ export class LayoutRuntime implements ReactiveController {
       });
   }
 
-  private _loaderFor(node: PlaceableNode): PlaceableLoader {
+  #loaderFor(node: PlaceableNode): PlaceableLoader {
     return node.kind === "module" ? this._moduleLoader : this._componentLoader;
   }
 
-  private _updateRecord(record: PlaceableRecord, force: boolean): void {
+  #updateRecord(record: PlaceableRecord, force: boolean): void {
     const { definition, element, config } = record;
     if (!definition || !element || config === undefined) return;
     const ids = definition.getEntityIds(config);
     const nextRefs = new Map(
-      ids.map((id) => [id, this._context.hass?.states[id]] as const),
+      ids.map((id) => [id, this.#context.hass?.states[id]] as const),
     );
     if (!force && sameEntityRefs(record.entityRefs, nextRefs)) return;
     record.entityRefs = nextRefs;
-    definition.updateElement(element, config, this._runtimeContext(record));
+    definition.updateElement(element, config, this.#runtimeContext(record));
   }
 
-  private _runtimeContext(record: PlaceableRecord): PlaceableRuntimeContext {
-    const activity = this._liveActivity;
+  #runtimeContext(record: PlaceableRecord): PlaceableRuntimeContext {
+    const activity = this.#liveActivity;
     const activityOwnerId =
       record.node.kind === "module" &&
       record.node.moduleType === CAMERA_PREVIEW_MODULE_TYPE
-        ? (this._findPage(CAMERA_MODULE_TYPE)?.module.id ?? record.node.id)
+        ? (this.#findPage(CAMERA_MODULE_TYPE)?.module.id ?? record.node.id)
         : record.node.id;
     const bindings: PlaceableContextBindings = {
-      activityFilter: this._activityFilter!,
-      auxiliaryPresentation: this._auxiliaryPresentation!,
-      cameraSelection: this._cameraSelection,
-      cameraSession: this._cameraSession,
-      stageNavigation: this._stageNavigation,
+      ...(this.#optionalContexts as Required<OptionalStageContexts>),
+      cameraSelection: this.#cameraSelection,
+      cameraSession: this.#cameraSession,
+      stageNavigation: this.#stageNavigation,
       get liveActivity() {
         return activity.channel(activityOwnerId);
       },
-      exportFilter: this._exportFilter!,
-      mediaDate: this._mediaDate!,
-      moduleStackNavigation: this._moduleStackNavigation,
+      moduleStackNavigation: this.#moduleStackNavigation,
     };
     const selected: Partial<
       Record<PlaceableContextKey, PlaceableContextBindings[PlaceableContextKey]>
@@ -860,56 +843,58 @@ export class LayoutRuntime implements ReactiveController {
     for (const key of record.definition?.contextKeys ?? [])
       selected[key] = bindings[key];
     return {
-      ...this._context,
+      ...this.#context,
       ...selected,
       card: this._host as ReactiveControllerHost & HTMLElement,
-      mobileStage: this._flowName === "phone",
+      mobileStage: this.#flowName === "phone",
       placeableId: record.node.id,
       mediaDateOwner: record.visible
-        ? this._dateOwner(record.scopeId)
-        : this._dateOwners.get(record.scopeId),
-      stackNavigationId: this._tabbedStacks.has(record.scopeId)
+        ? this.#dateOwner(record.scopeId)
+        : this.#dateOwners.get(record.scopeId),
+      stackNavigationId: this.#tabbedStacks.has(record.scopeId)
         ? record.scopeId
         : undefined,
-      stagePresentation: this._layoutProfile?.presentation,
+      cameraHeaderHidden: this.#carousel?.headerHidden(record.node.id),
+      stagePresentation: this.#layoutProfile?.presentation,
     } as PlaceableRuntimeContext;
   }
 
-  private _removeMissingRecords(ids: ReadonlySet<string>): void {
-    for (const [id, record] of this._records) {
+  #removeMissingRecords(ids: ReadonlySet<string>): void {
+    for (const [id, record] of this.#records) {
       if (ids.has(id)) continue;
-      this._removeRecord(record);
-      this._records.delete(id);
+      this.#removeRecord(record);
+      this.#records.delete(id);
     }
   }
 
-  private _removeRecord(record: PlaceableRecord): void {
+  #removeRecord(record: PlaceableRecord): void {
     record.generation += 1;
-    this._mediaDate?.releaseTemporary(record.element);
-    this._releasePreparation(record);
+    this.#optionalContexts.mediaDate?.releaseTemporary(record.element);
+    this.#releasePreparation(record);
     record.element?.remove();
   }
 
-  private _releasePreparation(record: PlaceableRecord): void {
+  #releasePreparation(record: PlaceableRecord): void {
     record.preparation?.release();
     record.preparation = undefined;
   }
 
-  private _isCurrent(record: PlaceableRecord, generation: number): boolean {
+  #isCurrent(record: PlaceableRecord, generation: number): boolean {
     return (
       record.generation === generation &&
-      this._records.get(record.node.id) === record
+      this.#records.get(record.node.id) === record
     );
   }
 
-  private _localize(...parameters: Parameters<LocalizeFunction>): string {
-    return (this._context.localize ?? englishLocalize)(...parameters);
+  #localize(...parameters: Parameters<LocalizeFunction>): string {
+    return (this.#context.localize ?? englishLocalize)(...parameters);
   }
 }
 
 function collectPlaceables(
   placements: readonly StagePlacement[],
   activeStackModules: Map<string, string>,
+  carousel?: CarouselStackController,
 ): Array<{
   readonly node: PlaceableNode;
   readonly visible: boolean;
@@ -942,8 +927,22 @@ function collectPlaceables(
       ...(node.presentation === "tabs" && node.children.length > 1
         ? [{ node: stackNavigationNode(node), visible, scopeId: node.id }]
         : []),
+      ...(node.presentation === "carousel"
+        ? (carousel?.accessories(node) ?? []).map((accessory) => ({
+            node: accessory,
+            visible: visible && carousel?.openStacks.has(node.id) === true,
+            scopeId: node.id,
+          }))
+        : []),
       ...node.children.flatMap((child) =>
-        collect(child, visible && child.id === active, node.id),
+        collect(
+          child,
+          visible &&
+            child.id === active &&
+            (node.presentation !== "carousel" ||
+              carousel?.openStacks.has(node.id) === true),
+          node.id,
+        ),
       ),
     ];
   };
@@ -962,7 +961,7 @@ function stackNavigationNode(node: StageStackNode): StageComponentNode {
 /** Stack sizing cannot impose an activity minimum on independent modules. */
 function gridRows(node: StageContainerNode): string {
   const minimum = stageNodes(node.children).some(
-    (child) => child.kind === "stack",
+    (child) => child.kind === "stack" && child.presentation !== "carousel",
   )
     ? "var(--wzc-stage-flex-track-min,0px)"
     : "0px";

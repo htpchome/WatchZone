@@ -81,6 +81,112 @@ describe("exports module", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps playback and export actions separate in thumbnail presentation", async () => {
+    const callWS = vi.fn(async (message: { type: string }) =>
+      message.type === "camera_optics/cases/list"
+        ? { items: [], scopes: [] }
+        : { items: [readyExport] },
+    );
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    const selection = new CameraSelectionContext();
+    Object.assign(module, {
+      api: { callWS, identity: {}, resolveUrl: (path: string) => path },
+      cameraSelection: selection,
+      placeableId: "exports-module",
+      presentation: "thumbnail",
+      targetModuleId: "camera-module",
+    });
+    const opened = vi.fn();
+    module.addEventListener(RECORDED_MEDIA_OPEN_EVENT, opened);
+    document.body.append(module);
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(module.shadowRoot?.querySelector(".tile")).not.toBeNull(),
+    );
+    expect(
+      module.shadowRoot?.querySelector(".viewport.thumbnail-presentation"),
+    ).not.toBeNull();
+    expect(module.shadowRoot?.querySelector(".layout-toggle")).toBeNull();
+    const actions = module.shadowRoot?.querySelector<HTMLDetailsElement>(
+      ".tile .thumbnail-actions",
+    );
+    expect(actions?.querySelectorAll("button")).toHaveLength(4);
+    actions?.querySelector<HTMLElement>("summary")?.click();
+    expect(actions?.open).toBe(true);
+    expect(opened).not.toHaveBeenCalled();
+    actions
+      ?.querySelector<HTMLButtonElement>('button[aria-label="Edit title"]')
+      ?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector("dialog input")).not.toBeNull();
+    expect(opened).not.toHaveBeenCalled();
+    module.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".tile-player")
+      ?.click();
+    expect(opened).toHaveBeenCalledOnce();
+    expect((opened.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
+      presentation: "export",
+      title: readyExport.name,
+    });
+  });
+
+  it("keeps case navigation and case actions in thumbnail presentation", async () => {
+    const callWS = vi.fn(async (message: { type: string }) =>
+      message.type === "camera_optics/cases/list"
+        ? { items: [evidenceCase], scopes: [caseScope] }
+        : { items: [{ ...readyExport, case_id: evidenceCase.id }] },
+    );
+    const module = document.createElement(EXPORTS_TAG) as ExportsModule;
+    const selection = new CameraSelectionContext();
+    Object.assign(module, {
+      api: { callWS, identity: {}, resolveUrl: (path: string) => path },
+      cameraSelection: selection,
+      placeableId: "exports-module",
+      presentation: "thumbnail",
+      targetModuleId: "camera-module",
+    });
+    document.body.append(module);
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(
+        module.shadowRoot?.querySelectorAll('.case-tabs [role="tab"]'),
+      ).toHaveLength(2),
+    );
+    const cases = module.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+      '.case-tabs [role="tab"]',
+    )[1];
+    cases?.click();
+    await module.updateComplete;
+    const tile = module.shadowRoot?.querySelector(".case-tile");
+    expect(tile?.querySelector(".title")?.textContent).toBe(evidenceCase.name);
+    expect(tile?.querySelectorAll(".thumbnail-actions button")).toHaveLength(3);
+    tile?.querySelector<HTMLElement>("summary")?.click();
+    await module.updateComplete;
+    expect(module.shadowRoot?.querySelector(".case-summary")).toBeNull();
+    tile?.querySelector<HTMLButtonElement>(".case-tile-open")?.click();
+    await module.updateComplete;
+    expect(
+      module.shadowRoot?.querySelector(".case-summary")?.textContent,
+    ).toContain(evidenceCase.name);
+    expect(
+      module.shadowRoot?.querySelectorAll(".collection .tile"),
+    ).toHaveLength(1);
+  });
+
   it("clears stale Top visibility when the retained module reconnects", async () => {
     const module = document.createElement(EXPORTS_TAG) as ExportsModule;
     document.body.append(module);
