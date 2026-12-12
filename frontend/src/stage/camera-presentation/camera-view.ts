@@ -116,6 +116,7 @@ export class CameraView extends LitElement {
     });
   private readonly _runtime = new CameraRuntimeController(this);
   private _groupPresentationScale?: number;
+  private _releaseResizeOverlayHold?: () => void;
   private readonly _stageSizeEvents = new CameraStageSizeEventController(this);
   private readonly _stageResize = new CameraStageResizeController(
     this,
@@ -172,6 +173,7 @@ export class CameraView extends LitElement {
   }
 
   protected willUpdate(): void {
+    if (!this.active || !this.resizeEnabled) this._handleResizePointerLeave();
     if (
       this._recordingDialogActive &&
       (!this.active ||
@@ -294,6 +296,8 @@ export class CameraView extends LitElement {
           ?hidden=${
             !this.resizeEnabled || !this.active || suspended || !this.entityId
           }
+          @pointerenter=${this._handleResizePointerEnter}
+          @pointerleave=${this._handleResizePointerLeave}
           @pointerdown=${this._stageResize.handlePointerDown}
           @pointermove=${this._stageResize.handlePointerMove}
           @pointerup=${this._stageResize.handlePointerUp}
@@ -342,11 +346,22 @@ export class CameraView extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._handleResizePointerLeave();
     this._publishedContext?.clear(this);
     this._publishedContext = undefined;
     this.cameraSession?.clear(this);
     super.disconnectedCallback();
   }
+
+  private readonly _handleResizePointerEnter = (event: PointerEvent): void => {
+    if (event.pointerType === "touch") return;
+    this._releaseResizeOverlayHold ??= this._presentation?.holdOverlay();
+  };
+
+  private readonly _handleResizePointerLeave = (): void => {
+    this._releaseResizeOverlayHold?.();
+    this._releaseResizeOverlayHold = undefined;
+  };
 
   private _publishCameraSession(): void {
     if (this._publishedContext !== this.cameraSession) {

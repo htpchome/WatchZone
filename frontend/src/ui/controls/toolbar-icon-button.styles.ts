@@ -20,13 +20,27 @@ export const toolbarIconButtonStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
-  .wzc-toolbar-icon-button:is(.active, .selected),
-  .wzc-toolbar-icon-button:hover:not(:disabled, .no-hover) {
+  .wzc-toolbar-icon-button:is(.active, .selected) {
     color: var(--wzc-toolbar-icon-button-active-color);
     background: var(
       --wzc-toolbar-icon-button-active-background,
       var(--wzc-toolbar-icon-button-background, transparent)
     );
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .wzc-toolbar-icon-button:hover:not(
+        :disabled,
+        .no-hover,
+        .active,
+        .selected
+      ) {
+      color: var(--wzc-toolbar-icon-button-active-color);
+      background: var(
+        --wzc-toolbar-icon-button-active-background,
+        var(--wzc-toolbar-icon-button-background, transparent)
+      );
+    }
   }
 
   .wzc-toolbar-icon-button:disabled {

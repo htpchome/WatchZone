@@ -216,3 +216,36 @@ test("Preview retains its own takeover header button on a phone", async ({
     card.locator("wzc-camera-preview wzc-activity-takeover-toggle button"),
   ).toBeVisible();
 });
+
+for (const cameraOnly of [false, true]) {
+  for (const width of [480, 1100]) {
+    test(`resize handle keeps live overlays visible, cameraOnly=${cameraOnly}, width=${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installRecordings(page, { dark: false, cameraOnly });
+      const camera = page.locator("wzc-camera");
+      const view = camera.locator(
+        '.swiper-slide[aria-hidden="false"] wzc-camera-view',
+      );
+      const viewport = view.locator("wzc-camera-live .viewport");
+      const handle = view.locator(".stage-resize-handle");
+      const next = camera.locator(".carousel-navigation.next");
+      await viewport.hover();
+      await expect(next).toHaveAttribute("aria-hidden", "false");
+      // Include the transparent target around the visible pill, and remain
+      // there longer than the ordinary touch/hold-release hide timer.
+      const bounds = (await handle.boundingBox())!;
+      await handle.hover({ position: { x: bounds.width / 2, y: 2 } });
+      await page.waitForTimeout(2700);
+      await expect(next).toHaveAttribute("aria-hidden", "false");
+      await viewport.hover();
+      await expect(next).toHaveAttribute("aria-hidden", "false");
+      await handle.hover();
+      await page.mouse.move(width - 1, 899);
+      await expect(next).toHaveAttribute("aria-hidden", "true");
+      await viewport.hover();
+      await expect(next).toHaveAttribute("aria-hidden", "false");
+    });
+  }
+}

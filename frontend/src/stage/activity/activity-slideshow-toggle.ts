@@ -8,6 +8,7 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import { renderIcon } from "../../ui/icons";
+import { ToggleHoverController } from "../../ui/controls/toggle-hover.controller";
 import type {
   CameraSelectionContext,
   CameraSelectionState,
@@ -29,6 +30,7 @@ export class ActivitySlideshowToggle extends LitElement {
   public targetModuleId = "";
 
   private _state = EMPTY_STATE;
+  private readonly _hover = new ToggleHoverController(this);
   private _unsubscribe?: () => void;
 
   public connectedCallback(): void {
@@ -59,13 +61,14 @@ export class ActivitySlideshowToggle extends LitElement {
             enabled ? "camera.slideshow_disable" : "camera.slideshow_enable",
           );
     return html`<button
-        class=${`wzc-toolbar-icon-button no-hover${enabled ? " active" : ""}`}
+        class=${`wzc-toolbar-icon-button${this._hover.suppressed ? " no-hover" : ""}${enabled ? " active" : ""}`}
         type="button"
         ?disabled=${!available}
         aria-label=${label}
         aria-pressed=${enabled ? "true" : "false"}
         id="toolbar-control"
         @click=${this._toggle}
+        @pointerleave=${this._hover.handlePointerLeave}
       >
         ${renderIcon("presentationPlay")}</button
       >${renderControlTooltip("toolbar-control", label)}`;
@@ -85,7 +88,8 @@ export class ActivitySlideshowToggle extends LitElement {
     );
   }
 
-  private readonly _toggle = (): void => {
+  private readonly _toggle = (event: MouseEvent): void => {
+    if (this._state.slideshowEnabled) this._hover.suppress(event);
     this.cameraSelection?.toggleSlideshow(this.targetModuleId);
   };
 

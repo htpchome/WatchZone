@@ -27,7 +27,7 @@ describe("activity takeover toggle", () => {
     ).toThrow("presentation");
   });
 
-  it("uses only active and inactive presentation states", async () => {
+  it("reflects runtime state after a toolbar toggle", async () => {
     const cameraSelection = new CameraSelectionContext();
     const toggle = vi.fn();
     const owner = {};
@@ -68,7 +68,6 @@ describe("activity takeover toggle", () => {
       element.shadowRoot?.querySelector<HTMLButtonElement>("button");
     expect(toggle).toHaveBeenCalledOnce();
     expect(button?.getAttribute("aria-pressed")).toBe("false");
-    expect(button?.classList.contains("no-hover")).toBe(true);
     expect(button?.classList.contains("active")).toBe(false);
   });
 });

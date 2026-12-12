@@ -3326,7 +3326,7 @@ test("filters live-video highlights by review classification", async ({
     .poll(() =>
       takeoverToggle.evaluate((button) => getComputedStyle(button).color),
     )
-    .toBe(inactiveTakeoverColor);
+    .toBe(activeTakeoverColor);
   await takeoverToggle.click();
   await expect(takeoverToggle).toHaveAttribute("aria-pressed", "true");
   const slideshowToggle = page.locator("wzc-activity-slideshow-toggle button");
