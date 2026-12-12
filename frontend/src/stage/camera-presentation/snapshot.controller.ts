@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { decodeImage } from "../../ui/image-resource";
 
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -95,18 +96,7 @@ export class CameraSnapshotController implements ReactiveController {
       )
         return;
       candidate = URL.createObjectURL(blob);
-      const decoded = new Image();
-      const abortDecode = () => decoded.removeAttribute("src");
-      request.signal.addEventListener("abort", abortDecode, { once: true });
-      decoded.src = candidate;
-      try {
-        await decoded.decode();
-        if (!decoded.naturalWidth || !decoded.naturalHeight)
-          throw new Error("Snapshot unavailable");
-      } finally {
-        request.signal.removeEventListener("abort", abortDecode);
-        decoded.removeAttribute("src");
-      }
+      await decodeImage(candidate, request.signal);
       if (
         request.signal.aborted ||
         !this._host.isConnected ||

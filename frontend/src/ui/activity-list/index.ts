@@ -42,6 +42,7 @@ import { buttonBaseStyles } from "../controls/button.styles";
 import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
 import { ThumbnailPreviewImageController } from "./thumbnail-preview-image.controller";
 import { ThumbnailPreviewPressController } from "./thumbnail-preview-press.controller";
+import { ThumbnailRecoveryController } from "./thumbnail-recovery.controller";
 
 export type ActivityClassification = "alert" | "detection";
 
@@ -184,6 +185,7 @@ export class ActivityList extends LitElement {
 
   private readonly _loadedMedia = new Set<string>();
   private readonly _failedMedia = new Set<string>();
+  private readonly _thumbnailRecovery = new ThumbnailRecoveryController(this);
   private _activeDateKey?: string;
   private _badgeLayoutFrame?: number;
   private _badgeResizeObserver?: ResizeObserver;
@@ -288,6 +290,7 @@ export class ActivityList extends LitElement {
           if (!current.has(key)) keys.delete(key);
         }
       }
+      this._thumbnailRecovery.retain(current);
     }
     this._restoreScrollAnchor();
     if (changed.has("loading") && !this.loading)
@@ -299,6 +302,16 @@ export class ActivityList extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    for (const item of this.items) {
+      for (const url of [item.thumbnailUrl, item.snapshotUrl]) {
+        if (url && this._failedMedia.has(mediaKey(item, url)))
+          this._thumbnailRecovery.failed(
+            mediaKey(item, url),
+            this.resolveUrl?.(url) ?? url,
+          );
+      }
+    }
+    this.requestUpdate();
     if (typeof ResizeObserver === "undefined") return;
     this._badgeResizeObserver ??= new ResizeObserver(() =>
       this._scheduleBadgeLayout(),
@@ -483,7 +496,9 @@ export class ActivityList extends LitElement {
     const start = new Date(item.startTime * 1000);
     const previewUrl = [item.thumbnailUrl, item.snapshotUrl].find(
       (url): url is string =>
-        url !== null && !this._failedMedia.has(mediaKey(item, url)),
+        url !== null &&
+        (!this._failedMedia.has(mediaKey(item, url)) ||
+          Boolean(this._thumbnailRecovery.url(mediaKey(item, url)))),
     );
     const snapshotUrl = item.snapshotUrl;
     const durationStart = item.mediaStartTime ?? item.startTime;
@@ -578,17 +593,17 @@ export class ActivityList extends LitElement {
         ${
           previewUrl
             ? html`<img
-                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
+                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
                 loading=${this.presentation === "thumbnail" && index < 4 ? "eager" : "lazy"}
                 fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
-                src=${this.resolveUrl?.(previewUrl) ?? previewUrl}
+                src=${this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ?? this.resolveUrl?.(previewUrl) ?? previewUrl}
                 alt=""
                 @load=${() => {
                   this._loadedMedia.add(mediaKey(item, previewUrl));
                   this.requestUpdate();
                 }}
                 @error=${(event: Event) =>
-                  this._mediaFailed(event, item, previewUrl)}
+                  this._mediaFailed(event, item, previewUrl, true)}
               />`
             : nothing
         }
@@ -1291,12 +1306,18 @@ export class ActivityList extends LitElement {
     event: Event,
     item: ActivityListItem,
     url: string,
+    thumbnail = false,
   ): void {
     if (event.currentTarget instanceof HTMLImageElement) {
       event.currentTarget.classList.remove("loaded");
     }
     this._loadedMedia.delete(mediaKey(item, url));
     this._failedMedia.add(mediaKey(item, url));
+    if (thumbnail)
+      this._thumbnailRecovery.failed(
+        mediaKey(item, url),
+        this.resolveUrl?.(url) ?? url,
+      );
     this._dispatch({ kind: "retry_media", item, url });
     this.requestUpdate();
   }

@@ -19,6 +19,8 @@ export async function installRecordings(
     phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer" | "video_overlay";
     reviewCount?: number;
+    reviewThumbnail?: string;
+    reviewSnapshot?: string;
     eventCount?: number;
     eventThumbnail?: string | null;
     hourCount?: number;
@@ -95,7 +97,7 @@ export async function installRecordings(
       sub_labels: [],
       zones: ["Porch"],
       related_event_ids: [`person-${id}`],
-      thumbnail_url: "/history-thumbnail.svg",
+      thumbnail_url: options.reviewThumbnail ?? "/history-thumbnail.svg",
       reviewed: false,
       revision: id,
       playback_sources: sources,
@@ -103,7 +105,7 @@ export async function installRecordings(
       media_start_time: start + offset,
       media_end_time: start + offset + 3,
       clip_url: null,
-      snapshot_url: null,
+      snapshot_url: options.reviewSnapshot ?? null,
       preview_url: options.previewUrl ?? null,
       analysis_description: options.cameraOnly
         ? "A visitor walked past the porch."

@@ -236,7 +236,7 @@ describe("activity list media failures", () => {
     ).toBe(true);
   });
 
-  it("does not retry or flash the same failed media across metadata revisions", async () => {
+  it("keeps failed media retired during immediate metadata-only revisions", async () => {
     const list = document.createElement(ACTIVITY_LIST_TAG) as ActivityList;
     const retries: ActivityListIntent[] = [];
     list.addEventListener(ACTIVITY_LIST_INTENT_EVENT, (event) => {
