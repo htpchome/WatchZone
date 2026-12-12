@@ -438,6 +438,7 @@ export class CameraGroupView extends LitElement {
       recordedPlayback: this._recording.active,
       overlayVisible: this._overlay.visible,
       overlayOwner: this,
+      getViewportRect: () => this.getBoundingClientRect(),
       holdOverlay: () => this._overlay.hold(),
       revealOverlay: () => this._revealOverlay(),
       setMuted: (muted) =>

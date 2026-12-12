@@ -31,6 +31,7 @@ export interface MediaControlDescriptor<Action extends string = string> {
 
 export interface MediaControlEventDetail<Action extends string = string> {
   readonly action: Action;
+  readonly opener?: HTMLElement;
 }
 
 /** Renders provider- and player-neutral media controls in one geometry system. */
@@ -273,7 +274,7 @@ export class MediaControlsOverlay extends LitElement {
             this._showVolume();
           }
           event.stopPropagation();
-          this._dispatch(control.action);
+          this._dispatch(control.action, event.currentTarget as HTMLElement);
         }}
       >
         ${renderIcon(control.icon)}</button
@@ -513,12 +514,12 @@ export class MediaControlsOverlay extends LitElement {
     );
   }
 
-  private _dispatch(action: string): void {
+  private _dispatch(action: string, opener?: HTMLElement): void {
     this.dispatchEvent(
       new CustomEvent<MediaControlEventDetail>(MEDIA_CONTROL_EVENT, {
         bubbles: true,
         composed: true,
-        detail: { action },
+        detail: { action, ...(opener ? { opener } : {}) },
       }),
     );
   }

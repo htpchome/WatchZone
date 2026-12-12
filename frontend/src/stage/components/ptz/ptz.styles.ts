@@ -21,6 +21,89 @@ export const ptzStyles = css`
     }
   }
 
+  :host([presentation="overlay"]:not([expanded])) {
+    display: none;
+  }
+
+  :host([presentation="drawer"]) {
+    display: contents;
+  }
+  .ptz-drawer {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--wzc-color-text-1);
+    pointer-events: auto;
+    overflow: hidden;
+    max-inline-size: none;
+    max-block-size: none;
+  }
+  .drawer-surface {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    inline-size: 100%;
+    max-block-size: var(--wzc-ptz-drawer-max-block-size);
+    background: var(--wzc-task-dialog-background);
+    border: 1px solid var(--wzc-color-border);
+    border-radius: 0 var(--wzc-live-radius) var(--wzc-live-radius) 0;
+    box-shadow: var(--wzc-live-shadow);
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  .ptz-drawer[data-placement="overlay"] .drawer-surface {
+    border-radius: var(--wzc-live-radius);
+  }
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px;
+    font-weight: 600;
+  }
+  .drawer-close {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .drawer-close svg {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  .drawer-close:focus-visible,
+  .drawer-close:active {
+    background: var(--wzc-color-fill-primary);
+  }
+  .drawer-surface .ptz-panel-presentation {
+    block-size: auto;
+    min-block-size: 0;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .drawer-surface .ptz-panel-directional {
+    --wzc-ptz-drawer-control-size: min(
+      var(--wzc-ptz-panel-module-control-size),
+      max(
+        var(--wzc-ptz-panel-size),
+        calc(var(--wzc-ptz-drawer-max-block-size) - 84px)
+      )
+    );
+    inline-size: var(--wzc-ptz-drawer-control-size);
+    block-size: var(--wzc-ptz-drawer-control-size);
+  }
+
   .preset-toggle {
     position: absolute;
     z-index: 2;
@@ -40,6 +123,11 @@ export const ptzStyles = css`
   }
 
   .preset-toggle ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    pointer-events: none;
     --wzc-ptz-center-icon-size: calc(var(--wzc-ptz-overlay-size) * 0.23);
     --mdc-icon-size: var(--wzc-ptz-center-icon-size);
     inline-size: var(--wzc-ptz-center-icon-size);
@@ -359,6 +447,9 @@ export const ptzStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
+    .drawer-close:hover {
+      background: var(--wzc-color-fill-primary);
+    }
     .preset-toggle:hover {
       background: var(--wzc-ptz-overlay-pad-center-hover-background);
     }

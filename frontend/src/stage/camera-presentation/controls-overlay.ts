@@ -277,7 +277,7 @@ export class CameraControls extends LitElement {
     const action = this.cameraSession
       ?.overlayActions(this.entityId)
       .find((control) => control.action === event.detail.action);
-    if (action) action.activate();
+    if (action) action.activate(event.detail.opener);
     else if (event.detail.action !== PTZ_TAG)
       this._dispatch(event.detail.action);
   };

@@ -228,12 +228,12 @@ describe("camera-optics-card-editor", () => {
     await ptzControl?.updateComplete;
     expect(
       ptzControl?.shadowRoot
-        ?.querySelector('[data-value="start_open"]')
+        ?.querySelector('[data-value="overlay"]')
         ?.getAttribute("aria-checked"),
     ).toBe("true");
     expect(
-      ptzControl?.shadowRoot?.querySelector('[data-value="open_in_drawer"]'),
-    ).toHaveProperty("disabled", true);
+      ptzControl?.shadowRoot?.querySelector('[data-value="side_drawer"]'),
+    ).toHaveProperty("disabled", false);
     const transitionControl = liveMedia.querySelector<SegmentedControl>(
       '[data-setting="slide-transition"]',
     );
@@ -1198,23 +1198,23 @@ describe("camera-optics-card-editor", () => {
     const control = editor.shadowRoot?.querySelector<SegmentedControl>(
       '[data-setting="ptz-overlay-control"]',
     );
-    const startClosed = control?.shadowRoot?.querySelector<HTMLButtonElement>(
-      '[data-value="start_closed"]',
+    const sideDrawer = control?.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-value="side_drawer"]',
     );
-    startClosed?.click();
+    sideDrawer?.click();
     await editor.updateComplete;
     await control?.updateComplete;
 
-    expect(control?.value).toBe("start_closed");
+    expect(control?.value).toBe("side_drawer");
     expect(
       control?.shadowRoot
-        ?.querySelector('[data-value="start_closed"]')
+        ?.querySelector('[data-value="side_drawer"]')
         ?.getAttribute("aria-checked"),
     ).toBe("true");
     expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
       type: CARD_TYPE,
       title: "Camera",
-      ptz_overlay_control: "start_closed",
+      ptz_overlay_control: "side_drawer",
     });
   });
 

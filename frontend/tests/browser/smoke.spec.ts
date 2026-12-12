@@ -9562,7 +9562,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         { entity_id: "camera.birdfeeder" },
         { entity_id: "camera.driveway" },
       ],
-      ptz_overlay_control: "start_closed",
+      ptz_overlay_control: "overlay",
     });
     card.hass = {
       states: {
@@ -13582,7 +13582,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).toHaveAttribute("aria-checked", "true");
   const ptzBar = liveMedia.locator('[data-setting="ptz-overlay-control"]');
   const transitionBar = liveMedia.locator('[data-setting="slide-transition"]');
-  const ptzSelection = ptzBar.locator('[data-value="start_open"]');
+  const ptzSelection = ptzBar.locator('[data-value="overlay"]');
   const transitionSelection = transitionBar.locator('[data-value="slide"]');
   await expect(transitionSelection).toHaveAttribute("aria-checked", "true");
   await expect(transitionBar.locator(".segmented-control")).toHaveCSS(

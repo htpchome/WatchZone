@@ -46,7 +46,7 @@ export interface LinkedLightConfig {
 
 export type LiveConnectionType = "home_assistant" | "frigate_go2rtc";
 export type FrigateFallbackTransport = "hls" | "mse";
-export type PtzOverlayControl = "none" | "start_closed" | "start_open";
+export type PtzOverlayControl = "none" | "overlay" | "side_drawer";
 export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
 export type ActivityClassificationMode =
@@ -192,7 +192,12 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   if (typeof value !== "object" || value === null) {
     throw new Error(`${APP_NAME} card configuration must be an object.`);
   }
-  const source = value as Record<string, unknown>;
+  const source = { ...(value as Record<string, unknown>) };
+  if (
+    source.ptz_overlay_control === "start_closed" ||
+    source.ptz_overlay_control === "start_open"
+  )
+    source.ptz_overlay_control = "overlay";
 
   const rawTitle = "title" in source ? source.title : DEFAULT_CARD_TITLE;
   if (typeof rawTitle !== "string") {
@@ -304,7 +309,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       );
   }
   for (const [key, choices, suffix] of [
-    ["ptz_overlay_control", ["none", "start_closed", "start_open"], ""],
+    ["ptz_overlay_control", ["none", "overlay", "side_drawer"], ""],
     [
       "recorded_media_player_type",
       ["draggable", "bottom_drawer", "video_overlay"],
@@ -402,7 +407,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.alert_detection_takeover === "detections"
       ? source.alert_detection_takeover
       : "both";
-  normalized.ptz_overlay_control = source.ptz_overlay_control ?? "start_open";
+  normalized.ptz_overlay_control = source.ptz_overlay_control ?? "overlay";
   normalized.recorded_media_player_type =
     source.recorded_media_player_type === "video_overlay" &&
     stageType === "minimal_camera_only"

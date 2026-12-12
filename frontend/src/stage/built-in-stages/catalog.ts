@@ -588,9 +588,11 @@ function hydrateCameraComponent(
           ...node,
           config: {
             cameras,
-            initialState:
-              config.ptz_overlay_control === "start_closed" ? "closed" : "open",
-            presentation: "overlay",
+            initialState: "closed",
+            presentation:
+              config.ptz_overlay_control === "side_drawer"
+                ? "drawer"
+                : "overlay",
           },
         }
       : undefined;

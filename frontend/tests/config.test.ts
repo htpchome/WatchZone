@@ -87,7 +87,7 @@ describe("CameraOptics card configuration", () => {
         show_meta: true,
         snapshot_interval: 10,
       },
-      ptz_overlay_control: "start_open",
+      ptz_overlay_control: "overlay",
       recorded_media_player_type: "draggable",
       slide_advance_time: 10,
       slide_transition: "slide",
@@ -293,19 +293,28 @@ describe("CameraOptics card configuration", () => {
     ).toThrow("default stage flow must not be empty");
   });
 
-  it("defaults PTZ overlays open and validates supported presentations", () => {
-    expect(normalizeCardConfig({}).ptz_overlay_control).toBe("start_open");
+  it("defaults PTZ to a closed overlay and validates supported presentations", () => {
+    expect(normalizeCardConfig({}).ptz_overlay_control).toBe("overlay");
     expect(
-      normalizeCardConfig({ ptz_overlay_control: "start_closed" })
+      normalizeCardConfig({ ptz_overlay_control: "side_drawer" })
         .ptz_overlay_control,
-    ).toBe("start_closed");
+    ).toBe("side_drawer");
     expect(
       normalizeCardConfig({ ptz_overlay_control: "none" }).ptz_overlay_control,
     ).toBe("none");
     expect(() =>
       normalizeCardConfig({ ptz_overlay_control: "open_in_drawer" }),
-    ).toThrow("ptz_overlay_control must be none, start_closed, or start_open");
+    ).toThrow("ptz_overlay_control must be none, overlay, or side_drawer");
   });
+
+  it.each(["start_open", "start_closed"])(
+    "normalizes retired PTZ %s to Overlay",
+    (value) => {
+      expect(
+        normalizeCardConfig({ ptz_overlay_control: value }).ptz_overlay_control,
+      ).toBe("overlay");
+    },
+  );
 
   it("defaults carousel transitions to slide and validates supported effects", () => {
     expect(normalizeCardConfig({}).slide_transition).toBe("slide");

@@ -18,6 +18,8 @@ export interface ActiveCameraSession {
   readonly recordedPlayback?: boolean;
   /** Stable identity for the presentation that owns overlay interaction. */
   readonly overlayOwner?: object;
+  /** Geometry of the active Camera surface for attached capability drawers. */
+  getViewportRect?(): DOMRectReadOnly;
   holdOverlay(): () => void;
   retainIncomingAudio?(): RetainedCameraAudio | undefined;
   revealOverlay(): void;

@@ -790,7 +790,7 @@ describe("layout composition", () => {
           { entityId: "camera.front", provider: "home_assistant" },
           { entityId: "camera.back", provider: "frigate_go2rtc" },
         ],
-        initialState: "open",
+        initialState: "closed",
       },
     });
     const panel = findModule(defaultVariant(layout).root, "ptz-panel");
@@ -879,16 +879,17 @@ describe("layout composition", () => {
     });
   });
 
-  it("uses the configured PTZ reset state and removes a disabled overlay", () => {
+  it("uses the configured PTZ destination and removes a disabled overlay", () => {
     const closedLayout = builtInStage(
       normalizeCardConfig({
         cameras: [{ entity_id: "camera.front", ptz_enabled: true }],
-        ptz_overlay_control: "start_closed",
+        ptz_overlay_control: "side_drawer",
       }),
     );
     const closedCamera = moduleAt(closedLayout, 0);
     expect(closedCamera.slots?.controls?.[0]?.config).toMatchObject({
       initialState: "closed",
+      presentation: "drawer",
     });
 
     const hiddenLayout = builtInStage(

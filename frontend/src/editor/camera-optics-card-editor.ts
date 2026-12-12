@@ -1986,11 +1986,7 @@ export class CardEditor extends LitElement {
   ): void => {
     if (!this._config) return;
     const value = event.detail.value as PtzOverlayControl;
-    if (
-      value !== "none" &&
-      value !== "start_closed" &&
-      value !== "start_open"
-    ) {
+    if (value !== "none" && value !== "overlay" && value !== "side_drawer") {
       return;
     }
     this._applyDraft(

@@ -96,7 +96,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     preview.start_alert_takeover_on = false;
   if (Object.keys(preview).length) yaml.preview_page = preview;
   else delete yaml.preview_page;
-  if (config.ptz_overlay_control === "start_open") {
+  if (config.ptz_overlay_control === "overlay") {
     delete yaml.ptz_overlay_control;
   }
   if (config.recorded_media_player_type === "draggable") {

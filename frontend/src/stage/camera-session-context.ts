@@ -12,7 +12,7 @@ export interface CameraOverlayAction {
   readonly icon: "ptz";
   readonly label: string;
   readonly entityId: string;
-  readonly activate: () => void;
+  readonly activate: (opener?: HTMLElement) => void;
 }
 
 /** Card-scoped interaction contract shared by camera-capability modules. */

@@ -525,19 +525,8 @@ export function renderLiveMediaPlayerSettings(
   const { config, localize } = options;
   const ptzOptions: readonly SegmentedControlOption[] = [
     { label: localize("editor.ptz_overlay_none"), value: "none" },
-    {
-      label: localize("editor.ptz_overlay_start_closed"),
-      value: "start_closed",
-    },
-    {
-      label: localize("editor.ptz_overlay_start_open"),
-      value: "start_open",
-    },
-    {
-      disabled: true,
-      label: localize("editor.ptz_overlay_open_in_drawer"),
-      value: "open_in_drawer",
-    },
+    { label: localize("editor.ptz_overlay_overlay"), value: "overlay" },
+    { label: localize("editor.ptz_overlay_side_drawer"), value: "side_drawer" },
   ];
   return html`
     ${renderBooleanOption(
@@ -578,7 +567,7 @@ export function renderLiveMediaPlayerSettings(
         appearance="compact"
         .label=${localize("editor.ptz_overlay_control")}
         .options=${ptzOptions}
-        .value=${config?.ptz_overlay_control ?? "start_open"}
+        .value=${config?.ptz_overlay_control ?? "overlay"}
         @wzc-segmented-control-value=${options.onPtzOverlayControlChange}
       ></wzc-segmented-control>
     </div>

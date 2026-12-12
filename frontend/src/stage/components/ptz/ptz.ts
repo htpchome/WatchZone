@@ -24,6 +24,7 @@ import {
 } from "./session.controller";
 import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
 import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
+import { PtzDrawerController } from "./drawer.controller";
 import { ptzStyles } from "./ptz.styles";
 import {
   motionDurations,
@@ -71,6 +72,20 @@ export class PtzComponent extends LitElement {
     () => this._setPresetsOpen(false),
     ".preset-toggle",
   );
+  private readonly _drawer = new PtzDrawerController(
+    this,
+    () =>
+      this.presentation === "drawer" &&
+      this.expanded &&
+      this._session.camera?.available === true &&
+      !this._session.camera.recordedPlayback,
+    () => this._session.camera?.getViewportRect?.(),
+    (restoreFocus) => {
+      this._stop();
+      this.expanded = false;
+      if (restoreFocus) this._session.camera?.revealOverlay();
+    },
+  );
   private _activeDirection?: PtzDirection;
   private _activePreset?: string;
   private _lastCameraEntityId?: string;
@@ -96,7 +111,7 @@ export class PtzComponent extends LitElement {
   public expanded = true;
   public initialState: "closed" | "open" = "open";
   public localize: LocalizeFunction = englishLocalize;
-  public presentation: "overlay" | "panel" = "overlay";
+  public presentation: "overlay" | "panel" | "drawer" = "overlay";
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -110,7 +125,7 @@ export class PtzComponent extends LitElement {
     if (this.cameraSession)
       this._session.configure(this.api, this.cameraSession, this.cameras);
     const camera = this._session.camera;
-    const hidden = this.presentation === "overlay" && camera?.recordedPlayback;
+    const hidden = this.presentation !== "panel" && camera?.recordedPlayback;
     this._overlay.configure(hidden ? undefined : camera);
     if (hidden) this._stop();
     const cameraEntityId = camera?.entityId;
@@ -131,12 +146,17 @@ export class PtzComponent extends LitElement {
       (this._session.capability?.presets.length ?? 0) < 2
     )
       this._setPresetsOpen(false);
-    if (cameraChanged || changed.has("initialState")) {
+    if (changed.has("presentation")) this._stop();
+    if (
+      cameraChanged ||
+      changed.has("initialState") ||
+      changed.has("presentation")
+    ) {
       this._userToggled = false;
       this.expanded = this.initialState === "open";
     }
     if (cameraEntityId !== undefined) this._lastCameraEntityId = cameraEntityId;
-    if (hidden || !this.expanded) {
+    if (hidden || !this.expanded || this.presentation !== "overlay") {
       this._controlVisibilityMotion.disconnect();
       this._panelMotion.cancel();
     }
@@ -147,7 +167,7 @@ export class PtzComponent extends LitElement {
     this._actionContext?.setOverlayAction(
       this,
       this.isConnected &&
-        this.presentation === "overlay" &&
+        this.presentation !== "panel" &&
         !hidden &&
         camera &&
         this._session.capability?.supported
@@ -169,11 +189,39 @@ export class PtzComponent extends LitElement {
     if (
       !camera ||
       !capability?.supported ||
-      (this.presentation === "overlay" && camera.recordedPlayback)
+      (this.presentation !== "panel" && camera.recordedPlayback)
     )
       return nothing;
     if (this.presentation === "panel") {
       return this._renderPanel(capability);
+    }
+    if (this.presentation === "drawer") {
+      return html`<div
+        class="ptz-drawer"
+        popover="manual"
+        role="region"
+        aria-label=${this.localize("ptz.controls")}
+        @pointerdown=${this._stopPropagation}
+        @click=${this._stopPropagation}
+        @dblclick=${this._stopPropagation}
+      >
+        <div class="drawer-surface">
+          <div class="drawer-header">
+            <button
+              class="drawer-close"
+              type="button"
+              aria-label=${this.localize("common.close")}
+              title=${this.localize("common.close")}
+              @pointerup=${releaseTouchFocus}
+              @click=${() => this._drawer.close()}
+            >
+              ${renderIcon("close")}
+            </button>
+            <span>${this.localize("ptz.controls")}</span>
+          </div>
+          ${this._renderPanel(capability)}
+        </div>
+      </div>`;
     }
     const visible =
       this.expanded &&
@@ -213,7 +261,7 @@ export class PtzComponent extends LitElement {
   }
 
   protected updated(changed: PropertyValues<this>): void {
-    if (this.presentation === "panel" || !this.expanded) return;
+    if (this.presentation !== "overlay" || !this.expanded) return;
     const control =
       this.renderRoot.querySelector<HTMLElement>(".ptz-control") ?? undefined;
     this._controlVisibilityMotion.update(
@@ -303,7 +351,8 @@ export class PtzComponent extends LitElement {
     this.requestUpdate();
   }
 
-  private readonly _toggleExpanded = (): void => {
+  private readonly _toggleExpanded = (opener?: HTMLElement): void => {
+    if (opener) this._drawer.opener = opener;
     this._setPresetsOpen(false);
     this._stop();
     this._userToggled = true;
@@ -311,7 +360,10 @@ export class PtzComponent extends LitElement {
   };
 
   private _renderPanel(capability: PtzCapability) {
-    const presets = capability.presets.slice(0, 6);
+    const presets =
+      this.presentation === "drawer"
+        ? capability.presets
+        : capability.presets.slice(0, 6);
     return staticHtml`<div class="ptz-panel-presentation">
       <${toastRegionTag}
         class="ptz-panel-toast"
