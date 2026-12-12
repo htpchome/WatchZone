@@ -1,3 +1,4 @@
+import { installNativeCard } from "./native-card-fixture";
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
@@ -3926,8 +3927,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
         { entity_id: "camera.back", title: "Back" },
       ],
     });
-    card.style.setProperty("--restore-card-border-radius", "21px");
-    card.style.setProperty("--ha-card-border-radius", "0px");
+    card.style.setProperty("--ha-card-border-radius", "21px");
     card.style.setProperty("--ha-color-on-primary-normal", "#111111");
     card.style.setProperty("--primary-color", "#03a9f4");
     card.style.setProperty("--success-color", "#00a000");
@@ -11974,12 +11974,12 @@ test("applies outer shell appearance toggles without changing card identity", as
   expect(result.enabled).toMatchObject({
     classes: "",
     nativeRadiusToken: "",
-    nativeShadowToken: "rgb(1, 2, 3) 0px 4px 8px",
+    nativeShadowToken: "",
   });
   expect(result.enabled.borderRadius).not.toBe("0px");
   expect(result.enabled.hostBorderRadius).not.toBe("0px");
   expect(result.enabled.boxShadow).toContain("rgb(1, 2, 3)");
-  expect(result.enabled.hostBoxShadow).toContain("rgb(1, 2, 3)");
+  expect(result.enabled.hostBoxShadow).toBe("none");
   expect(result.enabled.cardPadding).not.toBe("0px");
   expect(result.enabled.shellPadding).toBe("0px");
   await expect(page.locator("camera-optics-card ha-card")).toHaveCSS(
@@ -12964,8 +12964,7 @@ test("restores the active Swiper video after WebKit native fullscreen exits", as
 test("exposes and honors the CameraOptics semantic theme-token contract", async ({
   page,
 }) => {
-  await page.goto("/");
-  await waitForCameraOpticsDefinition(page);
+  await installNativeCard(page);
   const card = page.locator("camera-optics-card");
   await card.evaluate((element) => {
     (
@@ -13121,7 +13120,7 @@ test("exposes and honors the CameraOptics semantic theme-token contract", async 
       overriddenPlacementGaps: placementRects
         .slice(1)
         .map((rect, index) => rect.top - placementRects[index].bottom),
-      textColor: shellStyle?.color,
+      textColor: resolveColor("--wzc-color-text-1"),
       overlayOpacity: hostStyle
         .getPropertyValue("--wzc-media-overlay-opacity")
         .trim(),
@@ -13761,8 +13760,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
 test("keeps the editor shell uniform and nested tasks independently solid", async ({
   page,
 }) => {
-  await page.goto("/");
-  await waitForCameraOpticsDefinition(page);
+  await installNativeCard(page);
   await page.evaluate(async () => {
     const card = document.querySelector("camera-optics-card") as HTMLElement & {
       setConfig(config: unknown): void;

@@ -16,6 +16,27 @@ export const HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY =
  * aliases here makes theme changes and future design-system migrations local.
  */
 export const themeTokens = css`
+  :host,
+  ha-card {
+    --wzc-card-native-background: var(
+      --ha-card-background,
+      var(--card-background-color, white)
+    );
+    --wzc-card-native-border-color: var(
+      --ha-card-border-color,
+      var(--divider-color, #e0e0e0)
+    );
+    --wzc-card-native-border-width: var(--ha-card-border-width, 1px);
+    --wzc-card-native-radius: var(
+      --ha-card-border-radius,
+      var(--ha-border-radius-lg, 12px)
+    );
+    --wzc-card-theme-shadow: var(--ha-card-box-shadow, none);
+    --wzc-card-fallback-shadow: var(
+      --ha-card-box-shadow,
+      var(--wzc-shadow-medium)
+    );
+  }
   :host {
     --wzc-ha-header-height: var(--header-height, 56px);
     --wzc-color-primary: var(--primary-color, CanvasText);
@@ -222,10 +243,6 @@ export const themeTokens = css`
     --wzc-line-height-condensed: var(--ha-line-height-condensed, 1.25);
     --wzc-line-height-normal: var(--ha-line-height-normal, 1.5);
 
-    --wzc-card-background: var(--wzc-color-background);
-    --wzc-card-radius: var(--wzc-radius-card);
-    --wzc-card-border-color: var(--wzc-color-border);
-    --wzc-card-border-width: var(--ha-card-border-width, 0);
     --wzc-card-padding: clamp(1rem, 3cqi, 2rem);
     --wzc-safe-area-inset-bottom: var(
       --safe-area-inset-bottom,
@@ -256,7 +273,6 @@ export const themeTokens = css`
     --wzc-stage-landscape-padding: var(--wzc-stage-module-gap);
     --wzc-stage-landscape-activity-min-inline-size: 18rem;
     --wzc-stage-activity-gap: calc(var(--wzc-stage-module-gap) / 2);
-    --wzc-card-outer-shadow: var(--wzc-shadow-medium);
     --wzc-media-placeholder-background: var(--wzc-color-surface-secondary);
     --wzc-media-placeholder-color: var(--wzc-color-text-2);
     --wzc-camera-stage: #242424;

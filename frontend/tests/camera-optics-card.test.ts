@@ -523,56 +523,38 @@ describe("camera-optics-card", () => {
     ]);
   }, 15_000);
 
-  it("propagates outer appearance settings through the HA card boundary", async () => {
+  it("publishes outer appearance intent without rewriting host theme styles", async () => {
     const element = document.createElement(
       "camera-optics-card",
     ) as DashboardCard;
+    element.style.cssText =
+      "--ha-card-border-radius:18px;--ha-card-box-shadow:0 2px 4px red;border-radius:7px;box-shadow:0 1px 3px blue";
+    const original = element.style.cssText;
     element.setConfig({
       type: "custom:camera-optics-card",
-      title: "Front Door",
       rounded_outer_corners: false,
       outer_shadows: false,
       outer_padding: false,
     });
     document.body.append(element);
     await element.updateComplete;
-
     const card = element.shadowRoot?.querySelector("ha-card");
     expect(card?.classList.contains("square-outer-corners")).toBe(true);
     expect(card?.classList.contains("no-outer-shadow")).toBe(true);
     expect(card?.classList.contains("no-outer-padding")).toBe(true);
     expect(element.hasAttribute("data-wzc-square-outer-corners")).toBe(true);
     expect(element.hasAttribute("data-wzc-no-outer-shadow")).toBe(true);
-    expect(element.style.getPropertyValue("--ha-card-border-radius")).toBe(
-      "0px",
-    );
-    expect(element.style.getPropertyValue("--wzc-live-radius")).toBe("");
-    expect(element.style.getPropertyValue("--ha-card-box-shadow")).toBe("none");
-    expect(element.style.getPropertyPriority("box-shadow")).toBe("important");
-
-    element.setConfig({
-      type: "custom:camera-optics-card",
-      title: "Front Door",
-    });
+    expect(element.style.cssText).toBe(original);
+    element.setConfig({ type: "custom:camera-optics-card" });
     await element.updateComplete;
     expect(card?.className).toBe("");
     expect(element.hasAttribute("data-wzc-square-outer-corners")).toBe(false);
     expect(element.hasAttribute("data-wzc-no-outer-shadow")).toBe(false);
-    expect(element.style.getPropertyValue("--wzc-live-radius")).toBe("");
-    expect(element.style.getPropertyValue("--ha-card-box-shadow")).toBe(
-      "var(--wzc-shadow-medium)",
-    );
-    expect(element.style.getPropertyValue("box-shadow")).toBe(
-      "var(--wzc-shadow-medium)",
-    );
-
+    expect(element.style.cssText).toBe(original);
     element.remove();
     expect(element.hasAttribute("data-wzc-square-outer-corners")).toBe(false);
     expect(element.hasAttribute("data-wzc-no-outer-shadow")).toBe(false);
-    expect(element.style.getPropertyValue("--ha-card-border-radius")).toBe("");
-    expect(element.style.getPropertyValue("--ha-card-box-shadow")).toBe("");
-    expect(element.style.getPropertyValue("border-radius")).toBe("");
-    expect(element.style.getPropertyValue("box-shadow")).toBe("");
+    expect(element.style.cssText).toBe(original);
   });
 
   it("uses the fixed dark video background unless theme color is enabled", async () => {

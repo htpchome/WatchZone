@@ -13,6 +13,11 @@ export const cardStyles = css`
     block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
+    border-radius: var(--wzc-card-radius, var(--wzc-card-native-radius));
+  }
+
+  :host([data-wzc-square-outer-corners]) {
+    border-radius: 0;
   }
 
   :host([video-bg]) {
@@ -62,12 +67,17 @@ export const cardStyles = css`
     min-block-size: 0;
     overflow: clip;
     container-type: inline-size;
-    color: var(--wzc-color-text-1);
-    background: var(--wzc-card-background);
-    border-color: var(--wzc-card-border-color);
-    border-width: var(--wzc-card-border-width);
-    border-radius: var(--wzc-card-radius);
-    box-shadow: var(--wzc-card-outer-shadow);
+    background: var(--wzc-card-background, var(--wzc-card-native-background));
+    border-color: var(
+      --wzc-card-border-color,
+      var(--wzc-card-native-border-color)
+    );
+    border-width: var(
+      --wzc-card-border-width,
+      var(--wzc-card-native-border-width)
+    );
+    border-radius: var(--wzc-card-radius, var(--wzc-card-native-radius));
+    box-shadow: var(--wzc-card-outer-shadow, var(--wzc-card-fallback-shadow));
     padding: var(--wzc-card-padding);
   }
 
@@ -77,8 +87,7 @@ export const cardStyles = css`
   }
 
   ha-card.no-outer-shadow {
-    --wzc-card-outer-shadow: none;
-    box-shadow: none !important;
+    box-shadow: var(--wzc-card-theme-shadow);
   }
 
   ha-card.no-outer-padding {
@@ -174,7 +183,7 @@ export const cardStyles = css`
   }
 
   .companion-stage-dialog::backdrop {
-    background: var(--wzc-card-background);
+    background: var(--wzc-card-background, var(--wzc-card-native-background));
   }
 
   :host(.height-mode-fit-viewport) .companion-stage-dialog {
@@ -217,7 +226,7 @@ export const cardStyles = css`
         var(--wzc-immersive-safe-right, 0px),
         var(--wzc-stage-landscape-padding)
       );
-    background: var(--wzc-card-background);
+    background: var(--wzc-card-background, var(--wzc-card-native-background));
   }
 
   :host(.companion-landscape-immersive) .companion-stage-dialog > .shell {
