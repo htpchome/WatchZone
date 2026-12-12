@@ -64,7 +64,36 @@ for (const touch of [false, true]) {
   });
 }
 
-test("drawer stays reachable at the viewport edge and stops movement on Escape or playback", async ({
+test("a narrow window opens the drawer downward from the camera's bottom edge", async ({
+  page,
+}) => {
+  await installPtz(page, ["Entrance"], "drawer");
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.locator('button[data-control="wzc-ptz"]').click();
+  const drawer = page.locator(".ptz-drawer");
+  await expect(drawer).toHaveAttribute("data-placement", "below");
+  await expect(drawer).toBeVisible();
+  const camera = (await page.locator("#fixture").boundingBox())!,
+    box = (await drawer.boundingBox())!;
+  expect(box.y).toBeCloseTo(camera.y + camera.height, 1);
+  expect(box.x + box.width).toBeCloseTo(camera.x + camera.width, 1);
+  await expect(drawer.locator(".drawer-surface")).toHaveCSS(
+    "border-top-left-radius",
+    "0px",
+  );
+  await drawer.getByRole("button", { name: "Move camera to Entrance" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { ptzCalls: { preset?: string }[] }).ptzCalls.map(
+          (call) => call.preset,
+        ),
+      ),
+    )
+    .toEqual(["Entrance"]);
+});
+
+test("drawer falls below the camera and stops movement on Escape or playback", async ({
   page,
 }) => {
   await installPtz(page, ["Entrance", "Desk"], "drawer");
@@ -73,7 +102,7 @@ test("drawer stays reachable at the viewport edge and stops movement on Escape o
   await opener.click();
   await expect(drawer).toBeVisible();
   await page.setViewportSize({ width: 900, height: 800 });
-  await expect(drawer).toHaveAttribute("data-placement", "overlay");
+  await expect(drawer).toHaveAttribute("data-placement", "below");
   await expect
     .poll(() =>
       drawer
@@ -86,7 +115,7 @@ test("drawer stays reachable at the viewport edge and stops movement on Escape o
   const cameraBox = (await page.locator("#fixture").boundingBox())!,
     box = (await drawer.boundingBox())!;
   expect(box.x + box.width).toBeCloseTo(cameraBox.x + cameraBox.width, 1);
-  expect(box.y + box.height).toBeCloseTo(cameraBox.y + cameraBox.height, 1);
+  expect(box.y).toBeCloseTo(cameraBox.y + cameraBox.height, 1);
   const up = drawer.locator("button.up"),
     pad = (await up.boundingBox())!;
   await page.mouse.move(pad.x + pad.width / 2, pad.y + 8);

@@ -1198,6 +1198,11 @@ describe("camera-optics-card-editor", () => {
     const control = editor.shadowRoot?.querySelector<SegmentedControl>(
       '[data-setting="ptz-overlay-control"]',
     );
+    expect(control?.options.map((option) => option.label)).toEqual([
+      "None",
+      "Overlay",
+      "Drawer",
+    ]);
     const sideDrawer = control?.shadowRoot?.querySelector<HTMLButtonElement>(
       '[data-value="side_drawer"]',
     );

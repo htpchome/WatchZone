@@ -75,7 +75,7 @@ export class PtzDrawerController implements ReactiveController {
     const hidden =
       element.dataset.placement === "right"
         ? "translateX(-100%)"
-        : "translateX(100%)";
+        : "translateY(-100%)";
     const start = entering ? hidden : getComputedStyle(surface).transform;
     const target = open ? "translateX(0%)" : hidden;
     const generation = ++this._generation;
@@ -174,18 +174,21 @@ export class PtzDrawerController implements ReactiveController {
     const right = left + (viewport?.width ?? window.innerWidth) - 32;
     const bottom = top + (viewport?.height ?? window.innerHeight) - 32;
     const width = Math.min(320, right - left);
+    const outside = bounds.right + width <= right;
     const visibleBottom = Math.max(top + 56, Math.min(bounds.bottom, bottom));
+    const availableHeight = outside
+      ? visibleBottom - top
+      : Math.max(56, bottom - bounds.bottom);
     element.style.width = `${width}px`;
     element.style.setProperty(
       "--wzc-ptz-drawer-max-block-size",
-      `${Math.min(400, visibleBottom - top)}px`,
+      `${Math.min(400, availableHeight)}px`,
     );
     const height = element.getBoundingClientRect().height;
-    const outside = bounds.right + width <= right;
-    element.dataset.placement = outside ? "right" : "overlay";
+    element.dataset.placement = outside ? "right" : "below";
     Object.assign(element.style, {
       left: `${outside ? bounds.right : Math.max(left, bounds.right - width)}px`,
-      top: `${visibleBottom - height}px`,
+      top: `${outside ? visibleBottom - height : bounds.bottom}px`,
     });
   };
 }

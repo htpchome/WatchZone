@@ -54,8 +54,8 @@ export const ptzStyles = css`
     overflow: hidden;
     container-type: inline-size;
   }
-  .ptz-drawer[data-placement="overlay"] .drawer-surface {
-    border-radius: var(--wzc-live-radius);
+  .ptz-drawer[data-placement="below"] .drawer-surface {
+    border-radius: 0 0 var(--wzc-live-radius) var(--wzc-live-radius);
   }
   .drawer-header {
     display: flex;
