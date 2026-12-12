@@ -632,10 +632,17 @@ function configuredPtzCameras(config: CardConfig) {
       ({ entity_id: entityId, ptz_enabled: enabled }) =>
         enabled && !secondaryIds.has(entityId),
     )
-    .map(({ connection: provider, entity_id: entityId }) => ({
-      entityId,
-      provider,
-    }));
+    .map(
+      ({
+        connection: provider,
+        entity_id: entityId,
+        ptz_rotation: rotation,
+      }) => ({
+        entityId,
+        provider,
+        rotation,
+      }),
+    );
 }
 
 function hydrateSlots(

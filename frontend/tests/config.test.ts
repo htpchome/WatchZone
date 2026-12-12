@@ -480,6 +480,7 @@ describe("CameraOptics card configuration", () => {
         lights: [],
         low_latency_hls: false,
         ptz_enabled: false,
+        ptz_rotation: 0,
         start_live_unmuted_pc_tablet: true,
         start_live_unmuted_phone: false,
         title: "",

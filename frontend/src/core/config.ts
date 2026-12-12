@@ -111,11 +111,15 @@ export interface CameraConfig {
   readonly lights: readonly LinkedLightConfig[];
   readonly low_latency_hls: boolean;
   readonly ptz_enabled: boolean;
+  readonly ptz_rotation: PtzControlRotation;
   readonly start_live_unmuted_pc_tablet: boolean;
   readonly start_live_unmuted_phone: boolean;
   readonly title: string;
   readonly two_way_talk_enabled: boolean;
 }
+
+export const PTZ_CONTROL_ROTATIONS = [0, 90, 180, 270] as const;
+export type PtzControlRotation = (typeof PTZ_CONTROL_ROTATIONS)[number];
 
 export interface CardConfig {
   readonly card_height_mode: CardHeightMode;
@@ -435,6 +439,7 @@ export function createDefaultCameraConfig(entityId = ""): CameraConfig {
     lights: [],
     low_latency_hls: true,
     ptz_enabled: false,
+    ptz_rotation: 0,
     start_live_unmuted_pc_tablet: false,
     start_live_unmuted_phone: false,
     title: "",
@@ -533,13 +538,15 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
       ? ((source.additional_camera as Record<string, unknown>).title as string)
       : undefined;
   const lights = normalizeLights(source, index);
-  if (
-    "connection" in source &&
-    source.connection !== undefined &&
-    source.connection !== "home_assistant" &&
-    source.connection !== "frigate_go2rtc"
-  ) {
-    throw new Error(`${APP_NAME} camera ${index + 1} connection is invalid.`);
+  for (const [key, choices] of [
+    ["connection", ["home_assistant", "frigate_go2rtc"]],
+    ["ptz_rotation", PTZ_CONTROL_ROTATIONS],
+  ] as const) {
+    if (
+      source[key] !== undefined &&
+      !(choices as readonly unknown[]).includes(source[key])
+    )
+      throw new Error(`${APP_NAME} camera ${index + 1} ${key} is invalid.`);
   }
   for (const key of [
     "low_latency_hls",
@@ -612,6 +619,7 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
         ? source.low_latency_hls
         : defaults.low_latency_hls,
     ptz_enabled: source.ptz_enabled === true,
+    ptz_rotation: (source.ptz_rotation ?? 0) as PtzControlRotation,
     start_live_unmuted_pc_tablet: source.start_live_unmuted_pc_tablet === true,
     start_live_unmuted_phone: source.start_live_unmuted_phone === true,
     title: cameraTitle,

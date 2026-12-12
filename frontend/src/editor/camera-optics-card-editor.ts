@@ -6,6 +6,7 @@ import {
   createDefaultCameraConfig,
   hasExplicitConfigKey,
   normalizeCameraTitle,
+  PTZ_CONTROL_ROTATIONS,
   normalizeCardConfig,
   normalizeCardTitle,
   sanitizeCameraTitleInput,
@@ -56,10 +57,7 @@ import { DEFAULT_PREVIEW_STAGE_ID, defaultStageFlow } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
 import { renderIcon } from "../ui/icons";
-import type {
-  SegmentedControlOption,
-  SegmentedControlValueDetail,
-} from "../ui/segmented-control";
+import type { SegmentedControlValueDetail } from "../ui/segmented-control";
 import type { SortableReorderDetail } from "../ui/sortable-list";
 import type { AccordionItem, AccordionToggleDetail } from "../ui/accordion";
 import "../ui/accordion";
@@ -73,7 +71,6 @@ import {
 import { HomeAssistantEditorBridge } from "./home-assistant-editor-bridge";
 import type { PreviewGroupsEditorController } from "./preview-groups.controller";
 import type { CameraCapabilityController } from "./camera-capability.controller";
-import { renderCameraDialog, renderRemoveCameraDialog } from "./camera-dialog";
 import {
   additionalCameraSelectionIssue,
   canCommitCameraDraft,
@@ -86,6 +83,7 @@ import {
 } from "./interaction-settings-section";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
+import { booleanControlValueChanged } from "./boolean-control";
 import { booleanControlStyles } from "./boolean-control.styles";
 
 interface InputElement extends HTMLElement {
@@ -162,6 +160,7 @@ type CameraBooleanConfigFlag = Exclude<
   | "frigate_stream"
   | "group_name"
   | "lights"
+  | "ptz_rotation"
   | "title"
 >;
 
@@ -189,11 +188,15 @@ export class CardEditor extends LitElement {
   private _sectionKeys = new Map<string, EditorSectionKey>();
   private _pendingSections = new Set<EditorSectionKey>();
   private _addingLight = false;
+  private _addingAdditionalCamera = false;
+  private _additionalCameraLayout: AdditionalCameraLayout = "side_by_side";
   private _pendingLightEntityId = "";
   private _pendingLightIcon = DEFAULT_LIGHT_ICON;
   private _pendingRemoveCameraIndex?: number;
   private _editingCameraIndex?: number;
   private _cameraDialogInitialOpen = "camera";
+  private _cameraDialogs?: typeof import("./camera-dialog");
+  private _cameraDialogsLoad?: Promise<void>;
   private _dirtyContext?: DirtyStateContext<YamlCardConfig>;
   private _dirtySeeded = false;
   private _hass?: HomeAssistant;
@@ -314,7 +317,8 @@ export class CardEditor extends LitElement {
     this._syncPreviewGroups();
     this._haEditor.syncNestedDialogScrim(
       Boolean(
-        this._cameraDraft || this._pendingRemoveCameraIndex !== undefined,
+        this._cameraDialogs &&
+        (this._cameraDraft || this._pendingRemoveCameraIndex !== undefined),
       ),
     );
     const cameraDialog = this.renderRoot.querySelector<HTMLDialogElement>(
@@ -689,7 +693,26 @@ export class CardEditor extends LitElement {
     return this._interactionHass;
   }
 
+  private _loadCameraDialogs(): void {
+    this._cameraDialogsLoad ??= import("./camera-dialog")
+      .then((module) => {
+        this._cameraDialogs = module;
+        if (this.isConnected) this.requestUpdate();
+      })
+      .catch(() => {
+        this._cameraDialogsLoad = undefined;
+        this._pendingRemoveCameraIndex = undefined;
+        this._cancelCameraEdit(new Event("cancel"));
+        if (this.isConnected)
+          this._toasts.error(this._t("editor.settings_load_failed"));
+      });
+  }
+
   private _renderCameraDialog() {
+    if (!this._cameraDialogs) {
+      if (this._cameraDraft) this._loadCameraDialogs();
+      return nothing;
+    }
     const camera = this._cameraDraft;
     const secondaryOwner = camera
       ? this._groupOwner(this._cameraBaseline?.entity_id ?? camera.entity_id)
@@ -710,7 +733,7 @@ export class CardEditor extends LitElement {
             this._handleFrigateStreamChange,
           ) ?? nothing)
         : nothing;
-    return renderCameraDialog({
+    return this._cameraDialogs.renderCameraDialog({
       additionalCameraSettings: camera
         ? this._renderAdditionalCameraSettings(camera)
         : nothing,
@@ -744,19 +767,25 @@ export class CardEditor extends LitElement {
       onFrigateFallbackChange: this._handleFrigateFallbackChange,
       onFrigateStreamChange: this._handleFrigateStreamChange,
       onSave: this._saveCameraEdit,
-      renderBoolean: (key, label, value, disabled) =>
-        this._renderCameraBoolean(key, label, value, disabled),
+      onPtzRotationChange: this._handlePtzRotationChange,
+      renderBoolean: (key, label, value, disabled, description) =>
+        this._renderCameraBoolean(key, label, value, disabled, description),
       sharedLightsGroupName,
       streamSelector,
     });
   }
 
   private _renderRemoveCameraDialog() {
+    if (!this._cameraDialogs) {
+      if (this._pendingRemoveCameraIndex !== undefined)
+        this._loadCameraDialogs();
+      return nothing;
+    }
     const camera =
       this._pendingRemoveCameraIndex === undefined
         ? undefined
         : this._config?.cameras[this._pendingRemoveCameraIndex];
-    return renderRemoveCameraDialog({
+    return this._cameraDialogs.renderRemoveCameraDialog({
       cameraName: camera ? this._cameraDisplayName(camera) : "",
       localize: this._localization.localize,
       onCancel: this._cancelRemoveCamera,
@@ -766,6 +795,9 @@ export class CardEditor extends LitElement {
 
   private _renderLightSettings(camera: CameraConfig) {
     const pendingDuplicate = this._pendingLightIsDuplicate();
+    const addLightLabel = this._t(
+      camera.lights.length ? "editor.add_second_light" : "editor.add_light",
+    );
     return html`<div class="linked-light-settings">
       ${camera.lights.map((light, index) => {
         const entityId = light.entity_id;
@@ -866,15 +898,15 @@ export class CardEditor extends LitElement {
           : camera.lights.length < MAX_LIGHTS_PER_CAMERA
             ? html`<ha-button
                 class="add-light"
-                appearance="plain"
+                appearance="filled-outlined"
                 variant="neutral"
                 size="s"
                 type="button"
-                title=${this._t("editor.add_light")}
+                title=${addLightLabel}
                 @click=${this._startAddingLight}
               >
-                <ha-icon .icon=${DEFAULT_LIGHT_ICON}></ha-icon>
-                ${this._t("editor.add_light")}
+                <ha-icon slot="start" .icon=${DEFAULT_LIGHT_ICON}></ha-icon>
+                ${addLightLabel}
               </ha-button>`
             : nothing
       }
@@ -893,21 +925,24 @@ export class CardEditor extends LitElement {
         })}
       </p>`;
     }
-    if (!camera.additional_camera) {
-      return html`<div class="camera-section-fields">
-        <ha-selector
-          label=${this._t("editor.second_camera")}
-          .hass=${this._hass}
-          .selector=${CAMERA_SELECTOR}
-          .value=${""}
-          .required=${false}
-          @value-changed=${this._handleAdditionalCameraChange}
-        ></ha-selector>
+    if (!camera.additional_camera && !this._addingAdditionalCamera) {
+      return staticHtml`<div class="camera-section-fields">
+        <ha-button class="add-additional-camera" appearance="filled-outlined" variant="neutral" size="s" @click=${this._startAddingAdditionalCamera}>
+          <ha-icon slot="start" icon="mdi:camera-plus"></ha-icon>${this._t("editor.add_second_camera")}
+        </ha-button>
+        <div class="additional-camera-help">
+          <${accordionTag} .initialOpen=${"second-camera-help"}>
+            <${accordionItemTag} density="compact" item-key="second-camera-help" heading=${this._t("editor.second_camera_help")}>
+              <small class="capability-status">${this._t("editor.main_camera_controls_group")}</small>
+            </${accordionItemTag}>
+          </${accordionTag}>
+        </div>
       </div>`;
     }
     const secondary =
+      camera.additional_camera &&
       this._secondaryCameraDraft?.entity_id ===
-      camera.additional_camera.entity_id
+        camera.additional_camera.entity_id
         ? this._secondaryCameraDraft
         : undefined;
     return html`<div class="camera-section-fields additional-camera-settings">
@@ -915,11 +950,38 @@ export class CardEditor extends LitElement {
         label=${this._t("editor.second_camera")}
         .hass=${this._hass}
         .selector=${CAMERA_SELECTOR}
-        .value=${camera.additional_camera.entity_id}
+        .value=${camera.additional_camera?.entity_id ?? ""}
         .required=${true}
         @value-changed=${this._handleAdditionalCameraChange}
       ></ha-selector>
       ${this._renderAdditionalCameraError(camera)}
+      <fieldset class="additional-layout-setting">
+        <legend class="field-label">
+          ${this._t("editor.live_view_layout")}
+        </legend>
+        <div class="additional-layout-options">
+          ${(["side_by_side", "stacked"] as const).map(
+            (layout) =>
+              html`<label
+                class=${`editor-choice${(camera.additional_camera?.layout ?? this._additionalCameraLayout) === layout ? " selected" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="additional-camera-layout"
+                  value=${layout}
+                  .checked=${(camera.additional_camera?.layout ?? this._additionalCameraLayout) === layout}
+                  @change=${this._handleAdditionalCameraLayoutChange}
+                />
+                <strong
+                  >${this._t(layout === "stacked" ? "editor.stacked" : "editor.side_by_side")}</strong
+                >
+              </label>`,
+          )}
+        </div>
+      </fieldset>
+      <small class="capability-status"
+        >${this._t("editor.main_camera_controls_group")}</small
+      >
       ${
         secondary
           ? html`<div class="secondary-camera-settings">
@@ -934,30 +996,6 @@ export class CardEditor extends LitElement {
                   ${this._secondaryCameraTitleInput.length}/${MAX_CAMERA_TITLE_LENGTH}
                 </span>
               </ha-input>
-              <label class="field-label"
-                >${this._t("editor.live_view_layout")}</label
-              >
-              <wzc-segmented-control
-                appearance="compact"
-                mode="radio"
-                .label=${this._t("editor.live_view_layout")}
-                .options=${
-                  [
-                    {
-                      label: this._t("editor.side_by_side"),
-                      value: "side_by_side",
-                    },
-                    { label: this._t("editor.stacked"), value: "stacked" },
-                  ] satisfies readonly SegmentedControlOption[]
-                }
-                .value=${camera.additional_camera.layout}
-                @wzc-segmented-control-value=${
-                  this._handleAdditionalCameraLayoutChange
-                }
-              ></wzc-segmented-control>
-              <small class="capability-status">
-                ${this._t("editor.main_camera_controls_group")}
-              </small>
               <h3>${this._t("editor.connection_source")}</h3>
               <ha-selector
                 class="secondary-connection-source"
@@ -993,7 +1031,7 @@ export class CardEditor extends LitElement {
       }
       <ha-button
         class="remove-additional-camera"
-        appearance="filled"
+        appearance="plain"
         variant="brand"
         size="s"
         type="button"
@@ -1039,7 +1077,21 @@ export class CardEditor extends LitElement {
     label: string,
     value: boolean,
     disabled = false,
+    description?: string,
   ) {
+    if (description)
+      return html`<ha-switch
+        class="boolean-option row-boolean-option camera-option"
+        data-camera-config-key=${key}
+        aria-label=${label}
+        .checked=${value}
+        .disabled=${disabled}
+        @change=${booleanControlValueChanged}
+        @value-changed=${this._handleCameraBooleanChange}
+        ><span class="camera-option-copy"
+          ><strong>${label}</strong><small>${description}</small></span
+        ></ha-switch
+      >`;
     return html`<ha-selector
       class="boolean-option"
       data-camera-config-key=${key}
@@ -1277,6 +1329,12 @@ export class CardEditor extends LitElement {
     this.requestUpdate();
   };
 
+  private readonly _startAddingAdditionalCamera = (): void => {
+    this._addingAdditionalCamera = true;
+    this._additionalCameraLayout = "side_by_side";
+    this.requestUpdate();
+  };
+
   private readonly _handleAdditionalCameraChange = (
     event: ValueChangedEvent,
   ): void => {
@@ -1300,7 +1358,7 @@ export class CardEditor extends LitElement {
       group_name: groupName,
       additional_camera: {
         entity_id: entityId,
-        layout: existing?.layout ?? "side_by_side",
+        layout: existing?.layout ?? this._additionalCameraLayout,
       },
     };
     this._cameraGroupNameInput = groupName ?? "";
@@ -1308,20 +1366,28 @@ export class CardEditor extends LitElement {
   };
 
   private readonly _handleAdditionalCameraLayoutChange = (
-    event: CustomEvent<SegmentedControlValueDetail>,
+    event: Event,
   ): void => {
-    if (!this._cameraDraft?.additional_camera) return;
-    const layout = event.detail.value as AdditionalCameraLayout;
-    if (layout !== "side_by_side" && layout !== "stacked") return;
-    this._cameraDraft = {
-      ...this._cameraDraft,
-      additional_camera: { ...this._cameraDraft.additional_camera, layout },
-    };
+    const input = event.currentTarget as HTMLInputElement;
+    const layout = input.value;
+    if (
+      !this._cameraDraft ||
+      !input.checked ||
+      (layout !== "side_by_side" && layout !== "stacked")
+    )
+      return;
+    this._additionalCameraLayout = layout;
+    if (this._cameraDraft.additional_camera)
+      this._cameraDraft = {
+        ...this._cameraDraft,
+        additional_camera: { ...this._cameraDraft.additional_camera, layout },
+      };
     this.requestUpdate();
   };
 
   private readonly _removeAdditionalCamera = (): void => {
-    if (!this._cameraDraft?.additional_camera) return;
+    if (!this._cameraDraft) return;
+    this._addingAdditionalCamera = false;
     this._cameraDraft = {
       ...this._cameraDraft,
       additional_camera: undefined,
@@ -1331,6 +1397,19 @@ export class CardEditor extends LitElement {
     this._secondaryCameraDraft = undefined;
     this._secondaryCameraTitleInput = "";
     this._cameraGroupNameInput = "";
+    this.requestUpdate();
+  };
+
+  private readonly _handlePtzRotationChange = (event: Event): void => {
+    const input = event.currentTarget as HTMLInputElement;
+    if (!this._cameraDraft || !input.checked) return;
+    const rotation = Number(input.value);
+    if (!(PTZ_CONTROL_ROTATIONS as readonly number[]).includes(rotation))
+      return;
+    this._cameraDraft = {
+      ...this._cameraDraft,
+      ptz_rotation: rotation as CameraConfig["ptz_rotation"],
+    };
     this.requestUpdate();
   };
 
@@ -1446,6 +1525,7 @@ export class CardEditor extends LitElement {
   private readonly _addCamera = (): void => {
     if ((this._config?.cameras.length ?? 0) >= MAX_CAMERAS) return;
     this._editingCameraIndex = undefined;
+    this._addingAdditionalCamera = false;
     this._cameraDialogInitialOpen = "camera";
     this._cameraBaseline = undefined;
     this._cameraDraft = createDefaultCameraConfig();
@@ -1478,6 +1558,9 @@ export class CardEditor extends LitElement {
     const camera = this._config?.cameras[index];
     if (!camera) return;
     this._editingCameraIndex = index;
+    this._addingAdditionalCamera = false;
+    this._additionalCameraLayout =
+      camera.additional_camera?.layout ?? "side_by_side";
     this._cameraDialogInitialOpen = initialOpen;
     this._cameraBaseline = camera;
     this._cameraDraft = { ...camera };
@@ -1557,6 +1640,7 @@ export class CardEditor extends LitElement {
     this._cancelAddingLight();
     this._capabilities?.reset();
     this._editingCameraIndex = undefined;
+    this._addingAdditionalCamera = false;
     this._cameraDialogInitialOpen = "camera";
     this.requestUpdate();
   };
@@ -1623,6 +1707,7 @@ export class CardEditor extends LitElement {
     this._cameraTitleInput = "";
     this._cancelAddingLight();
     this._editingCameraIndex = undefined;
+    this._addingAdditionalCamera = false;
     this._cameraDialogInitialOpen = "camera";
     this._applyCameraList(cameras);
   };

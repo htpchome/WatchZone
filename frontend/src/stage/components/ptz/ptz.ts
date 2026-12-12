@@ -405,10 +405,7 @@ export class PtzComponent extends LitElement {
     presentation: "overlay" | "panel",
   ) {
     return html`${DIRECTIONS.map(({ direction, icon }) => {
-      const supported =
-        direction === "left" || direction === "right"
-          ? capability.pan
-          : capability.tilt;
+      const supported = this._session.supportsDirection(direction);
       return supported
         ? html`<button
             class=${`${direction} direction wedge`}

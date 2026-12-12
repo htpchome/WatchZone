@@ -226,3 +226,70 @@ function api(): HomeAssistantApi {
     subscribeMessage: vi.fn(),
   };
 }
+
+describe("PTZ control rotation", () => {
+  afterEach(() => vi.clearAllMocks());
+  it.each([
+    [0, ["up", "left", "down", "right"]],
+    [90, ["left", "down", "right", "up"]],
+    [180, ["down", "right", "up", "left"]],
+    [270, ["right", "up", "left", "down"]],
+  ] as const)(
+    "maps every screen direction at %s degrees",
+    async (rotation, expected) => {
+      resolver.capability.mockResolvedValue(capability());
+      resolver.start.mockResolvedValue(vi.fn());
+      const controller = new PtzSessionController(new Host(), {
+        onFailure: vi.fn(),
+        onStopped: vi.fn(),
+      });
+      const context = new CameraSessionContext();
+      controller.configure(api(), context, [
+        { ...source("camera.front"), rotation },
+      ]);
+      context.publish({}, camera("camera.front"));
+      await vi.waitFor(() => expect(controller.capability).toBeDefined());
+      for (const direction of ["up", "left", "down", "right"] as const) {
+        await controller.start(direction);
+        controller.stop();
+      }
+      expect(resolver.start.mock.calls.map((call) => call[3])).toEqual(
+        expected,
+      );
+      controller.hostDisconnected();
+    },
+  );
+
+  it("swaps supported screen axes and stops a held command when rotation changes", async () => {
+    resolver.capability.mockResolvedValue({ ...capability(), tilt: false });
+    const stop = vi.fn();
+    resolver.start.mockResolvedValue(stop);
+    const controller = new PtzSessionController(new Host(), {
+      onFailure: vi.fn(),
+      onStopped: vi.fn(),
+    });
+    const context = new CameraSessionContext();
+    const apiObject = api();
+    controller.configure(apiObject, context, [source("camera.front")]);
+    context.publish({}, camera("camera.front"));
+    await vi.waitFor(() => expect(controller.capability).toBeDefined());
+    await controller.start("left");
+    controller.configure(apiObject, context, [
+      { ...source("camera.front"), rotation: 90 },
+    ]);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(resolver.capability).toHaveBeenCalledOnce();
+    expect(controller.supportsDirection("up")).toBe(true);
+    expect(controller.supportsDirection("left")).toBe(false);
+    await controller.start("left");
+    expect(resolver.start).toHaveBeenCalledOnce();
+    await controller.start("up");
+    expect(resolver.start).toHaveBeenLastCalledWith(
+      apiObject,
+      "home_assistant",
+      "camera.front",
+      "left",
+    );
+    controller.hostDisconnected();
+  });
+});

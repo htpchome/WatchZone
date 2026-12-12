@@ -757,7 +757,7 @@ describe("layout composition", () => {
     const layout = builtInStage(
       normalizeCardConfig({
         cameras: [
-          { entity_id: "camera.front", ptz_enabled: true },
+          { entity_id: "camera.front", ptz_enabled: true, ptz_rotation: 90 },
           {
             connection: "frigate_go2rtc",
             entity_id: "camera.back",
@@ -787,7 +787,11 @@ describe("layout composition", () => {
       controlRegion: "trailing",
       config: {
         cameras: [
-          { entityId: "camera.front", provider: "home_assistant" },
+          {
+            entityId: "camera.front",
+            provider: "home_assistant",
+            rotation: 90,
+          },
           { entityId: "camera.back", provider: "frigate_go2rtc" },
         ],
         initialState: "closed",
@@ -808,7 +812,11 @@ describe("layout composition", () => {
       componentType: "ptz",
       config: {
         cameras: [
-          { entityId: "camera.front", provider: "home_assistant" },
+          {
+            entityId: "camera.front",
+            provider: "home_assistant",
+            rotation: 90,
+          },
           { entityId: "camera.back", provider: "frigate_go2rtc" },
         ],
         initialState: "open",

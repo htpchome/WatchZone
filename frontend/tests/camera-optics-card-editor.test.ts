@@ -557,12 +557,20 @@ describe("camera-optics-card-editor", () => {
       ) as HTMLElement
     ).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
 
     const accordion = editor.shadowRoot?.querySelector(
       ".camera-dialog-accordion",
     );
     const items = [
-      ...(accordion?.querySelectorAll<AccordionItem>(ACCORDION_ITEM_TAG) ?? []),
+      ...Array.from(accordion?.children ?? []).filter(
+        (element): element is AccordionItem =>
+          element.localName === ACCORDION_ITEM_TAG,
+      ),
     ];
     await Promise.all(items.map((item) => item.updateComplete));
     expect(items.map((item) => item.heading)).toEqual([
@@ -580,7 +588,10 @@ describe("camera-optics-card-editor", () => {
     expect(items[2]?.summaryText).toBe("Not configured");
     expect(
       editor.shadowRoot?.querySelectorAll("[data-camera-config-key]").length,
-    ).toBe(5);
+    ).toBe(3);
+    expect(
+      editor.shadowRoot?.querySelectorAll(".capability-notice"),
+    ).toHaveLength(2);
     expect(
       (
         editor.shadowRoot?.querySelector("ha-icon-button.dialog-close") as
@@ -641,6 +652,11 @@ describe("camera-optics-card-editor", () => {
 
     remove.click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".remove-camera-dialog"),
+      ).not.toBeNull(),
+    );
     const dialog = editor.shadowRoot?.querySelector(
       ".remove-camera-dialog",
     ) as HTMLDialogElement;
@@ -709,6 +725,11 @@ describe("camera-optics-card-editor", () => {
       ) as HTMLElement
     ).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
 
     const selectLight = async (entityId: string): Promise<void> => {
       (editor.shadowRoot?.querySelector(".add-light") as HTMLElement).click();
@@ -1489,6 +1510,11 @@ describe("camera-optics-card-editor", () => {
     await openEditorSection(editor, "camera");
     (editor.shadowRoot?.querySelector(".add-camera") as HTMLElement).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
     const selector = editor.shadowRoot?.querySelector(
       ".camera-editor-dialog ha-selector",
     );
@@ -2062,6 +2088,11 @@ describe("camera-optics-card-editor", () => {
       ) as HTMLElement
     ).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
 
     for (const key of [
       "start_live_unmuted_pc_tablet",
@@ -2070,7 +2101,7 @@ describe("camera-optics-card-editor", () => {
       const selector = editor.shadowRoot?.querySelector(
         `[data-camera-config-key="${key}"]`,
       ) as TestBooleanSelector;
-      expect(selector.value).toBe(false);
+      expect(selector.checked).toBe(false);
       await setBooleanSelector(
         editor,
         `[data-camera-config-key="${key}"]`,
@@ -2116,6 +2147,11 @@ describe("camera-optics-card-editor", () => {
       ) as HTMLElement
     ).click();
     await reopened.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        reopened.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
     for (const key of [
       "start_live_unmuted_pc_tablet",
       "start_live_unmuted_phone",
@@ -2123,7 +2159,7 @@ describe("camera-optics-card-editor", () => {
       const selector = reopened.shadowRoot?.querySelector(
         `[data-camera-config-key="${key}"]`,
       ) as TestBooleanSelector;
-      expect(selector.value).toBe(true);
+      expect(selector.checked).toBe(true);
     }
     document.removeEventListener("context-request", contextHandler);
   });
@@ -2152,6 +2188,11 @@ describe("camera-optics-card-editor", () => {
       ) as HTMLElement
     ).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
     const update = editor.shadowRoot?.querySelector(
       'ha-button[appearance="accent"][variant="brand"]',
     ) as HTMLElement & { disabled: boolean };
@@ -2369,19 +2410,26 @@ describe("camera-optics-card-editor", () => {
         ) as TestBooleanSelector
       ).value,
     ).toBe(false);
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(
+          '[data-camera-config-key="two_way_talk_enabled"]',
+        ),
+      ).not.toBeNull(),
+    );
     expect(
       (
         editor.shadowRoot?.querySelector(
           '[data-camera-config-key="two_way_talk_enabled"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(true);
     expect(
       (
         editor.shadowRoot?.querySelector(
           '[data-camera-config-key="ptz_enabled"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(true);
 
     connection.dispatchEvent(
@@ -2447,6 +2495,11 @@ describe("camera-optics-card-editor", () => {
 
     (editor.shadowRoot?.querySelector(".add-camera") as HTMLElement).click();
     await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).not.toBeNull(),
+    );
     editor.shadowRoot
       ?.querySelector(".camera-editor-dialog ha-selector")
       ?.dispatchEvent(

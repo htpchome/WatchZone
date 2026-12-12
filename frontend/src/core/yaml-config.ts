@@ -20,65 +20,51 @@ export interface YamlCardConfig {
 /** Removes known defaults before configuration is handed back to HA/YAML. */
 export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   const yaml: Record<string, unknown> = { ...config, type: CARD_TYPE };
-  if (config.title === DEFAULT_CARD_TITLE) delete yaml.title;
-  if (config.card_height_mode === "auto") delete yaml.card_height_mode;
-  if (config.card_height_mode_phone === "auto") {
-    delete yaml.card_height_mode_phone;
-  }
-  if (!config.rounded_outer_corners_phone) {
-    delete yaml.rounded_outer_corners_phone;
-  }
-  if (!config.outer_shadows_phone) delete yaml.outer_shadows_phone;
-  if (!config.outer_padding_phone) delete yaml.outer_padding_phone;
-  if (config.camera_rounded_corners !== false) {
-    delete yaml.camera_rounded_corners;
-  }
-  if (!config.camera_rounded_corners_phone) {
-    delete yaml.camera_rounded_corners_phone;
-  }
-  if (config.camera_shadows !== false) delete yaml.camera_shadows;
-  if (!config.camera_shadows_phone) delete yaml.camera_shadows_phone;
+  for (const [key, value] of Object.entries({
+    title: DEFAULT_CARD_TITLE,
+    card_height_mode: "auto",
+    card_height_mode_phone: "auto",
+    event_history_days: DEFAULT_EVENT_HISTORY_DAYS,
+    alert_detection_highlight: "both",
+    alert_detection_thumbnail_outline: "both",
+    minimal_camera_live: "always",
+    minimal_camera_snapshot_interval: 10,
+    minimal_camera_menu_position: "top_left",
+    alert_detection_takeover: "both",
+    ptz_overlay_control: "overlay",
+    recorded_media_player_type: "draggable",
+    slide_transition: "slide",
+    slide_advance_time: DEFAULT_SLIDE_ADVANCE_SECONDS,
+    stage_type: "full",
+  }))
+    if (config[key] === value) delete yaml[key];
   for (const key of [
+    "rounded_outer_corners_phone",
+    "outer_shadows_phone",
+    "outer_padding_phone",
+    "camera_rounded_corners_phone",
+    "camera_shadows_phone",
+    "camera_switcher_overlay",
+    "start_alert_takeover_on",
+    "use_theme_video_background",
+    "mobile_data_saving",
+  ] as const)
+    if (!config[key]) delete yaml[key];
+  for (const key of [
+    "camera_rounded_corners",
+    "camera_shadows",
+    "display_event_type_badges",
+    "display_object_badges",
+    "display_zone",
+    "view_timelapse_on_thumbnail_hover",
+    ...DEFAULT_ENABLED_CARD_FLAGS,
     "preview_camera_rounded_corners",
     "preview_camera_rounded_corners_phone",
     "preview_camera_shadows",
     "preview_camera_shadows_phone",
   ] as const)
     if (config[key] !== false) delete yaml[key];
-  if (!config.camera_switcher_overlay) delete yaml.camera_switcher_overlay;
-  if (config.display_event_type_badges !== false) {
-    delete yaml.display_event_type_badges;
-  }
-  if (config.display_object_badges !== false) {
-    delete yaml.display_object_badges;
-  }
-  if (config.display_zone !== false) delete yaml.display_zone;
   if (config.edge_to_edge_phone) delete yaml.edge_to_edge_phone;
-  if (config.event_history_days === DEFAULT_EVENT_HISTORY_DAYS) {
-    delete yaml.event_history_days;
-  }
-  if (config.alert_detection_highlight === "both") {
-    delete yaml.alert_detection_highlight;
-  }
-  if (config.alert_detection_thumbnail_outline === "both") {
-    delete yaml.alert_detection_thumbnail_outline;
-  }
-  for (const key of DEFAULT_ENABLED_CARD_FLAGS) {
-    if (config[key] !== false) delete yaml[key];
-  }
-  if (config.minimal_camera_live === "always") delete yaml.minimal_camera_live;
-  if (config.minimal_camera_snapshot_interval === 10)
-    delete yaml.minimal_camera_snapshot_interval;
-  if (config.minimal_camera_menu_position === "top_left") {
-    delete yaml.minimal_camera_menu_position;
-  }
-  if (config.alert_detection_takeover === "both") {
-    delete yaml.alert_detection_takeover;
-  }
-  if (!config.start_alert_takeover_on) delete yaml.start_alert_takeover_on;
-  if (!config.use_theme_video_background) {
-    delete yaml.use_theme_video_background;
-  }
   const preview = Object.fromEntries(
     Object.entries(config.preview_page).filter(
       ([key, value]) =>
@@ -96,21 +82,6 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     preview.start_alert_takeover_on = false;
   if (Object.keys(preview).length) yaml.preview_page = preview;
   else delete yaml.preview_page;
-  if (config.ptz_overlay_control === "overlay") {
-    delete yaml.ptz_overlay_control;
-  }
-  if (config.recorded_media_player_type === "draggable") {
-    delete yaml.recorded_media_player_type;
-  }
-  if (config.slide_transition === "slide") delete yaml.slide_transition;
-  if (config.slide_advance_time === DEFAULT_SLIDE_ADVANCE_SECONDS) {
-    delete yaml.slide_advance_time;
-  }
-  if (config.view_timelapse_on_thumbnail_hover !== false) {
-    delete yaml.view_timelapse_on_thumbnail_hover;
-  }
-  if (!config.mobile_data_saving) delete yaml.mobile_data_saving;
-  if (config.stage_type === "full") delete yaml.stage_type;
   if (
     config.tap_action.action ===
       (config.stage_type === "minimal_camera_only"
@@ -161,6 +132,7 @@ function compactCameraConfig(camera: CameraConfig): Record<string, unknown> {
   }
   if (!camera.low_latency_hls) compact.low_latency_hls = false;
   if (camera.ptz_enabled) compact.ptz_enabled = true;
+  if (camera.ptz_rotation) compact.ptz_rotation = camera.ptz_rotation;
   if (camera.start_live_unmuted_pc_tablet)
     compact.start_live_unmuted_pc_tablet = true;
   if (camera.start_live_unmuted_phone) compact.start_live_unmuted_phone = true;

@@ -46,6 +46,13 @@ export const accordionItemStyles = css`
     background: var(--wzc-accordion-header-hover-background);
   }
 
+  :host([pinned]) summary {
+    cursor: default;
+  }
+  :host([pinned]) .chevron {
+    display: none;
+  }
+
   summary:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -2px;

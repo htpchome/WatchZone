@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
-import type { CameraConfig } from "../core/config";
+import { PTZ_CONTROL_ROTATIONS, type CameraConfig } from "../core/config";
 import {
   ACCORDION_ITEM_TAG,
   ACCORDION_TAG,
@@ -44,6 +44,7 @@ interface CameraDialogOptions {
   readonly onFrigateFallbackChange: (event: ValueChangedEvent) => void;
   readonly onFrigateStreamChange: (event: ValueChangedEvent) => void;
   readonly onSave: (event: Event) => void;
+  readonly onPtzRotationChange: (event: Event) => void;
   readonly renderBoolean: (
     key:
       | "low_latency_hls"
@@ -54,6 +55,7 @@ interface CameraDialogOptions {
     label: string,
     value: boolean,
     disabled?: boolean,
+    description?: string,
   ) => unknown;
   readonly sharedLightsGroupName?: string;
   readonly streamSelector: unknown;
@@ -102,6 +104,7 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                   density="compact"
                   heading=${localize("editor.camera")}
                   item-key="camera"
+                  pinned
                   summary-text=${
                     camera.title || options.cameraName(camera.entity_id)
                   }
@@ -241,62 +244,83 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                   item-key="options"
                   summary-text=${options.cameraOptionsSummary}
                 >
-                  <div class="camera-section-fields">
+                  <div class="camera-section-fields camera-options-fields">
                     ${options.renderBoolean(
                       "start_live_unmuted_pc_tablet",
                       localize("editor.start_unmuted_pc_tablet"),
                       camera.start_live_unmuted_pc_tablet,
+                      false,
+                      localize("editor.start_unmuted_description"),
                     )}
                     ${options.renderBoolean(
                       "start_live_unmuted_phone",
                       localize("editor.start_unmuted_phone"),
                       camera.start_live_unmuted_phone,
+                      false,
+                      localize("editor.start_unmuted_description"),
                     )}
                     ${
                       options.sharedLightsGroupName
                         ? nothing
-                        : html`<div class="capability-option">
-                              ${options.renderBoolean(
-                                "two_way_talk_enabled",
-                                localize("editor.two_way_talk"),
-                                camera.two_way_talk_enabled,
-                                !capabilities ||
-                                  capabilities.talkPending ||
-                                  capabilities.talk !== true,
-                              )}
-                              <small class="capability-status">
-                                ${
-                                  !capabilities || capabilities.talkPending
-                                    ? localize("editor.checking_two_way_talk")
-                                    : capabilities.talk === true
-                                      ? localize(
-                                          "editor.two_way_talk_available",
-                                        )
-                                      : localize(
-                                          "editor.two_way_talk_unavailable",
-                                        )
-                                }
-                              </small>
-                            </div>
-                            <div class="capability-option">
-                              ${options.renderBoolean(
-                                "ptz_enabled",
-                                localize("editor.ptz"),
-                                camera.ptz_enabled,
-                                !capabilities ||
-                                  capabilities.ptzPending ||
-                                  capabilities.ptz?.supported !== true,
-                              )}
-                              <small class="capability-status">
-                                ${
-                                  !capabilities || capabilities.ptzPending
-                                    ? localize("editor.checking_ptz")
-                                    : capabilities.ptz?.supported === true
-                                      ? localize("editor.ptz_available")
-                                      : localize("editor.ptz_unavailable")
-                                }
-                              </small>
-                            </div>`
+                        : html` ${
+                            !capabilities || capabilities.ptzPending
+                              ? html`<p class="capability-notice" role="status">
+                                  ${localize("editor.checking_ptz")}
+                                </p>`
+                              : capabilities.ptz?.supported
+                                ? html`${options.renderBoolean("ptz_enabled", localize("editor.enable_ptz"), camera.ptz_enabled, false, localize("editor.ptz_available"))}
+                                  ${
+                                    camera.ptz_enabled
+                                      ? html`<fieldset
+                                          class="ptz-rotation-setting"
+                                        >
+                                          <legend>
+                                            ${localize("editor.ptz_rotation")}
+                                          </legend>
+                                          <div class="editor-choices">
+                                            ${PTZ_CONTROL_ROTATIONS.map(
+                                              (rotation) =>
+                                                html`<label
+                                                  class=${`editor-choice${camera.ptz_rotation === rotation ? " selected" : ""}`}
+                                                >
+                                                  <input
+                                                    type="radio"
+                                                    name="ptz-rotation"
+                                                    value=${String(rotation)}
+                                                    .checked=${camera.ptz_rotation === rotation}
+                                                    @change=${options.onPtzRotationChange}
+                                                  />
+                                                  <strong>${rotation}°</strong>
+                                                </label>`,
+                                            )}
+                                          </div>
+                                          <small class="capability-status"
+                                            >${localize("editor.ptz_rotation_description")}</small
+                                          >
+                                        </fieldset>`
+                                      : nothing
+                                  }`
+                                : html`<p class="capability-notice">
+                                    ${localize("editor.ptz_unavailable")}
+                                  </p>`
+                          }
+                          ${
+                            !capabilities || capabilities.talkPending
+                              ? html`<p class="capability-notice" role="status">
+                                  ${localize("editor.checking_two_way_talk")}
+                                </p>`
+                              : capabilities.talk
+                                ? options.renderBoolean(
+                                    "two_way_talk_enabled",
+                                    localize("editor.enable_two_way_talk"),
+                                    camera.two_way_talk_enabled,
+                                    false,
+                                    localize("editor.two_way_talk_available"),
+                                  )
+                                : html`<p class="capability-notice">
+                                    ${localize("editor.two_way_talk_unavailable")}
+                                  </p>`
+                          }`
                     }
                   </div>
                 </${accordionItemTag}>

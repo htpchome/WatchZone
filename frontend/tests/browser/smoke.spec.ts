@@ -13347,6 +13347,8 @@ test("camera selection does not recursively republish dirty state", async ({
     await editor.updateComplete;
     (editor.shadowRoot?.querySelector(".add-camera") as HTMLElement).click();
     await editor.updateComplete;
+    while (!editor.shadowRoot?.querySelector(".camera-editor-dialog"))
+      await new Promise(requestAnimationFrame);
     editor.shadowRoot
       ?.querySelector(".camera-editor-dialog ha-selector")
       ?.dispatchEvent(
@@ -13451,7 +13453,13 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const reviews = editor.locator('wzc-accordion-item[item-key="reviews"]');
   const layout = editor.locator('wzc-accordion-item[item-key="layout"]');
   await expect(items).toHaveCount(9);
-  await expect(items.locator(".heading")).toHaveText([
+  expect(
+    await items.evaluateAll((elements) =>
+      elements.map((element) =>
+        element.shadowRoot?.querySelector(".heading")?.textContent?.trim(),
+      ),
+    ),
+  ).toEqual([
     "Camera Settings",
     "General Settings",
     "Stage Management",
@@ -14350,7 +14358,13 @@ test("camera editor configures lights and confirms accessible removal", async ({
   const cameraDialog = editor.locator(".camera-editor-dialog");
   const items = editor.locator(".camera-dialog-accordion > wzc-accordion-item");
   await expect(items).toHaveCount(5);
-  await expect(items.locator(".heading")).toHaveText([
+  expect(
+    await items.evaluateAll((elements) =>
+      elements.map((element) =>
+        element.shadowRoot?.querySelector(".heading")?.textContent?.trim(),
+      ),
+    ),
+  ).toEqual([
     "Camera",
     "Connection Source",
     "Additional Camera",
@@ -14371,19 +14385,45 @@ test("camera editor configures lights and confirms accessible removal", async ({
   expect(compactHeader?.height).toBeLessThanOrEqual(44);
 
   await items.nth(1).locator("summary").click();
-  await expect(items.locator("details[open]")).toHaveCount(1);
-  await expect(items.nth(0).locator("details")).not.toHaveAttribute("open", "");
+  await expect
+    .poll(() =>
+      items.evaluateAll(
+        (elements) =>
+          elements.filter(
+            (element) => element.shadowRoot?.querySelector("details")?.open,
+          ).length,
+      ),
+    )
+    .toBe(2);
+  await expect(items.nth(0).locator("details")).toHaveAttribute("open", "");
   await expect(items.nth(1).locator("h3")).toHaveText("Connection Source");
   await items.nth(3).locator("summary").click();
-  await expect(items.locator("details[open]")).toHaveCount(1);
-  await expect(items.nth(0).locator("details")).not.toHaveAttribute("open", "");
-  await expect(items.nth(3).locator("details")).toHaveAttribute("open", "");
-  await items.nth(0).locator("summary").click();
-  await expect(items.locator("details[open]")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      items.evaluateAll(
+        (elements) =>
+          elements.filter(
+            (element) => element.shadowRoot?.querySelector("details")?.open,
+          ).length,
+      ),
+    )
+    .toBe(2);
   await expect(items.nth(0).locator("details")).toHaveAttribute("open", "");
-  await expect(items.nth(3).locator("details")).not.toHaveAttribute("open", "");
-  await items.nth(0).locator("summary").click();
-  await expect(items.locator("details[open]")).toHaveCount(0);
+  await expect(items.nth(3).locator("details")).toHaveAttribute("open", "");
+  await items.nth(0).locator("summary").click({ force: true });
+  await expect(items.nth(0).locator("details")).toHaveAttribute("open", "");
+  await expect(items.nth(3).locator("details")).toHaveAttribute("open", "");
+  await items.nth(3).locator("summary").click();
+  await expect
+    .poll(() =>
+      items.evaluateAll(
+        (elements) =>
+          elements.filter(
+            (element) => element.shadowRoot?.querySelector("details")?.open,
+          ).length,
+      ),
+    )
+    .toBe(1);
   const collapsedDialogBounds = await cameraDialog.boundingBox();
   expect(collapsedDialogBounds?.y).toBeCloseTo(initialDialogBounds?.y ?? 0, 1);
   expect(collapsedDialogBounds?.height).toBeCloseTo(
@@ -14431,7 +14471,9 @@ test("camera editor configures lights and confirms accessible removal", async ({
   ]);
   expect(lightFieldBox).not.toBeNull();
   expect(iconFieldBox).not.toBeNull();
-  expect(iconFieldBox?.y).toBeCloseTo(lightFieldBox?.y ?? 0, 1);
+  expect(iconFieldBox!.y).toBeGreaterThanOrEqual(
+    lightFieldBox!.y + lightFieldBox!.height,
+  );
   expect(iconFieldBox?.height).toBeCloseTo(lightFieldBox?.height ?? 0, 1);
   await editor.locator(".pending-light-selector").evaluate((element) => {
     element.dispatchEvent(
@@ -14474,17 +14516,12 @@ test("camera editor configures lights and confirms accessible removal", async ({
   expect(linkedLightIconBox).not.toBeNull();
   expect(removeLightBox).not.toBeNull();
   expect(linkedLightIconBox?.width).toBeGreaterThanOrEqual(200);
-  expect(linkedLightIconBox?.width).toBeLessThan(
-    (linkedLightRowBox?.width ?? 0) * 0.6,
+  expect(linkedLightIconBox?.width).toBeGreaterThan(
+    (linkedLightRowBox?.width ?? 0) * 0.8,
   );
-  expect(
-    (linkedLightIconBox?.y ?? 0) <
-      (removeLightBox?.y ?? 0) + (removeLightBox?.height ?? 0),
-  ).toBe(true);
-  expect(
-    (removeLightBox?.x ?? 0) -
-      ((linkedLightIconBox?.x ?? 0) + (linkedLightIconBox?.width ?? 0)),
-  ).toBeGreaterThanOrEqual(8);
+  expect(linkedLightIconBox?.y).toBeGreaterThanOrEqual(
+    (removeLightBox?.y ?? 0) + (removeLightBox?.height ?? 0),
+  );
   await editor.locator(".light-icon-selector").evaluate((element) => {
     element.dispatchEvent(
       new CustomEvent("value-changed", {
@@ -14596,7 +14633,8 @@ test("camera editor configures and sanitizes an additional-camera group", async 
   const additional = editor
     .locator(".camera-dialog-accordion > wzc-accordion-item")
     .nth(2);
-  await additional.locator("summary").click();
+  await additional.locator("summary").first().click();
+  await additional.locator(".add-additional-camera").click();
   expect(
     await additional.locator("ha-selector").evaluate((element) => {
       return (element as HTMLElement & { selector?: unknown }).selector;
@@ -14666,7 +14704,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
   ).toHaveCount(1);
   await expect(additional.locator(".remove-additional-camera")).toHaveAttribute(
     "appearance",
-    "filled",
+    "plain",
   );
   await expect(additional.locator(".remove-additional-camera")).toHaveAttribute(
     "variant",
@@ -14677,9 +14715,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
     input.value = "  Entry \n\n Pair  ";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   });
-  await additional
-    .locator('wzc-segmented-control button[data-value="stacked"]')
-    .click();
+  await additional.getByRole("radio", { name: "Stacked", exact: true }).check();
   await editor
     .locator('ha-button[appearance="accent"][variant="brand"]')
     .click();
@@ -14765,7 +14801,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
   const reopenedItems = editor.locator(
     ".camera-dialog-accordion > wzc-accordion-item",
   );
-  await expect(reopenedItems.nth(0).locator("details")).not.toHaveAttribute(
+  await expect(reopenedItems.nth(0).locator("details")).toHaveAttribute(
     "open",
     "",
   );
@@ -14773,7 +14809,16 @@ test("camera editor configures and sanitizes an additional-camera group", async 
     "open",
     "",
   );
-  await expect(reopenedItems.locator("details[open]")).toHaveCount(1);
+  await expect
+    .poll(() =>
+      reopenedItems.evaluateAll(
+        (elements) =>
+          elements.filter(
+            (element) => element.shadowRoot?.querySelector("details")?.open,
+          ).length,
+      ),
+    )
+    .toBe(2);
   await expect(reopenedItems.nth(0).locator(".summary-text")).toHaveText(
     "Porch",
   );
@@ -14793,7 +14838,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
     "Connection Source",
   );
   const [layoutBox, connectionHeadingBox] = await Promise.all([
-    reopenedItems.nth(2).locator("wzc-segmented-control").boundingBox(),
+    reopenedItems.nth(2).locator(".additional-layout-setting").boundingBox(),
     reopenedItems.nth(2).locator("h3").boundingBox(),
   ]);
   expect(layoutBox).not.toBeNull();
@@ -15004,6 +15049,8 @@ test("round-trips boolean toggles through defaults before Save", async ({
         details.dispatchEvent(new Event("toggle"));
       }
       await editor.updateComplete;
+      while (!section?.childElementCount)
+        await new Promise(requestAnimationFrame);
     };
     await openSection("camera");
 
@@ -15014,6 +15061,8 @@ test("round-trips boolean toggles through defaults before Save", async ({
         ) as HTMLElement
       ).click();
       await editor.updateComplete;
+      while (!editor.shadowRoot?.querySelector(".camera-editor-dialog"))
+        await new Promise(requestAnimationFrame);
     };
     const cameraSelector = (key: string): Element | null | undefined =>
       editor.shadowRoot?.querySelector(`[data-camera-config-key="${key}"]`);
@@ -15027,14 +15076,17 @@ test("round-trips boolean toggles through defaults before Save", async ({
     };
 
     await openCameraEditor();
-    const pcAudioSelector = cameraSelector("start_live_unmuted_pc_tablet");
-    pcAudioSelector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: true },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    const setCameraBoolean = (key: string, checked: boolean): void => {
+      const selector = cameraSelector(key) as HTMLElement & {
+        checked: boolean;
+      };
+      if (!selector) throw new Error(`Missing camera switch ${key}`);
+      selector.checked = checked;
+      selector.dispatchEvent(
+        new Event("change", { bubbles: true, composed: true }),
+      );
+    };
+    setCameraBoolean("start_live_unmuted_pc_tablet", true);
     await submitCamera();
     const dirtyCameras = latestDirtyState?.cameras as
       Array<Record<string, unknown>> | undefined;
@@ -15042,21 +15094,8 @@ test("round-trips boolean toggles through defaults before Save", async ({
       dirtyCameras?.[0]?.start_live_unmuted_pc_tablet === true;
 
     await openCameraEditor();
-    cameraSelector("start_live_unmuted_pc_tablet")?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: false },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    const phoneAudioSelector = cameraSelector("start_live_unmuted_phone");
-    phoneAudioSelector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: true },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    setCameraBoolean("start_live_unmuted_pc_tablet", false);
+    setCameraBoolean("start_live_unmuted_phone", true);
     await submitCamera();
     const updatedCameras = latestDirtyState?.cameras as
       Array<Record<string, unknown>> | undefined;

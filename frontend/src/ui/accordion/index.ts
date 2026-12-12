@@ -83,6 +83,7 @@ export class AccordionItem extends LitElement {
     icon: { attribute: false },
     itemKey: { attribute: "item-key", type: String },
     open: { type: Boolean },
+    pinned: { type: Boolean, reflect: true },
     summaryText: { attribute: "summary-text", type: String },
   };
 
@@ -91,20 +92,25 @@ export class AccordionItem extends LitElement {
   public icon?: IconName;
   public itemKey = "";
   public open = false;
+  public pinned = false;
   public summaryText = "";
   private readonly _chevronMotion = new OwnedMotion();
   private _renderedOpen?: boolean;
 
   public setOpen(open: boolean): void {
-    this.open = open;
+    this.open = this.pinned || open;
     const details = this.renderRoot.querySelector("details");
-    if (details && details.open !== open) details.open = open;
+    if (details && details.open !== this.open) details.open = this.open;
   }
 
   protected render() {
     return html`
-      <details .open=${this.open} @toggle=${this._handleToggle}>
-        <summary>
+      <details .open=${this.pinned || this.open} @toggle=${this._handleToggle}>
+        <summary
+          tabindex=${this.pinned ? "-1" : "0"}
+          aria-disabled=${this.pinned ? "true" : "false"}
+          @click=${this._handleSummaryClick}
+        >
           ${
             this.icon
               ? html`<span class="icon">${renderIcon(this.icon)}</span>`
@@ -145,6 +151,10 @@ export class AccordionItem extends LitElement {
   }
 
   private readonly _handleToggle = (event: Event): void => {
+    if (this.pinned) {
+      this.setOpen(true);
+      return;
+    }
     const open = (event.currentTarget as HTMLDetailsElement).open;
     if (this.open === open) return;
     this.open = open;
@@ -155,6 +165,10 @@ export class AccordionItem extends LitElement {
         detail: { item: this, open },
       }),
     );
+  };
+
+  private readonly _handleSummaryClick = (event: MouseEvent): void => {
+    if (this.pinned) event.preventDefault();
   };
 
   static styles = accordionItemStyles;
@@ -207,15 +221,19 @@ export class Accordion extends LitElement {
     }
     this._initialized = true;
     for (const item of this._items) {
-      item.open = Boolean(
-        this.initialOpen && item.itemKey === this.initialOpen,
-      );
+      item.open =
+        item.pinned ||
+        Boolean(this.initialOpen && item.itemKey === this.initialOpen);
     }
   };
 
   private _enforceSingleOpen(): void {
     let foundOpen = false;
     for (const item of this._items) {
+      if (item.pinned) {
+        item.setOpen(true);
+        continue;
+      }
       if (!item.open) continue;
       if (foundOpen) item.setOpen(false);
       else foundOpen = true;
@@ -229,9 +247,10 @@ export class Accordion extends LitElement {
     if (!items.includes(event.detail.item)) return;
     this._cancelReveal();
     const opened = event.detail.item;
+    if (opened.pinned) return;
     if (!event.detail.open) return;
     for (const item of items) {
-      if (item !== opened) item.setOpen(false);
+      if (item !== opened && !item.pinned) item.setOpen(false);
     }
     const revealRequest = this._revealRequest;
     void opened.updateComplete.then(() => {

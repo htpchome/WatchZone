@@ -33,7 +33,11 @@ export function animateElement(
   keyframes: MotionKeyframes,
   options: MotionOptions = {},
 ): MotionAnimation {
-  if (!("animate" in element) || typeof element.animate !== "function") {
+  if (
+    !element.getClientRects().length ||
+    !("animate" in element) ||
+    typeof element.animate !== "function"
+  ) {
     return applyImmediately(element, keyframes, options);
   }
   return animate(element, keyframes, {

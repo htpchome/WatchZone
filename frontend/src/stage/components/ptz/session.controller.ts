@@ -12,10 +12,12 @@ import type {
   HomeAssistantUnsubscribe,
 } from "../../../core/home-assistant";
 import { PtzSourceResolver } from "../../../providers/ptz-source-resolver";
+import type { PtzControlRotation } from "../../../core/config";
 
 export interface PtzCameraSource {
   readonly entityId: string;
   readonly provider: PtzProviderId;
+  readonly rotation?: PtzControlRotation;
 }
 
 interface PtzSessionCallbacks {
@@ -53,6 +55,23 @@ export class PtzSessionController implements ReactiveController {
     return this._capability;
   }
 
+  public supportsDirection(direction: PtzDirection): boolean {
+    const native = this._mapDirection(direction);
+    return Boolean(
+      native === "left" || native === "right"
+        ? this._capability?.pan
+        : this._capability?.tilt,
+    );
+  }
+
+  private _mapDirection(direction: PtzDirection): PtzDirection {
+    const directions: readonly PtzDirection[] = ["up", "left", "down", "right"];
+    const index = directions.indexOf(direction);
+    return index < 0
+      ? direction
+      : directions[(index + (this._source?.rotation ?? 0) / 90) % 4]!;
+  }
+
   public configure(
     api: HomeAssistantApi | undefined,
     cameraContext: CameraSessionContext,
@@ -79,18 +98,13 @@ export class PtzSessionController implements ReactiveController {
     const api = this._api;
     const camera = this._camera;
     const source = this._source;
-    const capability = this._capability;
     const zoom = direction === "zoom_in" || direction === "zoom_out";
     if (!camera?.available) return;
     if (zoom) {
       camera.zoomDisplay?.(direction === "zoom_in" ? "in" : "out");
       return;
     }
-    const supported =
-      direction === "left" || direction === "right"
-        ? capability?.pan
-        : capability?.tilt;
-    if (!api || !source || !supported) return;
+    if (!api || !source || !this.supportsDirection(direction)) return;
 
     this._stopMotion(false);
     const generation = ++this._motionGeneration;
@@ -100,7 +114,7 @@ export class PtzSessionController implements ReactiveController {
         api,
         source.provider,
         camera.entityId,
-        direction,
+        this._mapDirection(direction),
       );
       if (generation !== this._motionGeneration) {
         unsubscribe();
@@ -195,6 +209,9 @@ export class PtzSessionController implements ReactiveController {
       // Overlay visibility and callbacks are republished as a new session
       // object. Retain the resolved capability and active DOM presentation for
       // the same physical camera while refreshing those live callbacks.
+      if ((source?.rotation ?? 0) !== (this._source?.rotation ?? 0))
+        this.stop();
+      this._source = source;
       this._camera = camera;
       this._host.requestUpdate();
       return;

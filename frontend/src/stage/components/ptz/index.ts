@@ -4,6 +4,10 @@ import type { ComponentDefinition } from "../../placeable";
 import type { PtzProviderId } from "../../../api/ptz";
 import type { PtzComponent } from "./ptz";
 import type { PtzCameraSource } from "./session.controller";
+import {
+  PTZ_CONTROL_ROTATIONS,
+  type PtzControlRotation,
+} from "../../../core/config";
 
 export interface PtzComponentConfig {
   readonly cameras: readonly PtzCameraSource[];
@@ -50,9 +54,17 @@ export const componentDefinition: ComponentDefinition<
       ) {
         throw new Error("PTZ requires a supported camera provider.");
       }
+      if (
+        source.rotation !== undefined &&
+        !(PTZ_CONTROL_ROTATIONS as readonly unknown[]).includes(source.rotation)
+      )
+        throw new Error("PTZ rotation must be 0, 90, 180, or 270.");
       return {
         entityId: source.entityId,
         provider: source.provider as PtzProviderId,
+        ...(source.rotation === undefined
+          ? {}
+          : { rotation: source.rotation as PtzControlRotation }),
       };
     });
     if (

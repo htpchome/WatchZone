@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export async function installPtz(
   page: Page,
   presets: string[],
-  presentation: "overlay" | "drawer" = "overlay",
+  presentation: "overlay" | "drawer" | "panel" = "overlay",
 ) {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
@@ -31,6 +31,7 @@ export async function installPtz(
       const context = new CameraSessionContext();
       const calls: unknown[] = [];
       const backgroundEvents: string[] = [];
+      const directions: string[] = [];
       for (const type of ["pointerdown", "click", "dblclick"])
         host.addEventListener(type, () => backgroundEvents.push(type));
       let holds = 0;
@@ -38,6 +39,7 @@ export async function installPtz(
       Object.assign(window, {
         ptzBackgroundEvents: backgroundEvents,
         ptzCalls: calls,
+        ptzDirections: directions,
         ptzHolds: () => holds,
         ptzReveals: () => reveals,
       });
@@ -59,6 +61,7 @@ export async function installPtz(
           "position:absolute;right:10px;top:0;width:44px;height:100%";
         root.append(controls);
       }
+      if (presentation === "panel") Object.assign(ptz, { presentation });
       ptz.cameraSession = context;
       ptz.cameras = [{ entityId: "camera.front", provider: "home_assistant" }];
       ptz.api = {
@@ -76,8 +79,12 @@ export async function installPtz(
           calls.push(message);
         },
         resolveUrl: (path: string) => path,
-        subscribeMessage: async () => {
+        subscribeMessage: async (
+          _callback: unknown,
+          message: { direction: string },
+        ) => {
           calls.push("motion");
+          directions.push(message.direction);
           return () => calls.push("stop");
         },
       };
@@ -108,6 +115,8 @@ export async function installPtz(
   );
   if (presentation === "overlay")
     await expect(page.locator(".ptz-control")).toBeVisible();
+  else if (presentation === "panel")
+    await expect(page.locator(".ptz-panel-directional")).toBeVisible();
   else {
     await expect(page.locator('button[data-control="wzc-ptz"]')).toBeVisible();
     await expect

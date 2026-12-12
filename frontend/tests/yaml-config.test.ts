@@ -273,3 +273,34 @@ describe("CameraOptics YAML configuration manager", () => {
     });
   });
 });
+
+describe("camera PTZ rotation", () => {
+  it("omits zero and round-trips all non-default rotations", () => {
+    for (const rotation of [0, 90, 180, 270]) {
+      const config = normalizeCardConfig({
+        cameras: [
+          {
+            entity_id: "camera.front",
+            ptz_enabled: true,
+            ptz_rotation: rotation,
+          },
+        ],
+      });
+      const yaml = toYamlCardConfig(config);
+      expect(normalizeCardConfig(yaml)).toEqual(config);
+      const camera = (yaml.cameras as Record<string, unknown>[])[0]!;
+      if (rotation) expect(camera.ptz_rotation).toBe(rotation);
+      else expect(camera).not.toHaveProperty("ptz_rotation");
+    }
+  });
+  it.each([-90, 45, 360, "90", null, true])(
+    "rejects unsupported rotation %s",
+    (rotation) => {
+      expect(() =>
+        normalizeCardConfig({
+          cameras: [{ entity_id: "camera.front", ptz_rotation: rotation }],
+        }),
+      ).toThrow("ptz_rotation");
+    },
+  );
+});

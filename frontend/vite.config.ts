@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     manifest: true,
     minify: "terser",
-    terserOptions: { compress: { passes: 2 } },
+    terserOptions: { compress: { passes: 3 } },
     outDir: resolve(import.meta.dirname, "../dist/frontend"),
     lib: {
       entry: resolve(import.meta.dirname, "src/main.ts"),

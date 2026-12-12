@@ -146,3 +146,28 @@ describe("shared accordion", () => {
     expect(scrollBy).toHaveBeenCalledWith({ behavior: "auto", top: 80 });
   });
 });
+
+it("keeps pinned items open without consuming the exclusive disclosure slot", async () => {
+  const accordion = document.createElement(ACCORDION_TAG) as Accordion;
+  const camera = createItem("camera");
+  camera.pinned = true;
+  const first = createItem("first"),
+    second = createItem("second");
+  accordion.append(camera, first, second);
+  document.body.append(accordion);
+  await Promise.all([
+    accordion.updateComplete,
+    camera.updateComplete,
+    first.updateComplete,
+    second.updateComplete,
+  ]);
+  openItem(first);
+  openItem(second);
+  camera.setOpen(false);
+  expect(camera.open).toBe(true);
+  expect(first.open).toBe(false);
+  expect(second.open).toBe(true);
+  camera.shadowRoot?.querySelector("summary")?.click();
+  expect(camera.shadowRoot?.querySelector("details")?.open).toBe(true);
+  accordion.remove();
+});

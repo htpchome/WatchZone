@@ -1,7 +1,5 @@
 import { css } from "lit";
 
-import { responsiveWidths } from "../styles/responsive-widths";
-
 export const cardEditorStyles = css`
   :host {
     display: block;
@@ -172,7 +170,7 @@ export const cardEditorStyles = css`
     gap: 0.5rem;
   }
 
-  .stage-type-option {
+  :is(.stage-type-option, .editor-choice) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
@@ -188,7 +186,7 @@ export const cardEditorStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
-  .stage-type-option.selected {
+  :is(.stage-type-option, .editor-choice).selected {
     background: var(--wzc-color-fill-primary);
     border-color: var(--wzc-color-primary);
   }
@@ -198,7 +196,7 @@ export const cardEditorStyles = css`
     cursor: not-allowed;
   }
 
-  .stage-type-option input {
+  :is(.stage-type-option, .editor-choice) input {
     appearance: none;
     box-sizing: border-box;
     inline-size: 1rem;
@@ -209,13 +207,13 @@ export const cardEditorStyles = css`
     border-radius: 50%;
   }
 
-  .stage-type-option input:checked {
+  :is(.stage-type-option, .editor-choice) input:checked {
     background: var(--wzc-color-primary);
     border-color: var(--wzc-color-primary);
     box-shadow: inset 0 0 0 0.2rem var(--wzc-color-surface);
   }
 
-  .stage-type-option input:focus-visible,
+  :is(.stage-type-option, .editor-choice) input:focus-visible,
   .stage-layout-option input:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 2px;
@@ -530,8 +528,42 @@ export const cardEditorStyles = css`
     gap: 0.5rem;
   }
 
+  .additional-camera-settings,
+  .additional-camera-help {
+    padding: 0.75rem;
+    background: var(--wzc-color-surface-secondary);
+    border-inline-start: 3px solid var(--wzc-color-primary);
+    border-radius: 0 var(--wzc-radius-large) var(--wzc-radius-large) 0;
+  }
   .additional-camera-settings {
     gap: 0.65rem;
+  }
+  .additional-camera-help {
+    --wzc-accordion-border-color: transparent;
+    --wzc-accordion-background: transparent;
+    padding: 0;
+  }
+  .add-additional-camera,
+  .remove-additional-camera {
+    justify-self: start;
+  }
+  .remove-additional-camera {
+    justify-self: end;
+  }
+  .additional-layout-setting {
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .additional-layout-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.4rem;
+  }
+  .additional-layout-options .editor-choice {
+    flex: 1;
   }
 
   .field-label {
@@ -548,9 +580,59 @@ export const cardEditorStyles = css`
     white-space: nowrap;
   }
 
-  .capability-option {
+  .camera-options-fields {
+    gap: 0.75rem;
+  }
+  .camera-option {
+    min-block-size: var(--wzc-editor-switch-row-height, 2.75rem);
+  }
+  .camera-option-copy {
     display: grid;
-    gap: 0.15rem;
+    gap: 0.2rem;
+  }
+  .camera-option-copy strong {
+    font-size: var(--wzc-font-size-small);
+  }
+  .camera-option-copy small {
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+  }
+  .capability-notice {
+    justify-self: start;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.3rem 0.5rem;
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+    background: var(--wzc-selection-bar-background);
+    border: 1px solid var(--wzc-color-border-control);
+    border-radius: var(--wzc-radius-medium);
+  }
+  .ptz-rotation-setting {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0 0 0 0.75rem;
+    border: 0;
+    border-inline-start: 3px solid var(--wzc-color-primary);
+  }
+  .ptz-rotation-setting legend {
+    padding: 0;
+    font-size: var(--wzc-font-size-small);
+    font-weight: var(--wzc-font-weight-medium);
+  }
+  .editor-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-block: 0.45rem;
+  }
+  .editor-choice {
+    min-block-size: 2.75rem;
+    align-items: center;
+  }
+  .editor-choice strong {
+    font-size: var(--wzc-font-size-small);
   }
 
   .empty-camera-section {
@@ -564,7 +646,7 @@ export const cardEditorStyles = css`
 
   .linked-light-row {
     display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr) minmax(13.5rem, 15.5rem) auto;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.55rem;
     min-block-size: 2.75rem;
@@ -572,6 +654,22 @@ export const cardEditorStyles = css`
     background: var(--wzc-color-surface-secondary);
     border: 1px solid var(--wzc-color-border-control);
     border-radius: var(--wzc-radius-medium);
+  }
+
+  .linked-light-row {
+    border-inline-start: 3px solid var(--wzc-color-primary);
+  }
+  .linked-light-row > ha-icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .linked-light-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .remove-light {
+    grid-column: 3;
+    grid-row: 1;
   }
 
   .linked-light-row > ha-icon,
@@ -605,12 +703,14 @@ export const cardEditorStyles = css`
   }
 
   .light-icon-selector {
+    grid-column: 1 / -1;
+    grid-row: 2;
     min-inline-size: 0;
   }
 
   .remove-light {
-    inline-size: 2rem;
-    block-size: 2rem;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
   }
 
   .add-light-form {
@@ -628,7 +728,7 @@ export const cardEditorStyles = css`
 
   .add-light-fields {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     align-items: start;
     gap: 0.65rem;
   }
@@ -707,18 +807,6 @@ export const cardEditorStyles = css`
     .remove-light:hover,
     .add-camera:hover:not(:disabled) {
       background: transparent;
-    }
-  }
-
-  @container (max-width: ${responsiveWidths.compact}) {
-    .linked-light-row {
-      grid-template-columns:
-        1.5rem minmax(0, 1fr) minmax(12.5rem, 14.5rem)
-        auto;
-    }
-
-    .add-light-fields {
-      grid-template-columns: 1fr;
     }
   }
 `;
