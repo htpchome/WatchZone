@@ -10953,8 +10953,8 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         mobileLowerAreaBox.x + mobileLowerAreaBox.width,
         0,
       );
-      expect(mobilePtzBox.width).toBeCloseTo(ptzHostBox.width, 1);
-      expect(mobilePtzBox.height).toBeCloseTo(ptzHostBox.height, 1);
+      expect(mobilePtzBox.width * 1.5).toBeCloseTo(ptzHostBox.width, 1);
+      expect(mobilePtzBox.height * 1.5).toBeCloseTo(ptzHostBox.height, 1);
       const mobileHandleVisualTop = await mobileResizeHandle.evaluate(
         (element) => {
           const handle = element.getBoundingClientRect();

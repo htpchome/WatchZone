@@ -1,14 +1,83 @@
 import { css } from "lit";
+import { responsiveWidths } from "../../../styles/responsive-widths";
+import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
 
 export const ptzStyles = css`
+  ${anchoredPopoverSurfaceStyles}
   :host {
+    --wzc-ptz-overlay-size: var(--wzc-ptz-panel-size);
     display: block;
     position: relative;
     z-index: 4;
-    inline-size: var(--wzc-ptz-panel-size);
-    block-size: var(--wzc-ptz-panel-size);
+    inline-size: var(--wzc-ptz-overlay-size);
+    block-size: var(--wzc-ptz-overlay-size);
     min-block-size: 0;
     pointer-events: none;
+  }
+
+  @container (width > ${responsiveWidths.medium}) {
+    :host(:not([presentation="panel"])) {
+      --wzc-ptz-overlay-size: calc(var(--wzc-ptz-panel-size) * 1.5);
+    }
+  }
+
+  .preset-toggle {
+    position: absolute;
+    z-index: 2;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    inline-size: max(30px, var(--wzc-ptz-pad-center-size));
+    block-size: max(30px, var(--wzc-ptz-pad-center-size));
+    padding: 0;
+    color: inherit;
+    background: var(--wzc-ptz-overlay-pad-center-background);
+    border: 1px solid var(--wzc-ptz-pad-divider-color);
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .preset-toggle ha-icon {
+    --wzc-ptz-center-icon-size: calc(var(--wzc-ptz-overlay-size) * 0.23);
+    --mdc-icon-size: var(--wzc-ptz-center-icon-size);
+    inline-size: var(--wzc-ptz-center-icon-size);
+    block-size: var(--wzc-ptz-center-icon-size);
+  }
+  .preset-toggle:disabled {
+    cursor: wait;
+  }
+  .preset-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+  .preset-toggle:active {
+    background: var(--wzc-ptz-overlay-pad-center-hover-background);
+  }
+
+  .preset-menu {
+    pointer-events: auto;
+    inline-size: min(16rem, calc(100vw - 2rem));
+    padding: 4px;
+  }
+  .preset-menu button {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    text-align: start;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--wzc-radius-small);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .preset-menu button:focus-visible,
+  .preset-menu button:active {
+    background: var(--wzc-color-fill-primary);
   }
 
   :host([presentation="panel"]) {
@@ -80,8 +149,8 @@ export const ptzStyles = css`
   }
 
   .ptz-control.expanded {
-    inline-size: var(--wzc-ptz-panel-size);
-    block-size: var(--wzc-ptz-panel-size);
+    inline-size: var(--wzc-ptz-overlay-size);
+    block-size: var(--wzc-ptz-overlay-size);
   }
 
   .ptz-control[hidden] {
@@ -213,7 +282,7 @@ export const ptzStyles = css`
   .ptz-toast {
     position: absolute;
     inset-inline: 1rem;
-    inset-block-end: calc(var(--wzc-ptz-panel-size) + 1rem);
+    inset-block-end: calc(var(--wzc-ptz-overlay-size) + 1rem);
     margin-inline: auto;
     inline-size: min(22rem, calc(100% - 2rem));
   }
@@ -290,6 +359,12 @@ export const ptzStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
+    .preset-toggle:hover {
+      background: var(--wzc-ptz-overlay-pad-center-hover-background);
+    }
+    .preset-menu button:hover {
+      background: var(--wzc-color-fill-primary);
+    }
     .wedge:hover,
     .center-half:hover {
       background: var(--wzc-ptz-pad-hover-background);

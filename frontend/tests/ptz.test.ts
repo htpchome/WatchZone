@@ -65,6 +65,78 @@ describe("PTZ component", () => {
     expect(element.shadowRoot!.querySelector("button.up")).not.toBeNull();
   });
 
+  it("recalls the sole overlay preset directly without starting movement", async () => {
+    const { element } = await presetOverlay(["Front door"]);
+    const toggle =
+      element.shadowRoot!.querySelector<HTMLButtonElement>(".preset-toggle")!;
+    expect(toggle.querySelector("ha-icon")).toHaveProperty("icon", "mdi:home");
+    expect(toggle.getAttribute("aria-haspopup")).toBeNull();
+    toggle.click();
+    await vi.waitFor(() =>
+      expect(resolver.recallPreset).toHaveBeenCalledWith(
+        element.api,
+        "home_assistant",
+        "camera.front",
+        "Front door",
+      ),
+    );
+    expect(resolver.start).not.toHaveBeenCalled();
+    expect(element.shadowRoot!.querySelector(".preset-menu")).toBeNull();
+  });
+
+  it("exposes every overlay preset and retires its menu hold on camera replacement", async () => {
+    const presets = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+    const { element, context, owner, session } = await presetOverlay(presets);
+    const toggle =
+      element.shadowRoot!.querySelector<HTMLButtonElement>(".preset-toggle")!;
+    expect(toggle.querySelector("ha-icon")).toHaveProperty(
+      "icon",
+      "mdi:dots-horizontal",
+    );
+    toggle.click();
+    await element.updateComplete;
+    expect(
+      element.shadowRoot!.querySelectorAll('[role="menuitem"]'),
+    ).toHaveLength(7);
+    expect(session.holdOverlay).toHaveBeenCalledOnce();
+    context.publish(owner, { ...session, entityId: "camera.back" });
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".preset-menu")).toBeNull();
+    expect(session.holdOverlay.mock.results[0]!.value).toHaveBeenCalledOnce();
+    expect(resolver.recallPreset).not.toHaveBeenCalled();
+  });
+
+  it("releases pending recall state across reconnect and ignores its late completion", async () => {
+    const { element } = await presetOverlay(["Entrance"]);
+    let finishFirst!: () => void, finishSecond!: () => void;
+    resolver.recallPreset
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishSecond = resolve;
+        }),
+      );
+    const toggle = () =>
+      element.shadowRoot!.querySelector<HTMLButtonElement>(".preset-toggle")!;
+    toggle().click();
+    await element.updateComplete;
+    expect(toggle().disabled).toBe(true);
+    element.remove();
+    document.body.append(element);
+    await vi.waitFor(() => expect(toggle().disabled).toBe(false));
+    toggle().click();
+    await element.updateComplete;
+    finishFirst();
+    await element.updateComplete;
+    expect(toggle().disabled).toBe(true);
+    finishSecond();
+    await vi.waitFor(() => expect(toggle().disabled).toBe(false));
+  });
+
   it("renders only supported axes and stops keyboard movement on release", async () => {
     const stopMotion = vi.fn();
     resolver.capability.mockResolvedValue({
@@ -319,4 +391,29 @@ function api(): HomeAssistantApi {
     resolveUrl: (path) => path,
     subscribeMessage: vi.fn(),
   };
+}
+
+async function presetOverlay(presets: string[]) {
+  resolver.capability.mockResolvedValue({
+    focus: false,
+    pan: true,
+    tilt: true,
+    zoom: false,
+    presets,
+    supported: true,
+  });
+  resolver.recallPreset.mockResolvedValue(undefined);
+  const context = new CameraSessionContext(),
+    owner = {},
+    session = cameraSession();
+  const element = document.createElement("wzc-ptz") as PtzComponent;
+  element.api = api();
+  element.cameraSession = context;
+  element.cameras = [{ entityId: "camera.front", provider: "home_assistant" }];
+  document.body.append(element);
+  context.publish(owner, session);
+  await vi.waitFor(() =>
+    expect(element.shadowRoot!.querySelector(".preset-toggle")).not.toBeNull(),
+  );
+  return { element, context, owner, session };
 }

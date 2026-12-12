@@ -28,6 +28,7 @@ const cameraPrivateStyles = css`
   }
 
   .camera-carousel {
+    container-type: inline-size;
     position: relative;
     display: grid;
     grid-template-columns: var(--wzc-camera-overlay-grid-columns);

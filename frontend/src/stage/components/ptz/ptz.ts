@@ -22,6 +22,8 @@ import {
   PtzSessionController,
   type PtzCameraSource,
 } from "./session.controller";
+import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
+import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
 import { ptzStyles } from "./ptz.styles";
 import {
   motionDurations,
@@ -51,8 +53,24 @@ export class PtzComponent extends LitElement {
     initialState: { attribute: false },
     localize: { attribute: false },
     presentation: { reflect: true },
+    _presetsOpen: { state: true },
   };
 
+  private _presetsOpen = false;
+  private _releasePresetOverlay?: () => void;
+  private _presetGeneration = 0;
+  private readonly _presetPopover = new AnchoredPopoverController(
+    this,
+    () => this._presetsOpen,
+    ".preset-toggle",
+    ".preset-menu",
+  );
+  private readonly _presetInteraction = new PopoverInteractionController(
+    this,
+    () => this._presetsOpen,
+    () => this._setPresetsOpen(false),
+    ".preset-toggle",
+  );
   private _activeDirection?: PtzDirection;
   private _activePreset?: string;
   private _lastCameraEntityId?: string;
@@ -99,6 +117,20 @@ export class PtzComponent extends LitElement {
     const cameraChanged =
       cameraEntityId !== undefined &&
       cameraEntityId !== this._lastCameraEntityId;
+    if (cameraChanged) {
+      this._presetGeneration += 1;
+      this._activePreset = undefined;
+    }
+    if (
+      cameraChanged ||
+      hidden ||
+      !camera?.available ||
+      !camera.overlayVisible ||
+      !this.expanded ||
+      this.presentation !== "overlay" ||
+      (this._session.capability?.presets.length ?? 0) < 2
+    )
+      this._setPresetsOpen(false);
     if (cameraChanged || changed.has("initialState")) {
       this._userToggled = false;
       this.expanded = this.initialState === "open";
@@ -146,7 +178,9 @@ export class PtzComponent extends LitElement {
     const visible =
       this.expanded &&
       (camera.overlayVisible || this._activeDirection !== undefined);
-    return staticHtml`<div class="ptz-layer">
+    return staticHtml`<div class="ptz-layer"
+      @click=${this._stopPropagation} @dblclick=${this._stopPropagation}
+    >
       <${toastRegionTag}
         class="ptz-toast"
         mode="overlay"
@@ -174,6 +208,7 @@ export class PtzComponent extends LitElement {
       >
         ${this._renderPad(capability, "overlay")}
       </div>
+      ${this._presetsOpen ? this._renderPresetMenu(capability) : nothing}
     </div>`;
   }
 
@@ -197,11 +232,11 @@ export class PtzComponent extends LitElement {
         {
           blockSize: [
             "var(--wzc-camera-control-size)",
-            "var(--wzc-ptz-panel-size)",
+            "var(--wzc-ptz-overlay-size)",
           ],
           inlineSize: [
             "var(--wzc-camera-control-size)",
-            "var(--wzc-ptz-panel-size)",
+            "var(--wzc-ptz-overlay-size)",
           ],
         },
         { duration: motionDurations.overlay, ease: motionEasings.standard },
@@ -210,6 +245,9 @@ export class PtzComponent extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._setPresetsOpen(false);
+    this._activePreset = undefined;
+    this._presetGeneration += 1;
     this._controlVisibilityMotion.disconnect();
     this._actionContext?.setOverlayAction(this, undefined);
     this._actionContext = undefined;
@@ -230,6 +268,7 @@ export class PtzComponent extends LitElement {
   };
 
   private _start(direction: PtzDirection): void {
+    this._setPresetsOpen(false);
     if (this._activeDirection === direction) return;
     this._activeDirection = direction;
     this.requestUpdate();
@@ -265,6 +304,7 @@ export class PtzComponent extends LitElement {
   }
 
   private readonly _toggleExpanded = (): void => {
+    this._setPresetsOpen(false);
     this._stop();
     this._userToggled = true;
     this.expanded = !this.expanded;
@@ -339,13 +379,124 @@ export class PtzComponent extends LitElement {
     })}
     ${
       presentation === "overlay"
-        ? nothing
+        ? this._renderPresetToggle(capability)
         : html`<div class="center-hub">
             ${this._renderZoomButton("zoom_in", "+")}
             ${this._renderZoomButton("zoom_out", "−")}
           </div>`
     }`;
   }
+
+  private _renderPresetToggle(capability: PtzCapability) {
+    const presets = capability.presets;
+    if (presets.length === 0) return nothing;
+    const label = this.localize(
+      presets.length === 1 ? "ptz.preset" : "ptz.presets",
+      { preset: presets[0]! },
+    );
+    return html`<button
+      class="preset-toggle"
+      type="button"
+      aria-label=${label}
+      title=${label}
+      aria-haspopup=${presets.length > 1 ? "menu" : nothing}
+      aria-expanded=${presets.length > 1 ? String(this._presetsOpen) : nothing}
+      aria-controls=${presets.length > 1 ? "preset-menu" : nothing}
+      ?disabled=${this._activePreset !== undefined}
+      @pointerup=${releaseTouchFocus}
+      @click=${() => (presets.length === 1 ? void this._recallPreset(presets[0]!) : this._setPresetsOpen(!this._presetsOpen))}
+      @keydown=${this._handlePresetToggleKeyDown}
+    >
+      <ha-icon
+        .icon=${presets.length === 1 ? "mdi:home" : "mdi:dots-horizontal"}
+      ></ha-icon>
+    </button>`;
+  }
+
+  private _renderPresetMenu(capability: PtzCapability) {
+    return html`<div
+      id="preset-menu"
+      class="popover preset-menu"
+      popover="manual"
+      role="menu"
+      aria-label=${this.localize("ptz.presets")}
+      @pointerdown=${this._stopPropagation}
+      @keydown=${this._handlePresetMenuKeyDown}
+    >
+      ${capability.presets.map(
+        (preset) =>
+          html`<button
+            type="button"
+            role="menuitem"
+            @pointerup=${releaseTouchFocus}
+            @click=${(event: MouseEvent) => {
+              this._setPresetsOpen(false);
+              if (event.detail === 0)
+                this.renderRoot
+                  .querySelector<HTMLElement>(".preset-toggle")
+                  ?.focus();
+              void this._recallPreset(preset);
+            }}
+          >
+            ${preset}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  private _setPresetsOpen(open: boolean): void {
+    if (this._presetsOpen === open) return;
+    this._presetsOpen = open;
+    this._releasePresetOverlay?.();
+    this._releasePresetOverlay = open
+      ? this._session.camera?.holdOverlay()
+      : undefined;
+    if (open) {
+      this._stop();
+      void this.updateComplete.then(() => {
+        if (this._presetsOpen)
+          this.renderRoot
+            .querySelector<HTMLElement>('[role="menuitem"]')
+            ?.focus();
+      });
+    }
+  }
+
+  private readonly _handlePresetToggleKeyDown = (
+    event: KeyboardEvent,
+  ): void => {
+    if (
+      event.key !== "ArrowDown" ||
+      (this._session.capability?.presets.length ?? 0) < 2
+    )
+      return;
+    event.preventDefault();
+    this._setPresetsOpen(true);
+  };
+
+  private readonly _handlePresetMenuKeyDown = (event: KeyboardEvent): void => {
+    const items = [
+      ...this.renderRoot.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]',
+      ),
+    ];
+    const index = items.indexOf(event.target as HTMLButtonElement);
+    const next =
+      event.key === "ArrowDown"
+        ? (index + 1) % items.length
+        : event.key === "ArrowUp"
+          ? (index - 1 + items.length) % items.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? items.length - 1
+              : undefined;
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next]?.focus();
+    }
+    if (event.key === "Tab") this._setPresetsOpen(false);
+  };
 
   private _renderZoomButton(direction: "zoom_in" | "zoom_out", label: string) {
     return html`<button
@@ -369,10 +520,11 @@ export class PtzComponent extends LitElement {
 
   private async _recallPreset(preset: string): Promise<void> {
     if (this._activePreset !== undefined) return;
+    const generation = ++this._presetGeneration;
     this._activePreset = preset;
     this.requestUpdate();
     await this._session.recallPreset(preset);
-    if (this._activePreset !== preset) return;
+    if (generation !== this._presetGeneration) return;
     this._activePreset = undefined;
     this.requestUpdate();
   }
