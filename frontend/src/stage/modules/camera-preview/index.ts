@@ -1,3 +1,4 @@
+import { elementEntityIds } from "../../../ui/home-assistant-elements";
 import {
   CAMERA_PREVIEW_MODULE_TYPE,
   CAMERA_PREVIEW_TAG,
@@ -42,6 +43,7 @@ export const moduleDefinition: ModuleDefinition<
   getEntityIds: ({ cameras }) =>
     cameras.flatMap((camera) => [
       camera.entity_id,
+      ...elementEntityIds(camera.home_assistant_elements),
       ...camera.lights.map((light) => light.entity_id),
     ]),
   define: () =>

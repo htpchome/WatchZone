@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "In attesa",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Tempo di avanzamento diapositiva",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Secondo obiettivo",
+  "editor.second_camera": "Secondo obiettivo",
+  "editor.add_second_camera": "Aggiungi secondo obiettivo",
+  "editor.second_camera_help": "Che cos’è un secondo obiettivo?",
+  "editor.remove_second_lens": "Rimuovi secondo obiettivo",
+  "editor.additional_camera_same_as_main": "Il secondo obiettivo deve essere diverso dalla telecamera principale.",
+  "editor.additional_camera_limit_reached": "Rimuovi una telecamera configurata prima di aggiungere un secondo obiettivo a questo gruppo.",
+  "editor.camera_group_secondary": "Questo è il secondo obiettivo di {group}. Modifica il gruppo dalla sua telecamera principale."
 }

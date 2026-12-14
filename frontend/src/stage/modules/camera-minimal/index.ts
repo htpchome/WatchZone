@@ -1,3 +1,4 @@
+import { elementEntityIds } from "../../../ui/home-assistant-elements";
 import {
   CAMERA_MINIMAL_MODULE_TYPE,
   CAMERA_MINIMAL_TAG,
@@ -19,6 +20,7 @@ export interface CameraMinimalModuleConfig {
   readonly camera: {
     readonly connection: LiveConnectionType;
     readonly entityId: string;
+    readonly homeAssistantElements?: unknown;
     readonly frigateFallback: FrigateFallbackTransport;
     readonly frigateStream?: string;
     readonly lowLatencyHls: boolean;
@@ -46,7 +48,10 @@ export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
   contextKeys: [],
   type: CAMERA_MINIMAL_MODULE_TYPE,
   validateConfig: validateMinimalCameraConfig,
-  getEntityIds: ({ camera }) => [camera.entityId],
+  getEntityIds: ({ camera }) => [
+    camera.entityId,
+    ...elementEntityIds(camera.homeAssistantElements),
+  ],
   define() {
     return (definitionPromise ??= import("./camera-minimal").then(
       () => undefined,
@@ -58,6 +63,7 @@ export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
   updateElement(element, config, context) {
     const camera = element as CameraMinimalModule;
     camera.api = context.api;
+    camera.hass = context.hass;
     if (context.localize) camera.localize = context.localize;
     camera.available = Boolean(context.hass?.states[config.camera.entityId]);
     camera.camera = {

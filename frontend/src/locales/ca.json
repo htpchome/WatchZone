@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "En espera",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Temps d'avanç de diapositiva",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Segona lent",
+  "editor.second_camera": "Segona lent",
+  "editor.add_second_camera": "Afegeix una segona lent",
+  "editor.second_camera_help": "Què és una segona lent?",
+  "editor.remove_second_lens": "Elimina la segona lent",
+  "editor.additional_camera_same_as_main": "La segona lent ha de ser diferent de la càmera principal.",
+  "editor.additional_camera_limit_reached": "Elimina una càmera configurada abans d’afegir una segona lent al grup.",
+  "editor.camera_group_secondary": "Aquesta és la segona lent a {group}. Edita el grup des de la càmera principal."
 }

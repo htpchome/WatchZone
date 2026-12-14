@@ -233,7 +233,7 @@ for (const width of [390, 1100]) {
     const additional = section("additional-camera");
     await additional.locator("summary").first().click();
     await expect(
-      additional.locator('ha-selector[label="Second Camera"]'),
+      additional.locator('ha-selector[label="Second Lens"]'),
     ).toHaveCount(0);
     await additional.locator(".add-additional-camera").click();
     await expect(additional.locator(".additional-camera-settings")).toHaveCSS(
@@ -246,7 +246,7 @@ for (const width of [390, 1100]) {
     });
     await layout.check();
     await additional
-      .locator('ha-selector[label="Second Camera"]')
+      .locator('ha-selector[label="Second Lens"]')
       .evaluate((el) =>
         el.dispatchEvent(
           new CustomEvent("value-changed", {
@@ -264,6 +264,57 @@ for (const width of [390, 1100]) {
       0,
     );
     await dialog.locator('footer ha-button[appearance="plain"]').click();
+  });
+}
+
+for (const width of [390, 1100]) {
+  test(`element arrangement uses the existing camera dialog at ${width}px`, async ({
+    page,
+  }) => {
+    const { dialog, section } = await setup(page, width);
+    await page.evaluate(() => {
+      class NativeElement extends HTMLElement {
+        setConfig() {
+          this.textContent = "●";
+          this.style.cssText = "display:block;padding:10px;background:#009fbd";
+        }
+      }
+      customElements.define("test-native-config-element", NativeElement);
+      Object.assign(window, {
+        loadCardHelpers: async () => ({
+          createHuiElement: () => {
+            const node = document.createElement(
+              "test-native-config-element",
+            ) as NativeElement;
+            node.setConfig();
+            return node;
+          },
+        }),
+      });
+    });
+    const elements = section("home-assistant-elements");
+    await elements.locator("summary").click();
+    const workspace = elements.locator("wzc-camera-elements-editor");
+    await expect(workspace).toBeVisible();
+    await workspace
+      .getByRole("combobox", { name: "Add element" })
+      .selectOption("icon");
+    await workspace.getByRole("button", { name: "Arrange on camera" }).click();
+    await expect(dialog).toHaveClass(/elements-arranging/);
+    await expect(section("camera")).toBeHidden();
+    await expect(workspace.locator(".canvas [data-element-id]")).toBeVisible();
+    const bounds = (await dialog.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await elements.locator("summary").click();
+    await expect(workspace.locator(".canvas")).toBeVisible();
+    await workspace
+      .getByRole("button", { name: "Back to element settings" })
+      .click();
+    await expect(section("camera")).toBeVisible();
+    await dialog.locator('footer ha-button[appearance="plain"]').click();
+    await expect(dialog).not.toHaveAttribute("open");
   });
 }
 

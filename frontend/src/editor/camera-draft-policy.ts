@@ -115,6 +115,8 @@ export function isCameraDraftValid(context: CameraDraftContext): boolean {
 function cameraConfigEquals(left: CameraConfig, right: CameraConfig): boolean {
   return (
     additionalCameraEqual(left.additional_camera, right.additional_camera) &&
+    JSON.stringify(left.home_assistant_elements) ===
+      JSON.stringify(right.home_assistant_elements) &&
     left.entity_id === right.entity_id &&
     left.connection === right.connection &&
     left.frigate_fallback === right.frigate_fallback &&

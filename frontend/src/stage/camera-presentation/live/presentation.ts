@@ -1,3 +1,5 @@
+import { CameraElementsController } from "../../../ui/home-assistant-elements";
+import type { HomeAssistant } from "../../../core/home-assistant";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -87,7 +89,18 @@ const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 
 /** Renders one camera's live presentation and owns browser presentation APIs. */
 export class CameraLivePresentation extends LitElement {
+  private readonly _elements = new CameraElementsController(this, () => ({
+    localize: this.localize,
+    settings: this.homeAssistantElements,
+    hass: this.hass,
+    active: this.active,
+    visible: this.externalOverlayVisible || this._overlay.visible,
+  }));
+  public hass?: HomeAssistant;
+  public homeAssistantElements?: unknown;
   public static properties = {
+    hass: { attribute: false },
+    homeAssistantElements: { attribute: false },
     cameraSession: { attribute: false },
     active: { attribute: false, type: Boolean },
     available: { attribute: false, type: Boolean },
@@ -396,6 +409,7 @@ export class CameraLivePresentation extends LitElement {
                   <div class="webrtc-host"></div>`
           }
         </div>
+        ${this._elements.render()}
         ${this.sourceStatusEnabled ? this._sourceStatus.render(this.sourceStatus, sourceVisible, this.localize) : nothing}
         ${
           this.controlsEnabled &&

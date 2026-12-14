@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "Wstrzymano",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Czas zmiany slajdu",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Drugi obiektyw",
+  "editor.second_camera": "Drugi obiektyw",
+  "editor.add_second_camera": "Dodaj drugi obiektyw",
+  "editor.second_camera_help": "Czym jest drugi obiektyw?",
+  "editor.remove_second_lens": "Usuń drugi obiektyw",
+  "editor.additional_camera_same_as_main": "Drugi obiektyw musi być inny niż kamera główna.",
+  "editor.additional_camera_limit_reached": "Usuń skonfigurowaną kamerę przed dodaniem drugiego obiektywu do tej grupy.",
+  "editor.camera_group_secondary": "To drugi obiektyw w grupie {group}. Edytuj grupę z poziomu kamery głównej."
 }

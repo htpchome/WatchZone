@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "En attente",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Délai d'avancement",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Second objectif",
+  "editor.second_camera": "Second objectif",
+  "editor.add_second_camera": "Ajouter un second objectif",
+  "editor.second_camera_help": "Qu’est-ce qu’un second objectif ?",
+  "editor.remove_second_lens": "Supprimer le second objectif",
+  "editor.additional_camera_same_as_main": "Le second objectif doit être différent de la caméra principale.",
+  "editor.additional_camera_limit_reached": "Supprimez une caméra configurée avant d’ajouter un second objectif à ce groupe.",
+  "editor.camera_group_secondary": "Il s’agit du second objectif de {group}. Modifiez le groupe depuis sa caméra principale."
 }

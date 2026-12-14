@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { responsiveWidths } from "../styles/responsive-widths";
 
 export const cardEditorStyles = css`
   :host {
@@ -512,6 +513,19 @@ export const cardEditorStyles = css`
     color: var(--wzc-color-text-2);
   }
 
+  .elements-lens-selector {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .elements-lens-selector select {
+    min-height: 38px;
+    color: var(--wzc-color-text-1);
+    background: var(--wzc-color-surface);
+    border: 1px solid var(--wzc-color-border);
+    border-radius: var(--wzc-radius-small);
+  }
+
   .camera-dialog-content {
     min-block-size: 0;
     padding: 0.75rem 1rem;
@@ -519,6 +533,19 @@ export const cardEditorStyles = css`
     container-type: inline-size;
   }
 
+  .camera-editor-dialog.elements-arranging {
+    inline-size: min(76rem, calc(100vw - 2rem));
+  }
+  .elements-arranging
+    .camera-dialog-accordion
+    > :not([item-key="home-assistant-elements"]) {
+    display: none;
+  }
+  @media (max-width: ${responsiveWidths.narrow}) {
+    .camera-editor-dialog.elements-arranging {
+      inline-size: calc(100vw - 1rem);
+    }
+  }
   .camera-editor-dialog {
     block-size: min(50rem, calc(100dvh - 2rem));
     overflow: hidden;

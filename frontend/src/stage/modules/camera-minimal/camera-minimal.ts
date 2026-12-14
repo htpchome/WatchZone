@@ -1,3 +1,5 @@
+import type { HomeAssistant } from "../../../core/home-assistant";
+import { CameraElementsController } from "../../../ui/home-assistant-elements";
 import { html, LitElement, nothing } from "lit";
 
 import { CAMERA_MINIMAL_TAG } from "../../../core/constants";
@@ -65,6 +67,7 @@ import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visi
 interface MinimalCameraConfig {
   readonly connection: LiveConnectionType;
   readonly entityId: string;
+  readonly homeAssistantElements?: unknown;
   readonly frigateFallback: FrigateFallbackTransport;
   readonly frigateStream?: string;
   readonly lowLatencyHls: boolean;
@@ -80,6 +83,7 @@ const DOUBLE_TAP_DELAY_MS = 250;
 export class CameraMinimalModule extends LitElement {
   public static properties = {
     api: { attribute: false },
+    hass: { attribute: false },
     available: { attribute: false, type: Boolean },
     camera: { attribute: false },
     doubleTapAction: { attribute: false },
@@ -187,6 +191,14 @@ export class CameraMinimalModule extends LitElement {
       },
     });
 
+  public hass?: HomeAssistant;
+  private readonly _elements = new CameraElementsController(this, () => ({
+    localize: this.localize,
+    settings: this.camera?.homeAssistantElements,
+    hass: this.hass,
+    active: this._visible,
+    visible: this._menuVisibility.visible,
+  }));
   public api?: HomeAssistantApi;
   public available = false;
   public camera?: MinimalCameraConfig;
@@ -314,6 +326,7 @@ export class CameraMinimalModule extends LitElement {
         class=${`viewport${this._activity.classification ? ` activity-${this._activity.classification}` : ""}`}
         @pointerleave=${this._menuVisibility.handlePointerLeave}
       >
+        ${this._dialog.openState ? nothing : this._elements.render()}
         <div class="media">
           ${!selected && !suspended && this._runtime.snapshot?.missing ? renderCameraMissingPresentation(this.localize) : nothing}
           ${
@@ -403,6 +416,7 @@ export class CameraMinimalModule extends LitElement {
               : nothing
           }
         >
+          ${this._dialog.openState ? this._elements.render() : nothing}
           ${
             suspended
               ? renderCameraSuspendedPresentation(this.localize)

@@ -1,3 +1,4 @@
+import type { HomeAssistant } from "../../../core/home-assistant";
 import type { CameraPageSelectionIntent } from "../../camera-selection-context";
 import {
   navigationPresentations,
@@ -62,6 +63,7 @@ import { VisibilityMotion } from "../../../ui/motion";
 export type CameraShadowStyle = "medium" | "none" | "small";
 
 export interface CameraItemConfig {
+  readonly homeAssistantElements?: unknown;
   readonly available: boolean;
   readonly connection: LiveConnectionType;
   readonly entityId: string;
@@ -96,7 +98,9 @@ const cameraGroupViewTag = unsafeStatic(CAMERA_GROUP_VIEW_TAG);
 
 /** Camera module root: owns ordered views and carousel selection only. */
 export class CameraModule extends LitElement {
+  public hass?: HomeAssistant;
   public static properties = {
+    hass: { attribute: false },
     api: { attribute: false },
     headerHidden: { attribute: false, type: Boolean },
     alertTakeoverMode: { attribute: false },
@@ -374,6 +378,7 @@ export class CameraModule extends LitElement {
                 ? staticHtml`<${cameraGroupViewTag}
                     class="camera-view"
                     .active=${index === this._activeIndex}
+                    .hass=${this.hass}
                     .api=${this.api}
                     .cameraSession=${this.cameraSession}
                     .cameras=${item.cameras}
@@ -392,10 +397,12 @@ export class CameraModule extends LitElement {
               class="camera-view"
               .active=${index === this._activeIndex}
               .connect=${index === this._activeIndex}
-              .api=${this.api}
+              .hass=${this.hass}
+                    .api=${this.api}
               .cameraSession=${this.cameraSession}
               .available=${item.cameras[0].available}
               .connection=${item.cameras[0].connection}
+              .homeAssistantElements=${item.cameras[0].homeAssistantElements}
               .entityId=${item.cameras[0].entityId}
               .frigateFallback=${item.cameras[0].frigateFallback}
               .frigateStream=${item.cameras[0].frigateStream}

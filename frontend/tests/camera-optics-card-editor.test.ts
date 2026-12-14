@@ -542,6 +542,103 @@ describe("camera-optics-card-editor", () => {
     ).toBeNull();
   });
 
+  it("keeps element edits inside the existing camera draft until Update and discards Cancel", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    editor.setConfig({
+      type: CARD_TYPE,
+      cameras: [{ entity_id: "camera.front" }],
+    });
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    document.body.append(editor);
+    await editor.updateComplete;
+    await openEditorSection(editor, "camera");
+    editor
+      .shadowRoot!.querySelector<HTMLElement>(
+        '[aria-label="Edit camera: front"]',
+      )!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector(".camera-editor-dialog"),
+      ).toBeInstanceOf(HTMLDialogElement),
+    );
+    const section = editor.shadowRoot!.querySelector<AccordionItem>(
+      '[item-key="home-assistant-elements"]',
+    )!;
+    await openEditorSection(editor, "home-assistant-elements");
+    await vi.waitFor(() =>
+      expect(
+        section.querySelector("wzc-camera-elements-editor"),
+      ).toBeInstanceOf(HTMLElement),
+    );
+    const workspace = section.querySelector("wzc-camera-elements-editor")!;
+    const value = {
+      visibility: "always",
+      elements: [
+        {
+          id: "lamp",
+          type: "icon",
+          icon: "mdi:lightbulb",
+          style: { left: "20%", top: "40%" },
+        },
+      ],
+    };
+    workspace.dispatchEvent(
+      new CustomEvent("wzc-elements-change", {
+        detail: { value, valid: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(changed).not.toHaveBeenCalled();
+    expect(
+      editor.shadowRoot!.querySelectorAll(".camera-editor-dialog"),
+    ).toHaveLength(1);
+    editor
+      .shadowRoot!.querySelector<HTMLElement>(
+        ".camera-editor-dialog .dialog-close",
+      )!
+      .click();
+    await editor.updateComplete;
+    editor
+      .shadowRoot!.querySelector<HTMLElement>(
+        '[aria-label="Edit camera: front"]',
+      )!
+      .click();
+    await editor.updateComplete;
+    await vi.waitFor(() =>
+      expect(
+        editor.shadowRoot?.querySelector("wzc-camera-elements-editor"),
+      ).toBeInstanceOf(HTMLElement),
+    );
+    const reopened = editor.shadowRoot!.querySelector(
+      "wzc-camera-elements-editor",
+    ) as HTMLElement & { value?: unknown };
+    expect(reopened.value).toBeUndefined();
+    reopened.dispatchEvent(
+      new CustomEvent("wzc-elements-change", {
+        detail: { value, valid: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    editor
+      .shadowRoot!.querySelector(".camera-editor-dialog form")!
+      .dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await editor.updateComplete;
+    await vi.advanceTimersByTimeAsync(EDITOR_TEXT_PREVIEW_DELAY_MS);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(
+      changed.mock.calls[0]?.[0].detail.config.cameras[0]
+        .home_assistant_elements,
+    ).toEqual(value);
+  });
+
   it("uses a compact camera accordion and saves a sanitized camera title", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",
@@ -581,9 +678,10 @@ describe("camera-optics-card-editor", () => {
     expect(items.map((item) => item.heading)).toEqual([
       "Camera",
       "Connection Source",
-      "Additional Camera",
+      "Second Lens",
       "Lights",
       "Options and Controls",
+      "Home Assistant Elements",
     ]);
     expect(
       items.every((item) => item.getAttribute("density") === "compact"),
@@ -2416,13 +2514,12 @@ describe("camera-optics-card-editor", () => {
         ) as TestBooleanSelector
       ).checked,
     ).toBe(false);
-    await vi.waitFor(() =>
-      expect(
-        editor.shadowRoot?.querySelector(
-          '[data-camera-config-key="two_way_talk_enabled"]',
-        ),
-      ).not.toBeNull(),
-    );
+    await vi.waitFor(() => {
+      for (const key of ["two_way_talk_enabled", "ptz_enabled"])
+        expect(
+          editor.shadowRoot?.querySelector(`[data-camera-config-key="${key}"]`),
+        ).not.toBeNull();
+    });
     expect(
       (
         editor.shadowRoot?.querySelector(

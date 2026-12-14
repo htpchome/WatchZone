@@ -11151,6 +11151,10 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         pointerType: "touch",
       });
       await expect(dimmer).toBeHidden();
+      // Untrusted touch events do not change the browser's keyboard-focus
+      // modality. Release the keyboard opener used by this fixture before
+      // asserting the touch-only overlay timer.
+      await lightButton.evaluate((button) => button.blur());
       await ptzRightButton.evaluate((button) => {
         button.dispatchEvent(
           new FocusEvent("focusin", { bubbles: true, composed: true }),
@@ -14358,7 +14362,7 @@ test("camera editor configures lights and confirms accessible removal", async ({
 
   const cameraDialog = editor.locator(".camera-editor-dialog");
   const items = editor.locator(".camera-dialog-accordion > wzc-accordion-item");
-  await expect(items).toHaveCount(5);
+  await expect(items).toHaveCount(6);
   expect(
     await items.evaluateAll((elements) =>
       elements.map((element) =>
@@ -14368,9 +14372,10 @@ test("camera editor configures lights and confirms accessible removal", async ({
   ).toEqual([
     "Camera",
     "Connection Source",
-    "Additional Camera",
+    "Second Lens",
     "Lights",
     "Options and Controls",
+    "Home Assistant Elements",
   ]);
   await expect(items.nth(0).locator("details")).toHaveAttribute("open", "");
   await expect(items.nth(0).locator(".summary-text")).toHaveText("front");
@@ -14642,7 +14647,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
     }),
   ).toEqual({ entity: { filter: { domain: "camera" } } });
   const secondaryCameraPicker = additional.locator(
-    'ha-selector[label="Second Camera"]',
+    'ha-selector[label="Second Lens"]',
   );
   await secondaryCameraPicker.evaluate((element) => {
     element.dispatchEvent(
@@ -14768,7 +14773,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
   const secondaryTile = editor.locator(".secondary-camera-tile");
   await expect(secondaryTile).toHaveCount(1);
   await expect(editor.locator(".secondary-camera-heading")).toHaveText(
-    "Additional Camera",
+    "Second Lens",
   );
   await expect(secondaryTile.locator(".secondary-camera-copy")).toHaveText(
     "Street View · Grouped with Entry Pair",
@@ -14830,7 +14835,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
     "Muted",
   );
   await expect(
-    reopenedItems.nth(2).locator('ha-selector[label="Second Camera"]'),
+    reopenedItems.nth(2).locator('ha-selector[label="Second Lens"]'),
   ).toHaveJSProperty("value", "camera.driveway");
   await expect(
     reopenedItems.nth(2).locator(".secondary-connection-source"),

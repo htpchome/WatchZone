@@ -113,6 +113,8 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
 
 function compactCameraConfig(camera: CameraConfig): Record<string, unknown> {
   const compact: Record<string, unknown> = { entity_id: camera.entity_id };
+  if (camera.home_assistant_elements !== undefined)
+    compact.home_assistant_elements = camera.home_assistant_elements;
   if (camera.additional_camera) {
     compact.additional_camera = { ...camera.additional_camera };
   }

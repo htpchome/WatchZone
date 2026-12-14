@@ -418,6 +418,7 @@ function hydrateModule(
         camera: {
           connection: first.connection,
           entityId: first.entity_id,
+          homeAssistantElements: first.home_assistant_elements,
           frigateFallback: first.frigate_fallback,
           frigateStream: first.frigate_stream,
           lowLatencyHls: first.low_latency_hls,
@@ -448,6 +449,7 @@ function hydrateModule(
       cameras: config.cameras.map((camera) => ({
         connection: camera.connection,
         entityId: camera.entity_id,
+        homeAssistantElements: camera.home_assistant_elements,
         frigateFallback: camera.frigate_fallback,
         frigateStream: camera.frigate_stream,
         lowLatencyHls: camera.low_latency_hls,

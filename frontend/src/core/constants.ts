@@ -224,3 +224,10 @@ export const CAROUSEL_FRAME_TAG = `${APP_ID}-carousel-frame`;
 export const CAROUSEL_FRAME_CHANGE_EVENT = `${CAROUSEL_FRAME_TAG}-change`;
 
 export const PAGED_CAROUSEL_VIEWPORT_EVENT = `${APP_ID}-paged-carousel-viewport`;
+
+export const CAMERA_ELEMENTS_TAG = `${APP_ID}-camera-elements`;
+export const CAMERA_ELEMENTS_EDITOR_TAG = `${APP_ID}-camera-elements-editor`;
+export const CAMERA_ELEMENTS_SELECT_EVENT = `${APP_ID}-elements-select`;
+export const CAMERA_ELEMENTS_POSITION_EVENT = `${APP_ID}-elements-position`;
+export const CAMERA_ELEMENTS_CHANGE_EVENT = `${APP_ID}-elements-change`;
+export const CAMERA_ELEMENTS_ARRANGE_EVENT = `${APP_ID}-elements-arrange`;

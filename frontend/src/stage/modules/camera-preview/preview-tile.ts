@@ -1,3 +1,4 @@
+import { CameraElementsController } from "../../../ui/home-assistant-elements";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
@@ -43,6 +44,13 @@ export class PreviewTile extends LitElement {
     localize: { attribute: false },
     horizontalLights: { attribute: false },
   };
+  private readonly _elements = new CameraElementsController(this, () => ({
+    localize: this.localize,
+    settings: this.camera?.home_assistant_elements,
+    hass: this.hass,
+    active: this.visible,
+    visible: this._sourceOverlay.visible,
+  }));
   public api?: HomeAssistantApi;
   public hass?: HomeAssistant;
   public camera?: CameraConfig;
@@ -133,6 +141,7 @@ export class PreviewTile extends LitElement {
           aria-label=${this.label}
           @click=${this._open}
         ></button>
+        ${this._elements.render()}
         ${!this._runtime.snapshot?.missing && (this._session.failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(this._session.failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
       </div>
       ${

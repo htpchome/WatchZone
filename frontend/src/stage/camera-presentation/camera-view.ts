@@ -1,3 +1,4 @@
+import type { HomeAssistant } from "../../core/home-assistant";
 import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -62,7 +63,11 @@ const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 
 /** Owns one camera view's live, runtime, audio, and stage presentation. */
 export class CameraView extends LitElement {
+  public hass?: HomeAssistant;
+  public homeAssistantElements?: unknown;
   public static properties = {
+    hass: { attribute: false },
+    homeAssistantElements: { attribute: false },
     active: { attribute: false, type: Boolean },
     connect: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
@@ -234,6 +239,7 @@ export class CameraView extends LitElement {
         class="camera"
       >
         <${presentationTag}
+                .hass=${this.hass} .homeAssistantElements=${this.homeAssistantElements}
                 .active=${this.interactionActive}
                 .cameraSession=${this.publishSession && !this._recording.active ? this.cameraSession : undefined}
                 class=${this._recording.element ? "live-presentation covered" : "live-presentation"}

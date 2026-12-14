@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "Αναμονή",
   "camera.slideshow_seconds": "{seconds}δ",
   "editor.slide_advance_time": "Χρόνος εναλλαγής διαφανειών",
-  "editor.slide_advance_seconds": "{seconds}δ"
+  "editor.slide_advance_seconds": "{seconds}δ",
+  "editor.additional_camera": "Δεύτερος φακός",
+  "editor.second_camera": "Δεύτερος φακός",
+  "editor.add_second_camera": "Προσθήκη δεύτερου φακού",
+  "editor.second_camera_help": "Τι είναι ο δεύτερος φακός;",
+  "editor.remove_second_lens": "Αφαίρεση δεύτερου φακού",
+  "editor.additional_camera_same_as_main": "Ο δεύτερος φακός πρέπει να διαφέρει από την κύρια κάμερα.",
+  "editor.additional_camera_limit_reached": "Αφαιρέστε μια ρυθμισμένη κάμερα πριν προσθέσετε δεύτερο φακό στην ομάδα.",
+  "editor.camera_group_secondary": "Αυτός είναι ο δεύτερος φακός στην ομάδα {group}. Επεξεργαστείτε την ομάδα από την κύρια κάμερα."
 }

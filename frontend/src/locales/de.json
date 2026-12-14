@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "Halten",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Folienwechselzeit",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Zweites Objektiv",
+  "editor.second_camera": "Zweites Objektiv",
+  "editor.add_second_camera": "Zweites Objektiv hinzufügen",
+  "editor.second_camera_help": "Was ist ein zweites Objektiv?",
+  "editor.remove_second_lens": "Zweites Objektiv entfernen",
+  "editor.additional_camera_same_as_main": "Das zweite Objektiv muss sich von der Hauptkamera unterscheiden.",
+  "editor.additional_camera_limit_reached": "Entferne eine konfigurierte Kamera, bevor du dieser Gruppe ein zweites Objektiv hinzufügst.",
+  "editor.camera_group_secondary": "Dies ist das zweite Objektiv in {group}. Bearbeite die Gruppe über ihre Hauptkamera."
 }

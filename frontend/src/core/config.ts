@@ -102,6 +102,8 @@ export interface AdditionalCameraConfig {
 }
 
 export interface CameraConfig {
+  /** HA-owned content; validated by the lazy elements boundary before rendering. */
+  readonly home_assistant_elements?: unknown;
   readonly additional_camera?: AdditionalCameraConfig;
   readonly connection: LiveConnectionType;
   readonly entity_id: string;
@@ -593,6 +595,9 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
           typeof source.title === "string" ? source.title : defaults.title,
         );
   return {
+    ...(source.home_assistant_elements === undefined
+      ? {}
+      : { home_assistant_elements: source.home_assistant_elements }),
     ...(source.additional_camera === undefined
       ? {}
       : {
@@ -633,7 +638,7 @@ function normalizeAdditionalCamera(
 ): AdditionalCameraConfig {
   if (typeof value !== "object" || value === null) {
     throw new Error(
-      `${APP_NAME} camera ${cameraIndex + 1} additional camera must be an object.`,
+      `${APP_NAME} camera ${cameraIndex + 1} second lens must be an object.`,
     );
   }
   const source = value as Record<string, unknown>;
@@ -642,12 +647,12 @@ function normalizeAdditionalCamera(
     !source.entity_id.trim().startsWith("camera.")
   ) {
     throw new Error(
-      `${APP_NAME} camera ${cameraIndex + 1} additional camera must use a camera entity.`,
+      `${APP_NAME} camera ${cameraIndex + 1} second lens must use a camera entity.`,
     );
   }
   if (source.layout !== "side_by_side" && source.layout !== "stacked") {
     throw new Error(
-      `${APP_NAME} camera ${cameraIndex + 1} additional camera layout must be side_by_side or stacked.`,
+      `${APP_NAME} camera ${cameraIndex + 1} second lens layout must be side_by_side or stacked.`,
     );
   }
   return {
@@ -670,7 +675,7 @@ function validateCameraGroups(
       group.entity_id === camera.entity_id
     ) {
       throw new Error(
-        `${APP_NAME} additional cameras must reference another configured camera.`,
+        `${APP_NAME} second lenses must reference another configured camera.`,
       );
     }
     if (

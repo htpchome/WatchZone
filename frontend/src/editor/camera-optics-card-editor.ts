@@ -30,6 +30,9 @@ import {
   nextCameraGroupTitle,
 } from "../core/camera-groups";
 import {
+  CAMERA_ELEMENTS_EDITOR_TAG,
+  CAMERA_ELEMENTS_CHANGE_EVENT,
+  CAMERA_ELEMENTS_ARRANGE_EVENT,
   ACCORDION_ITEM_TAG,
   ACCORDION_TAG,
   ACCORDION_TOGGLE_EVENT,
@@ -153,6 +156,7 @@ void import("./general-settings-info");
 
 type CameraBooleanConfigFlag = Exclude<
   keyof CameraConfig,
+  | "home_assistant_elements"
   | "additional_camera"
   | "connection"
   | "entity_id"
@@ -178,6 +182,11 @@ export class CardEditor extends LitElement {
   private _config?: CardConfig;
   private _configSignature = "";
   private _cameraBaseline?: CameraConfig;
+  private _elementsSecondLens = false;
+  private _elementsLoaded = false;
+  private _elementsLoading = false;
+  private _elementsArranging = false;
+  private _elementsDraftValid = true;
   private _cameraDraft?: CameraConfig;
   private _secondaryCameraBaseline?: CameraConfig;
   private _secondaryCameraDraft?: CameraConfig;
@@ -708,12 +717,36 @@ export class CardEditor extends LitElement {
       });
   }
 
+  private _loadElements = (): void => {
+    if (this._elementsLoading || this._elementsLoaded) return;
+    this._elementsLoading = true;
+    void import("./home-assistant-elements")
+      .then(() => {
+        this._elementsLoaded = true;
+        this.requestUpdate();
+      })
+      .catch(() => {
+        this._toasts.error(this._t("editor.settings_load_failed"));
+      })
+      .finally(() => {
+        this._elementsLoading = false;
+      });
+  };
+
   private _renderCameraDialog() {
     if (!this._cameraDialogs) {
       if (this._cameraDraft) this._loadCameraDialogs();
       return nothing;
     }
     const camera = this._cameraDraft;
+    if (!camera) {
+      this._elementsArranging = false;
+      this._elementsDraftValid = true;
+      this._elementsSecondLens = false;
+    }
+    const elementsCamera = this._elementsSecondLens
+      ? (this._secondaryCameraDraft ?? camera)
+      : camera;
     const secondaryOwner = camera
       ? this._groupOwner(this._cameraBaseline?.entity_id ?? camera.entity_id)
       : undefined;
@@ -734,6 +767,64 @@ export class CardEditor extends LitElement {
           ) ?? nothing)
         : nothing;
     return this._cameraDialogs.renderCameraDialog({
+      onElementsOpen: (event: Event) => {
+        if ((event as CustomEvent<AccordionToggleDetail>).detail?.open)
+          this._loadElements();
+      },
+      elementsArranging: this._elementsArranging,
+      elementsSettings:
+        this._elementsLoaded && elementsCamera
+          ? staticHtml`${
+              this._secondaryCameraDraft
+                ? html`<label class="elements-lens-selector"
+                    >${this._t("editor.camera")}<select
+                      .value=${this._elementsSecondLens ? "lens" : "main"}
+                      .disabled=${!this._elementsDraftValid}
+                      @change=${(event: Event) => {
+                        this._elementsSecondLens =
+                          (event.target as HTMLSelectElement).value === "lens";
+                        this.requestUpdate();
+                      }}
+                    >
+                      <option value="main">
+                        ${camera?.title || this._cameraName(camera!.entity_id)}
+                      </option>
+                      <option value="lens">
+                        ${this._t("editor.second_camera")} ·
+                        ${this._secondaryCameraDraft.title || this._cameraName(this._secondaryCameraDraft.entity_id)}
+                      </option>
+                    </select></label
+                  >`
+                : nothing
+            }<${unsafeStatic(CAMERA_ELEMENTS_EDITOR_TAG)}
+        .value=${elementsCamera.home_assistant_elements} .hass=${this._hass} .entityId=${elementsCamera.entity_id} .localize=${this._localization.localize}
+        @${unsafeStatic(CAMERA_ELEMENTS_CHANGE_EVENT)}=${(
+          event: CustomEvent<{ value: unknown; valid: boolean }>,
+        ) => {
+          event.stopPropagation();
+          if (this._elementsSecondLens && this._secondaryCameraDraft)
+            this._secondaryCameraDraft = {
+              ...this._secondaryCameraDraft,
+              home_assistant_elements: event.detail.value,
+            };
+          else if (this._cameraDraft)
+            this._cameraDraft = {
+              ...this._cameraDraft,
+              home_assistant_elements: event.detail.value,
+            };
+          this._elementsDraftValid = event.detail.valid;
+          this.requestUpdate();
+        }}
+        @${unsafeStatic(CAMERA_ELEMENTS_ARRANGE_EVENT)}=${(
+          event: CustomEvent<boolean>,
+        ) => {
+          this._elementsArranging = event.detail;
+          this.requestUpdate();
+        }}
+      ></${unsafeStatic(CAMERA_ELEMENTS_EDITOR_TAG)}>`
+          : html`<ha-button @click=${this._loadElements}
+              >${this._t("elements.configure")}</ha-button
+            >`,
       additionalCameraSettings: camera
         ? this._renderAdditionalCameraSettings(camera)
         : nothing,
@@ -1037,7 +1128,7 @@ export class CardEditor extends LitElement {
         type="button"
         @click=${this._removeAdditionalCamera}
       >
-        ${this._t("editor.remove_camera")}
+        ${this._t("editor.remove_second_lens")}
       </ha-button>
     </div>`;
   }
@@ -1791,15 +1882,18 @@ export class CardEditor extends LitElement {
   }
 
   private _cameraDraftCanCommit(): boolean {
-    return canCommitCameraDraft({
-      baseline: this._cameraBaseline,
-      cameraName: (entityId) => this._cameraName(entityId),
-      cameras: this._config?.cameras ?? [],
-      draft: this._cameraDraft,
-      editingCameraIndex: this._editingCameraIndex,
-      secondaryBaseline: this._secondaryCameraBaseline,
-      secondaryDraft: this._secondaryCameraDraft,
-    });
+    return (
+      this._elementsDraftValid &&
+      canCommitCameraDraft({
+        baseline: this._cameraBaseline,
+        cameraName: (entityId) => this._cameraName(entityId),
+        cameras: this._config?.cameras ?? [],
+        draft: this._cameraDraft,
+        editingCameraIndex: this._editingCameraIndex,
+        secondaryBaseline: this._secondaryCameraBaseline,
+        secondaryDraft: this._secondaryCameraDraft,
+      })
+    );
   }
 
   private _cameraName(entityId: string): string {

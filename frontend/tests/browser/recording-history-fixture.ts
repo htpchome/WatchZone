@@ -461,8 +461,13 @@ export async function installRecordings(
   const recordings = page.locator(
     '[data-layout-node$="default-recordings-module"]',
   );
-  await expect(recordings.locator(".tile:not(.skeleton)")).toHaveCount(
-    options.hourCount ?? 1,
-  );
+  // Zero rows alone also matches an unmounted/pending module. Wait for its
+  // actual empty result before callers start another configuration change.
+  if (options.hourCount === 0)
+    await expect(recordings.locator(".empty-state")).toBeVisible();
+  else
+    await expect(recordings.locator(".tile:not(.skeleton)")).toHaveCount(
+      options.hourCount ?? 1,
+    );
   return recordings;
 }

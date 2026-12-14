@@ -1,3 +1,4 @@
+import { elementEntityIds } from "../../../ui/home-assistant-elements";
 import { cameraLabel } from "../../../core/camera-navigation";
 import { CAMERA_MODULE_TYPE, CAMERA_TAG } from "../../../core/constants";
 import { CLIENT_PROFILE } from "../../../core/client-profile";
@@ -56,7 +57,11 @@ export const moduleDefinition: ModuleDefinition<
   contextKeys: ["cameraSelection", "cameraSession", "liveActivity"],
   type: CAMERA_MODULE_TYPE,
   validateConfig: validateCameraConfig,
-  getEntityIds: ({ cameras }) => cameras.map(({ entityId }) => entityId),
+  getEntityIds: ({ cameras }) =>
+    cameras.flatMap(({ entityId, homeAssistantElements }) => [
+      entityId,
+      ...elementEntityIds(homeAssistantElements),
+    ]),
   async prepare(config, context) {
     const first = config.cameras[0];
     if (!first || !context.hass?.states[first.entityId]) return undefined;
@@ -97,6 +102,7 @@ function updateCameraElement(
   >,
 ): void {
   camera.api = context.api;
+  camera.hass = context.hass;
   camera.headerHidden = context.cameraHeaderHidden === true;
   camera.alertTakeoverMode = config.alertTakeoverMode;
   camera.cameraSelection = context.cameraSelection;
@@ -287,6 +293,7 @@ function validateCameraItem(
         ? "frigate_go2rtc"
         : "home_assistant",
     entityId: source.entityId,
+    homeAssistantElements: source.homeAssistantElements,
     frigateFallback: source.frigateFallback === "hls" ? "hls" : "mse",
     frigateStream: source.frigateStream,
     lowLatencyHls: source.lowLatencyHls as boolean,

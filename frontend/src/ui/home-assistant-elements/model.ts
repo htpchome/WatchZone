@@ -1,0 +1,338 @@
+/** Validated HA picture elements are content inside one camera surface, not Stage nodes. */
+export const ELEMENT_TYPES = [
+  "state-badge",
+  "state-icon",
+  "state-label",
+  "action-button",
+  "icon",
+  "image",
+  "conditional",
+] as const;
+/** getRandomValues also works on local HA installations using plain HTTP. */
+export function createElementId(): string {
+  return crypto.getRandomValues(new Uint32Array(4)).join("-");
+}
+export type ElementType = (typeof ELEMENT_TYPES)[number];
+export interface PictureElement {
+  readonly show_name?: boolean;
+  readonly id: string;
+  readonly type: ElementType;
+  readonly style: Readonly<Record<string, string>>;
+  readonly elements?: readonly PictureElement[];
+  readonly [key: string]: unknown;
+}
+export interface ElementsSettings {
+  readonly visibility: "always" | "controls";
+  readonly elements: readonly PictureElement[];
+}
+const STYLE_KEYS = new Set([
+  "left",
+  "top",
+  "width",
+  "height",
+  "font-size",
+  "color",
+  "background-color",
+  "opacity",
+  "border-radius",
+]);
+const ELEMENT_KEYS = new Set([
+  "id",
+  "show_name",
+  "type",
+  "style",
+  "elements",
+  "entity",
+  "icon",
+  "name",
+  "title",
+  "attribute",
+  "prefix",
+  "suffix",
+  "state_color",
+  "image",
+  "state_image",
+  "tap_action",
+  "hold_action",
+  "double_tap_action",
+  "action",
+  "target",
+  "data",
+  "conditions",
+]);
+const forbidden = new Set(["__proto__", "prototype", "constructor"]);
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid element configuration.");
+  return value as Record<string, unknown>;
+}
+function safeUrl(value: unknown): void {
+  if (typeof value !== "string" || value.length > 4096)
+    throw new Error("Invalid element image URL.");
+  if (!value) return;
+  const url = new URL(value, "https://home-assistant.invalid/");
+  if (
+    !["https:", "http:", "media-source:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    throw new Error("Invalid element image URL.");
+}
+function data(value: unknown, depth = 0): void {
+  if (depth > 10)
+    throw new Error("Element configuration is too deeply nested.");
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  )
+    return;
+  if (Array.isArray(value)) {
+    if (value.length > 64) throw new Error("Too many element values.");
+    for (const entry of value) data(entry, depth + 1);
+    return;
+  }
+  for (const [key, entry] of Object.entries(object(value))) {
+    if (forbidden.has(key)) throw new Error("Invalid element property.");
+    data(entry, depth + 1);
+  }
+}
+export function parseElementsSettings(value: unknown): ElementsSettings {
+  if (value === undefined) return { visibility: "always", elements: [] };
+  const source = object(value);
+  if (
+    source.visibility !== undefined &&
+    !["always", "controls"].includes(String(source.visibility))
+  )
+    throw new Error("Invalid elements visibility.");
+  if (!Array.isArray(source.elements))
+    throw new Error("Elements must be a list.");
+  const ids = new Set<string>();
+  let count = 0;
+  function parse(value: unknown, depth: number): PictureElement {
+    const item = object(value);
+    if (++count > 64 || depth > 6) throw new Error("Too many nested elements.");
+    if (!ELEMENT_TYPES.includes(item.type as ElementType))
+      throw new Error("Unsupported Home Assistant element.");
+    if (
+      typeof item.id !== "string" ||
+      !/^[\w-]{1,80}$/.test(item.id) ||
+      ids.has(item.id)
+    )
+      throw new Error("Elements require unique IDs.");
+    ids.add(item.id);
+    for (const key of Object.keys(item))
+      if (!ELEMENT_KEYS.has(key))
+        throw new Error(`Unsupported element property: ${key}`);
+    const style: Record<string, string> =
+      item.type === "conditional" ? {} : { left: "50%", top: "50%" };
+    for (const [key, raw] of Object.entries(
+      item.style === undefined ? {} : object(item.style),
+    )) {
+      if (!STYLE_KEYS.has(key) || typeof raw !== "string")
+        throw new Error("Unsupported element style.");
+      if (["left", "top"].includes(key)) {
+        if (!/^\d+(\.\d+)?%$/.test(raw) || Number.parseFloat(raw) > 100)
+          throw new Error(
+            "Element positions must be percentages from 0 to 100.",
+          );
+      } else if (
+        ["width", "height", "font-size", "border-radius"].includes(key)
+      ) {
+        if (
+          !/^\d+(\.\d+)?(px|rem|%)$/.test(raw) ||
+          Number.parseFloat(raw) > 1000
+        )
+          throw new Error("Invalid element size.");
+      } else if (key === "opacity") {
+        if (!/^(0(\.\d+)?|1(\.0+)?)$/.test(raw))
+          throw new Error("Invalid element opacity.");
+      } else if (
+        !/^(#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,% /]+\)|var\(--wzc-[\w-]+\))$/i.test(
+          raw,
+        )
+      )
+        throw new Error("Invalid element color.");
+      style[key] = raw;
+    }
+    if (item.show_name !== undefined && typeof item.show_name !== "boolean")
+      throw new Error("Invalid badge name visibility.");
+    data(
+      Object.fromEntries(
+        Object.entries(item).filter(([key]) => key !== "elements"),
+      ),
+    );
+    for (const key of ["image"])
+      if (item[key] !== undefined) safeUrl(item[key]);
+    if (item.state_image !== undefined)
+      for (const url of Object.values(object(item.state_image))) safeUrl(url);
+    for (const key of ["tap_action", "hold_action", "double_tap_action"]) {
+      if (item[key] === undefined) continue;
+      const action = object(item[key]);
+      if (
+        ![
+          "none",
+          "more-info",
+          "toggle",
+          "navigate",
+          "url",
+          "perform-action",
+          "assist",
+        ].includes(String(action.action))
+      )
+        throw new Error("Unsupported element action.");
+      if (action.url_path !== undefined) safeUrl(action.url_path);
+    }
+    if (
+      item.entity !== undefined &&
+      (typeof item.entity !== "string" ||
+        (item.entity !== "" && !/^[\w]+\.[\w]+$/.test(item.entity)))
+    )
+      throw new Error("Invalid element entity.");
+    if (
+      item.type === "conditional" &&
+      (!Array.isArray(item.conditions) ||
+        (item.elements !== undefined && !Array.isArray(item.elements)))
+    )
+      throw new Error(
+        "Conditional elements require conditions and child lists.",
+      );
+    const children =
+      item.type === "conditional"
+        ? Array.isArray(item.elements)
+          ? item.elements.map((child) => parse(child, depth + 1))
+          : []
+        : undefined;
+    return {
+      ...item,
+      id: item.id,
+      type: item.type as ElementType,
+      style,
+      ...(children ? { elements: children } : {}),
+    };
+  }
+  return {
+    visibility: source.visibility === "controls" ? "controls" : "always",
+    elements: source.elements.map((item) => parse(item, 0)),
+  };
+}
+export function nativeElementConfig(
+  element: PictureElement,
+  applyBadgeVisibility = true,
+): Record<string, unknown> {
+  const { elements, ...config } = element;
+  const native: Record<string, unknown> = config;
+  delete native.id;
+  delete native.show_name;
+  if (applyBadgeVisibility && element.type === "state-badge") {
+    if (element.show_name === false) native.name = null;
+    else if (element.show_name === true && native.name === null)
+      delete native.name;
+  }
+  return {
+    ...native,
+    ...(elements
+      ? {
+          elements: elements.map((child) =>
+            nativeElementConfig(child, applyBadgeVisibility),
+          ),
+        }
+      : {}),
+  };
+}
+export function walkElements(
+  elements: readonly PictureElement[],
+): readonly PictureElement[] {
+  return elements.flatMap((element) => [
+    element,
+    ...walkElements(element.elements ?? []),
+  ]);
+}
+export function updateElement(
+  elements: readonly PictureElement[],
+  id: string,
+  update: (element: PictureElement) => PictureElement | undefined,
+): readonly PictureElement[] {
+  return elements.flatMap((element) => {
+    if (element.id === id) {
+      const next = update(element);
+      return next ? [next] : [];
+    }
+    return [
+      element.elements
+        ? { ...element, elements: updateElement(element.elements, id, update) }
+        : element,
+    ];
+  });
+}
+export function elementIsComplete(element: PictureElement): boolean {
+  if (["state-badge", "state-icon", "state-label"].includes(element.type))
+    return typeof element.entity === "string" && !!element.entity;
+  if (element.type === "image")
+    return Boolean(element.image || element.state_image);
+  if (element.type === "action-button")
+    return (
+      typeof element.action === "string" &&
+      /^[\w]+\.[\w]+$/.test(element.action)
+    );
+  if (element.type === "icon")
+    return (
+      typeof element.icon === "string" && /^[\w-]+:[\w-]+$/.test(element.icon)
+    );
+  return (element.elements ?? []).every(elementIsComplete);
+}
+
+/** Native conditional editors omit our IDs; match unchanged children before edited ones. */
+export function reconcileNativeConfig(
+  config: Record<string, unknown>,
+  previous?: PictureElement,
+): PictureElement {
+  const canonical = (value: unknown): string =>
+    JSON.stringify(value, (_key, item: unknown) =>
+      item && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(
+            Object.entries(item).sort(([left], [right]) =>
+              left.localeCompare(right),
+            ),
+          )
+        : item,
+    );
+  const children = Array.isArray(config.elements)
+    ? (config.elements as Record<string, unknown>[])
+    : undefined;
+  const previousChildren = previous?.elements ?? [];
+  const used = new Set<string>();
+  const matches = children?.map((child) => {
+    const match = previousChildren.find(
+      (item) =>
+        !used.has(item.id) &&
+        canonical(nativeElementConfig(item, false)) === canonical(child),
+    );
+    if (match) used.add(match.id);
+    return match;
+  });
+  return {
+    ...config,
+    ...(previous?.show_name !== undefined
+      ? { show_name: previous.show_name }
+      : {}),
+    id: previous?.id ?? createElementId(),
+    type: config.type as ElementType,
+    style: {
+      ...(previous?.style ?? { left: "50%", top: "50%" }),
+      ...(config.style as Record<string, string> | undefined),
+    },
+    ...(children
+      ? {
+          elements: children.map((child, index) => {
+            const match =
+              matches?.[index] ??
+              previousChildren.find((item) => !used.has(item.id));
+            if (match) used.add(match.id);
+            return reconcileNativeConfig(child, match);
+          }),
+        }
+      : {}),
+  };
+}

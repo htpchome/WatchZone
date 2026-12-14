@@ -78,5 +78,13 @@
   "camera.slideshow_hold": "Hold",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Slide Advance Time",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Second Lens",
+  "editor.second_camera": "Second Lens",
+  "editor.add_second_camera": "Add second lens",
+  "editor.second_camera_help": "What is a second lens?",
+  "editor.remove_second_lens": "Remove second lens",
+  "editor.additional_camera_same_as_main": "The second lens must be different from the main camera.",
+  "editor.additional_camera_limit_reached": "Remove a configured camera before adding a second lens to this group.",
+  "editor.camera_group_secondary": "This is the second lens in {group}. Edit that group from its main camera."
 }

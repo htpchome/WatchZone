@@ -1,3 +1,4 @@
+import type { HomeAssistant } from "../../../core/home-assistant";
 import { html, LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -66,6 +67,7 @@ import {
 export type CameraGroupMode = "combined" | "main" | "secondary";
 
 export interface GroupCameraItem {
+  readonly homeAssistantElements?: unknown;
   readonly available: boolean;
   readonly connection: LiveConnectionType;
   readonly entityId: string;
@@ -91,7 +93,9 @@ const recordingCancelEvent = unsafeStatic(CAMERA_RECORDING_CANCEL_EVENT);
 const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 
 export class CameraGroupView extends LitElement {
+  public hass?: HomeAssistant;
   public static properties = {
+    hass: { attribute: false },
     active: { attribute: false, type: Boolean },
     api: { attribute: false },
     cameraSession: { attribute: false },
@@ -205,6 +209,7 @@ export class CameraGroupView extends LitElement {
               .sourceStatusEnabled=${!combined}
               .publishSession=${false}
               .resizeEnabled=${false}
+              .hass=${this.hass} .homeAssistantElements=${shown ? camera.homeAssistantElements : undefined}
               .api=${this.api}
               .available=${camera.available}
               .connection=${camera.connection}

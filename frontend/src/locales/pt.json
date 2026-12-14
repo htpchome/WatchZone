@@ -117,5 +117,13 @@
   "camera.slideshow_hold": "Em espera",
   "camera.slideshow_seconds": "{seconds}s",
   "editor.slide_advance_time": "Tempo de avanço do diapositivo",
-  "editor.slide_advance_seconds": "{seconds}s"
+  "editor.slide_advance_seconds": "{seconds}s",
+  "editor.additional_camera": "Segunda lente",
+  "editor.second_camera": "Segunda lente",
+  "editor.add_second_camera": "Adicionar segunda lente",
+  "editor.second_camera_help": "O que é uma segunda lente?",
+  "editor.remove_second_lens": "Remover segunda lente",
+  "editor.additional_camera_same_as_main": "A segunda lente deve ser diferente da câmara principal.",
+  "editor.additional_camera_limit_reached": "Remova uma câmara configurada antes de adicionar uma segunda lente a este grupo.",
+  "editor.camera_group_secondary": "Esta é a segunda lente em {group}. Edite o grupo a partir da câmara principal."
 }
