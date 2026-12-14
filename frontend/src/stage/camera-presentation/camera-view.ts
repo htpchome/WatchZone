@@ -70,6 +70,7 @@ export class CameraView extends LitElement {
     homeAssistantElements: { attribute: false },
     active: { attribute: false, type: Boolean },
     connect: { attribute: false, type: Boolean },
+    positioningPreview: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
     sourceStatusEnabled: { attribute: false, type: Boolean },
     discardSessionsOnDisconnect: { attribute: false, type: Boolean },
@@ -145,6 +146,7 @@ export class CameraView extends LitElement {
 
   public active = false;
   public connect = false;
+  public positioningPreview = false;
   public controlsEnabled = true;
   public sourceStatusEnabled = true;
   public discardSessionsOnDisconnect = false;
@@ -246,6 +248,7 @@ export class CameraView extends LitElement {
                 ?inert=${this._recording.active}
                 .available=${this.connect && this.available}
                 .controlsEnabled=${this.controlsEnabled}
+                .positioningPreview=${this.positioningPreview}
                 .failed=${this._session.failed}
                 .missing=${runtime?.missing === true}
                 .fallbackVideo=${this._session.fallbackVideo}
@@ -259,6 +262,7 @@ export class CameraView extends LitElement {
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
                 .posterUrl=${this.posterUrl}
+                .idleSourceLabel=${this.positioningPreview ? this.localize("preview.snapshot") : undefined}
                 .posterPriority=${this.active}
                 .selected=${this._session.selected}
                 .sessionRevision=${this._session.revision}

@@ -1,5 +1,4 @@
 import { css } from "lit";
-import { responsiveWidths } from "../styles/responsive-widths";
 
 export const cardEditorStyles = css`
   :host {
@@ -533,27 +532,12 @@ export const cardEditorStyles = css`
     container-type: inline-size;
   }
 
-  .camera-editor-dialog.elements-arranging {
-    inline-size: min(76rem, calc(100vw - 2rem));
-  }
-  .elements-arranging
-    .camera-dialog-accordion
-    > :not([item-key="home-assistant-elements"]) {
-    display: none;
-  }
-  @media (max-width: ${responsiveWidths.narrow}) {
-    .camera-editor-dialog.elements-arranging {
-      inline-size: calc(100vw - 1rem);
-    }
-  }
   .camera-editor-dialog {
-    block-size: min(50rem, calc(100dvh - 2rem));
     overflow: hidden;
   }
-
   .camera-editor-dialog form {
     grid-template-rows: auto minmax(0, 1fr) auto;
-    block-size: 100%;
+    max-block-size: calc(100dvh - 2rem);
   }
 
   .camera-dialog-accordion {

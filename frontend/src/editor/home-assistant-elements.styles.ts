@@ -1,5 +1,4 @@
 import { css } from "lit";
-import { responsiveWidths } from "../styles/responsive-widths";
 export const elementsEditorStyles = css`
   :host {
     display: block;
@@ -8,49 +7,20 @@ export const elementsEditorStyles = css`
   [hidden] {
     display: none !important;
   }
-  .toolbar,
-  .position,
-  .layer {
-    display: flex;
+  .toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-  }
-  .toolbar {
-    flex-wrap: wrap;
     margin-bottom: 12px;
   }
-  select,
-  input,
-  button {
-    font: inherit;
-    color: inherit;
+  .toolbar ha-icon {
+    --mdc-icon-size: 20px;
   }
-  button,
-  select,
-  input {
-    min-height: 38px;
-    box-sizing: border-box;
-    border: 1px solid var(--wzc-color-border);
-    background: var(--wzc-color-surface);
-    border-radius: var(--wzc-radius-small);
-  }
-  button {
-    padding: 4px 12px;
-    cursor: pointer;
-  }
-  button:hover,
-  button[aria-pressed="true"] {
-    background: var(--wzc-color-fill-primary);
-  }
-  button:focus-visible,
-  select:focus-visible,
-  input:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 2px;
-  }
-  .workspace {
+  .workspace,
+  .fields {
     display: grid;
-    gap: 16px;
+    gap: 12px;
   }
   .canvas {
     position: relative;
@@ -59,44 +29,99 @@ export const elementsEditorStyles = css`
     overflow: hidden;
     border-radius: var(--wzc-radius-small);
   }
-  .canvas > img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+  .canvas > [inert] {
+    display: block;
+    position: absolute;
+    inset: 0;
     pointer-events: none;
   }
   .layers {
-    display: grid;
-    gap: 6px;
-    margin-block: 12px;
+    display: block;
+    margin-block: 8px;
+    --wzc-sortable-tile-min-block-size: 56px;
+    --wzc-sortable-tile-padding: 4px 8px;
   }
-  .layer > .select {
-    flex: 1;
-    min-width: 0;
+  .select {
+    display: grid;
+    width: 100%;
     text-align: start;
+    min-width: 0;
+    padding: 4px 0;
+  }
+  .select span,
+  .select small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .layer[data-child] {
-    margin-inline-start: 16px;
-    border-inline-start: 2px solid var(--wzc-color-primary);
-    padding-inline-start: 6px;
+  .select small {
+    color: var(--wzc-color-text-2);
   }
-  .fields {
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .tile-action {
     display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--wzc-radius-small);
+  }
+  .tile-action svg {
+    width: 20px;
+    height: 20px;
+  }
+  button:hover,
+  button[aria-pressed="true"] {
+    background: var(--wzc-color-fill-primary);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
+  }
+  .edit-heading {
+    display: grid;
+    gap: 8px;
+    align-items: center;
+  }
+  .back-to-list {
+    justify-self: start;
+  }
+  .edit-heading svg {
+    width: 24px;
+    height: 24px;
+  }
+  .position {
+    display: flex;
     gap: 12px;
   }
   label {
     display: grid;
     gap: 4px;
   }
+  .switch-row {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
   .position label {
     flex: 1;
     min-width: 0;
   }
-  .position input {
+  input {
+    font: inherit;
+    color: inherit;
+    background: var(--wzc-color-surface);
+    min-height: 40px;
     width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--wzc-color-border);
+    border-radius: var(--wzc-radius-small);
   }
   .hint {
     color: var(--wzc-color-text-2);
@@ -105,12 +130,11 @@ export const elementsEditorStyles = css`
   .error {
     color: var(--wzc-color-error);
   }
+  h3 {
+    margin: 8px 0;
+    font-size: inherit;
+  }
   .native-editor {
     min-width: 0;
-  }
-  @media (min-width: ${responsiveWidths.wide}) {
-    :host([arranging]) .workspace {
-      grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-    }
   }
 `;

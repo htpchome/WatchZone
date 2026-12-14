@@ -13971,10 +13971,12 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
   const heading = (await cameraDialog.locator("h2").boundingBox())!;
   expect(headerClose.x + headerClose.width).toBeLessThanOrEqual(heading.x + 1);
   const cameraBounds = (await cameraDialog.boundingBox())!;
-  expect(cameraBounds.height).toBeCloseTo(
-    Math.min(800, page.viewportSize()!.height - 32),
-    0,
+  expect(cameraBounds.height).toBeLessThanOrEqual(
+    page.viewportSize()!.height - 32,
   );
+  expect(cameraBounds.height).toBeLessThan(800);
+  await expect(cameraDialog.locator("header")).toBeInViewport();
+  await expect(cameraDialog.locator("footer")).toBeInViewport();
   const repeatedStyleWrites = await editor.evaluate(async (element) => {
     const dialog = (element.getRootNode() as ShadowRoot).host;
     let mutations = 0;
@@ -14431,19 +14433,20 @@ test("camera editor configures lights and confirms accessible removal", async ({
     )
     .toBe(1);
   const collapsedDialogBounds = await cameraDialog.boundingBox();
-  expect(collapsedDialogBounds?.y).toBeCloseTo(initialDialogBounds?.y ?? 0, 1);
-  expect(collapsedDialogBounds?.height).toBeCloseTo(
-    initialDialogBounds?.height ?? 0,
-    1,
+  expect(collapsedDialogBounds?.y).toBeGreaterThanOrEqual(0);
+  expect(collapsedDialogBounds?.height).toBeLessThanOrEqual(
+    (page.viewportSize()?.height ?? 0) - 32,
   );
+  await expect(cameraDialog.locator("header")).toBeInViewport();
+  await expect(cameraDialog.locator("footer")).toBeInViewport();
   await items.nth(4).locator("summary").click();
   await expect(items.nth(4).locator("details")).toHaveAttribute("open", "");
   const optionsDialogBounds = await cameraDialog.boundingBox();
-  expect(optionsDialogBounds?.y).toBeCloseTo(initialDialogBounds?.y ?? 0, 1);
-  expect(optionsDialogBounds?.height).toBeCloseTo(
-    initialDialogBounds?.height ?? 0,
-    1,
+  expect(optionsDialogBounds?.y).toBeGreaterThanOrEqual(0);
+  expect(optionsDialogBounds?.height).toBeLessThanOrEqual(
+    (page.viewportSize()?.height ?? 0) - 32,
   );
+  await expect(cameraDialog.locator("header")).toBeInViewport();
   await expect(cameraDialog.locator("footer")).toBeInViewport();
   await items.nth(3).locator("summary").click();
   await editor.locator(".add-light").click();

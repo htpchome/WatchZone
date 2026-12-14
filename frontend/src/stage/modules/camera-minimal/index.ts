@@ -62,6 +62,7 @@ export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
   },
   updateElement(element, config, context) {
     const camera = element as CameraMinimalModule;
+    camera.positioningPreview = context.cameraPositioningPreview === true;
     camera.api = context.api;
     camera.hass = context.hass;
     if (context.localize) camera.localize = context.localize;
@@ -74,7 +75,7 @@ export const moduleDefinition: ModuleDefinition<CameraMinimalModuleConfig> = {
     camera.activityHighlightMode = config.activityHighlightMode;
     camera.holdAction = config.holdAction;
     camera.menuPosition = config.menuPosition;
-    camera.liveMode = config.liveMode;
+    camera.liveMode = camera.positioningPreview ? "always" : config.liveMode;
     camera.snapshotInterval = config.snapshotInterval;
     camera.showFullscreenButton = config.showFullscreenButton;
     camera.showMuteButton = config.showMuteButton;

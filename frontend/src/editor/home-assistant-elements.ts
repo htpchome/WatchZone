@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   CAMERA_ELEMENTS_TAG,
@@ -6,16 +7,20 @@ import {
   CAMERA_ELEMENTS_SELECT_EVENT,
   CAMERA_ELEMENTS_POSITION_EVENT,
   CAMERA_ELEMENTS_CHANGE_EVENT,
-  CAMERA_ELEMENTS_ARRANGE_EVENT,
+  SORTABLE_LIST_TAG,
+  SORTABLE_TILE_TAG,
+  SORTABLE_REORDER_EVENT,
 } from "../core/constants";
-import { cameraImageUrl, type HomeAssistant } from "../core/home-assistant";
+import type { CameraConfig, CardConfig } from "../core/config";
+import "./home-assistant-elements-preview";
+import { CAMERA_ELEMENTS_PREVIEW_TAG } from "../core/constants";
+import { type HomeAssistant } from "../core/home-assistant";
 import {
   englishLocalize,
   type TranslationKey,
   type LocalizeFunction,
 } from "../core/localization";
 import {
-  createNativeElement,
   createNativeEditor,
   setNativeConfig,
   type NativeElement,
@@ -34,6 +39,11 @@ import {
   type PictureElement,
 } from "../ui/home-assistant-elements/model";
 import "../ui/home-assistant-elements/elements";
+import "../ui/sortable-list";
+import type { SortableReorderDetail } from "../ui/sortable-list";
+import { renderIcon } from "../ui/icons";
+import "./remove-element-dialog";
+import { REMOVE_ELEMENT_DIALOG_TAG } from "../core/constants";
 import { elementsEditorStyles } from "./home-assistant-elements.styles";
 const elementsTag = unsafeStatic(CAMERA_ELEMENTS_TAG);
 const selectEvent = unsafeStatic(CAMERA_ELEMENTS_SELECT_EVENT);
@@ -44,9 +54,13 @@ export class HomeAssistantElementsEditor extends LitElement {
     value: { attribute: false },
     hass: { attribute: false },
     entityId: { attribute: false },
+    camera: { attribute: false },
+    cardConfig: { attribute: false },
     localize: { attribute: false },
     arranging: { type: Boolean, reflect: true },
     _selected: { state: true },
+    _editing: { state: true },
+    _removing: { state: true },
     _native: { state: true },
     _error: { state: true },
   };
@@ -54,9 +68,13 @@ export class HomeAssistantElementsEditor extends LitElement {
   value?: unknown;
   hass?: HomeAssistant;
   entityId = "";
+  camera?: CameraConfig;
+  cardConfig?: CardConfig;
   localize: LocalizeFunction = englishLocalize;
   arranging = false;
   private _selected?: string;
+  private _editing?: string;
+  private _removing?: PictureElement;
   private _native?: NativeElement;
   private _error = "";
   private _settings: ElementsSettings = { visibility: "always", elements: [] };
@@ -79,7 +97,7 @@ export class HomeAssistantElementsEditor extends LitElement {
       }
     }
     if (changed.has("hass") && this._native) this._native.hass = this.hass;
-    const selected = this._item();
+    const selected = this._editing ? this._item(this._editing) : undefined;
     if (changed.has("value") && selected && this._native)
       setNativeConfig(
         this._native,
@@ -102,32 +120,18 @@ export class HomeAssistantElementsEditor extends LitElement {
     this._editorKey = undefined;
     this._native = undefined;
   }
-  private _item(): PictureElement | undefined {
-    return walkElements(this._settings.elements).find(
-      (item) => item.id === this._selected,
-    );
+  private _item(id = this._selected): PictureElement | undefined {
+    return walkElements(this._settings.elements).find((item) => item.id === id);
   }
   private _loadEditor(item?: PictureElement): void {
     this._native = undefined;
     const generation = ++this._editorGeneration;
     if (!item) return;
     const config = nativeElementConfig(item, false);
-    // Load native editors with a usable draft; native renderers reject incomplete entities/actions.
-    const stub = {
-      ...config,
-      ...(item.type.startsWith("state-") && !item.entity
-        ? { entity: this.entityId }
-        : {}),
-      ...(item.type === "image" && !item.image ? { image: "/" } : {}),
-      ...(item.type === "action-button" && !item.action
-        ? { action: "homeassistant.turn_on" }
-        : {}),
-    };
-    void createNativeElement(stub, this.hass)
-      .then((element) => createNativeEditor(element, config, this.hass))
+    void createNativeEditor(config, this.hass)
       .then((editor) => {
         if (generation === this._editorGeneration && this.isConnected) {
-          const current = this._item();
+          const current = this._item(this._editing);
           if (editor && current) {
             setNativeConfig(
               editor,
@@ -146,35 +150,46 @@ export class HomeAssistantElementsEditor extends LitElement {
       });
   }
   protected render() {
-    const selected = this._item();
+    const selected = this._editing ? this._item(this._editing) : undefined;
     return html`<div class="toolbar">
-        <button type="button" @click=${this._toggleArrange}>
-          ${this.localize(this.arranging ? "elements.back" : "elements.arrange")}
-        </button>
-        <select
-          aria-label=${this.localize("elements.add")}
-          @change=${this._add}
-          .value=${""}
+        <ha-button
+          appearance="plain"
+          size="s"
+          aria-expanded=${String(this.arranging)}
+          @click=${this._toggleArrange}
         >
-          <option value="">${this.localize("elements.add")}</option>
-          ${ELEMENT_TYPES.map((type) => html`<option value=${type}>${this.localize(`elements.type.${type}`)}</option>`)}
-        </select>
-        <select
-          aria-label=${this.localize("elements.visibility")}
+          <ha-icon slot="start" icon="mdi:vector-square-edit"></ha-icon>
+          ${this.localize(this.arranging ? "elements.hide_preview" : "elements.show_preview")}
+        </ha-button>
+        <ha-selector
+          .hass=${this.hass}
+          .label=${this.localize("elements.visibility")}
+          .selector=${{
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "always", label: this.localize("elements.always") },
+                {
+                  value: "controls",
+                  label: this.localize("elements.controls"),
+                },
+              ],
+            },
+          }}
           .value=${this._settings.visibility}
-          @change=${(event: Event) => this._commit({ ...this._settings, visibility: (event.target as HTMLSelectElement).value as ElementsSettings["visibility"] })}
-        >
-          <option value="always">${this.localize("elements.always")}</option>
-          <option value="controls">
-            ${this.localize("elements.controls")}
-          </option>
-        </select>
+          @value-changed=${(
+            event: CustomEvent<{ value: ElementsSettings["visibility"] }>,
+          ) => {
+            event.stopPropagation();
+            this._commit({ ...this._settings, visibility: event.detail.value });
+          }}
+        ></ha-selector>
       </div>
       ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
       <div class="workspace">
         <section ?hidden=${!this.arranging}>
           <div class="canvas" @click=${this._place}>
-            ${this.hass && cameraImageUrl(this.hass, this.entityId) ? html`<img src=${cameraImageUrl(this.hass, this.entityId)!} alt="" />` : nothing}
+            ${this.arranging ? staticHtml`<${unsafeStatic(CAMERA_ELEMENTS_PREVIEW_TAG)} inert aria-hidden="true" .hass=${this.hass} .camera=${this.camera} .cardConfig=${this.cardConfig} .localize=${this.localize}></${unsafeStatic(CAMERA_ELEMENTS_PREVIEW_TAG)}>` : nothing}
             ${staticHtml`<${elementsTag} .settings=${this._settings} .hass=${this.hass} .editing=${true} .selectedId=${this._selected}
             @${selectEvent}=${(event: CustomEvent<string>) => {
               this._selected = event.detail;
@@ -185,9 +200,26 @@ export class HomeAssistantElementsEditor extends LitElement {
           <p class="hint">${this.localize("elements.arrange_help")}</p>
         </section>
         <section>
-          <div class="layers">
-            ${this._settings.elements.map((item) => this._layer(item, false))}
-          </div>
+          ${
+            selected
+              ? html`<div class="edit-heading">
+                  <ha-button
+                    appearance="plain"
+                    size="s"
+                    class="back-to-list"
+                    @click=${() => {
+                      this._editing = undefined;
+                    }}
+                    ><ha-icon slot="start" icon="mdi:arrow-left"></ha-icon
+                    >${this.localize("elements.back")}</ha-button
+                  >
+                  <strong
+                    >${this.localize(`elements.type.${selected.type}`)}</strong
+                  >
+                </div>`
+              : html`<h3>${this.localize("elements.list")}</h3>
+                  ${this._layers(this._settings.elements)}${this._addMenu()}`
+          }
           ${
             selected
               ? html`<div class="fields">
@@ -222,36 +254,138 @@ export class HomeAssistantElementsEditor extends LitElement {
                           ${this.localize("elements.conditional_help")}
                         </p>`
                   }
-                  ${selected.type === "state-badge" ? html`<label><ha-switch aria-label=${this.localize("elements.show_name")} .checked=${selected.show_name ?? selected.name !== null} @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}></ha-switch>${this.localize("elements.show_name")}</label>` : nothing}
-                  ${this._native ? html`<div class="native-editor" @config-changed=${this._nativeChanged}>${this._native}</div>` : this._basicFields(selected)}
+                  ${selected.type === "state-badge" ? html`<label class="switch-row"><ha-switch aria-label=${this.localize("elements.show_name")} .checked=${selected.show_name ?? selected.name !== null} @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}></ha-switch>${this.localize("elements.show_name")}</label>` : nothing}
+                  ${
+                    selected.type === "conditional"
+                      ? html`
+                          <ha-selector
+                            .hass=${this.hass}
+                            .label=${this.localize("elements.field.title")}
+                            .selector=${{ text: {} }}
+                            .value=${selected.title ?? ""}
+                            @value-changed=${(
+                              event: CustomEvent<{ value: string }>,
+                            ) => {
+                              event.stopPropagation();
+                              this._update(selected.id, {
+                                ...selected,
+                                title: event.detail.value,
+                              });
+                            }}
+                          ></ha-selector>
+                          ${
+                            this._native
+                              ? html`<ha-card-conditions-editor
+                                  .hass=${this.hass}
+                                  .conditions=${structuredClone(selected.conditions ?? [])}
+                                  @value-changed=${(
+                                    event: CustomEvent<{ value: unknown[] }>,
+                                  ) => {
+                                    event.stopPropagation();
+                                    this._update(selected.id, {
+                                      ...selected,
+                                      conditions: event.detail.value,
+                                    });
+                                  }}
+                                ></ha-card-conditions-editor>`
+                              : nothing
+                          }
+                          ${this._layers(selected.elements ?? [], selected.id)}${this._addMenu(selected.id)}
+                        `
+                      : this._native
+                        ? html`<div
+                            class="native-editor"
+                            @config-changed=${this._nativeChanged}
+                          >
+                            ${this._native}
+                          </div>`
+                        : this._basicFields(selected)
+                  }
                 </div>`
-              : html`<p class="hint">${this.localize("elements.empty")}</p>`
+              : this._settings.elements.length
+                ? nothing
+                : html`<p class="hint">${this.localize("elements.empty")}</p>`
           }
         </section>
-      </div>`;
-  }
-  private _layer(item: PictureElement, child: boolean): unknown {
-    return html`<div class="layer" ?data-child=${child}>
-        <button
-          type="button"
-          class="select"
-          aria-pressed=${String(this._selected === item.id)}
-          @click=${() => {
-            this._selected = item.id;
-          }}
-        >
-          ${typeof item.title === "string" && item.title ? item.title : typeof item.entity === "string" && item.entity ? item.entity : this.localize(`elements.type.${item.type}`)}
-        </button>
-        <button
-          type="button"
-          aria-label=${this.localize("common.remove")}
-          @click=${() => this._commit({ ...this._settings, elements: updateElement(this._settings.elements, item.id, () => undefined) })}
-        >
-          ×
-        </button>
       </div>
-      ${(item.elements ?? []).map((element) => this._layer(element, true))}`;
+      ${staticHtml`<${unsafeStatic(REMOVE_ELEMENT_DIALOG_TAG)} .active=${Boolean(this._removing)} .localize=${this.localize}
+        .elementName=${this._removing ? this.localize(`elements.type.${this._removing.type}`) : ""}
+        .onCancel=${() => {
+          this._removing = undefined;
+        }} .onConfirm=${this._remove}
+      ></${unsafeStatic(REMOVE_ELEMENT_DIALOG_TAG)}>`}`;
   }
+  private _layers(items: readonly PictureElement[], parentId?: string) {
+    return staticHtml`<${unsafeStatic(SORTABLE_LIST_TAG)} class="layers"
+      @${unsafeStatic(SORTABLE_REORDER_EVENT)}=${(
+        event: CustomEvent<SortableReorderDetail>,
+      ) => {
+        event.stopPropagation();
+        const { itemKey, toIndex } = event.detail;
+        const elements = [...items];
+        const from = elements.findIndex((item) => item.id === itemKey);
+        if (from < 0 || toIndex < 0 || toIndex >= elements.length) return;
+        elements.splice(toIndex, 0, elements.splice(from, 1)[0]);
+        const parent = parentId ? this._item(parentId) : undefined;
+        if (parent) this._update(parent.id, { ...parent, elements });
+        else this._commit({ ...this._settings, elements });
+      }}>
+      ${repeat(
+        items,
+        (item) => item.id,
+        (
+          item,
+        ) => staticHtml`<${unsafeStatic(SORTABLE_TILE_TAG)} .itemKey=${item.id} .localize=${this.localize}>
+        <button type="button" class="select" aria-pressed=${String(this._selected === item.id)} @click=${() => {
+          this._selected = item.id;
+        }}>
+          <span>${this.localize(`elements.type.${item.type}`)}</span>
+          <small>${typeof item.entity === "string" && item.entity ? item.entity : typeof item.title === "string" ? item.title : ""}</small>
+        </button>
+        <button slot="actions" class="tile-action" type="button" aria-label=${this.localize("common.edit")} @click=${() => {
+          this._selected = item.id;
+          this._editing = item.id;
+        }}>${renderIcon("edit")}</button>
+        <button slot="actions" class="tile-action" type="button" aria-label=${this.localize("common.remove")} @click=${() => {
+          this._removing = item;
+        }}>${renderIcon("remove")}</button>
+      </${unsafeStatic(SORTABLE_TILE_TAG)}>`,
+      )}
+    </${unsafeStatic(SORTABLE_LIST_TAG)}>`;
+  }
+  private _addMenu(parentId?: string) {
+    return html`<ha-dropdown
+      placement="bottom-start"
+      @wa-select=${(event: CustomEvent<{ item: { value: string } }>) => {
+        event.stopPropagation();
+        this._add(event.detail.item.value as ElementType, parentId);
+      }}
+    >
+      <ha-button slot="trigger" appearance="filled" variant="brand" size="s"
+        ><ha-icon slot="start" icon="mdi:playlist-plus"></ha-icon
+        >${this.localize("elements.add")}</ha-button
+      >
+      ${ELEMENT_TYPES.map((type) => html`<ha-dropdown-item .value=${type}>${this.localize(`elements.type.${type}`)}</ha-dropdown-item>`)}
+    </ha-dropdown>`;
+  }
+  private _remove = (): void => {
+    const item = this._removing;
+    if (!item) return;
+    const removed = walkElements([item]);
+    if (removed.some((value) => value.id === this._editing))
+      this._editing = undefined;
+    if (removed.some((value) => value.id === this._selected))
+      this._selected = undefined;
+    this._removing = undefined;
+    this._commit({
+      ...this._settings,
+      elements: updateElement(
+        this._settings.elements,
+        item.id,
+        () => undefined,
+      ),
+    });
+  };
   private _basicFields(item: PictureElement) {
     const fields = item.type.startsWith("state-")
       ? ["entity"]
@@ -266,13 +400,6 @@ export class HomeAssistantElementsEditor extends LitElement {
   }
   private _toggleArrange = (): void => {
     this.arranging = !this.arranging;
-    this.dispatchEvent(
-      new CustomEvent(CAMERA_ELEMENTS_ARRANGE_EVENT, {
-        detail: this.arranging,
-        bubbles: true,
-        composed: true,
-      }),
-    );
   };
   private _place = (event: MouseEvent): void => {
     if (
@@ -306,9 +433,7 @@ export class HomeAssistantElementsEditor extends LitElement {
       },
     });
   }
-  private _add = (event: Event): void => {
-    const type = (event.target as HTMLSelectElement).value as ElementType;
-    (event.target as HTMLSelectElement).value = "";
+  private _add(type: ElementType, parentId?: string): void {
     if (!ELEMENT_TYPES.includes(type)) return;
     const id = createElementId();
     const item: PictureElement = {
@@ -316,7 +441,7 @@ export class HomeAssistantElementsEditor extends LitElement {
       type,
       style: type === "conditional" ? {} : { left: "50%", top: "50%" },
       ...(type === "conditional" ? { conditions: [], elements: [] } : {}),
-      ...(type.startsWith("state-") ? { entity: this.entityId } : {}),
+      ...(type.startsWith("state-") ? { entity: "" } : {}),
       ...(type === "icon"
         ? { icon: "mdi:lightbulb", tap_action: { action: "none" } }
         : {}),
@@ -327,7 +452,7 @@ export class HomeAssistantElementsEditor extends LitElement {
           }
         : {}),
     };
-    const parent = this._item();
+    const parent = parentId ? this._item(parentId) : undefined;
     const elements =
       parent?.type === "conditional"
         ? updateElement(this._settings.elements, parent.id, (value) => ({
@@ -336,13 +461,14 @@ export class HomeAssistantElementsEditor extends LitElement {
           }))
         : [...this._settings.elements, item];
     this._selected = id;
+    this._editing = id;
     this._commit({ ...this._settings, elements });
-  };
+  }
   private _nativeChanged = (
     event: CustomEvent<{ config: Record<string, unknown> }>,
   ): void => {
     event.stopPropagation();
-    const selected = this._item();
+    const selected = this._editing ? this._item(this._editing) : undefined;
     if (!selected || !event.detail.config) return;
     this._update(
       selected.id,
@@ -361,7 +487,6 @@ export class HomeAssistantElementsEditor extends LitElement {
       this._settings = parseElementsSettings(value);
       this._error = "";
       valid = this._settings.elements.every(elementIsComplete);
-      if (!valid) this._error = this.localize("elements.invalid");
     } catch {
       this._error = this.localize("elements.invalid");
     }

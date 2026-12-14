@@ -41,6 +41,16 @@ async function install(page: Page, width = 1100) {
     }
     customElements.define("test-native-picture-editor", NativeEditor);
     customElements.define("test-native-picture-icon", NativeIcon);
+    for (const type of [
+      "state-badge",
+      "state-icon",
+      "state-label",
+      "icon",
+      "image",
+      "conditional",
+      "service-button",
+    ])
+      customElements.define(`hui-${type}-element`, class extends NativeIcon {});
     Object.assign(window, {
       loadCardHelpers: async () => ({
         createHuiElement: (config: Record<string, unknown>) => {
@@ -92,7 +102,7 @@ for (const width of [390, 1100]) {
     page,
   }) => {
     const editor = await install(page, width);
-    await editor.getByRole("button", { name: "Arrange on camera" }).click();
+    await editor.locator(".toolbar ha-button").click();
     const canvas = editor.locator(".canvas");
     const badge = canvas.locator('[data-element-id="badge"]');
     await expect(badge).toBeVisible();
@@ -132,7 +142,9 @@ for (const width of [390, 1100]) {
       ),
     ).toBe(0);
     expect(
-      await page.evaluate(() => document.querySelectorAll("dialog").length),
+      await page.evaluate(
+        () => document.querySelectorAll("dialog[open]").length,
+      ),
     ).toBe(0);
   });
 }
@@ -141,7 +153,7 @@ test("pointer dragging preserves native configuration without firing entity acti
   page,
 }) => {
   const editor = await install(page);
-  await editor.getByRole("button", { name: "Arrange on camera" }).click();
+  await editor.locator(".toolbar ha-button").click();
   await editor.locator(".layers .select").click();
   const badge = editor.locator('.canvas [data-element-id="badge"]');
   await expect(badge).toBeVisible();
@@ -315,7 +327,7 @@ test.describe("touch placement", () => {
     page,
   }) => {
     const editor = await install(page, 390);
-    await editor.getByRole("button", { name: "Arrange on camera" }).tap();
+    await editor.locator(".toolbar ha-button").tap();
     const badge = editor.locator('.canvas [data-element-id="badge"]');
     await badge.tap();
     const canvas = (await editor.locator(".canvas").boundingBox())!;
@@ -338,4 +350,83 @@ test.describe("touch placement", () => {
       ),
     ).toBe(0);
   });
+});
+
+test("elements have explicit edit navigation, empty entity drafts, sortable stacking and confirmed removal", async ({
+  page,
+}) => {
+  const editor = await install(page);
+  await editor.locator("ha-dropdown").evaluate((node) =>
+    node.dispatchEvent(
+      new CustomEvent("wa-select", {
+        detail: { item: { value: "state-icon" } },
+      }),
+    ),
+  );
+  await expect(editor.locator(".back-to-list")).toHaveText(
+    "Back to element list",
+  );
+  await expect
+    .poll(() =>
+      editor
+        .locator("test-native-picture-editor")
+        .evaluate(
+          (node) =>
+            (node as HTMLElement & { config: { entity: string } }).config
+              .entity,
+        ),
+    )
+    .toBe("");
+  await editor.locator(".back-to-list").click();
+  const tiles = editor.locator("wzc-sortable-tile");
+  await expect(tiles).toHaveCount(2);
+  await tiles.first().getByRole("button", { name: "Reorder item" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(tiles.first().locator(".select span")).toHaveText("State Icon");
+  const badge = tiles.filter({ hasText: "State Badge" });
+  await badge.getByRole("button", { name: "Remove", exact: true }).click();
+  const confirmation = editor.locator("wzc-remove-element-dialog dialog");
+  await expect(confirmation).toBeVisible();
+  await confirmation.locator('ha-button[appearance="plain"]').click();
+  await expect(confirmation).not.toHaveAttribute("open");
+  await expect(tiles).toHaveCount(2);
+  await badge.getByRole("button", { name: "Remove", exact: true }).click();
+  await confirmation.locator('ha-button[variant="danger"]').click();
+  await expect(tiles).toHaveCount(1);
+  await expect(confirmation).not.toHaveAttribute("open");
+});
+
+test("conditional groups use one sortable child list and confirm child removal", async ({
+  page,
+}) => {
+  const editor = await install(page);
+  await editor.locator("ha-dropdown").evaluate((node) =>
+    node.dispatchEvent(
+      new CustomEvent("wa-select", {
+        detail: { item: { value: "conditional" } },
+      }),
+    ),
+  );
+  await expect(editor.locator("ha-card-conditions-editor")).toHaveCount(1);
+  await expect(editor.locator("test-native-picture-editor")).toHaveCount(0);
+  await editor
+    .locator("ha-dropdown")
+    .evaluate((node) =>
+      node.dispatchEvent(
+        new CustomEvent("wa-select", { detail: { item: { value: "icon" } } }),
+      ),
+    );
+  await editor.locator(".back-to-list").click();
+  await editor
+    .locator("wzc-sortable-tile")
+    .filter({ hasText: "Conditional" })
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  await expect(editor.locator("wzc-sortable-tile")).toHaveCount(1);
+  await editor.getByRole("button", { name: "Remove", exact: true }).click();
+  const confirmation = editor.locator("wzc-remove-element-dialog dialog");
+  await expect(confirmation).toBeVisible();
+  await confirmation.locator('ha-button[variant="danger"]').click();
+  await expect(editor.locator("wzc-sortable-tile")).toHaveCount(0);
+  await expect(editor.locator("ha-card-conditions-editor")).toHaveCount(1);
 });

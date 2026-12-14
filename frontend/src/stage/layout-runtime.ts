@@ -243,15 +243,19 @@ export class LayoutRuntime implements ReactiveController {
     api: HomeAssistantApi | undefined,
     localize?: LocalizeFunction,
     preview = false,
+    cameraPositioningPreview = false,
   ): void {
     const transportChanged = this.#context.api?.identity !== api?.identity;
     const localeChanged = this.#context.localize !== localize;
-    const previewChanged = this.#context.preview !== preview;
+    const previewChanged =
+      this.#context.preview !== preview ||
+      this.#context.cameraPositioningPreview !== cameraPositioningPreview;
     this.#context = {
       api,
       hass,
       localize,
       preview,
+      cameraPositioningPreview,
     };
     for (const record of this.#records.values()) {
       if (record.status === "ready") {

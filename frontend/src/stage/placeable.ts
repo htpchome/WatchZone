@@ -31,6 +31,8 @@ export interface PlaceableBaseRuntimeContext {
   readonly stackNavigationId?: string;
   /** True when Home Assistant is rendering the disposable editor preview. */
   readonly preview?: boolean;
+  /** Snapshot-only camera composition while positioning HA elements. */
+  readonly cameraPositioningPreview?: boolean;
   readonly stagePresentation?: StagePresentationClass;
 }
 

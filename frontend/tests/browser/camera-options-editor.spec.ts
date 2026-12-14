@@ -1,11 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function setup(page: Page, width: number, supported = true) {
+async function setup(
+  page: Page,
+  width: number,
+  supported = true,
+  stage = "full",
+) {
   await page.setViewportSize({ width, height: 950 });
   await page.goto("/");
   await page.waitForFunction(() => customElements.get("camera-optics-card"));
   await page.evaluate(
-    async ({ supported }) => {
+    async ({ supported, stage }) => {
       if (!customElements.get("ha-switch"))
         customElements.define(
           "ha-switch",
@@ -44,6 +49,7 @@ async function setup(page: Page, width: number, supported = true) {
       await import(path);
       const baseline = {
         type: "custom:camera-optics-card",
+        stage_type: stage,
         cameras: [
           {
             entity_id: "camera.front",
@@ -53,7 +59,12 @@ async function setup(page: Page, width: number, supported = true) {
           },
         ],
       };
-      const capture = { baseline, writes: [] as unknown[], changes: 0 };
+      const capture = {
+        baseline,
+        writes: [] as unknown[],
+        changes: 0,
+        requests: [] as string[],
+      };
       Object.assign(window, { cameraOptionsCapture: capture });
       document.addEventListener("context-request", (event) => {
         const request = event as Event & {
@@ -95,6 +106,7 @@ async function setup(page: Page, width: number, supported = true) {
         callService: async () => undefined,
         hassUrl: (path: string) => path,
         callWS: async (message: { type: string }) => {
+          capture.requests.push(message.type);
           if (message.type === "camera_optics/ptz/capability")
             return {
               supported,
@@ -124,7 +136,7 @@ async function setup(page: Page, width: number, supported = true) {
       root.append(editor, save);
       document.body.replaceChildren(dialog);
     },
-    { supported },
+    { supported, stage },
   );
   const editor = page.locator("#camera-options-editor");
   await editor
@@ -263,7 +275,9 @@ for (const width of [390, 1100]) {
     await expect(additional.locator(".additional-camera-settings")).toHaveCount(
       0,
     );
-    await dialog.locator('footer ha-button[appearance="plain"]').click();
+    await dialog
+      .locator(':scope > form > footer ha-button[appearance="plain"]')
+      .click();
   });
 }
 
@@ -297,23 +311,41 @@ for (const width of [390, 1100]) {
     const workspace = elements.locator("wzc-camera-elements-editor");
     await expect(workspace).toBeVisible();
     await workspace
-      .getByRole("combobox", { name: "Add element" })
-      .selectOption("icon");
-    await workspace.getByRole("button", { name: "Arrange on camera" }).click();
-    await expect(dialog).toHaveClass(/elements-arranging/);
-    await expect(section("camera")).toBeHidden();
+      .locator("ha-dropdown")
+      .evaluate((node) =>
+        node.dispatchEvent(
+          new CustomEvent("wa-select", { detail: { item: { value: "icon" } } }),
+        ),
+      );
+    await workspace.locator(".toolbar ha-button").click();
+    await expect(dialog).not.toHaveClass(/elements-arranging/);
+    await expect(section("camera")).toBeVisible();
     await expect(workspace.locator(".canvas [data-element-id]")).toBeVisible();
+    await expect(
+      workspace.locator(".canvas wzc-camera-controls"),
+    ).toBeVisible();
+    await expect(workspace.locator(".canvas wzc-camera-view")).toHaveJSProperty(
+      "connect",
+      false,
+    );
+    await expect(
+      workspace.locator(
+        ".canvas [data-module-type=reviews], .canvas [data-module-type=exports]",
+      ),
+    ).toHaveCount(0);
     const bounds = (await dialog.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
     await expect(page.locator("dialog[open]")).toHaveCount(1);
-    await elements.locator("summary").click();
-    await expect(workspace.locator(".canvas")).toBeVisible();
-    await workspace
-      .getByRole("button", { name: "Back to element settings" })
-      .click();
+    await workspace.locator(".toolbar ha-button").click();
+    await expect(workspace.locator(".canvas")).toBeHidden();
+    await workspace.locator(".back-to-list").click();
+    await expect(workspace.locator(".layers")).toBeVisible();
+    await expect(dialog.locator(":scope > form > footer")).toBeVisible();
     await expect(section("camera")).toBeVisible();
-    await dialog.locator('footer ha-button[appearance="plain"]').click();
+    await dialog
+      .locator(':scope > form > footer ha-button[appearance="plain"]')
+      .click();
     await expect(dialog).not.toHaveAttribute("open");
   });
 }
@@ -331,4 +363,74 @@ test("unavailable PTZ and talk use status pills instead of disabled switches", a
   await expect(section("options").locator(".ptz-rotation-setting")).toHaveCount(
     0,
   );
+});
+
+for (const stage of ["camera_only", "minimal_camera_only"]) {
+  test(`positioning uses ${stage} camera controls without live or activity loading`, async ({
+    page,
+  }) => {
+    const { section } = await setup(page, 800, true, stage);
+    const elements = section("home-assistant-elements");
+    await elements.locator("summary").click();
+    const workspace = elements.locator("wzc-camera-elements-editor");
+    await workspace.locator(".toolbar ha-button").click();
+    const preview = workspace.locator("wzc-camera-elements-preview");
+    await expect(preview).toHaveJSProperty("preview", true);
+    if (stage === "camera_only") {
+      await expect(
+        preview.locator("wzc-camera-controls").getByRole("button", {
+          name: "More camera actions",
+          includeHidden: true,
+        }),
+      ).toBeVisible();
+      await expect(preview.locator("wzc-carousel-frame")).toBeVisible();
+      await expect(preview.locator("wzc-camera")).toHaveJSProperty(
+        "startAlertTakeoverOn",
+        false,
+      );
+      await expect(preview.locator("wzc-camera-view")).toHaveJSProperty(
+        "connect",
+        false,
+      );
+    } else {
+      await expect(preview.locator("wzc-camera-minimal")).toBeVisible();
+      await expect(preview.locator(".menu-toggle:visible")).toBeVisible();
+      await expect(preview.locator(".controls:visible")).toBeVisible();
+    }
+    const requests = await page.evaluate(
+      () =>
+        (window as unknown as { cameraOptionsCapture: { requests: string[] } })
+          .cameraOptionsCapture.requests,
+    );
+    expect(
+      requests.filter((type) =>
+        /(?:reviews|recordings|exports|live\/resolve|live\/start)/.test(type),
+      ),
+    ).toEqual([]);
+  });
+}
+
+test("positioning follows the selected lens inside the pending camera draft", async ({
+  page,
+}) => {
+  const { editor, section } = await setup(page, 900, true, "camera_only");
+  const second = section("additional-camera");
+  await second.locator("summary").first().click();
+  await second.locator(".add-additional-camera").click();
+  await second.locator('ha-selector[label="Second Lens"]').evaluate((node) =>
+    node.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: "camera.second" },
+      }),
+    ),
+  );
+  await section("home-assistant-elements").locator("summary").click();
+  const workspace = editor.locator("wzc-camera-elements-editor");
+  await workspace.locator(".toolbar ha-button").click();
+  const views = workspace.locator("wzc-camera-view");
+  await expect(views.first()).toHaveJSProperty("entityId", "camera.front");
+  await editor.locator(".elements-lens-selector select").selectOption("lens");
+  await expect(views.first()).toHaveJSProperty("entityId", "camera.second");
+  await expect(views.first()).toHaveJSProperty("connect", false);
+  await expect(workspace.locator(".canvas")).toBeVisible();
 });

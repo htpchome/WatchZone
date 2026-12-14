@@ -110,6 +110,7 @@ function updateCameraElement(
   camera.cameraSession = context.cameraSession;
   camera.localize = context.localize ?? englishLocalize;
   camera.preview = context.preview === true;
+  camera.positioningPreview = context.cameraPositioningPreview === true;
   camera.activityHighlightMode = config.activityHighlightMode;
   camera.retentionPreference = config.retentionPreference;
   const companionLandscape =

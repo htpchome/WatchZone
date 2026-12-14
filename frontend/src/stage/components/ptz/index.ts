@@ -31,7 +31,10 @@ export const componentDefinition: ComponentDefinition<
     ptz.api = context.api;
     ptz.cameraSession = context.cameraSession;
     ptz.cameras = config.cameras;
-    ptz.initialState = config.initialState;
+    ptz.initialState =
+      context.cameraPositioningPreview && config.presentation === "overlay"
+        ? "open"
+        : config.initialState;
     ptz.localize = context.localize ?? englishLocalize;
     ptz.presentation = config.presentation;
   },

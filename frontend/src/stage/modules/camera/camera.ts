@@ -113,6 +113,7 @@ export class CameraModule extends LitElement {
     localize: { attribute: false },
     retentionPreference: { attribute: false },
     preview: { attribute: false, type: Boolean },
+    positioningPreview: { attribute: false, type: Boolean },
     roundedCorners: { attribute: false, type: Boolean },
     shadowStyle: { attribute: false },
     stageConstrained: {
@@ -183,6 +184,7 @@ export class CameraModule extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public retentionPreference: MediaRetentionPreference = "automatic";
   public preview = false;
+  public positioningPreview = false;
   public roundedCorners = true;
   public shadowStyle: CameraShadowStyle = "medium";
   public stageConstrained = false;
@@ -335,7 +337,9 @@ export class CameraModule extends LitElement {
   }
 
   protected render() {
-    const navigationVisible = this._navigationVisible && !this.headerHidden;
+    const navigationVisible =
+      (this.positioningPreview || this._navigationVisible) &&
+      !this.headerHidden;
     return staticHtml`<div
             class=${[
               "camera-carousel",
@@ -396,7 +400,8 @@ export class CameraModule extends LitElement {
                 : staticHtml`<${cameraViewTag}
               class="camera-view"
               .active=${index === this._activeIndex}
-              .connect=${index === this._activeIndex}
+              .connect=${!this.positioningPreview && index === this._activeIndex}
+              .positioningPreview=${this.positioningPreview}
               .hass=${this.hass}
                     .api=${this.api}
               .cameraSession=${this.cameraSession}
@@ -411,7 +416,8 @@ export class CameraModule extends LitElement {
               .lowLatencyHls=${item.cameras[0].lowLatencyHls}
               .localize=${this.localize}
               .overlayVisible=${
-                this._overlayVisibilityByCamera.get(item.id) ?? false
+                this.positioningPreview ||
+                (this._overlayVisibilityByCamera.get(item.id) ?? false)
               }
               .preview=${this.preview}
               .posterUrl=${item.cameras[0].posterUrl}

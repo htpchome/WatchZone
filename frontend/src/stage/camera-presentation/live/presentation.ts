@@ -105,6 +105,7 @@ export class CameraLivePresentation extends LitElement {
     active: { attribute: false, type: Boolean },
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
+    positioningPreview: { attribute: false, type: Boolean },
     displayZoomEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
@@ -203,6 +204,7 @@ export class CameraLivePresentation extends LitElement {
   public active = true;
   public available = false;
   public controlsEnabled = true;
+  public positioningPreview = false;
   public displayZoomEnabled = true;
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
@@ -418,8 +420,8 @@ export class CameraLivePresentation extends LitElement {
                 class="player-tools swiper-no-swiping"
                 .cameraSession=${this.cameraSession}
                 .entityId=${this.zoomKey}
-                .mediaAvailable=${this.selected !== undefined}
-                .visible=${this.suspended || this._overlay.visible}
+                .mediaAvailable=${this.positioningPreview || this.selected !== undefined}
+                .visible=${this.suspended || this.externalOverlayVisible || this._overlay.visible}
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}
                 .muted=${this.muted}

@@ -25,6 +25,10 @@ class NativeElement extends HTMLElement {
 }
 customElements.define("test-delayed-native-editor", NativeEditor);
 customElements.define("test-delayed-native-element", NativeElement);
+customElements.define(
+  "hui-state-badge-element",
+  class extends NativeElement {},
+);
 afterEach(() => document.body.replaceChildren());
 it("a late native editor uses the current lens draft and can reconnect without stale controls", async () => {
   Object.assign(window, {
@@ -49,7 +53,11 @@ it("a late native editor uses the current lens draft and can reconnect without s
   editor.value = settings("sensor.first_lens");
   document.body.append(editor);
   await editor.updateComplete;
-  editor.shadowRoot!.querySelector<HTMLButtonElement>(".select")!.click();
+  editor
+    .shadowRoot!.querySelector<HTMLButtonElement>(
+      '.tile-action[aria-label="Edit"]',
+    )!
+    .click();
   await vi.waitFor(() => expect(deliverEditor).toBeTypeOf("function"));
   editor.value = settings("sensor.second_lens");
   await editor.updateComplete;

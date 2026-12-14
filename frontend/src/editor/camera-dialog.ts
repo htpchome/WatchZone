@@ -21,7 +21,6 @@ interface ValueChangedEvent extends Event {
 interface CameraDialogOptions {
   readonly onElementsOpen: (event: Event) => void;
   readonly elementsSettings: unknown;
-  readonly elementsArranging: boolean;
   readonly additionalCameraSettings: unknown;
   readonly additionalCameraSummary: string;
   readonly camera?: CameraConfig;
@@ -80,10 +79,7 @@ const accordionItemTag = unsafeStatic(ACCORDION_ITEM_TAG);
 
 export function renderCameraDialog(options: CameraDialogOptions) {
   const { camera, capabilities, localize } = options;
-  return html`<dialog
-    class=${`camera-editor-dialog${options.elementsArranging ? " elements-arranging" : ""}`}
-    @cancel=${options.onCancel}
-  >
+  return html`<dialog class="camera-editor-dialog" @cancel=${options.onCancel}>
     <form @submit=${options.onSave}>
       <header>
         <h2>
@@ -341,7 +337,6 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                   density="compact"
                   heading=${localize("elements.heading")}
                   item-key="home-assistant-elements"
-                  .pinned=${options.elementsArranging}
                   @${unsafeStatic(ACCORDION_TOGGLE_EVENT)}=${options.onElementsOpen}
                 >${options.elementsSettings}</${accordionItemTag}>
               </${accordionTag}>`

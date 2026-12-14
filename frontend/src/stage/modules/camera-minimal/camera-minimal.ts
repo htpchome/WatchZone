@@ -82,6 +82,7 @@ const DOUBLE_TAP_DELAY_MS = 250;
 
 export class CameraMinimalModule extends LitElement {
   public static properties = {
+    positioningPreview: { attribute: false, type: Boolean },
     api: { attribute: false },
     hass: { attribute: false },
     available: { attribute: false, type: Boolean },
@@ -106,6 +107,7 @@ export class CameraMinimalModule extends LitElement {
   };
 
   private _snapshotRevision = 0;
+  public positioningPreview = false;
   private _visible = true;
   private _visibilityObserver?: IntersectionObserver;
   private _snapshotTimer?: ReturnType<typeof setTimeout>;
@@ -121,7 +123,7 @@ export class CameraMinimalModule extends LitElement {
   );
   private _menuTouch = false;
   private get _controlsExpanded(): boolean {
-    return this._menuVisibility.visible;
+    return this.positioningPreview || this._menuVisibility.visible;
   }
   private _snapshotError?: string;
   private _snapshotPending = false;
@@ -236,7 +238,10 @@ export class CameraMinimalModule extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     const camera = this.camera;
-    this._runtime.configure(this.api, camera?.entityId);
+    this._runtime.configure(
+      this.positioningPreview ? undefined : this.api,
+      camera?.entityId,
+    );
     const runtime = this._runtime.snapshot;
     const suspended = runtime?.suspended === true;
     this._activity.configure(
@@ -256,7 +261,8 @@ export class CameraMinimalModule extends LitElement {
     this._session.configure(
       this.api,
       camera?.entityId,
-      this.available &&
+      !this.positioningPreview &&
+        this.available &&
         live &&
         runtime !== undefined &&
         runtime.available !== false &&
@@ -271,6 +277,7 @@ export class CameraMinimalModule extends LitElement {
     const visible =
       this._visible && document.visibilityState !== "hidden" && !suspended;
     const snapshots =
+      !this.positioningPreview &&
       this.liveMode !== "always" &&
       visible &&
       (!live || !this._session.selected);
@@ -302,14 +309,17 @@ export class CameraMinimalModule extends LitElement {
     const showPictureInPicture =
       !suspended &&
       this.showPictureInPictureButton &&
-      pictureInPictureMethod(this._activeVideo) !== undefined;
+      (this.positioningPreview ||
+        pictureInPictureMethod(this._activeVideo) !== undefined);
     const controls = {
       snapshot: !suspended && this.showSnapshotButton,
       fullscreen: showFullscreen,
       mute: !suspended && this._liveRequested && this.showMuteButton,
       pictureInPicture: showPictureInPicture,
       source:
-        !suspended && this.showSourceLabel && !this._liveRequested
+        !suspended &&
+        this.showSourceLabel &&
+        (this.positioningPreview || !this._liveRequested)
           ? this.localize("preview.snapshot")
           : !suspended && this.showSourceLabel && this._session.transport
             ? mediaTransportLabel(

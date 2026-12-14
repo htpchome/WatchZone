@@ -64,7 +64,6 @@ describe("Home Assistant camera elements", () => {
     });
     expect(nativeElementConfig(settings.elements[0]!)).toEqual({
       type: "conditional",
-      style: {},
       conditions: [{ entity: "binary_sensor.motion", state: "on" }],
       elements: [
         { type: "state-icon", entity: "light.porch", style: icon.style },

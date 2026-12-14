@@ -40,13 +40,16 @@ export async function createNativeElement(
   return element;
 }
 export async function createNativeEditor(
-  element: NativeElement,
   config: Record<string, unknown>,
   hass?: HomeAssistant,
 ): Promise<NativeElement | undefined> {
-  const editor = await (
-    element.constructor as unknown as NativeConstructor
-  ).getConfigElement?.();
+  await cardHelpers();
+  const type =
+    config.type === "action-button" ? "service-button" : String(config.type);
+  const constructor = customElements.get(`hui-${type}-element`) as
+    (CustomElementConstructor & NativeConstructor) | undefined;
+  if (!constructor) throw new Error("Home Assistant element is unavailable.");
+  const editor = await constructor.getConfigElement?.();
   if (editor) setNativeConfig(editor, config, hass);
   return editor;
 }

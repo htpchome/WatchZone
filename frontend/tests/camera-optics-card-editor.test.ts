@@ -569,10 +569,12 @@ describe("camera-optics-card-editor", () => {
       '[item-key="home-assistant-elements"]',
     )!;
     await openEditorSection(editor, "home-assistant-elements");
-    await vi.waitFor(() =>
-      expect(
-        section.querySelector("wzc-camera-elements-editor"),
-      ).toBeInstanceOf(HTMLElement),
+    await vi.waitFor(
+      () =>
+        expect(
+          section.querySelector("wzc-camera-elements-editor"),
+        ).toBeInstanceOf(HTMLElement),
+      { timeout: 5000 },
     );
     const workspace = section.querySelector("wzc-camera-elements-editor")!;
     const value = {

@@ -32,7 +32,6 @@ import {
 import {
   CAMERA_ELEMENTS_EDITOR_TAG,
   CAMERA_ELEMENTS_CHANGE_EVENT,
-  CAMERA_ELEMENTS_ARRANGE_EVENT,
   ACCORDION_ITEM_TAG,
   ACCORDION_TAG,
   ACCORDION_TOGGLE_EVENT,
@@ -185,7 +184,6 @@ export class CardEditor extends LitElement {
   private _elementsSecondLens = false;
   private _elementsLoaded = false;
   private _elementsLoading = false;
-  private _elementsArranging = false;
   private _elementsDraftValid = true;
   private _cameraDraft?: CameraConfig;
   private _secondaryCameraBaseline?: CameraConfig;
@@ -740,7 +738,6 @@ export class CardEditor extends LitElement {
     }
     const camera = this._cameraDraft;
     if (!camera) {
-      this._elementsArranging = false;
       this._elementsDraftValid = true;
       this._elementsSecondLens = false;
     }
@@ -771,7 +768,6 @@ export class CardEditor extends LitElement {
         if ((event as CustomEvent<AccordionToggleDetail>).detail?.open)
           this._loadElements();
       },
-      elementsArranging: this._elementsArranging,
       elementsSettings:
         this._elementsLoaded && elementsCamera
           ? staticHtml`${
@@ -797,7 +793,7 @@ export class CardEditor extends LitElement {
                   >`
                 : nothing
             }<${unsafeStatic(CAMERA_ELEMENTS_EDITOR_TAG)}
-        .value=${elementsCamera.home_assistant_elements} .hass=${this._hass} .entityId=${elementsCamera.entity_id} .localize=${this._localization.localize}
+        .value=${elementsCamera.home_assistant_elements} .hass=${this._hass} .entityId=${elementsCamera.entity_id} .camera=${elementsCamera} .cardConfig=${this._config} .localize=${this._localization.localize}
         @${unsafeStatic(CAMERA_ELEMENTS_CHANGE_EVENT)}=${(
           event: CustomEvent<{ value: unknown; valid: boolean }>,
         ) => {
@@ -813,12 +809,6 @@ export class CardEditor extends LitElement {
               home_assistant_elements: event.detail.value,
             };
           this._elementsDraftValid = event.detail.valid;
-          this.requestUpdate();
-        }}
-        @${unsafeStatic(CAMERA_ELEMENTS_ARRANGE_EVENT)}=${(
-          event: CustomEvent<boolean>,
-        ) => {
-          this._elementsArranging = event.detail;
           this.requestUpdate();
         }}
       ></${unsafeStatic(CAMERA_ELEMENTS_EDITOR_TAG)}>`

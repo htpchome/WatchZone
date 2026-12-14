@@ -225,6 +225,7 @@ export function nativeElementConfig(
   const native: Record<string, unknown> = config;
   delete native.id;
   delete native.show_name;
+  if (element.type === "conditional") delete native.style;
   if (applyBadgeVisibility && element.type === "state-badge") {
     if (element.show_name === false) native.name = null;
     else if (element.show_name === true && native.name === null)

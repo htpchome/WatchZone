@@ -230,4 +230,7 @@ export const CAMERA_ELEMENTS_EDITOR_TAG = `${APP_ID}-camera-elements-editor`;
 export const CAMERA_ELEMENTS_SELECT_EVENT = `${APP_ID}-elements-select`;
 export const CAMERA_ELEMENTS_POSITION_EVENT = `${APP_ID}-elements-position`;
 export const CAMERA_ELEMENTS_CHANGE_EVENT = `${APP_ID}-elements-change`;
-export const CAMERA_ELEMENTS_ARRANGE_EVENT = `${APP_ID}-elements-arrange`;
+
+export const REMOVE_ELEMENT_DIALOG_TAG = `${APP_ID}-remove-element-dialog`;
+
+export const CAMERA_ELEMENTS_PREVIEW_TAG = `${APP_ID}-camera-elements-preview`;
