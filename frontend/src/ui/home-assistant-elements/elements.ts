@@ -7,6 +7,7 @@ import {
 import { ToastManager } from "../toast/manager";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { renderIcon } from "../icons";
 import {
   CAMERA_ELEMENTS_TAG,
   CAMERA_ELEMENTS_POSITION_EVENT,
@@ -66,6 +67,14 @@ export class CameraElements extends LitElement {
     left: number;
     top: number;
   };
+  private _resize?: {
+    item: PictureElement;
+    pointer: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
 
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("settings")) {
@@ -85,6 +94,8 @@ export class CameraElements extends LitElement {
     )
       this._sync();
     if (changed.has("editing")) {
+      this._drag = undefined;
+      this._resize = undefined;
       this._sync();
       for (const { node } of this._nodes.values())
         if (node) node.inert = this.editing;
@@ -107,6 +118,7 @@ export class CameraElements extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._drag = undefined;
+    this._resize = undefined;
     for (const cleanup of this._cleanups.values()) cleanup();
     this._cleanups.clear();
   }
@@ -132,7 +144,7 @@ export class CameraElements extends LitElement {
       if (item.type !== "conditional") native.style = {};
       const config = JSON.stringify(native);
       const existing = this._nodes.get(item.id)?.node;
-      if (existing) applyElementAppearance(existing, item.style);
+      if (existing) applyElementAppearance(existing, item.style, item);
       if (
         this._nodes.get(item.id)?.config === config &&
         (this._nodes.get(item.id)?.node || this._nodes.get(item.id)?.pending)
@@ -148,11 +160,9 @@ export class CameraElements extends LitElement {
         .then((node) => {
           if (this._nodes.get(item.id) !== entry) return;
           node.hass = this.hass;
-          applyElementAppearance(
-            node,
-            this._items().find((current) => current.id === item.id)?.style ??
-              item.style,
-          );
+          const current =
+            this._items().find((current) => current.id === item.id) ?? item;
+          applyElementAppearance(node, current.style, current);
           node.inert = this.editing;
           if (this.isConnected)
             this._cleanups.set(item.id, enableNativeActions(node));
@@ -193,14 +203,16 @@ export class CameraElements extends LitElement {
         html`<div
           class=${`element${item.id === this.selectedId && this.editing ? " selected" : ""}`}
           data-element-id=${item.id}
+          ?data-image=${item.type === "image"}
           data-media-touch-ignore
           ?data-editing=${this.editing}
-          style=${styleMap(item.type === "conditional" ? { inset: "0", transform: "none", pointerEvents: "none" } : { left: item.style.left, top: item.style.top, width: item.style.width, height: item.style.height })}
+          style=${styleMap(item.type === "conditional" ? { inset: "0", transform: "none", pointerEvents: "none" } : { left: item.style.left, top: item.style.top, width: item.style.width ?? (item.type === "image" ? "30%" : undefined), height: item.style.height })}
           tabindex=${this.editing ? "0" : nothing}
           @pointerdown=${(event: PointerEvent) => this._start(event, item)}
           @pointermove=${this._move}
           @pointerup=${this._end}
           @pointercancel=${this._end}
+          @lostpointercapture=${this._end}
           @click=${this._block}
           @dblclick=${this._block}
           @contextmenu=${this._block}
@@ -208,6 +220,19 @@ export class CameraElements extends LitElement {
           @hass-action=${this._block}
         >
           ${this._nodes.get(item.id)?.node ?? (this.editing ? html`<span class="placeholder">${this.localize(`elements.type.${item.type}`)}</span>` : nothing)}
+          ${
+            this.editing && item.type === "image" && this.selectedId === item.id
+              ? html`<button
+                  class="resize-image"
+                  aria-label=${this.localize("elements.resize_image")}
+                  title=${this.localize("elements.resize_image")}
+                  @pointerdown=${(event: PointerEvent) => this._startResize(event, item)}
+                  @keydown=${(event: KeyboardEvent) => this._resizeKey(event, item)}
+                >
+                  ${renderIcon("resizeGrip")}
+                </button>`
+              : nothing
+          }
         </div>`,
     )}
     ${staticHtml`<${unsafeStatic(TOAST_REGION_TAG)} .notices=${this._toasts.notices}></${unsafeStatic(TOAST_REGION_TAG)}>`}`;
@@ -240,6 +265,19 @@ export class CameraElements extends LitElement {
   }
   private _move = (event: PointerEvent): void => {
     event.stopPropagation();
+    if (this._resize?.pointer === event.pointerId) {
+      const resize = this._resize;
+      const horizontal = (event.clientX - resize.x) / resize.width;
+      const vertical = (event.clientY - resize.y) / resize.height;
+      this._size(
+        resize.item,
+        resize.width,
+        resize.height,
+        1 +
+          (Math.abs(horizontal) >= Math.abs(vertical) ? horizontal : vertical),
+      );
+      return;
+    }
     const drag = this._drag;
     if (!drag || drag.pointer !== event.pointerId) return;
     const rect = this.getBoundingClientRect();
@@ -253,7 +291,80 @@ export class CameraElements extends LitElement {
   private _end = (event: PointerEvent): void => {
     event.stopPropagation();
     this._drag = undefined;
+    this._resize = undefined;
   };
+  private _startResize(event: PointerEvent, item: PictureElement): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.button !== 0) return;
+    const button = event.currentTarget as HTMLButtonElement;
+    const rect = button.parentElement!.getBoundingClientRect();
+    this._resize = {
+      item,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      width: rect.width,
+      height: rect.height,
+    };
+    button.setPointerCapture(event.pointerId);
+  }
+  private _resizeKey(event: KeyboardEvent, item: PictureElement): void {
+    event.stopPropagation();
+    const delta = ["ArrowRight", "ArrowUp"].includes(event.key)
+      ? 1
+      : ["ArrowLeft", "ArrowDown"].includes(event.key)
+        ? -1
+        : 0;
+    if (!delta) return;
+    event.preventDefault();
+    const rect = (
+      event.currentTarget as HTMLElement
+    ).parentElement!.getBoundingClientRect();
+    this._size(
+      item,
+      rect.width,
+      rect.height,
+      1 + delta * (event.shiftKey ? 0.05 : 0.01),
+    );
+  }
+  private _size(
+    item: PictureElement,
+    width: number,
+    height: number,
+    scale: number,
+  ): void {
+    const surface = this.getBoundingClientRect();
+    if (!surface.width || !width || !height) return;
+    const newWidth = Math.min(
+      surface.width,
+      Math.max(surface.width * 0.05, width * scale),
+    );
+    const newHeight = (height * newWidth) / width;
+    const percentage = (value: number) =>
+      Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
+    this.dispatchEvent(
+      new CustomEvent(CAMERA_ELEMENTS_POSITION_EVENT, {
+        detail: {
+          id: item.id,
+          left: percentage(
+            Number.parseFloat(item.style.left ?? "50") +
+              ((newWidth - width) / surface.width) * 50,
+          ),
+          top: percentage(
+            Number.parseFloat(item.style.top ?? "50") +
+              ((newHeight - height) / surface.height) * 50,
+          ),
+          width: percentage((newWidth / surface.width) * 100),
+          ...(item.style.height
+            ? { height: percentage((newHeight / surface.height) * 100) }
+            : {}),
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   private _position(id: string, left: number, top: number): void {
     this.dispatchEvent(
       new CustomEvent(CAMERA_ELEMENTS_POSITION_EVENT, {

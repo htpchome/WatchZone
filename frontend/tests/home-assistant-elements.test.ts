@@ -155,6 +155,121 @@ describe("Home Assistant camera elements", () => {
     );
     expect(nativeElementConfig(badge, false).name).toBe("Porch");
   });
+  it("retains badge size and theme preferences outside HA's native configuration", () => {
+    const badge = parseElementsSettings({
+      elements: [
+        {
+          ...icon,
+          type: "state-badge",
+          badge_size: "small",
+          badge_theme: false,
+        },
+      ],
+    }).elements[0]!;
+    const native = nativeElementConfig(badge, false);
+    expect(native).not.toHaveProperty("badge_size");
+    expect(native).not.toHaveProperty("badge_theme");
+    const changed = parseElementsSettings({
+      elements: [
+        reconcileNativeConfig({ ...native, title: "Temperature" }, badge),
+      ],
+    }).elements[0]!;
+    expect(changed.badge_size).toBe("small");
+    expect(changed.badge_theme).toBe(false);
+    expect(changed.title).toBe("Temperature");
+    expect(badge).not.toHaveProperty("title");
+    const renamedType = reconcileNativeConfig(
+      { type: "state-icon", entity: "light.porch" },
+      badge,
+    );
+    expect(renamedType).not.toHaveProperty("badge_size");
+    expect(renamedType).not.toHaveProperty("badge_theme");
+  });
+  it.each([{ badge_size: "huge" }, { badge_theme: "true" }])(
+    "rejects invalid badge presentation settings: %j",
+    (settings) => {
+      expect(() =>
+        parseElementsSettings({
+          elements: [{ ...icon, type: "state-badge", ...settings }],
+        }),
+      ).toThrow(ElementConfigError);
+    },
+  );
+  it("supports em-based native appearance styles", () => {
+    const badge = parseElementsSettings({
+      elements: [
+        {
+          ...icon,
+          type: "state-badge",
+          style: { ...icon.style, "font-size": "1.5em", width: "2.5em" },
+        },
+      ],
+    }).elements[0]!;
+    expect(nativeElementConfig(badge, false).style).toEqual({
+      ...icon.style,
+      "font-size": "1.5em",
+      width: "2.5em",
+    });
+  });
+  it("applies runtime defaults to nested image and badge children without changing editor configuration", () => {
+    const conditional = parseElementsSettings({
+      elements: [
+        {
+          id: "group",
+          type: "conditional",
+          conditions: [],
+          elements: [
+            {
+              id: "image",
+              type: "image",
+              image: "/local/front.jpg",
+              style: { left: "10%", top: "20%" },
+            },
+            {
+              ...icon,
+              type: "state-badge",
+              badge_size: "small",
+              badge_theme: false,
+            },
+          ],
+        },
+      ],
+    }).elements[0]!;
+    const runtime = nativeElementConfig(conditional).elements as Record<
+      string,
+      unknown
+    >[];
+    expect(runtime[0]?.style).toMatchObject({
+      width: "30%",
+      left: "10%",
+      top: "20%",
+    });
+    expect(runtime[1]?.style).toMatchObject({
+      "font-size": "calc(1em * 0.5)",
+      color: "var(--wzc-media-overlay-color)",
+    });
+    const editor = nativeElementConfig(conditional, false).elements as Record<
+      string,
+      unknown
+    >[];
+    expect(editor[0]?.style).not.toHaveProperty("width");
+    expect(editor[1]?.style).toEqual(icon.style);
+    expect(editor[1]).not.toHaveProperty("badge_size");
+    expect(editor[1]).not.toHaveProperty("badge_theme");
+    expect(conditional.elements?.[0]?.style).not.toHaveProperty("width");
+  });
+  it.each([
+    { camera_image: "light.porch" },
+    { camera_image: 3 },
+    { camera_image: "camera.front", camera_view: "invalid" },
+    { camera_image: "camera.front", camera_view: true },
+  ])("rejects invalid camera image settings: %j", (settings) => {
+    expect(() =>
+      parseElementsSettings({
+        elements: [{ id: "camera-image", type: "image", ...settings }],
+      }),
+    ).toThrow(ElementConfigError);
+  });
   it("opens an unnamed badge in HA's editor without null and retains its runtime name suppression", () => {
     const badge = parseElementsSettings({
       elements: [{ ...icon, type: "state-badge", name: null }],

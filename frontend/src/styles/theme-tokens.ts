@@ -9,6 +9,34 @@ export const HA_DIALOG_SCRIM_BACKGROUND_PROPERTY = "--mdc-dialog-scrim-color";
 export const HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY =
   "--ha-dialog-scrim-backdrop-filter";
 
+/** Public HA badge hooks; native shadow contents remain Home Assistant-owned. */
+export function nativeBadgeAppearance(
+  size: "small" | "medium" | "large" = "medium",
+  theme = false,
+  fontSize = "1em",
+): Record<string, string> {
+  const scale = size === "small" ? 0.5 : size === "large" ? 1 : 0.75;
+  return {
+    "font-size": scale === 1 ? fontSize : `calc(${fontSize} * ${scale})`,
+    ...(theme
+      ? {}
+      : {
+          color: "var(--wzc-media-overlay-color)",
+          "--label-badge-background-color":
+            "var(--wzc-media-overlay-background)",
+          "--label-badge-text-color": "var(--wzc-media-overlay-color)",
+          "--ha-label-badge-label-color": "var(--wzc-media-overlay-color)",
+          "--ha-label-badge-color": "var(--wzc-media-overlay-border-color)",
+          ...Object.fromEntries(
+            ["red", "blue", "green", "yellow", "grey"].map((color) => [
+              `--label-badge-${color}`,
+              "var(--wzc-media-overlay-border-color)",
+            ]),
+          ),
+        }),
+  };
+}
+
 /**
  * The only Home Assistant theme boundary in CameraOptics.
  *

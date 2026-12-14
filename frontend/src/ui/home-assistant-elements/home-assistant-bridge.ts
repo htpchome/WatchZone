@@ -1,4 +1,7 @@
 import type { HomeAssistant } from "../../core/home-assistant";
+import { nativeBadgeAppearance } from "../../styles/theme-tokens";
+import { nativeElementConfig, type PictureElement } from "./model";
+import type { LocalizeFunction, TranslationKey } from "../../core/localization";
 
 export interface NativeElement extends HTMLElement {
   delegatedActions?: boolean;
@@ -75,6 +78,7 @@ export function enableNativeActions(element: NativeElement): () => void {
 export function applyElementAppearance(
   element: NativeElement,
   style: Readonly<Record<string, string>>,
+  item?: PictureElement,
 ): void {
   for (const key of [
     "font-size",
@@ -86,6 +90,22 @@ export function applyElementAppearance(
     if (style[key] !== undefined) element.style.setProperty(key, style[key]);
     else element.style.removeProperty(key);
   }
+  if (item?.type === "state-badge") {
+    const defaults = nativeBadgeAppearance();
+    const appearance = nativeBadgeAppearance(
+      item.badge_size as "small" | "medium" | "large" | undefined,
+      item.badge_theme === true,
+      style["font-size"],
+    );
+    for (const key of Object.keys(defaults)) {
+      if (appearance[key] !== undefined)
+        element.style.setProperty(key, appearance[key]);
+      else element.style.removeProperty(key);
+    }
+    // Theme mode inherits the host's text color unless a user supplied one.
+    if (item.badge_theme === true && style.color)
+      element.style.setProperty("color", style.color);
+  }
 }
 
 /** HA owns its mutable copy; native editors must not mutate the pending camera draft. */
@@ -96,4 +116,57 @@ export function setNativeConfig(
 ): void {
   element.hass = hass;
   element.setConfig(structuredClone(config));
+}
+
+/** HA's public image form, restricted to still images supported by this surface. */
+export const imageEditorSchema = [
+  { name: "entity", selector: { entity: {} } },
+  { name: "title", selector: { text: {} } },
+  {
+    name: "interactions",
+    type: "expandable",
+    flatten: true,
+    schema: ["tap_action", "hold_action", "double_tap_action"].map((name) => ({
+      name,
+      selector: {
+        ui_action: {
+          default_action: name === "double_tap_action" ? "none" : "more-info",
+        },
+      },
+      context: { entity_id: "entity", area_id: "area" },
+    })),
+  },
+  {
+    name: "image",
+    selector: {
+      media: {
+        accept: ["image/*"],
+        image_upload: true,
+        hide_content_type: true,
+      },
+    },
+  },
+  { name: "state_image", selector: { object: {} } },
+  { name: "filter", selector: { text: {} } },
+  { name: "state_filter", selector: { object: {} } },
+  { name: "aspect_ratio", selector: { text: {} } },
+  { name: "style", selector: { object: {} } },
+];
+
+export function imageEditorData(item: PictureElement): Record<string, unknown> {
+  const config = structuredClone(nativeElementConfig(item, false));
+  if (typeof config.image === "string")
+    config.image = { media_content_id: config.image };
+  return config;
+}
+
+export function imageEditorLabel(
+  localize: LocalizeFunction,
+  schema: { name: string },
+): string {
+  return localize(
+    schema.name === "interactions"
+      ? "editor.interactions"
+      : (`elements.field.${schema.name}` as TranslationKey),
+  );
 }

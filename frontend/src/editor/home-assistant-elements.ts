@@ -10,6 +10,8 @@ import {
   SORTABLE_LIST_TAG,
   SORTABLE_TILE_TAG,
   SORTABLE_REORDER_EVENT,
+  SEGMENTED_CONTROL_TAG,
+  SEGMENTED_CONTROL_VALUE_EVENT,
 } from "../core/constants";
 import type { CameraConfig, CardConfig } from "../core/config";
 import "./home-assistant-elements-preview";
@@ -22,6 +24,9 @@ import {
 } from "../core/localization";
 import {
   createNativeEditor,
+  imageEditorSchema,
+  imageEditorData,
+  imageEditorLabel,
   setNativeConfig,
   type NativeElement,
 } from "../ui/home-assistant-elements/home-assistant-bridge";
@@ -41,6 +46,7 @@ import {
 } from "../ui/home-assistant-elements/model";
 import "../ui/home-assistant-elements/elements";
 import "../ui/sortable-list";
+import "../ui/segmented-control";
 import type { SortableReorderDetail } from "../ui/sortable-list";
 import { iconPath } from "../ui/icons";
 import { requestElementRemoval } from "./remove-element-dialog";
@@ -48,6 +54,8 @@ import { elementsEditorStyles } from "./home-assistant-elements.styles";
 const elementsTag = unsafeStatic(CAMERA_ELEMENTS_TAG);
 const selectEvent = unsafeStatic(CAMERA_ELEMENTS_SELECT_EVENT);
 const positionEvent = unsafeStatic(CAMERA_ELEMENTS_POSITION_EVENT);
+const segmentedTag = unsafeStatic(SEGMENTED_CONTROL_TAG);
+const segmentedEvent = unsafeStatic(SEGMENTED_CONTROL_VALUE_EVENT);
 
 export class HomeAssistantElementsEditor extends LitElement {
   static properties = {
@@ -80,6 +88,8 @@ export class HomeAssistantElementsEditor extends LitElement {
   private _editorKey?: string;
   private _nativeConfig?: string;
   private _editorGeneration = 0;
+  private readonly _imageLabel = (schema: { name: string }): string =>
+    imageEditorLabel(this.localize, schema);
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("value")) {
       try {
@@ -193,7 +203,7 @@ export class HomeAssistantElementsEditor extends LitElement {
             @${selectEvent}=${(event: CustomEvent<string>) => {
               this._selected = event.detail;
             }}
-            @${positionEvent}=${(event: CustomEvent<{ id: string; left: number; top: number }>) => this._position(event.detail.id, event.detail.left, event.detail.top)}
+            @${positionEvent}=${(event: CustomEvent<{ id: string; left: number; top: number; width?: number; height?: number }>) => this._position(event.detail.id, event.detail.left, event.detail.top, event.detail.width, event.detail.height)}
           ></${elementsTag}>`}
           </div>
           <p class="hint">${this.localize("elements.arrange_help")}</p>
@@ -252,7 +262,52 @@ export class HomeAssistantElementsEditor extends LitElement {
                         </div>`
                       : nothing
                   }
-                  ${selected.type === "state-badge" ? html`<label class="switch-row"><ha-switch aria-label=${this.localize("elements.show_name")} .checked=${selected.show_name ?? selected.name !== null} @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}></ha-switch>${this.localize("elements.show_name")}</label>` : nothing}
+                  ${
+                    selected.type === "state-badge"
+                      ? html`
+                          <label class="switch-row"
+                            ><ha-switch
+                              aria-label=${this.localize("elements.show_name")}
+                              .checked=${selected.show_name ?? selected.name !== null}
+                              @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}
+                            ></ha-switch
+                            >${this.localize("elements.show_name")}</label
+                          >
+                          <label>${this.localize("elements.badge_size")}</label>
+                          ${staticHtml`<${segmentedTag} .label=${this.localize("elements.badge_size")} .value=${selected.badge_size ?? "medium"} .options=${["small", "medium", "large"].map((value) => ({ value, label: this.localize(`elements.size.${value}` as TranslationKey) }))} @${segmentedEvent}=${(
+                            event: CustomEvent<{
+                              value: NonNullable<PictureElement["badge_size"]>;
+                            }>,
+                          ) => {
+                            event.stopPropagation();
+                            this._update(selected.id, {
+                              ...selected,
+                              badge_size: event.detail.value,
+                            });
+                          }}></${segmentedTag}>`}
+                          <label class="switch-row"
+                            ><ha-switch
+                              aria-label=${this.localize("elements.badge_theme")}
+                              .checked=${selected.badge_theme === true}
+                              @change=${(event: Event) => this._update(selected.id, { ...selected, badge_theme: (event.target as HTMLInputElement).checked })}
+                            ></ha-switch
+                            >${this.localize("elements.badge_theme")}</label
+                          >
+                        `
+                      : nothing
+                  }
+                  ${
+                    selected.type === "image"
+                      ? html`
+                          <label
+                            >${this.localize("elements.image_width")}<input
+                              aria-label=${this.localize("elements.image_width")}
+                              .value=${String(selected.style.width ?? "30%")}
+                              @change=${(event: Event) => this._update(selected.id, { ...selected, style: { ...selected.style, width: (event.target as HTMLInputElement).value.trim() || "30%" } })}
+                          /></label>
+                        `
+                      : nothing
+                  }
                   ${
                     selected.type === "conditional"
                       ? html`
@@ -290,14 +345,40 @@ export class HomeAssistantElementsEditor extends LitElement {
                           }
                           ${this._layers(selected.elements ?? [], selected.id)}${this._addMenu(selected.id)}
                         `
-                      : this._native
-                        ? html`<div
-                            class="native-editor"
-                            @config-changed=${this._nativeChanged}
-                          >
-                            ${this._native}
-                          </div>`
-                        : this._basicFields(selected)
+                      : selected.type === "image" && this._native
+                        ? html`<ha-form
+                            class="image-editor"
+                            .hass=${this.hass}
+                            .data=${imageEditorData(selected)}
+                            .schema=${imageEditorSchema}
+                            .computeLabel=${this._imageLabel}
+                            @value-changed=${(
+                              event: CustomEvent<{
+                                value: Record<string, unknown>;
+                              }>,
+                            ) => {
+                              event.stopPropagation();
+                              try {
+                                this._update(
+                                  selected.id,
+                                  reconcileNativeConfig(
+                                    event.detail.value,
+                                    selected,
+                                  ),
+                                );
+                              } catch (error) {
+                                this._error = this._validationMessage(error);
+                              }
+                            }}
+                          ></ha-form>`
+                        : this._native
+                          ? html`<div
+                              class="native-editor"
+                              @config-changed=${this._nativeChanged}
+                            >
+                              ${this._native}
+                            </div>`
+                          : this._basicFields(selected)
                   }
                 </div>`
               : nothing
@@ -418,7 +499,13 @@ export class HomeAssistantElementsEditor extends LitElement {
       ((event.clientY - rect.top) / rect.height) * 100,
     );
   };
-  private _position(id: string, left: number, top: number): void {
+  private _position(
+    id: string,
+    left: number,
+    top: number,
+    width?: number,
+    height?: number,
+  ): void {
     const item = walkElements(this._settings.elements).find(
       (element) => element.id === id,
     );
@@ -429,6 +516,8 @@ export class HomeAssistantElementsEditor extends LitElement {
         ...item.style,
         left: `${Math.round(left * 10) / 10}%`,
         top: `${Math.round(top * 10) / 10}%`,
+        ...(width !== undefined ? { width: `${width}%` } : {}),
+        ...(height !== undefined ? { height: `${height}%` } : {}),
       },
     });
   }
@@ -497,11 +586,7 @@ export class HomeAssistantElementsEditor extends LitElement {
       return this.localize("elements.invalid");
     const item = this._item(error.elementId);
     return this.localize(
-      error.field === "camera_image" || error.field === "camera_view"
-        ? "elements.unsupported_camera_image"
-        : error.position
-          ? "elements.invalid_position"
-          : "elements.invalid_field",
+      error.position ? "elements.invalid_position" : "elements.invalid_field",
       {
         element: item
           ? `${this.localize(`elements.type.${item.type}`)}${item.entity ? ` (${String(item.entity)})` : ""}`

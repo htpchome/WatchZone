@@ -137,7 +137,7 @@ class FormNativeElement extends HTMLElement {
   setConfig() {}
 }
 customElements.define("test-form-native-editor", FormNativeEditor);
-for (const type of ["state-label", "service-button", "state-icon"])
+for (const type of ["state-label", "service-button", "state-icon", "image"])
   customElements.define(
     `hui-${type}-element`,
     class extends FormNativeElement {},
@@ -178,9 +178,11 @@ async function editingForm(type: string, fields: Record<string, unknown> = {}) {
     .shadowRoot!.querySelector<HTMLElement>('.tile-action[aria-label="Edit"]')!
     .click();
   const tag =
-    type === "state-badge"
-      ? "test-delayed-native-editor"
-      : "test-form-native-editor";
+    type === "image"
+      ? "ha-form"
+      : type === "state-badge"
+        ? "test-delayed-native-editor"
+        : "test-form-native-editor";
   if (type === "state-badge") {
     await vi.waitFor(() => expect(deliverEditor).toBeTypeOf("function"));
     deliverEditor!();
@@ -388,4 +390,134 @@ it("loads the new native editor before synchronizing a changed element type", as
   });
   expect(oldWrites).not.toHaveBeenCalled();
   expect(native.isConnected).toBe(false);
+});
+
+it("round-trips badge size and explicit theme false without replacing its native editor", async () => {
+  const { editor, native, changes } = await editingForm("state-badge");
+  const selector = editor.shadowRoot!.querySelector(
+    "wzc-segmented-control",
+  ) as HTMLElement & { value: string };
+  expect(selector.value).toBe("medium");
+  const theme = () =>
+    editor.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
+      'ha-switch[aria-label="Follow theme colors"]',
+    )!;
+  expect(theme().checked).toBe(false);
+  for (const value of ["small", "large", "medium"]) {
+    selector.dispatchEvent(
+      new CustomEvent("wzc-segmented-control-value", {
+        detail: { value },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(
+      (editor.value as { elements: Record<string, unknown>[] }).elements[0]
+        ?.badge_size,
+    ).toBe(value);
+  }
+  for (const checked of [true, false]) {
+    theme().checked = checked;
+    theme().dispatchEvent(new Event("change", { bubbles: true }));
+    await editor.updateComplete;
+    expect(
+      (editor.value as { elements: Record<string, unknown>[] }).elements[0]
+        ?.badge_theme,
+    ).toBe(checked);
+  }
+  native.change({ ...native.config, name: "Kitchen" });
+  await editor.updateComplete;
+  expect(
+    (editor.value as { elements: Record<string, unknown>[] }).elements[0],
+  ).toMatchObject({
+    badge_theme: false,
+    badge_size: "medium",
+    name: "Kitchen",
+  });
+  expect(editor.shadowRoot!.querySelector("test-delayed-native-editor")).toBe(
+    native,
+  );
+  expect(changes.every((change) => change.valid)).toBe(true);
+});
+
+it("commits image width and resize dimensions in the same camera draft", async () => {
+  const { editor, changes } = await editingForm("image", {
+    image: "/local/test.png",
+  });
+  const width = editor.shadowRoot!.querySelector<HTMLInputElement>(
+    'input[aria-label="Image width"]',
+  )!;
+  expect(width.value).toBe("30%");
+  width.value = "25%";
+  width.dispatchEvent(new Event("change", { bubbles: true }));
+  await editor.updateComplete;
+  const canvas = editor.shadowRoot!.querySelector("wzc-camera-elements")!;
+  canvas.dispatchEvent(
+    new CustomEvent("wzc-elements-position", {
+      detail: { id: "edited", left: 60, top: 55, width: 40, height: 35 },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await editor.updateComplete;
+  expect(
+    (editor.value as { elements: Record<string, unknown>[] }).elements[0]
+      ?.style,
+  ).toEqual({ left: "60%", top: "55%", width: "40%", height: "35%" });
+  expect(changes.every((change) => change.valid)).toBe(true);
+});
+
+it("edits still images with HA's public form without camera options or shared mutable drafts", async () => {
+  const { editor, changes } = await editingForm("image", {
+    image: "/local/front.jpg",
+    title: "x",
+    aspect_ratio: "16:9",
+  });
+  const form = editor.shadowRoot!.querySelector("ha-form") as HTMLElement & {
+    schema: unknown;
+    data: Record<string, unknown>;
+    computeLabel: unknown;
+  };
+  const schema = form.schema;
+  const label = form.computeLabel;
+  expect(JSON.stringify(schema)).not.toMatch(/camera_image|camera_view/);
+  expect(JSON.stringify(schema)).toContain('"image_upload":true');
+  expect(JSON.stringify(schema)).toContain('"ui_action"');
+  (form.data.style as Record<string, string>).left = "25%";
+  expect(
+    (editor.value as { elements: { style: { left: string } }[] }).elements[0]
+      ?.style.left,
+  ).toBe("50%");
+  form.dispatchEvent(
+    new CustomEvent("value-changed", {
+      detail: {
+        value: {
+          ...form.data,
+          title: undefined,
+          image: { media_content_id: "/local/updated.jpg" },
+          tap_action: {
+            action: "perform-action",
+            perform_action: "light.turn_on",
+            target: { entity_id: ["light.porch"] },
+          },
+        },
+      },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await editor.updateComplete;
+  const item = (editor.value as { elements: Record<string, unknown>[] })
+    .elements[0]!;
+  expect(item).not.toHaveProperty("title");
+  expect(item.image).toEqual({ media_content_id: "/local/updated.jpg" });
+  expect(item.aspect_ratio).toBe("16:9");
+  expect(item.tap_action).toMatchObject({
+    target: { entity_id: ["light.porch"] },
+  });
+  expect(form.schema).toBe(schema);
+  expect(form.computeLabel).toBe(label);
+  expect(editor.shadowRoot!.querySelector("ha-form")).toBe(form);
+  expect(changes.every((change) => change.valid)).toBe(true);
 });

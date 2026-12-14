@@ -665,5 +665,19 @@
   "elements.invalid_field": "{element}: Invalid or unsupported {field}.",
   "elements.invalid_position": "{element}: {field} must be between 0% and 100%.",
   "elements.delete": "Delete",
-  "elements.unsupported_camera_image": "{element}: Camera images are unsupported. Use an image URL or media source."
+  "elements.badge_size": "Badge size",
+  "elements.size.small": "Small",
+  "elements.size.medium": "Medium",
+  "elements.size.large": "Large",
+  "elements.badge_theme": "Follow theme colors",
+  "elements.image_width": "Image width",
+  "elements.resize_image": "Resize image",
+  "elements.field.state_image": "State images",
+  "elements.field.filter": "Filter",
+  "elements.field.state_filter": "State filters",
+  "elements.field.aspect_ratio": "Aspect ratio",
+  "elements.field.style": "Style",
+  "elements.field.tap_action": "Tap action",
+  "elements.field.hold_action": "Hold action",
+  "elements.field.double_tap_action": "Double-tap action"
 }

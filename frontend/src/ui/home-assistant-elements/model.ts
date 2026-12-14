@@ -1,3 +1,5 @@
+import { nativeBadgeAppearance } from "../../styles/theme-tokens";
+
 /** Validated HA picture elements are content inside one camera surface, not Stage nodes. */
 export const ELEMENT_TYPES = [
   "state-badge",
@@ -15,6 +17,8 @@ export function createElementId(): string {
 export type ElementType = (typeof ELEMENT_TYPES)[number];
 export interface PictureElement {
   readonly show_name?: boolean;
+  readonly badge_size?: "small" | "medium" | "large";
+  readonly badge_theme?: boolean;
   readonly id: string;
   readonly type: ElementType;
   readonly style: Readonly<Record<string, string>>;
@@ -39,6 +43,8 @@ const STYLE_KEYS = new Set([
 const ELEMENT_KEYS = new Set([
   "id",
   "show_name",
+  "badge_size",
+  "badge_theme",
   "type",
   "style",
   "elements",
@@ -185,7 +191,7 @@ export function parseElementsSettings(value: unknown): ElementsSettings {
           ["width", "height", "font-size", "border-radius"].includes(key)
         ) {
           if (
-            !/^\d+(\.\d+)?(px|rem|%)$/.test(raw) ||
+            !/^\d+(\.\d+)?(px|rem|em|%)$/.test(raw) ||
             Number.parseFloat(raw) > 1000
           )
             throw new Error("Invalid element size.");
@@ -203,6 +209,18 @@ export function parseElementsSettings(value: unknown): ElementsSettings {
       field = "show_name";
       if (item.show_name !== undefined && typeof item.show_name !== "boolean")
         throw new Error("Invalid badge name visibility.");
+      field = "badge_size";
+      if (
+        item.badge_size !== undefined &&
+        !["small", "medium", "large"].includes(String(item.badge_size))
+      )
+        throw new Error("Invalid badge size.");
+      field = "badge_theme";
+      if (
+        item.badge_theme !== undefined &&
+        typeof item.badge_theme !== "boolean"
+      )
+        throw new Error("Invalid badge theme preference.");
       field = "image";
       if (item.image !== undefined) {
         const image = item.image;
@@ -288,6 +306,19 @@ export function nativeElementConfig(
   const native: Record<string, unknown> = config;
   delete native.id;
   delete native.show_name;
+  delete native.badge_size;
+  delete native.badge_theme;
+  if (applyBadgeVisibility && element.type === "image")
+    native.style = { width: "30%", ...element.style };
+  if (applyBadgeVisibility && element.type === "state-badge")
+    native.style = {
+      ...element.style,
+      ...nativeBadgeAppearance(
+        element.badge_size,
+        element.badge_theme === true,
+        element.style["font-size"],
+      ),
+    };
   if (element.type === "conditional") delete native.style;
   // HA renders name:null as hidden, but its native editor only accepts optional strings.
   if (
@@ -415,6 +446,12 @@ export function reconcileNativeConfig(
       : previous?.type === "state-badge" && previous.name === null
         ? { show_name: false }
         : {}),
+    ...(config.type === "state-badge" && previous?.badge_size !== undefined
+      ? { badge_size: previous.badge_size }
+      : {}),
+    ...(config.type === "state-badge" && previous?.badge_theme !== undefined
+      ? { badge_theme: previous.badge_theme }
+      : {}),
     id: previous?.id ?? createElementId(),
     type: (config.type === "service-button"
       ? "action-button"
