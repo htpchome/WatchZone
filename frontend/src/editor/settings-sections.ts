@@ -123,6 +123,9 @@ interface RecordedMediaPlayerSettingsOptions extends CommonSectionOptions {
 }
 
 interface ReviewSettingsOptions extends CommonSectionOptions {
+  readonly onReviewDisplayChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
   readonly onActivityThumbnailOutlineModeChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -266,18 +269,13 @@ export function renderCameraOnlySettings(options: CameraOnlySettingsOptions) {
     ])}
     ${
       settings.recent_alerts !== "none"
-        ? renderChoice(
-            "recent_alert_thumbnails",
-            localize("editor.camera_only_thumbnails"),
-            [
-              { value: "static", label: localize("editor.camera_only_static") },
-              {
-                value: "timelapse",
-                label: localize("editor.camera_only_timelapse"),
-              },
-            ],
-            localize("editor.camera_only_timelapse_help"),
-          )
+        ? html`
+            <h4 class="segmented-setting-label">
+              ${localize("editor.camera_only_thumbnails")}
+            </h4>
+            ${renderChoice("recent_activity", localize("editor.camera_only_display"), takeoverOptions(localize))}
+            ${renderChoice("recent_alert_highlight", localize("editor.camera_only_highlight"), takeoverOptions(localize))}
+          `
         : null
     }
   `;
@@ -739,6 +737,7 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
         .value=${config?.event_history_days ?? DEFAULT_EVENT_HISTORY_DAYS}
         @wzc-number-stepper-change=${options.onEventHistoryDaysChange}
       ></wzc-number-stepper>
+      ${renderActivityClassificationMode("review-display", localize("editor.review_display"), localize, config?.review_display ?? "both", options.onReviewDisplayChange, takeoverOptions(localize))}
       ${renderActivityClassificationMode(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),

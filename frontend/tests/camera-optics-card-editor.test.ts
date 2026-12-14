@@ -2857,18 +2857,18 @@ describe("camera-optics-card-editor", () => {
       control("activity-carousel").options.map((option) => option.label),
     ).toEqual(["None", "Overlay Camera", "Open Outside"]);
     expect(section.textContent).toContain("not enough room beside the card");
-    expect(control("recent-alert-thumbnails")).toBeNull();
+    expect(control("recent-alert-highlight")).toBeNull();
     await select("activity-carousel", "outside");
     await select("recent-alerts", "active");
-    await select("recent-alert-thumbnails", "timelapse");
+    await select("recent-alert-highlight", "alerts");
     await select("recent-alerts", "none");
-    expect(control("recent-alert-thumbnails")).toBeNull();
+    expect(control("recent-alert-highlight")).toBeNull();
     await select("recent-alerts", "all");
-    expect(control("recent-alert-thumbnails").value).toBe("timelapse");
+    expect(control("recent-alert-highlight").value).toBe("alerts");
     expect(states.at(-1)?.camera_only).toEqual({
       activity_carousel: "outside",
       recent_alerts: "all",
-      recent_alert_thumbnails: "timelapse",
+      recent_alert_highlight: "alerts",
     });
     expect(changed).not.toHaveBeenCalled();
     expect(preview).toHaveBeenCalled();
@@ -2878,7 +2878,7 @@ describe("camera-optics-card-editor", () => {
     expect(saved.camera_only).toEqual({
       activity_carousel: "outside",
       recent_alerts: "all",
-      recent_alert_thumbnails: "timelapse",
+      recent_alert_highlight: "alerts",
     });
     const reopened = document.createElement(
       "camera-optics-card-editor",
@@ -2902,11 +2902,11 @@ describe("camera-optics-card-editor", () => {
     ).toBe("all");
     expect(
       reopenedSection.querySelector<SegmentedControl>(
-        '[data-setting="camera-only-recent-alert-thumbnails"]',
+        '[data-setting="camera-only-recent-alert-highlight"]',
       )?.value,
-    ).toBe("timelapse");
+    ).toBe("alerts");
     reopened.remove();
-    await select("recent-alert-thumbnails", "static");
+    await select("recent-alert-highlight", "both");
     await select("recent-alerts", "none");
     await select("activity-carousel", "overlay");
     expect(section.hasAttribute("pending")).toBe(false);

@@ -5,7 +5,10 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
-import type { ActivityClassificationMode } from "../../../core/config";
+import type {
+  ReviewDisplayMode,
+  ActivityClassificationMode,
+} from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { StagePresentationClass } from "../../layout";
 import type { ReviewsModule } from "./reviews";
@@ -24,13 +27,13 @@ export interface ReviewsModuleConfig {
   readonly displayObjectBadges: boolean;
   readonly displayZone: boolean;
   readonly historyDays: number;
+  readonly classification: ReviewDisplayMode;
   readonly hoverPreviewEnabled: boolean;
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly targetModuleId: string;
   readonly presentation?: "thumbnail" | "recent-thumbnails";
   readonly recentScope?: "active" | "all";
-  readonly thumbnailMode?: "static" | "timelapse";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -105,11 +108,12 @@ export const moduleDefinition: ModuleDefinition<
     )
       throw new Error("Invalid recent alerts scope.");
     if (
-      source.thumbnailMode !== undefined &&
-      !["static", "timelapse"].includes(String(source.thumbnailMode))
+      source.classification !== undefined &&
+      !["alerts", "detections", "both"].includes(String(source.classification))
     )
-      throw new Error("Invalid recent alerts thumbnail mode.");
+      throw new Error("Invalid review classification.");
     return {
+      classification: (source.classification ?? "both") as ReviewDisplayMode,
       ...(source.presentation === "recent-thumbnails"
         ? {
             presentation: "recent-thumbnails" as const,
@@ -117,10 +121,6 @@ export const moduleDefinition: ModuleDefinition<
               source.recentScope === "all"
                 ? ("all" as const)
                 : ("active" as const),
-            thumbnailMode:
-              source.thumbnailMode === "timelapse"
-                ? ("timelapse" as const)
-                : ("static" as const),
           }
         : {}),
       ...(source.presentation === "thumbnail"
@@ -157,6 +157,7 @@ export const moduleDefinition: ModuleDefinition<
         : context.activityFilter;
     reviews.activityThumbnailOutlineMode = config.activityThumbnailOutlineMode;
     reviews.api = context.api;
+    reviews.classification = config.classification;
     reviews.cameraSelection = context.cameraSelection;
     reviews.displayEventTypeBadges = config.displayEventTypeBadges;
     reviews.displayObjectBadges = config.displayObjectBadges;
@@ -171,7 +172,6 @@ export const moduleDefinition: ModuleDefinition<
     reviews.presentation =
       config.presentation ?? reviewPresentation(context.stagePresentation);
     reviews.recentScope = config.recentScope ?? "active";
-    reviews.thumbnailMode = config.thumbnailMode ?? "static";
     reviews.roundedCorners = config.roundedCorners;
     reviews.shadows = config.shadows;
     reviews.targetModuleId = config.targetModuleId;

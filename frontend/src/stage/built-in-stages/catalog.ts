@@ -241,7 +241,7 @@ function withRecentAlerts(
         targetModuleId: camera.id,
         presentation: "recent-thumbnails",
         recentScope: config.camera_only.recent_alerts,
-        thumbnailMode: config.camera_only.recent_alert_thumbnails,
+        activityThumbnailOutlineMode: config.camera_only.recent_alert_highlight,
       },
     },
     config,
@@ -253,6 +253,7 @@ function withRecentAlerts(
     children: [
       ...root.children,
       {
+        surface: "card-footer",
         grid: {
           column: 1,
           columnSpan: root.columns,
@@ -419,6 +420,11 @@ function hydrateModule(
           : {}),
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
+              classification:
+                "presentation" in moduleConfig &&
+                moduleConfig.presentation === "recent-thumbnails"
+                  ? config.camera_only.recent_activity
+                  : config.review_display,
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
               displayZone: config.display_zone,
@@ -433,7 +439,10 @@ function hydrateModule(
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
               activityThumbnailOutlineMode:
-                config.alert_detection_thumbnail_outline,
+                "presentation" in moduleConfig &&
+                moduleConfig.presentation === "recent-thumbnails"
+                  ? config.camera_only.recent_alert_highlight
+                  : config.alert_detection_thumbnail_outline,
             }
           : {}),
       },

@@ -61,15 +61,19 @@ export type RecordedMediaPlayerType =
 export type CameraLiveMode = "detection" | "alert" | "both" | "always";
 export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
 
+export type ReviewDisplayMode = "alerts" | "detections" | "both";
+
 export interface CameraOnlyConfig {
   readonly activity_carousel: "none" | "overlay" | "outside";
   readonly recent_alerts: "none" | "active" | "all";
-  readonly recent_alert_thumbnails: "static" | "timelapse";
+  readonly recent_alert_highlight: ReviewDisplayMode;
+  readonly recent_activity: ReviewDisplayMode;
 }
 export const DEFAULT_CAMERA_ONLY_CONFIG: CameraOnlyConfig = {
   activity_carousel: "overlay",
   recent_alerts: "none",
-  recent_alert_thumbnails: "static",
+  recent_alert_highlight: "both",
+  recent_activity: "both",
 };
 
 export interface PreviewPageConfig {
@@ -159,6 +163,7 @@ export interface CardConfig {
   readonly event_shadows: boolean;
   readonly event_shadows_phone: boolean;
   readonly event_history_days: number;
+  readonly review_display: ReviewDisplayMode;
   readonly alert_detection_highlight: ActivityHighlightMode;
   readonly alert_detection_thumbnail_outline: ActivityClassificationMode;
   readonly alert_detection_takeover: AlertTakeoverMode;
@@ -290,6 +295,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   }
 
   for (const [key, choices] of [
+    ["review_display", ["alerts", "detections", "both"]],
     ["minimal_camera_live", ["detection", "alert", "both", "always"]],
     ["minimal_camera_snapshot_interval", [5, 10, 30, 60]],
     ["minimal_camera_menu_position", ["top_left", "top_right"]],
@@ -397,6 +403,8 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "display_zone",
   ] as const)
     normalized[key] = source[key] !== false;
+  normalized.review_display = (source.review_display ??
+    "both") as ReviewDisplayMode;
   normalized.event_history_days =
     eventHistoryDays ?? DEFAULT_EVENT_HISTORY_DAYS;
   normalized.alert_detection_highlight =
@@ -946,7 +954,8 @@ function normalizeCameraOnlyConfig(value: unknown): CameraOnlyConfig {
   const choices = {
     activity_carousel: ["none", "overlay", "outside"],
     recent_alerts: ["none", "active", "all"],
-    recent_alert_thumbnails: ["static", "timelapse"],
+    recent_alert_highlight: ["alerts", "detections", "both"],
+    recent_activity: ["alerts", "detections", "both"],
   };
   return Object.fromEntries(
     Object.entries(choices).map(([key, allowed]) => {

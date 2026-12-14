@@ -78,7 +78,7 @@ for (const width of [390, 1100]) {
       '[data-setting="camera-only-recent-alerts"]',
     );
     const thumbnails = section.locator(
-      '[data-setting="camera-only-recent-alert-thumbnails"]',
+      '[data-setting="camera-only-recent-alert-highlight"]',
     );
     await expect(activity.getByRole("radio")).toHaveText([
       "None",
@@ -98,17 +98,18 @@ for (const width of [390, 1100]) {
       .getByRole("radio", { name: "Active Camera", exact: true })
       .click();
     await thumbnails
-      .getByRole("radio", { name: "Timelapse", exact: true })
+      .getByRole("radio", { name: "Alerts", exact: true })
       .click();
-    await expect(section).toContainText("loop automatically");
+    await expect(section).not.toContainText("loop automatically");
     await alerts.getByRole("radio", { name: "None", exact: true }).click();
     await expect(thumbnails).toHaveCount(0);
     await alerts
       .getByRole("radio", { name: "All Cameras", exact: true })
       .click();
-    await expect(
-      thumbnails.locator('[data-value="timelapse"]'),
-    ).toHaveAttribute("aria-checked", "true");
+    await expect(thumbnails.locator('[data-value="alerts"]')).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     await page
       .locator("#camera-only-dialog")
       .getByRole("button", { name: "Save", exact: true })
@@ -126,7 +127,7 @@ for (const width of [390, 1100]) {
       camera_only: {
         activity_carousel: "outside",
         recent_alerts: "all",
-        recent_alert_thumbnails: "timelapse",
+        recent_alert_highlight: "alerts",
       },
     });
     const state = await page.evaluate(() => {
@@ -142,9 +143,7 @@ for (const width of [390, 1100]) {
       };
     });
     expect(state).toEqual({ changes: 0, samePreview: true });
-    await thumbnails
-      .getByRole("radio", { name: "Static", exact: true })
-      .click();
+    await thumbnails.getByRole("radio", { name: "Both", exact: true }).click();
     await alerts.getByRole("radio", { name: "None", exact: true }).click();
     await activity
       .getByRole("radio", { name: "Overlay Camera", exact: true })
@@ -163,3 +162,94 @@ for (const width of [390, 1100]) {
     ).toEqual({ type: "custom:camera-optics-card", stage_type: "camera_only" });
   });
 }
+
+test("Reviews classification commits separately from Camera Only thumbnail policies", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => customElements.get("camera-optics-card"));
+  await page.evaluate(async () => {
+    const ctor = customElements.get(
+      "camera-optics-card",
+    ) as CustomElementConstructor & {
+      getConfigElement(): Promise<
+        HTMLElement & { setConfig(value: unknown): void }
+      >;
+    };
+    const editor = await ctor.getConfigElement();
+    editor.id = "classification-editor";
+    editor.setConfig({
+      type: "custom:camera-optics-card",
+      stage_type: "camera_only",
+      camera_only: {
+        recent_alerts: "all",
+        recent_activity: "detections",
+        recent_alert_highlight: "alerts",
+      },
+    });
+    const dialog = document.createElement(
+      "hui-dialog-edit-card",
+    ) as HTMLElement & { _cardConfig: unknown; _updateDirtyState(): void };
+    dialog.id = "classification-dialog";
+    Object.assign(dialog, {
+      _cardConfig: {
+        type: "custom:camera-optics-card",
+        stage_type: "camera_only",
+        camera_only: {
+          recent_alerts: "all",
+          recent_activity: "detections",
+          recent_alert_highlight: "alerts",
+        },
+      },
+    });
+    dialog._updateDirtyState = () => undefined;
+    const save = document.createElement("button");
+    save.slot = "primaryAction";
+    save.textContent = "Save";
+    dialog.attachShadow({ mode: "open" }).append(editor, save);
+    document.body.append(dialog);
+  });
+  const editor = page.locator("#classification-editor");
+  await editor.locator('[item-key="reviews"] summary').click();
+  const control = editor.locator('[data-setting="review-display"]');
+  await expect(control.getByRole("radio")).toHaveText([
+    "Alerts",
+    "Detections",
+    "Both",
+  ]);
+  await expect(control.locator('[data-value="both"]')).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await control.getByRole("radio", { name: "Alerts", exact: true }).click();
+  await page
+    .locator("#classification-dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  const config = await page
+    .locator("#classification-dialog")
+    .evaluate(
+      (element) =>
+        (element as HTMLElement & { _cardConfig: unknown })._cardConfig,
+    );
+  expect(config).toMatchObject({
+    review_display: "alerts",
+    camera_only: {
+      recent_activity: "detections",
+      recent_alert_highlight: "alerts",
+    },
+  });
+  await editor
+    .locator('[item-key="camera-only-configuration"] summary')
+    .click();
+  await expect(
+    editor.locator(
+      '[data-setting="camera-only-recent-activity"] [data-value="detections"]',
+    ),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    editor.locator(
+      '[data-setting="camera-only-recent-alert-highlight"] [data-value="alerts"]',
+    ),
+  ).toHaveAttribute("aria-checked", "true");
+});

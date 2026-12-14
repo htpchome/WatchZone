@@ -593,6 +593,15 @@ export class CardEditor extends LitElement {
               onActivityThumbnailOutlineModeChange:
                 this._handleActivityThumbnailOutlineModeChange,
               onEventHistoryDaysChange: this._handleEventHistoryDaysChange,
+              onReviewDisplayChange: (event) =>
+                this._handleConfigChange(
+                  new CustomEvent("value-changed", {
+                    detail: {
+                      key: "review_display",
+                      value: event.detail.value,
+                    },
+                  }),
+                ),
             }),
           )}
         </${accordionItemTag}>`

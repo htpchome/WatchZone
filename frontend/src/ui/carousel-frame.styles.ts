@@ -3,6 +3,14 @@ import { responsiveWidths } from "../styles/responsive-widths";
 
 export const carouselFrameStyles = css`
   :host {
+    position: relative;
+    --wzc-carousel-default-width: 220px;
+    --wzc-carousel-action-size: 44px;
+    --wzc-carousel-tab-width: 80px;
+    --wzc-carousel-handle-height: 100px;
+    --wzc-carousel-handle-width: 30px;
+    --wzc-carousel-page-height: 32px;
+    --wzc-carousel-tab-font-size: 0.75rem;
     display: block;
     block-size: 100%;
     min-block-size: 0;
@@ -20,17 +28,10 @@ export const carouselFrameStyles = css`
     display: none !important;
   }
   .frame {
-    --wzc-carousel-default-width: 220px;
     --wzc-carousel-panel-size: var(
       --wzc-carousel-frame-width,
       var(--wzc-carousel-default-width)
     );
-    --wzc-carousel-action-size: 44px;
-    --wzc-carousel-tab-width: 80px;
-    --wzc-carousel-handle-height: 100px;
-    --wzc-carousel-handle-width: 30px;
-    --wzc-carousel-page-height: 32px;
-    --wzc-carousel-tab-font-size: 0.75rem;
     position: relative;
     border-radius: inherit;
     block-size: 100%;
@@ -55,8 +56,7 @@ export const carouselFrameStyles = css`
     inset-inline-end: 100%;
     border-inline-end: 0;
     border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
-    border-start-start-radius: inherit;
-    border-end-start-radius: inherit;
+    border-radius: inherit;
   }
   :host([outside]) .edge {
     inset-inline-start: auto;
@@ -192,6 +192,16 @@ export const carouselFrameStyles = css`
     border-inline-start: 0;
     border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
   }
+  :host([outside]) .overlay-opener {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+    border-inline-start: 0;
+    border-inline-end: 1px solid var(--wzc-media-overlay-border-color);
+    border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
+  }
   .accessories {
     inline-size: var(--wzc-carousel-action-size);
   }
@@ -215,18 +225,21 @@ export const carouselFrameStyles = css`
     }
   }
   @container carousel-frame (max-width: calc(${responsiveWidths.wide} - 1px)) {
-    .frame {
+    .frame,
+    .overlay-opener {
       --wzc-carousel-default-width: 180px;
     }
   }
   @container carousel-frame (max-width: calc(${responsiveWidths.medium} - 1px)) {
-    .frame {
+    .frame,
+    .overlay-opener {
       --wzc-carousel-default-width: 152px;
       --wzc-carousel-tab-width: 72px;
     }
   }
   @container carousel-frame (max-width: ${responsiveWidths.narrow}) {
-    .frame {
+    .frame,
+    .overlay-opener {
       --wzc-carousel-default-width: 136px;
       --wzc-carousel-action-size: 36px;
       --wzc-carousel-tab-width: 64px;
@@ -237,7 +250,8 @@ export const carouselFrameStyles = css`
     }
   }
   @container carousel-frame (max-width: ${responsiveWidths.compact}) {
-    .frame {
+    .frame,
+    .overlay-opener {
       --wzc-carousel-default-width: 120px;
       --wzc-carousel-action-size: 30px;
       --wzc-carousel-tab-width: 60px;

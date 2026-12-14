@@ -26,6 +26,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     card_height_mode: "auto",
     card_height_mode_phone: "auto",
     event_history_days: DEFAULT_EVENT_HISTORY_DAYS,
+    review_display: "both",
     alert_detection_highlight: "both",
     alert_detection_thumbnail_outline: "both",
     minimal_camera_live: "always",

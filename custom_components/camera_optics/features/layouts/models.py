@@ -104,6 +104,7 @@ class StagePlacement:
 
     grid: StageGridArea
     node: StageContainerNode | StageModuleNode | StageStackNode
+    surface: Literal["card-footer"] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +189,7 @@ def _stage_type(value: object) -> StageType:
 def _variant(value: object, name: str) -> StageVariant:
     ids: set[str] = set()
     source = _mapping(value, f"Stage variant {name}")
-    root = _container(source.get("root"), ids)
+    root = _container(source.get("root"), ids, card_root=True)
     nodes = _stage_nodes(root)
     modules = [node for node in nodes if isinstance(node, StageModuleNode)]
     for module in modules:
@@ -214,7 +215,9 @@ def _variant(value: object, name: str) -> StageVariant:
     return StageVariant(root=root)
 
 
-def _container(value: object, ids: set[str]) -> StageContainerNode:
+def _container(
+    value: object, ids: set[str], *, card_root: bool = False
+) -> StageContainerNode:
     source = _mapping(value, "Stage container")
     node_id = _unique_id(source.get("id"), ids)
     children = source.get("children")
@@ -223,15 +226,23 @@ def _container(value: object, ids: set[str]) -> StageContainerNode:
     columns = _positive(source.get("columns"), "Stage columns")
     rows = _rows(source.get("rows"))
     return StageContainerNode(
-        children=tuple(_placement(item, columns, len(rows), ids) for item in children),
+        children=tuple(
+            _placement(item, columns, len(rows), ids, card_root=card_root)
+            for item in children
+        ),
         columns=columns,
         id=node_id,
         rows=rows,
     )
 
 
-def _placement(value: object, columns: int, rows: int, ids: set[str]) -> StagePlacement:
+def _placement(
+    value: object, columns: int, rows: int, ids: set[str], *, card_root: bool = False
+) -> StagePlacement:
     source = _mapping(value, "Stage placement")
+    surface = source.get("surface")
+    if "surface" in source and (not card_root or surface != "card-footer"):
+        raise HomeAssistantError("Invalid card placement surface")
     grid = _mapping(source.get("grid"), "Stage grid area")
     column = _positive(grid.get("column"), "Stage column")
     column_span = _positive(grid.get("columnSpan"), "Stage column span")
@@ -249,6 +260,7 @@ def _placement(value: object, columns: int, rows: int, ids: set[str]) -> StagePl
             row_span=row_span,
         ),
         node=_placement_node(source.get("node"), ids),
+        surface="card-footer" if surface == "card-footer" else None,
     )
 
 
@@ -447,6 +459,8 @@ def _remove_unset_placement_regions(value: object) -> None:
     if isinstance(value, dict):
         if value.get("controlRegion") is None:
             value.pop("controlRegion", None)
+        if "grid" in value and "node" in value and value.get("surface") is None:
+            value.pop("surface", None)
         if value.get("overlayRegion") is None:
             value.pop("overlayRegion", None)
         if value.get("slots") == {}:

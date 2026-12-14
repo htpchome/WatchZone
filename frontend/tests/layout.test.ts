@@ -1747,7 +1747,7 @@ it("Camera Only composes an outside activity stack and independent recent-alert 
     camera_only: {
       activity_carousel: "outside",
       recent_alerts: "all",
-      recent_alert_thumbnails: "timelapse",
+      recent_alert_highlight: "alerts",
     },
   });
   const design = builtInStage(config);
@@ -1765,7 +1765,7 @@ it("Camera Only composes an outside activity stack and independent recent-alert 
     );
     expect(recent).toMatchObject({
       moduleType: "reviews",
-      config: { recentScope: "all", thumbnailMode: "timelapse" },
+      config: { recentScope: "all", activityThumbnailOutlineMode: "alerts" },
     });
     expect(variant.root.rows).toEqual(["fraction", "content"]);
     expect(variant.root.children.at(-1)?.grid).toMatchObject({
@@ -1787,4 +1787,21 @@ it("Camera Only composes an outside activity stack and independent recent-alert 
           "recent-thumbnails",
     ),
   ).toBe(false);
+});
+
+it("preserves an exterior card-footer placement and rejects unsupported surfaces", () => {
+  const design = builtInStage(
+    normalizeCardConfig({
+      stage_type: "camera_only",
+      cameras: [{ entity_id: "camera.front" }],
+      camera_only: { recent_alerts: "all" },
+    }),
+  );
+  expect(validateStageDesign(design)).toEqual(design);
+  const invalid = structuredClone(design) as unknown as {
+    variants: Record<string, { root: { children: { surface?: string }[] } }>;
+  };
+  Object.values(invalid.variants)[0]!.root.children.at(-1)!.surface =
+    "floating";
+  expect(() => validateStageDesign(invalid)).toThrow();
 });

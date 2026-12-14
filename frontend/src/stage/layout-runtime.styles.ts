@@ -132,8 +132,8 @@ export const stageRuntimeStyles = css`
   }
 
   .module-slot.placeable-ready > * {
-    block-size: 100%;
-    min-block-size: 0;
+    block-size: var(--wzc-module-intrinsic-block-size, 100%);
+    min-block-size: var(--wzc-module-intrinsic-block-size, 0px);
   }
 
   .module-placeholder,

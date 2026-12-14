@@ -13,14 +13,15 @@ describe("Camera Only settings", () => {
       expect(toYamlCardConfig(config)).not.toHaveProperty("camera_only");
     }
   });
-  it("round-trips every choice without clearing hidden thumbnail preferences", () => {
+  it("round-trips every choice without clearing hidden highlight preferences", () => {
     for (const activity_carousel of ["none", "overlay", "outside"]) {
       for (const recent_alerts of ["none", "active", "all"]) {
-        for (const recent_alert_thumbnails of ["static", "timelapse"]) {
+        for (const recent_alert_highlight of ["alerts", "detections", "both"]) {
           const camera_only = {
             activity_carousel,
             recent_alerts,
-            recent_alert_thumbnails,
+            recent_alert_highlight,
+            recent_activity: "both",
           };
           const config = normalizeCardConfig({
             stage_type: "camera_only",
@@ -61,9 +62,43 @@ describe("Camera Only settings", () => {
     { activity_carousel: null },
     { recent_alerts: "alerts" },
     { recent_alerts: false },
-    { recent_alert_thumbnails: "video" },
-    { recent_alert_thumbnails: 0 },
+    { recent_alert_highlight: "video" },
+    { recent_alert_highlight: 0 },
   ])("rejects invalid camera_only policy %j", (camera_only) => {
     expect(() => normalizeCardConfig({ camera_only })).toThrow("camera_only");
+  });
+});
+
+describe("independent Review display settings", () => {
+  it("normalizes and persists each policy independently, omitting Both defaults", () => {
+    for (const review_display of ["alerts", "detections", "both"] as const)
+      for (const recent_activity of ["alerts", "detections", "both"] as const) {
+        const config = normalizeCardConfig({
+          review_display,
+          camera_only: { recent_activity },
+        });
+        const saved = toYamlCardConfig(config);
+        expect(saved.review_display).toBe(
+          review_display === "both" ? undefined : review_display,
+        );
+        const reopened = normalizeCardConfig(saved);
+        expect(reopened.review_display).toBe(review_display);
+        expect(reopened.camera_only.recent_activity).toBe(recent_activity);
+        expect(reopened.camera_only.recent_alert_highlight).toBe("both");
+      }
+  });
+  it("rejects invalid classifications and drops the retired automatic-preview choice", () => {
+    expect(() => normalizeCardConfig({ review_display: "off" })).toThrow(
+      "review_display",
+    );
+    expect(() =>
+      normalizeCardConfig({ camera_only: { recent_activity: "off" } }),
+    ).toThrow("recent_activity");
+    const saved = toYamlCardConfig(
+      normalizeCardConfig({
+        camera_only: { recent_alert_thumbnails: "timelapse" },
+      }),
+    );
+    expect(saved).not.toHaveProperty("camera_only");
   });
 });

@@ -75,7 +75,8 @@ test("outside carousel mirrors its frame, retains content and falls back inside 
     .toBe(true);
   const anchor = (await page.locator("#anchor").boundingBox())!;
   const closed = (await frame.locator(".handle").boundingBox())!;
-  expect(closed.x + closed.width).toBeCloseTo(anchor.x, 1);
+  expect(closed.x).toBeCloseTo(anchor.x, 1);
+  expect(closed.x + closed.width).toBeLessThan(anchor.x + anchor.width);
   await frame
     .getByRole("button", { name: "Open activity", exact: true })
     .click();

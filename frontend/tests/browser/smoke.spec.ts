@@ -13349,6 +13349,8 @@ test("camera selection does not recursively republish dirty state", async ({
       cameraDetails.dispatchEvent(new Event("toggle"));
     }
     await editor.updateComplete;
+    while (!editor.shadowRoot?.querySelector(".add-camera"))
+      await new Promise(requestAnimationFrame);
     (editor.shadowRoot?.querySelector(".add-camera") as HTMLElement).click();
     await editor.updateComplete;
     while (!editor.shadowRoot?.querySelector(".camera-editor-dialog"))
@@ -13390,6 +13392,8 @@ test("camera selection does not recursively republish dirty state", async ({
       reopenedCameraDetails.dispatchEvent(new Event("toggle"));
     }
     await reopened.updateComplete;
+    while (!reopened.shadowRoot?.querySelector("wzc-sortable-tile"))
+      await new Promise(requestAnimationFrame);
     const reopenedCamera = reopened.shadowRoot
       ?.querySelector("wzc-sortable-tile")
       ?.getAttribute("item-key");

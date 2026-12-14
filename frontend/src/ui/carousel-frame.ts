@@ -108,92 +108,115 @@ export class CarouselFrame extends LitElement {
     const accessories = this.open
       ? html`<div class="accessories"><slot name="accessories"></slot></div>`
       : nothing;
-    return html`<div
-      class="frame"
-      popover=${this._outside ? "manual" : nothing}
-      @keydown=${(event: KeyboardEvent) => {
-        if (
-          event.defaultPrevented ||
-          event
-            .composedPath()
-            .some((node) => node instanceof HTMLDialogElement && node.open)
-        )
-          return;
-        if (event.key === "Escape" && this.open) {
-          event.preventDefault();
-          this._change(false);
-          this.renderRoot.querySelector<HTMLButtonElement>(".handle")?.focus();
-        }
-      }}
-    >
-      <section class="panel" ?hidden=${!this.open} aria-label=${this.label}>
-        <button
-          class="page previous"
-          type="button"
-          aria-label=${this.previousLabel}
-          title=${this.previousLabel}
-          ?disabled=${!this._viewport?.previous}
-          @click=${() => this._viewport?.page(-1)}
-        >
-          ${renderIcon(this.orientation === "vertical" ? "chevronUp" : "chevronLeft")}
-        </button>
-        <div class="content"><slot></slot></div>
-        <button
-          class="page next"
-          type="button"
-          aria-label=${this.nextLabel}
-          title=${this.nextLabel}
-          ?disabled=${!this._viewport?.next}
-          @click=${() => this._viewport?.page(1)}
-        >
-          ${renderIcon(this.orientation === "vertical" ? "chevronDown" : "chevronRight")}
-        </button>
-      </section>
-      <div class="edge" ?hidden=${!this.open && !this.handleVisible}>
-        ${
-          this.open
-            ? html`
-                <nav
-                  role="tablist"
-                  aria-orientation=${this.orientation}
-                  aria-label=${this.label}
-                >
-                  ${repeat(
-                    this.items,
-                    ({ id }) => id,
-                    (item, index) =>
-                      html`<button
-                        class="tab"
-                        type="button"
-                        role="tab"
-                        aria-selected=${this.open && item.id === this.activeId}
-                        tabindex=${item.id === this.activeId ? 0 : -1}
-                        @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
-                        @click=${() => this._change(true, item.id)}
-                      >
-                        ${item.label}
-                      </button>`,
-                  )}
-                </nav>
-              `
-            : nothing
-        }
-        <div class="edge-actions">
-          ${this.orientation === "vertical" ? accessories : nothing}
+    return html`${
+        this._outside && !this.open && this.handleVisible
+          ? html`<button
+              class="handle overlay-opener"
+              type="button"
+              aria-expanded="false"
+              aria-label=${this.openLabel}
+              title=${this.openLabel}
+              @click=${() => this._change(true)}
+            >
+              ${renderIcon("chevronLeft")}
+            </button>`
+          : nothing
+      }
+      <div
+        class="frame"
+        popover=${this._outside ? "manual" : nothing}
+        @keydown=${(event: KeyboardEvent) => {
+          if (
+            event.defaultPrevented ||
+            event
+              .composedPath()
+              .some((node) => node instanceof HTMLDialogElement && node.open)
+          )
+            return;
+          if (event.key === "Escape" && this.open) {
+            event.preventDefault();
+            this._change(false);
+            this.renderRoot
+              .querySelector<HTMLButtonElement>(".handle")
+              ?.focus();
+          }
+        }}
+      >
+        <section class="panel" ?hidden=${!this.open} aria-label=${this.label}>
           <button
-            class="handle"
+            class="page previous"
             type="button"
-            aria-expanded=${this.open}
-            aria-label=${this.open ? this.closeLabel : this.openLabel}
-            title=${this.open ? this.closeLabel : this.openLabel}
-            @click=${() => this._change(!this.open)}
+            aria-label=${this.previousLabel}
+            title=${this.previousLabel}
+            ?disabled=${!this._viewport?.previous}
+            @click=${() => this._viewport?.page(-1)}
           >
-            ${renderIcon(this.orientation === "vertical" ? (this.open !== this._outside ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+            ${renderIcon(this.orientation === "vertical" ? "chevronUp" : "chevronLeft")}
           </button>
-          ${this.orientation === "horizontal" ? accessories : nothing}
+          <div class="content"><slot></slot></div>
+          <button
+            class="page next"
+            type="button"
+            aria-label=${this.nextLabel}
+            title=${this.nextLabel}
+            ?disabled=${!this._viewport?.next}
+            @click=${() => this._viewport?.page(1)}
+          >
+            ${renderIcon(this.orientation === "vertical" ? "chevronDown" : "chevronRight")}
+          </button>
+        </section>
+        <div
+          class="edge"
+          ?hidden=${!this.open && (!this.handleVisible || this._outside)}
+        >
+          ${
+            this.open
+              ? html`
+                  <nav
+                    role="tablist"
+                    aria-orientation=${this.orientation}
+                    aria-label=${this.label}
+                  >
+                    ${repeat(
+                      this.items,
+                      ({ id }) => id,
+                      (item, index) =>
+                        html`<button
+                          class="tab"
+                          type="button"
+                          role="tab"
+                          aria-selected=${this.open && item.id === this.activeId}
+                          tabindex=${item.id === this.activeId ? 0 : -1}
+                          @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
+                          @click=${() => this._change(true, item.id)}
+                        >
+                          ${item.label}
+                        </button>`,
+                    )}
+                  </nav>
+                `
+              : nothing
+          }
+          <div class="edge-actions">
+            ${this.orientation === "vertical" ? accessories : nothing}
+            ${
+              this._outside && !this.open
+                ? nothing
+                : html`<button
+                    class="handle"
+                    type="button"
+                    aria-expanded=${this.open}
+                    aria-label=${this.open ? this.closeLabel : this.openLabel}
+                    title=${this.open ? this.closeLabel : this.openLabel}
+                    @click=${() => this._change(!this.open)}
+                  >
+                    ${renderIcon(this.orientation === "vertical" ? (this.open !== this._outside ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+                  </button>`
+            }
+            ${this.orientation === "horizontal" ? accessories : nothing}
+          </div>
         </div>
-      </div>
-    </div>`;
+      </div>`;
   }
 
   private _navigate(event: KeyboardEvent, index: number): void {

@@ -1074,15 +1074,28 @@ export const activityListStyles = css`
     block-size: var(--wzc-carousel-item-inline-size, 104px);
     grid-template-rows: minmax(0, 1fr);
   }
-  .viewport.thumbnail-square .thumbnail-footer {
-    position: absolute;
-    inset-inline: 4px;
-    inset-block-end: 4px;
-    padding: 0 2px;
-    background: var(--wzc-media-overlay-background);
-    color: var(--wzc-media-overlay-color);
-    pointer-events: none;
-    z-index: 1;
+  .viewport.thumbnail-square .scroller {
+    padding: 0;
+  }
+  .viewport.thumbnail-square .tile {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+  .viewport.thumbnail-square:not(.square) :is(.tile, .thumbnail-wrap) {
+    border-radius: var(--wzc-radius-medium);
+  }
+  .viewport.thumbnail-square .thumbnail-wrap {
+    aspect-ratio: 1;
+  }
+  .viewport.thumbnail-square .wzc-paged-carousel-track {
+    block-size: 100%;
+  }
+  .viewport.thumbnail-square .day-group {
+    min-block-size: 100%;
+  }
+  .viewport.thumbnail-presentation .day-group.virtualized .tile {
+    inset-block-start: 0;
   }
   .viewport.thumbnail-square .duration {
     display: none;

@@ -158,7 +158,6 @@ export class ActivityList extends LitElement {
     localize: { attribute: false },
     presentation: { reflect: true },
     thumbnailShape: { attribute: false },
-    automaticPreview: { attribute: false, type: Boolean },
     resolveUrl: { attribute: false },
     reviewTiles: { attribute: false, type: Boolean },
     roundedCorners: { attribute: false, type: Boolean },
@@ -181,14 +180,6 @@ export class ActivityList extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public presentation: ActivityListPresentation = "standard";
   public thumbnailShape: "landscape" | "square" = "landscape";
-  public automaticPreview = false;
-  private _automaticObserver?: IntersectionObserver;
-  private _automaticListening = false;
-  private readonly _automaticNodes = new Map<Element, string>();
-  private readonly _visibleAutomaticIds = new Set<string>();
-  private readonly _visibilityChanged = (): void => {
-    this.requestUpdate();
-  };
   public resolveUrl?: (path: string) => string;
   public reviewTiles = false;
   public roundedCorners = true;
@@ -283,7 +274,6 @@ export class ActivityList extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
-    this._syncAutomaticPreviews();
     if (changed.has("items")) {
       this._loadMoreRequested = false;
       this._activeDateKey = undefined;
@@ -334,12 +324,6 @@ export class ActivityList extends LitElement {
   }
 
   public disconnectedCallback(): void {
-    document.removeEventListener("visibilitychange", this._visibilityChanged);
-    this._automaticListening = false;
-    this._automaticObserver?.disconnect();
-    this._automaticObserver = undefined;
-    this._automaticNodes.clear();
-    this._visibleAutomaticIds.clear();
     this._hoveredPreviewId = undefined;
     this._badgeResizeObserver?.disconnect();
     if (this._badgeLayoutFrame !== undefined)
@@ -582,13 +566,15 @@ export class ActivityList extends LitElement {
       ${this._renderThumbnail(item, previewUrl, duration, index)}
       ${
         this.presentation === "thumbnail"
-          ? html`<footer class="thumbnail-footer">
-                <span title=${thumbnailLabel}>${thumbnailLabel}</span>
-                <time datetime=${start.toISOString()}
-                  >${formatHomeAssistantTime(start, this.locale)}</time
-                >
-              </footer>
-              ${this._renderAnalysis(item)}`
+          ? this.thumbnailShape === "square"
+            ? nothing
+            : html`<footer class="thumbnail-footer">
+                  <span title=${thumbnailLabel}>${thumbnailLabel}</span>
+                  <time datetime=${start.toISOString()}
+                    >${formatHomeAssistantTime(start, this.locale)}</time
+                  >
+                </footer>
+                ${this._renderAnalysis(item)}`
           : this._renderStandardContent(
               item,
               start,
@@ -600,79 +586,13 @@ export class ActivityList extends LitElement {
     </article>`;
   }
 
-  private _syncAutomaticPreviews(): void {
-    if (this.automaticPreview !== this._automaticListening) {
-      this._automaticListening = this.automaticPreview;
-      if (this.automaticPreview)
-        document.addEventListener("visibilitychange", this._visibilityChanged);
-      else
-        document.removeEventListener(
-          "visibilitychange",
-          this._visibilityChanged,
-        );
-    }
-    if (
-      !this.automaticPreview ||
-      this.presentation !== "thumbnail" ||
-      typeof IntersectionObserver !== "function"
-    ) {
-      this._automaticObserver?.disconnect();
-      this._automaticObserver = undefined;
-      this._automaticNodes.clear();
-      if (this._visibleAutomaticIds.size) {
-        this._visibleAutomaticIds.clear();
-        this.requestUpdate();
-      }
-      return;
-    }
-    this._automaticObserver ??= new IntersectionObserver(
-      (entries) => {
-        let changed = false;
-        for (const entry of entries) {
-          const id = this._automaticNodes.get(entry.target);
-          if (!id) continue;
-          const visible = entry.isIntersecting && entry.intersectionRatio > 0;
-          if (visible !== this._visibleAutomaticIds.has(id)) {
-            changed = true;
-            if (visible) this._visibleAutomaticIds.add(id);
-            else this._visibleAutomaticIds.delete(id);
-          }
-        }
-        if (changed) this.requestUpdate();
-      },
-      { threshold: [0, 0.01] },
-    );
-    const nodes = new Set(
-      this.renderRoot.querySelectorAll<HTMLElement>(".tile[data-activity-id]"),
-    );
-    for (const [node, id] of this._automaticNodes)
-      if (!nodes.has(node as HTMLElement)) {
-        this._automaticObserver.unobserve(node);
-        this._automaticNodes.delete(node);
-        this._visibleAutomaticIds.delete(id);
-      }
-    for (const node of nodes)
-      if (!this._automaticNodes.has(node)) {
-        this._automaticNodes.set(node, node.dataset.activityId!);
-        this._automaticObserver.observe(node);
-      }
-  }
-
   private _renderThumbnail(
     item: ActivityListItem,
     previewUrl: string | undefined,
     duration: number,
     index: number,
   ) {
-    const automaticUrl =
-      this.automaticPreview &&
-      document.visibilityState !== "hidden" &&
-      this._visibleAutomaticIds.has(item.id) &&
-      item.hoverPreviewUrl &&
-      !this._failedMedia.has(mediaKey(item, item.hoverPreviewUrl))
-        ? item.hoverPreviewUrl
-        : undefined;
-    const source = automaticUrl ?? previewUrl;
+    const source = previewUrl;
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
@@ -691,13 +611,13 @@ export class ActivityList extends LitElement {
                   this.requestUpdate();
                 }}
                 @error=${(event: Event) =>
-                  this._mediaFailed(event, item, source!, !automaticUrl)}
+                  this._mediaFailed(event, item, source!, true)}
               />`
             : nothing
         }
-        <span class="duration">${formatDuration(duration, this.locale)}</span>
+        ${this.thumbnailShape === "square" ? nothing : html`<span class="duration">${formatDuration(duration, this.locale)}</span>`}
         ${
-          item.inProgress
+          item.inProgress && this.thumbnailShape !== "square"
             ? html`<span class="in-progress"
                 >${this.localize("reviews.progress")}</span
               >`

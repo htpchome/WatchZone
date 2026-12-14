@@ -41,6 +41,7 @@ import {
 import {
   activityClassificationModeIncludes,
   type ActivityClassificationMode,
+  type ReviewDisplayMode,
 } from "../../../core/config";
 import type {
   HomeAssistantApi,
@@ -86,12 +87,12 @@ export class ReviewsModule extends LitElement {
     displayObjectBadges: { attribute: false },
     displayZone: { attribute: false },
     historyDays: { attribute: false },
+    classification: { attribute: false },
     hoverPreviewEnabled: { attribute: false, type: Boolean },
     localize: { attribute: false },
     mediaDate: { attribute: false },
     presentation: { reflect: true },
     recentScope: { attribute: false },
-    thumbnailMode: { attribute: false },
     _recentPager: { state: true },
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
@@ -106,13 +107,13 @@ export class ReviewsModule extends LitElement {
   public displayObjectBadges = true;
   public displayZone = true;
   public historyDays = DEFAULT_EVENT_HISTORY_DAYS;
+  public classification: ReviewDisplayMode = "both";
   public hoverPreviewEnabled = true;
   public localize: LocalizeFunction = englishLocalize;
   public mediaDate?: MediaDateContext;
   public presentation: ActivityListPresentation | "recent-thumbnails" =
     "standard";
   public recentScope: "active" | "all" = "active";
-  public thumbnailMode: "static" | "timelapse" = "static";
   private _recentPager?: PagedCarouselHandle;
   private get _recent(): boolean {
     return this.presentation === "recent-thumbnails";
@@ -150,34 +151,52 @@ export class ReviewsModule extends LitElement {
       api: this.api,
       cameraSelection: this.cameraSelection,
       historyDays: this.historyDays,
+      classification:
+        this.classification === "both"
+          ? undefined
+          : this.classification === "alerts"
+            ? "alert"
+            : "detection",
       selectedDate: this._recent ? undefined : this._filter.selectedDate(),
       ...(this._recent ? { scope: this.recentScope, maxItems: 24 } : {}),
       targetModuleId: this.targetModuleId,
       timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
     }),
     (api, entity, options) =>
-      listReviews(
-        api,
-        entity,
-        this._recent
-          ? { ...options, classification: "alert", limit: 24 }
-          : options,
-      ),
+      listReviews(api, entity, {
+        ...options,
+        ...(this.classification === "both"
+          ? {}
+          : {
+              classification:
+                this.classification === "alerts"
+                  ? ("alert" as const)
+                  : ("detection" as const),
+            }),
+        ...(this._recent ? { limit: 24 } : {}),
+      }),
     () =>
       this._toasts.error(this.localize("reviews.load_failed"), {
         key: "reviews-load-failed",
       }),
     "reviews",
     (notification) =>
-      this._recent && notification.review?.classification !== "alert"
+      notification.review &&
+      !activityClassificationModeIncludes(
+        this.classification,
+        notification.review.classification,
+      )
         ? undefined
         : notification.review,
     (state) =>
       this._recent && this.recentScope === "all"
         ? []
         : this._recent
-          ? (state.activeReviews ?? []).filter(
-              (review) => review.classification === "alert",
+          ? (state.activeReviews ?? []).filter((review) =>
+              activityClassificationModeIncludes(
+                this.classification,
+                review.classification,
+              ),
             )
           : (state.activeReviews ?? []),
   );
@@ -328,6 +347,7 @@ export class ReviewsModule extends LitElement {
     const state = this._filter.state;
     const signature = JSON.stringify([
       state.classification,
+      this.classification,
       state.reviewStatus,
       state.labels,
       state.zones,
@@ -355,6 +375,10 @@ export class ReviewsModule extends LitElement {
     const missingMatch = this._index.items.some(
       (review) =>
         !loaded.has(review.id) &&
+        activityClassificationModeIncludes(
+          this.classification,
+          review.classification,
+        ) &&
         this._filter.includesReview({
           classification: review.classification,
           labels: [...review.labels, ...review.sub_labels],
@@ -385,26 +409,35 @@ export class ReviewsModule extends LitElement {
   protected render() {
     const indexedItems = this._recent
       ? []
-      : this._reviewIndex().filter((review) =>
-          this._filter.includesReview({
-            classification: review.classification,
-            labels: [...review.labels, ...review.sub_labels],
-            reviewed: review.reviewed,
-            startTime: review.start_time,
-            zones: review.zones,
-          }),
-        );
-    const items = this._activity.items
-      .filter((review) =>
-        this._recent
-          ? review.classification === "alert"
-          : this._filter.includesReview({
+      : this._reviewIndex().filter(
+          (review) =>
+            activityClassificationModeIncludes(
+              this.classification,
+              review.classification,
+            ) &&
+            this._filter.includesReview({
               classification: review.classification,
               labels: [...review.labels, ...review.sub_labels],
               reviewed: review.reviewed,
               startTime: review.start_time,
               zones: review.zones,
             }),
+        );
+    const items = this._activity.items
+      .filter(
+        (review) =>
+          activityClassificationModeIncludes(
+            this.classification,
+            review.classification,
+          ) &&
+          (this._recent ||
+            this._filter.includesReview({
+              classification: review.classification,
+              labels: [...review.labels, ...review.sub_labels],
+              reviewed: review.reviewed,
+              startTime: review.start_time,
+              zones: review.zones,
+            })),
       )
       .map((review) => this._listItem(review));
     const content = staticHtml`
@@ -425,7 +458,6 @@ export class ReviewsModule extends LitElement {
         .localize=${this.localize}
         .presentation=${this._recent ? "thumbnail" : this.presentation}
         .thumbnailShape=${this._recent ? "square" : "landscape"}
-        .automaticPreview=${this._recent && this.thumbnailMode === "timelapse"}
         .resolveUrl=${this.api?.resolveUrl}
         .roundedCorners=${this.roundedCorners}
         .selectedDate=${this._filter.selectedDate()}
@@ -515,11 +547,9 @@ export class ReviewsModule extends LitElement {
       exportable: true,
       exportPending: this._exports.isPending(review.id),
       ...this._exports.feedback(review.id),
-      hoverPreviewUrl: this._recent
-        ? this.thumbnailMode === "timelapse"
-          ? review.preview_url
-          : null
-        : this.hoverPreviewEnabled && this.presentation !== "thumbnail"
+      hoverPreviewUrl:
+        this._recent ||
+        (this.hoverPreviewEnabled && this.presentation !== "thumbnail")
           ? review.preview_url
           : null,
       id: review.id,

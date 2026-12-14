@@ -133,7 +133,7 @@ describe("reviews module", () => {
     module.api = api;
     module.presentation = "recent-thumbnails";
     module.recentScope = "all";
-    module.thumbnailMode = "timelapse";
+    module.classification = "alerts";
     module.hoverPreviewEnabled = false;
     module.activityFilter = filterContext;
     module.cameraSelection = selection;
@@ -165,9 +165,7 @@ describe("reviews module", () => {
       ACTIVITY_LIST_TAG,
     ) as HTMLElement & {
       items: readonly ActivityListItem[];
-      automaticPreview: boolean;
     };
-    expect(list.automaticPreview).toBe(true);
     expect(list.items[0]?.hoverPreviewUrl).toBe("/review-1-preview.gif");
     expect(publish).not.toHaveBeenCalled();
     expect(
@@ -177,9 +175,7 @@ describe("reviews module", () => {
     ).toBe(true);
     module.recentScope = "active";
     await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalled());
-    module.thumbnailMode = "static";
     await module.updateComplete;
-    expect(list.automaticPreview).toBe(false);
     module.remove();
   });
 
@@ -1287,6 +1283,7 @@ describe("reviews module", () => {
     });
     const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
+    module.classification = "alerts";
     module.activityFilter = filterContext;
     module.mediaDate = dateContext;
     module.cameraSelection = selection;
@@ -1309,6 +1306,11 @@ describe("reviews module", () => {
       expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(10);
     });
 
+    // Classification is filtered before the server page limit. It must not
+    // trigger loading the entire history before scrolling or a narrower filter.
+    expect(callWS).not.toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 50, summary_only: false }),
+    );
     filterContext.toggleLabel("camera.front", "Northern Cardinal");
     await vi.waitFor(() => {
       expect(

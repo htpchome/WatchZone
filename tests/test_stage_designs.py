@@ -580,3 +580,23 @@ def test_carousel_placement_round_trips(placement: str) -> None:
     node["carouselPlacement"] = "below"
     with pytest.raises(HomeAssistantError, match="Invalid carousel placement"):
         validate_stage_design(value)
+
+
+def test_card_footer_surface_round_trips_and_is_root_only() -> None:
+    """Exterior content uses the same validated placeables and renderer."""
+    value = _design()
+    for variant in value["variants"].values():
+        root = variant["root"]
+        root["children"][0]["surface"] = "card-footer"
+    assert validate_stage_design(value).as_json() == value
+    value["variants"]["default"]["root"]["children"][0]["surface"] = "floating"
+    with pytest.raises(HomeAssistantError, match="placement surface"):
+        validate_stage_design(value)
+
+
+def test_placement_surface_cleanup_preserves_module_configuration() -> None:
+    """A generic module's data is not mistaken for optional placement metadata."""
+    value = _design()
+    for variant in value["variants"].values():
+        variant["root"]["children"][0]["node"]["config"]["surface"] = None
+    assert validate_stage_design(value).as_json() == value

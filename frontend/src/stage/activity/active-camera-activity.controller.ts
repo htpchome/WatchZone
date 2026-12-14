@@ -36,6 +36,7 @@ interface ActiveCameraActivityContext {
   readonly api?: HomeAssistantApi;
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
+  readonly classification?: "alert" | "detection";
   readonly selectedDate?: string;
   readonly scope?: "active" | "all";
   readonly maxItems?: number;
@@ -96,6 +97,7 @@ export class ActiveCameraActivityController<
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
+  private _lastClassification?: "alert" | "detection";
   private _lastSelectedDate?: string;
   private _lastTimezone?: string;
   private readonly _updateReconcileTimers = new Set<number>();
@@ -235,8 +237,12 @@ export class ActiveCameraActivityController<
       }
     }
     const apiChanged = context.api?.identity !== this._lastApiIdentity;
+    const classificationChanged =
+      context.classification !== this._lastClassification;
+    this._lastClassification = context.classification;
     const queryChanged =
       apiChanged ||
+      classificationChanged ||
       context.historyDays !== this._lastHistoryDays ||
       context.selectedDate !== this._lastSelectedDate ||
       context.timezone !== this._lastTimezone;
@@ -244,7 +250,7 @@ export class ActiveCameraActivityController<
     this._lastHistoryDays = context.historyDays;
     this._lastSelectedDate = context.selectedDate;
     this._lastTimezone = context.timezone;
-    if (apiChanged) this._recentItemsByScope.clear();
+    if (apiChanged || classificationChanged) this._recentItemsByScope.clear();
     if (!selectionChanged && queryChanged && this._activeEntityIds.length > 0) {
       this._generation += 1;
       this._pageByEntityId.clear();
