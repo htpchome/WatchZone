@@ -21,8 +21,4 @@ export const emptyStateStyles = css`
   .empty-state.no-shadows {
     box-shadow: none;
   }
-  .empty-state svg {
-    inline-size: 2rem;
-    block-size: 2rem;
-  }
 `;

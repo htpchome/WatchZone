@@ -141,12 +141,7 @@ export class RecordingHourlyModule extends LitElement {
                   )}
                 </div>`
               : hours.length === 0
-                ? renderEmptyState(
-                    this._recordings.failed
-                      ? undefined
-                      : this.localize("recordings.empty"),
-                    this,
-                  )
+                ? renderEmptyState(this.localize("recordings.empty"), this)
                 : html`<div
                     class="list"
                     aria-label=${this.localize("recordings.list")}

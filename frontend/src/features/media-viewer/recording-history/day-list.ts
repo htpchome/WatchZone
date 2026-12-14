@@ -48,7 +48,6 @@ export class RecordingDayList extends LitElement {
     onReviews: { attribute: false },
     events: { attribute: false },
     eventsLoading: { attribute: false },
-    eventsFailed: { attribute: false },
     eventsHasMore: { attribute: false },
     loadEvents: { attribute: false },
     eventEntityId: { attribute: false },
@@ -66,7 +65,6 @@ export class RecordingDayList extends LitElement {
   public onReviews?: (reviews: readonly ReviewItem[]) => void;
   public events?: readonly EventItem[];
   public eventsLoading = false;
-  public eventsFailed = false;
   public eventsHasMore = false;
   public loadEvents?: () => void;
   public eventEntityId?: (event: EventItem) => string | undefined;
@@ -279,7 +277,7 @@ export class RecordingDayList extends LitElement {
         (review) => this._renderDetails(review),
       )}
       ${history.reviewsLoading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
-      ${!history.reviewsLoading && !reviews.length ? renderEmptyState(history.reviewsFailed ? undefined : this.localize("reviews.empty"), this.descriptor) : nothing}
+      ${!history.reviewsLoading && !reviews.length ? renderEmptyState(this.localize("reviews.empty"), this.descriptor) : nothing}
       ${
         history.reviewsFailed && this.viewer
           ? html`<p role="status">${this.localize("reviews.load_failed")}</p>
@@ -312,7 +310,7 @@ export class RecordingDayList extends LitElement {
         (event) => this._renderEvent(event),
       )}
       ${loading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
-      ${!loading && !events.length ? renderEmptyState((this.events === undefined ? this._owned.eventsFailed : this.eventsFailed) ? undefined : this.localize("events.empty"), this.descriptor) : nothing}
+      ${!loading && !events.length ? renderEmptyState(this.localize("events.empty"), this.descriptor) : nothing}
       ${
         this._owned.eventsFailed && this.viewer
           ? html`<p role="status">${this.localize("events.load_failed")}</p>

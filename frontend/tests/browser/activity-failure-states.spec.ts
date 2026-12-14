@@ -34,7 +34,12 @@ for (const cameraOnly of [true, false]) {
     const reviews = page.locator("wzc-reviews");
     await expect(reviews.locator(".toast")).toHaveCount(1);
     await expect(reviews.locator(".empty-state")).toBeVisible();
-    await expect(reviews).not.toContainText("No recent review activity");
+    await expect(reviews.locator(".empty-state")).toHaveText(
+      "No recent review activity for this camera.",
+    );
+    await expect(
+      reviews.locator(".empty-state svg, .empty-state ha-icon"),
+    ).toHaveCount(0);
     if (cameraOnly) {
       await page.locator("wzc-carousel-frame .handle").click();
       await page.locator("wzc-camera .viewport").first().hover({ force: true });
@@ -144,6 +149,8 @@ test("empty recording tiles share the configured corners and shadows", async ({
     await page.getByRole("tab", { name, exact: true }).click();
     const tile = page.locator(`${tag} .empty-state`);
     await expect(tile).toBeVisible();
+    await expect(tile).not.toBeEmpty();
+    await expect(tile.locator("svg, ha-icon")).toHaveCount(0);
     await expect(tile).toHaveCSS("border-top-left-radius", "0px");
     await expect(tile).toHaveCSS("box-shadow", "none");
   }

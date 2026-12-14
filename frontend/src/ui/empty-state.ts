@@ -1,10 +1,9 @@
 import { html } from "lit";
-import { renderIcon } from "./icons";
 export { emptyStateStyles } from "./empty-state.styles";
 
-/** One passive media tile; no empty claim is made when its result is unknown. */
+/** The existing empty-list message presented inside one passive activity tile. */
 export function renderEmptyState(
-  message?: string,
+  message: string,
   appearance?: {
     readonly roundedCorners?: boolean;
     readonly shadows?: boolean;
@@ -12,9 +11,8 @@ export function renderEmptyState(
 ) {
   return html`<div
     class=${`empty empty-state${appearance?.roundedCorners === false ? " square" : ""}${appearance?.shadows === false ? " no-shadows" : ""}`}
-    role=${message ? "status" : "presentation"}
-    aria-hidden=${message ? "false" : "true"}
+    role="status"
   >
-    ${message ?? renderIcon("camera")}
+    ${message}
   </div>`;
 }

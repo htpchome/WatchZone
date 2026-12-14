@@ -167,7 +167,7 @@ export class ActivityList extends LitElement {
   public displayObjectBadges = true;
   public displayTypeBadges = true;
   public displayZone = true;
-  public emptyKey: TranslationKey | undefined = "events.empty";
+  public emptyKey: TranslationKey = "events.empty";
   public estimatedDayCount = 0;
   public estimatedItemCount = 0;
   public hasMore = false;
@@ -379,10 +379,7 @@ export class ActivityList extends LitElement {
                     ${this.localize(this.loadingKey)}
                   </span>`
               : this.items.length === 0
-                ? renderEmptyState(
-                    this.emptyKey ? this.localize(this.emptyKey) : undefined,
-                    this,
-                  )
+                ? renderEmptyState(this.localize(this.emptyKey), this)
                 : html`${this._renderList(groups)}${this._unloadedSpace(groups)}`
           }
         </div>

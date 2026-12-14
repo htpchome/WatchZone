@@ -304,7 +304,6 @@ export class RecordingEventsModule extends LitElement {
           .descriptor=${descriptor}
           .events=${items}
           .eventsLoading=${this._activity.loading || facetsLoading}
-          .eventsFailed=${this._activity.failed}
           .eventsHasMore=${this._activity.hasMore}
           .eventEntityId=${this._eventEntityId}
           .eventCameraLabel=${this._eventCameraLabel}

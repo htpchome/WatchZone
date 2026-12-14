@@ -64,7 +64,6 @@ export class ActiveCameraActivityController<
 > implements ReactiveController {
   public items: readonly T[] = [];
   public loading = false;
-  public failed = false;
 
   private _activeEntityId?: string;
   private _activeEntityIds: readonly string[] = [];
@@ -302,7 +301,6 @@ export class ActiveCameraActivityController<
       this._host.requestUpdate();
       return;
     }
-    this.failed = false;
     this._retriedMedia.clear();
     this._pageByEntityId.clear();
     this._stopRefresh();
@@ -380,7 +378,6 @@ export class ActiveCameraActivityController<
       });
       if (generation !== this._generation || scopeKey !== this._activeScopeKey)
         return;
-      this.failed = false;
       if (resetWindow) {
         results.forEach((result, index) => {
           const entityId = entityIds[index];
@@ -428,7 +425,6 @@ export class ActiveCameraActivityController<
       );
     } catch {
       if (generation === this._generation) {
-        this.failed = true;
         this._onError();
       }
     } finally {

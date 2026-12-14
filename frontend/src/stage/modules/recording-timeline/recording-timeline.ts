@@ -233,7 +233,7 @@ export class RecordingTimelineModule extends LitElement {
                 .locale=${this.api?.locale}
               ></wzc-recording-navigation>`
         }
-        ${this._request && this._day.hours.length ? html`<wzc-recording-history class="history-content" .api=${this.api} .localize=${this.localize} .request=${this._request}></wzc-recording-history>` : !this._day.loading ? renderEmptyState(this._day.failed ? undefined : this.localize("recordings.empty"), this) : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
+        ${this._request && this._day.hours.length ? html`<wzc-recording-history class="history-content" .api=${this.api} .localize=${this.localize} .request=${this._request}></wzc-recording-history>` : !this._day.loading ? renderEmptyState(this.localize("recordings.empty"), this) : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
       </div>
       <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>`;
   }

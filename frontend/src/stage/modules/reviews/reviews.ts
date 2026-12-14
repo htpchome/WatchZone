@@ -348,7 +348,7 @@ export class ReviewsModule extends LitElement {
         .displayObjectBadges=${this.displayObjectBadges}
         .displayTypeBadges=${this.displayEventTypeBadges}
         .displayZone=${this.displayZone}
-        .emptyKey=${this._activity.failed ? undefined : "reviews.empty"}
+        .emptyKey=${"reviews.empty"}
         .estimatedDayCount=${activityDates(indexedItems, this.api?.locale).length}
         .estimatedItemCount=${indexedItems.length}
         .hasMore=${this._activity.hasMore}
