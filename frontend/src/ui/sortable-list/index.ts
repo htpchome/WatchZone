@@ -152,10 +152,12 @@ export class SortableTile extends LitElement {
   protected render() {
     return html`<div
       class="tile"
+      part="surface"
       style=${`--wzc-sortable-drag-offset: ${this._offset}px`}
     >
       <button
         class="handle"
+        part="handle"
         type="button"
         aria-label=${this.localize("sortable.reorder")}
         aria-keyshortcuts="ArrowUp ArrowDown"

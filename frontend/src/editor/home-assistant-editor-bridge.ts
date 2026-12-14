@@ -132,6 +132,10 @@ function retainEditorDialog(dialog: HTMLElement, host: HTMLElement): void {
 /** Isolates the narrow Home Assistant edit-dialog compatibility boundary. */
 export class HomeAssistantEditorBridge<T> implements ReactiveController {
   private _dialog?: HomeAssistantEditCardDialog<T>;
+  private readonly _childDialogs = new Set<string>();
+  public get nestedDialogSuspended(): boolean {
+    return this._childDialogs.size > 0;
+  }
   private _nestedScrim?: readonly [InlinePropertyState, InlinePropertyState];
 
   public constructor(
@@ -142,6 +146,8 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
   }
 
   public hostConnected(): void {
+    window.addEventListener("show-dialog", this._showChildDialog, true);
+    window.addEventListener(DIALOG_CLOSED_EVENT, this._childDialogClosed, true);
     this._dialog = this._findDialog();
     if (!this._dialog) return;
     closedEditorDialogs.delete(this._dialog);
@@ -153,6 +159,13 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    window.removeEventListener("show-dialog", this._showChildDialog, true);
+    window.removeEventListener(
+      DIALOG_CLOSED_EVENT,
+      this._childDialogClosed,
+      true,
+    );
+    this._childDialogs.clear();
     this.syncNestedDialogScrim(false);
     const dialog = this._dialog;
     if (dialog) {
@@ -162,6 +175,53 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
       });
     }
     this._dialog = undefined;
+  }
+
+  /** HA target pickers/confirmations live at its dialog root, outside our native task. */
+  private readonly _showChildDialog = (event: Event): void => {
+    const detail = (
+      event as CustomEvent<{
+        dialogTag?: string;
+        dialogImport?: () => Promise<unknown>;
+      }>
+    ).detail;
+    const tag = detail?.dialogTag;
+    // HA's notification manager is non-modal and never publishes dialog-closed.
+    if (
+      !tag ||
+      tag === "notification-manager" ||
+      (!this.nestedDialogSuspended &&
+        !event.composedPath().includes(this._host))
+    )
+      return;
+    const task = this._host.shadowRoot?.querySelector<HTMLDialogElement>(
+      ".camera-editor-dialog",
+    );
+    if (!task?.open && !this.nestedDialogSuspended) return;
+    this._childDialogs.add(tag);
+    const importDialog = detail.dialogImport;
+    if (importDialog)
+      detail.dialogImport = async () => {
+        try {
+          return await importDialog();
+        } catch (error) {
+          this._releaseChildDialog(tag);
+          throw error;
+        }
+      };
+    // HA captures its focus-restoration target synchronously while handling the
+    // same request. Keep the opener focused until that root handler has run.
+    queueMicrotask(() => {
+      if (this._childDialogs.has(tag) && task?.open) task.close();
+    });
+  };
+  private readonly _childDialogClosed = (event: Event): void => {
+    const tag = (event as CustomEvent<{ dialog?: string }>).detail?.dialog;
+    if (tag) this._releaseChildDialog(tag);
+  };
+  private _releaseChildDialog(tag: string): void {
+    if (!this._childDialogs.delete(tag)) return;
+    if (!this.nestedDialogSuspended) this._host.requestUpdate();
   }
 
   /** The topmost task dims both editor and dashboard, without stacking scrims. */

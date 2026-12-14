@@ -64,20 +64,26 @@ export const elementsEditorStyles = css`
     border: 0;
     cursor: pointer;
   }
+  .layers {
+    --wzc-sortable-gap: 0px;
+  }
+  .layers > *::part(surface) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    min-block-size: 60px;
+    gap: 8px;
+  }
+  .layers > *::part(handle) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 4px;
+  }
   .tile-action {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--wzc-radius-small);
-  }
-  .tile-action svg {
-    width: 20px;
-    height: 20px;
-  }
-  button:hover,
-  button[aria-pressed="true"] {
-    background: var(--wzc-color-fill-primary);
+    color: var(--wzc-color-text-2);
   }
   button:focus-visible {
     outline: 2px solid var(--wzc-color-primary);

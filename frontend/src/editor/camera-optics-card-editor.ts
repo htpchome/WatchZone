@@ -332,7 +332,12 @@ export class CardEditor extends LitElement {
       ".camera-editor-dialog",
     );
     if (cameraDialog) {
-      if (this._cameraDraft && !cameraDialog.open) cameraDialog.showModal();
+      if (
+        this._cameraDraft &&
+        !cameraDialog.open &&
+        !this._haEditor.nestedDialogSuspended
+      )
+        cameraDialog.showModal();
       else if (!this._cameraDraft && cameraDialog.open) cameraDialog.close();
     }
     const removeDialog = this.renderRoot.querySelector<HTMLDialogElement>(

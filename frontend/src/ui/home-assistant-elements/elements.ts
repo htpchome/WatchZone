@@ -24,6 +24,7 @@ import {
   elementIsComplete,
   nativeElementConfig,
   parseElementsSettings,
+  runtimeElements,
   walkElements,
   type PictureElement,
   type ElementsSettings,
@@ -114,7 +115,7 @@ export class CameraElements extends LitElement {
       ? walkElements(this._value.elements).filter(
           (item) => item.type !== "conditional",
         )
-      : this._value.elements;
+      : runtimeElements(this._value.elements);
   }
   private _sync(): void {
     const items = this._items();

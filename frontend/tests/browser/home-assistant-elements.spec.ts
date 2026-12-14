@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installElementsDialogFixture } from "./ha-elements-dialog-fixture";
 
 async function install(page: Page, width = 1100) {
   await page.setViewportSize({ width, height: 900 });
@@ -94,6 +95,7 @@ async function install(page: Page, width = 1100) {
     Object.assign(window, { elementChanges: changes });
     document.body.replaceChildren(editor);
   });
+  await installElementsDialogFixture(page);
   return page.locator("#elements-editor");
 }
 
@@ -382,18 +384,18 @@ test("elements have explicit edit navigation, empty entity drafts, sortable stac
   await expect(tiles).toHaveCount(2);
   await tiles.first().getByRole("button", { name: "Reorder item" }).focus();
   await page.keyboard.press("ArrowDown");
-  await expect(tiles.first().locator(".select span")).toHaveText("State Icon");
-  const badge = tiles.filter({ hasText: "State Badge" });
+  await expect(tiles.first().locator(".select span")).toHaveText("State icon");
+  const badge = tiles.filter({ hasText: "State badge" });
   await badge.getByRole("button", { name: "Remove", exact: true }).click();
-  const confirmation = editor.locator("wzc-remove-element-dialog dialog");
-  await expect(confirmation).toBeVisible();
+  const confirmation = page.locator("wzc-remove-element-dialog");
+  await expect(confirmation.getByRole("dialog")).toBeVisible();
   await confirmation.locator('ha-button[appearance="plain"]').click();
-  await expect(confirmation).not.toHaveAttribute("open");
+  await expect(confirmation).toHaveCount(0);
   await expect(tiles).toHaveCount(2);
   await badge.getByRole("button", { name: "Remove", exact: true }).click();
   await confirmation.locator('ha-button[variant="danger"]').click();
   await expect(tiles).toHaveCount(1);
-  await expect(confirmation).not.toHaveAttribute("open");
+  await expect(confirmation).toHaveCount(0);
 });
 
 test("conditional groups use one sortable child list and confirm child removal", async ({
@@ -424,9 +426,40 @@ test("conditional groups use one sortable child list and confirm child removal",
     .click();
   await expect(editor.locator("wzc-sortable-tile")).toHaveCount(1);
   await editor.getByRole("button", { name: "Remove", exact: true }).click();
-  const confirmation = editor.locator("wzc-remove-element-dialog dialog");
-  await expect(confirmation).toBeVisible();
+  const confirmation = page.locator("wzc-remove-element-dialog");
+  await expect(confirmation.getByRole("dialog")).toBeVisible();
   await confirmation.locator('ha-button[variant="danger"]').click();
   await expect(editor.locator("wzc-sortable-tile")).toHaveCount(0);
   await expect(editor.locator("ha-card-conditions-editor")).toHaveCount(1);
+});
+
+test("element rows use native plain styling and never retain a selected fill", async ({
+  page,
+}) => {
+  const editor = await install(page);
+  const tile = editor.locator("wzc-sortable-tile").first();
+  const appearance = () =>
+    tile.evaluate((node) => {
+      const surface = node.shadowRoot!.querySelector(".tile")!;
+      const style = getComputedStyle(surface);
+      return {
+        border: style.borderLeftWidth,
+        background: style.backgroundColor,
+        shadow: style.boxShadow,
+      };
+    });
+  await expect
+    .poll(appearance)
+    .toEqual({ border: "0px", background: "rgba(0, 0, 0, 0)", shadow: "none" });
+  await tile.locator(".select").click();
+  await expect(tile.locator(".select")).not.toHaveAttribute("aria-pressed");
+  await expect
+    .poll(appearance)
+    .toEqual({ border: "0px", background: "rgba(0, 0, 0, 0)", shadow: "none" });
+  await expect(tile.locator('ha-icon-button[aria-label="Edit"]')).toHaveCount(
+    1,
+  );
+  await expect(tile.locator('ha-icon-button[aria-label="Remove"]')).toHaveCount(
+    1,
+  );
 });

@@ -33,7 +33,8 @@ import {
   nativeElementConfig,
   updateElement,
   walkElements,
-  elementIsComplete,
+  missingElementField,
+  ElementConfigError,
   type ElementsSettings,
   type ElementType,
   type PictureElement,
@@ -41,9 +42,8 @@ import {
 import "../ui/home-assistant-elements/elements";
 import "../ui/sortable-list";
 import type { SortableReorderDetail } from "../ui/sortable-list";
-import { renderIcon } from "../ui/icons";
-import "./remove-element-dialog";
-import { REMOVE_ELEMENT_DIALOG_TAG } from "../core/constants";
+import { iconPath } from "../ui/icons";
+import { requestElementRemoval } from "./remove-element-dialog";
 import { elementsEditorStyles } from "./home-assistant-elements.styles";
 const elementsTag = unsafeStatic(CAMERA_ELEMENTS_TAG);
 const selectEvent = unsafeStatic(CAMERA_ELEMENTS_SELECT_EVENT);
@@ -60,7 +60,6 @@ export class HomeAssistantElementsEditor extends LitElement {
     arranging: { type: Boolean, reflect: true },
     _selected: { state: true },
     _editing: { state: true },
-    _removing: { state: true },
     _native: { state: true },
     _error: { state: true },
   };
@@ -79,14 +78,15 @@ export class HomeAssistantElementsEditor extends LitElement {
   private _error = "";
   private _settings: ElementsSettings = { visibility: "always", elements: [] };
   private _editorKey?: string;
+  private _nativeConfig?: string;
   private _editorGeneration = 0;
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("value")) {
       try {
         this._settings = parseElementsSettings(this.value);
         this._error = "";
-      } catch {
-        this._error = this.localize("elements.invalid");
+      } catch (error) {
+        this._error = this._validationMessage(error);
         this.dispatchEvent(
           new CustomEvent(CAMERA_ELEMENTS_CHANGE_EVENT, {
             detail: { value: this.value, valid: false },
@@ -98,18 +98,21 @@ export class HomeAssistantElementsEditor extends LitElement {
     }
     if (changed.has("hass") && this._native) this._native.hass = this.hass;
     const selected = this._editing ? this._item(this._editing) : undefined;
-    if (changed.has("value") && selected && this._native)
-      setNativeConfig(
-        this._native,
-        nativeElementConfig(selected, false),
-        this.hass,
-      );
     const key = selected ? `${selected.id}:${selected.type}` : undefined;
     if (this.isConnected && key !== this._editorKey) {
       this._editorKey = key;
       this._loadEditor(selected);
-    }
+    } else if (changed.has("value") && selected) this._syncNative(selected);
   }
+  private _syncNative(item: PictureElement): void {
+    if (!this._native) return;
+    const config = nativeElementConfig(item, false);
+    const signature = JSON.stringify(config);
+    if (signature === this._nativeConfig) return;
+    setNativeConfig(this._native, config, this.hass);
+    this._nativeConfig = signature;
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
@@ -125,6 +128,7 @@ export class HomeAssistantElementsEditor extends LitElement {
   }
   private _loadEditor(item?: PictureElement): void {
     this._native = undefined;
+    this._nativeConfig = undefined;
     const generation = ++this._editorGeneration;
     if (!item) return;
     const config = nativeElementConfig(item, false);
@@ -132,14 +136,9 @@ export class HomeAssistantElementsEditor extends LitElement {
       .then((editor) => {
         if (generation === this._editorGeneration && this.isConnected) {
           const current = this._item(this._editing);
-          if (editor && current) {
-            setNativeConfig(
-              editor,
-              nativeElementConfig(current, false),
-              this.hass,
-            );
-          }
           this._native = editor;
+          this._nativeConfig = JSON.stringify(config);
+          if (current) this._syncNative(current);
         }
       })
       .catch(() => {
@@ -223,6 +222,7 @@ export class HomeAssistantElementsEditor extends LitElement {
           ${
             selected
               ? html`<div class="fields">
+                  ${this._incompleteMessage(selected) ? html`<p class="hint" role="status">${this._incompleteMessage(selected)}</p>` : nothing}
                   ${
                     selected.type !== "conditional"
                       ? html`<div class="position">
@@ -250,9 +250,7 @@ export class HomeAssistantElementsEditor extends LitElement {
                               /></label>`,
                           )}
                         </div>`
-                      : html`<p class="hint">
-                          ${this.localize("elements.conditional_help")}
-                        </p>`
+                      : nothing
                   }
                   ${selected.type === "state-badge" ? html`<label class="switch-row"><ha-switch aria-label=${this.localize("elements.show_name")} .checked=${selected.show_name ?? selected.name !== null} @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}></ha-switch>${this.localize("elements.show_name")}</label>` : nothing}
                   ${
@@ -302,18 +300,10 @@ export class HomeAssistantElementsEditor extends LitElement {
                         : this._basicFields(selected)
                   }
                 </div>`
-              : this._settings.elements.length
-                ? nothing
-                : html`<p class="hint">${this.localize("elements.empty")}</p>`
+              : nothing
           }
         </section>
-      </div>
-      ${staticHtml`<${unsafeStatic(REMOVE_ELEMENT_DIALOG_TAG)} .active=${Boolean(this._removing)} .localize=${this.localize}
-        .elementName=${this._removing ? this.localize(`elements.type.${this._removing.type}`) : ""}
-        .onCancel=${() => {
-          this._removing = undefined;
-        }} .onConfirm=${this._remove}
-      ></${unsafeStatic(REMOVE_ELEMENT_DIALOG_TAG)}>`}`;
+      </div> `;
   }
   private _layers(items: readonly PictureElement[], parentId?: string) {
     return staticHtml`<${unsafeStatic(SORTABLE_LIST_TAG)} class="layers"
@@ -336,19 +326,28 @@ export class HomeAssistantElementsEditor extends LitElement {
         (
           item,
         ) => staticHtml`<${unsafeStatic(SORTABLE_TILE_TAG)} .itemKey=${item.id} .localize=${this.localize}>
-        <button type="button" class="select" aria-pressed=${String(this._selected === item.id)} @click=${() => {
+        <button type="button" class="select" @click=${() => {
           this._selected = item.id;
         }}>
           <span>${this.localize(`elements.type.${item.type}`)}</span>
-          <small>${typeof item.entity === "string" && item.entity ? item.entity : typeof item.title === "string" ? item.title : ""}</small>
+          <small title=${this._incompleteMessage(item) ?? ""}>${this._incompleteMessage(item) ?? (typeof item.entity === "string" && item.entity ? item.entity : typeof item.title === "string" ? item.title : "")}</small>
         </button>
-        <button slot="actions" class="tile-action" type="button" aria-label=${this.localize("common.edit")} @click=${() => {
+        <ha-icon-button slot="actions" class="tile-action" .path=${iconPath("close")} .label=${this.localize("common.remove")} aria-label=${this.localize("common.remove")} @click=${() => {
+          this._removing = item;
+          requestElementRemoval(this, {
+            name: this.localize(`elements.type.${item.type}`),
+            localize: this.localize,
+            confirm: this._remove,
+            cancel: () => {
+              this._removing = undefined;
+            },
+          });
+        }}></ha-icon-button>
+        <ha-icon-button slot="actions" class="tile-action" .path=${iconPath("edit")} .label=${this.localize("common.edit")} aria-label=${this.localize("common.edit")} @click=${() => {
           this._selected = item.id;
           this._editing = item.id;
-        }}>${renderIcon("edit")}</button>
-        <button slot="actions" class="tile-action" type="button" aria-label=${this.localize("common.remove")} @click=${() => {
-          this._removing = item;
-        }}>${renderIcon("remove")}</button>
+        }}></ha-icon-button>
+
       </${unsafeStatic(SORTABLE_TILE_TAG)}>`,
       )}
     </${unsafeStatic(SORTABLE_LIST_TAG)}>`;
@@ -470,10 +469,14 @@ export class HomeAssistantElementsEditor extends LitElement {
     event.stopPropagation();
     const selected = this._editing ? this._item(this._editing) : undefined;
     if (!selected || !event.detail.config) return;
-    this._update(
-      selected.id,
-      reconcileNativeConfig(event.detail.config, selected),
-    );
+    try {
+      this._update(
+        selected.id,
+        reconcileNativeConfig(event.detail.config, selected),
+      );
+    } catch (error) {
+      this._error = this._validationMessage(error);
+    }
   };
   private _update(id: string, value: PictureElement): void {
     this._commit({
@@ -481,14 +484,40 @@ export class HomeAssistantElementsEditor extends LitElement {
       elements: updateElement(this._settings.elements, id, () => value),
     });
   }
+  private _incompleteMessage(item: PictureElement): string | undefined {
+    const field = missingElementField(item);
+    return field
+      ? this.localize("elements.incomplete", {
+          field: this.localize(`elements.field.${field}` as TranslationKey),
+        })
+      : undefined;
+  }
+  private _validationMessage(error: unknown): string {
+    if (!(error instanceof ElementConfigError))
+      return this.localize("elements.invalid");
+    const item = this._item(error.elementId);
+    return this.localize(
+      error.field === "camera_image" || error.field === "camera_view"
+        ? "elements.unsupported_camera_image"
+        : error.position
+          ? "elements.invalid_position"
+          : "elements.invalid_field",
+      {
+        element: item
+          ? `${this.localize(`elements.type.${item.type}`)}${item.entity ? ` (${String(item.entity)})` : ""}`
+          : this.localize("elements.heading"),
+        field: error.field,
+      },
+    );
+  }
   private _commit(value: ElementsSettings): void {
     let valid = false;
     try {
       this._settings = parseElementsSettings(value);
       this._error = "";
-      valid = this._settings.elements.every(elementIsComplete);
-    } catch {
-      this._error = this.localize("elements.invalid");
+      valid = true;
+    } catch (error) {
+      this._error = this._validationMessage(error);
     }
     this.value = value;
     this.requestUpdate();
