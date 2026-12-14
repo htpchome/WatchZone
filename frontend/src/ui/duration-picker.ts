@@ -117,7 +117,7 @@ export class DurationPicker extends LitElement {
   private _chevron(unit: Unit, direction: -1 | 1, unitLabel: string) {
     const next = this._bounded(this.value) + direction * this._step(unit);
     const label = this.localize(
-      direction === 1 ? "duration_picker.increase" : "duration_picker.decrease",
+      direction === 1 ? "common.increase" : "common.decrease",
       { unit: unitLabel },
     );
     return html`<button

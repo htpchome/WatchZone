@@ -51,7 +51,7 @@ import type {
 } from "../../../ui/activity-list";
 import "../../../ui/activity-list";
 import { openRecordedMedia } from "../../../core/recorded-media";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import { reviewsStyles } from "./reviews.styles";
 import type { ReviewAnalysis } from "./review-analysis-dialog";
 import type { ReviewExportConfirmation } from "./review-export-dialog";
@@ -105,7 +105,9 @@ export class ReviewsModule extends LitElement {
   public shadows = true;
   public targetModuleId = "";
 
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () =>
+    this._activity.activeEntityIds.join("\u0000"),
+  );
   private _analysis?: ReviewAnalysis;
   private _publishedActivity?: readonly ReviewItem[];
   private _publishedIndex?: readonly ReviewIndexItem[];
@@ -155,7 +157,7 @@ export class ReviewsModule extends LitElement {
     }),
     () =>
       this._toasts.error(this.localize("reviews.load_failed"), {
-        key: "review-index-load-failed",
+        key: "reviews-load-failed",
       }),
   );
   private readonly _download = new ReviewDownloadController(
@@ -346,7 +348,7 @@ export class ReviewsModule extends LitElement {
         .displayObjectBadges=${this.displayObjectBadges}
         .displayTypeBadges=${this.displayEventTypeBadges}
         .displayZone=${this.displayZone}
-        .emptyKey=${"reviews.empty"}
+        .emptyKey=${this._activity.failed ? undefined : "reviews.empty"}
         .estimatedDayCount=${activityDates(indexedItems, this.api?.locale).length}
         .estimatedItemCount=${indexedItems.length}
         .hasMore=${this._activity.hasMore}

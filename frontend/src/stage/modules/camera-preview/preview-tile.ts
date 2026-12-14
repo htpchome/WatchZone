@@ -113,7 +113,8 @@ export class PreviewTile extends LitElement {
     >
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
-          .active=${this.visible && this.live} .available=${this.visible && this.live && !this._session.failed}
+          .active=${this.visible && this.live} .available=${this.visible && this.live && this._runtime.snapshot?.available !== false && !this._session.failed}
+          .missing=${this._runtime.snapshot?.missing === true}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
           .idleSourceLabel=${!this.live || this._session.failed ? this.localize("preview.snapshot") : undefined}
@@ -132,7 +133,7 @@ export class PreviewTile extends LitElement {
           aria-label=${this.label}
           @click=${this._open}
         ></button>
-        ${this._session.failed || this._snapshot.failed ? html`<span class="status" role="status">${this.localize(this._session.failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
+        ${!this._runtime.snapshot?.missing && (this._session.failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(this._session.failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
       </div>
       ${
         this.showMeta

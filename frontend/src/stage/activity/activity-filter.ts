@@ -106,6 +106,7 @@ export class ActivityFilter extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this._syncSelection();
   }
 
   public disconnectedCallback(): void {
@@ -113,6 +114,10 @@ export class ActivityFilter extends LitElement {
     this._unsubscribeSelection?.();
     this._unsubscribeFilter = undefined;
     this._unsubscribeSelection = undefined;
+    this._subscribedSelection = undefined;
+    this._subscribedContext = undefined;
+    this._subscribedTarget = "";
+    this._open = false;
     this._bottomSheet.disconnect();
     super.disconnectedCallback();
   }

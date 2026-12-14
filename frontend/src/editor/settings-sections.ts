@@ -24,6 +24,7 @@ import type {
   SegmentedControlOption,
   SegmentedControlValueDetail,
 } from "../ui/segmented-control";
+import "../ui/number-stepper";
 import { booleanControlValueChanged } from "./boolean-control";
 
 export type BooleanConfigFlag =
@@ -126,15 +127,6 @@ interface ReviewSettingsOptions extends CommonSectionOptions {
   readonly onEventHistoryDaysChange: (event: ValueChangedEvent) => void;
 }
 
-const REVIEW_HISTORY_DAYS_SELECTOR = {
-  number: {
-    max: MAX_EVENT_HISTORY_DAYS,
-    min: MIN_EVENT_HISTORY_DAYS,
-    mode: "slider",
-    slider_ticks: true,
-    step: 1,
-  },
-} as const;
 const generalInfoTag = unsafeStatic(EDITOR_GENERAL_INFO_TAG);
 const heightSelectorTag = unsafeStatic(EDITOR_HEIGHT_SELECTOR_TAG);
 
@@ -143,6 +135,7 @@ function renderBooleanOption(
   key: BooleanConfigFlag,
   label: string,
   value: boolean,
+  description?: string,
 ) {
   return html`<div class="boolean-row">
     <ha-switch
@@ -152,9 +145,21 @@ function renderBooleanOption(
       .checked=${value}
       @change=${booleanControlValueChanged}
       @value-changed=${options.onChange}
-      ><span class="boolean-label">${label}</span></ha-switch
+      ><span class="boolean-label"
+        >${label}${description ? html`<small class="boolean-description">${description}</small>` : null}</span
+      ></ha-switch
     >
   </div>`;
+}
+
+function renderVideoBackgroundOption(options: CommonSectionOptions) {
+  return renderBooleanOption(
+    options,
+    "use_theme_video_background",
+    options.localize("editor.use_theme_video_background"),
+    options.config?.use_theme_video_background === true,
+    options.localize("editor.use_theme_video_background_description"),
+  );
 }
 
 function renderActivityClassificationMode(
@@ -366,12 +371,6 @@ export function renderGeneralSettings(options: GeneralSettingsOptions) {
       @input=${options.onTitleInput}
       @change=${options.onTitleChange}
     ></ha-input>
-    ${renderBooleanOption(
-      options,
-      "use_theme_video_background",
-      options.localize("editor.use_theme_video_background"),
-      options.config?.use_theme_video_background === true,
-    )}
   `;
 }
 
@@ -516,6 +515,7 @@ export function renderMinimalCameraSettings(
         localize("editor.minimal_camera_show_source_label"),
         config?.minimal_camera_show_source_label !== false,
       )}
+      ${renderVideoBackgroundOption(options)}
     </div>`;
 }
 
@@ -529,12 +529,6 @@ export function renderLiveMediaPlayerSettings(
     { label: localize("editor.ptz_overlay_side_drawer"), value: "side_drawer" },
   ];
   return html`
-    ${renderBooleanOption(
-      options,
-      "camera_switcher_overlay",
-      localize("editor.camera_switcher_overlay"),
-      config?.camera_switcher_overlay === true,
-    )}
     ${renderActivityClassificationMode(
       "alert-detection-highlight",
       localize("editor.alert_detection_highlight"),
@@ -613,6 +607,16 @@ export function renderLiveMediaPlayerSettings(
         @wzc-segmented-control-value=${options.onSlideAdvanceTimeChange}
       ></wzc-segmented-control>
     </div>
+    <div class="divided-settings-list live-settings-toggles">
+      ${renderBooleanOption(
+        options,
+        "camera_switcher_overlay",
+        localize("editor.camera_switcher_overlay"),
+        config?.camera_switcher_overlay === true,
+        localize("editor.camera_switcher_overlay_description"),
+      )}
+      ${renderVideoBackgroundOption(options)}
+    </div>
   `;
 }
 
@@ -661,13 +665,14 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
   const { config, localize } = options;
   return html`
     <div class="review-settings-list">
-      <ha-selector
-        label=${localize("editor.event_history_days")}
-        .hass=${options.hass}
-        .selector=${REVIEW_HISTORY_DAYS_SELECTOR}
+      <wzc-number-stepper
+        .label=${localize("editor.event_history_days")}
+        .localize=${localize}
+        .min=${MIN_EVENT_HISTORY_DAYS}
+        .max=${MAX_EVENT_HISTORY_DAYS}
         .value=${config?.event_history_days ?? DEFAULT_EVENT_HISTORY_DAYS}
-        @value-changed=${options.onEventHistoryDaysChange}
-      ></ha-selector>
+        @wzc-number-stepper-change=${options.onEventHistoryDaysChange}
+      ></wzc-number-stepper>
       ${renderActivityClassificationMode(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),

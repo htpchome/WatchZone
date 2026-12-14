@@ -49,7 +49,10 @@ import { mediaTransportLabel } from "../../camera-presentation/live/source-label
 import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
-import { renderCameraSuspendedPresentation } from "../../camera-presentation/suspended-presentation";
+import {
+  renderCameraMissingPresentation,
+  renderCameraSuspendedPresentation,
+} from "../../camera-presentation/suspended-presentation";
 import { cameraMinimalStyles } from "./camera-minimal.styles";
 import {
   motionDurations,
@@ -312,6 +315,7 @@ export class CameraMinimalModule extends LitElement {
         @pointerleave=${this._menuVisibility.handlePointerLeave}
       >
         <div class="media">
+          ${!selected && !suspended && this._runtime.snapshot?.missing ? renderCameraMissingPresentation(this.localize) : nothing}
           ${
             suspended
               ? renderCameraSuspendedPresentation(this.localize)

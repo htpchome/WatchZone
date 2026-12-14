@@ -1,6 +1,9 @@
+import { emptyStateStyles } from "./empty-state.styles";
 import { css } from "lit";
 export const recordingHistoryListStyles = css`
+  ${emptyStateStyles}
   :host {
+    position: relative;
     display: flex;
     flex-direction: column;
     block-size: 100%;

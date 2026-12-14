@@ -17,7 +17,7 @@ import type { ActivityFilterContext } from "../../activity/activity-filter-conte
 import type { CameraSessionContext } from "../../camera-session-context";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { MediaDateContext } from "../../media-date-context";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import "../../../ui/recording-navigation";
 import { recordingDetailsStyles } from "./recording-details.styles";
 
@@ -50,7 +50,9 @@ export class RecordingDetailsModule extends LitElement {
   private _ready = false;
   private _loading = false;
   private _generation = 0;
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () =>
+    this._day.activeEntityIds.join("\u0000"),
+  );
   private readonly _day = new RecordingDayController(
     this,
     () => ({

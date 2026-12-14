@@ -411,3 +411,61 @@ async def test_camera_runtime_resolver_is_provider_extensible(
         assert service._provider("camera.garden") is provider  # noqa: SLF001
         unregister()
         assert service._provider("camera.garden") is None  # noqa: SLF001
+
+
+async def test_missing_camera_is_confirmed_only_after_startup_and_registry_check(
+    hass: HomeAssistant,
+) -> None:
+    """Absence during startup or a registered unavailable camera is not deletion."""
+    from homeassistant.core import CoreState
+
+    hass.set_state(CoreState.starting)
+    service = CameraRuntimeService(hass)
+    registry = SimpleNamespace(async_get=Mock(return_value=None))
+    with patch(
+        "custom_components.camera_optics.features.camera_runtime.er.async_get",
+        return_value=registry,
+    ):
+        assert (await service.async_snapshot("camera.removed")).missing is False
+        hass.set_state(CoreState.running)
+        assert (await service.async_snapshot("camera.removed")).missing is True
+        registry.async_get.return_value = SimpleNamespace(platform="unloaded")
+        assert (await service.async_snapshot("camera.removed")).missing is False
+        registry.async_get.return_value = None
+        hass.states.async_set("camera.removed", "unavailable")
+        assert (await service.async_snapshot("camera.removed")).missing is False
+    await service.async_close()
+
+
+async def test_registry_removal_refreshes_missing_status_and_restoration_clears_it(
+    hass: HomeAssistant,
+) -> None:
+    """A state-removal event can precede removal from the entity registry."""
+    from homeassistant.helpers import entity_registry as er
+
+    service = CameraRuntimeService(hass)
+    registry = SimpleNamespace(
+        async_get=Mock(return_value=SimpleNamespace(platform="unloaded"))
+    )
+    observed: list[CameraRuntimeSnapshot] = []
+    with patch(
+        "custom_components.camera_optics.features.camera_runtime.er.async_get",
+        return_value=registry,
+    ):
+        initial = await service.async_snapshot("camera.removed")
+        assert initial.missing is False
+        unsubscribe = service.async_subscribe(
+            "camera.removed", observed.append, initial
+        )
+        registry.async_get.return_value = None
+        hass.bus.async_fire(
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+            {"action": "remove", "entity_id": "camera.removed"},
+        )
+        await hass.async_block_till_done()
+        assert observed[-1].missing is True
+        hass.states.async_set("camera.removed", "streaming")
+        await hass.async_block_till_done()
+        assert observed[-1].missing is False
+        unsubscribe()
+    await service.async_close()

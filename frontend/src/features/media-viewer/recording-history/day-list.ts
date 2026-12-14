@@ -1,3 +1,5 @@
+import { renderEmptyState } from "../../../ui/empty-state";
+import { ScopedToastManager } from "../../../ui/toast/scoped-manager";
 import { html, LitElement, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -46,6 +48,7 @@ export class RecordingDayList extends LitElement {
     onReviews: { attribute: false },
     events: { attribute: false },
     eventsLoading: { attribute: false },
+    eventsFailed: { attribute: false },
     eventsHasMore: { attribute: false },
     loadEvents: { attribute: false },
     eventEntityId: { attribute: false },
@@ -63,6 +66,7 @@ export class RecordingDayList extends LitElement {
   public onReviews?: (reviews: readonly ReviewItem[]) => void;
   public events?: readonly EventItem[];
   public eventsLoading = false;
+  public eventsFailed = false;
   public eventsHasMore = false;
   public loadEvents?: () => void;
   public eventEntityId?: (event: EventItem) => string | undefined;
@@ -79,6 +83,8 @@ export class RecordingDayList extends LitElement {
     },
   );
   private _scope = "";
+  private _reportedFailure = false;
+  private readonly _toasts = new ScopedToastManager(this, () => this._scope);
   private _hours?: readonly RecordingHour[];
   private _selection = "";
   private get history(): RecordingHistoryController {
@@ -96,6 +102,7 @@ export class RecordingDayList extends LitElement {
     const scope = `${descriptor.view}:${descriptor.entityId}:${descriptor.selectedDate}`;
     if (scope !== this._scope) {
       this._scope = scope;
+      this._reportedFailure = false;
       this._hours = undefined;
       this._openGeneration++;
       this._expanded.clear();
@@ -178,12 +185,26 @@ export class RecordingDayList extends LitElement {
         ? "none"
         : "var(--wzc-event-tile-shadow)",
     );
+    if (this.viewer) return;
+    const failed =
+      this.descriptor?.view === "events"
+        ? this.events === undefined && this._owned.eventsFailed
+        : this.history.reviewsFailed;
+    if (failed && !this._reportedFailure)
+      this._toasts.error(
+        this.localize(
+          this.descriptor?.view === "events"
+            ? "events.load_failed"
+            : "reviews.load_failed",
+        ),
+        { key: "history-load-failed" },
+      );
+    this._reportedFailure = failed;
   }
 
   protected render() {
-    return this.descriptor?.view === "events"
-      ? this._renderEvents()
-      : this._renderReviews();
+    return html`${this.descriptor?.view === "events" ? this._renderEvents() : this._renderReviews()}
+      <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>`;
   }
   private _openGeneration = 0;
   private _opening = false;
@@ -258,9 +279,9 @@ export class RecordingDayList extends LitElement {
         (review) => this._renderDetails(review),
       )}
       ${history.reviewsLoading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
-      ${!history.reviewsLoading && !reviews.length && !history.reviewsFailed ? html`<p>${this.localize("reviews.empty")}</p>` : nothing}
+      ${!history.reviewsLoading && !reviews.length ? renderEmptyState(history.reviewsFailed ? undefined : this.localize("reviews.empty"), this.descriptor) : nothing}
       ${
-        history.reviewsFailed
+        history.reviewsFailed && this.viewer
           ? html`<p role="status">${this.localize("reviews.load_failed")}</p>
               <button type="button" @click=${() => void history.loadReviews()}>
                 ${this.localize("common.retry")}
@@ -291,9 +312,9 @@ export class RecordingDayList extends LitElement {
         (event) => this._renderEvent(event),
       )}
       ${loading ? html`<p role="status">${this.localize("media_player.loading")}</p>` : nothing}
-      ${!loading && !events.length && !this._owned.eventsFailed ? html`<p>${this.localize("events.empty")}</p>` : nothing}
+      ${!loading && !events.length ? renderEmptyState((this.events === undefined ? this._owned.eventsFailed : this.eventsFailed) ? undefined : this.localize("events.empty"), this.descriptor) : nothing}
       ${
-        this._owned.eventsFailed
+        this._owned.eventsFailed && this.viewer
           ? html`<p role="status">${this.localize("events.load_failed")}</p>
               <button
                 type="button"

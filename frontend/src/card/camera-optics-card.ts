@@ -315,13 +315,13 @@ export class DashboardCard extends LitElement {
     >
       ${this._layoutRuntime.render()}
       ${
-        this._backendIncident
+        this._backendIncident && this._backendIncident.kind !== "starting"
           ? (this._backendRecoveryRenderer?.(
               this._backendIncident,
               this._localization.localize,
               this._openIntegrations,
               this._retryBackend,
-            ) ?? this._renderBackendRecoveryFallback())
+            ) ?? null)
           : null
       }
       ${
@@ -353,23 +353,6 @@ export class DashboardCard extends LitElement {
           .notices=${this._toasts.notices}
         ></${toastRegionTag}>`}
     </div>`;
-  }
-
-  private _renderBackendRecoveryFallback() {
-    return staticHtml`<section
-      class="backend-recovery"
-      role="alert"
-      aria-live="assertive"
-    >
-      <div class="backend-recovery-content">
-        <h2>
-          ${this._localization.localize("recovery.start_failed_title")}
-        </h2>
-        <p>
-          ${this._localization.localize("recovery.load_failed_introduction")}
-        </p>
-      </div>
-    </section>`;
   }
 
   private _loadBackendRecovery(): void {
@@ -626,7 +609,7 @@ export class DashboardCard extends LitElement {
       api,
       (incident) => {
         this._backendIncident = incident;
-        if (incident) {
+        if (incident && incident.kind !== "starting") {
           this._loadBackendRecovery();
         }
         this._syncRuntime();

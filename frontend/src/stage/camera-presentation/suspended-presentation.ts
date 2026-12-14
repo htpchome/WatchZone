@@ -15,3 +15,11 @@ export function renderCameraSuspendedPresentation(
     <span>${localize("camera.suspended_description")}</span>
   </div>`;
 }
+
+export function renderCameraMissingPresentation(
+  localize: LocalizeFunction,
+): TemplateResult {
+  return html`<div class="camera-missing" role="status">
+    ${localize("camera.not_found")}
+  </div>`;
+}

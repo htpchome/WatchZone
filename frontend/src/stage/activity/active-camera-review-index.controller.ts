@@ -134,12 +134,12 @@ export class ActiveCameraReviewIndexController implements ReactiveController {
           entityIds.map((entityId) => listReviewDates(api, entityId, timezone)),
         ),
       ]);
+      if (generation !== this._generation || scopeKey !== this._activeScopeKey)
+        return;
       if (indexResults.every(({ status }) => status === "rejected")) {
         this._onError();
         return;
       }
-      if (generation !== this._generation || scopeKey !== this._activeScopeKey)
-        return;
       const items = new Map<string, ReviewIndexItem>();
       for (const result of indexResults) {
         if (result.status !== "fulfilled") continue;

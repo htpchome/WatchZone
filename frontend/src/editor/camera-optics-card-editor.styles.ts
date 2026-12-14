@@ -76,6 +76,16 @@ export const cardEditorStyles = css`
     line-height: var(--wzc-line-height-normal);
   }
 
+  .boolean-description {
+    display: block;
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+  }
+
+  .live-settings-toggles .boolean-row {
+    padding-block: 0.4rem;
+  }
+
   .review-settings-list,
   .divided-settings-list {
     border-block: 1px solid var(--wzc-accordion-border-color);

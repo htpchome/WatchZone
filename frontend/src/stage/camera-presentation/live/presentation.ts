@@ -47,7 +47,10 @@ import type { PresentedSource } from "./session.controller";
 import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
-import { renderCameraSuspendedPresentation } from "../suspended-presentation";
+import {
+  renderCameraMissingPresentation,
+  renderCameraSuspendedPresentation,
+} from "../suspended-presentation";
 
 interface MediaDimensions {
   readonly height: number;
@@ -94,6 +97,7 @@ export class CameraLivePresentation extends LitElement {
     idleSourceLabel: { attribute: false },
     sourceStatusEnabled: { attribute: false, type: Boolean },
     failed: { attribute: false, type: Boolean },
+    missing: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
     lowLatencyHls: { attribute: false, type: Boolean },
     localize: { attribute: false },
@@ -191,6 +195,7 @@ export class CameraLivePresentation extends LitElement {
   public idleSourceLabel?: string;
   public sourceStatusEnabled = true;
   public failed = false;
+  public missing = false;
   public fallbackVideo?: HTMLVideoElement;
   public lowLatencyHls = true;
   public localize: LocalizeFunction = englishLocalize;
@@ -328,6 +333,7 @@ export class CameraLivePresentation extends LitElement {
   }
 
   public get sourceStatus(): MediaSourceStatus | undefined {
+    if (this.missing) return undefined;
     const connecting =
       !this.suspended && this.available && !this.failed && !this.selected;
     const resolved = !this.suspended && this.selected && this.transport;
@@ -529,6 +535,7 @@ export class CameraLivePresentation extends LitElement {
           <circle cx="26" cy="34.5" r="8" />
         </svg>
       </div>
+      ${this.missing ? renderCameraMissingPresentation(this.localize) : nothing}
       ${
         this.posterUrl && !this._posterFailed
           ? html`<img

@@ -15,7 +15,7 @@ import {
 } from "../../../core/localization";
 import { releaseTouchFocus } from "../../../ui/controls/control-interaction";
 import { renderIcon, type IconName } from "../../../ui/icons";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import { PressInteractionController } from "../../../ui/press";
 import { OverlayInteractionController } from "../../overlay-interaction.controller";
 import {
@@ -96,7 +96,10 @@ export class PtzComponent extends LitElement {
     end: () => this._stop(),
     start: (direction) => this._start(direction),
   });
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(
+    this,
+    () => this._session.camera?.entityId,
+  );
   private readonly _controlVisibilityMotion = new VisibilityMotion();
   private _actionContext?: CameraSessionContext;
   private readonly _panelMotion = new OwnedMotion();

@@ -78,7 +78,7 @@ describe("backend availability", () => {
 
     await expect(
       guarded.callWS({ type: "camera_optics/events/list" }),
-    ).rejects.toThrow("waiting for setup or recovery");
+    ).rejects.toThrow("CameraOptics is unavailable.");
     expect(callWS).toHaveBeenCalledTimes(2);
 
     await expect(

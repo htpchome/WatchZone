@@ -1,3 +1,4 @@
+import { renderEmptyState } from "../../../ui/empty-state";
 import { html, LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -26,7 +27,7 @@ import { PagedCarouselController } from "../../../ui/paged-carousel.controller";
 import { pagedCarouselStyles } from "../../../ui/paged-carousel.styles";
 import "../../../ui/recording-navigation";
 import { ScrollTopVisibilityController } from "../../../ui/scroll-top";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { CameraSessionContext } from "../../camera-session-context";
 import type { MediaDateContext } from "../../media-date-context";
@@ -73,7 +74,9 @@ export class RecordingHourlyModule extends LitElement {
     itemSelector: ".tile",
     enabled: () => this.presentation === "thumbnail",
   });
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () =>
+    this._recordings.activeEntityIds.join("\u0000"),
+  );
   private readonly _recordings = new RecordingDayController(
     this,
     () => ({
@@ -138,9 +141,12 @@ export class RecordingHourlyModule extends LitElement {
                   )}
                 </div>`
               : hours.length === 0
-                ? html`<div class="empty">
-                    ${this.localize("recordings.empty")}
-                  </div>`
+                ? renderEmptyState(
+                    this._recordings.failed
+                      ? undefined
+                      : this.localize("recordings.empty"),
+                    this,
+                  )
                 : html`<div
                     class="list"
                     aria-label=${this.localize("recordings.list")}

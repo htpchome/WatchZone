@@ -1043,14 +1043,18 @@ export class CardEditor extends LitElement {
   }
 
   private _renderSecondaryLowLatencyOption(camera: CameraConfig) {
-    return html`<ha-selector
-      class="secondary-low-latency-hls"
-      label=${this._t("editor.low_latency_hls")}
-      .hass=${this._hass}
-      .selector=${BOOLEAN_SELECTOR}
-      .value=${camera.low_latency_hls}
+    const label = this._t("editor.low_latency_hls");
+    return html`<ha-switch
+      class="secondary-low-latency-hls boolean-option row-boolean-option camera-option"
+      aria-label=${label}
+      .checked=${camera.low_latency_hls}
+      @change=${booleanControlValueChanged}
       @value-changed=${this._handleSecondaryLowLatencyChange}
-    ></ha-selector>`;
+      ><span class="camera-option-copy"
+        ><strong>${label}</strong
+        ><small>${this._t("editor.low_latency_hls_description")}</small></span
+      ></ha-switch
+    >`;
   }
 
   private _renderAdditionalCameraError(camera: CameraConfig) {

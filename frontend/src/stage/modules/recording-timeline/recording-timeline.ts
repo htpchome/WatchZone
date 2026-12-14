@@ -1,3 +1,4 @@
+import { renderEmptyState } from "../../../ui/empty-state";
 import { html, LitElement } from "lit";
 import {
   RECORDING_TIMELINE_TAG,
@@ -23,7 +24,7 @@ import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { CameraSessionContext } from "../../camera-session-context";
 import type { CameraPlaybackContext } from "../../camera-playback-context";
 import type { MediaDateContext } from "../../media-date-context";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import "../../../ui/recording-navigation";
 import { recordingTimelineStyles } from "./recording-timeline.styles";
 
@@ -52,6 +53,7 @@ export class RecordingTimelineModule extends LitElement {
   public roundedCorners = true;
   public shadows = true;
   private _request?: RecordingHistoryRequest;
+  private _requestScope = "";
   private _loading = false;
   private _failed = false;
   private _generation = 0;
@@ -60,7 +62,9 @@ export class RecordingTimelineModule extends LitElement {
   private _playbackContext?: CameraPlaybackContext;
   private _session?: CameraSessionContext;
   private _unsubscribeSession?: () => void;
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () =>
+    this._day.activeEntityIds.join("\u0000"),
+  );
   private readonly _day = new RecordingDayController(
     this,
     () => ({
@@ -107,6 +111,14 @@ export class RecordingTimelineModule extends LitElement {
         this._present(this._playback),
       );
     }
+    const snapshot = this._day.binding.snapshot();
+    if (
+      this._request &&
+      this._requestScope !== `${snapshot.entityId}:${snapshot.selectedDate}`
+    ) {
+      this._request = undefined;
+      this._present(undefined);
+    }
     if (
       !this._request &&
       !this._loading &&
@@ -135,6 +147,7 @@ export class RecordingTimelineModule extends LitElement {
         this.targetModuleId,
       );
       const date = this._day.binding.snapshot().selectedDate;
+      this._requestScope = `${snapshot.entityId}:${date}`;
       this._request = {
         binding: this._day.binding,
         initialTimestamp:
@@ -220,7 +233,7 @@ export class RecordingTimelineModule extends LitElement {
                 .locale=${this.api?.locale}
               ></wzc-recording-navigation>`
         }
-        ${this._request ? html`<wzc-recording-history class="history-content" .api=${this.api} .localize=${this.localize} .request=${this._request}></wzc-recording-history>` : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
+        ${this._request && this._day.hours.length ? html`<wzc-recording-history class="history-content" .api=${this.api} .localize=${this.localize} .request=${this._request}></wzc-recording-history>` : !this._day.loading ? renderEmptyState(this._day.failed ? undefined : this.localize("recordings.empty"), this) : html`<div class="loading" role="status">${this.localize("recordings.loading")}</div>`}
       </div>
       <wzc-toast-region .notices=${this._toasts.notices}></wzc-toast-region>`;
   }

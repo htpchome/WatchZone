@@ -11,6 +11,7 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    missingFirst?: boolean;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
@@ -171,7 +172,7 @@ export async function installPreview(
             };
           },
         });
-      card.hass = {
+      const hass = {
         locale: { language: "en" },
         states: {
           ...Object.fromEntries(
@@ -223,7 +224,13 @@ export async function installPreview(
               callback({
                 entity_id: message.entity_id,
                 supported: false,
-                available: true,
+                available: !(
+                  options.missingFirst &&
+                  message.entity_id === "camera.preview_1"
+                ),
+                missing:
+                  options.missingFirst &&
+                  message.entity_id === "camera.preview_1",
                 suspended: false,
               });
             return () => undefined;
@@ -252,6 +259,8 @@ export async function installPreview(
           return undefined;
         },
       };
+      card.hass = hass;
+      Object.assign(fixture, { hass });
       fixture.config = {
         type: "custom:camera-optics-card",
         camera_switcher_overlay: true,

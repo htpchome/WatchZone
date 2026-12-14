@@ -1,7 +1,9 @@
+import { emptyStateStyles } from "../../ui/empty-state.styles";
 import { css } from "lit";
 
 /** Shared recording-day shell; the Stage supplies its remaining allocation. */
 export const recordingViewStyles = css`
+  ${emptyStateStyles}
   :host {
     display: block;
     box-sizing: border-box;

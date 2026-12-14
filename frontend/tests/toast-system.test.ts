@@ -1,3 +1,4 @@
+import { ScopedToastManager } from "../src/ui/toast/scoped-manager";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -133,4 +134,28 @@ describe("toast system", () => {
     expect(manager.notices).toHaveLength(1);
     expect(manager.notices[0]?.severity).toBe("warning");
   });
+});
+
+it("clears all camera-scoped notices and timers when the displayed resource changes", () => {
+  vi.useFakeTimers();
+  let scope = "camera.front";
+  const manager = new ScopedToastManager(new TestHost(), () => scope);
+  manager.error("Unable to load camera reviews.", {
+    key: "reviews-load-failed",
+  });
+  manager.error("Unable to load camera reviews.", {
+    key: "reviews-load-failed",
+  });
+  expect(manager.notices).toHaveLength(1);
+  scope = "camera.back";
+  manager.hostUpdate();
+  expect(manager.notices).toHaveLength(0);
+  manager.warning("Current camera notice");
+  expect(manager.notices.map((notice) => notice.message)).toEqual([
+    "Current camera notice",
+  ]);
+  scope = "camera.third";
+  manager.hostUpdate();
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
 });

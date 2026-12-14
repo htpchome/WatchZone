@@ -3,6 +3,8 @@ import { INTEGRATION_ID } from "../core/constants";
 
 export interface CameraRuntimeSnapshot {
   readonly available: boolean;
+  /** Confirmed absent from HA state and registry after HA has started. */
+  readonly missing?: boolean;
   readonly entity_id: string;
   readonly provider: string | null;
   readonly resume_at: string | null;

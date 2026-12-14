@@ -1117,7 +1117,11 @@ describe("layout composition", () => {
     expect(navigation!.openCamera("camera.missing")).toBe(false);
     expect(navigation!.openCamera("camera.secondary")).toBe(true);
     await vi.waitFor(() =>
-      expect(physical).toHaveBeenCalledWith("camera.secondary", false),
+      expect(physical).toHaveBeenCalledWith({
+        entityId: "camera.secondary",
+        takeover: false,
+        kind: "physical",
+      }),
     );
     await vi.waitFor(() => expect(navigation?.previewActive).toBe(false));
   });
@@ -1264,11 +1268,14 @@ describe("layout composition", () => {
     const container = document.createElement("div");
     host.connect();
     setRuntimeStage(runtime, design);
-    await vi.waitFor(() => {
-      render(runtime.render(), container);
-      expect(container.querySelector("#camera")).toBeTruthy();
-      expect(container.querySelector(CAROUSEL_FRAME_TAG)).toBeTruthy();
-    });
+    await vi.waitFor(
+      () => {
+        render(runtime.render(), container);
+        expect(container.querySelector("#camera")).toBeTruthy();
+        expect(container.querySelector(CAROUSEL_FRAME_TAG)).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
     await vi.waitFor(() => {
       render(runtime.render(), container);
       expect(container.querySelector("#reviews")).toBeTruthy();

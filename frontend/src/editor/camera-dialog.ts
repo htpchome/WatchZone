@@ -180,6 +180,8 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                             "low_latency_hls",
                             localize("editor.low_latency_hls"),
                             camera.low_latency_hls,
+                            false,
+                            localize("editor.low_latency_hls_description"),
                           )
                         : html`<ha-selector
                               data-camera-config-key="frigate_fallback"
@@ -190,16 +192,20 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                               .required=${true}
                               @value-changed=${options.onFrigateFallbackChange}
                             ></ha-selector>
-                            ${options.streamSelector}
                             ${
                               camera.frigate_fallback === "hls"
                                 ? options.renderBoolean(
                                     "low_latency_hls",
                                     localize("editor.low_latency_hls"),
                                     camera.low_latency_hls,
+                                    false,
+                                    localize(
+                                      "editor.low_latency_hls_description",
+                                    ),
                                   )
                                 : nothing
-                            }`
+                            }
+                            ${options.streamSelector}`
                     }
                   </div>
                 </${accordionItemTag}>

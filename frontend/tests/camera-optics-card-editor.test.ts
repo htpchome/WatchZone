@@ -102,7 +102,7 @@ async function setBooleanSelector(
     );
     const section =
       key === "use_theme_video_background"
-        ? "general"
+        ? "live-media-player"
         : key === "mobile_data_saving"
           ? "mobile-and-touch"
           : key === "view_timelapse_on_thumbnail_hover"
@@ -210,14 +210,19 @@ describe("camera-optics-card-editor", () => {
     expect(items.every((item) => item.childElementCount === 0)).toBe(true);
     expect(items.every((item) => !item.open)).toBe(true);
     const generalSection = await openEditorSection(editor, "general");
-    const videoBackground = generalSection.querySelector<TestBooleanSelector>(
+    expect(
+      generalSection.querySelector(
+        '[data-config-key="use_theme_video_background"]',
+      ),
+    ).toBeNull();
+    const liveMedia = await openEditorSection(editor, "live-media-player");
+    const videoBackground = liveMedia.querySelector<TestBooleanSelector>(
       '[data-config-key="use_theme_video_background"]',
     );
     expect(videoBackground?.getAttribute("aria-label")).toBe(
       "Use Theme for Video Background",
     );
     expect(videoBackground?.checked).toBe(false);
-    const liveMedia = await openEditorSection(editor, "live-media-player");
     expect(liveMedia.childElementCount).toBe(7);
     expect(
       liveMedia.querySelector('[data-setting="alert-detection-highlight"]'),
@@ -1283,7 +1288,7 @@ describe("camera-optics-card-editor", () => {
     });
   });
 
-  it("saves the General Settings theme background opt-in", async () => {
+  it("saves the Live Media Player theme background opt-in", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",
     ) as CardEditor;
@@ -1440,13 +1445,14 @@ describe("camera-optics-card-editor", () => {
 
     const selector = editor.shadowRoot?.querySelector<
       HTMLElement & {
-        selector: { number: { mode: string; slider_ticks: boolean } };
+        min: number;
+        max: number;
         value: number;
       }
-    >('ha-selector[label="Days of Reviews to Display"]');
+    >("wzc-number-stepper");
     expect(selector?.value).toBe(5);
-    expect(selector?.selector.number.mode).toBe("slider");
-    expect(selector?.selector.number.slider_ticks).toBe(true);
+    expect(selector?.min).toBe(1);
+    expect(selector?.max).toBe(15);
     expect(
       selector?.closest(ACCORDION_ITEM_TAG)?.getAttribute("item-key"),
     ).toBe("reviews");
@@ -1456,7 +1462,7 @@ describe("camera-optics-card-editor", () => {
       ),
     ).toBeNull();
     selector?.dispatchEvent(
-      new CustomEvent("value-changed", {
+      new CustomEvent("wzc-number-stepper-change", {
         detail: { value: 12 },
         bubbles: true,
         composed: true,
@@ -2408,7 +2414,7 @@ describe("camera-optics-card-editor", () => {
         editor.shadowRoot?.querySelector(
           '[data-camera-config-key="low_latency_hls"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(false);
     await vi.waitFor(() =>
       expect(
@@ -2443,7 +2449,7 @@ describe("camera-optics-card-editor", () => {
         editor.shadowRoot?.querySelector(
           '[data-camera-config-key="low_latency_hls"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(false);
 
     connection.dispatchEvent(
@@ -2464,7 +2470,7 @@ describe("camera-optics-card-editor", () => {
         editor.shadowRoot?.querySelector(
           '[data-camera-config-key="low_latency_hls"]',
         ) as TestBooleanSelector
-      ).value,
+      ).checked,
     ).toBe(false);
   });
 

@@ -1,3 +1,9 @@
+import {
+  cameraLabel,
+  navigationPresentations,
+  navigationSelectionItems,
+} from "../../../core/camera-navigation";
+import { cameraPresentationItems } from "../../../core/camera-groups";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -120,7 +126,7 @@ export class CameraPreviewModule extends LitElement {
       highlightMode: "both",
       takeoverMode: this.settings.takeover,
       startTakeoverEnabled: this.settings.start_alert_takeover_on,
-      onTakeover: (entityId) => this.navigation?.openCamera(entityId),
+      onTakeover: (entityId) => this.navigation?.openCamera(entityId, true),
       onTakeoverEnd: () => true,
     }),
     () => this.liveActivity,
@@ -308,15 +314,32 @@ export class CameraPreviewModule extends LitElement {
       this.placeableId,
       this,
       {
-        items: this.cameras.map((camera) => ({
-          entityId: camera.entity_id,
-          label: this._label(camera),
-          activity: this._activity.classifications.get(camera.entity_id),
-        })),
+        items: navigationSelectionItems(
+          navigationPresentations(
+            this.cameras.map((camera) => ({
+              entityId: camera.entity_id,
+              label: this._label(camera),
+            })),
+            cameraPresentationItems(this.cameras).flatMap((item) =>
+              item.cameras.length === 2
+                ? [
+                    {
+                      id: item.id,
+                      label: item.label || this._label(item.cameras[0]),
+                      layout: item.layout!,
+                      mainEntityId: item.cameras[0].entity_id,
+                      secondaryEntityId: item.cameras[1].entity_id,
+                    },
+                  ]
+                : [],
+            ),
+          ),
+          (entityId) => this._activity.classifications.get(entityId),
+        ),
         takeoverAvailable: this.settings.takeover !== "off",
         takeoverEnabled: this._activity.takeoverEnabled,
       },
-      (entityId) => this.navigation?.openCamera(entityId),
+      (entityId) => this.navigation?.openCamera(entityId, true),
       () => this._activity.toggleTakeover(),
     );
     const root = this.renderRoot.querySelector<HTMLElement>(".tiles");
@@ -373,13 +396,9 @@ export class CameraPreviewModule extends LitElement {
   }
 
   private _label(camera: CameraConfig): string {
-    const friendly =
-      this.hass?.states[camera.entity_id]?.attributes.friendly_name;
-    return (
-      camera.title ||
-      (typeof friendly === "string" ? friendly : camera.entity_id)
-    );
+    return cameraLabel(this.hass, camera.entity_id, camera.title);
   }
+
   private readonly _selectCamera = (event: CustomEvent<string>): void => {
     this.navigation?.openCamera(event.detail);
   };

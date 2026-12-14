@@ -24,7 +24,7 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
-import { ToastManager } from "../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../ui/toast/scoped-manager";
 import { renderIcon } from "../../ui/icons";
 import { cameraViewStyles } from "./camera-view.styles";
 import { recordingLoadingStyles } from "./recording.styles";
@@ -90,7 +90,7 @@ export class CameraView extends LitElement {
     startUnmutedPhone: { attribute: false, type: Boolean },
   };
 
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () => this.entityId);
   private readonly _audio: CameraAudioController = new CameraAudioController(
     this,
     {
@@ -241,6 +241,7 @@ export class CameraView extends LitElement {
                 .available=${this.connect && this.available}
                 .controlsEnabled=${this.controlsEnabled}
                 .failed=${this._session.failed}
+                .missing=${runtime?.missing === true}
                 .fallbackVideo=${this._session.fallbackVideo}
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
                 .localize=${this.localize}

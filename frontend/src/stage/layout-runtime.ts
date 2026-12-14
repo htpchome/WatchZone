@@ -98,7 +98,8 @@ export class LayoutRuntime implements ReactiveController {
     previewAvailable: false,
     previewActive: false,
     openPreview: () => this.#openPreview(),
-    openCamera: (entityId) => this.#openCamera(entityId),
+    openCamera: (entityId, presentation) =>
+      this.#openCamera(entityId, false, presentation),
   };
   readonly #records = new Map<string, PlaceableRecord>();
   readonly #activeStackModules = new Map<string, string>();
@@ -296,7 +297,8 @@ export class LayoutRuntime implements ReactiveController {
       previewAvailable: !!preview,
       previewActive: preview?.stageId === this.#activeStageId(),
       openPreview: () => this.#openPreview(),
-      openCamera: (entityId) => this.#openCamera(entityId),
+      openCamera: (entityId, presentation) =>
+        this.#openCamera(entityId, false, presentation),
     };
     const variant = this.#activeVariant();
     if (!variant) {
@@ -389,7 +391,11 @@ export class LayoutRuntime implements ReactiveController {
     return !!page && this.showStage(page.stageId);
   }
 
-  #openCamera(entityId: string, takeover = false): boolean {
+  #openCamera(
+    entityId: string,
+    takeover = false,
+    presentation = false,
+  ): boolean {
     const page = this.#findPage(CAMERA_MODULE_TYPE);
     const cameras = (
       page?.module.config as
@@ -403,7 +409,11 @@ export class LayoutRuntime implements ReactiveController {
       return false;
     if (!takeover)
       this.#liveActivity.channel(page.module.id).userNavigated(entityId);
-    this.#cameraSelection.requestPhysical(page.module.id, entityId, takeover);
+    this.#cameraSelection.requestCamera(page.module.id, {
+      entityId,
+      takeover,
+      kind: presentation ? "presentation" : "physical",
+    });
     return this.showStage(page.stageId);
   }
 

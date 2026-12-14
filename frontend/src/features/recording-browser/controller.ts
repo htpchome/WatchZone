@@ -34,6 +34,7 @@ export class RecordingDayController implements ReactiveController {
   public availableDates: readonly string[] = [];
   public hours: readonly RecordingHour[] = [];
   public loading = false;
+  public failed = false;
 
   public readonly binding: RecordingHistoryBinding = {
     snapshot: () => {
@@ -308,6 +309,7 @@ export class RecordingDayController implements ReactiveController {
     }
     this._clearRefresh();
     this._requestKey = key;
+    this.failed = false;
     this.loading = true;
     this._changed();
     const request = ++this._request;
@@ -365,6 +367,7 @@ export class RecordingDayController implements ReactiveController {
       .catch(() => {
         if (request !== this._request) return;
         this.loading = false;
+        this.failed = true;
         this.availableDates = [];
         this._scheduleRefresh(selectedDate === today);
         this._subscribedDate?.clearAvailableDates(scopeId, this);

@@ -13488,7 +13488,8 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).toBeChecked();
   await expect(stageManagement).toContainText("Default");
   await generalSettings.locator("summary").click();
-  const videoBackground = generalSettings.locator(
+  await liveMedia.locator("summary").click();
+  const videoBackground = liveMedia.locator(
     '[data-config-key="use_theme_video_background"]',
   );
   await expect(videoBackground).toHaveCount(1);
@@ -13497,9 +13498,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "Use Theme for Video Background",
   );
   await reviews.locator("summary").click();
-  const reviewHistory = reviews.locator(
-    'ha-selector[label="Days of Reviews to Display"]',
-  );
+  const reviewHistory = reviews.locator("wzc-number-stepper");
   await expect(reviewHistory).toHaveCount(1);
   const reviewRows = reviews.locator(".review-settings-list > .boolean-row");
   await expect(reviewRows).toHaveCount(4);
@@ -13529,17 +13528,19 @@ test("editor uses exclusive accordions and shared draft status", async ({
       .locator('wzc-accordion-item[item-key="general"]')
       .locator('ha-selector[label="Days of Reviews to Display"]'),
   ).toHaveCount(0);
-  expect(
-    await reviewHistory.evaluate(
-      (
-        element: HTMLElement & {
-          selector?: {
-            number?: { mode?: string; slider_ticks?: boolean };
-          };
-        },
-      ) => element.selector?.number,
-    ),
-  ).toMatchObject({ mode: "slider", slider_ticks: true });
+  await expect(reviewHistory.getByRole("spinbutton")).toHaveValue("5");
+  await reviewHistory
+    .getByRole("button", {
+      name: "Increase Days of Reviews to Display",
+      exact: true,
+    })
+    .click();
+  await expect(reviewHistory.getByRole("spinbutton")).toHaveValue("6");
+  await reviewHistory.getByRole("spinbutton").fill("9");
+  await reviewHistory.getByRole("spinbutton").press("Tab");
+  await expect(reviewHistory.getByRole("spinbutton")).toHaveValue("9");
+  await reviewHistory.getByRole("spinbutton").fill("5");
+  await reviewHistory.getByRole("spinbutton").press("Tab");
   await layout.locator("summary").click();
   const appearanceRow = layout.locator(
     "wzc-editor-height-selector .appearance-row",

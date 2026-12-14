@@ -1,6 +1,17 @@
 import { css } from "lit";
 
 export const cameraSuspendedPresentationStyles = css`
+  .camera-missing {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 1rem;
+    inset-block-start: calc(50% + 2.5rem);
+    color: var(--wzc-media-overlay-color);
+    font-size: var(--wzc-font-size-small);
+    text-align: center;
+    pointer-events: none;
+  }
+
   .suspended-presentation {
     position: absolute;
     z-index: 1;

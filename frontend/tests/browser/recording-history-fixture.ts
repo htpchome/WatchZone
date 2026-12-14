@@ -9,6 +9,9 @@ export async function installRecordings(
   page: Page,
   options: {
     dark: boolean;
+    failedFront?: boolean;
+    startupPending?: boolean;
+    missingFront?: boolean;
     roundedCorners?: boolean;
     cameraOnly?: boolean;
     exportLibrary?: boolean;
@@ -137,6 +140,8 @@ export async function installRecordings(
         { entity_id: "camera.back", title: "Back porch" },
       ],
     });
+    const control = { ready: !options.startupPending };
+    Object.assign(window, { recordingFixtureControl: control });
     const calls: Record<string, unknown>[] = [];
     Object.assign(window, { recordingFixtureCalls: calls });
     const hass = {
@@ -154,11 +159,44 @@ export async function installRecordings(
           attributes: { friendly_name: "Front porch" },
         },
       },
-      connection: { subscribeMessage: async () => () => undefined },
+      connection: {
+        subscribeMessage: async (
+          callback: (value: unknown) => void,
+          message: Record<string, unknown>,
+        ) => {
+          if (message.type === "camera_optics/camera/runtime/subscribe")
+            callback({
+              entity_id: message.entity_id,
+              available: !(
+                options.missingFront && message.entity_id === "camera.front"
+              ),
+              missing:
+                options.missingFront && message.entity_id === "camera.front",
+              suspended: false,
+              supported: false,
+            });
+          return () => undefined;
+        },
+      },
       hassUrl: (path: string) => path,
       callService: async () => undefined,
       callWS: async (message: Record<string, unknown>) => {
         calls.push(message);
+        if (message.type === "camera_optics/bootstrap/status")
+          return {
+            state: control.ready ? "ready" : "unavailable",
+            backend_version: "test",
+            saved_settings_version: 2,
+            supported_settings_version: 2,
+          };
+        if (!control.ready && String(message.type).startsWith("camera_optics/"))
+          throw { code: "unknown_command" };
+        if (
+          options.failedFront &&
+          message.entity_id === "camera.front" &&
+          /\/(reviews|recordings|events)\//.test(String(message.type))
+        )
+          throw new Error("Fixture camera unavailable");
         if (message.type === "auth/sign_path") return { path: message.path };
         if (message.type === "camera_optics/live/camera/ready")
           return { ready: false };
@@ -361,6 +399,7 @@ export async function installRecordings(
         return undefined;
       },
     };
+    Object.assign(window, { recordingFixtureHass: hass });
     card.hass = hass;
   }, options);
   if (options.cameraOnly) {

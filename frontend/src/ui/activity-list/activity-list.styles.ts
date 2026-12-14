@@ -1,3 +1,4 @@
+import { emptyStateStyles } from "../empty-state.styles";
 import { css } from "lit";
 
 import { responsiveWidths } from "../../styles/responsive-widths";
@@ -20,6 +21,7 @@ const reviewStateIndicatorIconProperties = css`
 `;
 
 export const activityListStyles = css`
+  ${emptyStateStyles}
   :host {
     container-name: activity-list;
     container-type: inline-size;
@@ -838,7 +840,6 @@ export const activityListStyles = css`
     }
   }
 
-  .empty,
   .loading {
     align-items: center;
     block-size: 100%;

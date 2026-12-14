@@ -6,7 +6,10 @@ describe("camera selection context", () => {
   it("carries one physical camera selection across an unmounted page", () => {
     const context = new CameraSelectionContext();
     const physical = vi.fn();
-    context.requestPhysical("camera", "camera.secondary");
+    context.requestCamera("camera", {
+      entityId: "camera.secondary",
+      kind: "physical",
+    });
     // Navigation connects before Camera and resubscribes during its first update.
     const transientNavigation = context.subscribe("camera", vi.fn());
     transientNavigation();
@@ -20,7 +23,10 @@ describe("camera selection context", () => {
       undefined,
       physical,
     );
-    expect(physical).toHaveBeenCalledExactlyOnceWith("camera.secondary", false);
+    expect(physical).toHaveBeenCalledExactlyOnceWith({
+      entityId: "camera.secondary",
+      kind: "physical",
+    });
     context.publish(
       "camera",
       {},
@@ -32,8 +38,37 @@ describe("camera selection context", () => {
       physical,
     );
     expect(physical).toHaveBeenCalledOnce();
-    context.requestPhysical("camera", "camera.front");
-    expect(physical).toHaveBeenLastCalledWith("camera.front", false);
+    context.requestCamera("camera", {
+      entityId: "camera.front",
+      kind: "physical",
+    });
+    expect(physical).toHaveBeenLastCalledWith({
+      entityId: "camera.front",
+      kind: "physical",
+    });
+  });
+
+  it("preserves a grouped navigation intent across a page mount", () => {
+    const context = new CameraSelectionContext();
+    const physical = vi.fn();
+    context.requestCamera("camera", {
+      entityId: "camera.main",
+      kind: "presentation",
+    });
+    context.publish(
+      "camera",
+      {},
+      { items: [] },
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      physical,
+    );
+    expect(physical).toHaveBeenCalledExactlyOnceWith({
+      entityId: "camera.main",
+      kind: "presentation",
+    });
   });
 
   it("coordinates one camera module without leaking into another", () => {

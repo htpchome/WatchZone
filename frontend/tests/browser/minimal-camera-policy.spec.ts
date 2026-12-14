@@ -204,7 +204,7 @@ test("Minimal Camera editor groups selectors, describes them and shares divided 
   ).toHaveCount(4);
   await expect(
     section.locator(".divided-settings-list .boolean-row"),
-  ).toHaveCount(6);
+  ).toHaveCount(7);
   await expect(
     section.locator('[data-config-key="minimal_camera_show_snapshot_button"]'),
   ).toHaveAccessibleName("Show Take Snapshot Button");

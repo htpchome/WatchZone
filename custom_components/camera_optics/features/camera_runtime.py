@@ -8,7 +8,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 
-from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
@@ -47,6 +48,7 @@ class CameraRuntimeSnapshot:
     resume_at: str | None
     supported: bool
     suspended: bool
+    missing: bool = False
     recording_supported: bool = False
     recording: bool = False
     recording_available: bool = False
@@ -76,6 +78,7 @@ class CameraRuntimeService:
         self._timers: dict[str, Callable[[], None]] = {}
         self._state_unsubs: dict[str, Callable[[], None]] = {}
         self._subscriber_state_unsubs: dict[str, Callable[[], None]] = {}
+        self._registry_unsub: Callable[[], None] | None = None
         self._subscribers: dict[str, set[Callable[[CameraRuntimeSnapshot], None]]] = {}
         self._last_snapshots: dict[str, CameraRuntimeSnapshot] = {}
         self._monitor_tasks: dict[str, asyncio.Task[None]] = {}
@@ -89,6 +92,19 @@ class CameraRuntimeService:
             hass, self._async_stop_scheduled_recording
         )
         self._closed = False
+        self._started_unsub = (
+            None
+            if hass.state is CoreState.running
+            else hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, self._handle_started
+            )
+        )
+
+    @callback
+    def _handle_started(self, _event: Event) -> None:
+        self._started_unsub = None
+        for entity_id in self._subscribers:
+            self._start_snapshot_notification(entity_id)
 
     async def async_wait_ready(self, entity_id: str) -> bool:
         """Wait until Home Assistant has registered the restored camera entity."""
@@ -152,6 +168,11 @@ class CameraRuntimeService:
                 resume_at=None,
                 supported=False,
                 suspended=False,
+                missing=(
+                    self._hass.state is CoreState.running
+                    and self._hass.states.get(entity_id) is None
+                    and er.async_get(self._hass).async_get(entity_id) is None
+                ),
             )
         state = await provider.async_get_state(self._hass, entity_id)
         schedule = self._schedules.get(entity_id)
@@ -362,6 +383,10 @@ class CameraRuntimeService:
         initial: CameraRuntimeSnapshot | None = None,
     ) -> Callable[[], None]:
         """Notify one frontend subscriber when normalized state changes."""
+        if self._registry_unsub is None:
+            self._registry_unsub = self._hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, self._handle_registry_change
+            )
         listeners = self._subscribers.setdefault(entity_id, set())
         listeners.add(listener)
         if initial is not None:
@@ -383,6 +408,9 @@ class CameraRuntimeService:
             if current:
                 return
             self._subscribers.pop(entity_id, None)
+            if not self._subscribers and self._registry_unsub is not None:
+                self._registry_unsub()
+                self._registry_unsub = None
             self._subscriber_state_unsubs.pop(entity_id, lambda: None)()
             self._last_snapshots.pop(entity_id, None)
             monitor = self._monitor_tasks.pop(entity_id, None)
@@ -399,6 +427,12 @@ class CameraRuntimeService:
     async def async_close(self) -> None:
         """Cancel timers, listeners, and reconciliation tasks."""
         self._closed = True
+        if self._registry_unsub is not None:
+            self._registry_unsub()
+            self._registry_unsub = None
+        if self._started_unsub is not None:
+            self._started_unsub()
+            self._started_unsub = None
         await self._recording_schedules.async_close()
         self._recording_cache.clear()
         self._recording_locks.clear()
@@ -439,6 +473,14 @@ class CameraRuntimeService:
             return self._providers.camera_runtime(registry_entry.platform)
         except Exception:
             return None
+
+    @callback
+    def _handle_registry_change(
+        self, event: Event[er.EventEntityRegistryUpdatedData]
+    ) -> None:
+        entity_id = event.data.get("entity_id")
+        if entity_id in self._subscribers:
+            self._start_snapshot_notification(entity_id)
 
     @callback
     def _handle_subscriber_state_change(

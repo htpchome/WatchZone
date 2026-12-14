@@ -1,3 +1,4 @@
+import { renderEmptyState } from "../empty-state";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -166,7 +167,7 @@ export class ActivityList extends LitElement {
   public displayObjectBadges = true;
   public displayTypeBadges = true;
   public displayZone = true;
-  public emptyKey: TranslationKey = "events.empty";
+  public emptyKey: TranslationKey | undefined = "events.empty";
   public estimatedDayCount = 0;
   public estimatedItemCount = 0;
   public hasMore = false;
@@ -378,7 +379,10 @@ export class ActivityList extends LitElement {
                     ${this.localize(this.loadingKey)}
                   </span>`
               : this.items.length === 0
-                ? html`<div class="empty">${this.localize(this.emptyKey)}</div>`
+                ? renderEmptyState(
+                    this.emptyKey ? this.localize(this.emptyKey) : undefined,
+                    this,
+                  )
                 : html`${this._renderList(groups)}${this._unloadedSpace(groups)}`
           }
         </div>

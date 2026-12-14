@@ -1,3 +1,8 @@
+import type { CameraPageSelectionIntent } from "../../camera-selection-context";
+import {
+  navigationPresentations,
+  navigationSelectionItems,
+} from "../../../core/camera-navigation";
 import { LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -262,38 +267,7 @@ export class CameraModule extends LitElement {
   }
 
   private get _presentationItems(): readonly CameraPresentationItem[] {
-    const groupsByMain = new Map(
-      this.groups.map((group) => [group.mainEntityId, group]),
-    );
-    const secondaryIds = new Set(
-      this.groups.map(({ secondaryEntityId }) => secondaryEntityId),
-    );
-    const camerasById = new Map(
-      this.cameras.map((camera) => [camera.entityId, camera]),
-    );
-    const items: CameraPresentationItem[] = [];
-    for (const camera of this.cameras) {
-      if (secondaryIds.has(camera.entityId)) continue;
-      const group = groupsByMain.get(camera.entityId);
-      const secondary = group
-        ? camerasById.get(group.secondaryEntityId)
-        : undefined;
-      if (group && secondary) {
-        items.push({
-          cameras: [camera, secondary],
-          id: group.id,
-          label: group.label,
-          layout: group.layout,
-        });
-      } else {
-        items.push({
-          cameras: [camera],
-          id: camera.entityId,
-          label: camera.label,
-        });
-      }
-    }
-    return items;
+    return navigationPresentations(this.cameras, this.groups);
   }
 
   private get _carouselItems(): readonly CameraPresentationItem[] {
@@ -673,15 +647,17 @@ export class CameraModule extends LitElement {
     this._carousel.select(index);
   }
 
-  private readonly _requestPhysicalEntity = (
-    entityId: string,
+  private readonly _requestPageCamera = ({
+    entityId,
+    kind,
     takeover = false,
-  ): void => {
+  }: CameraPageSelectionIntent): void => {
     // A page intent may arrive before the first carousel geometry exists.
     // Lit's completed update includes the carousel's initial observe call.
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
-      if (takeover) this._takeoverEntity(entityId);
+      if (kind === "presentation") this._selectEntity(entityId);
+      else if (takeover) this._takeoverEntity(entityId);
       else this._selectPhysicalEntity(entityId);
     });
   };
@@ -846,22 +822,17 @@ export class CameraModule extends LitElement {
             this._activityHighlight.reviewsFor(entityId),
           ),
         ),
-        items: this._presentationItems.map((item) => ({
-          activity: strongestClassification(
-            item.cameras.map(({ entityId }) =>
-              this._activityHighlight.classifications.get(entityId),
-            ),
-          ),
-          entityId: item.id,
-          entityIds: item.cameras.map(({ entityId }) => entityId),
-          entityLabels: item.cameras.map(({ entityId, label }) => ({
-            entityId,
-            label,
-          })),
-          label: item.label,
+        items: navigationSelectionItems(this._presentationItems, (entityId) =>
+          this._activityHighlight.classifications.get(entityId),
+        ).map((item) => ({
+          ...item,
           position:
-            item.id === this._activeNavigationPresentation?.id
-              ? this._groupPosition(item)
+            item.entityId === this._activeNavigationPresentation?.id
+              ? this._groupPosition(
+                  this._presentationItems.find(
+                    (presentation) => presentation.id === item.entityId,
+                  )!,
+                )
               : undefined,
         })),
         settled: this._selectionSettled,
@@ -877,7 +848,7 @@ export class CameraModule extends LitElement {
       () => this._activityHighlight.toggleTakeover(),
       this._activateEntity,
       () => this._slideshow.toggle(),
-      this._requestPhysicalEntity,
+      this._requestPageCamera,
     );
   }
 

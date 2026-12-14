@@ -1,6 +1,8 @@
 import { css } from "lit";
+import { emptyStateStyles } from "../../../ui/empty-state.styles";
 
 export const recordingHourlyStyles = css`
+  ${emptyStateStyles}
   :host {
     box-sizing: border-box;
     display: block;
@@ -180,15 +182,6 @@ export const recordingHourlyStyles = css`
     --mdc-icon-size: 1.35rem;
     inline-size: 1.35rem;
     block-size: 1.35rem;
-  }
-
-  .empty {
-    display: grid;
-    min-block-size: calc(var(--wzc-recording-tile-block-size) * 3);
-    place-items: center;
-    color: var(--wzc-recording-secondary-color);
-    font-size: var(--wzc-font-size-small);
-    text-align: center;
   }
 
   .skeleton {

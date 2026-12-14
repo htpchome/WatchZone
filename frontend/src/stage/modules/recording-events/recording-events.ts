@@ -29,7 +29,7 @@ import {
   RECORDING_NAVIGATION_EVENT,
   type RecordingNavigationIntent,
 } from "../../../core/recording-history";
-import { ToastManager } from "../../../ui/toast/manager";
+import { ScopedToastManager as ToastManager } from "../../../ui/toast/scoped-manager";
 import { recordingEventsStyles } from "./recording-events.styles";
 
 /** Active-camera event list with authoritative refresh reconciliation. */
@@ -64,7 +64,9 @@ export class RecordingEventsModule extends LitElement {
   public targetModuleId = "";
   public stackedNavigation = false;
 
-  private readonly _toasts = new ToastManager(this);
+  private readonly _toasts = new ToastManager(this, () =>
+    this._day.activeEntityIds.join("\u0000"),
+  );
   private _publishedActivity?: readonly EventItem[];
   private _publishedEntityId?: string;
   private _publishedFilter?: ActivityFilterContext;
@@ -302,6 +304,7 @@ export class RecordingEventsModule extends LitElement {
           .descriptor=${descriptor}
           .events=${items}
           .eventsLoading=${this._activity.loading || facetsLoading}
+          .eventsFailed=${this._activity.failed}
           .eventsHasMore=${this._activity.hasMore}
           .eventEntityId=${this._eventEntityId}
           .eventCameraLabel=${this._eventCameraLabel}

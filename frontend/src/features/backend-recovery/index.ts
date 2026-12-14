@@ -7,7 +7,8 @@ import type {
   HomeAssistantUnsubscribe,
 } from "../../core/home-assistant";
 
-export type BackendRecoveryKind = "incompatible_settings" | "load_failed";
+export type BackendRecoveryKind =
+  "starting" | "incompatible_settings" | "load_failed";
 
 export interface BackendAvailabilityIncident {
   readonly backendVersion?: string;
@@ -24,20 +25,7 @@ type AvailabilityListener = (
 interface ConnectionAvailability {
   incident?: BackendAvailabilityIncident;
   readonly listeners: Set<AvailabilityListener>;
-}
-
-export function isBackendUnavailableError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const candidate = error as {
-    readonly code?: unknown;
-    readonly message?: unknown;
-  };
-  return (
-    candidate.code === "unknown_command" ||
-    (typeof candidate.message === "string" &&
-      candidate.message.trim().toLocaleLowerCase() ===
-        `${APP_NAME.toLocaleLowerCase()} is not configured`)
-  );
+  recovery?: Promise<import("./diagnosis").BackendRecovery>;
 }
 
 /** One circuit per Home Assistant connection, shared by every card instance. */
@@ -80,24 +68,52 @@ export class BackendAvailabilityManager {
     const availability = this._availability(api.identity);
     availability.listeners.add(listener);
     listener(availability.incident);
-    return () => availability.listeners.delete(listener);
+    if (availability.incident) void this.retry(api);
+    return () => {
+      availability.listeners.delete(listener);
+      if (!availability.listeners.size) this._stopRecovery(availability);
+    };
   }
 
-  public async retry(api: HomeAssistantApi): Promise<void> {
-    const current = this._availability(api.identity).incident;
-    this._setIncident(api.identity, {
-      ...(current ?? { kind: "load_failed" as const }),
-      checking: true,
-    });
+  public async retry(
+    api: HomeAssistantApi,
+    immediate = true,
+  ): Promise<boolean> {
+    const availability = this._availability(api.identity);
+    if (!availability.incident)
+      this._setIncident(api.identity, { checking: true, kind: "starting" });
+    availability.recovery ??= import("./diagnosis").then(
+      ({ BackendRecovery }) =>
+        new BackendRecovery(
+          api,
+          (incident) => this._setIncident(api.identity, incident),
+          () => availability.listeners.size > 0,
+        ),
+    );
+    const recovery = availability.recovery;
     try {
-      const { diagnoseBackend } = await import("./diagnosis");
-      this._setIncident(api.identity, await diagnoseBackend(api));
+      const session = await recovery;
+      if (availability.recovery !== recovery) {
+        session.dispose();
+        return false;
+      }
+      return await session.check(immediate);
     } catch {
-      this._setIncident(api.identity, {
-        checking: false,
-        kind: "load_failed",
-      });
+      if (availability.recovery === recovery)
+        this._setIncident(api.identity, {
+          checking: false,
+          kind: "load_failed",
+        });
+      return false;
     }
+  }
+
+  private _stopRecovery(availability: ConnectionAvailability): void {
+    void availability.recovery?.then(
+      (session) => session.dispose(),
+      () => undefined,
+    );
+    availability.recovery = undefined;
   }
 
   private _availability(
@@ -115,36 +131,23 @@ export class BackendAvailabilityManager {
     api: HomeAssistantApi,
     request: () => Promise<T>,
   ): Promise<T> {
-    if (this._availability(api.identity).incident) {
-      throw new Error(`${APP_NAME} is waiting for setup or recovery.`);
-    }
+    const availability = this._availability(api.identity);
+    if (
+      availability.incident &&
+      !(await (availability.recovery?.then((session) => session.pending) ??
+        false))
+    )
+      throw new Error(`${APP_NAME} is unavailable.`);
     try {
       return await request();
     } catch (error) {
-      this._reportFailure(api, error);
-      throw error;
+      const { isBackendUnavailableError } = await import("./diagnosis");
+      if (!isBackendUnavailableError(error) || !(await this.retry(api, false)))
+        throw error;
+      // An unavailable command never entered its handler. Resume it once after
+      // confirmed readiness; never replay ordinary errors or successful writes.
+      return request();
     }
-  }
-
-  private _reportFailure(api: HomeAssistantApi, error: unknown): void {
-    if (!isBackendUnavailableError(error)) return;
-    const availability = this._availability(api.identity);
-    if (availability.incident) return;
-    this._setIncident(api.identity, {
-      checking: true,
-      kind: "load_failed",
-    });
-    void import("./diagnosis")
-      .then(({ diagnoseBackend }) => diagnoseBackend(api))
-      .then((incident) => {
-        this._setIncident(api.identity, incident);
-      })
-      .catch(() => {
-        this._setIncident(api.identity, {
-          checking: false,
-          kind: "load_failed",
-        });
-      });
   }
 
   private _setIncident(
@@ -153,6 +156,7 @@ export class BackendAvailabilityManager {
   ): void {
     const availability = this._availability(identity);
     availability.incident = incident;
+    if (!incident) this._stopRecovery(availability);
     for (const listener of availability.listeners) listener(incident);
   }
 

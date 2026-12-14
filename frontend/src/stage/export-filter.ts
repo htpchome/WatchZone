@@ -87,11 +87,15 @@ export class ExportFilter extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this.requestUpdate();
   }
 
   public disconnectedCallback(): void {
     this._unsubscribe?.();
     this._unsubscribe = undefined;
+    this._subscribedContext = undefined;
+    this._subscribedScope = "";
+    this._open = false;
     this._bottomSheet.disconnect();
     super.disconnectedCallback();
   }
