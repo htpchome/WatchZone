@@ -9,6 +9,12 @@ export const carouselFrameStyles = css`
     min-inline-size: 0;
     pointer-events: none;
     container: carousel-frame / inline-size;
+    --wzc-carousel-accessory-radius: 0 var(--wzc-radius-medium)
+      var(--wzc-radius-medium) 0;
+  }
+  :host([outside]) {
+    --wzc-carousel-accessory-radius: var(--wzc-radius-medium) 0 0
+      var(--wzc-radius-medium);
   }
   [hidden] {
     display: none !important;
@@ -26,7 +32,48 @@ export const carouselFrameStyles = css`
     --wzc-carousel-page-height: 32px;
     --wzc-carousel-tab-font-size: 0.75rem;
     position: relative;
+    border-radius: inherit;
     block-size: 100%;
+  }
+  .frame[popover] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    pointer-events: none;
+    max-inline-size: none;
+    max-block-size: none;
+  }
+  .frame::backdrop {
+    display: none;
+  }
+  :host([outside]) .panel {
+    inset-inline-start: auto;
+    inset-inline-end: 100%;
+    border-inline-end: 0;
+    border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+  }
+  :host([outside]) .edge {
+    inset-inline-start: auto;
+    inset-inline-end: 100%;
+  }
+  :host([outside][open]) .edge {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + var(--wzc-carousel-panel-size));
+  }
+  :host([outside]) .edge-actions {
+    align-items: end;
+  }
+  :host([outside]) .tab,
+  :host([outside]) .handle {
+    border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
+    border-inline-end: 0;
+    border-radius: var(--wzc-carousel-accessory-radius);
   }
   .panel {
     display: grid;
@@ -126,18 +173,19 @@ export const carouselFrameStyles = css`
     block-size: 100%;
     min-block-size: 0;
     display: flex;
-    flex-flow: column wrap;
-    justify-content: center;
-    align-content: start;
+    flex-flow: column nowrap;
     align-items: start;
     gap: 6px;
   }
-  .edge-actions > * {
+  .accessories {
     flex-shrink: 0;
   }
   .handle {
     inline-size: var(--wzc-carousel-handle-width);
     block-size: var(--wzc-carousel-handle-height);
+    min-block-size: 30px;
+    flex: 0 1 var(--wzc-carousel-handle-height);
+    margin-block: auto;
     display: grid;
     place-items: center;
     padding: 0;
@@ -244,6 +292,9 @@ export const carouselFrameStyles = css`
   }
   :host([orientation="horizontal"]) .handle {
     inline-size: var(--wzc-carousel-handle-height);
+    flex: 0 0 auto;
+    margin-block: 0;
+    min-block-size: 0;
     block-size: var(--wzc-carousel-handle-width);
     border-radius: var(--wzc-radius-medium) var(--wzc-radius-medium) 0 0;
   }

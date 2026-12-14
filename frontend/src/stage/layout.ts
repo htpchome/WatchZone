@@ -96,6 +96,7 @@ export interface StageStackNode {
   readonly kind: "stack";
   readonly navigation?: { readonly icon: string; readonly labelKey: string };
   readonly presentation?: "tabs" | "carousel";
+  readonly carouselPlacement?: "overlay" | "outside";
   readonly targetModuleId?: string;
 }
 
@@ -380,6 +381,12 @@ function validateStack(
   ) {
     fail(`stack.presentation:${id}`);
   }
+  if (
+    source.carouselPlacement !== undefined &&
+    (source.presentation !== "carousel" ||
+      !["overlay", "outside"].includes(String(source.carouselPlacement)))
+  )
+    fail(`carousel.placement:${id}`);
   if (source.presentation === "tabs" && source.children.length > 1)
     uniqueId(stackNavigationId(id), ids);
   if (source.presentation === "carousel") {
@@ -416,6 +423,12 @@ function validateStack(
             source.targetModuleId,
             "carousel.target",
           ),
+          ...(source.carouselPlacement !== undefined
+            ? {
+                carouselPlacement: source.carouselPlacement as
+                  "overlay" | "outside",
+              }
+            : {}),
         }
       : {}),
   };

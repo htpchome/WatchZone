@@ -116,6 +116,156 @@ describe("reviews module", () => {
     vi.unstubAllGlobals();
   });
 
+  it("loads recent alerts across configured cameras without publishing shared filters", async () => {
+    const callWS = vi.fn().mockResolvedValue({ items: reviews });
+    const unsubscribe = vi.fn();
+    const api = {
+      callWS,
+      identity: {},
+      locale: { language: "en", time_zone: "server" },
+      resolveUrl: (path: string) => `https://ha.local${path}`,
+      subscribeMessage: vi.fn().mockResolvedValue(unsubscribe),
+    } as unknown as HomeAssistantApi;
+    const selection = new CameraSelectionContext();
+    const filterContext = new ActivityFilterContext();
+    const publish = vi.spyOn(filterContext, "publishReviews");
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
+    module.api = api;
+    module.presentation = "recent-thumbnails";
+    module.recentScope = "all";
+    module.thumbnailMode = "timelapse";
+    module.hoverPreviewEnabled = false;
+    module.activityFilter = filterContext;
+    module.cameraSelection = selection;
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        items: [
+          { entityId: "camera.front", label: "Front" },
+          { entityId: "camera.back", label: "Back" },
+        ],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() => {
+      expect(callWS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity_id: "camera.back",
+          classification: "alert",
+          limit: 24,
+        }),
+      );
+      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
+    });
+    const list = module.shadowRoot?.querySelector(
+      ACTIVITY_LIST_TAG,
+    ) as HTMLElement & {
+      items: readonly ActivityListItem[];
+      automaticPreview: boolean;
+    };
+    expect(list.automaticPreview).toBe(true);
+    expect(list.items[0]?.hoverPreviewUrl).toBe("/review-1-preview.gif");
+    expect(publish).not.toHaveBeenCalled();
+    expect(
+      callWS.mock.calls.every(
+        ([request]) => request.type === "camera_optics/reviews/list",
+      ),
+    ).toBe(true);
+    module.recentScope = "active";
+    await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalled());
+    module.thumbnailMode = "static";
+    await module.updateComplete;
+    expect(list.automaticPreview).toBe(false);
+    module.remove();
+  });
+
+  it("keeps All-camera alert source attribution after the active camera changes", async () => {
+    const callWS = vi.fn().mockImplementation(async (request) => ({
+      items: [
+        { ...reviews[0], id: request.entity_id, camera: request.entity_id },
+      ],
+    }));
+    const api = {
+      callWS,
+      identity: {},
+      locale: { language: "en", time_zone: "server" },
+      resolveUrl: (path: string) => path,
+      subscribeMessage: vi.fn(),
+    } as unknown as HomeAssistantApi;
+    const selection = new CameraSelectionContext();
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
+    Object.assign(module, {
+      api,
+      presentation: "recent-thumbnails",
+      recentScope: "all",
+      cameraSelection: selection,
+      targetModuleId: "camera-module",
+    });
+    document.body.append(module);
+    const items = [
+      { entityId: "camera.front", label: "Front" },
+      { entityId: "camera.back", label: "Back" },
+    ];
+    const owner = {};
+    selection.publish(
+      "camera-module",
+      owner,
+      {
+        activeEntityId: "camera.front",
+        items,
+        activeReviews: [{ ...reviews[0], id: "unattributed-seed" }],
+      },
+      vi.fn(),
+    );
+    const list = () =>
+      module.shadowRoot?.querySelector(ACTIVITY_LIST_TAG) as HTMLElement & {
+        items: readonly ActivityListItem[];
+      };
+    await vi.waitFor(() => expect(list().items).toHaveLength(2));
+    expect(list().items.map(({ id }) => id)).not.toContain("unattributed-seed");
+    selection.publish(
+      "camera-module",
+      owner,
+      { activeEntityId: "camera.back", items },
+      vi.fn(),
+    );
+    await module.updateComplete;
+    const front = list().items.find(({ id }) => id === "camera.front")!;
+    let opened: RecordedMediaRequest | undefined;
+    module.addEventListener(RECORDED_MEDIA_OPEN_EVENT, (event) => {
+      opened = event.detail;
+    });
+    list().dispatchEvent(
+      new CustomEvent(ACTIVITY_LIST_INTENT_EVENT, {
+        bubbles: true,
+        composed: true,
+        detail: { kind: "open_media", media: "video", item: front },
+      }),
+    );
+    expect(opened?.metadata?.camera).toBe("Front");
+    expect(front.sourceEntityId).toBe("camera.front");
+    list().dispatchEvent(
+      new CustomEvent(ACTIVITY_LIST_INTENT_EVENT, {
+        bubbles: true,
+        composed: true,
+        detail: { kind: "open_analysis", item: front },
+      }),
+    );
+    await module.updateComplete;
+    expect(
+      (
+        module.shadowRoot?.querySelector(
+          "wzc-review-analysis-dialog",
+        ) as HTMLElement & { centered: boolean }
+      ).centered,
+    ).toBe(true);
+    module.remove();
+  });
+
   it("presents alert and detection review activity", async () => {
     const callWS = vi.fn().mockResolvedValue({ items: reviews });
     const api = {

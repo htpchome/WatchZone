@@ -61,6 +61,17 @@ export type RecordedMediaPlayerType =
 export type CameraLiveMode = "detection" | "alert" | "both" | "always";
 export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
 
+export interface CameraOnlyConfig {
+  readonly activity_carousel: "none" | "overlay" | "outside";
+  readonly recent_alerts: "none" | "active" | "all";
+  readonly recent_alert_thumbnails: "static" | "timelapse";
+}
+export const DEFAULT_CAMERA_ONLY_CONFIG: CameraOnlyConfig = {
+  activity_carousel: "overlay",
+  recent_alerts: "none",
+  recent_alert_thumbnails: "static",
+};
+
 export interface PreviewPageConfig {
   readonly camera_groups: readonly string[] | null;
   readonly live: CameraLiveMode;
@@ -160,6 +171,7 @@ export interface CardConfig {
   readonly minimal_camera_show_source_label: boolean;
   readonly minimal_camera_show_snapshot_button: boolean;
   readonly preview_page: PreviewPageConfig;
+  readonly camera_only: CameraOnlyConfig;
   readonly ptz_overlay_control: PtzOverlayControl;
   readonly recorded_media_player_type: RecordedMediaPlayerType;
   readonly slide_transition: SlideTransition;
@@ -337,6 +349,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     ...source,
     cameras,
     preview_page: normalizePreviewPageConfig(source.preview_page),
+    camera_only: normalizeCameraOnlyConfig(source.camera_only),
     stage_flow: stageFlow,
     stage_type: stageType,
     tap_action: tapAction,
@@ -923,6 +936,29 @@ export function activityClassificationModeIncludes(
     (mode === "alerts" && classification === "alert") ||
     (mode === "detections" && classification === "detection")
   );
+}
+
+function normalizeCameraOnlyConfig(value: unknown): CameraOnlyConfig {
+  if (value === undefined) return { ...DEFAULT_CAMERA_ONLY_CONFIG };
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error(`${APP_NAME} camera_only must be an object.`);
+  const source = value as Record<string, unknown>;
+  const choices = {
+    activity_carousel: ["none", "overlay", "outside"],
+    recent_alerts: ["none", "active", "all"],
+    recent_alert_thumbnails: ["static", "timelapse"],
+  };
+  return Object.fromEntries(
+    Object.entries(choices).map(([key, allowed]) => {
+      const selected =
+        source[key] === undefined
+          ? DEFAULT_CAMERA_ONLY_CONFIG[key as keyof CameraOnlyConfig]
+          : source[key];
+      if (!(allowed as readonly unknown[]).includes(selected))
+        throw new Error(`${APP_NAME} camera_only.${key} is invalid.`);
+      return [key, selected];
+    }),
+  ) as unknown as CameraOnlyConfig;
 }
 
 function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {

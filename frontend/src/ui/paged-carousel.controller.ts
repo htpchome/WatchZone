@@ -327,7 +327,7 @@ export class PagedCarouselController implements ReactiveController {
     if (
       this._nativeInput(event) ||
       (event.target as Element).closest(
-        "button:not(.tile-player), input, select, textarea, a, summary",
+        "button:not(.tile-player):not([data-carousel-item-opener]), input, select, textarea, a, summary",
       )
     )
       return;
@@ -363,8 +363,13 @@ export class PagedCarouselController implements ReactiveController {
   };
   private readonly _pointerUp = (event: PointerEvent): void =>
     this._finishDrag(event, false);
-  private readonly _pointerCancel = (event: PointerEvent): void =>
+  private readonly _pointerCancel = (event: PointerEvent): void => {
+    // Touch starts with implicit capture on a thumbnail. Transferring capture to
+    // the viewport releases that child; only our own capture loss cancels paging.
+    if (event.type === "lostpointercapture" && event.target !== this._viewport)
+      return;
     this._finishDrag(event, true);
+  };
   private _finishDrag(event: PointerEvent, cancelled: boolean): void {
     const drag = this._drag;
     if (!drag || drag.id !== event.pointerId) return;

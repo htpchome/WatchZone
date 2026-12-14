@@ -409,6 +409,15 @@ async def test_review_provider_filters_motion_before_frigate_limit(
         "detection",
     }
     assert all(request["limit"] == 500 for request in requests)
+    requests.clear()
+    alerts = await provider.async_list_reviews(
+        cast(Any, SimpleNamespace()),
+        "camera.front",
+        ReviewQuery(after=0, before=200, limit=24, classification="alert"),
+    )
+    assert [item.classification for item in alerts] == ["alert"]
+    assert [request["severity"] for request in requests] == ["alert"]
+    assert requests[0]["limit"] == 24
 
 
 async def test_review_provider_gets_one_normalized_id_without_listing_history(

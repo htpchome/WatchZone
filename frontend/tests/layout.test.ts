@@ -1709,3 +1709,82 @@ function variantWithNodes(...ids: string[]): StageVariant {
     },
   };
 }
+
+it("Camera Only keeps optional activity presentations absent until enabled", () => {
+  for (const activity_carousel of ["overlay", "none"] as const) {
+    const config = normalizeCardConfig({
+      type: "custom:camera-optics-card",
+      stage_type: "camera_only",
+      cameras: [{ entity_id: "camera.front" }],
+      camera_only: { activity_carousel },
+    });
+    const design = builtInStage(config);
+    for (const variant of Object.values(design.variants)) {
+      const nodes = stageNodes(variant.root.children);
+      expect(
+        nodes.filter(
+          (node) => node.kind === "stack" && node.presentation === "carousel",
+        ),
+      ).toHaveLength(activity_carousel === "none" ? 0 : 1);
+      expect(
+        nodes.filter(
+          (node) =>
+            node.kind === "module" &&
+            (node.config as Record<string, unknown>).presentation ===
+              "recent-thumbnails",
+        ),
+      ).toHaveLength(0);
+      expect(variant.root.rows).toEqual(["fraction"]);
+    }
+  }
+});
+
+it("Camera Only composes an outside activity stack and independent recent-alert Reviews row", () => {
+  const config = normalizeCardConfig({
+    type: "custom:camera-optics-card",
+    stage_type: "camera_only",
+    cameras: [{ entity_id: "camera.front" }],
+    camera_only: {
+      activity_carousel: "outside",
+      recent_alerts: "all",
+      recent_alert_thumbnails: "timelapse",
+    },
+  });
+  const design = builtInStage(config);
+  for (const variant of Object.values(design.variants)) {
+    const nodes = stageNodes(variant.root.children);
+    const stack = nodes.find(
+      (node) => node.kind === "stack" && node.presentation === "carousel",
+    );
+    expect(stack).toMatchObject({ carouselPlacement: "outside" });
+    const recent = nodes.find(
+      (node) =>
+        node.kind === "module" &&
+        (node.config as Record<string, unknown>).presentation ===
+          "recent-thumbnails",
+    );
+    expect(recent).toMatchObject({
+      moduleType: "reviews",
+      config: { recentScope: "all", thumbnailMode: "timelapse" },
+    });
+    expect(variant.root.rows).toEqual(["fraction", "content"]);
+    expect(variant.root.children.at(-1)?.grid).toMatchObject({
+      row: 2,
+      rowSpan: 1,
+      column: 1,
+      columnSpan: variant.root.columns,
+    });
+  }
+  expect(validateStageDesign(design)).toEqual(design);
+  const full = builtInStage(
+    normalizeCardConfig({ ...config, stage_type: "full" }),
+  );
+  expect(
+    stageNodes(defaultVariant(full).root.children).some(
+      (node) =>
+        node.kind === "module" &&
+        (node.config as Record<string, unknown>).presentation ===
+          "recent-thumbnails",
+    ),
+  ).toBe(false);
+});

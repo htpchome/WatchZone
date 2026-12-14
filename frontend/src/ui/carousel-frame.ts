@@ -8,6 +8,7 @@ import {
 import { ModalDialogInputController } from "./modal-dialog-input.controller";
 import { renderIcon } from "./icons";
 import { carouselFrameStyles } from "./carousel-frame.styles";
+import { CarouselFramePlacementController } from "./carousel-frame-placement.controller";
 import type {
   CarouselOrientation,
   PagedCarouselHandle,
@@ -36,6 +37,9 @@ export class CarouselFrame extends LitElement {
     previousLabel: { attribute: false },
     nextLabel: { attribute: false },
     orientation: { reflect: true },
+    placement: { attribute: false },
+    anchor: { attribute: false },
+    _outside: { state: true },
     _viewport: { state: true },
   };
   public items: readonly CarouselFrameItem[] = [];
@@ -48,6 +52,22 @@ export class CarouselFrame extends LitElement {
   public previousLabel = "";
   public nextLabel = "";
   public orientation: CarouselOrientation = "vertical";
+  public placement: "overlay" | "outside" = "overlay";
+  public anchor?: HTMLElement;
+  private _outside = false;
+  private readonly _placement: CarouselFramePlacementController =
+    new CarouselFramePlacementController(this, () => ({
+      requested:
+        this.placement === "outside" && this.orientation === "vertical",
+      anchor: this.anchor ?? this,
+      frame: this.renderRoot.querySelector<HTMLElement>(".frame"),
+      outside: this._outside,
+      setOutside: (outside) => {
+        if (this._outside === outside) return;
+        this._outside = outside;
+        this.toggleAttribute("outside", outside);
+      },
+    }));
   private _viewport?: PagedCarouselHandle;
   private readonly _input = new ModalDialogInputController(this);
 
@@ -85,8 +105,12 @@ export class CarouselFrame extends LitElement {
   };
 
   protected render() {
+    const accessories = this.open
+      ? html`<div class="accessories"><slot name="accessories"></slot></div>`
+      : nothing;
     return html`<div
       class="frame"
+      popover=${this._outside ? "manual" : nothing}
       @keydown=${(event: KeyboardEvent) => {
         if (
           event.defaultPrevented ||
@@ -155,6 +179,7 @@ export class CarouselFrame extends LitElement {
             : nothing
         }
         <div class="edge-actions">
+          ${this.orientation === "vertical" ? accessories : nothing}
           <button
             class="handle"
             type="button"
@@ -163,9 +188,9 @@ export class CarouselFrame extends LitElement {
             title=${this.open ? this.closeLabel : this.openLabel}
             @click=${() => this._change(!this.open)}
           >
-            ${renderIcon(this.orientation === "vertical" ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+            ${renderIcon(this.orientation === "vertical" ? (this.open !== this._outside ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
           </button>
-          ${this.open ? html`<div class="accessories"><slot name="accessories"></slot></div>` : nothing}
+          ${this.orientation === "horizontal" ? accessories : nothing}
         </div>
       </div>
     </div>`;

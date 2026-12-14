@@ -15,6 +15,8 @@ export async function installRecordings(
     roundedCorners?: boolean;
     cameraOnly?: boolean;
     exportLibrary?: boolean;
+    exportCount?: number;
+    caseCount?: number;
     cameraSwitcher?: boolean;
     takeover?: boolean;
     takeoverMode?: "both" | "off";
@@ -357,11 +359,12 @@ export async function installRecordings(
           return {
             items:
               options.cameraOnly || options.exportLibrary
-                ? [
-                    {
+                ? Array.from(
+                    { length: options.exportCount ?? 1 },
+                    (_, index) => ({
                       camera: "front",
                       entity_id: "camera.front",
-                      id: "export-1",
+                      id: `export-${index + 1}`,
                       case_id: null,
                       case_scope_id: "house",
                       provider_name: "Frigate",
@@ -372,8 +375,8 @@ export async function installRecordings(
                       thumbnail_path: "/history-thumbnail.svg",
                       video_path: "/history-recording.mp4",
                       download_path: "/history-recording.mp4?download=true",
-                    },
-                  ]
+                    }),
+                  )
                 : [],
           };
         if (
@@ -381,9 +384,10 @@ export async function installRecordings(
           (options.cameraOnly || options.exportLibrary)
         )
           return {
-            items: [
-              {
-                id: "case-1",
+            items: Array.from(
+              { length: options.caseCount ?? 1 },
+              (_, index) => ({
+                id: `case-${index + 1}`,
                 name: "Visitor case",
                 description: null,
                 created_time: start,
@@ -392,8 +396,8 @@ export async function installRecordings(
                 entity_id: "camera.front",
                 scope_id: "house",
                 scope_name: "House",
-              },
-            ],
+              }),
+            ),
             scopes: [{ id: "house", name: "House", entity_id: "camera.front" }],
           };
         return undefined;

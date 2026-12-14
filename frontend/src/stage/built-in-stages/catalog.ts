@@ -199,20 +199,69 @@ function hydrateTemplate(
         !(client.isPhone && client.isCompanionApp)
           ? mobileTalkInToolbar(variant)
           : variant;
+      const root: StageContainerNode = {
+        ...layout.root,
+        rows:
+          config.cameras.length === 0
+            ? layout.root.rows.slice(0, 2)
+            : layout.root.rows,
+        children: layout.root.children.flatMap((placement) => {
+          const node = hydratePlacementNode(placement.node, config);
+          return node ? [{ ...placement, node }] : [];
+        }),
+      };
       return {
-        root: {
-          ...layout.root,
-          rows:
-            config.cameras.length === 0
-              ? layout.root.rows.slice(0, 2)
-              : layout.root.rows,
-          children: layout.root.children.flatMap((placement) => {
-            const node = hydratePlacementNode(placement.node, config);
-            return node ? [{ ...placement, node }] : [];
-          }),
-        },
+        root:
+          template.stageType === "camera_only"
+            ? withRecentAlerts(root, config)
+            : root,
       };
     }),
+  };
+}
+
+/** Reuses Reviews as an independent horizontal presentation below Camera. */
+function withRecentAlerts(
+  root: StageContainerNode,
+  config: CardConfig,
+): StageContainerNode {
+  if (config.camera_only.recent_alerts === "none" || !config.cameras.length)
+    return root;
+  const camera = root.children.find(
+    ({ node }) =>
+      node.kind === "module" && node.moduleType === CAMERA_MODULE_TYPE,
+  )?.node;
+  if (!camera || camera.kind !== "module") return root;
+  const module = hydrateModule(
+    {
+      id: `${root.id}:recent-alerts`,
+      kind: "module",
+      moduleType: REVIEWS_MODULE_TYPE,
+      config: {
+        targetModuleId: camera.id,
+        presentation: "recent-thumbnails",
+        recentScope: config.camera_only.recent_alerts,
+        thumbnailMode: config.camera_only.recent_alert_thumbnails,
+      },
+    },
+    config,
+  );
+  if (!module) return root;
+  return {
+    ...root,
+    rows: [...root.rows, "content"],
+    children: [
+      ...root.children,
+      {
+        grid: {
+          column: 1,
+          columnSpan: root.columns,
+          row: root.rows.length + 1,
+          rowSpan: 1,
+        },
+        node: module,
+      },
+    ],
   };
 }
 
@@ -289,11 +338,27 @@ function hydratePlacementNode(
     return children.length ? { ...node, children } : undefined;
   }
   if (node.kind === "module") return hydrateModule(node, config);
+  if (
+    node.presentation === "carousel" &&
+    config.stage_type === "camera_only" &&
+    config.camera_only.activity_carousel === "none"
+  )
+    return undefined;
   const children = node.children.flatMap((child) => {
     const hydrated = hydratePlacementNode(child, config);
     return hydrated && hydrated.kind !== "container" ? [hydrated] : [];
   });
-  return children.length ? { ...node, children } : undefined;
+  return children.length
+    ? {
+        ...node,
+        ...(node.presentation === "carousel" &&
+        config.stage_type === "camera_only" &&
+        config.camera_only.activity_carousel === "outside"
+          ? { carouselPlacement: "outside" as const }
+          : {}),
+        children,
+      }
+    : undefined;
 }
 
 function hydrateModule(

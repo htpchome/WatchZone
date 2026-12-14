@@ -104,6 +104,34 @@ describe("activity window pagination", () => {
     });
   });
 
+  it("coalesces only identical in-flight review windows and releases settled work", async () => {
+    let resolve!: (value: { items: never[] }) => void;
+    const pending = new Promise<{ items: never[] }>((done) => {
+      resolve = done;
+    });
+    const callWS = vi.fn().mockReturnValue(pending);
+    const api = { callWS, identity: {} } as unknown as HomeAssistantApi;
+    const options = {
+      historyDays: 5,
+      limit: 24,
+      classification: "alert" as const,
+    };
+    const first = listReviews(api, "camera.front", options);
+    const same = listReviews(api, "camera.front", { ...options });
+    const different = listReviews(api, "camera.front", {
+      ...options,
+      before: Date.now() / 1000 - 100,
+    });
+    expect(callWS).toHaveBeenCalledTimes(2);
+    expect(callWS).toHaveBeenCalledWith(
+      expect.objectContaining({ classification: "alert", limit: 24 }),
+    );
+    resolve({ items: [] });
+    await Promise.all([first, same, different]);
+    await listReviews(api, "camera.front", options);
+    expect(callWS).toHaveBeenCalledTimes(3);
+  });
+
   it("retrieves compact review-date availability separately from review rows", async () => {
     const callWS = vi.fn().mockResolvedValue({
       dates: ["2026-09-01", "2026-11-09"],

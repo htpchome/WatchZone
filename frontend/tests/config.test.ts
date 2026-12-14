@@ -78,6 +78,11 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
       minimal_camera_show_snapshot_button: true,
+      camera_only: {
+        activity_carousel: "overlay",
+        recent_alerts: "none",
+        recent_alert_thumbnails: "static",
+      },
       preview_page: {
         camera_groups: null,
         live: "alert",

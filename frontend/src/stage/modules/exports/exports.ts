@@ -366,6 +366,7 @@ export class ExportsModule extends LitElement {
     >
       <button
         class="case-tile-open"
+        data-carousel-item-opener
         type="button"
         title=${this.localize("cases.open", { name: item.name })}
         aria-label=${this.localize("cases.open", { name: item.name })}

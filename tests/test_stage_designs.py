@@ -541,3 +541,42 @@ def test_carousel_stack_roundtrips_and_requires_its_camera_target() -> None:
     )
     with pytest.raises(HomeAssistantError, match="requires a Camera"):
         validate_stage_design(value)
+
+
+@pytest.mark.parametrize("placement", ["overlay", "outside"])
+def test_carousel_placement_round_trips(placement: str) -> None:
+    """Saved carousel presentation does not change module ownership."""
+    value = _design()
+    variants = value["variants"]
+    assert isinstance(variants, dict)
+    for variant in variants.values():
+        assert isinstance(variant, dict)
+        root = variant["root"]
+        assert isinstance(root, dict)
+        children = root["children"]
+        assert isinstance(children, list)
+        children.append(
+            {
+                "grid": {"column": 1, "columnSpan": 1, "row": 1, "rowSpan": 1},
+                "node": {
+                    "id": "activity",
+                    "kind": "stack",
+                    "presentation": "carousel",
+                    "carouselPlacement": placement,
+                    "targetModuleId": "camera-module",
+                    "children": [
+                        {
+                            "id": "reviews",
+                            "kind": "module",
+                            "moduleType": "reviews",
+                            "config": {},
+                        }
+                    ],
+                },
+            }
+        )
+    assert validate_stage_design(value).as_json() == value
+    node = variants["default"]["root"]["children"][1]["node"]
+    node["carouselPlacement"] = "below"
+    with pytest.raises(HomeAssistantError, match="Invalid carousel placement"):
+        validate_stage_design(value)

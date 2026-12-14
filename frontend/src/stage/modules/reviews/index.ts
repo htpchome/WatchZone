@@ -28,7 +28,9 @@ export interface ReviewsModuleConfig {
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly targetModuleId: string;
-  readonly presentation?: "thumbnail";
+  readonly presentation?: "thumbnail" | "recent-thumbnails";
+  readonly recentScope?: "active" | "all";
+  readonly thumbnailMode?: "static" | "timelapse";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -90,13 +92,37 @@ export const moduleDefinition: ModuleDefinition<
     }
     if (
       source.presentation !== undefined &&
-      source.presentation !== "thumbnail"
+      source.presentation !== "thumbnail" &&
+      source.presentation !== "recent-thumbnails"
     ) {
       throw new Error(
-        "Reviews module presentation must be thumbnail when supplied.",
+        "Reviews module presentation must be thumbnail or recent-thumbnails when supplied.",
       );
     }
+    if (
+      source.recentScope !== undefined &&
+      !["active", "all"].includes(String(source.recentScope))
+    )
+      throw new Error("Invalid recent alerts scope.");
+    if (
+      source.thumbnailMode !== undefined &&
+      !["static", "timelapse"].includes(String(source.thumbnailMode))
+    )
+      throw new Error("Invalid recent alerts thumbnail mode.");
     return {
+      ...(source.presentation === "recent-thumbnails"
+        ? {
+            presentation: "recent-thumbnails" as const,
+            recentScope:
+              source.recentScope === "all"
+                ? ("all" as const)
+                : ("active" as const),
+            thumbnailMode:
+              source.thumbnailMode === "timelapse"
+                ? ("timelapse" as const)
+                : ("static" as const),
+          }
+        : {}),
       ...(source.presentation === "thumbnail"
         ? { presentation: "thumbnail" as const }
         : {}),
@@ -125,7 +151,10 @@ export const moduleDefinition: ModuleDefinition<
   },
   updateElement(element, config, context) {
     const reviews = element as ReviewsModule;
-    reviews.activityFilter = context.activityFilter;
+    reviews.activityFilter =
+      config.presentation === "recent-thumbnails"
+        ? undefined
+        : context.activityFilter;
     reviews.activityThumbnailOutlineMode = config.activityThumbnailOutlineMode;
     reviews.api = context.api;
     reviews.cameraSelection = context.cameraSelection;
@@ -135,9 +164,14 @@ export const moduleDefinition: ModuleDefinition<
     reviews.historyDays = config.historyDays;
     reviews.hoverPreviewEnabled = config.hoverPreviewEnabled;
     reviews.localize = context.localize ?? englishLocalize;
-    reviews.mediaDate = context.mediaDate;
+    reviews.mediaDate =
+      config.presentation === "recent-thumbnails"
+        ? undefined
+        : context.mediaDate;
     reviews.presentation =
       config.presentation ?? reviewPresentation(context.stagePresentation);
+    reviews.recentScope = config.recentScope ?? "active";
+    reviews.thumbnailMode = config.thumbnailMode ?? "static";
     reviews.roundedCorners = config.roundedCorners;
     reviews.shadows = config.shadows;
     reviews.targetModuleId = config.targetModuleId;

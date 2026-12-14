@@ -1067,4 +1067,24 @@ export const activityListStyles = css`
   .viewport.thumbnail-presentation .wzc-paged-carousel-track.virtualized .tile {
     position: absolute;
   }
+
+  .viewport.thumbnail-square
+    .wzc-paged-carousel[data-carousel-orientation="horizontal"]
+    .wzc-paged-carousel-item {
+    block-size: var(--wzc-carousel-item-inline-size, 104px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .viewport.thumbnail-square .thumbnail-footer {
+    position: absolute;
+    inset-inline: 4px;
+    inset-block-end: 4px;
+    padding: 0 2px;
+    background: var(--wzc-media-overlay-background);
+    color: var(--wzc-media-overlay-color);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .viewport.thumbnail-square .duration {
+    display: none;
+  }
 `;

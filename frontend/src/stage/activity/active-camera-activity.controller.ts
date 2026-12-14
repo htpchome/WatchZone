@@ -37,6 +37,8 @@ interface ActiveCameraActivityContext {
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
   readonly selectedDate?: string;
+  readonly scope?: "active" | "all";
+  readonly maxItems?: number;
   readonly targetModuleId: string;
   readonly timezone?: string;
 }
@@ -90,6 +92,7 @@ export class ActiveCameraActivityController<
   private readonly _retriedMedia = new Set<string>();
   private _subscribedSelection?: CameraSelectionContext;
   private _subscribedTarget = "";
+  private _subscribedScope?: "active" | "all";
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
@@ -201,12 +204,14 @@ export class ActiveCameraActivityController<
     const context = this._context();
     const selectionChanged =
       context.cameraSelection !== this._subscribedSelection ||
-      context.targetModuleId !== this._subscribedTarget;
+      context.targetModuleId !== this._subscribedTarget ||
+      context.scope !== this._subscribedScope;
     if (selectionChanged) {
       this._unsubscribe?.();
       this._unsubscribe = undefined;
       this._subscribedSelection = context.cameraSelection;
       this._subscribedTarget = context.targetModuleId;
+      this._subscribedScope = context.scope;
       this._activeEntityId = undefined;
       this._activeEntityIds = [];
       this._activeCameraLabel = undefined;
@@ -260,6 +265,7 @@ export class ActiveCameraActivityController<
     if (state.settled === false) return;
     this._cameraLabelByEntityId.clear();
     for (const item of state.items) {
+      this._cameraLabelByEntityId.set(item.entityId, item.label);
       for (const member of item.entityLabels ?? []) {
         this._cameraLabelByEntityId.set(member.entityId, member.label);
       }
@@ -268,11 +274,15 @@ export class ActiveCameraActivityController<
     const activeEntityId = state.activeEntityId;
     const activeEntityIds = [
       ...new Set(
-        (state.activeEntityIds?.length
-          ? state.activeEntityIds
-          : activeEntityId
-            ? [activeEntityId]
-            : []
+        (this._context().scope === "all"
+          ? state.items.flatMap((item) =>
+              item.entityIds?.length ? item.entityIds : [item.entityId],
+            )
+          : state.activeEntityIds?.length
+            ? state.activeEntityIds
+            : activeEntityId
+              ? [activeEntityId]
+              : []
         ).filter(Boolean),
       ),
     ];
@@ -641,6 +651,9 @@ export class ActiveCameraActivityController<
   }
 
   private _setItems(scopeKey: string, items: readonly T[]): void {
+    items = this._context().maxItems
+      ? items.slice(0, this._context().maxItems)
+      : items;
     this.items = items;
     this._itemsScopeKey = scopeKey;
     // Preserve only the newest rows for instant return navigation. Keeping the

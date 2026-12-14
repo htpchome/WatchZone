@@ -206,6 +206,15 @@ for (const orientation of ["vertical", "horizontal"] as const) {
       isPrimary: true,
       button: 0,
     });
+    // A real touch transfers implicit capture from the thumbnail to the viewport.
+    await viewport
+      .locator(".tile-player")
+      .first()
+      .dispatchEvent("lostpointercapture", {
+        pointerId: 6,
+        pointerType: "touch",
+        bubbles: true,
+      });
     await viewport.dispatchEvent("pointerup", {
       clientX: 30,
       clientY: 30,

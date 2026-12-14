@@ -16,6 +16,7 @@ import {
   type AlertTakeoverMode,
   type CameraConfig,
   type CardConfig,
+  type CameraOnlyConfig,
   type FrigateFallbackTransport,
   type LiveConnectionType,
   type MinimalCameraMenuPosition,
@@ -78,7 +79,6 @@ import {
   canCommitCameraDraft,
   createGroupedSecondaryCamera,
 } from "./camera-draft-policy";
-import { renderCameraSettings } from "./camera-settings-section";
 import {
   renderInteractionSettings,
   type OptionalInteractionName,
@@ -128,6 +128,7 @@ type EditorSectionKey =
   | "live-media-player"
   | "mobile-and-touch"
   | "minimal-camera-configuration"
+  | "camera-only-configuration"
   | "preview-page"
   | "recorded-media-player"
   | "reviews"
@@ -383,8 +384,8 @@ export class CardEditor extends LitElement {
           item-key="camera"
           .icon=${"camera"}
         >
-          ${this._renderSection("camera", () =>
-            renderCameraSettings({
+          ${this._renderSettingsSection("camera", (settings) =>
+            settings.renderCameraSettings({
               cameraDisplayName: (camera) => this._cameraDisplayName(camera),
               cameraName: (entityId) => this._cameraName(entityId),
               cameraSummary: (camera) => this._cameraSummary(camera),
@@ -424,6 +425,56 @@ export class CardEditor extends LitElement {
             }),
           )}
         </${accordionItemTag}>
+        ${
+          this._config?.stage_type === "full"
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.preview_page")}
+          item-key="preview-page"
+          .icon=${"camera"}
+        >
+          ${this._renderSettingsSection("preview-page", (settings) =>
+            settings.renderPreviewPageSettings({
+              config: this._config,
+              hass: this._hass,
+              groups: this._previewGroups?.groups ?? [],
+              groupsLoading: !this._previewGroups
+                ? !this._previewGroupsLoadFailed
+                : this._previewGroups.loading,
+              groupsFailed:
+                this._previewGroupsLoadFailed ||
+                (this._previewGroups?.failed ?? false),
+              onRetryGroups: () => {
+                if (this._previewGroups) this._previewGroups.retry();
+                else {
+                  this._previewGroupsLoadFailed = false;
+                  this._syncPreviewGroups();
+                  this.requestUpdate();
+                }
+              },
+              localize: this._localization.localize,
+              onPreviewChange: this._handlePreviewPageChange,
+            }),
+          )}
+        </${accordionItemTag}>`
+            : null
+        }
+        ${
+          this._config?.stage_type === "camera_only"
+            ? staticHtml`<${accordionItemTag}
+              heading=${this._t("editor.camera_only_configuration")}
+              item-key="camera-only-configuration"
+              .icon=${"camera"}
+            >${this._renderSettingsSection(
+              "camera-only-configuration",
+              (settings) =>
+                settings.renderCameraOnlySettings({
+                  config: this._config,
+                  localize: this._localization.localize,
+                  onCameraOnlyChange: this._handleCameraOnlyChange,
+                }),
+            )}</${accordionItemTag}>`
+            : nothing
+        }
         ${
           minimal
             ? staticHtml`<${accordionItemTag}
@@ -511,39 +562,6 @@ export class CardEditor extends LitElement {
             }),
           )}
         </${accordionItemTag}>`
-        }
-        ${
-          this._config?.stage_type === "full"
-            ? staticHtml`<${accordionItemTag}
-          heading=${this._t("editor.preview_page")}
-          item-key="preview-page"
-          .icon=${"camera"}
-        >
-          ${this._renderSettingsSection("preview-page", (settings) =>
-            settings.renderPreviewPageSettings({
-              config: this._config,
-              hass: this._hass,
-              groups: this._previewGroups?.groups ?? [],
-              groupsLoading: !this._previewGroups
-                ? !this._previewGroupsLoadFailed
-                : this._previewGroups.loading,
-              groupsFailed:
-                this._previewGroupsLoadFailed ||
-                (this._previewGroups?.failed ?? false),
-              onRetryGroups: () => {
-                if (this._previewGroups) this._previewGroups.retry();
-                else {
-                  this._previewGroupsLoadFailed = false;
-                  this._syncPreviewGroups();
-                  this.requestUpdate();
-                }
-              },
-              localize: this._localization.localize,
-              onPreviewChange: this._handlePreviewPageChange,
-            }),
-          )}
-        </${accordionItemTag}>`
-            : null
         }
         ${
           minimal
@@ -2012,6 +2030,20 @@ export class CardEditor extends LitElement {
       [key]: event.detail.value,
     };
     this._applyDraft(normalizeCardConfig(next), true);
+  };
+
+  private readonly _handleCameraOnlyChange = (
+    key: keyof CameraOnlyConfig,
+    value: string,
+  ): void => {
+    if (!this._config) return;
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        camera_only: { ...this._config.camera_only, [key]: value },
+      }),
+      true,
+    );
   };
 
   private readonly _handlePreviewPageChange = (
