@@ -39,11 +39,17 @@ async function centeredOnCard(page: Page, dialog: Locator) {
   expect(await dialog.evaluate((element) => element.matches(":modal"))).toBe(
     true,
   );
-  expect(
-    await dialog.evaluate((element) =>
-      element.style.getPropertyValue("--wzc-dialog-scrim-mask"),
-    ),
-  ).toContain("data:image/svg+xml");
+  const backdrop = await dialog.evaluate((element) => {
+    const { backgroundColor, maskImage } = getComputedStyle(
+      element,
+      "::backdrop",
+    );
+    return { backgroundColor, maskImage };
+  });
+  expect(backdrop).toEqual({
+    backgroundColor: "rgba(0, 0, 0, 0.32)",
+    maskImage: "none",
+  });
 }
 
 for (const width of [320, 600, 1100]) {

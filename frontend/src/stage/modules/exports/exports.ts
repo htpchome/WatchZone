@@ -697,7 +697,6 @@ export class ExportsModule extends LitElement {
     if (!title) return nothing;
     return html`<dialog
       class="card-modal"
-      data-wzc-card-scrim
       data-media-touch-ignore
       tabindex="-1"
       aria-labelledby="export-dialog-title"

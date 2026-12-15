@@ -831,6 +831,13 @@ export const exportsStyles = css`
     block-size: auto;
   }
 
+  .thumbnail-presentation
+    .wzc-paged-carousel[data-carousel-orientation="horizontal"]
+    :is(.details, .case-details) {
+    align-items: center;
+    padding-block: 0;
+  }
+
   .thumbnail-presentation .case-summary-heading {
     grid-template-columns: 44px minmax(0, 1fr);
   }

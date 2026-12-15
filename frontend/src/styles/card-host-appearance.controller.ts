@@ -4,11 +4,9 @@ import type { CardConfig } from "../core/config";
 
 const SQUARE_CORNERS_ATTRIBUTE = "data-wzc-square-outer-corners";
 const NO_SHADOW_ATTRIBUTE = "data-wzc-no-outer-shadow";
-const CARD_SCRIM_ATTRIBUTE = "data-wzc-card-scrim";
 const MANAGED_ATTRIBUTES = [
   SQUARE_CORNERS_ATTRIBUTE,
   NO_SHADOW_ATTRIBUTE,
-  CARD_SCRIM_ATTRIBUTE,
 ] as const;
 
 type AppearanceHost = HTMLElement & ReactiveControllerHost;
@@ -16,7 +14,6 @@ type AppearanceHost = HTMLElement & ReactiveControllerHost;
 interface CardHostAppearance {
   readonly outerShadows: boolean;
   readonly roundedCorners: boolean;
-  readonly cardScrim: boolean;
 }
 
 /** Publishes appearance intent without rewriting inherited Home Assistant styling. */
@@ -24,7 +21,6 @@ export class CardHostAppearanceController implements ReactiveController {
   private _appearance: CardHostAppearance = {
     outerShadows: true,
     roundedCorners: true,
-    cardScrim: false,
   };
   private _connected = false;
   private _snapshot?: ReadonlyMap<string, string | null>;
@@ -38,7 +34,6 @@ export class CardHostAppearanceController implements ReactiveController {
     this._appearance = {
       outerShadows: minimal || config.outer_shadows !== false,
       roundedCorners: minimal || config.rounded_outer_corners !== false,
-      cardScrim: config.stage_type === "camera_only",
     };
     if (this._connected) this._apply();
   }
@@ -61,10 +56,6 @@ export class CardHostAppearanceController implements ReactiveController {
   }
 
   private _apply(): void {
-    this._host.toggleAttribute(
-      CARD_SCRIM_ATTRIBUTE,
-      this._appearance.cardScrim,
-    );
     this._host.toggleAttribute(
       SQUARE_CORNERS_ATTRIBUTE,
       !this._appearance.roundedCorners,

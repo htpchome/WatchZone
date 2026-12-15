@@ -86,13 +86,12 @@ export const activityListStyles = css`
     --wzc-event-metadata-safety-inline-size: 9rem;
     --wzc-review-state-padding: 0.09rem 0.1rem;
     --wzc-review-state-gap: 0.0625rem;
-    --wzc-event-thumbnail-inline-size: calc(
-      (
-          var(--wzc-event-tile-block-size) - 2 *
-            var(--wzc-event-tile-border-width)
-        ) *
-        16 / 9
-    );
+    --wzc-event-thumbnail-inline-size: max-content;
+  }
+
+  .reviews:not(.compact-dense, .thumbnail-presentation) .thumbnail-wrap {
+    inline-size: auto;
+    justify-self: start;
   }
 
   .reviews:not(.compact-dense) .badges {
@@ -125,9 +124,8 @@ export const activityListStyles = css`
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 1.25rem;
     inset-block-end: 0.12rem;
-    inset-inline-start: calc(
-      var(--wzc-event-thumbnail-inline-size) + var(--wzc-event-tile-gap)
-    );
+    grid-column: 2 / -1;
+    inset-inline-start: 0;
     inset-inline-end: var(--wzc-event-action-margin);
     min-inline-size: 0;
     pointer-events: none;
@@ -998,6 +996,10 @@ export const activityListStyles = css`
     --wzc-event-tile-block-size: calc((100cqi - 18px) * 9 / 16 + 30px);
   }
 
+  .thumbnail-presentation .scroller[data-carousel-orientation="horizontal"] {
+    padding-block-start: var(--wzc-event-list-padding);
+  }
+
   .thumbnail-presentation
     .scroller[data-carousel-orientation="horizontal"]
     .list {
@@ -1018,6 +1020,14 @@ export const activityListStyles = css`
     block-size: calc(
       var(--wzc-carousel-item-inline-size, 144px) * 9 / 16 + 30px
     );
+  }
+
+  .thumbnail-presentation
+    .scroller[data-carousel-orientation="horizontal"]
+    .thumbnail-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
   }
 
   .viewport.thumbnail-presentation .tile {

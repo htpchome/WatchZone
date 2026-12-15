@@ -66,7 +66,6 @@ export class ExportNameDialog extends LitElement {
     const segment = this.variant === "segment";
     return html`<dialog
       class="card-modal"
-      data-wzc-card-scrim
       data-media-touch-ignore
       tabindex="-1"
       aria-labelledby="export-heading"

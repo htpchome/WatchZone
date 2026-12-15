@@ -130,6 +130,7 @@ export class CarouselStackController {
       @focusout=${this._interaction.handleFocusOut}
       .label=${owner.localize("navigation.activity")}
       .openLabel=${owner.localize("carousel.open")} .closeLabel=${owner.localize("carousel.close")}
+      .dismissLabel=${owner.localize("common.close")}
       .previousLabel=${owner.localize("carousel.previous")} .nextLabel=${owner.localize("carousel.next")}
       .items=${state.items.map((item) => ({ id: item.id, label: item.labelKey ? owner.localize(item.labelKey) : item.id }))}
       @${carouselPlacement}=${(

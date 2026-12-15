@@ -3,6 +3,58 @@ import type {
   ActivityListItem,
   ActivityListPresentation,
 } from "../../src/ui/activity-list";
+import { installRecordings } from "./recording-history-fixture";
+
+test("Panel view keeps Review thumbnails at 16:9 with Home Assistant's unitless border", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1330, height: 1000 });
+  await installRecordings(page, { dark: false, reviewCount: 4 });
+  await page
+    .getByRole("navigation", { name: "Activity modules", exact: true })
+    .getByRole("button", { name: "Reviews", exact: true })
+    .click();
+  const card = page.locator("camera-optics-card");
+  const tile = page.locator("wzc-reviews .tile").first();
+  await expect(tile).toBeVisible();
+  await card.evaluate((element) => {
+    const panel = document.createElement("hui-panel-view");
+    panel.style.display = "block";
+    document.body.append(panel);
+    panel.append(element);
+    element.style.setProperty("--ha-card-border-width", "0");
+  });
+
+  for (const width of [1280, 245]) {
+    await card.evaluate((element, width) => {
+      element.parentElement!.style.width = `${width}px`;
+    }, width);
+    for (const border of ["0", "thin"]) {
+      await card.evaluate((element, border) => {
+        element.style.setProperty("--ha-card-border-width", border);
+      }, border);
+      await expect
+        .poll(async () => {
+          const thumbnail = (await tile
+            .locator(".thumbnail-wrap")
+            .boundingBox())!;
+          return thumbnail.width / thumbnail.height;
+        })
+        .toBeCloseTo(16 / 9, 2);
+      const thumbnail = (await tile.locator(".thumbnail-wrap").boundingBox())!;
+      const footer = (await tile.locator(".review-footer").boundingBox())!;
+      expect(footer.x).toBeGreaterThanOrEqual(
+        thumbnail.x + thumbnail.width - 1,
+      );
+      expect(footer.x - thumbnail.x - thumbnail.width).toBeLessThan(12);
+      if (width > 480) {
+        const row = (await tile.boundingBox())!;
+        const actions = (await tile.locator(".actions").boundingBox())!;
+        expect(row.x + row.width - actions.x - actions.width).toBeLessThan(20);
+      }
+    }
+  }
+});
 
 async function mountActivity(
   page: Page,

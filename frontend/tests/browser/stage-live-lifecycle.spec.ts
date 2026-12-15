@@ -202,7 +202,7 @@ for (const stage of ["full", "camera_only"] as const) {
 }
 
 for (const phone of [false, true]) {
-  test(`Camera Only modal scrim follows card bounds, phone=${phone}`, async ({
+  test(`Camera Only modal scrim dims the viewport and follows the HA theme, phone=${phone}`, async ({
     page,
   }) => {
     if (phone) {
@@ -222,11 +222,13 @@ for (const phone of [false, true]) {
     }
     await install(page, "camera_only");
     const card = page.locator("camera-optics-card");
-    if (phone)
-      await card.evaluate((element) => {
+    await card.evaluate((element, phone) => {
+      document.documentElement.style.background = "white";
+      if (phone) {
         element.style.width = "300px";
         element.style.marginLeft = "40px";
-      });
+      }
+    }, phone);
     const open = async () => {
       const view = card.locator("wzc-camera-live");
       await view.hover();
@@ -237,30 +239,67 @@ for (const phone of [false, true]) {
     await open();
     const dialog = card.locator("wzc-camera-suspend-dialog dialog:visible");
     await expect(dialog).toBeVisible();
-    const check = async () => {
-      const bounds = (await card.boundingBox())!;
-      const expected = [bounds.x, bounds.y, bounds.width, bounds.height];
-      await expect
-        .poll(async () =>
-          dialog.evaluate((element) => {
-            const mask = getComputedStyle(element, "::backdrop").maskImage;
-            const encoded = mask.match(/data:image\/svg\+xml,([^"\s)]+)/)?.[1];
-            if (!encoded) return [];
-            const rect = new DOMParser()
-              .parseFromString(decodeURIComponent(encoded), "image/svg+xml")
-              .querySelector("rect");
-            return ["x", "y", "width", "height"].map((attribute) =>
-              Number(rect?.getAttribute(attribute)),
-            );
-          }),
-        )
-        .toEqual(expected);
-    };
-    await check();
+    const scrim = () =>
+      dialog.evaluate((element) => {
+        const backdrop = getComputedStyle(element, "::backdrop");
+        return {
+          color: backdrop.backgroundColor,
+          filter: backdrop.backdropFilter,
+          mask: backdrop.maskImage,
+          modal: element.matches(":modal"),
+        };
+      });
+    await expect.poll(scrim).toEqual({
+      color: "rgba(0, 0, 0, 0.32)",
+      filter: "none",
+      mask: "none",
+      modal: true,
+    });
+
+    // Sample actual composited pixels at a viewport corner outside the card.
+    const outsidePixels = await page.screenshot({
+      clip: { x: 4, y: 4, width: 2, height: 2 },
+    });
+    const rgba = await page.evaluate(async (encoded) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${encoded}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return Array.from(context.getImageData(0, 0, 1, 1).data);
+    }, outsidePixels.toString("base64"));
+    for (const value of rgba.slice(0, 3)) expect(value).toBeCloseTo(173, -1);
+    expect(rgba[3]).toBe(255);
+
     await card.evaluate((element) => {
       element.style.width = "280px";
+      element.style.setProperty(
+        "--mdc-dialog-scrim-color",
+        "rgba(12, 24, 36, 0.28)",
+      );
+      element.style.setProperty("--dialog-backdrop-filter", "blur(2px)");
     });
-    await check();
+    await expect.poll(scrim).toEqual({
+      color: "rgba(12, 24, 36, 0.28)",
+      filter: "blur(2px)",
+      mask: "none",
+      modal: true,
+    });
+    await card.evaluate((element) => {
+      element.style.setProperty("--mdc-dialog-scrim-color", "transparent");
+      element.style.setProperty(
+        "--ha-dialog-scrim-backdrop-filter",
+        "blur(4px)",
+      );
+    });
+    await expect.poll(scrim).toEqual({
+      color: "rgba(0, 0, 0, 0)",
+      filter: "blur(4px)",
+      mask: "none",
+      modal: true,
+    });
     if (phone) await page.touchscreen.tap(5, 5);
     else await page.mouse.click(5, 5);
     await expect(dialog).toHaveCount(0);
@@ -268,11 +307,12 @@ for (const phone of [false, true]) {
       await switchStage(page, "full");
       await open();
       await expect(dialog).toBeVisible();
-      expect(
-        await dialog.evaluate(
-          (element) => getComputedStyle(element, "::backdrop").maskImage,
-        ),
-      ).toBe("none");
+      await expect.poll(scrim).toEqual({
+        color: "rgba(0, 0, 0, 0)",
+        filter: "blur(4px)",
+        mask: "none",
+        modal: true,
+      });
     }
   });
 }

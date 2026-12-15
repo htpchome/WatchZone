@@ -40,11 +40,13 @@ export class CarouselFrame extends LitElement {
     label: { type: String },
     openLabel: { attribute: false },
     closeLabel: { attribute: false },
+    dismissLabel: { attribute: false },
     previousLabel: { attribute: false },
     nextLabel: { attribute: false },
     orientation: { reflect: true },
     placement: { attribute: false },
     _effectivePlacement: { state: true },
+    _sideFits: { state: true },
     _viewport: { state: true },
   };
   public items: readonly CarouselFrameItem[] = [];
@@ -54,12 +56,14 @@ export class CarouselFrame extends LitElement {
   public label = "";
   public openLabel = "";
   public closeLabel = "";
+  public dismissLabel = "";
   public previousLabel = "";
   public nextLabel = "";
   public orientation: CarouselOrientation = "vertical";
   public placement: CarouselFramePlacement = "overlay";
   private _effectivePlacement: CarouselFramePlacement = "overlay";
   private _reportedRequest?: CarouselFramePlacement;
+  private _sideFits = false;
   private _viewport?: PagedCarouselHandle;
   private readonly _input = new ModalDialogInputController(this);
   private readonly _drawer = new CarouselFrameDrawerController(
@@ -67,6 +71,11 @@ export class CarouselFrame extends LitElement {
     () => this.placement,
     () => this.open,
     (placement) => this._updatePlacement(placement),
+    () => this._close(),
+    () => this.handleVisible,
+    (fits) => {
+      this._sideFits = fits;
+    },
   );
 
   public get effectivePlacement(): CarouselFramePlacement {
@@ -152,12 +161,7 @@ export class CarouselFrame extends LitElement {
           return;
         if (event.key === "Escape" && this.open) {
           event.preventDefault();
-          this._change(false);
-          void this.updateComplete.then(() =>
-            this.renderRoot
-              .querySelector<HTMLButtonElement>(".handle")
-              ?.focus({ preventScroll: true }),
-          );
+          this._close();
         }
       }}
     >
@@ -223,6 +227,30 @@ export class CarouselFrame extends LitElement {
               ${this.open ? html`<div class="accessories"><slot name="accessories"></slot></div>` : nothing}
             </div>
           </div>
+          ${
+            drawer
+              ? html` <div class="drawer-dismiss">
+                  <button
+                    class="drawer-close"
+                    type="button"
+                    aria-label=${this.dismissLabel || this.closeLabel}
+                    title=${this.dismissLabel || this.closeLabel}
+                    @click=${this._close}
+                  >
+                    ${renderIcon("close")}
+                  </button>
+                  <div
+                    class="swipe-handle"
+                    aria-hidden="true"
+                    @pointerdown=${this._drawer.handlePointerDown}
+                    @pointermove=${this._drawer.handlePointerMove}
+                    @pointerup=${this._drawer.handlePointerUp}
+                    @pointercancel=${this._drawer.handlePointerCancel}
+                    @lostpointercapture=${this._drawer.handlePointerCancel}
+                  ></div>
+                </div>`
+              : nothing
+          }
         </div>
       </div>
       ${
@@ -239,21 +267,48 @@ export class CarouselFrame extends LitElement {
   }
 
   private _handle() {
-    const vertical =
-      this._effectivePlacement !== "overlay" || this.orientation === "vertical";
+    const placement = this.open
+      ? this._effectivePlacement
+      : this.placement === "side_drawer" && !this._sideFits
+        ? "overlay"
+        : this.placement;
+    const inline =
+      placement === "side_drawer" ||
+      (placement === "overlay" && this.orientation === "vertical");
+    const opensForward =
+      placement !== "side_drawer" && (placement !== "overlay" || inline);
+    const forward = this.open ? !opensForward : opensForward;
     return html`
       <button
         class="handle"
+        ?data-inline-direction=${inline}
         type="button"
         aria-expanded=${this.open}
         aria-label=${this.open ? this.closeLabel : this.openLabel}
         title=${this.open ? this.closeLabel : this.openLabel}
         @click=${() => this._change(!this.open)}
       >
-        ${renderIcon(vertical ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+        ${renderIcon(
+          inline
+            ? forward
+              ? "chevronRight"
+              : "chevronLeft"
+            : forward
+              ? "chevronDown"
+              : "chevronUp",
+        )}
       </button>
     `;
   }
+
+  private readonly _close = (): void => {
+    this._change(false);
+    void this.updateComplete.then(() =>
+      this.renderRoot
+        .querySelector<HTMLButtonElement>(".handle")
+        ?.focus({ preventScroll: true }),
+    );
+  };
 
   private _navigate(event: KeyboardEvent, index: number): void {
     const next =

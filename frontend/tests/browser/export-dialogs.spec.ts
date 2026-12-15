@@ -28,12 +28,12 @@ async function checkDialog(page: Page, dialog: Locator, title: string) {
       return Math.max(Math.abs(box.x - targetX), Math.abs(box.y - targetY));
     })
     .toBeLessThan(2);
-  const mask = await dialog.evaluate((node) => ({
-    variable: node.style.getPropertyValue("--wzc-dialog-scrim-mask"),
-    paint: getComputedStyle(node, "::backdrop").maskImage,
-  }));
-  expect(mask.variable).toContain("data:image/svg+xml");
-  expect(mask.paint).toContain("data:image/svg+xml");
+  expect(
+    await dialog.evaluate((node) => {
+      const backdrop = getComputedStyle(node, "::backdrop");
+      return { color: backdrop.backgroundColor, mask: backdrop.maskImage };
+    }),
+  ).toEqual({ color: "rgba(0, 0, 0, 0.32)", mask: "none" });
 }
 
 for (const cameraOnly of [false, true]) {

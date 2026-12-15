@@ -6,7 +6,19 @@ export type CarouselFramePlacement =
   "overlay" | "side_drawer" | "bottom_drawer";
 
 const VIEWPORT_INSET = 8;
-const BOTTOM_DRAWER_HEIGHT = 210;
+const BOTTOM_DRAWER_HEIGHT = 270;
+const MIN_SWIPE_DISTANCE = 42;
+const MAX_SWIPE_DISTANCE = 96;
+
+interface DrawerGesture {
+  readonly handle: HTMLElement;
+  readonly id: number;
+  readonly side: boolean;
+  readonly direction: 1 | -1;
+  readonly start: number;
+  readonly extent: number;
+  distance: number;
+}
 
 interface DrawerGeometry {
   readonly placement: Exclude<CarouselFramePlacement, "overlay">;
@@ -29,6 +41,8 @@ export class CarouselFrameDrawerController implements ReactiveController {
   private _cardStyleObserver?: MutationObserver;
   private _positionFrame?: number;
   private _geometry?: DrawerGeometry;
+  private _gesture?: DrawerGesture;
+  private _dragFrame?: number;
   private _closing = false;
   private _epoch = 0;
 
@@ -37,6 +51,9 @@ export class CarouselFrameDrawerController implements ReactiveController {
     private readonly _requested: () => CarouselFramePlacement,
     private readonly _open: () => boolean,
     private readonly _setPlacement: (placement: CarouselFramePlacement) => void,
+    private readonly _dismiss: () => void,
+    private readonly _handleVisible: () => boolean,
+    private readonly _setSideFits: (fits: boolean) => void,
   ) {
     this._layer = new PresentationLayerController(_host, () =>
       this._position(),
@@ -51,9 +68,14 @@ export class CarouselFrameDrawerController implements ReactiveController {
       return;
     }
     if (!this._open()) {
-      if (!this._geometry) this._retire();
-      else if (!this._closing) this._animateClose();
-      return;
+      if (this._geometry) {
+        if (!this._closing) this._animateClose();
+        return;
+      }
+      if (requested !== "side_drawer" || !this._handleVisible()) {
+        this._retire();
+        return;
+      }
     }
     if (!this._listenerScope) this._start();
     this._schedule();
@@ -61,6 +83,89 @@ export class CarouselFrameDrawerController implements ReactiveController {
 
   public hostDisconnected(): void {
     this._retire();
+  }
+
+  public readonly handlePointerDown = (event: PointerEvent): void => {
+    const geometry = this._geometry;
+    if (
+      !geometry ||
+      !this._open() ||
+      this._gesture ||
+      this._closing ||
+      this._frame?.hasAttribute("data-moving") ||
+      event.button !== 0
+    )
+      return;
+    const side = geometry.placement === "side_drawer";
+    const handle = event.currentTarget as HTMLElement;
+    this._gesture = {
+      handle,
+      id: event.pointerId,
+      side,
+      direction:
+        side && getComputedStyle(this._host).direction !== "rtl" ? 1 : -1,
+      start: side ? event.clientX : event.clientY,
+      extent: side ? geometry.width : geometry.height,
+      distance: 0,
+    };
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    this._frame?.setAttribute("data-moving", "true");
+  };
+
+  public readonly handlePointerMove = (event: PointerEvent): void => {
+    const gesture = this._gesture;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    gesture.distance = this._dragDistance(gesture, event);
+    this._dragFrame ??= window.requestAnimationFrame(() => {
+      this._dragFrame = undefined;
+      this._writeDrag(gesture);
+    });
+  };
+
+  public readonly handlePointerUp = (event: PointerEvent): void => {
+    const gesture = this._gesture;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    gesture.distance = this._dragDistance(gesture, event);
+    this._writeDrag(gesture);
+    this._cancelDrag();
+    const threshold = Math.min(
+      MAX_SWIPE_DISTANCE,
+      Math.max(MIN_SWIPE_DISTANCE, gesture.extent / 4),
+    );
+    if (gesture.distance >= threshold) this._dismiss();
+    else
+      this._animate(true, this._surface?.style.transform || "translate(0, 0)");
+  };
+
+  public readonly handlePointerCancel = (event: PointerEvent): void => {
+    if (this._gesture?.id !== event.pointerId) return;
+    this._cancelDrag();
+    this._animate(true, this._surface?.style.transform || "translate(0, 0)");
+  };
+
+  private _dragDistance(gesture: DrawerGesture, event: PointerEvent): number {
+    const position = gesture.side ? event.clientX : event.clientY;
+    return Math.min(
+      gesture.extent,
+      Math.max(0, (position - gesture.start) * gesture.direction),
+    );
+  }
+
+  private _writeDrag(gesture: DrawerGesture): void {
+    if (this._surface)
+      this._surface.style.transform = `translate${gesture.side ? "X" : "Y"}(${gesture.distance * gesture.direction}px)`;
+  }
+
+  private _cancelDrag(): void {
+    const gesture = this._gesture;
+    this._gesture = undefined;
+    if (this._dragFrame !== undefined) {
+      window.cancelAnimationFrame(this._dragFrame);
+      this._dragFrame = undefined;
+    }
+    if (gesture?.handle.hasPointerCapture(gesture.id))
+      gesture.handle.releasePointerCapture(gesture.id);
   }
 
   private _start(): void {
@@ -108,7 +213,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
 
   private _position(): void {
     const frame = this._frame;
-    if (!frame || !this._open()) return;
+    if (!frame || (this._closing && !this._open())) return;
     const requested = this._requested();
     if (requested === "overlay") return;
 
@@ -127,16 +232,23 @@ export class CarouselFrameDrawerController implements ReactiveController {
     let geometry: DrawerGeometry;
     if (requested === "side_drawer") {
       const panel = frame.querySelector<HTMLElement>(".panel");
-      const edge = frame.querySelector<HTMLElement>(".edge");
+      const edge = frame.querySelector<HTMLElement>(".edge:not(.opener)");
       if (!panel || !edge) return;
-      const panelWidth = panel.getBoundingClientRect().width;
-      const edgeWidth = edge.getBoundingClientRect().width;
+      const panelWidth =
+        panel.getBoundingClientRect().width ||
+        Number.parseFloat(getComputedStyle(panel).width);
+      const edgeWidth =
+        edge.getBoundingClientRect().width ||
+        Number.parseFloat(getComputedStyle(edge).width);
       const width = panelWidth + edgeWidth;
       const rtl = getComputedStyle(this._host).direction === "rtl";
       const available = rtl ? right - anchor.right : anchor.left - left;
       const drawerTop = Math.max(anchor.top, top);
       const height = Math.min(anchor.bottom, bottom) - drawerTop;
-      if (!panelWidth || width > available || height <= 0) {
+      const fits = width > 0 && width <= available && height > 0;
+      this._setSideFits(fits);
+      if (!this._open()) return;
+      if (!fits) {
         this._hide();
         return;
       }
@@ -150,6 +262,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
         docked: false,
       };
     } else {
+      if (!this._open()) return;
       const width = Math.min(anchor.width, right - left);
       const height = Math.min(BOTTOM_DRAWER_HEIGHT, bottom - top);
       const docked = anchor.bottom + height > bottom;
@@ -223,6 +336,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
     const surface = this._surface;
     if (!frame || !surface) return;
     const replacing = this._closing;
+    this._cancelDrag();
     this._closing = !open;
     const epoch = ++this._epoch;
     this._motion.stop();
@@ -252,6 +366,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
     this._epoch++;
     this._closing = false;
     this._motion.cancel();
+    this._cancelDrag();
     this._surface?.style.removeProperty("transform");
     const frame = this._frame;
     if (frame) {

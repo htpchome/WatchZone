@@ -104,7 +104,7 @@ export const themeTokens = css`
     );
     --wzc-dialog-scrim-background: var(
       --mdc-dialog-scrim-color,
-      color-mix(in srgb, black 55%, transparent)
+      rgba(0, 0, 0, 0.32)
     );
     --wzc-dialog-scrim-backdrop-filter: var(
       --ha-dialog-scrim-backdrop-filter,

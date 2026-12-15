@@ -63,6 +63,23 @@ test("Bottom Drawer paints loaded Reviews after paging beyond the virtual window
     "data-carousel-orientation",
     "horizontal",
   );
+  const initialTiles = viewport.locator(".tile");
+  await expect
+    .poll(async () => {
+      const [first, second] = await Promise.all([
+        initialTiles.nth(0).boundingBox(),
+        initialTiles.nth(1).boundingBox(),
+      ]);
+      return Boolean(
+        first &&
+        second &&
+        first.width >= 176 &&
+        first.width === second.width &&
+        Math.abs(first.y - second.y) < 1 &&
+        Math.abs(second.x - first.x - first.width - 8) < 1,
+      );
+    })
+    .toBe(true);
   const finalTile = viewport.locator('[data-activity-id="review-32"]');
   await expect(finalTile).toHaveCount(0);
   await viewport.dispatchEvent("keydown", { key: "End" });
@@ -80,7 +97,7 @@ test("Bottom Drawer paints loaded Reviews after paging beyond the virtual window
           image.naturalWidth === 160 &&
           bounds.left >= viewport.left &&
           bounds.right <= viewport.right &&
-          bounds.height > 60
+          bounds.height > 95
         );
       }),
     )

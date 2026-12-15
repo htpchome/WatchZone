@@ -193,7 +193,6 @@ export class ActivityList extends LitElement {
   private _hoveredPreviewId?: string;
   private _loadMoreFrame?: number;
   private _loadMoreRequested = false;
-  private _preserveWindow = false;
   private _scrollAnchor?: {
     readonly id: string;
     readonly offset: number;
@@ -273,16 +272,20 @@ export class ActivityList extends LitElement {
     this._captureScrollAnchor(
       (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [],
     );
+    if (this._windowEnd > this.items.length) {
+      // Keep the retained page measurable when filters or updates shorten it.
+      this._windowStart = Math.min(
+        this._windowStart,
+        Math.max(0, this.items.length - VIRTUALIZATION_THRESHOLD),
+      );
+      this._windowEnd = this._windowStart + VIRTUALIZATION_THRESHOLD;
+    }
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("items")) {
       this._loadMoreRequested = false;
       this._activeDateKey = undefined;
-      if (!this._preserveWindow) {
-        this._windowStart = 0;
-        this._windowEnd = VIRTUALIZATION_THRESHOLD;
-      }
       const current = new Set(
         this.items.flatMap((item) =>
           [item.thumbnailUrl, item.snapshotUrl, item.hoverPreviewUrl]
@@ -318,9 +321,10 @@ export class ActivityList extends LitElement {
     }
     this.requestUpdate();
     if (typeof ResizeObserver === "undefined") return;
-    this._badgeResizeObserver ??= new ResizeObserver(() =>
-      this._scheduleBadgeLayout(),
-    );
+    this._badgeResizeObserver ??= new ResizeObserver(() => {
+      this._scheduleBadgeLayout();
+      if (this.presentation === "thumbnail") this._scheduleVirtualWindowSync();
+    });
     this._badgeResizeObserver.observe(this);
   }
 
@@ -1092,7 +1096,6 @@ export class ActivityList extends LitElement {
   private _captureScrollAnchor(
     previousItems: readonly ActivityListItem[],
   ): void {
-    this._preserveWindow = false;
     this._scrollAnchor = undefined;
     if (previousItems.length === 0 || this.items.length <= previousItems.length)
       return;
@@ -1125,7 +1128,6 @@ export class ActivityList extends LitElement {
     const indexShift = currentIndex - previousIndex;
     this._windowStart = Math.max(0, this._windowStart + indexShift);
     this._windowEnd = Math.min(this.items.length, this._windowEnd + indexShift);
-    this._preserveWindow = true;
     const bounds = anchor.getBoundingClientRect();
     this._scrollAnchor = {
       id,
@@ -1137,7 +1139,6 @@ export class ActivityList extends LitElement {
   private _restoreScrollAnchor(): void {
     const pending = this._scrollAnchor;
     this._scrollAnchor = undefined;
-    this._preserveWindow = false;
     if (!pending || pending.horizontal !== this._horizontalThumbnails) return;
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
     const anchor = [

@@ -94,6 +94,9 @@ export const carouselFrameStyles = css`
     inline-size: 24px;
     block-size: 24px;
   }
+  .handle[data-inline-direction]:dir(rtl) svg {
+    transform: scaleX(-1);
+  }
   .page:disabled {
     cursor: default;
   }
@@ -373,7 +376,7 @@ export const carouselFrameStyles = css`
     grid-template-columns: var(--wzc-carousel-tab-width) var(
         --wzc-carousel-panel-size
       );
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-surface {
     --wzc-carousel-drawer-radius: 0
@@ -381,7 +384,7 @@ export const carouselFrameStyles = css`
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium)) 0;
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .panel {
-    grid-area: 1 / 2;
+    grid-area: 1 / 2 / span 2;
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .edge {
     grid-area: 1 / 1;
@@ -403,7 +406,10 @@ export const carouselFrameStyles = css`
     --wzc-carousel-drawer-radius: 0 0
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
-    grid-template-rows: max-content minmax(0, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr) auto;
+  }
+  :host([effective-placement="bottom_drawer"]) .content {
+    --wzc-carousel-item-inline-size: 184px;
   }
   :host([effective-placement="bottom_drawer"])
     .frame[data-docked="true"]
@@ -456,6 +462,61 @@ export const carouselFrameStyles = css`
   :host([effective-placement="bottom_drawer"])
     slot[name="accessories"]::slotted(*) {
     display: flex;
+  }
+  .drawer-dismiss {
+    display: grid;
+    align-items: center;
+  }
+  .drawer-surface .drawer-close {
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    inline-size: 36px;
+    block-size: 36px;
+    padding: 0;
+  }
+  .drawer-close svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .swipe-handle {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    touch-action: none;
+    cursor: grab;
+  }
+  .swipe-handle:active {
+    cursor: grabbing;
+  }
+  .swipe-handle::before {
+    content: "";
+    background: var(--wzc-color-text-2);
+    opacity: 0.55;
+    border-radius: var(--wzc-radius-small);
+  }
+  :host([effective-placement="side_drawer"]) .drawer-dismiss {
+    grid-area: 2 / 1;
+    grid-template-columns: 36px 1fr;
+    border-inline-end: 1px solid var(--wzc-color-border);
+  }
+  :host([effective-placement="side_drawer"]) .swipe-handle::before {
+    inline-size: 4px;
+    block-size: 24px;
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-dismiss {
+    grid-area: 3 / 1;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    padding-inline: 4px;
+  }
+  :host([effective-placement="bottom_drawer"]) .swipe-handle {
+    inline-size: min(55%, 22rem);
+    justify-self: center;
+  }
+  :host([effective-placement="bottom_drawer"]) .swipe-handle::before {
+    inline-size: 100%;
+    block-size: 4px;
   }
   .opener {
     z-index: 2;

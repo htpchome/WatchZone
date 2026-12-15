@@ -45,6 +45,11 @@ export const pagedCarouselStyles = css`
     position: relative;
     transform: none;
   }
+  .wzc-paged-carousel[data-carousel-orientation="horizontal"]
+    .wzc-paged-carousel-item
+    time {
+    font-variant-numeric: tabular-nums;
+  }
   .wzc-paged-carousel .wzc-paged-carousel-item .thumbnail-wrap {
     touch-action: none;
   }
