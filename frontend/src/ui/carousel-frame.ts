@@ -138,6 +138,7 @@ export class CarouselFrame extends LitElement {
   }
 
   protected updated(changed: PropertyValues<this>): void {
+    if (changed.has("open") && !this.open) this._viewport?.dismissPreview();
     if (changed.has("orientation"))
       this._viewport?.setOrientation(this._orientation);
     if (changed.has("activeId") && !this._viewport?.element.isConnected)

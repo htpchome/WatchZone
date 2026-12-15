@@ -102,7 +102,7 @@ for (const cameraOnly of [false, true]) {
   }
 }
 
-test("Camera Only carousel disables hover and long-press previews without loading inactive libraries", async ({
+test("Camera Only honors disabled Review previews without loading inactive libraries", async ({
   page,
 }) => {
   let previews = 0;
@@ -113,6 +113,7 @@ test("Camera Only carousel disables hover and long-press previews without loadin
   const frame = await installRecordings(page, {
     dark: false,
     cameraOnly: true,
+    hoverPreviewEnabled: false,
     previewUrl: "/carousel-preview.gif",
   });
   const calls = () =>
@@ -142,6 +143,7 @@ test("Camera Only carousel disables hover and long-press previews without loadin
   await thumb.hover({ force: true });
   const box = (await thumb.boundingBox())!;
   await thumb.dispatchEvent("pointerdown", {
+    isPrimary: true,
     pointerType: "touch",
     pointerId: 2,
     button: 0,

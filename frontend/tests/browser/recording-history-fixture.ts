@@ -32,6 +32,7 @@ export async function installRecordings(
     retainedDates?: readonly string[];
     mixedReviews?: boolean;
     previewUrl?: string;
+    hoverPreviewEnabled?: boolean;
     standalone?: "hourly" | "timeline" | "details" | "events";
   },
 ) {
@@ -128,6 +129,7 @@ export async function installRecordings(
       card_height_mode: "auto",
       stage_type: options.cameraOnly ? "camera_only" : "full",
       camera_only_carousel: options.cameraOnlyCarousel,
+      view_timelapse_on_thumbnail_hover: options.hoverPreviewEnabled ?? true,
       live_media_player_overlay_buttons_position: options.liveControlsPosition,
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
       recorded_media_player_type: options.playerType ?? "draggable",

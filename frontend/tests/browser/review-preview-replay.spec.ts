@@ -96,3 +96,88 @@ test("hover and long press restart a completed review timelapse every time", asy
     }
   }
 });
+
+for (const placement of ["overlay", "side_drawer", "bottom_drawer"] as const) {
+  test(`carousel ${placement} plays Review timelapses inside the thumbnail on hover and long press`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 880 });
+    await page.route("**/review-once.gif", (route) =>
+      route.fulfill({ body: animation, contentType: "image/gif" }),
+    );
+    const frame = await installRecordings(page, {
+      cameraOnly: true,
+      cameraOnlyCarousel: placement,
+      dark: false,
+      previewUrl: "/review-once.gif",
+    });
+    await page.locator("camera-optics-card").evaluate((card) => {
+      Object.assign(card.style, { width: "660px", marginLeft: "390px" });
+    });
+    const stage = page.locator("wzc-camera .viewport").first();
+    const opener = frame.getByRole("button", { name: "Open camera activity" });
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await stage.hover({ force: true });
+      await expect(opener).toBeVisible({ timeout: 700 });
+    }).toPass({ timeout: 5_000 });
+    await opener.click();
+    await expect(frame).toHaveAttribute("effective-placement", placement);
+    await expect(frame.locator(".frame")).not.toHaveAttribute(
+      "data-moving",
+      "true",
+    );
+
+    const tile = frame.locator("wzc-reviews .tile").first();
+    const thumb = tile.locator(".thumbnail-wrap");
+    const still = thumb.locator(".thumbnail");
+    const preview = thumb.locator("img.inline-preview");
+    await expect(still).toHaveClass(/loaded/);
+    const stillSource = await still.getAttribute("src");
+    const size = await thumb.boundingBox();
+    await thumb.hover({ force: true });
+    await expect(preview).toHaveAttribute("src", /^blob:/);
+    const hoverSource = await preview.getAttribute("src");
+    await expect.poll(() => color(page, preview)).toBe("blue");
+    expect(await preview.boundingBox()).toEqual(size);
+    await expect(frame.locator(".thumbnail-preview")).toHaveCount(0);
+    await expect(still).toHaveAttribute("src", stillSource!);
+
+    await page.mouse.move(0, 0);
+    await expect(preview).toHaveCount(0);
+    await thumb.dispatchEvent("pointerdown", {
+      isPrimary: true,
+      button: 0,
+      pointerId: 41,
+      pointerType: "touch",
+      clientX: size!.x + 10,
+      clientY: size!.y + 10,
+    });
+    await expect(preview).toHaveAttribute("src", /^blob:/);
+    expect(await preview.getAttribute("src")).not.toBe(hoverSource);
+    await expect.poll(() => color(page, preview)).toBe("blue");
+    await tile.evaluate((element) => {
+      element.dispatchEvent(
+        new PointerEvent("pointerup", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 41,
+          pointerType: "touch",
+        }),
+      );
+      element.querySelector<HTMLButtonElement>(".tile-player")?.click();
+    });
+    await expect(preview).toHaveCount(0);
+    await expect(
+      page.locator(
+        "wzc-review-media-dialog dialog, wzc-recorded-media-bottom-drawer dialog",
+      ),
+    ).toHaveCount(0);
+
+    await thumb.hover({ force: true });
+    await expect(preview).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(preview).toHaveCount(0);
+  });
+}

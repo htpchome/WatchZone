@@ -19,6 +19,7 @@ export interface PagedCarouselHandle {
   readonly element: HTMLElement;
   readonly previous: boolean;
   readonly next: boolean;
+  dismissPreview(): void;
   page(direction: -1 | 1): void;
   setOrientation(orientation: CarouselOrientation): void;
 }
@@ -467,6 +468,7 @@ export class PagedCarouselController implements ReactiveController {
         previous: this._pageIndex > 0,
         next: this._pageIndex < this._pageCount - 1,
         page: this._page,
+        dismissPreview: () => this._options.onManipulation?.(),
         setOrientation: this._setOrientation,
       },
     });

@@ -222,13 +222,7 @@ export class ActivityList extends LitElement {
     viewport: () => this.renderRoot.querySelector<HTMLElement>(".scroller"),
     itemSelector: ".tile",
     enabled: () => this.presentation === "thumbnail",
-    onManipulation: () => {
-      this._touchPreview.cancel();
-      if (this._hoveredPreviewId !== undefined) {
-        this._hoveredPreviewId = undefined;
-        this.requestUpdate();
-      }
-    },
+    onManipulation: () => this._dismissPreview(),
   });
   private readonly _previewImage = new ThumbnailPreviewImageController(
     this,
@@ -247,7 +241,7 @@ export class ActivityList extends LitElement {
   );
   private readonly _previewPopover = new AnchoredPopoverController(
     this,
-    () => Boolean(this._hoveredPreviewId),
+    () => this.presentation !== "thumbnail" && Boolean(this._hoveredPreviewId),
     () =>
       this._hoveredPreviewId
         ? this.renderRoot.querySelector<HTMLElement>(
@@ -269,6 +263,14 @@ export class ActivityList extends LitElement {
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("items")) return;
+    if (
+      this._hoveredPreviewId !== undefined &&
+      !this.items.some(
+        (item) => item.id === this._hoveredPreviewId && item.hoverPreviewUrl,
+      )
+    ) {
+      this._dismissPreview();
+    }
     this._captureScrollAnchor(
       (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [],
     );
@@ -401,6 +403,7 @@ export class ActivityList extends LitElement {
   }
 
   private _renderHoverPreview() {
+    if (this.presentation === "thumbnail") return nothing;
     const item = this.items.find(({ id }) => id === this._hoveredPreviewId);
     const url = item?.hoverPreviewUrl;
     if (!item || !url || this._failedMedia.has(mediaKey(item, url)))
@@ -591,6 +594,11 @@ export class ActivityList extends LitElement {
     duration: number,
     index: number,
   ) {
+    const inlinePreview =
+      this.presentation === "thumbnail" && item.id === this._hoveredPreviewId
+        ? this._previewImage.url
+        : undefined;
+    const previewSource = item.hoverPreviewUrl;
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
@@ -610,6 +618,17 @@ export class ActivityList extends LitElement {
                 }}
                 @error=${(event: Event) =>
                   this._mediaFailed(event, item, previewUrl, true)}
+              />`
+            : nothing
+        }
+        ${
+          inlinePreview && previewSource
+            ? html`<img
+                class="hover-preview inline-preview"
+                src=${inlinePreview}
+                alt=""
+                @error=${(event: Event) =>
+                  this._mediaFailed(event, item, previewSource)}
               />`
             : nothing
         }
@@ -1033,11 +1052,7 @@ export class ActivityList extends LitElement {
   }
 
   private readonly _handleScroll = (): void => {
-    this._touchPreview.cancel();
-    if (this._hoveredPreviewId !== undefined) {
-      this._hoveredPreviewId = undefined;
-      this.requestUpdate();
-    }
+    this._dismissPreview();
     if (this.presentation !== "thumbnail")
       this._scrollTopVisibility.sync(
         this.renderRoot.querySelector<HTMLElement>(".scroller"),
@@ -1418,6 +1433,12 @@ export class ActivityList extends LitElement {
     if (this._hoveredPreviewId !== itemId) return;
     this._hoveredPreviewId = undefined;
     this.requestUpdate();
+  }
+
+  private _dismissPreview(): void {
+    this._touchPreview.cancel();
+    if (this._hoveredPreviewId !== undefined)
+      this._clearHoverPreview(this._hoveredPreviewId);
   }
 
   static styles = [

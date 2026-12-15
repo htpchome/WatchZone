@@ -437,10 +437,7 @@ export class ReviewsModule extends LitElement {
       exportable: true,
       exportPending: this._exports.isPending(review.id),
       ...this._exports.feedback(review.id),
-      hoverPreviewUrl:
-        this.hoverPreviewEnabled && this.presentation !== "thumbnail"
-          ? review.preview_url
-          : null,
+      hoverPreviewUrl: this.hoverPreviewEnabled ? review.preview_url : null,
       id: review.id,
       sourceEntityId: this._activity.entityIdFor(review.id),
       inProgress:
@@ -551,7 +548,7 @@ export class ReviewsModule extends LitElement {
       item,
       "review",
       this.api,
-      item.hoverPreviewUrl,
+      this.presentation === "thumbnail" ? undefined : item.hoverPreviewUrl,
     );
     if (preview) {
       openRecordedMedia(this, preview);

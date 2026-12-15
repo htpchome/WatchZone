@@ -378,6 +378,7 @@ export const activityListStyles = css`
   }
 
   .thumbnail,
+  .inline-preview,
   .placeholder {
     block-size: 100%;
     border-radius: inherit;
@@ -388,13 +389,21 @@ export const activityListStyles = css`
     visibility: hidden;
   }
 
-  .thumbnail {
+  .thumbnail,
+  .inline-preview {
     position: absolute;
     inset: 0;
-    background: var(--wzc-event-thumbnail-placeholder-background);
-    color: var(--wzc-event-thumbnail-placeholder-color);
     object-fit: cover;
     object-position: center;
+  }
+
+  .thumbnail {
+    background: var(--wzc-event-thumbnail-placeholder-background);
+    color: var(--wzc-event-thumbnail-placeholder-color);
+  }
+
+  .inline-preview {
+    pointer-events: none;
   }
 
   .thumbnail-preview {
