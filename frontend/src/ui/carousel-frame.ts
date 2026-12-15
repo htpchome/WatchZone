@@ -152,8 +152,31 @@ export class CarouselFrame extends LitElement {
 
   protected render() {
     const drawer = this._effectivePlacement !== "overlay";
+    const bottomDrawer = this._effectivePlacement === "bottom_drawer";
     const presented = this.open || drawer;
     const anchoredHandle = drawer || this.placement !== "overlay";
+    const closeButton = drawer
+      ? html`<button
+          class="drawer-close"
+          type="button"
+          aria-label=${this.dismissLabel || this.closeLabel}
+          title=${this.dismissLabel || this.closeLabel}
+          @click=${this._close}
+        >
+          ${renderIcon("close")}
+        </button>`
+      : nothing;
+    const swipeArea = drawer
+      ? html`<div
+          class="swipe-handle"
+          aria-hidden="true"
+          @pointerdown=${this._drawer.handlePointerDown}
+          @pointermove=${this._drawer.handlePointerMove}
+          @pointerup=${this._drawer.handlePointerUp}
+          @pointercancel=${this._drawer.handlePointerCancel}
+          @lostpointercapture=${this._drawer.handlePointerCancel}
+        ></div>`
+      : nothing;
     return html`<div
       class="frame"
       @keydown=${(event: KeyboardEvent) => {
@@ -199,19 +222,7 @@ export class CarouselFrame extends LitElement {
             class="edge"
             ?hidden=${!presented && (anchoredHandle || !this.handleVisible)}
           >
-            ${
-              drawer
-                ? html`<button
-                    class="drawer-close"
-                    type="button"
-                    aria-label=${this.dismissLabel || this.closeLabel}
-                    title=${this.dismissLabel || this.closeLabel}
-                    @click=${this._close}
-                  >
-                    ${renderIcon("close")}
-                  </button>`
-                : nothing
-            }
+            ${bottomDrawer ? nothing : closeButton}
             ${
               presented
                 ? html`
@@ -236,17 +247,11 @@ export class CarouselFrame extends LitElement {
             </div>
           </div>
           ${
-            drawer
-              ? html`<div
-                  class="swipe-handle"
-                  aria-hidden="true"
-                  @pointerdown=${this._drawer.handlePointerDown}
-                  @pointermove=${this._drawer.handlePointerMove}
-                  @pointerup=${this._drawer.handlePointerUp}
-                  @pointercancel=${this._drawer.handlePointerCancel}
-                  @lostpointercapture=${this._drawer.handlePointerCancel}
-                ></div>`
-              : nothing
+            bottomDrawer
+              ? html`<footer class="drawer-footer">
+                  ${swipeArea}${closeButton}
+                </footer>`
+              : swipeArea
           }
         </div>
       </div>

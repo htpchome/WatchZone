@@ -311,21 +311,32 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
       expect(closeButton!.y + closeButton!.height).toBeLessThan(firstTab!.y);
       expect(hitArea!.x + hitArea!.width).toBeLessThan(closeButton!.x);
     } else {
-      expect(hitArea!.y).toBeCloseTo(surface!.y, 0);
+      await expect(
+        frame.locator("footer.drawer-footer .drawer-close"),
+      ).toBeVisible();
+      expect(hitArea!.x).toBeCloseTo(surface!.x, 0);
       expect(hitArea!.width).toBeCloseTo(surface!.width, 0);
-      expect(hitArea!.height).toBeGreaterThan(pill.height);
-      expect(pill).toEqual({ width: 40, height: 4 });
-      expect(hitArea!.y + hitArea!.height).toBeLessThan(closeButton!.y);
-      expect(closeButton!.x + closeButton!.width).toBeLessThan(firstTab!.x);
-      expect(panel!.y + panel!.height).toBeCloseTo(
+      expect(hitArea!.height).toBe(48);
+      expect(hitArea!.y).toBeCloseTo(panel!.y + panel!.height, 0);
+      expect(hitArea!.y + hitArea!.height).toBeCloseTo(
         surface!.y + surface!.height,
         0,
+      );
+      expect(pill.width).toBeCloseTo(hitArea!.width * 0.44, 0);
+      expect(pill.height).toBe(4);
+      expect(closeButton!.x - hitArea!.x).toBeLessThan(8);
+      expect(closeButton!.y).toBeGreaterThan(hitArea!.y);
+      expect(closeButton!.y + closeButton!.height).toBeLessThan(
+        hitArea!.y + hitArea!.height,
       );
     }
     const drag = async (distance: number) => {
       await expect(drawer).not.toHaveAttribute("data-moving", "true");
       const { x, y, width, height } = (await grip.boundingBox())!;
-      const start = { x: x + width / 2, y: y + height / 2 };
+      const start = {
+        x: x + width * (placement === "bottom_drawer" ? 0.9 : 0.5),
+        y: y + height / 2,
+      };
       await page.mouse.move(start.x, start.y);
       await page.mouse.down();
       await page.mouse.move(
@@ -343,5 +354,7 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
     await revealCameraControls(page);
     await frame.getByRole("button", { name: "Open camera activity" }).click();
     await expect(reviewThumbnails(page).first()).toHaveClass(/loaded/);
+    await close.click();
+    await expect(frame.locator(".panel")).toBeHidden();
   });
 }

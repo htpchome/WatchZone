@@ -6,7 +6,7 @@ export type CarouselFramePlacement =
   "overlay" | "side_drawer" | "bottom_drawer";
 
 const VIEWPORT_INSET = 8;
-const BOTTOM_DRAWER_HEIGHT = 224;
+const BOTTOM_DRAWER_HEIGHT = 248;
 const MIN_SWIPE_DISTANCE = 42;
 const MAX_SWIPE_DISTANCE = 96;
 

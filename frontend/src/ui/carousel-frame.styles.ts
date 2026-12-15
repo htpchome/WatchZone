@@ -450,9 +450,7 @@ export const carouselFrameStyles = css`
     --wzc-carousel-drawer-radius: 0 0
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
-    grid-template-rows:
-      var(--wzc-carousel-drawer-grip-hit-size)
-      max-content minmax(0, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr) 48px;
   }
   :host([effective-placement="bottom_drawer"]) .content {
     --wzc-carousel-item-inline-size: 184px;
@@ -466,7 +464,7 @@ export const carouselFrameStyles = css`
     );
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface .panel {
-    grid-row: 3;
+    grid-row: 2;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: var(--wzc-carousel-page-height) minmax(0, 1fr) var(
@@ -481,7 +479,7 @@ export const carouselFrameStyles = css`
     block-size: min(72%, 112px);
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface .edge {
-    grid-row: 2;
+    grid-row: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -558,11 +556,22 @@ export const carouselFrameStyles = css`
     inline-size: 4px;
     block-size: 53%;
   }
-  :host([effective-placement="bottom_drawer"]) .swipe-handle {
-    grid-area: 1 / 1;
+  .drawer-footer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-inline: 4px;
   }
-  :host([effective-placement="bottom_drawer"]) .swipe-handle::before {
+  .drawer-footer .swipe-handle {
+    position: absolute;
+    inset: 0;
+  }
+  .drawer-footer .swipe-handle::before {
     ${bottomSheetGripStyles}
+    inline-size: 44%;
+  }
+  .drawer-footer .drawer-close {
+    position: relative;
   }
   .opener {
     z-index: 2;
