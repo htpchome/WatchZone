@@ -123,10 +123,7 @@ export class CarouselStackController {
       .placement=${node.carouselPlacement ?? "overlay"} .open=${open} .activeId=${activeId}
       .side=${owner.overlayButtonsPosition() === "left" ? "right" : "left"}
       .handleVisible=${owner.cameraSession.session?.overlayVisible === true}
-      @pointerenter=${this._interaction.handlePointerEnter}
-      @pointerleave=${this._interaction.handlePointerLeave}
-      @focusin=${this._interaction.handleFocusIn}
-      @focusout=${this._interaction.handleFocusOut}
+      .overlayInteraction=${this._interaction}
       .label=${owner.localize("navigation.activity")}
       .openLabel=${owner.localize("carousel.open")} .closeLabel=${owner.localize("carousel.close")}
       .dismissLabel=${owner.localize("common.close")}

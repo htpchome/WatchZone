@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { iconPath } from "../../src/ui/icons";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 import { installRecordings } from "./recording-history-fixture";
 
 const cameraOn = (page: Page) => page.locator("wzc-camera");
@@ -57,6 +58,44 @@ async function expectDrawerToolbar(frame: Locator) {
     await expect(accessory).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(accessory).toHaveCSS("width", "38px");
   }
+}
+
+for (const placement of ["side_drawer", "bottom_drawer", "overlay"] as const) {
+  test(`camera control visibility follows the video boundary with activity placement ${placement}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1250, height: 850 });
+    const frame = await installRecordings(page, {
+      cameraOnly: true,
+      cameraOnlyCarousel: placement,
+      dark: false,
+    });
+    await placeCameraCard(page, 600, 350);
+    await revealCameraControls(page);
+    await frame.getByRole("button", { name: "Open camera activity" }).click();
+    await expect(frame).toHaveAttribute("effective-placement", placement);
+    await expect(frame.locator(".frame")).not.toHaveAttribute(
+      "data-moving",
+      "true",
+    );
+    const thumb = frame.locator(".thumbnail-wrap").first();
+    if (placement === "overlay") {
+      await page.mouse.move(0, 0);
+      await expect(frame).toHaveJSProperty("handleVisible", false);
+      await thumb.hover({ force: true });
+      await expect(frame).toHaveJSProperty("handleVisible", true);
+      await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 100);
+      await expect(frame).toHaveJSProperty("handleVisible", true);
+    } else {
+      await thumb.hover({ force: true });
+      await expect(frame).toHaveJSProperty("handleVisible", false);
+      await thumb.hover({ force: true, position: { x: 8, y: 8 } });
+      await expect(frame).toHaveJSProperty("handleVisible", false);
+      await expect(frame.locator(".panel")).toBeVisible();
+      await cameraOn(page).locator(".viewport").first().hover({ force: true });
+      await expect(frame).toHaveJSProperty("handleVisible", true);
+    }
+  });
 }
 
 test("None removes the Camera Only carousel and its Review requests", async ({

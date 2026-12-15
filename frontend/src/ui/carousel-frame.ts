@@ -37,6 +37,14 @@ export interface CarouselFrameChange {
   readonly id?: string;
 }
 
+interface CarouselOverlayInteraction {
+  handlePointerEnter(event: PointerEvent): void;
+  handlePointerLeave(): void;
+  handleFocusIn(event: FocusEvent): void;
+  handleFocusOut(event: FocusEvent): void;
+  release(): void;
+}
+
 /** Reusable rail frame. Its owner supplies content, actions and selection. */
 export class CarouselFrame extends LitElement {
   public static properties = {
@@ -53,6 +61,7 @@ export class CarouselFrame extends LitElement {
     orientation: { reflect: true },
     side: { reflect: true },
     placement: { attribute: false },
+    overlayInteraction: { attribute: false },
     _effectivePlacement: { state: true },
     _sideFits: { state: true },
     _viewport: { state: true },
@@ -70,6 +79,7 @@ export class CarouselFrame extends LitElement {
   public orientation: CarouselOrientation = "vertical";
   public side: CarouselFrameSide = "left";
   public placement: CarouselFramePlacement = "overlay";
+  public overlayInteraction?: CarouselOverlayInteraction;
   private _effectivePlacement: CarouselFramePlacement = "overlay";
   private _reportedRequest?: CarouselFramePlacement;
   private _sideFits = false;
@@ -104,6 +114,8 @@ export class CarouselFrame extends LitElement {
       this._reportedRequest === this.placement
     )
       return;
+    if (this._effectivePlacement === "overlay" && placement !== "overlay")
+      this.overlayInteraction?.release();
     this._reportedRequest = this.placement;
     this._effectivePlacement = placement;
     this.setAttribute("effective-placement", placement);
@@ -159,6 +171,7 @@ export class CarouselFrame extends LitElement {
   protected render() {
     const drawer = this._effectivePlacement !== "overlay";
     const bottomDrawer = this._effectivePlacement === "bottom_drawer";
+    const contentInteraction = drawer ? undefined : this.overlayInteraction;
     const presented = this.open || drawer;
     const anchoredHandle = drawer || this.placement !== "overlay";
     const closeButton = drawer
@@ -199,7 +212,14 @@ export class CarouselFrame extends LitElement {
         }
       }}
     >
-      <div class="drawer-clip" ?inert=${!this.open && drawer}>
+      <div
+        class="drawer-clip"
+        ?inert=${!this.open && drawer}
+        @pointerenter=${contentInteraction?.handlePointerEnter}
+        @pointerleave=${contentInteraction?.handlePointerLeave}
+        @focusin=${contentInteraction?.handleFocusIn}
+        @focusout=${contentInteraction?.handleFocusOut}
+      >
         <div class="drawer-surface">
           <section class="panel" ?hidden=${!presented} aria-label=${this.label}>
             <button
@@ -265,6 +285,10 @@ export class CarouselFrame extends LitElement {
           ? html`<div
               class="edge opener"
               ?hidden=${!presented && !this.handleVisible}
+              @pointerenter=${this.overlayInteraction?.handlePointerEnter}
+              @pointerleave=${this.overlayInteraction?.handlePointerLeave}
+              @focusin=${this.overlayInteraction?.handleFocusIn}
+              @focusout=${this.overlayInteraction?.handleFocusOut}
             >
               <div class="edge-actions">${this._handle()}</div>
             </div>`
