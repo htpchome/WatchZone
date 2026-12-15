@@ -104,6 +104,7 @@ class StagePlacement:
 
     grid: StageGridArea
     node: StageContainerNode | StageModuleNode | StageStackNode
+    surface: Literal["card-header", "card-footer"] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +189,7 @@ def _stage_type(value: object) -> StageType:
 def _variant(value: object, name: str) -> StageVariant:
     ids: set[str] = set()
     source = _mapping(value, f"Stage variant {name}")
-    root = _container(source.get("root"), ids)
+    root = _container(source.get("root"), ids, root=True)
     nodes = _stage_nodes(root)
     modules = [node for node in nodes if isinstance(node, StageModuleNode)]
     for module in modules:
@@ -214,7 +215,9 @@ def _variant(value: object, name: str) -> StageVariant:
     return StageVariant(root=root)
 
 
-def _container(value: object, ids: set[str]) -> StageContainerNode:
+def _container(
+    value: object, ids: set[str], *, root: bool = False
+) -> StageContainerNode:
     source = _mapping(value, "Stage container")
     node_id = _unique_id(source.get("id"), ids)
     children = source.get("children")
@@ -223,15 +226,24 @@ def _container(value: object, ids: set[str]) -> StageContainerNode:
     columns = _positive(source.get("columns"), "Stage columns")
     rows = _rows(source.get("rows"))
     return StageContainerNode(
-        children=tuple(_placement(item, columns, len(rows), ids) for item in children),
+        children=tuple(
+            _placement(item, columns, len(rows), ids, root=root) for item in children
+        ),
         columns=columns,
         id=node_id,
         rows=rows,
     )
 
 
-def _placement(value: object, columns: int, rows: int, ids: set[str]) -> StagePlacement:
+def _placement(
+    value: object, columns: int, rows: int, ids: set[str], *, root: bool
+) -> StagePlacement:
     source = _mapping(value, "Stage placement")
+    surface = source.get("surface")
+    if "surface" in source and (
+        not root or surface != "card-header" and surface != "card-footer"
+    ):
+        raise HomeAssistantError("Invalid exterior stage placement surface")
     grid = _mapping(source.get("grid"), "Stage grid area")
     column = _positive(grid.get("column"), "Stage column")
     column_span = _positive(grid.get("columnSpan"), "Stage column span")
@@ -249,6 +261,13 @@ def _placement(value: object, columns: int, rows: int, ids: set[str]) -> StagePl
             row_span=row_span,
         ),
         node=_placement_node(source.get("node"), ids),
+        surface=(
+            "card-header"
+            if surface == "card-header"
+            else "card-footer"
+            if surface == "card-footer"
+            else None
+        ),
     )
 
 
@@ -452,6 +471,8 @@ def _remove_unset_placement_regions(value: object) -> None:
             value.pop("overlayRegion", None)
         if value.get("slots") == {}:
             value.pop("slots", None)
+        if "grid" in value and value.get("surface") is None:
+            value.pop("surface", None)
         if value.get("kind") == "stack":
             if value.get("navigation") is None:
                 value.pop("navigation", None)

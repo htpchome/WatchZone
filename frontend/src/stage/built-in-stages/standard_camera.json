@@ -135,6 +135,23 @@
                 }
               ]
             }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "surface": "card-footer",
+            "node": {
+              "id": "standard-latest-ribbon",
+              "kind": "module",
+              "moduleType": "latest-ribbon",
+              "config": {
+                "targetModuleId": "standard-camera-module"
+              }
+            }
           }
         ],
         "columns": 12,
@@ -271,6 +288,23 @@
                   }
                 }
               ]
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 4,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "surface": "card-footer",
+            "node": {
+              "id": "standard-latest-ribbon",
+              "kind": "module",
+              "moduleType": "latest-ribbon",
+              "config": {
+                "targetModuleId": "standard-camera-module"
+              }
             }
           }
         ],

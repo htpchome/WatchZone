@@ -91,6 +91,7 @@ describe("CameraOptics card configuration", () => {
       live_media_player_overlay_buttons_position: "right",
       ptz_overlay_control: "overlay",
       camera_only_carousel: "overlay",
+      latest_ribbon_position: "none",
       recorded_media_player_type: "draggable",
       slide_advance_time: 10,
       slide_transition: "slide",

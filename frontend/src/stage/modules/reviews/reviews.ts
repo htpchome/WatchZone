@@ -2,17 +2,16 @@ import { LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
-  listReviews,
   setReviewReviewed,
   type ReviewIndexItem,
   type ReviewItem,
 } from "../../../api/reviews";
 import {
-  ActiveCameraActivityController,
   ActiveCameraReviewIndexController,
   ActivityFilterController,
   type ActivityFilterContext,
 } from "../../activity";
+import { activeCameraReviews } from "../../activity/active-camera-reviews";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { MediaDateContext } from "../../media-date-context";
 import {
@@ -28,10 +27,7 @@ import {
   activityPreviewMediaRequest,
   activityRecordedMediaRequest,
 } from "../../../core/activity-media";
-import {
-  homeAssistantDateKey,
-  resolvedHomeAssistantTimeZone,
-} from "../../../core/date-time";
+import { homeAssistantDateKey } from "../../../core/date-time";
 import {
   activityClassificationModeIncludes,
   type ActivityClassificationMode,
@@ -131,44 +127,20 @@ export class ReviewsModule extends LitElement {
     () => this.api?.locale,
     "reviews",
   );
-  private readonly _activity = new ActiveCameraActivityController<ReviewItem>(
+  private readonly _activity = activeCameraReviews(
     this,
     () => ({
       api: this.api,
       cameraSelection: this.cameraSelection,
+      classification: this.classification,
       historyDays: this.historyDays,
-      classification:
-        this.classification === "alerts"
-          ? "alert"
-          : this.classification === "detections"
-            ? "detection"
-            : undefined,
       selectedDate: this._filter.selectedDate(),
       targetModuleId: this.targetModuleId,
-      timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
     }),
-    listReviews,
     () =>
       this._toasts.error(this.localize("reviews.load_failed"), {
         key: "reviews-load-failed",
       }),
-    "reviews",
-    ({ review }): ReviewItem | undefined =>
-      review &&
-      (activityClassificationModeIncludes(
-        this.classification,
-        review.classification,
-      ) ||
-        this._activity.items.some(({ id }) => id === review.id))
-        ? review
-        : undefined,
-    (state) =>
-      (state.activeReviews ?? []).filter((review) =>
-        activityClassificationModeIncludes(
-          this.classification,
-          review.classification,
-        ),
-      ),
   );
   private readonly _index = new ActiveCameraReviewIndexController(
     this,

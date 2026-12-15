@@ -118,6 +118,7 @@ def test_review_normalization_preserves_classification_and_media() -> None:
     assert item.download_url == f"{item.clip_url}?download=true"
     assert item.snapshot_url is not None
     assert "/notifications/event-bird/snapshot.jpg" in item.snapshot_url
+    assert item.annotated_snapshot_url == f"{item.snapshot_url}&bbox=1&crop=0"
     assert item.preferred_transport == "hls"
     assert [source.transport for source in item.playback_sources] == [
         "hls",

@@ -72,6 +72,7 @@ export interface ActivityListItem {
   readonly exportStatus?: "failed" | "progress" | "success";
   readonly exportStatusText?: string;
   readonly hoverPreviewUrl?: string | null;
+  readonly annotatedSnapshotUrl?: string | null;
   readonly id: string;
   readonly inProgress?: boolean;
   readonly trackingAvailable?: boolean;
@@ -93,7 +94,7 @@ export interface ActivityListItem {
 }
 
 export type ActivityListPresentation =
-  "compact" | "compact-dense" | "standard" | "thumbnail";
+  "compact" | "compact-dense" | "ribbon" | "standard" | "thumbnail";
 
 export type ActivityListIntent =
   | {
@@ -241,7 +242,7 @@ export class ActivityList extends LitElement {
   );
   private readonly _previewPopover = new AnchoredPopoverController(
     this,
-    () => this.presentation !== "thumbnail" && Boolean(this._hoveredPreviewId),
+    () => !this._usesInlinePreview && Boolean(this._hoveredPreviewId),
     () =>
       this._hoveredPreviewId
         ? this.renderRoot.querySelector<HTMLElement>(
@@ -290,7 +291,12 @@ export class ActivityList extends LitElement {
       this._activeDateKey = undefined;
       const current = new Set(
         this.items.flatMap((item) =>
-          [item.thumbnailUrl, item.snapshotUrl, item.hoverPreviewUrl]
+          [
+            item.thumbnailUrl,
+            item.snapshotUrl,
+            item.annotatedSnapshotUrl,
+            item.hoverPreviewUrl,
+          ]
             .filter((url): url is string => typeof url === "string")
             .map((url) => mediaKey(item, url)),
         ),
@@ -313,7 +319,11 @@ export class ActivityList extends LitElement {
   public connectedCallback(): void {
     super.connectedCallback();
     for (const item of this.items) {
-      for (const url of [item.thumbnailUrl, item.snapshotUrl]) {
+      for (const url of [
+        item.thumbnailUrl,
+        item.snapshotUrl,
+        item.annotatedSnapshotUrl,
+      ]) {
         if (url && this._failedMedia.has(mediaKey(item, url)))
           this._thumbnailRecovery.failed(
             mediaKey(item, url),
@@ -346,6 +356,18 @@ export class ActivityList extends LitElement {
   }
 
   protected render() {
+    if (this.presentation === "ribbon")
+      return html`<section
+        class=${this.roundedCorners ? "ribbon" : "ribbon square"}
+        aria-label=${this.localize(this.listKey)}
+        aria-busy=${this.loading ? "true" : "false"}
+      >
+        ${repeat(
+          this.items,
+          ({ id }) => id,
+          (item, index) => this._renderItem(item, index, index, false),
+        )}
+      </section>`;
     const groups = this._dayGroups();
     const dayLabel =
       groups.find(({ dateKey }) => dateKey === this._activeDateKey)?.label ??
@@ -403,7 +425,7 @@ export class ActivityList extends LitElement {
   }
 
   private _renderHoverPreview() {
-    if (this.presentation === "thumbnail") return nothing;
+    if (this._usesInlinePreview) return nothing;
     const item = this.items.find(({ id }) => id === this._hoveredPreviewId);
     const url = item?.hoverPreviewUrl;
     if (!item || !url || this._failedMedia.has(mediaKey(item, url)))
@@ -505,9 +527,13 @@ export class ActivityList extends LitElement {
     virtualized: boolean,
   ) {
     const start = new Date(item.startTime * 1000);
-    const previewUrl = [item.thumbnailUrl, item.snapshotUrl].find(
+    const previewUrl = [
+      item.annotatedSnapshotUrl,
+      item.thumbnailUrl,
+      item.snapshotUrl,
+    ].find(
       (url): url is string =>
-        url !== null &&
+        typeof url === "string" &&
         (!this._failedMedia.has(mediaKey(item, url)) ||
           Boolean(this._thumbnailRecovery.url(mediaKey(item, url)))),
     );
@@ -569,21 +595,23 @@ export class ActivityList extends LitElement {
       }
       ${this._renderThumbnail(item, previewUrl, duration, index)}
       ${
-        this.presentation === "thumbnail"
-          ? html`<footer class="thumbnail-footer">
-                <span title=${thumbnailLabel}>${thumbnailLabel}</span>
-                <time datetime=${start.toISOString()}
-                  >${formatHomeAssistantTime(start, this.locale)}</time
-                >
-              </footer>
-              ${this._renderAnalysis(item)}`
-          : this._renderStandardContent(
-              item,
-              start,
-              objectLabels,
-              typeBadge,
-              snapshotUrl,
-            )
+        this.presentation === "ribbon"
+          ? nothing
+          : this.presentation === "thumbnail"
+            ? html`<footer class="thumbnail-footer">
+                  <span title=${thumbnailLabel}>${thumbnailLabel}</span>
+                  <time datetime=${start.toISOString()}
+                    >${formatHomeAssistantTime(start, this.locale)}</time
+                  >
+                </footer>
+                ${this._renderAnalysis(item)}`
+            : this._renderStandardContent(
+                item,
+                start,
+                objectLabels,
+                typeBadge,
+                snapshotUrl,
+              )
       }
     </article>`;
   }
@@ -595,7 +623,7 @@ export class ActivityList extends LitElement {
     index: number,
   ) {
     const inlinePreview =
-      this.presentation === "thumbnail" && item.id === this._hoveredPreviewId
+      this._usesInlinePreview && item.id === this._hoveredPreviewId
         ? this._previewImage.url
         : undefined;
     const previewSource = item.hoverPreviewUrl;
@@ -607,8 +635,8 @@ export class ActivityList extends LitElement {
         ${
           previewUrl
             ? html`<img
-                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
-                loading=${this.presentation === "thumbnail" && index < 4 ? "eager" : "lazy"}
+                class=${`thumbnail${previewUrl === item.annotatedSnapshotUrl ? " annotated-snapshot" : ""}${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
+                loading=${this.presentation === "ribbon" || (this.presentation === "thumbnail" && index < 4) ? "eager" : "lazy"}
                 fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
                 src=${this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ?? this.resolveUrl?.(previewUrl) ?? previewUrl}
                 alt=""
@@ -632,9 +660,9 @@ export class ActivityList extends LitElement {
               />`
             : nothing
         }
-        <span class="duration">${formatDuration(duration, this.locale)}</span>
+        ${this.presentation === "ribbon" ? nothing : html`<span class="duration">${formatDuration(duration, this.locale)}</span>`}
         ${
-          item.inProgress
+          item.inProgress && this.presentation !== "ribbon"
             ? html`<span class="in-progress"
                 >${this.localize("reviews.progress")}</span
               >`
@@ -1439,6 +1467,10 @@ export class ActivityList extends LitElement {
     this._touchPreview.cancel();
     if (this._hoveredPreviewId !== undefined)
       this._clearHoverPreview(this._hoveredPreviewId);
+  }
+
+  private get _usesInlinePreview(): boolean {
+    return this.presentation === "thumbnail" || this.presentation === "ribbon";
   }
 
   static styles = [

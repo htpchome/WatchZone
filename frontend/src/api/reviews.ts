@@ -59,6 +59,7 @@ export interface ReviewItem {
   readonly related_event_ids: readonly string[];
   readonly reviewed: boolean;
   readonly snapshot_url: string | null;
+  readonly annotated_snapshot_url?: string | null;
   readonly start_time: number;
   readonly sub_labels: readonly string[];
   readonly thumbnail_url: string | null;
@@ -94,7 +95,39 @@ export async function getReview(
   return response.item ?? undefined;
 }
 
+const pendingReviewWindows = new WeakMap<
+  object,
+  Map<string, Promise<ActivityWindowPage<ReviewItem>>>
+>();
+
 export async function listReviews(
+  api: HomeAssistantApi,
+  entityId: string,
+  options: ActivityWindowOptions,
+): Promise<ActivityWindowPage<ReviewItem>> {
+  const identity = api.identity ?? api;
+  let windows = pendingReviewWindows.get(identity);
+  if (!windows) pendingReviewWindows.set(identity, (windows = new Map()));
+  const key = JSON.stringify([
+    entityId,
+    options.historyDays,
+    options.before,
+    options.classification,
+    options.limit,
+    options.bypassCache ?? false,
+    options.selectedDate,
+    options.timezone,
+  ]);
+  const pending = windows.get(key);
+  if (pending) return pending;
+  const request = fetchReviewWindow(api, entityId, options).finally(() =>
+    windows.delete(key),
+  );
+  windows.set(key, request);
+  return request;
+}
+
+async function fetchReviewWindow(
   api: HomeAssistantApi,
   entityId: string,
   options: ActivityWindowOptions,

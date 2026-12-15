@@ -1,0 +1,142 @@
+import { expect, test } from "@playwright/test";
+import { installNativeCard } from "./native-card-fixture";
+import { installRecordings } from "./recording-history-fixture";
+
+for (const position of ["above", "below"] as const) {
+  test(`Latest Ribbon renders ${position} Camera outside the padded card surface`, async ({
+    page,
+  }) => {
+    await installNativeCard(page);
+    await page.setViewportSize({ width: 1760, height: 1100 });
+    await installRecordings(page, {
+      dark: false,
+      cameraOnly: true,
+      latestRibbonPosition: position,
+      reviewCount: 20,
+      annotatedSnapshot: "/history-thumbnail.svg?annotated=1",
+    });
+    const card = page.locator("camera-optics-card");
+    const ribbon = card.locator("wzc-latest-ribbon");
+    const stage = card.locator("wzc-camera");
+    const tiles = ribbon.locator(".tile");
+    await expect(ribbon).toBeVisible();
+    await expect(card.locator("ha-card wzc-latest-ribbon")).toHaveCount(0);
+    for (const [width, count] of [
+      [410, 3],
+      [1100, 8],
+      [1700, 13],
+    ] as const) {
+      await card.evaluate((element, width) => {
+        element.style.inlineSize = `${width}px`;
+      }, width);
+      await expect(tiles).toHaveCount(count);
+      await expect(
+        ribbon.locator("img.annotated-snapshot.loaded").first(),
+      ).toBeVisible();
+      const [cameraBox, ribbonBox, tile] = await Promise.all([
+        stage.boundingBox(),
+        ribbon.boundingBox(),
+        tiles.first().boundingBox(),
+      ]);
+      expect(ribbonBox!.x).toBeCloseTo(cameraBox!.x, 0);
+      expect(ribbonBox!.width).toBeCloseTo(cameraBox!.width, 0);
+      expect(tile!.width).toBeCloseTo(tile!.height, 0);
+      if (position === "above")
+        expect(ribbonBox!.y + ribbonBox!.height).toBeLessThan(cameraBox!.y);
+      else
+        expect(ribbonBox!.y).toBeGreaterThan(cameraBox!.y + cameraBox!.height);
+    }
+    await expect(ribbon.locator(".scroller")).toHaveCount(0);
+    await page.evaluate(() => {
+      (
+        window as unknown as { recordingFixturePublishReview(): void }
+      ).recordingFixturePublishReview();
+    });
+    await expect(tiles.first()).toHaveAttribute(
+      "data-activity-id",
+      "new-review",
+    );
+    await expect(tiles).toHaveCount(13);
+  });
+}
+
+test("Latest Ribbon falls back to Review thumbnails and plays inline previews on hover and long press", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 850, height: 900 });
+  await page.route("**/unavailable-snapshot.jpg", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await installRecordings(page, {
+    cameraOnly: true,
+    dark: false,
+    latestRibbonPosition: "below",
+    annotatedSnapshot: "/unavailable-snapshot.jpg",
+    previewUrl: "/history-thumbnail.svg?preview=1",
+  });
+  const ribbon = page.locator("wzc-latest-ribbon");
+  const thumb = ribbon.locator(".thumbnail-wrap").first();
+  await expect(thumb.locator("img.thumbnail.loaded")).toHaveAttribute(
+    "src",
+    "/history-thumbnail.svg",
+  );
+  await thumb.hover({ force: true });
+  await expect(thumb.locator(".inline-preview")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await expect(ribbon.locator(".thumbnail-preview")).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(thumb.locator(".inline-preview")).toHaveCount(0);
+  const bounds = (await thumb.boundingBox())!;
+  const touch = {
+    bubbles: true,
+    isPrimary: true,
+    button: 0,
+    pointerId: 41,
+    pointerType: "touch",
+    clientX: bounds.x + bounds.width / 2,
+    clientY: bounds.y + bounds.height / 2,
+  };
+  await thumb.dispatchEvent("pointerdown", touch);
+  await expect(thumb.locator(".inline-preview")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await thumb.dispatchEvent("pointerup", touch);
+  await expect(thumb.locator(".inline-preview")).toHaveCount(0);
+});
+
+test("Latest Ribbon is optional in Camera Only", async ({ page }) => {
+  await installRecordings(page, { cameraOnly: true, dark: false });
+  await expect(page.locator("wzc-camera")).toBeVisible();
+  await expect(page.locator("wzc-latest-ribbon, .stage-exterior")).toHaveCount(
+    0,
+  );
+});
+
+test("Latest Ribbon honors the Reviews timelapse setting", async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 900 });
+  await installRecordings(page, {
+    cameraOnly: true,
+    dark: false,
+    latestRibbonPosition: "above",
+    hoverPreviewEnabled: false,
+    previewUrl: "/history-thumbnail.svg?preview=1",
+  });
+  const thumb = page.locator("wzc-latest-ribbon .thumbnail-wrap").first();
+  await expect(thumb.locator("img.thumbnail.loaded")).toBeVisible();
+  const previews = await page
+    .locator("wzc-latest-ribbon wzc-activity-list")
+    .evaluate((list) =>
+      (
+        list as HTMLElement & {
+          items: { hoverPreviewUrl: string | null }[];
+        }
+      ).items.map(({ hoverPreviewUrl }) => hoverPreviewUrl),
+    );
+  expect(previews.length).toBeGreaterThan(0);
+  expect(previews.every((preview) => preview === null)).toBe(true);
+  await thumb.hover({ force: true });
+  await expect(thumb.locator(".inline-preview")).toHaveCount(0);
+});

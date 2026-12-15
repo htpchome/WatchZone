@@ -290,7 +290,12 @@ export class DashboardCard extends LitElement {
       .filter(Boolean)
       .join(" ");
     const shell = this._renderStageShell(config);
-    return staticHtml`<ha-card class=${cardClasses}>
+    const exterior = stageCatalog?.renderStageExterior(
+      this._layoutRuntime,
+      USES_COMPANION_STAGE_DIALOG &&
+        this.classList.contains("companion-landscape-immersive"),
+    );
+    return staticHtml`${exterior?.before}<ha-card class=${cardClasses}>
       ${
         USES_COMPANION_STAGE_DIALOG
           ? staticHtml`<dialog
@@ -300,11 +305,11 @@ export class DashboardCard extends LitElement {
               role="region"
               tabindex="-1"
             >
-              ${shell}
+              ${exterior?.dialogHeader}${shell}${exterior?.dialogFooter}
             </dialog>`
           : shell
       }
-    </ha-card>`;
+    </ha-card>${exterior?.after}`;
   }
 
   private _renderStageShell(config: CardConfig) {

@@ -279,13 +279,17 @@ export class LayoutRuntime implements ReactiveController {
       return nothing;
     }
     if (!this.#layoutProfile) return nothing;
-    const variant = this.#activeVariant();
-    if (!variant || variant.root.children.length === 0) {
+    const root = this.activeRoot;
+    if (!root?.children.length) {
       return html`<div class="layout-empty">
         ${this.#localize("layout.no_modules")}
       </div>`;
     }
-    return this.#renderContainer(variant.root);
+    return this.#renderContainer(root);
+  }
+
+  public get activeRoot(): StageContainerNode | undefined {
+    return this.#activeVariant()?.root;
   }
 
   #activeVariant() {
@@ -429,7 +433,7 @@ export class LayoutRuntime implements ReactiveController {
     return this.showStage(page.stageId);
   }
 
-  #renderPlacement(
+  public renderPlacement(
     placement: StagePlacement,
     rowSizing: StageContainerNode["rows"],
   ): TemplateResult | typeof nothing {
@@ -467,9 +471,9 @@ export class LayoutRuntime implements ReactiveController {
       style=${`${placementStyle};--wzc-stage-${kind}-columns:${node.columns};--wzc-stage-${kind}-rows:${gridRows(node)}`}
     >
       ${repeat(
-        node.children,
+        node.children.filter(({ surface }) => !surface),
         ({ node: child }) => child.id,
-        (child) => this.#renderPlacement(child, node.rows),
+        (child) => this.renderPlacement(child, node.rows),
       )}
     </div>`;
   }

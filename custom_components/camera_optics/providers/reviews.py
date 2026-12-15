@@ -89,6 +89,7 @@ class ReviewItem:
     preferred_transport: PlaybackTransport
     zones: tuple[str, ...]
     revision: str
+    annotated_snapshot_url: str | None = None
 
 
 class ReviewsProvider(Protocol):

@@ -496,6 +496,12 @@ def _normalize_review(
     )
     recording_url = _recording_url(source, camera, media_start, media_end)
     vod_base = _vod_url(source, camera, media_start, media_end)
+    snapshot_url = (
+        f"/api/frigate/{encoded_instance}/notifications/"
+        f"{quote(snapshot_event_id, safe='')}/snapshot.jpg?v={media_revision}"
+        if snapshot_event_id
+        else None
+    )
     return ReviewItem(
         id=f"{source.frigate_instance_id}:{review_id}",
         camera=camera,
@@ -523,12 +529,10 @@ def _normalize_review(
             f"/api/frigate/{encoded_instance}/notifications/{encoded_review}/"
             f"{encoded_camera}/review_thumbnail.webp?v={media_revision}"
         ),
-        snapshot_url=(
-            f"/api/frigate/{encoded_instance}/notifications/"
-            f"{quote(snapshot_event_id, safe='')}/snapshot.jpg?v={media_revision}"
-            if snapshot_event_id
-            else None
-        ),
+        snapshot_url=snapshot_url,
+        annotated_snapshot_url=f"{snapshot_url}&bbox=1&crop=0"
+        if snapshot_url
+        else None,
         clip_url=recording_url,
         download_url=f"{recording_url}?download=true",
         playback_sources=recording_playback_sources(vod_base, recording_url),

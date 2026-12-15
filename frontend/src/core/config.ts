@@ -49,6 +49,7 @@ export type FrigateFallbackTransport = "hls" | "mse";
 export type CameraOnlyCarousel =
   "none" | "overlay" | "side_drawer" | "bottom_drawer";
 export type LiveOverlayButtonsPosition = "left" | "right";
+export type LatestRibbonPosition = "none" | "above" | "below";
 export type PtzOverlayControl = "none" | "overlay" | "side_drawer";
 export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
@@ -132,6 +133,7 @@ export interface CardConfig {
   readonly card_height_mode_phone: CardHeightMode;
   readonly camera_switcher_overlay: boolean;
   readonly camera_only_carousel: CameraOnlyCarousel;
+  readonly latest_ribbon_position: LatestRibbonPosition;
   readonly camera_bar_rounded_corners: boolean;
   readonly camera_bar_rounded_corners_phone: boolean;
   readonly camera_bar_shadows: boolean;
@@ -323,6 +325,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   }
   for (const [key, choices, suffix] of [
     ["review_display", ["alerts", "detections", "both"], ""],
+    ["latest_ribbon_position", ["none", "above", "below"], ""],
     ["live_media_player_overlay_buttons_position", ["left", "right"], ""],
     ["ptz_overlay_control", ["none", "overlay", "side_drawer"], ""],
     [
@@ -432,6 +435,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.live_media_player_overlay_buttons_position ?? "right";
   normalized.ptz_overlay_control = source.ptz_overlay_control ?? "overlay";
   normalized.camera_only_carousel = source.camera_only_carousel ?? "overlay";
+  normalized.latest_ribbon_position = source.latest_ribbon_position ?? "none";
   normalized.recorded_media_player_type =
     source.recorded_media_player_type === "video_overlay" &&
     stageType === "minimal_camera_only"

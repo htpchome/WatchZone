@@ -1,4 +1,8 @@
+import { html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { CardConfig } from "../../core/config";
+import { stageExteriorStyles } from "../layout-exterior.styles";
+import type { LayoutRuntime } from "../layout-runtime";
 import { CLIENT_PROFILE, type ClientProfile } from "../../core/client-profile";
 import { cameraPresentationItems } from "../../core/camera-groups";
 import {
@@ -8,6 +12,7 @@ import {
 import {
   APP_ID,
   REVIEWS_MODULE_TYPE,
+  LATEST_RIBBON_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
@@ -36,6 +41,7 @@ import {
   type StageComponentNode,
   type StageContainerNode,
   type StageDesignDocument,
+  type StageExteriorSurface,
   type StageFlow,
   type StageModuleNode,
   type StagePlacement,
@@ -59,6 +65,41 @@ export interface BuiltInStageOption {
   readonly id: string;
   readonly name: string;
   readonly stageType: AvailableStageType;
+}
+
+export function renderStageExterior(
+  runtime: LayoutRuntime,
+  immersive: boolean,
+) {
+  const root = runtime.activeRoot;
+  if (!root) return;
+  const render = (surface: StageExteriorSurface) => {
+    const children = root.children.filter((child) => child.surface === surface);
+    return children.length
+      ? html`<div
+          class="stage-exterior"
+          data-surface=${surface}
+          style=${`grid-template-columns:repeat(${root.columns},minmax(0,1fr))`}
+        >
+          ${repeat(
+            children,
+            ({ node }) => node.id,
+            (child) => runtime.renderPlacement(child, ["content"]),
+          )}
+        </div>`
+      : nothing;
+  };
+  const header = render("card-header");
+  const footer = render("card-footer");
+  if (header === nothing && footer === nothing) return;
+  return {
+    before: html`<style>
+        ${stageExteriorStyles.cssText}</style
+      >${immersive ? nothing : header}`,
+    after: immersive ? nothing : footer,
+    dialogHeader: immersive ? header : nothing,
+    dialogFooter: immersive ? footer : nothing,
+  };
 }
 
 const sourceTemplates = [
@@ -208,6 +249,20 @@ function hydrateTemplate(
               : layout.root.rows,
           children: layout.root.children.flatMap((placement) => {
             const node = hydratePlacementNode(placement.node, config);
+            if (
+              node?.kind === "module" &&
+              node.moduleType === LATEST_RIBBON_MODULE_TYPE
+            )
+              return [
+                {
+                  ...placement,
+                  node,
+                  surface:
+                    config.latest_ribbon_position === "above"
+                      ? "card-header"
+                      : "card-footer",
+                },
+              ];
             return node ? [{ ...placement, node }] : [];
           }),
         },
@@ -311,6 +366,20 @@ function hydrateModule(
   node: StageModuleNode,
   config: CardConfig,
 ): StageModuleNode | undefined {
+  if (node.moduleType === LATEST_RIBBON_MODULE_TYPE) {
+    if (!config.cameras.length || config.latest_ribbon_position === "none")
+      return undefined;
+    return {
+      ...node,
+      config: {
+        ...(node.config as object),
+        historyDays: config.event_history_days,
+        classification: config.review_display,
+        hoverPreviewEnabled: config.view_timelapse_on_thumbnail_hover,
+        roundedCorners: config.event_rounded_corners,
+      },
+    };
+  }
   if (node.moduleType === TOOLBAR_MODULE_TYPE) {
     if (config.cameras.length === 0) return undefined;
     return {
@@ -505,6 +574,7 @@ function namespaceModuleConfig(node: StageModuleNode): unknown {
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
     node.moduleType !== RECORDING_EVENTS_MODULE_TYPE &&
     node.moduleType !== REVIEWS_MODULE_TYPE &&
+    node.moduleType !== LATEST_RIBBON_MODULE_TYPE &&
     ![
       RECORDING_HOURLY_MODULE_TYPE,
       RECORDING_TIMELINE_MODULE_TYPE,

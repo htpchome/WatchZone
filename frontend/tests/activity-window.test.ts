@@ -11,6 +11,21 @@ import type { HomeAssistantApi } from "../src/core/home-assistant";
 describe("activity window pagination", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it("shares an in-flight Review window without caching the next refresh", async () => {
+    const callWS = vi.fn().mockResolvedValue({ items: [] });
+    const identity = {};
+    const api = { identity, callWS } as unknown as HomeAssistantApi;
+    const options = { historyDays: 5, bypassCache: true };
+    await Promise.all([
+      listReviews(api, "camera.front", options),
+      listReviews({ ...api, identity: api.identity }, "camera.front", options),
+      listReviews(api, "camera.back", options),
+    ]);
+    expect(callWS).toHaveBeenCalledTimes(2);
+    await listReviews(api, "camera.front", options);
+    expect(callWS).toHaveBeenCalledTimes(3);
+  });
+
   it("returns one bounded initial page and its continuation cursor", async () => {
     vi.spyOn(Date, "now").mockReturnValue(2_000_000);
     const items = Array.from(

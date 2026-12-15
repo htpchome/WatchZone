@@ -15,6 +15,8 @@ export async function installRecordings(
     roundedCorners?: boolean;
     cameraOnly?: boolean;
     cameraOnlyCarousel?: "none" | "overlay" | "side_drawer" | "bottom_drawer";
+    latestRibbonPosition?: "none" | "above" | "below";
+    annotatedSnapshot?: string;
     liveControlsPosition?: "left" | "right";
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
@@ -112,6 +114,7 @@ export async function installRecordings(
       media_end_time: start + offset + 3,
       clip_url: null,
       snapshot_url: options.reviewSnapshot ?? null,
+      annotated_snapshot_url: options.annotatedSnapshot ?? null,
       preview_url: options.previewUrl ?? null,
       analysis_description: options.cameraOnly
         ? "A visitor walked past the porch."
@@ -129,6 +132,7 @@ export async function installRecordings(
       card_height_mode: "auto",
       stage_type: options.cameraOnly ? "camera_only" : "full",
       camera_only_carousel: options.cameraOnlyCarousel,
+      latest_ribbon_position: options.latestRibbonPosition ?? "none",
       view_timelapse_on_thumbnail_hover: options.hoverPreviewEnabled ?? true,
       live_media_player_overlay_buttons_position: options.liveControlsPosition,
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
@@ -150,6 +154,20 @@ export async function installRecordings(
     Object.assign(window, { recordingFixtureControl: control });
     const calls: Record<string, unknown>[] = [];
     Object.assign(window, { recordingFixtureCalls: calls });
+    const reviewUpdates = new Set<(value: unknown) => void>();
+    let latestReview: ReturnType<typeof review> | undefined;
+    Object.assign(window, {
+      recordingFixturePublishReview: () => {
+        latestReview = review("new-review", 3_590);
+        for (const callback of reviewUpdates)
+          callback({
+            topic: "reviews",
+            cameraName: "front",
+            phase: "new",
+            review: latestReview,
+          });
+      },
+    });
     const hass = {
       config: { time_zone: "UTC" },
       locale: { language: "en", time_zone: "server", time_format: "24" },
@@ -170,6 +188,14 @@ export async function installRecordings(
           callback: (value: unknown) => void,
           message: Record<string, unknown>,
         ) => {
+          if (
+            message.type === "camera_optics/activity/subscribe" &&
+            message.kind === "reviews" &&
+            message.entity_id === "camera.front"
+          ) {
+            reviewUpdates.add(callback);
+            return () => void reviewUpdates.delete(callback);
+          }
           if (message.type === "camera_optics/camera/runtime/subscribe")
             callback({
               entity_id: message.entity_id,
@@ -210,28 +236,41 @@ export async function installRecordings(
           return {
             dates: options.retainedDates ?? ["2026-12-04", "2026-12-05"],
           };
-        if (message.type === "camera_optics/reviews/list")
-          return {
-            items: Array.from(
-              { length: options.reviewCount ?? 2 },
-              (_, index) => ({
-                ...review(`review-${index + 1}`, 1 + index * 4),
-                ...(options.mixedReviews && index === 1
-                  ? {
-                      classification: "detection",
-                      labels: ["car"],
-                      sub_labels: ["DeliveryDriver"],
-                      zones: ["Driveway"],
-                      reviewed: true,
-                    }
-                  : {}),
-              }),
-            ).filter(
-              (review) =>
-                !message.classification ||
-                review.classification === message.classification,
-            ),
-          };
+        if (message.type === "camera_optics/reviews/list") {
+          const items = [
+            ...(latestReview ? [latestReview] : []),
+            ...Array.from({ length: options.reviewCount ?? 2 }, (_, index) => ({
+              ...review(`review-${index + 1}`, 1 + index * 4),
+              ...(options.mixedReviews && index === 1
+                ? {
+                    classification: "detection",
+                    labels: ["car"],
+                    sub_labels: ["DeliveryDriver"],
+                    zones: ["Driveway"],
+                    reviewed: true,
+                  }
+                : {}),
+            })),
+          ].filter(
+            (review) =>
+              !message.classification ||
+              review.classification === message.classification,
+          );
+          if (
+            options.latestRibbonPosition &&
+            options.latestRibbonPosition !== "none"
+          )
+            return {
+              items: items
+                .filter(
+                  ({ start_time }) =>
+                    start_time < Number(message.before ?? Infinity),
+                )
+                .sort((a, b) => b.start_time - a.start_time)
+                .slice(0, Number(message.limit ?? items.length)),
+            };
+          return { items };
+        }
         if (message.type === "camera_optics/reviews/tracking_details")
           return {
             review_id: message.review_id,

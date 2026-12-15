@@ -434,6 +434,16 @@ export class CardEditor extends LitElement {
             (settings) =>
               settings.renderCameraOnlySettings({
                 ...commonSettings,
+                onRibbonChange: (latest_ribbon_position) => {
+                  if (this._config)
+                    this._applyDraft(
+                      normalizeCardConfig({
+                        ...this._config,
+                        latest_ribbon_position,
+                      }),
+                      true,
+                    );
+                },
                 onCarouselChange: (camera_only_carousel) => {
                   if (this._config)
                     this._applyDraft(

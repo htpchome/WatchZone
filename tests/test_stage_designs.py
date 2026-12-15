@@ -86,6 +86,32 @@ def test_stage_schema_matches_the_shared_version_four_contract() -> None:
     assert design.as_json() == value
 
 
+@pytest.mark.parametrize("surface", ["card-header", "card-footer"])
+def test_stage_schema_round_trips_exterior_placements(surface: str) -> None:
+    """Storage preserves the Stage placement used by the thumbnail ribbon."""
+    value = _design()
+    variants = value["variants"]
+    assert isinstance(variants, dict)
+    root = variants["default"]["root"]
+    root["children"].append(
+        {
+            "grid": {"column": 1, "columnSpan": 12, "row": 1, "rowSpan": 1},
+            "node": {
+                "config": {},
+                "id": "ribbon",
+                "kind": "module",
+                "moduleType": "latest-ribbon",
+            },
+            "surface": surface,
+        }
+    )
+
+    design = validate_stage_design(value)
+
+    assert design.variants["default"].root.children[-1].surface == surface
+    assert design.as_json() == value
+
+
 def test_stage_schema_rejects_unknown_slots() -> None:
     """Unknown slot names fail instead of being silently discarded on save."""
     value = _design()

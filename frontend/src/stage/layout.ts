@@ -62,7 +62,10 @@ export interface StageGridArea {
 export interface StagePlacement {
   readonly grid: StageGridArea;
   readonly node: StageContainerNode | StageModuleNode | StageStackNode;
+  readonly surface?: StageExteriorSurface;
 }
+
+export type StageExteriorSurface = "card-header" | "card-footer";
 
 export interface StageContainerNode {
   readonly children: readonly StagePlacement[];
@@ -271,7 +274,7 @@ function validateFlowEntries(
 function validateVariant(value: unknown, name: StageVariantName): StageVariant {
   const source = objectValue(value, `variant.${name}`);
   const ids = new Set<string>();
-  const root = validateContainer(source.root, ids);
+  const root = validateContainer(source.root, ids, true);
   const nodes = stageNodes(root.children);
   const cameras = new Set(
     nodes
@@ -306,6 +309,7 @@ function validateVariant(value: unknown, name: StageVariantName): StageVariant {
 function validateContainer(
   value: unknown,
   ids: Set<string>,
+  root = false,
 ): StageContainerNode {
   const source = objectValue(value, "container");
   const id = uniqueId(source.id, ids);
@@ -316,7 +320,7 @@ function validateContainer(
   const rows = validateRows(source.rows);
   return {
     children: source.children.map((child) =>
-      validatePlacement(child, columns, rows.length, ids),
+      validatePlacement(child, columns, rows.length, ids, root),
     ),
     columns,
     id,
@@ -330,8 +334,15 @@ function validatePlacement(
   columns: number,
   rows: number,
   ids: Set<string>,
+  root: boolean,
 ): StagePlacement {
   const source = objectValue(value, "placement");
+  const surface = source.surface;
+  if (
+    surface !== undefined &&
+    (!root || (surface !== "card-header" && surface !== "card-footer"))
+  )
+    fail("placement.surface");
   const grid = objectValue(source.grid, "grid");
   const column = positiveInteger(grid.column, "grid.column");
   const columnSpan = positiveInteger(grid.columnSpan, "grid.columnSpan");
@@ -344,6 +355,7 @@ function validatePlacement(
     fail("grid.row.overflow");
   }
   return {
+    ...(surface && { surface }),
     grid: {
       column,
       columnSpan,

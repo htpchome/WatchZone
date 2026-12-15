@@ -406,6 +406,34 @@ export const activityListStyles = css`
     pointer-events: none;
   }
 
+  .ribbon {
+    display: grid;
+    grid-template-columns: repeat(
+      var(--wzc-latest-ribbon-columns),
+      minmax(0, 1fr)
+    );
+    gap: var(--wzc-stage-activity-gap);
+  }
+
+  .ribbon .tile {
+    display: block;
+    aspect-ratio: 1;
+    block-size: auto;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    background: var(--wzc-media-placeholder-background);
+  }
+
+  .ribbon .thumbnail-wrap {
+    aspect-ratio: 1;
+    border-radius: inherit;
+  }
+
+  .ribbon .annotated-snapshot {
+    object-fit: contain;
+  }
+
   .thumbnail-preview {
     background: var(--wzc-media-preview-surface);
     border: 1px solid var(--wzc-media-preview-border);

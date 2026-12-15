@@ -1170,13 +1170,30 @@ describe("camera-optics-card-editor", () => {
       .click();
     await editor.updateComplete;
     expect(section.querySelector("wzc-segmented-control")).toBe(selector);
+    const ribbon = section.querySelector<SegmentedControl>(
+      '[data-setting="latest-ribbon-position"]',
+    )!;
+    await ribbon.updateComplete;
+    expect(ribbon.label).toBe("Latest Thumbnail Ribbon Position");
+    expect(ribbon.value).toBe("none");
+    expect(ribbon.options).toEqual([
+      { value: "none", label: "None" },
+      { value: "above", label: "Above video" },
+      { value: "below", label: "Below video" },
+    ]);
+    ribbon
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="above"]')!
+      .click();
+    await editor.updateComplete;
     expect(states.at(-1)).toMatchObject({
       camera_only_carousel: "bottom_drawer",
+      latest_ribbon_position: "above",
     });
     expect(dialog._cardConfig?.camera_only_carousel).toBe("overlay");
     expect(changed).not.toHaveBeenCalled();
     save.click();
     expect(dialog._cardConfig?.camera_only_carousel).toBe("bottom_drawer");
+    expect(dialog._cardConfig?.latest_ribbon_position).toBe("above");
 
     const reopened = document.createElement(
       "camera-optics-card-editor",

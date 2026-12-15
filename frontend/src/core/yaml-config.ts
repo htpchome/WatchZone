@@ -35,6 +35,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     live_media_player_overlay_buttons_position: "right",
     ptz_overlay_control: "overlay",
     camera_only_carousel: "overlay",
+    latest_ribbon_position: "none",
     recorded_media_player_type: "draggable",
     slide_transition: "slide",
     slide_advance_time: DEFAULT_SLIDE_ADVANCE_SECONDS,

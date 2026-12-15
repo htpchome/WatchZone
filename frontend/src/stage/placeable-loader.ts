@@ -5,6 +5,7 @@ import {
   CAMERA_PREVIEW_MODULE_TYPE,
   CAMERA_MINIMAL_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
+  LATEST_RIBBON_MODULE_TYPE,
   RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
@@ -110,6 +111,9 @@ const moduleLoaders = {
     navigation: { icon: "reviews", labelKey: "navigation.reviews" },
     placeholder: "review-activity",
     stackAccessories: activityStackAccessories,
+  },
+  [LATEST_RIBBON_MODULE_TYPE]: {
+    load: () => import("./modules/latest-ribbon").then(getModuleDefinition),
   },
   [CAMERA_MODULE_TYPE]: {
     load: () => import("./modules/camera").then(getModuleDefinition),
