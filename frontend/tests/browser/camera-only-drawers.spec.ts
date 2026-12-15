@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { iconPath } from "../../src/ui/icons";
 import { installRecordings } from "./recording-history-fixture";
 
@@ -29,6 +29,34 @@ async function revealCameraControls(page: Page) {
       page.getByRole("button", { name: "Open camera activity" }),
     ).toBeVisible({ timeout: 700 });
   }).toPass({ timeout: 5_000 });
+}
+
+async function expectDrawerToolbar(frame: Locator) {
+  for (const [label, icon] of [
+    ["Reviews", "reviews"],
+    ["Recordings", "movie"],
+    ["Exports", "export"],
+  ] as const) {
+    const tab = frame.getByRole("tab", { name: label, exact: true });
+    await expect(tab.locator("svg path")).toHaveAttribute("d", iconPath(icon)!);
+    await expect(tab).toHaveCSS("border-radius", "50%");
+    await expect(tab).toHaveCSS("width", "38px");
+  }
+  const selected = frame.getByRole("tab", { name: "Reviews", exact: true });
+  await expect(selected).toHaveAttribute("aria-selected", "true");
+  await expect(selected).toHaveCSS("background-color", "rgb(0, 143, 183)");
+  const inactive = frame.getByRole("tab", { name: "Recordings", exact: true });
+  const drawerBackground = await frame
+    .locator(".drawer-surface")
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(inactive).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(inactive).not.toHaveCSS("background-color", drawerBackground);
+  for (const label of ["Open activity calendar", "Open activity filters"]) {
+    const accessory = frame.getByRole("button", { name: label, exact: true });
+    await expect(accessory).toHaveCSS("border-top-width", "0px");
+    await expect(accessory).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(accessory).toHaveCSS("width", "38px");
+  }
 }
 
 test("None removes the Camera Only carousel and its Review requests", async ({
@@ -77,6 +105,26 @@ test("Side Drawer uses the camera opener and retains painted thumbnails when it 
   await opener.click();
 
   await expect(frame).toHaveAttribute("effective-placement", "side_drawer");
+  await expectDrawerToolbar(frame);
+  await expect(frame.locator(".frame")).not.toHaveAttribute(
+    "data-moving",
+    "true",
+  );
+  const tabCenter = (await frame.getByRole("tab").first().boundingBox())!;
+  for (const label of [
+    "Close",
+    "Open activity calendar",
+    "Open activity filters",
+  ]) {
+    const button = (await frame
+      .getByRole("button", { name: label, exact: true })
+      .boundingBox())!;
+    expect(
+      Math.abs(
+        button.x + button.width / 2 - (tabCenter.x + tabCenter.width / 2),
+      ),
+    ).toBeLessThan(1);
+  }
   await expect
     .poll(async () => {
       const camera = (await cameraOn(page).boundingBox())!;
@@ -96,6 +144,12 @@ test("Side Drawer uses the camera opener and retains painted thumbnails when it 
 
   await placeCameraCard(page, 604, 8);
   await expect(frame).toHaveAttribute("effective-placement", "overlay");
+  const overlayTab = frame.getByRole("tab", { name: "Reviews", exact: true });
+  await expect(overlayTab).toHaveText("Reviews");
+  await expect(overlayTab.locator("svg")).toHaveCount(0);
+  await expect(
+    frame.getByRole("button", { name: "Open activity calendar", exact: true }),
+  ).toHaveCSS("border-top-width", "1px");
   await expect(frame.locator(".handle svg path")).toHaveAttribute(
     "d",
     iconPath("chevronLeft")!,
@@ -163,7 +217,28 @@ test("Bottom Drawer places its categories and tools above horizontal thumbnails"
   );
   const surface = frame.locator(".drawer-surface");
   const tabs = frame.getByRole("tab");
-  await expect(tabs).toHaveText(["Reviews", "Recordings", "Exports"]);
+  await expectDrawerToolbar(frame);
+  const close = (await surface
+    .getByRole("button", { name: "Close", exact: true })
+    .boundingBox())!;
+  const leadingTab = (await tabs.first().boundingBox())!;
+  expect(leadingTab.x - close.x - close.width).toBeLessThan(8);
+  const filter = (await frame
+    .getByRole("button", { name: "Open activity filters", exact: true })
+    .boundingBox())!;
+  const toolbar = (await surface.locator(".edge").boundingBox())!;
+  expect(toolbar.x + toolbar.width - filter.x - filter.width).toBeLessThan(8);
+  await tabs.first().press("ArrowRight");
+  await expect(
+    frame.getByRole("tab", { name: "Recordings", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  const recordingsTab = frame.getByRole("tab", {
+    name: "Recordings",
+    exact: true,
+  });
+  await expect(recordingsTab).toBeFocused();
+  await expect(recordingsTab).toHaveCSS("outline-style", "solid");
+  await expect(recordingsTab).toHaveCSS("outline-width", "2px");
   await expect(
     frame.locator("wzc-activity-calendar, wzc-activity-filter"),
   ).toHaveCount(2);
@@ -207,6 +282,46 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
     await expect(frame).toHaveAttribute("effective-placement", placement);
     const drawer = frame.locator(".frame");
     const grip = frame.locator(".swipe-handle");
+    const close = frame.locator(".drawer-close");
+    await expect(drawer).not.toHaveAttribute("data-moving", "true");
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(close).toHaveCSS("border-top-width", "0px");
+    const [surface, hitArea, closeButton, panel, firstTab] = await Promise.all([
+      frame.locator(".drawer-surface").boundingBox(),
+      grip.boundingBox(),
+      close.boundingBox(),
+      frame.locator(".panel").boundingBox(),
+      frame.getByRole("tab").first().boundingBox(),
+    ]);
+    expect(closeButton!.width).toBeCloseTo(36, 0);
+    expect(closeButton!.height).toBeCloseTo(36, 0);
+    const pill = await grip.evaluate((element) => {
+      const style = getComputedStyle(element, "::before");
+      return {
+        width: parseFloat(style.inlineSize),
+        height: parseFloat(style.blockSize),
+      };
+    });
+    if (placement === "side_drawer") {
+      expect(hitArea!.x).toBeCloseTo(surface!.x, 0);
+      expect(hitArea!.height).toBeCloseTo(surface!.height, 0);
+      expect(hitArea!.width).toBeGreaterThan(pill.width);
+      expect(pill.width).toBe(4);
+      expect(pill.height).toBeCloseTo(surface!.height * 0.53, 0);
+      expect(closeButton!.y + closeButton!.height).toBeLessThan(firstTab!.y);
+      expect(hitArea!.x + hitArea!.width).toBeLessThan(closeButton!.x);
+    } else {
+      expect(hitArea!.y).toBeCloseTo(surface!.y, 0);
+      expect(hitArea!.width).toBeCloseTo(surface!.width, 0);
+      expect(hitArea!.height).toBeGreaterThan(pill.height);
+      expect(pill).toEqual({ width: 40, height: 4 });
+      expect(hitArea!.y + hitArea!.height).toBeLessThan(closeButton!.y);
+      expect(closeButton!.x + closeButton!.width).toBeLessThan(firstTab!.x);
+      expect(panel!.y + panel!.height).toBeCloseTo(
+        surface!.y + surface!.height,
+        0,
+      );
+    }
     const drag = async (distance: number) => {
       await expect(drawer).not.toHaveAttribute("data-moving", "true");
       const { x, y, width, height } = (await grip.boundingBox())!;

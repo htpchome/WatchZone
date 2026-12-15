@@ -172,6 +172,36 @@ test("host inline theme values and local ha-card shadows remain authoritative", 
   expect(result.localOn).toBe(result.localOff);
 });
 
+test("enabled card padding follows Home Assistant spacing at narrow and wide widths", async ({
+  page,
+}) => {
+  await installNativeCard(page);
+  await page.setViewportSize({ width: 1400, height: 800 });
+  const card = page.locator("camera-optics-card");
+  const frame = card.locator("ha-card").first();
+  await expect(frame).toHaveCSS("padding", "16px");
+  for (const width of ["320px", "1100px"]) {
+    await card.evaluate((element, width) => {
+      element.style.inlineSize = width;
+      element.style.setProperty("--ha-space-4", "12px");
+    }, width);
+    await expect(frame).toHaveCSS("padding", "12px");
+  }
+  await card.evaluate(async (element) => {
+    const card = element as HTMLElement & {
+      setConfig(value: unknown): void;
+      updateComplete: Promise<boolean>;
+    };
+    card.setConfig({
+      type: "custom:camera-optics-card",
+      stage_type: "camera_only",
+      outer_padding: false,
+    });
+    await card.updateComplete;
+  });
+  await expect(frame).toHaveCSS("padding", "0px");
+});
+
 test("a native card border fits inside the allocated viewport and survives shadow toggling", async ({
   page,
 }) => {

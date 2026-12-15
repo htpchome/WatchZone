@@ -431,7 +431,20 @@ export class CardEditor extends LitElement {
         >
           ${this._renderSettingsSection(
             "camera-only-configuration",
-            (settings) => settings.renderCameraOnlySettings(commonSettings),
+            (settings) =>
+              settings.renderCameraOnlySettings({
+                ...commonSettings,
+                onCarouselChange: (camera_only_carousel) => {
+                  if (this._config)
+                    this._applyDraft(
+                      normalizeCardConfig({
+                        ...this._config,
+                        camera_only_carousel,
+                      }),
+                      true,
+                    );
+                },
+              }),
           )}
         </${accordionItemTag}>`
             : null

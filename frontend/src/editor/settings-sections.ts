@@ -2,6 +2,7 @@ import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import type {
+  CameraOnlyCarousel,
   CardConfig,
   PreviewPageConfig,
   RecordedMediaPlayerType,
@@ -165,7 +166,7 @@ function renderVideoBackgroundOption(options: CommonSectionOptions) {
   );
 }
 
-function renderActivityClassificationMode(
+function renderSegmentedSetting(
   dataSetting: string,
   label: string,
   localize: LocalizeFunction,
@@ -330,7 +331,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       ></ha-selector>
       ${options.groupsLoading ? html`<span class="segmented-setting-description" role="status">${localize("editor.preview_groups_loading")}</span>` : options.groupsFailed ? html`<ha-button @click=${options.onRetryGroups}>${localize("editor.preview_groups_retry")}</ha-button>` : null}
     </div>
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "preview-live",
       localize("editor.preview_camera_live"),
       localize,
@@ -339,7 +340,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       cameraLiveOptions(localize),
       localize("editor.preview_live_help"),
     )}
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "preview-highlight",
       localize("editor.alert_detection_highlight"),
       localize,
@@ -348,7 +349,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       undefined,
       localize("editor.preview_highlight_help"),
     )}
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "preview-takeover",
       localize("editor.alert_detection_takeover"),
       localize,
@@ -364,7 +365,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
         >${localize("editor.preview_meta_help")}</span
       >
     </div>
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "preview-snapshot-interval",
       localize("editor.preview_snapshot_interval"),
       localize,
@@ -435,7 +436,7 @@ export function renderMinimalCameraSettings(
 ) {
   const { config, localize } = options;
   return html`<div class="minimal-camera-selectors">
-      ${renderActivityClassificationMode(
+      ${renderSegmentedSetting(
         "minimal-camera-live",
         localize("editor.preview_camera_live"),
         localize,
@@ -445,7 +446,7 @@ export function renderMinimalCameraSettings(
         cameraLiveOptions(localize),
         localize("editor.preview_live_help"),
       )}
-      ${renderActivityClassificationMode(
+      ${renderSegmentedSetting(
         "alert-detection-highlight",
         localize("editor.alert_detection_highlight"),
         localize,
@@ -454,7 +455,7 @@ export function renderMinimalCameraSettings(
         undefined,
         localize("editor.preview_highlight_help"),
       )}
-      ${renderActivityClassificationMode(
+      ${renderSegmentedSetting(
         "minimal-camera-snapshot-interval",
         localize("editor.preview_snapshot_interval"),
         localize,
@@ -547,14 +548,14 @@ export function renderLiveMediaPlayerSettings(
     { label: localize("editor.ptz_overlay_side_drawer"), value: "side_drawer" },
   ];
   return html`
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "alert-detection-highlight",
       localize("editor.alert_detection_highlight"),
       localize,
       config?.alert_detection_highlight ?? "both",
       options.onActivityHighlightModeChange,
     )}
-    ${renderActivityClassificationMode(
+    ${renderSegmentedSetting(
       "alert-detection-takeover",
       localize("editor.alert_detection_takeover"),
       localize,
@@ -679,8 +680,12 @@ export function renderRecordedMediaPlayerSettings(
   `;
 }
 
-export function renderCameraOnlySettings(options: CommonSectionOptions) {
-  const { config, hass, localize, onChange } = options;
+export function renderCameraOnlySettings(
+  options: Pick<CommonSectionOptions, "config" | "localize"> & {
+    readonly onCarouselChange: (value: CameraOnlyCarousel) => void;
+  },
+) {
+  const { config, localize, onCarouselChange } = options;
   const choices = [
     { value: "none", label: localize("editor.ptz_overlay_none") },
     { value: "overlay", label: localize("editor.ptz_overlay_overlay") },
@@ -689,21 +694,18 @@ export function renderCameraOnlySettings(options: CommonSectionOptions) {
       value: "bottom_drawer",
       label: localize("editor.recorded_media_player_bottom_drawer"),
     },
-  ];
-  return html`
-    <ha-selector
-      data-config-key="camera_only_carousel"
-      .hass=${hass}
-      .label=${localize("editor.camera_only_carousel")}
-      .required=${true}
-      .value=${config?.camera_only_carousel ?? "overlay"}
-      .selector=${{ select: { mode: "dropdown", options: choices } }}
-      @value-changed=${(event: ValueChangedEvent) => {
-        if (choices.some(({ value }) => value === event.detail.value))
-          onChange(event);
-      }}
-    ></ha-selector>
-  `;
+  ] as const satisfies readonly SegmentedControlOption[];
+  return renderSegmentedSetting(
+    "camera-only-carousel",
+    localize("editor.camera_only_carousel"),
+    localize,
+    config?.camera_only_carousel ?? "overlay",
+    ({ detail }) => {
+      const choice = choices.find(({ value }) => value === detail.value);
+      if (choice) onCarouselChange(choice.value);
+    },
+    choices,
+  );
 }
 
 export function renderReviewSettings(options: ReviewSettingsOptions) {
@@ -718,7 +720,7 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
         .value=${config?.event_history_days ?? DEFAULT_EVENT_HISTORY_DAYS}
         @wzc-number-stepper-change=${options.onEventHistoryDaysChange}
       ></wzc-number-stepper>
-      ${renderActivityClassificationMode(
+      ${renderSegmentedSetting(
         "review-display",
         localize("editor.review_display"),
         localize,
@@ -727,7 +729,7 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
           options.onClassificationChange("review_display", event.detail.value),
         takeoverOptions(localize, true),
       )}
-      ${renderActivityClassificationMode(
+      ${renderSegmentedSetting(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),
         localize,

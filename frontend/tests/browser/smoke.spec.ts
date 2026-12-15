@@ -13196,9 +13196,8 @@ test("exposes and honors the CameraOptics semantic theme-token contract", async 
     reversedTextColor: "rgb(245, 246, 247)",
     textColor: "rgb(10, 20, 30)",
   });
-  expect(
-    Math.abs(result.defaultStageModuleGap - result.defaultCardPadding / 2),
-  ).toBeLessThanOrEqual(1);
+  expect(result.defaultStageModuleGap).toBe(16);
+  expect(result.defaultCardPadding).toBe(16);
   expect(result.overriddenCardPadding).toBeCloseTo(
     result.defaultCardPadding,
     1,

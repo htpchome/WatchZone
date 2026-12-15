@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { responsiveWidths } from "../styles/responsive-widths";
+import { bottomSheetGripStyles } from "./bottom-sheet/bottom-sheet.styles";
 
 export const carouselFrameStyles = css`
   :host {
@@ -27,6 +28,7 @@ export const carouselFrameStyles = css`
     --wzc-carousel-tab-width: 80px;
     --wzc-carousel-handle-height: 100px;
     --wzc-carousel-handle-width: 30px;
+    --wzc-carousel-drawer-grip-hit-size: 24px;
     --wzc-carousel-page-height: 32px;
     --wzc-carousel-tab-font-size: 0.75rem;
     --wzc-carousel-control-background: var(--wzc-media-overlay-background);
@@ -177,6 +179,22 @@ export const carouselFrameStyles = css`
     display: grid;
     gap: 4px;
     pointer-events: auto;
+  }
+  :host([effective-placement="overlay"]) slot[name="accessories"]::slotted(*) {
+    --wzc-stage-stack-button-size: var(--wzc-carousel-action-size);
+    --wzc-stage-stack-button-color: var(--wzc-media-overlay-color);
+    --wzc-stage-stack-button-hover-color: var(--wzc-stage-stack-button-color);
+    --wzc-toolbar-icon-button-active-background: var(
+      --wzc-media-overlay-hover-background
+    );
+    --wzc-toolbar-icon-button-background: var(--wzc-media-overlay-background);
+    --wzc-toolbar-icon-button-border: 1px solid
+      var(--wzc-media-overlay-border-color);
+    --wzc-toolbar-icon-button-radius: var(--wzc-media-overlay-radius);
+  }
+  :host(:not([effective-placement="overlay"]))
+    slot[name="accessories"]::slotted(*) {
+    gap: var(--wzc-stage-stack-navigation-gap);
   }
   button:focus-visible {
     outline: 2px solid var(--wzc-media-overlay-color);
@@ -337,7 +355,9 @@ export const carouselFrameStyles = css`
     );
     --wzc-carousel-thumbnail-color: var(--wzc-color-text-2);
   }
-  :host(:not([effective-placement="overlay"])) .drawer-surface button {
+  :host(:not([effective-placement="overlay"]))
+    .drawer-surface
+    button:not(.stage-stack-button, .drawer-close) {
     border: var(--wzc-carousel-control-border);
     background: var(--wzc-carousel-control-background);
     border-radius: var(--wzc-carousel-control-radius);
@@ -357,8 +377,16 @@ export const carouselFrameStyles = css`
   @media (hover: hover) and (pointer: fine) {
     :host(:not([effective-placement="overlay"]))
       .drawer-surface
-      button:hover:not(:disabled, [aria-selected="true"]) {
+      button:hover:not(
+        .stage-stack-button,
+        .drawer-close,
+        :disabled,
+        [aria-selected="true"]
+      ) {
       background: var(--wzc-carousel-control-hover-background);
+    }
+    .drawer-tabs > .stage-stack-button:hover:not(.active, :disabled) {
+      color: var(--wzc-stage-stack-button-hover-color);
     }
   }
   :host(:not([effective-placement="overlay"])) .drawer-surface .panel,
@@ -373,10 +401,10 @@ export const carouselFrameStyles = css`
         var(--wzc-radius-medium)
       )
       0 0 var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
-    grid-template-columns: var(--wzc-carousel-tab-width) var(
-        --wzc-carousel-panel-size
-      );
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns:
+      var(--wzc-carousel-drawer-grip-hit-size) var(--wzc-carousel-tab-width)
+      var(--wzc-carousel-panel-size);
+    grid-template-rows: minmax(0, 1fr);
   }
   :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-surface {
     --wzc-carousel-drawer-radius: 0
@@ -384,14 +412,28 @@ export const carouselFrameStyles = css`
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium)) 0;
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .panel {
-    grid-area: 1 / 2 / span 2;
+    grid-area: 1 / 3;
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .edge {
-    grid-area: 1 / 1;
+    grid-area: 1 / 2;
+    grid-template-rows: max-content max-content minmax(0, 1fr);
     box-sizing: border-box;
     padding: 4px 0;
     border-inline-end: 1px solid var(--wzc-color-border);
     gap: 4px;
+  }
+  .drawer-tabs {
+    gap: var(--wzc-stage-stack-navigation-gap);
+  }
+  .drawer-tabs > .stage-stack-button:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
+  }
+  :host([effective-placement="side_drawer"]) .drawer-tabs {
+    justify-items: center;
+  }
+  :host([effective-placement="side_drawer"]) .accessories {
+    inline-size: var(--wzc-stage-stack-button-size);
   }
   :host([effective-placement="side_drawer"]) .tab {
     padding-inline: 1px;
@@ -400,13 +442,17 @@ export const carouselFrameStyles = css`
     text-overflow: clip;
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .edge-actions {
+    align-items: center;
+    flex-wrap: nowrap;
     justify-content: start;
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface {
     --wzc-carousel-drawer-radius: 0 0
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
-    grid-template-rows: max-content minmax(0, 1fr) auto;
+    grid-template-rows:
+      var(--wzc-carousel-drawer-grip-hit-size)
+      max-content minmax(0, 1fr);
   }
   :host([effective-placement="bottom_drawer"]) .content {
     --wzc-carousel-item-inline-size: 184px;
@@ -420,7 +466,7 @@ export const carouselFrameStyles = css`
     );
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface .panel {
-    grid-row: 2;
+    grid-row: 3;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: var(--wzc-carousel-page-height) minmax(0, 1fr) var(
@@ -435,11 +481,11 @@ export const carouselFrameStyles = css`
     block-size: min(72%, 112px);
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface .edge {
-    grid-row: 1;
+    grid-row: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     inline-size: auto;
     gap: 4px;
     padding: 4px;
@@ -448,13 +494,14 @@ export const carouselFrameStyles = css`
   :host([effective-placement="bottom_drawer"]) nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--wzc-stage-stack-navigation-gap);
   }
   :host([effective-placement="bottom_drawer"]) .tab {
     padding-inline: 6px;
   }
   :host([effective-placement="bottom_drawer"]) .drawer-surface .edge-actions {
     block-size: auto;
+    margin-inline-start: auto;
   }
   :host([effective-placement="bottom_drawer"]) .accessories {
     inline-size: auto;
@@ -463,15 +510,14 @@ export const carouselFrameStyles = css`
     slot[name="accessories"]::slotted(*) {
     display: flex;
   }
-  .drawer-dismiss {
-    display: grid;
-    align-items: center;
-  }
   .drawer-surface .drawer-close {
     display: grid;
     place-items: center;
     border: 0;
     background: transparent;
+    border-radius: var(--wzc-radius-pill);
+    color: var(--wzc-color-text-1);
+    flex: 0 0 auto;
     inline-size: 36px;
     block-size: 36px;
     padding: 0;
@@ -480,43 +526,43 @@ export const carouselFrameStyles = css`
     inline-size: 20px;
     block-size: 20px;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .drawer-surface .drawer-close:hover {
+      background: var(--wzc-neutral-control-hover-background);
+    }
+  }
   .swipe-handle {
     display: grid;
     place-items: center;
     align-self: stretch;
     touch-action: none;
     cursor: grab;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
   .swipe-handle:active {
     cursor: grabbing;
   }
   .swipe-handle::before {
     content: "";
-    background: var(--wzc-color-text-2);
-    opacity: 0.55;
-    border-radius: var(--wzc-radius-small);
   }
-  :host([effective-placement="side_drawer"]) .drawer-dismiss {
-    grid-area: 2 / 1;
-    grid-template-columns: 36px 1fr;
-    border-inline-end: 1px solid var(--wzc-color-border);
-  }
-  :host([effective-placement="side_drawer"]) .swipe-handle::before {
-    inline-size: 4px;
-    block-size: 24px;
-  }
-  :host([effective-placement="bottom_drawer"]) .drawer-dismiss {
-    grid-area: 3 / 1;
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
-    padding-inline: 4px;
-  }
-  :host([effective-placement="bottom_drawer"]) .swipe-handle {
-    inline-size: min(55%, 22rem);
+  :host([effective-placement="side_drawer"]) .drawer-close {
     justify-self: center;
   }
+  :host([effective-placement="side_drawer"]) .swipe-handle {
+    grid-area: 1 / 1;
+  }
+  :host([effective-placement="side_drawer"]) .swipe-handle::before {
+    background: var(--wzc-color-border);
+    border-radius: var(--wzc-radius-pill);
+    inline-size: 4px;
+    block-size: 53%;
+  }
+  :host([effective-placement="bottom_drawer"]) .swipe-handle {
+    grid-area: 1 / 1;
+  }
   :host([effective-placement="bottom_drawer"]) .swipe-handle::before {
-    inline-size: 100%;
-    block-size: 4px;
+    ${bottomSheetGripStyles}
   }
   .opener {
     z-index: 2;

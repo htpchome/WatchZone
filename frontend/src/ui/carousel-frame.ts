@@ -7,7 +7,11 @@ import {
   PAGED_CAROUSEL_VIEWPORT_EVENT,
 } from "../core/constants";
 import { ModalDialogInputController } from "./modal-dialog-input.controller";
-import { renderIcon } from "./icons";
+import { isIconName, renderIcon } from "./icons";
+import { roundButtonStyles } from "./controls/overlay-control.styles";
+import { toolbarActivityButtonStyles } from "./controls/toolbar-activity-button.styles";
+import { renderControlTooltip } from "./tooltip";
+import { controlTooltipStyles } from "./tooltip.styles";
 import { carouselFrameStyles } from "./carousel-frame.styles";
 import {
   CarouselFrameDrawerController,
@@ -23,6 +27,7 @@ import type {
 
 export interface CarouselFrameItem {
   readonly id: string;
+  readonly icon?: string;
   readonly label: string;
 }
 export interface CarouselFrameChange {
@@ -195,9 +200,23 @@ export class CarouselFrame extends LitElement {
             ?hidden=${!presented && (anchoredHandle || !this.handleVisible)}
           >
             ${
+              drawer
+                ? html`<button
+                    class="drawer-close"
+                    type="button"
+                    aria-label=${this.dismissLabel || this.closeLabel}
+                    title=${this.dismissLabel || this.closeLabel}
+                    @click=${this._close}
+                  >
+                    ${renderIcon("close")}
+                  </button>`
+                : nothing
+            }
+            ${
               presented
                 ? html`
                     <nav
+                      class=${drawer ? "drawer-tabs" : nothing}
                       role="tablist"
                       aria-orientation=${this._orientation}
                       aria-label=${this.label}
@@ -205,18 +224,7 @@ export class CarouselFrame extends LitElement {
                       ${repeat(
                         this.items,
                         ({ id }) => id,
-                        (item, index) =>
-                          html`<button
-                            class="tab"
-                            type="button"
-                            role="tab"
-                            aria-selected=${this.open && item.id === this.activeId}
-                            tabindex=${item.id === this.activeId ? 0 : -1}
-                            @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
-                            @click=${() => this._change(true, item.id)}
-                          >
-                            ${item.label}
-                          </button>`,
+                        (item, index) => this._renderTab(item, index, drawer),
                       )}
                     </nav>
                   `
@@ -229,26 +237,15 @@ export class CarouselFrame extends LitElement {
           </div>
           ${
             drawer
-              ? html` <div class="drawer-dismiss">
-                  <button
-                    class="drawer-close"
-                    type="button"
-                    aria-label=${this.dismissLabel || this.closeLabel}
-                    title=${this.dismissLabel || this.closeLabel}
-                    @click=${this._close}
-                  >
-                    ${renderIcon("close")}
-                  </button>
-                  <div
-                    class="swipe-handle"
-                    aria-hidden="true"
-                    @pointerdown=${this._drawer.handlePointerDown}
-                    @pointermove=${this._drawer.handlePointerMove}
-                    @pointerup=${this._drawer.handlePointerUp}
-                    @pointercancel=${this._drawer.handlePointerCancel}
-                    @lostpointercapture=${this._drawer.handlePointerCancel}
-                  ></div>
-                </div>`
+              ? html`<div
+                  class="swipe-handle"
+                  aria-hidden="true"
+                  @pointerdown=${this._drawer.handlePointerDown}
+                  @pointermove=${this._drawer.handlePointerMove}
+                  @pointerup=${this._drawer.handlePointerUp}
+                  @pointercancel=${this._drawer.handlePointerCancel}
+                  @lostpointercapture=${this._drawer.handlePointerCancel}
+                ></div>`
               : nothing
           }
         </div>
@@ -310,6 +307,27 @@ export class CarouselFrame extends LitElement {
     );
   };
 
+  private _renderTab(item: CarouselFrameItem, index: number, drawer: boolean) {
+    const selected = this.open && item.id === this.activeId;
+    const icon =
+      drawer && item.icon && isIconName(item.icon) ? item.icon : undefined;
+    const id = `carousel-tab-${index}`;
+    return html`<button
+        id=${icon ? id : nothing}
+        class=${icon ? `round-button stage-stack-button${selected ? " active" : ""}` : "tab"}
+        type="button"
+        role="tab"
+        aria-label=${icon ? item.label : nothing}
+        aria-selected=${selected}
+        tabindex=${item.id === this.activeId ? 0 : -1}
+        @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
+        @click=${() => this._change(true, item.id)}
+      >
+        ${icon ? renderIcon(icon) : item.label}
+      </button>
+      ${icon ? renderControlTooltip(id, item.label) : nothing}`;
+  }
+
   private _navigate(event: KeyboardEvent, index: number): void {
     const next =
       event.key ===
@@ -326,7 +344,9 @@ export class CarouselFrame extends LitElement {
     if (next < 0) return;
     event.preventDefault();
     this._change(true, this.items[next]!.id);
-    this.renderRoot.querySelectorAll<HTMLButtonElement>(".tab")[next]?.focus();
+    const tabs =
+      this.renderRoot.querySelectorAll<HTMLButtonElement>('button[role="tab"]');
+    tabs[next]?.focus();
   }
 
   private _change(open: boolean, id?: string): void {
@@ -338,7 +358,12 @@ export class CarouselFrame extends LitElement {
       }),
     );
   }
-  public static styles = carouselFrameStyles;
+  public static styles = [
+    ...roundButtonStyles,
+    toolbarActivityButtonStyles,
+    controlTooltipStyles,
+    carouselFrameStyles,
+  ];
 }
 if (!customElements.get(CAROUSEL_FRAME_TAG))
   customElements.define(CAROUSEL_FRAME_TAG, CarouselFrame);

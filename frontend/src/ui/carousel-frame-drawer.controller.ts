@@ -6,7 +6,7 @@ export type CarouselFramePlacement =
   "overlay" | "side_drawer" | "bottom_drawer";
 
 const VIEWPORT_INSET = 8;
-const BOTTOM_DRAWER_HEIGHT = 270;
+const BOTTOM_DRAWER_HEIGHT = 224;
 const MIN_SWIPE_DISTANCE = 42;
 const MAX_SWIPE_DISTANCE = 96;
 
@@ -240,8 +240,12 @@ export class CarouselFrameDrawerController implements ReactiveController {
       const edgeWidth =
         edge.getBoundingClientRect().width ||
         Number.parseFloat(getComputedStyle(edge).width);
-      const width = panelWidth + edgeWidth;
-      const rtl = getComputedStyle(this._host).direction === "rtl";
+      const frameStyle = getComputedStyle(frame);
+      const gripSize = Number.parseFloat(
+        frameStyle.getPropertyValue("--wzc-carousel-drawer-grip-hit-size"),
+      );
+      const width = panelWidth + edgeWidth + gripSize;
+      const rtl = frameStyle.direction === "rtl";
       const available = rtl ? right - anchor.right : anchor.left - left;
       const drawerTop = Math.max(anchor.top, top);
       const height = Math.min(anchor.bottom, bottom) - drawerTop;

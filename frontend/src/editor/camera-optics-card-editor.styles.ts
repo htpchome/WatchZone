@@ -138,6 +138,12 @@ export const cardEditorStyles = css`
     margin-block-start: 0;
   }
 
+  [data-setting="camera-only-carousel"]::part(option) {
+    flex: 1 1 auto;
+    min-inline-size: min-content;
+    white-space: normal;
+  }
+
   .segmented-setting-label {
     font-size: var(--wzc-font-size-small);
     font-weight: var(--wzc-font-weight-medium);

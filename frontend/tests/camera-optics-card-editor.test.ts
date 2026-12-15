@@ -1144,37 +1144,32 @@ describe("camera-optics-card-editor", () => {
     expect(section.previousElementSibling?.getAttribute("item-key")).toBe(
       "stage-management",
     );
-    const selector = section.querySelector<
-      HTMLElement & {
-        value: string;
-        label: string;
-        selector: {
-          select: { mode: string; options: { label: string; value: string }[] };
-        };
-      }
-    >("ha-selector");
-    expect(selector?.label).toBe("Reviews, Recordings, Exports Carousel");
-    expect(selector?.value).toBe("overlay");
-    expect(selector?.selector).toEqual({
-      select: {
-        mode: "dropdown",
-        options: [
-          { value: "none", label: "None" },
-          { value: "overlay", label: "Overlay" },
-          { value: "side_drawer", label: "Side Drawer" },
-          { value: "bottom_drawer", label: "Bottom Drawer" },
-        ],
-      },
-    });
-    selector?.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: { value: "bottom_drawer" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    const selector = section.querySelector<SegmentedControl>(
+      '[data-setting="camera-only-carousel"]',
+    )!;
+    await selector.updateComplete;
+    expect(selector.label).toBe("Reviews, Recordings, Exports Carousel");
+    expect(selector.value).toBe("overlay");
+    expect(selector.appearance).toBe("compact");
+    expect(selector.mode).toBe("radio");
+    expect(selector.options).toEqual([
+      { value: "none", label: "None" },
+      { value: "overlay", label: "Overlay" },
+      { value: "side_drawer", label: "Side Drawer" },
+      { value: "bottom_drawer", label: "Bottom Drawer" },
+    ]);
+    expect(
+      selector.shadowRoot
+        ?.querySelector('[role="radio"][aria-checked="true"]')
+        ?.textContent?.trim(),
+    ).toBe("Overlay");
+    selector
+      .shadowRoot!.querySelector<HTMLButtonElement>(
+        '[data-value="bottom_drawer"]',
+      )!
+      .click();
     await editor.updateComplete;
-    expect(section.querySelector("ha-selector")).toBe(selector);
+    expect(section.querySelector("wzc-segmented-control")).toBe(selector);
     expect(states.at(-1)).toMatchObject({
       camera_only_carousel: "bottom_drawer",
     });
@@ -1194,7 +1189,8 @@ describe("camera-optics-card-editor", () => {
       "camera-only-configuration",
     );
     expect(
-      reopenedSection.querySelector<InputElement>("ha-selector")?.value,
+      reopenedSection.querySelector<SegmentedControl>("wzc-segmented-control")
+        ?.value,
     ).toBe("bottom_drawer");
   });
 

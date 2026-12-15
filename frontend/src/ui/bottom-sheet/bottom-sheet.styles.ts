@@ -1,6 +1,14 @@
 import { css } from "lit";
 import { responsiveWidths } from "../../styles/responsive-widths";
 
+/** The visible grip, independent of the surface's input target or position. */
+export const bottomSheetGripStyles = css`
+  background: var(--wzc-color-border);
+  border-radius: var(--wzc-radius-pill);
+  block-size: 0.25rem;
+  inline-size: 2.5rem;
+`;
+
 /** Shared viewport-edge geometry and swipe handle for physical-phone sheets. */
 export const bottomSheetStyles = css`
   .wzc-bottom-sheet-handle {
@@ -58,12 +66,9 @@ export const bottomSheetStyles = css`
   }
 
   .wzc-phone-bottom-sheet .wzc-bottom-sheet-handle::before {
-    background: var(--wzc-color-border);
-    border-radius: var(--wzc-radius-pill);
-    block-size: 0.25rem;
+    ${bottomSheetGripStyles}
     content: "";
     display: block;
-    inline-size: 2.5rem;
     margin: auto;
   }
 

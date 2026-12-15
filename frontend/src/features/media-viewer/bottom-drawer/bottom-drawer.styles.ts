@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { bottomSheetGripStyles } from "../../../ui/bottom-sheet/bottom-sheet.styles";
 
 export const bottomDrawerStyles = css`
   :host {
@@ -78,10 +79,7 @@ export const bottomDrawerStyles = css`
   }
 
   .drawer-handle {
-    background: var(--wzc-color-border);
-    border-radius: var(--wzc-radius-pill);
-    block-size: 0.25rem;
-    inline-size: 2.5rem;
+    ${bottomSheetGripStyles}
     inset-block-start: 0.75rem;
     inset-inline-start: 50%;
     pointer-events: none;

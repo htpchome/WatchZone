@@ -271,7 +271,7 @@ export const themeTokens = css`
     --wzc-line-height-condensed: var(--ha-line-height-condensed, 1.25);
     --wzc-line-height-normal: var(--ha-line-height-normal, 1.5);
 
-    --wzc-card-padding: clamp(1rem, 3cqi, 2rem);
+    --wzc-card-padding: var(--ha-space-4, 16px);
     --wzc-safe-area-inset-bottom: var(
       --safe-area-inset-bottom,
       env(safe-area-inset-bottom, 0px)
@@ -631,7 +631,14 @@ export const themeTokens = css`
     );
     --wzc-stage-stack-button-color: var(--wzc-color-text-2);
     --wzc-stage-stack-button-hover-color: var(--wzc-color-primary);
-    --wzc-stage-stack-button-background: var(--wzc-color-surface-secondary);
+    --wzc-stage-stack-button-background: var(
+      --secondary-background-color,
+      color-mix(
+        in srgb,
+        var(--wzc-color-surface-secondary) 88%,
+        var(--wzc-stage-stack-button-color)
+      )
+    );
     --wzc-stage-stack-button-active-color: var(--wzc-color-text-reversed);
     --wzc-stage-stack-button-active-background: var(--wzc-color-primary);
     --wzc-stage-stack-icon-size: 22px;

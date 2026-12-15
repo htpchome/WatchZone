@@ -14,10 +14,7 @@ import {
 } from "../core/constants";
 import type { LocalizeFunction } from "../core/localization";
 import "../ui/carousel-frame";
-import {
-  carouselAccessoryInlineStyles,
-  carouselStackInlineStyles,
-} from "./carousel-stack.styles";
+import { carouselStackInlineStyles } from "./carousel-stack.styles";
 import type { CameraSessionContext } from "./camera-session-context";
 import { OverlayInteractionController } from "./overlay-interaction.controller";
 import type { ModuleStackNavigationContext } from "./module-stack-navigation-context";
@@ -132,7 +129,7 @@ export class CarouselStackController {
       .openLabel=${owner.localize("carousel.open")} .closeLabel=${owner.localize("carousel.close")}
       .dismissLabel=${owner.localize("common.close")}
       .previousLabel=${owner.localize("carousel.previous")} .nextLabel=${owner.localize("carousel.next")}
-      .items=${state.items.map((item) => ({ id: item.id, label: item.labelKey ? owner.localize(item.labelKey) : item.id }))}
+      .items=${state.items.map((item) => ({ id: item.id, icon: item.icon, label: item.labelKey ? owner.localize(item.labelKey) : item.id }))}
       @${carouselPlacement}=${(
         event: CustomEvent<{
           placement: NonNullable<StageStackNode["carouselPlacement"]>;
@@ -159,7 +156,7 @@ export class CarouselStackController {
         owner.changed();
       }}>
       ${active ? html`<div class="stage-stack-content">${active.kind === "stack" ? owner.renderStack(active) : owner.renderRecord(active, "stage-stack-module")}</div>` : nothing}
-      ${open ? html`<div slot="accessories" style=${carouselAccessoryInlineStyles}>${this.accessories(node).map((accessory) => owner.renderRecord(accessory))}</div>` : nothing}
+      ${open ? html`<div slot="accessories">${this.accessories(node).map((accessory) => owner.renderRecord(accessory))}</div>` : nothing}
     </${carouselTag}>`;
   }
 }
