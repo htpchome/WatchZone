@@ -1729,9 +1729,7 @@ it("Camera Only keeps optional activity presentations absent until enabled", () 
       expect(
         nodes.filter(
           (node) =>
-            node.kind === "module" &&
-            (node.config as Record<string, unknown>).presentation ===
-              "recent-thumbnails",
+            node.kind === "module" && node.moduleType === "review-thumbnails",
         ),
       ).toHaveLength(0);
       expect(variant.root.rows).toEqual(["fraction"]);
@@ -1739,7 +1737,7 @@ it("Camera Only keeps optional activity presentations absent until enabled", () 
   }
 });
 
-it("Camera Only composes an outside activity stack and independent recent-alert Reviews row", () => {
+it("Camera Only composes an outside activity stack and independent review-thumbnails module", () => {
   const config = normalizeCardConfig({
     type: "custom:camera-optics-card",
     stage_type: "camera_only",
@@ -1759,13 +1757,11 @@ it("Camera Only composes an outside activity stack and independent recent-alert 
     expect(stack).toMatchObject({ carouselPlacement: "outside" });
     const recent = nodes.find(
       (node) =>
-        node.kind === "module" &&
-        (node.config as Record<string, unknown>).presentation ===
-          "recent-thumbnails",
+        node.kind === "module" && node.moduleType === "review-thumbnails",
     );
     expect(recent).toMatchObject({
-      moduleType: "reviews",
-      config: { recentScope: "all", activityThumbnailOutlineMode: "alerts" },
+      moduleType: "review-thumbnails",
+      config: { scope: "all", highlight: "alerts" },
     });
     expect(variant.root.rows).toEqual(["fraction", "content"]);
     expect(variant.root.children.at(-1)?.grid).toMatchObject({
@@ -1782,9 +1778,7 @@ it("Camera Only composes an outside activity stack and independent recent-alert 
   expect(
     stageNodes(defaultVariant(full).root.children).some(
       (node) =>
-        node.kind === "module" &&
-        (node.config as Record<string, unknown>).presentation ===
-          "recent-thumbnails",
+        node.kind === "module" && node.moduleType === "review-thumbnails",
     ),
   ).toBe(false);
 });

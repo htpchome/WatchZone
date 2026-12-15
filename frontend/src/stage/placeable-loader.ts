@@ -5,6 +5,7 @@ import {
   CAMERA_PREVIEW_MODULE_TYPE,
   CAMERA_MINIMAL_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
+  REVIEW_THUMBNAILS_MODULE_TYPE,
   RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
   LIGHT_COMPONENT_TYPE,
@@ -110,6 +111,10 @@ const moduleLoaders = {
     navigation: { icon: "reviews", labelKey: "navigation.reviews" },
     placeholder: "review-activity",
     stackAccessories: activityStackAccessories,
+  },
+  [REVIEW_THUMBNAILS_MODULE_TYPE]: {
+    load: () => import("./modules/review-thumbnails").then(getModuleDefinition),
+    placeholder: "thumbnails",
   },
   [CAMERA_MODULE_TYPE]: {
     load: () => import("./modules/camera").then(getModuleDefinition),

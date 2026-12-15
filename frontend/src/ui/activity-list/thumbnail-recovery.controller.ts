@@ -50,6 +50,22 @@ export class ThumbnailRecoveryController implements ReactiveController {
     this._schedule(image);
   }
 
+  /** New provider metadata gets a fresh bounded attempt, even at the same URL. */
+  public refresh(key: string, source: string): void {
+    if (!this._connected) return;
+    const previous = this._images.get(key);
+    if (
+      previous &&
+      (previous.url ||
+        previous.timer !== undefined ||
+        previous.request ||
+        previous.ready)
+    )
+      return;
+    this._images.set(key, { source, attempts: 0, ready: true });
+    this._pump();
+  }
+
   public retain(keys: ReadonlySet<string>): void {
     for (const [key, image] of this._images) {
       if (keys.has(key)) continue;

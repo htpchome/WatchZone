@@ -21,10 +21,10 @@ import {
 import "../src/stage/activity";
 import "../src/stage/camera-presentation/suspend-dialog";
 import "../src/stage/export-filter";
-import "../src/stage/modules/reviews/review-analysis-dialog";
-import "../src/stage/modules/reviews/review-tracking-dialog";
-import type { ReviewAnalysisDialog } from "../src/stage/modules/reviews/review-analysis-dialog";
-import type { ReviewTrackingDialog } from "../src/stage/modules/reviews/review-tracking-dialog";
+import "../src/stage/activity/review-collection/review-analysis-dialog";
+import "../src/stage/activity/review-collection/review-tracking-dialog";
+import type { ReviewAnalysisDialog } from "../src/stage/activity/review-collection/review-analysis-dialog";
+import type { ReviewTrackingDialog } from "../src/stage/activity/review-collection/review-tracking-dialog";
 
 describe("physical-phone bottom sheets", () => {
   beforeEach(() => {

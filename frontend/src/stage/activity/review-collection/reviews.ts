@@ -77,7 +77,7 @@ const reviewTrackingCloseEvent = unsafeStatic(REVIEW_TRACKING_CLOSE_EVENT);
 const reviewTrackingRetryEvent = unsafeStatic(REVIEW_TRACKING_RETRY_EVENT);
 
 /** Active-camera provider review activity presented as CameraOptics Reviews. */
-export class ReviewsModule extends LitElement {
+export class ReviewCollection extends LitElement {
   public static properties = {
     api: { attribute: false },
     activityFilter: { attribute: false },
@@ -158,7 +158,7 @@ export class ReviewsModule extends LitElement {
             ? "alert"
             : "detection",
       selectedDate: this._recent ? undefined : this._filter.selectedDate(),
-      ...(this._recent ? { scope: this.recentScope, maxItems: 24 } : {}),
+      ...(this._recent ? { scope: this.recentScope } : {}),
       targetModuleId: this.targetModuleId,
       timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
     }),
@@ -173,7 +173,6 @@ export class ReviewsModule extends LitElement {
                   ? ("alert" as const)
                   : ("detection" as const),
             }),
-        ...(this._recent ? { limit: 24 } : {}),
       }),
     () =>
       this._toasts.error(this.localize("reviews.load_failed"), {
@@ -448,7 +447,7 @@ export class ReviewsModule extends LitElement {
         .emptyKey=${this._recent ? "reviews.recent_alerts_empty" : "reviews.empty"}
         .estimatedDayCount=${activityDates(indexedItems, this.api?.locale).length}
         .estimatedItemCount=${indexedItems.length}
-        .hasMore=${!this._recent && this._activity.hasMore}
+        .hasMore=${this._activity.hasMore}
         .items=${items}
         .listKey=${"reviews.list"}
         .reviewTiles=${true}
@@ -785,11 +784,11 @@ function activityDates(
 }
 
 if (!customElements.get(REVIEWS_TAG)) {
-  customElements.define(REVIEWS_TAG, ReviewsModule);
+  customElements.define(REVIEWS_TAG, ReviewCollection);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [REVIEWS_TAG]: ReviewsModule;
+    [REVIEWS_TAG]: ReviewCollection;
   }
 }

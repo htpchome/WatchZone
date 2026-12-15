@@ -126,6 +126,10 @@ export const stageRuntimeStyles = css`
     background: var(--wzc-camera-stage);
   }
 
+  .placeholder-thumbnails {
+    block-size: 104px;
+  }
+
   .module-slot > * {
     inline-size: 100%;
     min-inline-size: 0;

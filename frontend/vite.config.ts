@@ -10,6 +10,21 @@ const packageJson = JSON.parse(
 export default defineConfig(({ mode }) => ({
   plugins: [
     {
+      name: "final-browser-annotations",
+      apply: "build",
+      renderChunk: {
+        order: "post",
+        handler(code) {
+          // These are final browser assets. Keep license comments and source
+          // positions, but omit compiler-only hints after all optimization.
+          const output = code.replace(/\/\* @__PURE__ \*\//g, (annotation) =>
+            " ".repeat(annotation.length),
+          );
+          return output === code ? null : { code: output, map: null };
+        },
+      },
+    },
+    {
       name: "independent-administration-entry",
       generateBundle(_options, bundle) {
         for (const chunk of Object.values(bundle)) {

@@ -1560,7 +1560,7 @@ test("keeps picker and activity geometry stable across lazy loading", async ({
   });
   for (const path of [
     "**/src/stage/modules/camera-navigation/camera-navigation.ts*",
-    "**/src/stage/modules/reviews/reviews.ts*",
+    "**/src/stage/activity/review-collection/reviews.ts*",
   ]) {
     await page.route(path, async (route) => {
       await placeableGate;
@@ -14171,8 +14171,8 @@ test("presents phone task and information overlays as dismissible bottom sheets"
     await Promise.all([
       import("../../src/stage/activity"),
       import("../../src/stage/camera-presentation/suspend-dialog"),
-      import("../../src/stage/modules/reviews/review-analysis-dialog"),
-      import("../../src/stage/modules/reviews/review-tracking-dialog"),
+      import("../../src/stage/activity/review-collection/review-analysis-dialog"),
+      import("../../src/stage/activity/review-collection/review-tracking-dialog"),
     ]);
     document.documentElement.style.setProperty(
       "--wzc-safe-area-inset-bottom",

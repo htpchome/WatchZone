@@ -24,8 +24,8 @@ for (const platform of ["iOS", "Android"]) {
         "/src/stage/activity/index.ts",
         "/src/stage/export-filter.ts",
         "/src/stage/camera-presentation/suspend-dialog.ts",
-        "/src/stage/modules/reviews/review-analysis-dialog.ts",
-        "/src/stage/modules/reviews/review-tracking-dialog.ts",
+        "/src/stage/activity/review-collection/review-analysis-dialog.ts",
+        "/src/stage/activity/review-collection/review-tracking-dialog.ts",
       ];
       await Promise.all(paths.map((path) => import(path)));
       const tokenPath = "/src/styles/theme-tokens.ts";

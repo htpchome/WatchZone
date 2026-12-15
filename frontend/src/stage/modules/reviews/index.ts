@@ -11,7 +11,10 @@ import type {
 } from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { StagePresentationClass } from "../../layout";
-import type { ReviewsModule } from "./reviews";
+import {
+  defineReviewCollection,
+  type ReviewCollection,
+} from "../../activity/review-collection";
 
 function reviewPresentation(
   stagePresentation: StagePresentationClass | undefined,
@@ -32,11 +35,8 @@ export interface ReviewsModuleConfig {
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly targetModuleId: string;
-  readonly presentation?: "thumbnail" | "recent-thumbnails";
-  readonly recentScope?: "active" | "all";
+  readonly presentation?: "thumbnail";
 }
-
-let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   ReviewsModuleConfig,
@@ -95,18 +95,12 @@ export const moduleDefinition: ModuleDefinition<
     }
     if (
       source.presentation !== undefined &&
-      source.presentation !== "thumbnail" &&
-      source.presentation !== "recent-thumbnails"
+      source.presentation !== "thumbnail"
     ) {
       throw new Error(
-        "Reviews module presentation must be thumbnail or recent-thumbnails when supplied.",
+        "Reviews module presentation must be thumbnail when supplied.",
       );
     }
-    if (
-      source.recentScope !== undefined &&
-      !["active", "all"].includes(String(source.recentScope))
-    )
-      throw new Error("Invalid recent alerts scope.");
     if (
       source.classification !== undefined &&
       !["alerts", "detections", "both"].includes(String(source.classification))
@@ -114,15 +108,6 @@ export const moduleDefinition: ModuleDefinition<
       throw new Error("Invalid review classification.");
     return {
       classification: (source.classification ?? "both") as ReviewDisplayMode,
-      ...(source.presentation === "recent-thumbnails"
-        ? {
-            presentation: "recent-thumbnails" as const,
-            recentScope:
-              source.recentScope === "all"
-                ? ("all" as const)
-                : ("active" as const),
-          }
-        : {}),
       ...(source.presentation === "thumbnail"
         ? { presentation: "thumbnail" as const }
         : {}),
@@ -144,17 +129,14 @@ export const moduleDefinition: ModuleDefinition<
   },
   getEntityIds: () => [],
   define() {
-    return (definitionPromise ??= import("./reviews").then(() => undefined));
+    return defineReviewCollection();
   },
   createElement() {
     return document.createElement(REVIEWS_TAG);
   },
   updateElement(element, config, context) {
-    const reviews = element as ReviewsModule;
-    reviews.activityFilter =
-      config.presentation === "recent-thumbnails"
-        ? undefined
-        : context.activityFilter;
+    const reviews = element as ReviewCollection;
+    reviews.activityFilter = context.activityFilter;
     reviews.activityThumbnailOutlineMode = config.activityThumbnailOutlineMode;
     reviews.api = context.api;
     reviews.classification = config.classification;
@@ -165,17 +147,13 @@ export const moduleDefinition: ModuleDefinition<
     reviews.historyDays = config.historyDays;
     reviews.hoverPreviewEnabled = config.hoverPreviewEnabled;
     reviews.localize = context.localize ?? englishLocalize;
-    reviews.mediaDate =
-      config.presentation === "recent-thumbnails"
-        ? undefined
-        : context.mediaDate;
+    reviews.mediaDate = context.mediaDate;
     reviews.presentation =
       config.presentation ?? reviewPresentation(context.stagePresentation);
-    reviews.recentScope = config.recentScope ?? "active";
     reviews.roundedCorners = config.roundedCorners;
     reviews.shadows = config.shadows;
     reviews.targetModuleId = config.targetModuleId;
   },
 };
 
-export type { ReviewsModule } from "./reviews";
+export type { ReviewCollection } from "../../activity/review-collection";

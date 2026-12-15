@@ -84,6 +84,17 @@ test("outside carousel mirrors its frame, retains content and falls back inside 
   expect(panel.x + panel.width).toBeCloseTo(anchor.x, 1);
   expect(panel.y).toBeCloseTo(anchor.y, 1);
   expect(panel.height).toBeCloseTo(anchor.height, 1);
+  expect(
+    await frame.locator(".panel").evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ];
+    }),
+  ).toEqual(["0px", "0px", "0px", "12px"]);
   const tab = (await frame
     .getByRole("tab", { name: "Reviews", exact: true })
     .boundingBox())!;

@@ -1100,4 +1100,16 @@ export const activityListStyles = css`
   .viewport.thumbnail-square .duration {
     display: none;
   }
+
+  .viewport.thumbnail-square .skeleton-list {
+    display: flex;
+    gap: 8px;
+    block-size: 100%;
+    margin: 0;
+  }
+  .viewport.thumbnail-square .skeleton-row {
+    flex: 0 0 var(--wzc-carousel-item-inline-size, 104px);
+    block-size: var(--wzc-carousel-item-inline-size, 104px);
+    background: var(--wzc-event-thumbnail-placeholder-background);
+  }
 `;

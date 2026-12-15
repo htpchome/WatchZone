@@ -8,6 +8,7 @@ import {
 import {
   APP_ID,
   REVIEWS_MODULE_TYPE,
+  REVIEW_THUMBNAILS_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
@@ -220,7 +221,7 @@ function hydrateTemplate(
   };
 }
 
-/** Reuses Reviews as an independent horizontal presentation below Camera. */
+/** Places the same portable thumbnail module available to every Stage Design. */
 function withRecentAlerts(
   root: StageContainerNode,
   config: CardConfig,
@@ -232,21 +233,19 @@ function withRecentAlerts(
       node.kind === "module" && node.moduleType === CAMERA_MODULE_TYPE,
   )?.node;
   if (!camera || camera.kind !== "module") return root;
-  const module = hydrateModule(
-    {
-      id: `${root.id}:recent-alerts`,
-      kind: "module",
-      moduleType: REVIEWS_MODULE_TYPE,
-      config: {
-        targetModuleId: camera.id,
-        presentation: "recent-thumbnails",
-        recentScope: config.camera_only.recent_alerts,
-        activityThumbnailOutlineMode: config.camera_only.recent_alert_highlight,
-      },
+  const module: StageModuleNode = {
+    id: `${root.id}:recent-alerts`,
+    kind: "module",
+    moduleType: REVIEW_THUMBNAILS_MODULE_TYPE,
+    config: {
+      targetModuleId: camera.id,
+      scope: config.camera_only.recent_alerts,
+      historyDays: config.event_history_days,
+      classification: config.camera_only.recent_activity,
+      highlight: config.camera_only.recent_alert_highlight,
+      roundedCorners: config.event_rounded_corners,
     },
-    config,
-  );
-  if (!module) return root;
+  };
   return {
     ...root,
     rows: [...root.rows, "content"],
@@ -420,11 +419,7 @@ function hydrateModule(
           : {}),
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
-              classification:
-                "presentation" in moduleConfig &&
-                moduleConfig.presentation === "recent-thumbnails"
-                  ? config.camera_only.recent_activity
-                  : config.review_display,
+              classification: config.review_display,
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
               displayZone: config.display_zone,
@@ -439,10 +434,7 @@ function hydrateModule(
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
               activityThumbnailOutlineMode:
-                "presentation" in moduleConfig &&
-                moduleConfig.presentation === "recent-thumbnails"
-                  ? config.camera_only.recent_alert_highlight
-                  : config.alert_detection_thumbnail_outline,
+                config.alert_detection_thumbnail_outline,
             }
           : {}),
       },
@@ -566,6 +558,7 @@ function namespaceModuleConfig(node: StageModuleNode): unknown {
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
     node.moduleType !== RECORDING_EVENTS_MODULE_TYPE &&
     node.moduleType !== REVIEWS_MODULE_TYPE &&
+    node.moduleType !== REVIEW_THUMBNAILS_MODULE_TYPE &&
     ![
       RECORDING_HOURLY_MODULE_TYPE,
       RECORDING_TIMELINE_MODULE_TYPE,

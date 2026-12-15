@@ -94,7 +94,12 @@ export interface PlaceableLoaderRegistration {
     readonly labelKey: TranslationKey;
   };
   readonly placeholder?:
-    "activity" | "review-activity" | "camera" | "camera-navigation" | "control";
+    | "activity"
+    | "review-activity"
+    | "camera"
+    | "camera-navigation"
+    | "control"
+    | "thumbnails";
   readonly stackAccessories?: (
     config: unknown,
   ) => StageStackAccessoryConfiguration | undefined;

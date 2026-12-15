@@ -118,11 +118,22 @@ for (const width of [390, 1100])
         .toBe(104);
       for (const highlight of ["alerts", "detections", "both"]) {
         await configure(page, "all", padding, highlight);
-        await expect(strip.locator(".thumbnail-wrap.alert")).toHaveCount(
-          highlight === "alerts" || highlight === "both"
-            ? await strip.locator(".tile").count()
-            : 0,
-        );
+        await expect
+          .poll(() =>
+            strip
+              .locator(".tile")
+              .evaluateAll(
+                (tiles, highlighted) =>
+                  tiles.length > 0 &&
+                  tiles.every(
+                    (tile) =>
+                      Boolean(tile.querySelector(".thumbnail-wrap.alert")) ===
+                      highlighted,
+                  ),
+                highlight === "alerts" || highlight === "both",
+              ),
+          )
+          .toBe(true);
       }
       const entities = await page.evaluate(() =>
         (

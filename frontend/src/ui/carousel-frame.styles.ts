@@ -56,7 +56,10 @@ export const carouselFrameStyles = css`
     inset-inline-end: 100%;
     border-inline-end: 0;
     border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
-    border-radius: inherit;
+    /* Both camera joins and the upper tab join are flush. Only the exposed
+       lower leading corner is rounded. */
+    border-radius: 0;
+    border-end-start-radius: inherit;
   }
   :host([outside]) .edge {
     inset-inline-start: auto;

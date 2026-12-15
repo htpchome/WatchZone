@@ -268,9 +268,21 @@ export class ActivityList extends LitElement {
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("items")) return;
-    this._captureScrollAnchor(
-      (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [],
-    );
+    const previous =
+      (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [];
+    this._captureScrollAnchor(previous);
+    const previousById = new Map(previous.map((item) => [item.id, item]));
+    for (const item of this.items) {
+      const old = previousById.get(item.id);
+      if (!old || old.revision === item.revision) continue;
+      for (const url of [item.thumbnailUrl, item.snapshotUrl]) {
+        if (!url || (url !== old.thumbnailUrl && url !== old.snapshotUrl))
+          continue;
+        const key = mediaKey(item, url);
+        if (!old.inProgress && !this._failedMedia.has(key)) continue;
+        this._thumbnailRecovery.refresh(key, this.resolveUrl?.(url) ?? url);
+      }
+    }
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {

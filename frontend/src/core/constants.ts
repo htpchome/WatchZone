@@ -34,6 +34,7 @@ export const PTZ_PANEL_MODULE_TYPE = "ptz-panel";
 export const RECORDING_EVENTS_MODULE_TYPE = "recording-events";
 export const EXPORTS_MODULE_TYPE = "exports";
 export const REVIEWS_MODULE_TYPE = "reviews";
+export const REVIEW_THUMBNAILS_MODULE_TYPE = "review-thumbnails";
 export const RECORDING_HOURLY_MODULE_TYPE = "recording-hourly";
 export const RECORDING_TIMELINE_MODULE_TYPE = "recording-timeline";
 export const RECORDING_DETAILS_MODULE_TYPE = "recording-details";

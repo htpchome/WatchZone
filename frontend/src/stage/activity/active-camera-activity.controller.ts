@@ -39,7 +39,6 @@ interface ActiveCameraActivityContext {
   readonly classification?: "alert" | "detection";
   readonly selectedDate?: string;
   readonly scope?: "active" | "all";
-  readonly maxItems?: number;
   readonly targetModuleId: string;
   readonly timezone?: string;
 }
@@ -657,9 +656,6 @@ export class ActiveCameraActivityController<
   }
 
   private _setItems(scopeKey: string, items: readonly T[]): void {
-    items = this._context().maxItems
-      ? items.slice(0, this._context().maxItems)
-      : items;
     this.items = items;
     this._itemsScopeKey = scopeKey;
     // Preserve only the newest rows for instant return navigation. Keeping the

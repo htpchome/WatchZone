@@ -75,6 +75,19 @@ export const cardStyles = css`
     min-block-size: var(--wzc-fit-viewport-block-size);
   }
 
+  ha-card + .stage-container {
+    padding-inline: var(--wzc-card-padding);
+    border-inline: var(
+        --wzc-card-border-width,
+        var(--wzc-card-native-border-width)
+      )
+      solid transparent;
+  }
+
+  .no-outer-padding + .stage-container {
+    padding-inline: 0;
+  }
+
   ha-card {
     isolation: isolate;
     box-sizing: border-box;
@@ -123,7 +136,8 @@ export const cardStyles = css`
   }
 
   :host(:is(.panel-view-natural-height, .height-mode-auto))
-    :is(ha-card, .shell) {
+    :is(ha-card, .shell),
+  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container)) .shell {
     block-size: auto;
     height: auto;
   }
@@ -159,12 +173,6 @@ export const cardStyles = css`
   :host(.height-mode-fill-container) ha-card {
     block-size: 100%;
     height: 100%;
-  }
-
-  :host(.height-mode-fit-viewport) .shell,
-  :host(.height-mode-fill-container) .shell {
-    block-size: auto;
-    height: auto;
   }
 
   .shell {
