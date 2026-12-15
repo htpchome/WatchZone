@@ -222,6 +222,7 @@ export const MEDIA_SESSION_RUNTIME_KEY = `${APP_ID}:media-session-manager`;
 
 export const CAROUSEL_FRAME_TAG = `${APP_ID}-carousel-frame`;
 export const CAROUSEL_FRAME_CHANGE_EVENT = `${CAROUSEL_FRAME_TAG}-change`;
+export const CAROUSEL_FRAME_PLACEMENT_EVENT = `${CAROUSEL_FRAME_TAG}-placement`;
 
 export const PAGED_CAROUSEL_VIEWPORT_EVENT = `${APP_ID}-paged-carousel-viewport`;
 

@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => ({
             return "core-runtime";
           // Consolidate already-eager foundations; feature and provider entries stay lazy.
           if (
-            /\/src\/(?:core\/(?:config|stage|localization|theme-profile|client-profile|home-assistant|live-startup-diagnostics|media-connection-error|plain-text|responsive-widths)|stage\/(?:layout|layout-runtime|layout-runtime.styles)|styles\/(?:responsive-widths|theme-tokens|camera-overlay-geometry.styles)|ui\/toast\/manager)\.ts$/u.test(
+            /\/src\/(?:card\/camera-optics-card\.styles|core\/(?:config|stage|localization|theme-profile|client-profile|home-assistant|live-startup-diagnostics|media-connection-error|plain-text|responsive-widths)|stage\/(?:layout|layout-runtime|layout-runtime.styles)|styles\/(?:responsive-widths|theme-tokens|camera-overlay-geometry.styles)|ui\/toast\/manager)\.ts$/u.test(
               id,
             )
           )

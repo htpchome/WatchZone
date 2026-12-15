@@ -46,6 +46,8 @@ export interface LinkedLightConfig {
 
 export type LiveConnectionType = "home_assistant" | "frigate_go2rtc";
 export type FrigateFallbackTransport = "hls" | "mse";
+export type CameraOnlyCarousel =
+  "none" | "overlay" | "side_drawer" | "bottom_drawer";
 export type PtzOverlayControl = "none" | "overlay" | "side_drawer";
 export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
@@ -128,6 +130,7 @@ export interface CardConfig {
   readonly card_height_mode: CardHeightMode;
   readonly card_height_mode_phone: CardHeightMode;
   readonly camera_switcher_overlay: boolean;
+  readonly camera_only_carousel: CameraOnlyCarousel;
   readonly camera_bar_rounded_corners: boolean;
   readonly camera_bar_rounded_corners_phone: boolean;
   readonly camera_bar_shadows: boolean;
@@ -320,6 +323,11 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     ["review_display", ["alerts", "detections", "both"], ""],
     ["ptz_overlay_control", ["none", "overlay", "side_drawer"], ""],
     [
+      "camera_only_carousel",
+      ["none", "overlay", "side_drawer", "bottom_drawer"],
+      "",
+    ],
+    [
       "recorded_media_player_type",
       ["draggable", "bottom_drawer", "video_overlay"],
       "",
@@ -418,6 +426,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       ? source.alert_detection_takeover
       : "both";
   normalized.ptz_overlay_control = source.ptz_overlay_control ?? "overlay";
+  normalized.camera_only_carousel = source.camera_only_carousel ?? "overlay";
   normalized.recorded_media_player_type =
     source.recorded_media_player_type === "video_overlay" &&
     stageType === "minimal_camera_only"

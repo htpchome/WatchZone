@@ -194,7 +194,11 @@ export class ActivityList extends LitElement {
   private _loadMoreFrame?: number;
   private _loadMoreRequested = false;
   private _preserveWindow = false;
-  private _scrollAnchor?: { readonly id: string; readonly offset: number };
+  private _scrollAnchor?: {
+    readonly id: string;
+    readonly offset: number;
+    readonly horizontal: boolean;
+  };
   private _dayHeaderHeight = 0;
   private _rowGap = 0;
   private _rowHeight = 0;
@@ -458,8 +462,7 @@ export class ActivityList extends LitElement {
       style=${styleMap(
         virtualized
           ? {
-              ...(this.presentation === "thumbnail" &&
-              this._pages.orientation === "horizontal"
+              ...(this._horizontalThumbnails
                 ? {
                     inlineSize: `calc(${group.items.length} * (var(--wzc-carousel-item-inline-size, 144px) + var(--wzc-event-list-gap)))`,
                     blockSize: "100%",
@@ -525,11 +528,9 @@ export class ActivityList extends LitElement {
       style=${styleMap(
         virtualized
           ? {
-              transform:
-                this.presentation === "thumbnail" &&
-                this._pages.orientation === "horizontal"
-                  ? `translateX(calc(${localIndex} * (var(--wzc-carousel-item-inline-size, 144px) + var(--wzc-event-list-gap))))`
-                  : `translateY(calc(${localIndex} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap))))`,
+              transform: this._horizontalThumbnails
+                ? `translateX(calc(${localIndex} * (var(--wzc-carousel-item-inline-size, 144px) + var(--wzc-event-list-gap))))`
+                : `translateY(calc(${localIndex} * (var(--wzc-event-tile-block-size) + var(--wzc-event-list-gap))))`,
             }
           : {},
       )}
@@ -1042,14 +1043,19 @@ export class ActivityList extends LitElement {
     this._requestMoreIfNeeded();
   };
 
+  private get _horizontalThumbnails(): boolean {
+    return (
+      this.presentation === "thumbnail" &&
+      this._pages.orientation === "horizontal"
+    );
+  }
+
   private _requestMoreIfNeeded(): void {
     if (!this.hasMore || this.loading || this._loadMoreRequested) return;
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
     if (!scroller || scroller.clientHeight <= 0) return;
     const list = scroller.querySelector<HTMLElement>(".list");
-    const horizontal =
-      this.presentation === "thumbnail" &&
-      this._pages.orientation === "horizontal";
+    const horizontal = this._horizontalThumbnails;
     const listBox = list?.getBoundingClientRect();
     const viewportBox = scroller.getBoundingClientRect();
     const remaining = listBox
@@ -1093,18 +1099,24 @@ export class ActivityList extends LitElement {
     const nextIndex = new Map(this.items.map(({ id }, index) => [id, index]));
     if (!previousItems.every(({ id }) => nextIndex.has(id))) return;
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
-    // Keep the newest row visible at the top. Anchoring the old first tile
-    // would scroll a newly pushed Review out of view as soon as it arrives.
-    if (!scroller || scroller.scrollTop <= 0) return;
-    const scrollerTop = scroller.getBoundingClientRect().top;
+    const horizontal = this._horizontalThumbnails;
+    // Leave a newly arrived first item visible when at the start.
+    if (
+      !scroller ||
+      (horizontal ? scroller.scrollLeft : scroller.scrollTop) <= 0
+    )
+      return;
+    const viewport = scroller.getBoundingClientRect();
+    const start = horizontal ? viewport.left : viewport.top;
     const tiles = [
       ...this.renderRoot.querySelectorAll<HTMLElement>(
         ".tile[data-activity-id]",
       ),
     ];
-    const anchor = tiles.find(
-      (tile) => tile.getBoundingClientRect().bottom > scrollerTop,
-    );
+    const anchor = tiles.find((tile) => {
+      const bounds = tile.getBoundingClientRect();
+      return (horizontal ? bounds.right : bounds.bottom) > start;
+    });
     const id = anchor?.dataset.activityId;
     if (!anchor || !id) return;
     const previousIndex = previousItems.findIndex((item) => item.id === id);
@@ -1114,9 +1126,11 @@ export class ActivityList extends LitElement {
     this._windowStart = Math.max(0, this._windowStart + indexShift);
     this._windowEnd = Math.min(this.items.length, this._windowEnd + indexShift);
     this._preserveWindow = true;
+    const bounds = anchor.getBoundingClientRect();
     this._scrollAnchor = {
       id,
-      offset: anchor.getBoundingClientRect().top - scrollerTop,
+      horizontal,
+      offset: (horizontal ? bounds.left : bounds.top) - start,
     };
   }
 
@@ -1124,7 +1138,7 @@ export class ActivityList extends LitElement {
     const pending = this._scrollAnchor;
     this._scrollAnchor = undefined;
     this._preserveWindow = false;
-    if (!pending) return;
+    if (!pending || pending.horizontal !== this._horizontalThumbnails) return;
     const scroller = this.renderRoot.querySelector<HTMLElement>(".scroller");
     const anchor = [
       ...this.renderRoot.querySelectorAll<HTMLElement>(
@@ -1132,9 +1146,13 @@ export class ActivityList extends LitElement {
       ),
     ].find(({ dataset }) => dataset.activityId === pending.id);
     if (!scroller || !anchor) return;
-    const nextOffset =
-      anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    scroller.scrollTop += nextOffset - pending.offset;
+    const bounds = anchor.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    if (pending.horizontal) {
+      scroller.scrollLeft += bounds.left - viewport.left - pending.offset;
+    } else {
+      scroller.scrollTop += bounds.top - viewport.top - pending.offset;
+    }
   }
 
   private _scheduleLoadMoreCheck(): void {
@@ -1199,8 +1217,7 @@ export class ActivityList extends LitElement {
       (!thumbnailPresentation && !dayHeader)
     )
       return;
-    const horizontal =
-      thumbnailPresentation && this._pages.orientation === "horizontal";
+    const horizontal = this._horizontalThumbnails;
     const tileBounds = tile.getBoundingClientRect();
     const nextRowHeight =
       Math.round((horizontal ? tileBounds.width : tileBounds.height) * 100) /

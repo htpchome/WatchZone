@@ -1,4 +1,5 @@
 import type { StageType } from "../core/stage";
+import type { CameraOnlyCarousel } from "../core/config";
 import {
   CAMERA_MODULE_TYPE,
   ACTIVITY_CALENDAR_COMPONENT_TYPE,
@@ -96,6 +97,7 @@ export interface StageStackNode {
   readonly kind: "stack";
   readonly navigation?: { readonly icon: string; readonly labelKey: string };
   readonly presentation?: "tabs" | "carousel";
+  readonly carouselPlacement?: Exclude<CameraOnlyCarousel, "none">;
   readonly targetModuleId?: string;
 }
 
@@ -380,6 +382,15 @@ function validateStack(
   ) {
     fail(`stack.presentation:${id}`);
   }
+  const carouselPlacement = source.carouselPlacement;
+  if (
+    carouselPlacement !== undefined &&
+    (source.presentation !== "carousel" ||
+      (carouselPlacement !== "overlay" &&
+        carouselPlacement !== "side_drawer" &&
+        carouselPlacement !== "bottom_drawer"))
+  )
+    fail(`carousel.placement:${id}`);
   if (source.presentation === "tabs" && source.children.length > 1)
     uniqueId(stackNavigationId(id), ids);
   if (source.presentation === "carousel") {
@@ -416,6 +427,7 @@ function validateStack(
             source.targetModuleId,
             "carousel.target",
           ),
+          ...(carouselPlacement !== undefined ? { carouselPlacement } : {}),
         }
       : {}),
   };

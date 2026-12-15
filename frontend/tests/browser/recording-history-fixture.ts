@@ -14,6 +14,7 @@ export async function installRecordings(
     missingFront?: boolean;
     roundedCorners?: boolean;
     cameraOnly?: boolean;
+    cameraOnlyCarousel?: "none" | "overlay" | "side_drawer" | "bottom_drawer";
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
     takeover?: boolean;
@@ -125,6 +126,7 @@ export async function installRecordings(
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
       stage_type: options.cameraOnly ? "camera_only" : "full",
+      camera_only_carousel: options.cameraOnlyCarousel,
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
       recorded_media_player_type: options.playerType ?? "draggable",
       camera_switcher_overlay: options.cameraSwitcher ?? false,
@@ -407,7 +409,8 @@ export async function installRecordings(
     card.hass = hass;
   }, options);
   if (options.cameraOnly) {
-    await expect(page.locator("wzc-carousel-frame")).toBeVisible();
+    if (options.cameraOnlyCarousel !== "none")
+      await expect(page.locator("wzc-carousel-frame")).toBeVisible();
     return page.locator("wzc-carousel-frame");
   }
   if (options.standalone) {

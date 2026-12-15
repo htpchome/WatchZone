@@ -688,11 +688,18 @@ export const exportsStyles = css`
 
   /* Thumbnail is an explicit module presentation, independent of card width. */
   .thumbnail-presentation {
-    --wzc-media-tile-background: var(--wzc-media-overlay-surface);
-    --wzc-media-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-media-tile-background: var(
+      --wzc-carousel-tile-background,
+      var(--wzc-media-overlay-surface)
+    );
+    --wzc-media-tile-hover-background: var(--wzc-media-tile-background);
+    --wzc-export-thumbnail-text: var(
+      --wzc-carousel-tile-color,
+      var(--wzc-media-overlay-color)
+    );
     --wzc-export-tile-radius: var(--wzc-media-overlay-radius);
     --wzc-export-tile-shadow: none;
-    color: var(--wzc-media-overlay-color);
+    color: var(--wzc-export-thumbnail-text);
     min-block-size: 0;
     max-block-size: none;
     --wzc-export-list-padding: 4px;
@@ -710,11 +717,11 @@ export const exportsStyles = css`
 
   .thumbnail-presentation
     :is(.case-control, .case-title, .metadata, .case-description, .empty) {
-    color: var(--wzc-media-overlay-color);
+    color: var(--wzc-export-thumbnail-text);
   }
 
   .thumbnail-presentation .case-tabs .tab {
-    color: var(--wzc-media-overlay-color);
+    color: var(--wzc-export-thumbnail-text);
     flex: 1;
     gap: 0;
     min-inline-size: 0;
@@ -743,7 +750,11 @@ export const exportsStyles = css`
     grid-template-rows: minmax(0, 1fr) 23px auto;
     min-block-size: 0;
     max-block-size: calc(100cqb - 2 * var(--wzc-export-list-padding));
-    border: 1px solid var(--wzc-media-overlay-border-color);
+    border: 1px solid
+      var(
+        --wzc-carousel-tile-border-color,
+        var(--wzc-media-overlay-border-color)
+      );
     block-size: auto;
     padding: 4px;
   }
@@ -758,6 +769,14 @@ export const exportsStyles = css`
     max-block-size: 100%;
     inline-size: 100%;
     border-radius: var(--wzc-radius-small);
+    background: var(
+      --wzc-carousel-thumbnail-background,
+      var(--wzc-media-placeholder-background)
+    );
+    color: var(
+      --wzc-carousel-thumbnail-color,
+      var(--wzc-media-placeholder-color)
+    );
   }
 
   .thumbnail-presentation .details,
@@ -797,7 +816,7 @@ export const exportsStyles = css`
     min-block-size: 30px;
     min-inline-size: 30px;
     justify-self: center;
-    color: var(--wzc-media-overlay-color);
+    color: var(--wzc-export-thumbnail-text);
   }
 
   .thumbnail-presentation .action ha-icon {
@@ -829,6 +848,45 @@ export const exportsStyles = css`
     padding-inline-start: 0;
   }
 
+  .thumbnail-presentation:has(
+      > .scroller[data-carousel-orientation="horizontal"]
+    )
+    .case-navigation {
+    display: grid;
+  }
+
+  .thumbnail-presentation:has(
+      > .scroller[data-carousel-orientation="horizontal"]
+    )
+    :is(.case-control, .case-back, .case-tabs .tab) {
+    block-size: 30px;
+    min-block-size: 30px;
+  }
+
+  .thumbnail-presentation:has(
+      > .scroller[data-carousel-orientation="horizontal"]
+    )
+    .case-summary {
+    padding-block: 2px;
+  }
+
+  .thumbnail-presentation:has(
+      > .scroller[data-carousel-orientation="horizontal"]
+    )
+    .case-summary-heading {
+    gap: 4px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .thumbnail-presentation:has(
+      > .scroller[data-carousel-orientation="horizontal"]
+    )
+    .case-summary-heading
+    > .case-item-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
   .thumbnail-presentation.case-open {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
@@ -857,8 +915,8 @@ export const exportsStyles = css`
     align-content: center;
     border: 0;
     border-radius: 0;
-    background: var(--wzc-media-overlay-surface);
-    color: var(--wzc-media-overlay-color);
+    background: var(--wzc-media-tile-background);
+    color: var(--wzc-export-thumbnail-text);
     font-size: var(--wzc-font-size-small);
     padding: 4px;
     box-sizing: border-box;

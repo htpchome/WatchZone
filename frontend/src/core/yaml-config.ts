@@ -33,6 +33,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     minimal_camera_menu_position: "top_left",
     alert_detection_takeover: "both",
     ptz_overlay_control: "overlay",
+    camera_only_carousel: "overlay",
     recorded_media_player_type: "draggable",
     slide_transition: "slide",
     slide_advance_time: DEFAULT_SLIDE_ADVANCE_SECONDS,

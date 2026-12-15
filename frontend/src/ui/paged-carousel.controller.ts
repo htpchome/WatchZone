@@ -245,14 +245,20 @@ export class PagedCarouselController implements ReactiveController {
   ): void => {
     if (orientation === this._orientation) return;
     this._motion.cancel();
+    const drag = this._drag;
     this._drag = undefined;
+    if (drag?.active) {
+      this._suppressClickUntil = performance.now() + SUPPRESSED_CLICK_MS;
+      if (this._viewport?.hasPointerCapture?.(drag.id))
+        this._viewport.releasePointerCapture(drag.id);
+    }
     this._write(0);
     this._orientation = orientation;
     this._restorePosition = true;
     this._host.requestUpdate();
     if (this._viewport)
       this._viewport.dataset.carouselOrientation = orientation;
-    this._measure();
+    this._schedule();
   };
 
   private readonly _page = (direction: -1 | 1): void => {

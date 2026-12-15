@@ -5,6 +5,23 @@ import { CARD_TYPE, DEFAULT_CARD_TITLE } from "../src/core/constants";
 import { toYamlCardConfig } from "../src/core/yaml-config";
 
 describe("CameraOptics YAML configuration manager", () => {
+  it("keeps the Camera Only carousel default implicit and round-trips alternate presentations", () => {
+    const defaults = normalizeCardConfig({ stage_type: "camera_only" });
+    expect(defaults.camera_only_carousel).toBe("overlay");
+    expect(toYamlCardConfig(defaults)).not.toHaveProperty(
+      "camera_only_carousel",
+    );
+    for (const mode of ["none", "side_drawer", "bottom_drawer"]) {
+      const yaml = toYamlCardConfig(
+        normalizeCardConfig({ ...defaults, camera_only_carousel: mode }),
+      );
+      expect(normalizeCardConfig(yaml).camera_only_carousel).toBe(mode);
+    }
+    expect(() =>
+      normalizeCardConfig({ camera_only_carousel: "outside" }),
+    ).toThrow(/camera_only_carousel/);
+  });
+
   it("round-trips Review display preferences and omits Both", () => {
     const defaults = normalizeCardConfig({});
     expect(defaults.review_display).toBe("both");

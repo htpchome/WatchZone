@@ -79,10 +79,7 @@ import {
   createGroupedSecondaryCamera,
 } from "./camera-draft-policy";
 import { renderCameraSettings } from "./camera-settings-section";
-import {
-  renderInteractionSettings,
-  type OptionalInteractionName,
-} from "./interaction-settings-section";
+import type { OptionalInteractionName } from "./interaction-settings-section";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
 import { booleanControlValueChanged } from "./boolean-control";
@@ -122,6 +119,7 @@ interface LocalizingHomeAssistant extends HomeAssistant {
 
 type EditorSectionKey =
   | "camera"
+  | "camera-only-configuration"
   | "general"
   | "interactions"
   | "layout"
@@ -425,6 +423,20 @@ export class CardEditor extends LitElement {
           )}
         </${accordionItemTag}>
         ${
+          this._config?.stage_type === "camera_only"
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.camera_only_configuration")}
+          item-key="camera-only-configuration"
+          .icon=${"camera"}
+        >
+          ${this._renderSettingsSection(
+            "camera-only-configuration",
+            (settings) => settings.renderCameraOnlySettings(commonSettings),
+          )}
+        </${accordionItemTag}>`
+            : null
+        }
+        ${
           minimal
             ? staticHtml`<${accordionItemTag}
           heading=${this._t("editor.minimal_camera_configuration")}
@@ -474,8 +486,8 @@ export class CardEditor extends LitElement {
           item-key="interactions"
           .icon=${"tune"}
         >
-          ${this._renderSection("interactions", () =>
-            renderInteractionSettings({
+          ${this._renderSettingsSection("interactions", (settings) =>
+            settings.renderInteractionSettings({
               choosingOptionalInteraction: this._choosingOptionalInteraction,
               config: this._config,
               hass: this._interactionActionHass(),

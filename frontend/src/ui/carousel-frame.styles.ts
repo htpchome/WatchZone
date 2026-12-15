@@ -10,6 +10,10 @@ export const carouselFrameStyles = css`
     pointer-events: none;
     container: carousel-frame / inline-size;
   }
+  :host([effective-placement="overlay"]) {
+    border-radius: var(--wzc-carousel-camera-radius, 0px);
+    clip-path: inset(0 round var(--wzc-carousel-camera-radius, 0px));
+  }
   [hidden] {
     display: none !important;
   }
@@ -25,8 +29,20 @@ export const carouselFrameStyles = css`
     --wzc-carousel-handle-width: 30px;
     --wzc-carousel-page-height: 32px;
     --wzc-carousel-tab-font-size: 0.75rem;
+    --wzc-carousel-control-background: var(--wzc-media-overlay-background);
+    --wzc-carousel-control-hover-background: var(
+      --wzc-media-overlay-hover-background
+    );
+    --wzc-carousel-control-color: var(--wzc-media-overlay-color);
+    --wzc-carousel-control-border: 1px solid
+      var(--wzc-media-overlay-border-color);
+    --wzc-carousel-control-radius: var(--wzc-media-overlay-radius);
     position: relative;
     block-size: 100%;
+  }
+  .drawer-clip,
+  .drawer-surface {
+    display: contents;
   }
   .panel {
     display: grid;
@@ -97,11 +113,13 @@ export const carouselFrameStyles = css`
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
-  :host([open]) .edge {
+  :host([open]) .edge:not(.opener) {
     inset-inline-start: var(--wzc-carousel-panel-size);
   }
-  :host(:not([open])) .edge {
+  :host(:not([open])) .edge,
+  .edge.opener {
     grid-template-rows: minmax(0, 1fr);
+    inset-inline-start: 0;
   }
   nav {
     display: grid;
@@ -223,7 +241,7 @@ export const carouselFrameStyles = css`
     align-items: end;
     gap: 8px;
   }
-  :host([orientation="horizontal"][open]) .edge {
+  :host([orientation="horizontal"][open]) .edge:not(.opener) {
     inset-block-end: var(--wzc-carousel-panel-size);
   }
   :host([orientation="horizontal"]) nav {
@@ -252,5 +270,257 @@ export const carouselFrameStyles = css`
   }
   :host([orientation="horizontal"]) slot[name="accessories"]::slotted(*) {
     display: flex;
+  }
+  :host(
+      :is(
+        [effective-placement="side_drawer"],
+        [effective-placement="bottom_drawer"]
+      )
+    )
+    .frame {
+    --wzc-carousel-control-background: var(--wzc-selection-bar-background);
+    --wzc-carousel-control-hover-background: var(
+      --wzc-media-tile-hover-background
+    );
+    --wzc-carousel-control-color: var(--wzc-selection-bar-color);
+    --wzc-carousel-control-border: 1px solid var(--wzc-color-border);
+    --wzc-carousel-control-radius: var(--wzc-radius-medium);
+  }
+  .frame[popover] {
+    position: fixed;
+    inset: auto;
+    left: var(--wzc-carousel-anchor-left);
+    top: var(--wzc-carousel-anchor-top);
+    inline-size: var(--wzc-carousel-anchor-width);
+    block-size: var(--wzc-carousel-anchor-height);
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    max-inline-size: none;
+    max-block-size: none;
+    background: transparent;
+    color: inherit;
+    pointer-events: none;
+  }
+  :host(:not([effective-placement="overlay"])) .drawer-clip {
+    display: block;
+    position: absolute;
+    left: var(--wzc-carousel-drawer-left);
+    top: var(--wzc-carousel-drawer-top);
+    inline-size: var(--wzc-carousel-drawer-width);
+    block-size: var(--wzc-carousel-drawer-height);
+  }
+  .frame[data-moving] .drawer-clip {
+    overflow: clip;
+  }
+  :host(:not([effective-placement="overlay"])) .drawer-surface {
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
+    background: var(--wzc-task-dialog-background);
+    border-radius: var(--wzc-carousel-drawer-radius);
+    box-shadow: var(--wzc-shadow-medium);
+    overflow: hidden;
+    pointer-events: auto;
+  }
+  :host(:not([effective-placement="overlay"])) .content {
+    --wzc-carousel-tile-background: var(--wzc-media-tile-background);
+    --wzc-carousel-tile-border-color: var(--wzc-color-border);
+    --wzc-carousel-tile-color: var(--wzc-color-text-1);
+    --wzc-carousel-thumbnail-background: var(
+      --wzc-media-placeholder-background
+    );
+    --wzc-carousel-thumbnail-color: var(--wzc-color-text-2);
+  }
+  :host(:not([effective-placement="overlay"])) .drawer-surface button {
+    border: var(--wzc-carousel-control-border);
+    background: var(--wzc-carousel-control-background);
+    border-radius: var(--wzc-carousel-control-radius);
+    color: var(--wzc-carousel-control-color);
+  }
+  :host(:not([effective-placement="overlay"]))
+    .drawer-surface
+    button:focus-visible {
+    outline-color: var(--wzc-color-primary);
+  }
+  :host(:not([effective-placement="overlay"]))
+    .drawer-surface
+    .tab[aria-selected="true"] {
+    background: var(--wzc-selection-bar-active-background);
+    color: var(--wzc-selection-bar-active-color);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :host(:not([effective-placement="overlay"]))
+      .drawer-surface
+      button:hover:not(:disabled, [aria-selected="true"]) {
+      background: var(--wzc-carousel-control-hover-background);
+    }
+  }
+  :host(:not([effective-placement="overlay"])) .drawer-surface .panel,
+  :host(:not([effective-placement="overlay"])) .drawer-surface .edge {
+    position: static;
+    background: transparent;
+    border: 0;
+  }
+  :host([effective-placement="side_drawer"]) .drawer-surface {
+    --wzc-carousel-drawer-radius: var(
+        --wzc-carousel-camera-radius,
+        var(--wzc-radius-medium)
+      )
+      0 0 var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
+    grid-template-columns: var(--wzc-carousel-tab-width) var(
+        --wzc-carousel-panel-size
+      );
+    grid-template-rows: minmax(0, 1fr);
+  }
+  :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-surface {
+    --wzc-carousel-drawer-radius: 0
+      var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
+      var(--wzc-carousel-camera-radius, var(--wzc-radius-medium)) 0;
+  }
+  :host([effective-placement="side_drawer"]) .drawer-surface .panel {
+    grid-area: 1 / 2;
+  }
+  :host([effective-placement="side_drawer"]) .drawer-surface .edge {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    padding: 4px 0;
+    border-inline-end: 1px solid var(--wzc-color-border);
+    gap: 4px;
+  }
+  :host([effective-placement="side_drawer"]) .tab {
+    padding-inline: 1px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  :host([effective-placement="side_drawer"]) .drawer-surface .edge-actions {
+    justify-content: start;
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-surface {
+    --wzc-carousel-drawer-radius: 0 0
+      var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
+      var(--wzc-carousel-camera-radius, var(--wzc-radius-medium));
+    grid-template-rows: max-content minmax(0, 1fr);
+  }
+  :host([effective-placement="bottom_drawer"])
+    .frame[data-docked="true"]
+    .drawer-surface {
+    --wzc-carousel-drawer-radius: var(
+      --wzc-carousel-camera-radius,
+      var(--wzc-radius-medium)
+    );
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-surface .panel {
+    grid-row: 2;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: var(--wzc-carousel-page-height) minmax(0, 1fr) var(
+        --wzc-carousel-page-height
+      );
+    inline-size: auto;
+    padding: 4px;
+  }
+  :host([effective-placement="bottom_drawer"]) .page {
+    align-self: center;
+    inline-size: 100%;
+    block-size: min(72%, 112px);
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-surface .edge {
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    inline-size: auto;
+    gap: 4px;
+    padding: 4px;
+    border-block-end: 1px solid var(--wzc-color-border);
+  }
+  :host([effective-placement="bottom_drawer"]) nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  :host([effective-placement="bottom_drawer"]) .tab {
+    padding-inline: 6px;
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-surface .edge-actions {
+    block-size: auto;
+  }
+  :host([effective-placement="bottom_drawer"]) .accessories {
+    inline-size: auto;
+  }
+  :host([effective-placement="bottom_drawer"])
+    slot[name="accessories"]::slotted(*) {
+    display: flex;
+  }
+  .opener {
+    z-index: 2;
+  }
+  /* Fill only the rounded camera cutouts at a settled, flush join. */
+  .frame:not([data-moving]) .drawer-clip::before,
+  .frame:not([data-moving]) .drawer-clip::after {
+    position: absolute;
+    inline-size: var(--wzc-carousel-camera-radius, 0px);
+    block-size: var(--wzc-carousel-camera-radius, 0px);
+    pointer-events: none;
+  }
+  :host([effective-placement="side_drawer"])
+    .frame[data-join-top]:not([data-moving])
+    .drawer-clip::before {
+    content: "";
+    inset-inline-start: 100%;
+    inset-block-start: 0;
+    background: radial-gradient(
+      circle at var(--wzc-carousel-side-corner) bottom,
+      transparent calc(var(--wzc-carousel-camera-radius, 0px) - 0.5px),
+      var(--wzc-task-dialog-background) var(--wzc-carousel-camera-radius, 0px)
+    );
+  }
+  :host([effective-placement="side_drawer"])
+    .frame[data-join-bottom]:not([data-moving])
+    .drawer-clip::after {
+    content: "";
+    inset-inline-start: 100%;
+    inset-block-end: 0;
+    background: radial-gradient(
+      circle at var(--wzc-carousel-side-corner) top,
+      transparent calc(var(--wzc-carousel-camera-radius, 0px) - 0.5px),
+      var(--wzc-task-dialog-background) var(--wzc-carousel-camera-radius, 0px)
+    );
+  }
+  :host([effective-placement="side_drawer"]) .drawer-clip {
+    --wzc-carousel-side-corner: right;
+  }
+  :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-clip {
+    --wzc-carousel-side-corner: left;
+  }
+  :host([effective-placement="bottom_drawer"])
+    .frame[data-join-bottom]:not([data-moving])
+    .drawer-clip::before,
+  :host([effective-placement="bottom_drawer"])
+    .frame[data-join-bottom]:not([data-moving])
+    .drawer-clip::after {
+    content: "";
+    inset-block-end: 100%;
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-clip::before {
+    left: 0;
+    background: radial-gradient(
+      circle at top right,
+      transparent calc(var(--wzc-carousel-camera-radius, 0px) - 0.5px),
+      var(--wzc-task-dialog-background) var(--wzc-carousel-camera-radius, 0px)
+    );
+  }
+  :host([effective-placement="bottom_drawer"]) .drawer-clip::after {
+    right: 0;
+    background: radial-gradient(
+      circle at top left,
+      transparent calc(var(--wzc-carousel-camera-radius, 0px) - 0.5px),
+      var(--wzc-task-dialog-background) var(--wzc-carousel-camera-radius, 0px)
+    );
   }
 `;

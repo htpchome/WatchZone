@@ -210,16 +210,28 @@ export const recordingHourlyStyles = css`
   }
 
   :host([presentation="thumbnail"]) {
-    --wzc-recording-color: var(--wzc-media-overlay-color);
-    --wzc-recording-secondary-color: var(--wzc-media-overlay-color);
-    --wzc-recording-tile-background: var(--wzc-media-overlay-surface);
-    --wzc-recording-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-recording-color: var(
+      --wzc-carousel-tile-color,
+      var(--wzc-media-overlay-color)
+    );
+    --wzc-recording-secondary-color: var(--wzc-recording-color);
+    --wzc-recording-tile-background: var(
+      --wzc-carousel-tile-background,
+      var(--wzc-media-overlay-surface)
+    );
+    --wzc-recording-tile-hover-background: var(--wzc-recording-tile-background);
     --wzc-recording-tile-border-width: 1px;
-    --wzc-recording-tile-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-recording-tile-border-color: var(
+      --wzc-carousel-tile-border-color,
+      var(--wzc-media-overlay-border-color)
+    );
     --wzc-recording-tile-radius: var(--wzc-media-overlay-radius);
     --wzc-recording-tile-shadow: none;
     --wzc-recording-icon-background: transparent;
-    --wzc-recording-icon-color: var(--wzc-media-overlay-color);
+    --wzc-recording-icon-color: var(
+      --wzc-carousel-thumbnail-color,
+      var(--wzc-media-overlay-color)
+    );
     container-type: inline-size;
   }
 
@@ -249,7 +261,10 @@ export const recordingHourlyStyles = css`
   }
 
   :host([presentation="thumbnail"]) .movie {
-    background: var(--wzc-media-overlay-background);
+    background: var(
+      --wzc-carousel-thumbnail-background,
+      var(--wzc-media-overlay-background)
+    );
     border-radius: var(--wzc-media-overlay-radius);
     grid-row: 1;
     min-block-size: 0;

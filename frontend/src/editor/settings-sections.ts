@@ -27,6 +27,8 @@ import type {
 import "../ui/number-stepper";
 import { booleanControlValueChanged } from "./boolean-control";
 
+export { renderInteractionSettings } from "./interaction-settings-section";
+
 export type BooleanConfigFlag =
   | "camera_bar_rounded_corners"
   | "camera_bar_rounded_corners_phone"
@@ -674,6 +676,33 @@ export function renderRecordedMediaPlayerSettings(
         ${localize("editor.recorded_media_player_phone_override")}
       </span>
     </div>
+  `;
+}
+
+export function renderCameraOnlySettings(options: CommonSectionOptions) {
+  const { config, hass, localize, onChange } = options;
+  const choices = [
+    { value: "none", label: localize("editor.ptz_overlay_none") },
+    { value: "overlay", label: localize("editor.ptz_overlay_overlay") },
+    { value: "side_drawer", label: localize("editor.camera_only_side_drawer") },
+    {
+      value: "bottom_drawer",
+      label: localize("editor.recorded_media_player_bottom_drawer"),
+    },
+  ];
+  return html`
+    <ha-selector
+      data-config-key="camera_only_carousel"
+      .hass=${hass}
+      .label=${localize("editor.camera_only_carousel")}
+      .required=${true}
+      .value=${config?.camera_only_carousel ?? "overlay"}
+      .selector=${{ select: { mode: "dropdown", options: choices } }}
+      @value-changed=${(event: ValueChangedEvent) => {
+        if (choices.some(({ value }) => value === event.detail.value))
+          onChange(event);
+      }}
+    ></ha-selector>
   `;
 }
 

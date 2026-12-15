@@ -959,18 +959,32 @@ export const activityListStyles = css`
   }
 
   .viewport.thumbnail-presentation {
-    --wzc-event-tile-background: var(--wzc-media-overlay-surface);
-    --wzc-event-tile-hover-background: var(--wzc-media-overlay-surface);
+    --wzc-event-tile-background: var(
+      --wzc-carousel-tile-background,
+      var(--wzc-media-overlay-surface)
+    );
+    --wzc-event-tile-hover-background: var(--wzc-event-tile-background);
     --wzc-event-tile-border-width: 1px;
-    --wzc-event-tile-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-event-tile-border-color: var(
+      --wzc-carousel-tile-border-color,
+      var(--wzc-media-overlay-border-color)
+    );
     --wzc-event-tile-radius: var(--wzc-media-overlay-radius);
     --wzc-event-tile-shadow: none;
     --wzc-event-thumbnail-radius: var(--wzc-media-overlay-radius);
     --wzc-event-thumbnail-placeholder-background: var(
-      --wzc-media-overlay-surface
+      --wzc-carousel-thumbnail-background,
+      var(--wzc-media-overlay-surface)
     );
-    --wzc-event-thumbnail-placeholder-color: var(--wzc-media-overlay-color);
-    color: var(--wzc-media-overlay-color);
+    --wzc-event-thumbnail-placeholder-color: var(
+      --wzc-carousel-thumbnail-color,
+      var(--wzc-media-overlay-color)
+    );
+    --wzc-event-secondary-color: var(
+      --wzc-carousel-tile-color,
+      var(--wzc-color-text-2)
+    );
+    color: var(--wzc-carousel-tile-color, var(--wzc-media-overlay-color));
     --wzc-event-list-gap: 8px;
     --wzc-event-list-padding: 4px;
     --wzc-media-day-header-gap: 0px;
@@ -984,6 +998,28 @@ export const activityListStyles = css`
     --wzc-event-tile-block-size: calc((100cqi - 18px) * 9 / 16 + 30px);
   }
 
+  .thumbnail-presentation
+    .scroller[data-carousel-orientation="horizontal"]
+    .list {
+    flex: none;
+    inline-size: max-content;
+  }
+
+  .thumbnail-presentation
+    .scroller[data-carousel-orientation="horizontal"]
+    .skeleton-list {
+    display: flex;
+  }
+
+  .thumbnail-presentation
+    .scroller[data-carousel-orientation="horizontal"]
+    .skeleton-row {
+    inline-size: var(--wzc-carousel-item-inline-size, 144px);
+    block-size: calc(
+      var(--wzc-carousel-item-inline-size, 144px) * 9 / 16 + 30px
+    );
+  }
+
   .viewport.thumbnail-presentation .tile {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 20px;
@@ -995,10 +1031,6 @@ export const activityListStyles = css`
     border-radius: var(--wzc-media-overlay-radius);
     grid-column: 1;
     grid-row: 1;
-  }
-
-  .viewport.thumbnail-presentation .empty {
-    color: var(--wzc-media-overlay-color);
   }
 
   .viewport.thumbnail-presentation .duration {

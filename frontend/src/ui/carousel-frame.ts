@@ -2,12 +2,19 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import {
   CAROUSEL_FRAME_CHANGE_EVENT,
+  CAROUSEL_FRAME_PLACEMENT_EVENT,
   CAROUSEL_FRAME_TAG,
   PAGED_CAROUSEL_VIEWPORT_EVENT,
 } from "../core/constants";
 import { ModalDialogInputController } from "./modal-dialog-input.controller";
 import { renderIcon } from "./icons";
 import { carouselFrameStyles } from "./carousel-frame.styles";
+import {
+  CarouselFrameDrawerController,
+  type CarouselFramePlacement,
+} from "./carousel-frame-drawer.controller";
+
+export type { CarouselFramePlacement } from "./carousel-frame-drawer.controller";
 import type {
   CarouselOrientation,
   PagedCarouselHandle,
@@ -36,6 +43,8 @@ export class CarouselFrame extends LitElement {
     previousLabel: { attribute: false },
     nextLabel: { attribute: false },
     orientation: { reflect: true },
+    placement: { attribute: false },
+    _effectivePlacement: { state: true },
     _viewport: { state: true },
   };
   public items: readonly CarouselFrameItem[] = [];
@@ -48,11 +57,50 @@ export class CarouselFrame extends LitElement {
   public previousLabel = "";
   public nextLabel = "";
   public orientation: CarouselOrientation = "vertical";
+  public placement: CarouselFramePlacement = "overlay";
+  private _effectivePlacement: CarouselFramePlacement = "overlay";
+  private _reportedRequest?: CarouselFramePlacement;
   private _viewport?: PagedCarouselHandle;
   private readonly _input = new ModalDialogInputController(this);
+  private readonly _drawer = new CarouselFrameDrawerController(
+    this,
+    () => this.placement,
+    () => this.open,
+    (placement) => this._updatePlacement(placement),
+  );
+
+  public get effectivePlacement(): CarouselFramePlacement {
+    return this._effectivePlacement;
+  }
+
+  private get _orientation(): CarouselOrientation {
+    return this._effectivePlacement === "bottom_drawer"
+      ? "horizontal"
+      : this.orientation;
+  }
+
+  private _updatePlacement(placement: CarouselFramePlacement): void {
+    if (
+      this._effectivePlacement === placement &&
+      this._reportedRequest === this.placement
+    )
+      return;
+    this._reportedRequest = this.placement;
+    this._effectivePlacement = placement;
+    this.setAttribute("effective-placement", placement);
+    this._viewport?.setOrientation(this._orientation);
+    this.dispatchEvent(
+      new CustomEvent(CAROUSEL_FRAME_PLACEMENT_EVENT, {
+        bubbles: true,
+        composed: true,
+        detail: { placement },
+      }),
+    );
+  }
 
   public connectedCallback(): void {
     super.connectedCallback();
+    this.setAttribute("effective-placement", this._effectivePlacement);
     this.addEventListener(
       PAGED_CAROUSEL_VIEWPORT_EVENT,
       this._receiveViewport as EventListener,
@@ -66,9 +114,13 @@ export class CarouselFrame extends LitElement {
     this._viewport = undefined;
     super.disconnectedCallback();
   }
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("open") && this.open) this._reportedRequest = undefined;
+  }
+
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("orientation"))
-      this._viewport?.setOrientation(this.orientation);
+      this._viewport?.setOrientation(this._orientation);
     if (changed.has("activeId") && !this._viewport?.element.isConnected)
       this._viewport = undefined;
   }
@@ -79,12 +131,15 @@ export class CarouselFrame extends LitElement {
     const { element, handle } = event.detail;
     if (handle) {
       this._viewport = handle;
-      handle.setOrientation(this.orientation);
+      handle.setOrientation(this._orientation);
       this.requestUpdate();
     } else if (this._viewport?.element === element) this._viewport = undefined;
   };
 
   protected render() {
+    const drawer = this._effectivePlacement !== "overlay";
+    const presented = this.open || drawer;
+    const anchoredHandle = drawer || this.placement !== "overlay";
     return html`<div
       class="frame"
       @keydown=${(event: KeyboardEvent) => {
@@ -98,86 +153,115 @@ export class CarouselFrame extends LitElement {
         if (event.key === "Escape" && this.open) {
           event.preventDefault();
           this._change(false);
-          this.renderRoot.querySelector<HTMLButtonElement>(".handle")?.focus();
+          void this.updateComplete.then(() =>
+            this.renderRoot
+              .querySelector<HTMLButtonElement>(".handle")
+              ?.focus({ preventScroll: true }),
+          );
         }
       }}
     >
-      <section class="panel" ?hidden=${!this.open} aria-label=${this.label}>
-        <button
-          class="page previous"
-          type="button"
-          aria-label=${this.previousLabel}
-          title=${this.previousLabel}
-          ?disabled=${!this._viewport?.previous}
-          @click=${() => this._viewport?.page(-1)}
-        >
-          ${renderIcon(this.orientation === "vertical" ? "chevronUp" : "chevronLeft")}
-        </button>
-        <div class="content"><slot></slot></div>
-        <button
-          class="page next"
-          type="button"
-          aria-label=${this.nextLabel}
-          title=${this.nextLabel}
-          ?disabled=${!this._viewport?.next}
-          @click=${() => this._viewport?.page(1)}
-        >
-          ${renderIcon(this.orientation === "vertical" ? "chevronDown" : "chevronRight")}
-        </button>
-      </section>
-      <div class="edge" ?hidden=${!this.open && !this.handleVisible}>
-        ${
-          this.open
-            ? html`
-                <nav
-                  role="tablist"
-                  aria-orientation=${this.orientation}
-                  aria-label=${this.label}
-                >
-                  ${repeat(
-                    this.items,
-                    ({ id }) => id,
-                    (item, index) =>
-                      html`<button
-                        class="tab"
-                        type="button"
-                        role="tab"
-                        aria-selected=${this.open && item.id === this.activeId}
-                        tabindex=${item.id === this.activeId ? 0 : -1}
-                        @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
-                        @click=${() => this._change(true, item.id)}
-                      >
-                        ${item.label}
-                      </button>`,
-                  )}
-                </nav>
-              `
-            : nothing
-        }
-        <div class="edge-actions">
-          <button
-            class="handle"
-            type="button"
-            aria-expanded=${this.open}
-            aria-label=${this.open ? this.closeLabel : this.openLabel}
-            title=${this.open ? this.closeLabel : this.openLabel}
-            @click=${() => this._change(!this.open)}
+      <div class="drawer-clip" ?inert=${!this.open && drawer}>
+        <div class="drawer-surface">
+          <section class="panel" ?hidden=${!presented} aria-label=${this.label}>
+            <button
+              class="page previous"
+              type="button"
+              aria-label=${this.previousLabel}
+              title=${this.previousLabel}
+              ?disabled=${!this._viewport?.previous}
+              @click=${() => this._viewport?.page(-1)}
+            >
+              ${renderIcon(this._orientation === "vertical" ? "chevronUp" : "chevronLeft")}
+            </button>
+            <div class="content"><slot></slot></div>
+            <button
+              class="page next"
+              type="button"
+              aria-label=${this.nextLabel}
+              title=${this.nextLabel}
+              ?disabled=${!this._viewport?.next}
+              @click=${() => this._viewport?.page(1)}
+            >
+              ${renderIcon(this._orientation === "vertical" ? "chevronDown" : "chevronRight")}
+            </button>
+          </section>
+          <div
+            class="edge"
+            ?hidden=${!presented && (anchoredHandle || !this.handleVisible)}
           >
-            ${renderIcon(this.orientation === "vertical" ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
-          </button>
-          ${this.open ? html`<div class="accessories"><slot name="accessories"></slot></div>` : nothing}
+            ${
+              presented
+                ? html`
+                    <nav
+                      role="tablist"
+                      aria-orientation=${this._orientation}
+                      aria-label=${this.label}
+                    >
+                      ${repeat(
+                        this.items,
+                        ({ id }) => id,
+                        (item, index) =>
+                          html`<button
+                            class="tab"
+                            type="button"
+                            role="tab"
+                            aria-selected=${this.open && item.id === this.activeId}
+                            tabindex=${item.id === this.activeId ? 0 : -1}
+                            @keydown=${(event: KeyboardEvent) => this._navigate(event, index)}
+                            @click=${() => this._change(true, item.id)}
+                          >
+                            ${item.label}
+                          </button>`,
+                      )}
+                    </nav>
+                  `
+                : nothing
+            }
+            <div class="edge-actions">
+              ${!anchoredHandle ? this._handle() : nothing}
+              ${this.open ? html`<div class="accessories"><slot name="accessories"></slot></div>` : nothing}
+            </div>
+          </div>
         </div>
       </div>
+      ${
+        anchoredHandle
+          ? html`<div
+              class="edge opener"
+              ?hidden=${!presented && !this.handleVisible}
+            >
+              <div class="edge-actions">${this._handle()}</div>
+            </div>`
+          : nothing
+      }
     </div>`;
+  }
+
+  private _handle() {
+    const vertical =
+      this._effectivePlacement !== "overlay" || this.orientation === "vertical";
+    return html`
+      <button
+        class="handle"
+        type="button"
+        aria-expanded=${this.open}
+        aria-label=${this.open ? this.closeLabel : this.openLabel}
+        title=${this.open ? this.closeLabel : this.openLabel}
+        @click=${() => this._change(!this.open)}
+      >
+        ${renderIcon(vertical ? (this.open ? "chevronLeft" : "chevronRight") : this.open ? "chevronDown" : "chevronUp")}
+      </button>
+    `;
   }
 
   private _navigate(event: KeyboardEvent, index: number): void {
     const next =
       event.key ===
-      (this.orientation === "vertical" ? "ArrowDown" : "ArrowRight")
+      (this._orientation === "vertical" ? "ArrowDown" : "ArrowRight")
         ? (index + 1) % this.items.length
         : event.key ===
-            (this.orientation === "vertical" ? "ArrowUp" : "ArrowLeft")
+            (this._orientation === "vertical" ? "ArrowUp" : "ArrowLeft")
           ? (index + this.items.length - 1) % this.items.length
           : event.key === "Home"
             ? 0

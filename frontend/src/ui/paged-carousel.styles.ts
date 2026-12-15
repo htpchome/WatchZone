@@ -17,6 +17,7 @@ export const pagedCarouselStyles = css`
     block-size: var(--wzc-carousel-tail-size, 0px);
   }
   .wzc-paged-carousel[data-carousel-orientation="horizontal"] {
+    box-sizing: border-box;
     display: flex;
     inline-size: 100%;
     max-inline-size: 100%;

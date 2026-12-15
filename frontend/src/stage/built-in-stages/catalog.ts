@@ -289,11 +289,22 @@ function hydratePlacementNode(
     return children.length ? { ...node, children } : undefined;
   }
   if (node.kind === "module") return hydrateModule(node, config);
+  const carouselPlacement =
+    node.presentation === "carousel" && config.stage_type === "camera_only"
+      ? config.camera_only_carousel
+      : undefined;
+  if (carouselPlacement === "none") return undefined;
   const children = node.children.flatMap((child) => {
     const hydrated = hydratePlacementNode(child, config);
     return hydrated && hydrated.kind !== "container" ? [hydrated] : [];
   });
-  return children.length ? { ...node, children } : undefined;
+  return children.length
+    ? {
+        ...node,
+        ...(carouselPlacement ? { carouselPlacement } : {}),
+        children,
+      }
+    : undefined;
 }
 
 function hydrateModule(

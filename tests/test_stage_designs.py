@@ -511,8 +511,11 @@ def test_nested_stack_navigation_reserves_its_generated_id() -> None:
         validate_stage_design(value)
 
 
-def test_carousel_stack_roundtrips_and_requires_its_camera_target() -> None:
-    """Overlay layout remains composition rather than Camera importing activity."""
+@pytest.mark.parametrize("placement", [None, "overlay", "side_drawer", "bottom_drawer"])
+def test_carousel_stack_roundtrips_and_requires_its_camera_target(
+    placement: str | None,
+) -> None:
+    """Carousel placement round-trips with a same-variant Camera target."""
     value = _design()
     for variant in value["variants"].values():
         root = variant["root"]
@@ -535,7 +538,14 @@ def test_carousel_stack_roundtrips_and_requires_its_camera_target() -> None:
                 },
             }
         )
+        if placement is not None:
+            root["children"][-1]["node"]["carouselPlacement"] = placement
     assert validate_stage_design(value).as_json() == value
+    node = value["variants"]["default"]["root"]["children"][1]["node"]
+    node["carouselPlacement"] = "none"
+    with pytest.raises(HomeAssistantError, match="Invalid carousel placement"):
+        validate_stage_design(value)
+    node.pop("carouselPlacement")
     value["variants"]["default"]["root"]["children"][1]["node"]["targetModuleId"] = (
         "absent"
     )

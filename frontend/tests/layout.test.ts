@@ -385,6 +385,23 @@ describe("layout composition", () => {
     ]);
   });
 
+  it.each(["none", "overlay", "side_drawer", "bottom_drawer"] as const)(
+    "hydrates the Camera Only carousel placement %s",
+    (placement) => {
+      const { designs } = createBuiltInStageSet(
+        normalizeCardConfig({
+          stage_type: "camera_only",
+          camera_only_carousel: placement,
+          cameras: [{ entity_id: "camera.front" }],
+        }),
+      );
+      const root = defaultVariant(designs[0]!).root;
+      const stack = root.children.find(({ node }) => node.kind === "stack");
+      if (placement === "none") expect(stack).toBeUndefined();
+      else expect(stack?.node).toMatchObject({ carouselPlacement: placement });
+    },
+  );
+
   it("hydrates the minimal stage with only the first presentation item's main camera", () => {
     const stageSet = createBuiltInStageSet(
       normalizeCardConfig({

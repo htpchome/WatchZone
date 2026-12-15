@@ -89,6 +89,7 @@ describe("CameraOptics card configuration", () => {
         snapshot_interval: 10,
       },
       ptz_overlay_control: "overlay",
+      camera_only_carousel: "overlay",
       recorded_media_player_type: "draggable",
       slide_advance_time: 10,
       slide_transition: "slide",

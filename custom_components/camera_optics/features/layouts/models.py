@@ -94,6 +94,7 @@ class StageStackNode:
     navigation: StageStackNavigation | None = None
     presentation: Literal["tabs", "carousel"] | None = None
     target_module_id: str | None = None
+    carousel_placement: Literal["overlay", "side_drawer", "bottom_drawer"] | None = None
     kind: Literal["stack"] = "stack"
 
 
@@ -274,6 +275,14 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
     presentation = source.get("presentation")
     if "presentation" in source and presentation not in ("tabs", "carousel"):
         raise HomeAssistantError(f"Invalid presentation for stage stack {node_id}")
+    carousel_placement = source.get("carouselPlacement")
+    if "carouselPlacement" in source and (
+        presentation != "carousel"
+        or carousel_placement not in ("overlay", "side_drawer", "bottom_drawer")
+    ):
+        raise HomeAssistantError(
+            f"Invalid carousel placement for stage stack {node_id}"
+        )
     if presentation == "tabs" and len(children) > 1:
         _unique_id(f"{node_id}:navigation", ids)
     if presentation == "carousel":
@@ -292,6 +301,7 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
         id=node_id,
         navigation=navigation,
         presentation=presentation,
+        carousel_placement=carousel_placement,
         target_module_id=_text(source.get("targetModuleId"), "Carousel camera")
         if presentation == "carousel"
         else None,
@@ -447,6 +457,8 @@ def _remove_unset_placement_regions(value: object) -> None:
                 value.pop("navigation", None)
             if value.get("presentation") is None:
                 value.pop("presentation", None)
+            if value.get("carouselPlacement") is None:
+                value.pop("carouselPlacement", None)
             if value.get("targetModuleId") is None:
                 value.pop("targetModuleId", None)
         for item in value.values():

@@ -1109,6 +1109,112 @@ describe("camera-optics-card-editor", () => {
     });
   });
 
+  it("saves the Camera Only carousel choice through the dirty draft", async () => {
+    const states: CardConfig[] = [];
+    const baseline = { type: CARD_TYPE, stage_type: "camera_only" };
+    const dialog = document.createElement(
+      "hui-dialog-edit-card",
+    ) as TestEditCardDialog;
+    dialog._cardConfig = normalizeCardConfig(baseline);
+    dialog._updateDirtyState = vi.fn();
+    dialog.addEventListener("context-request", (event) => {
+      const request = event as ContextRequest;
+      if (request.context === "dirtyState")
+        request.callback?.({ setState: (config) => states.push(config) });
+    });
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    editor.setConfig(baseline);
+    const save = document.createElement("button");
+    save.slot = "primaryAction";
+    const root = dialog.attachShadow({ mode: "open" });
+    root.append(editor, save);
+    document.body.append(dialog);
+    await editor.updateComplete;
+    const section = await openEditorSection(
+      editor,
+      "camera-only-configuration",
+    );
+    expect(section.getAttribute("heading")).toBe(
+      "Camera Only Stage Configuration",
+    );
+    expect(section.previousElementSibling?.getAttribute("item-key")).toBe(
+      "stage-management",
+    );
+    const selector = section.querySelector<
+      HTMLElement & {
+        value: string;
+        label: string;
+        selector: {
+          select: { mode: string; options: { label: string; value: string }[] };
+        };
+      }
+    >("ha-selector");
+    expect(selector?.label).toBe("Reviews, Recordings, Exports Carousel");
+    expect(selector?.value).toBe("overlay");
+    expect(selector?.selector).toEqual({
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "none", label: "None" },
+          { value: "overlay", label: "Overlay" },
+          { value: "side_drawer", label: "Side Drawer" },
+          { value: "bottom_drawer", label: "Bottom Drawer" },
+        ],
+      },
+    });
+    selector?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: "bottom_drawer" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(section.querySelector("ha-selector")).toBe(selector);
+    expect(states.at(-1)).toMatchObject({
+      camera_only_carousel: "bottom_drawer",
+    });
+    expect(dialog._cardConfig?.camera_only_carousel).toBe("overlay");
+    expect(changed).not.toHaveBeenCalled();
+    save.click();
+    expect(dialog._cardConfig?.camera_only_carousel).toBe("bottom_drawer");
+
+    const reopened = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    reopened.setConfig(dialog._cardConfig);
+    document.body.append(reopened);
+    await reopened.updateComplete;
+    const reopenedSection = await openEditorSection(
+      reopened,
+      "camera-only-configuration",
+    );
+    expect(
+      reopenedSection.querySelector<InputElement>("ha-selector")?.value,
+    ).toBe("bottom_drawer");
+  });
+
+  it.each(["full", "minimal_camera_only"])(
+    "hides Camera Only settings in %s",
+    async (stage_type) => {
+      const editor = document.createElement(
+        "camera-optics-card-editor",
+      ) as CardEditor;
+      editor.setConfig({ type: CARD_TYPE, stage_type });
+      document.body.append(editor);
+      await editor.updateComplete;
+      expect(
+        editor.shadowRoot?.querySelector(
+          '[item-key="camera-only-configuration"]',
+        ),
+      ).toBeNull();
+    },
+  );
+
   it("preserves Video Overlay across Full and Camera Only switches and reopening", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",

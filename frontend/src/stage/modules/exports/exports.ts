@@ -365,7 +365,7 @@ export class ExportsModule extends LitElement {
       @click=${(event: MouseEvent) => this._activateCase(event, item)}
     >
       <button
-        class="case-tile-open"
+        class="case-tile-open tile-player"
         type="button"
         title=${this.localize("cases.open", { name: item.name })}
         aria-label=${this.localize("cases.open", { name: item.name })}
