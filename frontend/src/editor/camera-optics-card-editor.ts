@@ -572,8 +572,7 @@ export class CardEditor extends LitElement {
           ${this._renderSettingsSection("reviews", (settings) =>
             settings.renderReviewSettings({
               ...commonSettings,
-              onActivityThumbnailOutlineModeChange:
-                this._handleActivityThumbnailOutlineModeChange,
+              onClassificationChange: this._handleReviewClassificationChange,
               onEventHistoryDaysChange: this._handleEventHistoryDaysChange,
             }),
           )}
@@ -2220,17 +2219,18 @@ export class CardEditor extends LitElement {
     );
   };
 
-  private readonly _handleActivityThumbnailOutlineModeChange = (
-    event: CustomEvent<SegmentedControlValueDetail>,
+  private readonly _handleReviewClassificationChange = (
+    key: "review_display" | "alert_detection_thumbnail_outline",
+    value: string,
   ): void => {
-    if (!this._config) return;
-    const value = event.detail.value as ActivityClassificationMode;
-    if (!isActivityClassificationMode(value)) return;
+    if (
+      !this._config ||
+      !isActivityClassificationMode(value) ||
+      (key === "review_display" && value === "off")
+    )
+      return;
     this._applyDraft(
-      normalizeCardConfig({
-        ...this._config,
-        alert_detection_thumbnail_outline: value,
-      }),
+      normalizeCardConfig({ ...this._config, [key]: value }),
       true,
     );
   };

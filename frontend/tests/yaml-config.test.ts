@@ -5,6 +5,22 @@ import { CARD_TYPE, DEFAULT_CARD_TITLE } from "../src/core/constants";
 import { toYamlCardConfig } from "../src/core/yaml-config";
 
 describe("CameraOptics YAML configuration manager", () => {
+  it("round-trips Review display preferences and omits Both", () => {
+    const defaults = normalizeCardConfig({});
+    expect(defaults.review_display).toBe("both");
+    expect(toYamlCardConfig(defaults)).not.toHaveProperty("review_display");
+    for (const preference of ["alerts", "detections"]) {
+      const yaml = toYamlCardConfig(
+        normalizeCardConfig({ review_display: preference }),
+      );
+      expect(yaml.review_display).toBe(preference);
+      expect(normalizeCardConfig(yaml).review_display).toBe(preference);
+    }
+    expect(() => normalizeCardConfig({ review_display: "off" })).toThrow(
+      /review_display/,
+    );
+  });
+
   it("omits Minimal Camera playback defaults and preserves chosen policies", () => {
     const defaults = toYamlCardConfig(normalizeCardConfig({}));
     expect(defaults).not.toHaveProperty("minimal_camera_live");

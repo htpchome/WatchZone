@@ -121,8 +121,9 @@ interface RecordedMediaPlayerSettingsOptions extends CommonSectionOptions {
 }
 
 interface ReviewSettingsOptions extends CommonSectionOptions {
-  readonly onActivityThumbnailOutlineModeChange: (
-    event: CustomEvent<SegmentedControlValueDetail>,
+  readonly onClassificationChange: (
+    key: "review_display" | "alert_detection_thumbnail_outline",
+    value: string,
   ) => void;
   readonly onEventHistoryDaysChange: (event: ValueChangedEvent) => void;
 }
@@ -209,10 +210,25 @@ function renderActivityClassificationMode(
 
 function takeoverOptions(
   localize: LocalizeFunction,
+  useOnlyLabels = false,
 ): readonly SegmentedControlOption[] {
   return [
-    { label: localize("filter.alerts"), value: "alerts" },
-    { label: localize("filter.detections"), value: "detections" },
+    {
+      label: localize(
+        useOnlyLabels
+          ? "editor.alert_detection_takeover_alerts"
+          : "filter.alerts",
+      ),
+      value: "alerts",
+    },
+    {
+      label: localize(
+        useOnlyLabels
+          ? "editor.alert_detection_takeover_detections"
+          : "filter.detections",
+      ),
+      value: "detections",
+    },
     { label: localize("editor.alert_detection_takeover_both"), value: "both" },
   ];
 }
@@ -674,11 +690,24 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
         @wzc-number-stepper-change=${options.onEventHistoryDaysChange}
       ></wzc-number-stepper>
       ${renderActivityClassificationMode(
+        "review-display",
+        localize("editor.review_display"),
+        localize,
+        config?.review_display ?? "both",
+        (event) =>
+          options.onClassificationChange("review_display", event.detail.value),
+        takeoverOptions(localize, true),
+      )}
+      ${renderActivityClassificationMode(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),
         localize,
         config?.alert_detection_thumbnail_outline ?? "both",
-        options.onActivityThumbnailOutlineModeChange,
+        (event) =>
+          options.onClassificationChange(
+            "alert_detection_thumbnail_outline",
+            event.detail.value,
+          ),
       )}
       ${renderBooleanOption(
         options,

@@ -354,6 +354,7 @@ function hydrateModule(
           : {}),
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
+              classification: config.review_display,
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
               displayZone: config.display_zone,

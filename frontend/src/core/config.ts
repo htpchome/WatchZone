@@ -51,6 +51,7 @@ export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
 export type ActivityClassificationMode =
   "off" | "alerts" | "detections" | "both";
+export type ReviewDisplayMode = Exclude<ActivityClassificationMode, "off">;
 export type ActivityHighlightMode = ActivityClassificationMode;
 export type AlertTakeoverMode = ActivityClassificationMode;
 export type AdditionalCameraLayout = "side_by_side" | "stacked";
@@ -149,6 +150,7 @@ export interface CardConfig {
   readonly event_shadows_phone: boolean;
   readonly event_history_days: number;
   readonly alert_detection_highlight: ActivityHighlightMode;
+  readonly review_display: ReviewDisplayMode;
   readonly alert_detection_thumbnail_outline: ActivityClassificationMode;
   readonly alert_detection_takeover: AlertTakeoverMode;
   readonly minimal_camera_show_fullscreen_button: boolean;
@@ -315,6 +317,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       );
   }
   for (const [key, choices, suffix] of [
+    ["review_display", ["alerts", "detections", "both"], ""],
     ["ptz_overlay_control", ["none", "overlay", "side_drawer"], ""],
     [
       "recorded_media_player_type",
@@ -394,6 +397,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       : source.highlight_camera_on_activity === false
         ? "off"
         : "both";
+  normalized.review_display = source.review_display ?? "both";
   normalized.alert_detection_thumbnail_outline =
     source.alert_detection_thumbnail_outline ?? "both";
   delete normalized.highlight_camera_on_activity;

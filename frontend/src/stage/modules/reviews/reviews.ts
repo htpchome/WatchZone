@@ -35,6 +35,7 @@ import {
 import {
   activityClassificationModeIncludes,
   type ActivityClassificationMode,
+  type ReviewDisplayMode,
 } from "../../../core/config";
 import type {
   HomeAssistantApi,
@@ -76,6 +77,7 @@ export class ReviewsModule extends LitElement {
     activityFilter: { attribute: false },
     activityThumbnailOutlineMode: { attribute: false },
     cameraSelection: { attribute: false },
+    classification: { attribute: false },
     displayEventTypeBadges: { attribute: false },
     displayObjectBadges: { attribute: false },
     displayZone: { attribute: false },
@@ -93,6 +95,7 @@ export class ReviewsModule extends LitElement {
   public activityFilter?: ActivityFilterContext;
   public activityThumbnailOutlineMode: ActivityClassificationMode = "both";
   public cameraSelection?: CameraSelectionContext;
+  public classification: ReviewDisplayMode = "both";
   public displayEventTypeBadges = true;
   public displayObjectBadges = true;
   public displayZone = true;
@@ -134,6 +137,12 @@ export class ReviewsModule extends LitElement {
       api: this.api,
       cameraSelection: this.cameraSelection,
       historyDays: this.historyDays,
+      classification:
+        this.classification === "alerts"
+          ? "alert"
+          : this.classification === "detections"
+            ? "detection"
+            : undefined,
       selectedDate: this._filter.selectedDate(),
       targetModuleId: this.targetModuleId,
       timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
@@ -144,8 +153,22 @@ export class ReviewsModule extends LitElement {
         key: "reviews-load-failed",
       }),
     "reviews",
-    (notification) => notification.review,
-    (state) => state.activeReviews ?? [],
+    ({ review }): ReviewItem | undefined =>
+      review &&
+      (activityClassificationModeIncludes(
+        this.classification,
+        review.classification,
+      ) ||
+        this._activity.items.some(({ id }) => id === review.id))
+        ? review
+        : undefined,
+    (state) =>
+      (state.activeReviews ?? []).filter((review) =>
+        activityClassificationModeIncludes(
+          this.classification,
+          review.classification,
+        ),
+      ),
   );
   private readonly _index = new ActiveCameraReviewIndexController(
     this,
@@ -268,6 +291,7 @@ export class ReviewsModule extends LitElement {
     const state = this._filter.state;
     const signature = JSON.stringify([
       state.classification,
+      this.classification,
       state.reviewStatus,
       state.labels,
       state.zones,
@@ -293,15 +317,7 @@ export class ReviewsModule extends LitElement {
       return;
     const loaded = new Set(this._activity.items.map(({ id }) => id));
     const missingMatch = this._index.items.some(
-      (review) =>
-        !loaded.has(review.id) &&
-        this._filter.includesReview({
-          classification: review.classification,
-          labels: [...review.labels, ...review.sub_labels],
-          reviewed: review.reviewed,
-          startTime: review.start_time,
-          zones: review.zones,
-        }),
+      (review) => !loaded.has(review.id) && this._includesReview(review),
     );
     if (!missingMatch) return;
     this._filteredLoadFrame = requestAnimationFrame(() => {
@@ -322,26 +338,28 @@ export class ReviewsModule extends LitElement {
     this._publishedDateEntityId = undefined;
   }
 
-  protected render() {
-    const indexedItems = this._reviewIndex().filter((review) =>
+  private _includesReview(review: ReviewIndexItem): boolean {
+    return (
+      activityClassificationModeIncludes(
+        this.classification,
+        review.classification,
+      ) &&
       this._filter.includesReview({
         classification: review.classification,
         labels: [...review.labels, ...review.sub_labels],
         reviewed: review.reviewed,
         startTime: review.start_time,
         zones: review.zones,
-      }),
+      })
+    );
+  }
+
+  protected render() {
+    const indexedItems = this._reviewIndex().filter((review) =>
+      this._includesReview(review),
     );
     const items = this._activity.items
-      .filter((review) =>
-        this._filter.includesReview({
-          classification: review.classification,
-          labels: [...review.labels, ...review.sub_labels],
-          reviewed: review.reviewed,
-          startTime: review.start_time,
-          zones: review.zones,
-        }),
-      )
+      .filter((review) => this._includesReview(review))
       .map((review) => this._listItem(review));
     return staticHtml`
       <wzc-activity-list

@@ -16,7 +16,10 @@ from custom_components.camera_optics.providers.frigate.reviews import (
     _normalize_review,
 )
 from custom_components.camera_optics.providers.frigate.source import FrigateSource
-from custom_components.camera_optics.providers.reviews import ReviewQuery
+from custom_components.camera_optics.providers.reviews import (
+    ReviewClassification,
+    ReviewQuery,
+)
 
 
 def _source() -> FrigateSource:
@@ -329,8 +332,10 @@ async def test_review_provider_uses_compact_summary_dates_and_cache(
     ]
 
 
+@pytest.mark.parametrize("classification", [None, "alert", "detection"])
 async def test_review_provider_filters_motion_before_frigate_limit(
     monkeypatch: pytest.MonkeyPatch,
+    classification: ReviewClassification | None,
 ) -> None:
     """Separate severity queries prevent motion reviews from consuming the page."""
 
@@ -400,14 +405,12 @@ async def test_review_provider_filters_motion_before_frigate_limit(
     items = await provider.async_list_reviews(
         cast(Any, SimpleNamespace()),
         "camera.front",
-        ReviewQuery(after=0, before=200, limit=500),
+        ReviewQuery(after=0, before=200, limit=500, classification=classification),
     )
 
-    assert [item.classification for item in items] == ["alert", "detection"]
-    assert {request["severity"] for request in requests} == {
-        "alert",
-        "detection",
-    }
+    expected = [classification] if classification else ["alert", "detection"]
+    assert [item.classification for item in items] == expected
+    assert [request["severity"] for request in requests] == expected
     assert all(request["limit"] == 500 for request in requests)
 
 

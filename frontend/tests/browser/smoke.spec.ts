@@ -13519,6 +13519,22 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const reviewDividerColor = await reviewRows
     .first()
     .evaluate((element) => getComputedStyle(element).borderTopColor);
+  const reviewDisplay = reviews.getByRole("radiogroup", {
+    name: "What to display as a Review?",
+  });
+  await expect(reviewDisplay.getByRole("radio")).toHaveText([
+    "Alerts Only",
+    "Detections Only",
+    "Both",
+  ]);
+  await expect(
+    reviewDisplay.getByRole("radio", { name: "Both" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    reviews.locator(
+      ".segmented-setting + .segmented-setting wzc-segmented-control",
+    ),
+  ).toHaveAttribute("data-setting", "alert-detection-thumbnail-outline");
   const thumbnailOutline = reviews.locator(
     '[data-setting="alert-detection-thumbnail-outline"]',
   );

@@ -112,6 +112,9 @@ export async function listReviews(
       limit,
       bypass_cache: options.bypassCache ?? false,
       summary_only: false,
+      ...(options.classification
+        ? { classification: options.classification }
+        : {}),
     });
     const items = [...response.items].sort(
       (left, right) =>

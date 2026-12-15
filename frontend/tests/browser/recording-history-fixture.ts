@@ -220,6 +220,10 @@ export async function installRecordings(
                     }
                   : {}),
               }),
+            ).filter(
+              (review) =>
+                !message.classification ||
+                review.classification === message.classification,
             ),
           };
         if (message.type === "camera_optics/reviews/tracking_details")

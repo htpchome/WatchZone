@@ -3,6 +3,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
   ACTIVITY_INITIAL_PAGE_SIZE,
   ACTIVITY_OLDER_PAGE_SIZE,
+  type ActivityWindowOptions,
   type ActivityWindowPage,
 } from "../../api/activity-window";
 import type {
@@ -36,6 +37,7 @@ interface ActiveCameraActivityContext {
   readonly api?: HomeAssistantApi;
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
+  readonly classification?: ActivityWindowOptions["classification"];
   readonly selectedDate?: string;
   readonly targetModuleId: string;
   readonly timezone?: string;
@@ -46,12 +48,7 @@ const INACTIVE_CAMERA_RECENT_ITEMS = 10;
 type ActivityFetcher<T extends ActiveCameraActivityItem> = (
   api: HomeAssistantApi,
   entityId: string,
-  options: {
-    readonly before?: number;
-    readonly bypassCache: boolean;
-    readonly historyDays: number;
-    readonly limit: number;
-  },
+  options: ActivityWindowOptions,
 ) => Promise<ActivityWindowPage<T>>;
 
 type ActivityUpdateMapper<T extends ActiveCameraActivityItem> = (
@@ -93,6 +90,7 @@ export class ActiveCameraActivityController<
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
+  private _lastClassification?: ActivityWindowOptions["classification"];
   private _lastSelectedDate?: string;
   private _lastTimezone?: string;
   private readonly _updateReconcileTimers = new Set<number>();
@@ -199,6 +197,15 @@ export class ActiveCameraActivityController<
   private _syncContext(): void {
     if (!this._connected) return;
     const context = this._context();
+    const classificationChanged =
+      context.classification !== this._lastClassification;
+    this._lastClassification = context.classification;
+    if (classificationChanged) {
+      this.items = [];
+      this._recentItemsByScope.clear();
+      this._retriedMedia.clear();
+      this._stopEmptyConfirmation();
+    }
     const selectionChanged =
       context.cameraSelection !== this._subscribedSelection ||
       context.targetModuleId !== this._subscribedTarget;
@@ -232,6 +239,7 @@ export class ActiveCameraActivityController<
     const apiChanged = context.api?.identity !== this._lastApiIdentity;
     const queryChanged =
       apiChanged ||
+      classificationChanged ||
       context.historyDays !== this._lastHistoryDays ||
       context.selectedDate !== this._lastSelectedDate ||
       context.timezone !== this._lastTimezone;
@@ -351,6 +359,7 @@ export class ActiveCameraActivityController<
           this._fetch(api, entityId, {
             bypassCache,
             historyDays: context.historyDays,
+            classification: context.classification,
             limit: ACTIVITY_INITIAL_PAGE_SIZE,
             ...(context.selectedDate && context.timezone
               ? {
@@ -461,6 +470,7 @@ export class ActiveCameraActivityController<
             before,
             bypassCache: false,
             historyDays: context.historyDays,
+            classification: context.classification,
             limit: ACTIVITY_OLDER_PAGE_SIZE,
             ...(context.selectedDate && context.timezone
               ? {

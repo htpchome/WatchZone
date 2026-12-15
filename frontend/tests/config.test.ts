@@ -68,6 +68,7 @@ describe("CameraOptics card configuration", () => {
       event_shadows: true,
       event_shadows_phone: true,
       alert_detection_highlight: "both",
+      review_display: "both",
       alert_detection_thumbnail_outline: "both",
       alert_detection_takeover: "both",
       minimal_camera_menu_position: "top_left",

@@ -1284,7 +1284,10 @@ describe("camera-optics-card-editor", () => {
     });
   });
 
-  it("saves the Reviews thumbnail outline classification mode", async () => {
+  it.each([
+    ["review-display", "review_display"],
+    ["alert-detection-thumbnail-outline", "alert_detection_thumbnail_outline"],
+  ])("saves the Reviews setting %s", async (setting, key) => {
     const editor = document.createElement(
       "camera-optics-card-editor",
     ) as CardEditor;
@@ -1296,7 +1299,7 @@ describe("camera-optics-card-editor", () => {
     await openEditorSection(editor, "reviews");
 
     const selector = editor.shadowRoot?.querySelector<SegmentedControl>(
-      '[data-setting="alert-detection-thumbnail-outline"]',
+      `[data-setting="${setting}"]`,
     );
     expect(selector?.value).toBe("both");
     selector?.shadowRoot
@@ -1306,7 +1309,7 @@ describe("camera-optics-card-editor", () => {
     expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
       type: CARD_TYPE,
       title: "Camera",
-      alert_detection_thumbnail_outline: "alerts",
+      [key]: "alerts",
     });
   });
 

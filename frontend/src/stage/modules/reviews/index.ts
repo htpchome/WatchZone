@@ -5,7 +5,10 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
-import type { ActivityClassificationMode } from "../../../core/config";
+import type {
+  ActivityClassificationMode,
+  ReviewDisplayMode,
+} from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { StagePresentationClass } from "../../layout";
 import type { ReviewsModule } from "./reviews";
@@ -20,6 +23,7 @@ function reviewPresentation(
 
 export interface ReviewsModuleConfig {
   readonly activityThumbnailOutlineMode: ActivityClassificationMode;
+  readonly classification: ReviewDisplayMode;
   readonly displayEventTypeBadges: boolean;
   readonly displayObjectBadges: boolean;
   readonly displayZone: boolean;
@@ -56,6 +60,17 @@ export const moduleDefinition: ModuleDefinition<
     ) {
       throw new Error(
         "Reviews module requires a valid activity thumbnail outline mode.",
+      );
+    }
+    const classification =
+      source.classification === undefined ? "both" : source.classification;
+    if (
+      classification !== "alerts" &&
+      classification !== "detections" &&
+      classification !== "both"
+    ) {
+      throw new Error(
+        "Reviews module requires a valid display classification.",
       );
     }
     if (typeof source.roundedCorners !== "boolean") {
@@ -106,6 +121,7 @@ export const moduleDefinition: ModuleDefinition<
         source.activityThumbnailOutlineMode === "detections"
           ? source.activityThumbnailOutlineMode
           : "both",
+      classification,
       displayEventTypeBadges: source.displayEventTypeBadges,
       displayObjectBadges: source.displayObjectBadges,
       displayZone: source.displayZone,
@@ -129,6 +145,7 @@ export const moduleDefinition: ModuleDefinition<
     reviews.activityThumbnailOutlineMode = config.activityThumbnailOutlineMode;
     reviews.api = context.api;
     reviews.cameraSelection = context.cameraSelection;
+    reviews.classification = config.classification;
     reviews.displayEventTypeBadges = config.displayEventTypeBadges;
     reviews.displayObjectBadges = config.displayObjectBadges;
     reviews.displayZone = config.displayZone;
