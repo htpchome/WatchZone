@@ -63,7 +63,6 @@ describe("CameraOptics card configuration", () => {
       display_zone: true,
       edge_to_edge_phone: true,
       event_history_days: 5,
-      review_display: "both",
       event_rounded_corners: true,
       event_rounded_corners_phone: true,
       event_shadows: true,
@@ -79,12 +78,6 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_pip_button: true,
       minimal_camera_show_source_label: true,
       minimal_camera_show_snapshot_button: true,
-      camera_only: {
-        activity_carousel: "overlay",
-        recent_alerts: "none",
-        recent_alert_highlight: "both",
-        recent_activity: "both",
-      },
       preview_page: {
         camera_groups: null,
         live: "alert",

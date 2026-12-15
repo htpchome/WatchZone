@@ -3,80 +3,30 @@ import { responsiveWidths } from "../styles/responsive-widths";
 
 export const carouselFrameStyles = css`
   :host {
-    position: relative;
-    --wzc-carousel-default-width: 220px;
-    --wzc-carousel-action-size: 44px;
-    --wzc-carousel-tab-width: 80px;
-    --wzc-carousel-handle-height: 100px;
-    --wzc-carousel-handle-width: 30px;
-    --wzc-carousel-page-height: 32px;
-    --wzc-carousel-tab-font-size: 0.75rem;
     display: block;
     block-size: 100%;
     min-block-size: 0;
     min-inline-size: 0;
     pointer-events: none;
     container: carousel-frame / inline-size;
-    --wzc-carousel-accessory-radius: 0 var(--wzc-radius-medium)
-      var(--wzc-radius-medium) 0;
-  }
-  :host([outside]) {
-    --wzc-carousel-accessory-radius: var(--wzc-radius-medium) 0 0
-      var(--wzc-radius-medium);
   }
   [hidden] {
     display: none !important;
   }
   .frame {
+    --wzc-carousel-default-width: 220px;
     --wzc-carousel-panel-size: var(
       --wzc-carousel-frame-width,
       var(--wzc-carousel-default-width)
     );
+    --wzc-carousel-action-size: 44px;
+    --wzc-carousel-tab-width: 80px;
+    --wzc-carousel-handle-height: 100px;
+    --wzc-carousel-handle-width: 30px;
+    --wzc-carousel-page-height: 32px;
+    --wzc-carousel-tab-font-size: 0.75rem;
     position: relative;
-    border-radius: inherit;
     block-size: 100%;
-  }
-  .frame[popover] {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: visible;
-    background: transparent;
-    pointer-events: none;
-    max-inline-size: none;
-    max-block-size: none;
-  }
-  .frame::backdrop {
-    display: none;
-  }
-  :host([outside]) .panel {
-    inset-inline-start: auto;
-    inset-inline-end: 100%;
-    border-inline-end: 0;
-    border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
-    /* Both camera joins and the upper tab join are flush. Only the exposed
-       lower leading corner is rounded. */
-    border-radius: 0;
-    border-end-start-radius: inherit;
-  }
-  :host([outside]) .edge {
-    inset-inline-start: auto;
-    inset-inline-end: 100%;
-  }
-  :host([outside][open]) .edge {
-    inset-inline-start: auto;
-    inset-inline-end: calc(100% + var(--wzc-carousel-panel-size));
-  }
-  :host([outside]) .edge-actions {
-    align-items: end;
-  }
-  :host([outside]) .tab,
-  :host([outside]) .handle {
-    border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
-    border-inline-end: 0;
-    border-radius: var(--wzc-carousel-accessory-radius);
   }
   .panel {
     display: grid;
@@ -176,33 +126,22 @@ export const carouselFrameStyles = css`
     block-size: 100%;
     min-block-size: 0;
     display: flex;
-    flex-flow: column nowrap;
+    flex-flow: column wrap;
+    justify-content: center;
+    align-content: start;
     align-items: start;
     gap: 6px;
   }
-  .accessories {
+  .edge-actions > * {
     flex-shrink: 0;
   }
   .handle {
     inline-size: var(--wzc-carousel-handle-width);
     block-size: var(--wzc-carousel-handle-height);
-    min-block-size: 30px;
-    flex: 0 1 var(--wzc-carousel-handle-height);
-    margin-block: auto;
     display: grid;
     place-items: center;
     padding: 0;
     border-inline-start: 0;
-    border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
-  }
-  :host([outside]) .overlay-opener {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-start: 50%;
-    margin: 0;
-    transform: translateY(-50%);
-    border-inline-start: 0;
-    border-inline-end: 1px solid var(--wzc-media-overlay-border-color);
     border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
   }
   .accessories {
@@ -228,21 +167,18 @@ export const carouselFrameStyles = css`
     }
   }
   @container carousel-frame (max-width: calc(${responsiveWidths.wide} - 1px)) {
-    .frame,
-    .overlay-opener {
+    .frame {
       --wzc-carousel-default-width: 180px;
     }
   }
   @container carousel-frame (max-width: calc(${responsiveWidths.medium} - 1px)) {
-    .frame,
-    .overlay-opener {
+    .frame {
       --wzc-carousel-default-width: 152px;
       --wzc-carousel-tab-width: 72px;
     }
   }
   @container carousel-frame (max-width: ${responsiveWidths.narrow}) {
-    .frame,
-    .overlay-opener {
+    .frame {
       --wzc-carousel-default-width: 136px;
       --wzc-carousel-action-size: 36px;
       --wzc-carousel-tab-width: 64px;
@@ -253,8 +189,7 @@ export const carouselFrameStyles = css`
     }
   }
   @container carousel-frame (max-width: ${responsiveWidths.compact}) {
-    .frame,
-    .overlay-opener {
+    .frame {
       --wzc-carousel-default-width: 120px;
       --wzc-carousel-action-size: 30px;
       --wzc-carousel-tab-width: 60px;
@@ -309,9 +244,6 @@ export const carouselFrameStyles = css`
   }
   :host([orientation="horizontal"]) .handle {
     inline-size: var(--wzc-carousel-handle-height);
-    flex: 0 0 auto;
-    margin-block: 0;
-    min-block-size: 0;
     block-size: var(--wzc-carousel-handle-width);
     border-radius: var(--wzc-radius-medium) var(--wzc-radius-medium) 0 0;
   }

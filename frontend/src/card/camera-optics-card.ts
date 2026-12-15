@@ -1,4 +1,4 @@
-import { LitElement, nothing } from "lit";
+import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
@@ -290,7 +290,7 @@ export class DashboardCard extends LitElement {
       .filter(Boolean)
       .join(" ");
     const shell = this._renderStageShell(config);
-    const card = staticHtml`<ha-card class=${cardClasses}>
+    return staticHtml`<ha-card class=${cardClasses}>
       ${
         USES_COMPANION_STAGE_DIALOG
           ? staticHtml`<dialog
@@ -305,10 +305,6 @@ export class DashboardCard extends LitElement {
           : shell
       }
     </ha-card>`;
-    const footer = this._layoutRuntime.renderCardFooter();
-    return footer === nothing
-      ? card
-      : staticHtml`<div class="with-footer">${card}${footer}</div>`;
   }
 
   private _renderStageShell(config: CardConfig) {

@@ -1,6 +1,5 @@
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
-  DEFAULT_CAMERA_ONLY_CONFIG,
   DEFAULT_ENABLED_CARD_FLAGS,
   type CameraConfig,
   type CardConfig,
@@ -26,7 +25,6 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     card_height_mode: "auto",
     card_height_mode_phone: "auto",
     event_history_days: DEFAULT_EVENT_HISTORY_DAYS,
-    review_display: "both",
     alert_detection_highlight: "both",
     alert_detection_thumbnail_outline: "both",
     minimal_camera_live: "always",
@@ -67,17 +65,6 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   ] as const)
     if (config[key] !== false) delete yaml[key];
   if (config.edge_to_edge_phone) delete yaml.edge_to_edge_phone;
-  const cameraOnly = Object.fromEntries(
-    Object.entries(config.camera_only).filter(
-      ([key, value]) =>
-        value !==
-        DEFAULT_CAMERA_ONLY_CONFIG[
-          key as keyof typeof DEFAULT_CAMERA_ONLY_CONFIG
-        ],
-    ),
-  );
-  if (Object.keys(cameraOnly).length) yaml.camera_only = cameraOnly;
-  else delete yaml.camera_only;
   const preview = Object.fromEntries(
     Object.entries(config.preview_page).filter(
       ([key, value]) =>

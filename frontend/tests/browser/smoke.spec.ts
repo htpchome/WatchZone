@@ -1560,7 +1560,7 @@ test("keeps picker and activity geometry stable across lazy loading", async ({
   });
   for (const path of [
     "**/src/stage/modules/camera-navigation/camera-navigation.ts*",
-    "**/src/stage/activity/review-collection/reviews.ts*",
+    "**/src/stage/modules/reviews/reviews.ts*",
   ]) {
     await page.route(path, async (route) => {
       await placeableGate;
@@ -13349,8 +13349,6 @@ test("camera selection does not recursively republish dirty state", async ({
       cameraDetails.dispatchEvent(new Event("toggle"));
     }
     await editor.updateComplete;
-    while (!editor.shadowRoot?.querySelector(".add-camera"))
-      await new Promise(requestAnimationFrame);
     (editor.shadowRoot?.querySelector(".add-camera") as HTMLElement).click();
     await editor.updateComplete;
     while (!editor.shadowRoot?.querySelector(".camera-editor-dialog"))
@@ -13392,8 +13390,6 @@ test("camera selection does not recursively republish dirty state", async ({
       reopenedCameraDetails.dispatchEvent(new Event("toggle"));
     }
     await reopened.updateComplete;
-    while (!reopened.shadowRoot?.querySelector("wzc-sortable-tile"))
-      await new Promise(requestAnimationFrame);
     const reopenedCamera = reopened.shadowRoot
       ?.querySelector("wzc-sortable-tile")
       ?.getAttribute("item-key");
@@ -13471,9 +13467,9 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "Camera Settings",
     "General Settings",
     "Stage Management",
-    "Preview Page",
     "Mobile and Touch",
     "Live Media Player",
+    "Preview Page",
     "Recorded Media Player",
     "Reviews",
     "Layout Settings",
@@ -14171,8 +14167,8 @@ test("presents phone task and information overlays as dismissible bottom sheets"
     await Promise.all([
       import("../../src/stage/activity"),
       import("../../src/stage/camera-presentation/suspend-dialog"),
-      import("../../src/stage/activity/review-collection/review-analysis-dialog"),
-      import("../../src/stage/activity/review-collection/review-tracking-dialog"),
+      import("../../src/stage/modules/reviews/review-analysis-dialog"),
+      import("../../src/stage/modules/reviews/review-tracking-dialog"),
     ]);
     document.documentElement.style.setProperty(
       "--wzc-safe-area-inset-bottom",

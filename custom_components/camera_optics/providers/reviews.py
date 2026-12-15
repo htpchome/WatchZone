@@ -57,7 +57,6 @@ class ReviewQuery:
     limit: int
     bypass_cache: bool = False
     enrich: bool = True
-    classification: ReviewClassification | None = None
 
 
 @dataclass(frozen=True, slots=True)

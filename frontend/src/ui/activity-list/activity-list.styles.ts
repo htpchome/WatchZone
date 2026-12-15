@@ -1067,49 +1067,4 @@ export const activityListStyles = css`
   .viewport.thumbnail-presentation .wzc-paged-carousel-track.virtualized .tile {
     position: absolute;
   }
-
-  .viewport.thumbnail-square
-    .wzc-paged-carousel[data-carousel-orientation="horizontal"]
-    .wzc-paged-carousel-item {
-    block-size: var(--wzc-carousel-item-inline-size, 104px);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .viewport.thumbnail-square .scroller {
-    padding: 0;
-  }
-  .viewport.thumbnail-square .tile {
-    border: 0;
-    padding: 0;
-    background: transparent;
-  }
-  .viewport.thumbnail-square:not(.square) :is(.tile, .thumbnail-wrap) {
-    border-radius: var(--wzc-radius-medium);
-  }
-  .viewport.thumbnail-square .thumbnail-wrap {
-    aspect-ratio: 1;
-  }
-  .viewport.thumbnail-square .wzc-paged-carousel-track {
-    block-size: 100%;
-  }
-  .viewport.thumbnail-square .day-group {
-    min-block-size: 100%;
-  }
-  .viewport.thumbnail-presentation .day-group.virtualized .tile {
-    inset-block-start: 0;
-  }
-  .viewport.thumbnail-square .duration {
-    display: none;
-  }
-
-  .viewport.thumbnail-square .skeleton-list {
-    display: flex;
-    gap: 8px;
-    block-size: 100%;
-    margin: 0;
-  }
-  .viewport.thumbnail-square .skeleton-row {
-    flex: 0 0 var(--wzc-carousel-item-inline-size, 104px);
-    block-size: var(--wzc-carousel-item-inline-size, 104px);
-    background: var(--wzc-event-thumbnail-placeholder-background);
-  }
 `;

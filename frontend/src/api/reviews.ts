@@ -94,39 +94,7 @@ export async function getReview(
   return response.item ?? undefined;
 }
 
-const pendingReviewWindows = new WeakMap<
-  object,
-  Map<string, Promise<ActivityWindowPage<ReviewItem>>>
->();
-/** Coalesce simultaneous consumers of the same review window; settled data is not cached. */
-export function listReviews(
-  api: HomeAssistantApi,
-  entityId: string,
-  options: ActivityWindowOptions,
-): Promise<ActivityWindowPage<ReviewItem>> {
-  let pending = pendingReviewWindows.get(api.identity ?? api);
-  if (!pending)
-    pendingReviewWindows.set(api.identity ?? api, (pending = new Map()));
-  const key = JSON.stringify([
-    entityId,
-    options.historyDays,
-    options.limit,
-    options.before,
-    options.selectedDate,
-    options.timezone,
-    options.bypassCache,
-    options.classification,
-  ]);
-  const current = pending.get(key);
-  if (current) return current;
-  const request = fetchReviews(api, entityId, options).finally(() =>
-    pending.delete(key),
-  );
-  pending.set(key, request);
-  return request;
-}
-
-async function fetchReviews(
+export async function listReviews(
   api: HomeAssistantApi,
   entityId: string,
   options: ActivityWindowOptions,
@@ -144,9 +112,6 @@ async function fetchReviews(
       limit,
       bypass_cache: options.bypassCache ?? false,
       summary_only: false,
-      ...(options.classification
-        ? { classification: options.classification }
-        : {}),
     });
     const items = [...response.items].sort(
       (left, right) =>

@@ -94,7 +94,6 @@ class StageStackNode:
     navigation: StageStackNavigation | None = None
     presentation: Literal["tabs", "carousel"] | None = None
     target_module_id: str | None = None
-    carousel_placement: Literal["overlay", "outside"] | None = None
     kind: Literal["stack"] = "stack"
 
 
@@ -104,7 +103,6 @@ class StagePlacement:
 
     grid: StageGridArea
     node: StageContainerNode | StageModuleNode | StageStackNode
-    surface: Literal["card-footer"] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,7 +187,7 @@ def _stage_type(value: object) -> StageType:
 def _variant(value: object, name: str) -> StageVariant:
     ids: set[str] = set()
     source = _mapping(value, f"Stage variant {name}")
-    root = _container(source.get("root"), ids, card_root=True)
+    root = _container(source.get("root"), ids)
     nodes = _stage_nodes(root)
     modules = [node for node in nodes if isinstance(node, StageModuleNode)]
     for module in modules:
@@ -215,9 +213,7 @@ def _variant(value: object, name: str) -> StageVariant:
     return StageVariant(root=root)
 
 
-def _container(
-    value: object, ids: set[str], *, card_root: bool = False
-) -> StageContainerNode:
+def _container(value: object, ids: set[str]) -> StageContainerNode:
     source = _mapping(value, "Stage container")
     node_id = _unique_id(source.get("id"), ids)
     children = source.get("children")
@@ -226,23 +222,15 @@ def _container(
     columns = _positive(source.get("columns"), "Stage columns")
     rows = _rows(source.get("rows"))
     return StageContainerNode(
-        children=tuple(
-            _placement(item, columns, len(rows), ids, card_root=card_root)
-            for item in children
-        ),
+        children=tuple(_placement(item, columns, len(rows), ids) for item in children),
         columns=columns,
         id=node_id,
         rows=rows,
     )
 
 
-def _placement(
-    value: object, columns: int, rows: int, ids: set[str], *, card_root: bool = False
-) -> StagePlacement:
+def _placement(value: object, columns: int, rows: int, ids: set[str]) -> StagePlacement:
     source = _mapping(value, "Stage placement")
-    surface = source.get("surface")
-    if "surface" in source and (not card_root or surface != "card-footer"):
-        raise HomeAssistantError("Invalid card placement surface")
     grid = _mapping(source.get("grid"), "Stage grid area")
     column = _positive(grid.get("column"), "Stage column")
     column_span = _positive(grid.get("columnSpan"), "Stage column span")
@@ -260,7 +248,6 @@ def _placement(
             row_span=row_span,
         ),
         node=_placement_node(source.get("node"), ids),
-        surface="card-footer" if surface == "card-footer" else None,
     )
 
 
@@ -287,13 +274,6 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
     presentation = source.get("presentation")
     if "presentation" in source and presentation not in ("tabs", "carousel"):
         raise HomeAssistantError(f"Invalid presentation for stage stack {node_id}")
-    carousel_placement = source.get("carouselPlacement")
-    if "carouselPlacement" in source and (
-        presentation != "carousel" or carousel_placement not in ("overlay", "outside")
-    ):
-        raise HomeAssistantError(
-            f"Invalid carousel placement for stage stack {node_id}"
-        )
     if presentation == "tabs" and len(children) > 1:
         _unique_id(f"{node_id}:navigation", ids)
     if presentation == "carousel":
@@ -312,7 +292,6 @@ def _stack(source: dict[str, Any], ids: set[str]) -> StageStackNode:
         id=node_id,
         navigation=navigation,
         presentation=presentation,
-        carousel_placement=carousel_placement,
         target_module_id=_text(source.get("targetModuleId"), "Carousel camera")
         if presentation == "carousel"
         else None,
@@ -459,8 +438,6 @@ def _remove_unset_placement_regions(value: object) -> None:
     if isinstance(value, dict):
         if value.get("controlRegion") is None:
             value.pop("controlRegion", None)
-        if "grid" in value and "node" in value and value.get("surface") is None:
-            value.pop("surface", None)
         if value.get("overlayRegion") is None:
             value.pop("overlayRegion", None)
         if value.get("slots") == {}:
@@ -470,8 +447,6 @@ def _remove_unset_placement_regions(value: object) -> None:
                 value.pop("navigation", None)
             if value.get("presentation") is None:
                 value.pop("presentation", None)
-            if value.get("carouselPlacement") is None:
-                value.pop("carouselPlacement", None)
             if value.get("targetModuleId") is None:
                 value.pop("targetModuleId", None)
         for item in value.values():

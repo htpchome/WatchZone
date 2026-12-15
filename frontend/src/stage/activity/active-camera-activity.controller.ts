@@ -36,9 +36,7 @@ interface ActiveCameraActivityContext {
   readonly api?: HomeAssistantApi;
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
-  readonly classification?: "alert" | "detection";
   readonly selectedDate?: string;
-  readonly scope?: "active" | "all";
   readonly targetModuleId: string;
   readonly timezone?: string;
 }
@@ -92,11 +90,9 @@ export class ActiveCameraActivityController<
   private readonly _retriedMedia = new Set<string>();
   private _subscribedSelection?: CameraSelectionContext;
   private _subscribedTarget = "";
-  private _subscribedScope?: "active" | "all";
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
-  private _lastClassification?: "alert" | "detection";
   private _lastSelectedDate?: string;
   private _lastTimezone?: string;
   private readonly _updateReconcileTimers = new Set<number>();
@@ -205,14 +201,12 @@ export class ActiveCameraActivityController<
     const context = this._context();
     const selectionChanged =
       context.cameraSelection !== this._subscribedSelection ||
-      context.targetModuleId !== this._subscribedTarget ||
-      context.scope !== this._subscribedScope;
+      context.targetModuleId !== this._subscribedTarget;
     if (selectionChanged) {
       this._unsubscribe?.();
       this._unsubscribe = undefined;
       this._subscribedSelection = context.cameraSelection;
       this._subscribedTarget = context.targetModuleId;
-      this._subscribedScope = context.scope;
       this._activeEntityId = undefined;
       this._activeEntityIds = [];
       this._activeCameraLabel = undefined;
@@ -236,12 +230,8 @@ export class ActiveCameraActivityController<
       }
     }
     const apiChanged = context.api?.identity !== this._lastApiIdentity;
-    const classificationChanged =
-      context.classification !== this._lastClassification;
-    this._lastClassification = context.classification;
     const queryChanged =
       apiChanged ||
-      classificationChanged ||
       context.historyDays !== this._lastHistoryDays ||
       context.selectedDate !== this._lastSelectedDate ||
       context.timezone !== this._lastTimezone;
@@ -249,7 +239,7 @@ export class ActiveCameraActivityController<
     this._lastHistoryDays = context.historyDays;
     this._lastSelectedDate = context.selectedDate;
     this._lastTimezone = context.timezone;
-    if (apiChanged || classificationChanged) this._recentItemsByScope.clear();
+    if (apiChanged) this._recentItemsByScope.clear();
     if (!selectionChanged && queryChanged && this._activeEntityIds.length > 0) {
       this._generation += 1;
       this._pageByEntityId.clear();
@@ -270,7 +260,6 @@ export class ActiveCameraActivityController<
     if (state.settled === false) return;
     this._cameraLabelByEntityId.clear();
     for (const item of state.items) {
-      this._cameraLabelByEntityId.set(item.entityId, item.label);
       for (const member of item.entityLabels ?? []) {
         this._cameraLabelByEntityId.set(member.entityId, member.label);
       }
@@ -279,15 +268,11 @@ export class ActiveCameraActivityController<
     const activeEntityId = state.activeEntityId;
     const activeEntityIds = [
       ...new Set(
-        (this._context().scope === "all"
-          ? state.items.flatMap((item) =>
-              item.entityIds?.length ? item.entityIds : [item.entityId],
-            )
-          : state.activeEntityIds?.length
-            ? state.activeEntityIds
-            : activeEntityId
-              ? [activeEntityId]
-              : []
+        (state.activeEntityIds?.length
+          ? state.activeEntityIds
+          : activeEntityId
+            ? [activeEntityId]
+            : []
         ).filter(Boolean),
       ),
     ];

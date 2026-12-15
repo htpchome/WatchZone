@@ -131,7 +131,6 @@ async def ws_reviews_get(
         ),
         vol.Optional("bypass_cache", default=False): cv.boolean,
         vol.Optional("summary_only", default=False): cv.boolean,
-        vol.Optional("classification"): vol.In(("alert", "detection")),
         vol.Optional("selected_date"): cv.string,
         vol.Optional("timezone"): cv.string,
     }
@@ -176,7 +175,6 @@ async def ws_reviews_list(
                 msg["limit"],
                 msg["bypass_cache"],
                 not msg["summary_only"],
-                msg.get("classification"),
             ),
         )
     except HomeAssistantError as err:

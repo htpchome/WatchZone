@@ -238,9 +238,11 @@ for (const phone of [false, true]) {
     const dialog = card.locator("wzc-camera-suspend-dialog dialog:visible");
     await expect(dialog).toBeVisible();
     const check = async () => {
+      const bounds = (await card.boundingBox())!;
+      const expected = [bounds.x, bounds.y, bounds.width, bounds.height];
       await expect
-        .poll(async () => {
-          const actual = await dialog.evaluate((element) => {
+        .poll(async () =>
+          dialog.evaluate((element) => {
             const mask = getComputedStyle(element, "::backdrop").maskImage;
             const encoded = mask.match(/data:image\/svg\+xml,([^"\s)]+)/)?.[1];
             if (!encoded) return [];
@@ -250,16 +252,9 @@ for (const phone of [false, true]) {
             return ["x", "y", "width", "height"].map((attribute) =>
               Number(rect?.getAttribute(attribute)),
             );
-          });
-          // Read current bounds inside the poll: responsive layout may settle
-          // after the first post-resize measurement, even by a subpixel.
-          const bounds = (await card.boundingBox())!;
-          const expected = [bounds.x, bounds.y, bounds.width, bounds.height];
-          return actual.length === expected.length
-            ? actual.map((value, index) => value - expected[index]!)
-            : actual;
-        })
-        .toEqual([0, 0, 0, 0]);
+          }),
+        )
+        .toEqual(expected);
     };
     await check();
     await card.evaluate((element) => {

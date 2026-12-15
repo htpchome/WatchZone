@@ -9,7 +9,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from datetime import date, datetime
 from time import monotonic, time
-from typing import Any, cast
+from typing import Any
 from urllib.parse import quote
 
 from aiohttp import ClientError, ClientResponseError, ClientTimeout
@@ -151,37 +151,42 @@ class FrigateReviewsProvider:
         if query.bypass_cache:
             headers = {**headers, "Cache-Control": "no-cache"}
         try:
-            severities = (
-                (query.classification,)
-                if query.classification
-                else ("alert", "detection")
-            )
-            payloads = await asyncio.gather(
-                *(
-                    _get_json(
-                        hass,
-                        source,
-                        "api/review",
-                        {
-                            "after": query.after,
-                            "before": query.before,
-                            "cameras": source.camera_name,
-                            "limit": query.limit,
-                            "severity": severity,
-                        },
-                        headers,
-                    )
-                    for severity in severities
-                )
+            alerts_payload, detections_payload = await asyncio.gather(
+                _get_json(
+                    hass,
+                    source,
+                    "api/review",
+                    {
+                        "after": query.after,
+                        "before": query.before,
+                        "cameras": source.camera_name,
+                        "limit": query.limit,
+                        "severity": "alert",
+                    },
+                    headers,
+                ),
+                _get_json(
+                    hass,
+                    source,
+                    "api/review",
+                    {
+                        "after": query.after,
+                        "before": query.before,
+                        "cameras": source.camera_name,
+                        "limit": query.limit,
+                        "severity": "detection",
+                    },
+                    headers,
+                ),
             )
         except (ClientError, TimeoutError, ValueError) as err:
             raise HomeAssistantError("Unable to retrieve camera reviews") from err
-        if any(not isinstance(payload, list) for payload in payloads):
+        if not isinstance(alerts_payload, list) or not isinstance(
+            detections_payload, list
+        ):
             raise HomeAssistantError("Frigate returned invalid review data")
 
-        raw_reviews = _merge_review_payloads(
-            *(cast(list[object], payload) for payload in payloads)
-        )
+        raw_reviews = _merge_review_payloads(alerts_payload, detections_payload)
         if query.enrich:
             config, related_events = await asyncio.gather(
                 self._async_config(hass, source, headers, query.bypass_cache),

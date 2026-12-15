@@ -101,7 +101,6 @@ export class CarouselStackController {
     return staticHtml`<${carouselTag}
       class="stage-placement stage-carousel" data-layout-node=${node.id} data-media-touch-ignore
       style=${`${style};${carouselStackInlineStyles};border-radius:${radius};clip-path:inset(0 round ${radius})`} .open=${open} .activeId=${activeId}
-      .placement=${node.carouselPlacement ?? "overlay"} .anchor=${camera}
       .handleVisible=${owner.cameraSession.session?.overlayVisible === true}
       @pointerenter=${this._interaction.handlePointerEnter}
       @pointerleave=${this._interaction.handlePointerLeave}
@@ -124,7 +123,7 @@ export class CarouselStackController {
         owner.changed();
       }}>
       ${active ? html`<div class="stage-stack-content">${active.kind === "stack" ? owner.renderStack(active) : owner.renderRecord(active, "stage-stack-module")}</div>` : nothing}
-      ${open ? html`<div slot="accessories" style="--wzc-stage-stack-button-size: var(--wzc-carousel-action-size); --wzc-toolbar-icon-button-radius: var(--wzc-carousel-accessory-radius);">${this.accessories(node).map((accessory) => owner.renderRecord(accessory))}</div>` : nothing}
+      ${open ? html`<div slot="accessories" style="--wzc-stage-stack-button-size: var(--wzc-carousel-action-size); --wzc-toolbar-icon-button-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;">${this.accessories(node).map((accessory) => owner.renderRecord(accessory))}</div>` : nothing}
     </${carouselTag}>`;
   }
 }

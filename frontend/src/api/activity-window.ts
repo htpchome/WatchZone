@@ -19,7 +19,6 @@ export interface ActivityWindowPage<T extends ActivityWindowItem> {
 }
 
 export interface ActivityWindowOptions {
-  readonly classification?: "alert" | "detection";
   readonly before?: number;
   readonly bypassCache?: boolean;
   readonly historyDays: number;
@@ -48,14 +47,7 @@ export async function listActivityWindow<T extends ActivityWindowItem>(
     before,
     limit,
     bypass_cache: options.bypassCache ?? false,
-    ...(type === "camera_optics/reviews/list"
-      ? {
-          summary_only: false,
-          ...(options.classification
-            ? { classification: options.classification }
-            : {}),
-        }
-      : {}),
+    ...(type === "camera_optics/reviews/list" ? { summary_only: false } : {}),
   });
   const items = sortedItems(response.items);
   const oldestStart = items.at(-1)?.start_time;

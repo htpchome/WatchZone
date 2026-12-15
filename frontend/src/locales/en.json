@@ -679,19 +679,5 @@
   "elements.field.style": "Style",
   "elements.field.tap_action": "Tap action",
   "elements.field.hold_action": "Hold action",
-  "elements.field.double_tap_action": "Double-tap action",
-  "editor.camera_only_configuration": "Camera Only Stage Configuration",
-  "editor.camera_only_activity": "Review / Recording / Export",
-  "editor.camera_only_overlay": "Overlay Camera",
-  "editor.camera_only_outside": "Open Outside",
-  "editor.camera_only_outside_help": "Open Outside uses the camera overlay when there is not enough room beside the card.",
-  "editor.camera_only_recent": "Show Most Recent Activity Below Camera",
-  "editor.camera_only_active": "Active Camera",
-  "editor.camera_only_all": "All Cameras",
-  "reviews.recent_alerts": "Recent activity",
-  "reviews.recent_alerts_empty": "No recent activity for this selection.",
-  "editor.camera_only_highlight": "Which Thumbnails are highlighted?",
-  "editor.review_display": "Which Events to show as a review?",
-  "editor.camera_only_thumbnails": "Alert Thumbnails",
-  "editor.camera_only_display": "Which thumbnails to display here?"
+  "elements.field.double_tap_action": "Double-tap action"
 }

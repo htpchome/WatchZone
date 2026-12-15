@@ -38,21 +38,6 @@ afterEach(() => {
 });
 
 describe("failed thumbnail recovery", () => {
-  it("accepts a new bounded recovery attempt when newer provider metadata arrives", async () => {
-    const { controller } = setup();
-    const fetch = vi.fn().mockRejectedValue(new Error("not ready"));
-    vi.stubGlobal("fetch", fetch);
-    controller.failed("review", "/review.webp");
-    await vi.advanceTimersByTimeAsync(200_000);
-    expect(fetch).toHaveBeenCalledTimes(5);
-    fetch.mockResolvedValue(new Response("complete image"));
-    controller.refresh("review", "/review.webp");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(fetch).toHaveBeenCalledTimes(6);
-    expect(controller.url("review")).toBe("blob:thumbnail-1");
-    controller.hostDisconnected();
-  });
-
   it("bypasses cached failures, rejects bad decodes and retains only a valid replacement", async () => {
     const { controller, decode, revoke, host } = setup();
     const source = "/review.webp?authSig=unaltered&v=active";

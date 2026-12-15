@@ -9,7 +9,6 @@ import {
   EDITOR_DIRTY_STATE_KEY,
   EDITOR_GENERAL_INFO_TAG,
   EDITOR_TEXT_PREVIEW_DELAY_MS,
-  EDITOR_PREVIEW_DRAFT_EVENT,
 } from "../src/core/constants";
 import type { AccordionItem } from "../src/ui/accordion";
 import type { SegmentedControl } from "../src/ui/segmented-control";
@@ -73,8 +72,6 @@ async function openEditorSection(
     details.dispatchEvent(new Event("toggle"));
     await Promise.all([editor.updateComplete, item.updateComplete]);
   }
-  await vi.dynamicImportSettled();
-  await editor.updateComplete;
   await vi.waitFor(() => expect(item.children.length).toBeGreaterThan(0));
   return item;
 }
@@ -200,9 +197,9 @@ describe("camera-optics-card-editor", () => {
       "Camera Settings",
       "General Settings",
       "Stage Management",
-      "Preview Page",
       "Mobile and Touch",
       "Live Media Player",
+      "Preview Page",
       "Recorded Media Player",
       "Reviews",
       "Layout Settings",
@@ -2776,143 +2773,5 @@ describe("camera-optics-card-editor", () => {
     });
     expect(dialog._updateDirtyState).toHaveBeenCalledWith(dialog._cardConfig);
     document.removeEventListener("context-request", contextHandler);
-  });
-  it("places stage-specific settings directly after Stage Management", async () => {
-    for (const stage_type of ["full", "camera_only", "minimal_camera_only"]) {
-      const editor = document.createElement(
-        "camera-optics-card-editor",
-      ) as CardEditor;
-      editor.setConfig({ stage_type });
-      document.body.append(editor);
-      await editor.updateComplete;
-      const items = [
-        ...editor.shadowRoot!.querySelectorAll<AccordionItem>(
-          "[data-s] > wzc-accordion-item",
-        ),
-      ];
-      const afterStage =
-        items[
-          items.findIndex((item) => item.itemKey === "stage-management") + 1
-        ];
-      expect(afterStage?.itemKey).toBe(
-        stage_type === "full"
-          ? "preview-page"
-          : stage_type === "camera_only"
-            ? "camera-only-configuration"
-            : "minimal-camera-configuration",
-      );
-      expect(
-        items.some((item) => item.itemKey === "camera-only-configuration"),
-      ).toBe(stage_type === "camera_only");
-      editor.remove();
-    }
-  });
-
-  it("saves Camera Only choices through dirty state and soft preview and preserves conditional preferences", async () => {
-    const states: CardConfig[] = [];
-    const contextHandler = (event: Event) => {
-      const request = event as ContextRequest;
-      if (request.context === "dirtyState")
-        request.callback?.({ setState: (value) => states.push(value) });
-    };
-    document.addEventListener("context-request", contextHandler);
-    const dialog = document.createElement(
-      "hui-dialog-edit-card",
-    ) as TestEditCardDialog;
-    dialog._cardConfig = normalizeCardConfig({ stage_type: "camera_only" });
-    dialog._updateDirtyState = vi.fn();
-    const editor = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    editor.setConfig(dialog._cardConfig);
-    const changed = vi.fn();
-    const preview = vi.fn();
-    editor.addEventListener("config-changed", changed);
-    window.addEventListener(EDITOR_PREVIEW_DRAFT_EVENT, preview);
-    const save = document.createElement("button");
-    save.slot = "primaryAction";
-    dialog.attachShadow({ mode: "open" }).append(editor, save);
-    document.body.append(dialog);
-    await editor.updateComplete;
-    const section = await openEditorSection(
-      editor,
-      "camera-only-configuration",
-    );
-    const control = (name: string) =>
-      section.querySelector<SegmentedControl>(
-        `[data-setting="camera-only-${name}"]`,
-      )!;
-    const select = async (name: string, value: string) => {
-      control(name).dispatchEvent(
-        new CustomEvent("wzc-segmented-control-value", {
-          detail: { value },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await editor.updateComplete;
-    };
-    expect(control("activity-carousel").value).toBe("overlay");
-    expect(
-      control("activity-carousel").options.map((option) => option.label),
-    ).toEqual(["None", "Overlay Camera", "Open Outside"]);
-    expect(section.textContent).toContain("not enough room beside the card");
-    expect(control("recent-alert-highlight")).toBeNull();
-    await select("activity-carousel", "outside");
-    await select("recent-alerts", "active");
-    await select("recent-alert-highlight", "alerts");
-    await select("recent-alerts", "none");
-    expect(control("recent-alert-highlight")).toBeNull();
-    await select("recent-alerts", "all");
-    expect(control("recent-alert-highlight").value).toBe("alerts");
-    expect(states.at(-1)?.camera_only).toEqual({
-      activity_carousel: "outside",
-      recent_alerts: "all",
-      recent_alert_highlight: "alerts",
-    });
-    expect(changed).not.toHaveBeenCalled();
-    expect(preview).toHaveBeenCalled();
-    expect(editor.isConnected).toBe(true);
-    save.click();
-    const saved = dialog._cardConfig!;
-    expect(saved.camera_only).toEqual({
-      activity_carousel: "outside",
-      recent_alerts: "all",
-      recent_alert_highlight: "alerts",
-    });
-    const reopened = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    reopened.setConfig(saved);
-    document.body.append(reopened);
-    await reopened.updateComplete;
-    const reopenedSection = await openEditorSection(
-      reopened,
-      "camera-only-configuration",
-    );
-    expect(
-      reopenedSection.querySelector<SegmentedControl>(
-        '[data-setting="camera-only-activity-carousel"]',
-      )?.value,
-    ).toBe("outside");
-    expect(
-      reopenedSection.querySelector<SegmentedControl>(
-        '[data-setting="camera-only-recent-alerts"]',
-      )?.value,
-    ).toBe("all");
-    expect(
-      reopenedSection.querySelector<SegmentedControl>(
-        '[data-setting="camera-only-recent-alert-highlight"]',
-      )?.value,
-    ).toBe("alerts");
-    reopened.remove();
-    await select("recent-alert-highlight", "both");
-    await select("recent-alerts", "none");
-    await select("activity-carousel", "overlay");
-    expect(section.hasAttribute("pending")).toBe(false);
-    save.click();
-    expect(dialog._cardConfig).not.toHaveProperty("camera_only");
-    document.removeEventListener("context-request", contextHandler);
-    window.removeEventListener(EDITOR_PREVIEW_DRAFT_EVENT, preview);
   });
 });

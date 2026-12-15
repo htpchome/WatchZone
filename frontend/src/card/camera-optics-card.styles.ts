@@ -5,10 +5,6 @@ import { responsiveWidths } from "../styles/responsive-widths";
 
 // The Companion fit wrapper must stretch its Stage and allow media minima to
 // yield to the fixed window. Each media viewport retains its own scroll owner.
-/* Structural autofocus target; interactive descendants own focus rings. */
-/* This built-in two-surface composition sizes the camera from the allocated
-     height, bounded by the space needed for the activity surface. Container
-     units read the fixed shell, never rendered media or list content. */
 export const cardStyles = css`
   :host {
     display: block;
@@ -63,31 +59,6 @@ export const cardStyles = css`
     block-size: 100%;
   }
 
-  .with-footer {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: var(--wzc-stage-activity-gap);
-    min-block-size: 0;
-    min-inline-size: 0;
-    block-size: 100%;
-  }
-  :host(.height-mode-fit-viewport) .with-footer {
-    min-block-size: var(--wzc-fit-viewport-block-size);
-  }
-
-  ha-card + .stage-container {
-    padding-inline: var(--wzc-card-padding);
-    border-inline: var(
-        --wzc-card-border-width,
-        var(--wzc-card-native-border-width)
-      )
-      solid transparent;
-  }
-
-  .no-outer-padding + .stage-container {
-    padding-inline: 0;
-  }
-
   ha-card {
     isolation: isolate;
     box-sizing: border-box;
@@ -136,8 +107,7 @@ export const cardStyles = css`
   }
 
   :host(:is(.panel-view-natural-height, .height-mode-auto))
-    :is(ha-card, .shell),
-  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container)) .shell {
+    :is(ha-card, .shell) {
     block-size: auto;
     height: auto;
   }
@@ -175,6 +145,12 @@ export const cardStyles = css`
     height: 100%;
   }
 
+  :host(.height-mode-fit-viewport) .shell,
+  :host(.height-mode-fill-container) .shell {
+    block-size: auto;
+    height: auto;
+  }
+
   .shell {
     position: relative;
     box-sizing: border-box;
@@ -202,7 +178,7 @@ export const cardStyles = css`
     color: inherit;
     background: transparent;
     border: 0;
-
+    /* Structural autofocus target; interactive descendants own focus rings. */
     outline: none;
   }
 
@@ -261,6 +237,9 @@ export const cardStyles = css`
     container-type: size;
   }
 
+  /* This built-in two-surface composition sizes the camera from the allocated
+     height, bounded by the space needed for the activity surface. Container
+     units read the fixed shell, never rendered media or list content. */
   :host(.companion-landscape-immersive)
     .stage-grid[data-stage-design$=":default-mobile-stage"][data-stage-presentation="wide-short"] {
     block-size: 100%;
@@ -290,10 +269,6 @@ export const cardStyles = css`
 
   .card-toast {
     z-index: 8;
-  }
-
-  :host .with-footer > ha-card {
-    min-block-size: 0;
   }
 
   .backend-recovery {

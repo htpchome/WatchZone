@@ -5,16 +5,10 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
-import type {
-  ReviewDisplayMode,
-  ActivityClassificationMode,
-} from "../../../core/config";
+import type { ActivityClassificationMode } from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { StagePresentationClass } from "../../layout";
-import {
-  defineReviewCollection,
-  type ReviewCollection,
-} from "../../activity/review-collection";
+import type { ReviewsModule } from "./reviews";
 
 function reviewPresentation(
   stagePresentation: StagePresentationClass | undefined,
@@ -30,13 +24,14 @@ export interface ReviewsModuleConfig {
   readonly displayObjectBadges: boolean;
   readonly displayZone: boolean;
   readonly historyDays: number;
-  readonly classification: ReviewDisplayMode;
   readonly hoverPreviewEnabled: boolean;
   readonly roundedCorners: boolean;
   readonly shadows: boolean;
   readonly targetModuleId: string;
   readonly presentation?: "thumbnail";
 }
+
+let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   ReviewsModuleConfig,
@@ -101,13 +96,7 @@ export const moduleDefinition: ModuleDefinition<
         "Reviews module presentation must be thumbnail when supplied.",
       );
     }
-    if (
-      source.classification !== undefined &&
-      !["alerts", "detections", "both"].includes(String(source.classification))
-    )
-      throw new Error("Invalid review classification.");
     return {
-      classification: (source.classification ?? "both") as ReviewDisplayMode,
       ...(source.presentation === "thumbnail"
         ? { presentation: "thumbnail" as const }
         : {}),
@@ -129,17 +118,16 @@ export const moduleDefinition: ModuleDefinition<
   },
   getEntityIds: () => [],
   define() {
-    return defineReviewCollection();
+    return (definitionPromise ??= import("./reviews").then(() => undefined));
   },
   createElement() {
     return document.createElement(REVIEWS_TAG);
   },
   updateElement(element, config, context) {
-    const reviews = element as ReviewCollection;
+    const reviews = element as ReviewsModule;
     reviews.activityFilter = context.activityFilter;
     reviews.activityThumbnailOutlineMode = config.activityThumbnailOutlineMode;
     reviews.api = context.api;
-    reviews.classification = config.classification;
     reviews.cameraSelection = context.cameraSelection;
     reviews.displayEventTypeBadges = config.displayEventTypeBadges;
     reviews.displayObjectBadges = config.displayObjectBadges;
@@ -156,4 +144,4 @@ export const moduleDefinition: ModuleDefinition<
   },
 };
 
-export type { ReviewCollection } from "../../activity/review-collection";
+export type { ReviewsModule } from "./reviews";

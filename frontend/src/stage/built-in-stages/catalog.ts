@@ -8,7 +8,6 @@ import {
 import {
   APP_ID,
   REVIEWS_MODULE_TYPE,
-  REVIEW_THUMBNAILS_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
@@ -200,68 +199,20 @@ function hydrateTemplate(
         !(client.isPhone && client.isCompanionApp)
           ? mobileTalkInToolbar(variant)
           : variant;
-      const root: StageContainerNode = {
-        ...layout.root,
-        rows:
-          config.cameras.length === 0
-            ? layout.root.rows.slice(0, 2)
-            : layout.root.rows,
-        children: layout.root.children.flatMap((placement) => {
-          const node = hydratePlacementNode(placement.node, config);
-          return node ? [{ ...placement, node }] : [];
-        }),
-      };
       return {
-        root:
-          template.stageType === "camera_only"
-            ? withRecentAlerts(root, config)
-            : root,
+        root: {
+          ...layout.root,
+          rows:
+            config.cameras.length === 0
+              ? layout.root.rows.slice(0, 2)
+              : layout.root.rows,
+          children: layout.root.children.flatMap((placement) => {
+            const node = hydratePlacementNode(placement.node, config);
+            return node ? [{ ...placement, node }] : [];
+          }),
+        },
       };
     }),
-  };
-}
-
-/** Places the same portable thumbnail module available to every Stage Design. */
-function withRecentAlerts(
-  root: StageContainerNode,
-  config: CardConfig,
-): StageContainerNode {
-  if (config.camera_only.recent_alerts === "none" || !config.cameras.length)
-    return root;
-  const camera = root.children.find(
-    ({ node }) =>
-      node.kind === "module" && node.moduleType === CAMERA_MODULE_TYPE,
-  )?.node;
-  if (!camera || camera.kind !== "module") return root;
-  const module: StageModuleNode = {
-    id: `${root.id}:recent-alerts`,
-    kind: "module",
-    moduleType: REVIEW_THUMBNAILS_MODULE_TYPE,
-    config: {
-      targetModuleId: camera.id,
-      scope: config.camera_only.recent_alerts,
-      historyDays: config.event_history_days,
-      classification: config.camera_only.recent_activity,
-      highlight: config.camera_only.recent_alert_highlight,
-      roundedCorners: config.event_rounded_corners,
-    },
-  };
-  return {
-    ...root,
-    rows: [...root.rows, "content"],
-    children: [
-      ...root.children,
-      {
-        surface: "card-footer",
-        grid: {
-          column: 1,
-          columnSpan: root.columns,
-          row: root.rows.length + 1,
-          rowSpan: 1,
-        },
-        node: module,
-      },
-    ],
   };
 }
 
@@ -338,27 +289,11 @@ function hydratePlacementNode(
     return children.length ? { ...node, children } : undefined;
   }
   if (node.kind === "module") return hydrateModule(node, config);
-  if (
-    node.presentation === "carousel" &&
-    config.stage_type === "camera_only" &&
-    config.camera_only.activity_carousel === "none"
-  )
-    return undefined;
   const children = node.children.flatMap((child) => {
     const hydrated = hydratePlacementNode(child, config);
     return hydrated && hydrated.kind !== "container" ? [hydrated] : [];
   });
-  return children.length
-    ? {
-        ...node,
-        ...(node.presentation === "carousel" &&
-        config.stage_type === "camera_only" &&
-        config.camera_only.activity_carousel === "outside"
-          ? { carouselPlacement: "outside" as const }
-          : {}),
-        children,
-      }
-    : undefined;
+  return children.length ? { ...node, children } : undefined;
 }
 
 function hydrateModule(
@@ -419,7 +354,6 @@ function hydrateModule(
           : {}),
         ...(node.moduleType === REVIEWS_MODULE_TYPE
           ? {
-              classification: config.review_display,
               displayEventTypeBadges: config.display_event_type_badges,
               displayObjectBadges: config.display_object_badges,
               displayZone: config.display_zone,
@@ -558,7 +492,6 @@ function namespaceModuleConfig(node: StageModuleNode): unknown {
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
     node.moduleType !== RECORDING_EVENTS_MODULE_TYPE &&
     node.moduleType !== REVIEWS_MODULE_TYPE &&
-    node.moduleType !== REVIEW_THUMBNAILS_MODULE_TYPE &&
     ![
       RECORDING_HOURLY_MODULE_TYPE,
       RECORDING_TIMELINE_MODULE_TYPE,

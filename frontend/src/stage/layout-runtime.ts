@@ -278,39 +278,7 @@ export class LayoutRuntime implements ReactiveController {
         ${this.#localize("layout.no_modules")}
       </div>`;
     }
-    return this.#renderCardRegion(false);
-  }
-
-  public renderCardFooter() {
-    return this.#designError || !this.#activeVariant()
-      ? nothing
-      : this.#renderCardRegion(true);
-  }
-
-  #renderCardRegion(footer: boolean) {
-    const root = this.#activeVariant()!.root;
-    const children = root.children.filter(
-      (child) => (child.surface === "card-footer") === footer,
-    );
-    if (!children.length) return nothing;
-    if (!footer && children.length === root.children.length)
-      return this.#renderContainer(root);
-    const first = footer
-      ? Math.min(...children.map(({ grid }) => grid.row))
-      : 1;
-    const last = Math.max(
-      ...children.map(({ grid }) => grid.row + grid.rowSpan - 1),
-    );
-    const region = {
-      ...root,
-      id: footer ? `${root.id}:footer` : root.id,
-      rows: root.rows.slice(first - 1, last),
-      children: children.map((child) => ({
-        ...child,
-        grid: { ...child.grid, row: child.grid.row - first + 1 },
-      })),
-    };
-    return this.#renderContainer(region, footer ? " " : "");
+    return this.#renderContainer(variant.root);
   }
 
   #activeVariant() {

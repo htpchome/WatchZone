@@ -12,9 +12,9 @@ import {
 } from "../src/core/constants";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import type { RecordedMediaRequest } from "../src/core/recorded-media";
-import type { ReviewCollection } from "../src/stage/activity/review-collection/reviews";
+import type { ReviewsModule } from "../src/stage/modules/reviews/reviews";
 import type { ActivityListItem } from "../src/ui/activity-list";
-import "../src/stage/activity/review-collection/reviews";
+import "../src/stage/modules/reviews/reviews";
 
 vi.mock("../src/api/activity-updates", () => ({
   subscribeActivityUpdates: vi.fn(
@@ -116,152 +116,6 @@ describe("reviews module", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads recent alerts across configured cameras without publishing shared filters", async () => {
-    const callWS = vi.fn().mockResolvedValue({ items: reviews });
-    const unsubscribe = vi.fn();
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => `https://ha.local${path}`,
-      subscribeMessage: vi.fn().mockResolvedValue(unsubscribe),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const filterContext = new ActivityFilterContext();
-    const publish = vi.spyOn(filterContext, "publishReviews");
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
-    module.api = api;
-    module.presentation = "recent-thumbnails";
-    module.recentScope = "all";
-    module.classification = "alerts";
-    module.hoverPreviewEnabled = false;
-    module.activityFilter = filterContext;
-    module.cameraSelection = selection;
-    module.targetModuleId = "camera-module";
-    document.body.append(module);
-    selection.publish(
-      "camera-module",
-      {},
-      {
-        activeEntityId: "camera.front",
-        items: [
-          { entityId: "camera.front", label: "Front" },
-          { entityId: "camera.back", label: "Back" },
-        ],
-      },
-      vi.fn(),
-    );
-    await vi.waitFor(() => {
-      expect(callWS).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entity_id: "camera.back",
-          classification: "alert",
-          limit: 10,
-        }),
-      );
-      expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(1);
-    });
-    const list = module.shadowRoot?.querySelector(
-      ACTIVITY_LIST_TAG,
-    ) as HTMLElement & {
-      items: readonly ActivityListItem[];
-    };
-    expect(list.items[0]?.hoverPreviewUrl).toBe("/review-1-preview.gif");
-    expect(publish).not.toHaveBeenCalled();
-    expect(
-      callWS.mock.calls.every(
-        ([request]) => request.type === "camera_optics/reviews/list",
-      ),
-    ).toBe(true);
-    module.recentScope = "active";
-    await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalled());
-    await module.updateComplete;
-    module.remove();
-  });
-
-  it("keeps All-camera alert source attribution after the active camera changes", async () => {
-    const callWS = vi.fn().mockImplementation(async (request) => ({
-      items: [
-        { ...reviews[0], id: request.entity_id, camera: request.entity_id },
-      ],
-    }));
-    const api = {
-      callWS,
-      identity: {},
-      locale: { language: "en", time_zone: "server" },
-      resolveUrl: (path: string) => path,
-      subscribeMessage: vi.fn(),
-    } as unknown as HomeAssistantApi;
-    const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
-    Object.assign(module, {
-      api,
-      presentation: "recent-thumbnails",
-      recentScope: "all",
-      cameraSelection: selection,
-      targetModuleId: "camera-module",
-    });
-    document.body.append(module);
-    const items = [
-      { entityId: "camera.front", label: "Front" },
-      { entityId: "camera.back", label: "Back" },
-    ];
-    const owner = {};
-    selection.publish(
-      "camera-module",
-      owner,
-      {
-        activeEntityId: "camera.front",
-        items,
-        activeReviews: [{ ...reviews[0], id: "unattributed-seed" }],
-      },
-      vi.fn(),
-    );
-    const list = () =>
-      module.shadowRoot?.querySelector(ACTIVITY_LIST_TAG) as HTMLElement & {
-        items: readonly ActivityListItem[];
-      };
-    await vi.waitFor(() => expect(list().items).toHaveLength(2));
-    expect(list().items.map(({ id }) => id)).not.toContain("unattributed-seed");
-    selection.publish(
-      "camera-module",
-      owner,
-      { activeEntityId: "camera.back", items },
-      vi.fn(),
-    );
-    await module.updateComplete;
-    const front = list().items.find(({ id }) => id === "camera.front")!;
-    let opened: RecordedMediaRequest | undefined;
-    module.addEventListener(RECORDED_MEDIA_OPEN_EVENT, (event) => {
-      opened = event.detail;
-    });
-    list().dispatchEvent(
-      new CustomEvent(ACTIVITY_LIST_INTENT_EVENT, {
-        bubbles: true,
-        composed: true,
-        detail: { kind: "open_media", media: "video", item: front },
-      }),
-    );
-    expect(opened?.metadata?.camera).toBe("Front");
-    expect(front.sourceEntityId).toBe("camera.front");
-    list().dispatchEvent(
-      new CustomEvent(ACTIVITY_LIST_INTENT_EVENT, {
-        bubbles: true,
-        composed: true,
-        detail: { kind: "open_analysis", item: front },
-      }),
-    );
-    await module.updateComplete;
-    expect(
-      (
-        module.shadowRoot?.querySelector(
-          "wzc-review-analysis-dialog",
-        ) as HTMLElement & { centered: boolean }
-      ).centered,
-    ).toBe(true);
-    module.remove();
-  });
-
   it("presents alert and detection review activity", async () => {
     const callWS = vi.fn().mockResolvedValue({ items: reviews });
     const api = {
@@ -274,7 +128,7 @@ describe("reviews module", () => {
     const selection = new CameraSelectionContext();
     const filterContext = new ActivityFilterContext();
     const dateContext = new MediaDateContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.activityFilter = filterContext;
     module.mediaDate = dateContext;
@@ -416,7 +270,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -490,7 +344,7 @@ describe("reviews module", () => {
       downloadedFilename = this.download;
     });
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -551,7 +405,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.presentation = "thumbnail";
     module.api = api;
     module.cameraSelection = selection;
@@ -684,7 +538,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -803,7 +657,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -861,7 +715,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -953,7 +807,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -1037,7 +891,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -1180,7 +1034,7 @@ describe("reviews module", () => {
       subscribeMessage: vi.fn(),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -1281,9 +1135,8 @@ describe("reviews module", () => {
     dateContext.subscribeAvailableDates("camera.front", (dates) => {
       availableDates = dates;
     });
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
-    module.classification = "alerts";
     module.activityFilter = filterContext;
     module.mediaDate = dateContext;
     module.cameraSelection = selection;
@@ -1306,11 +1159,6 @@ describe("reviews module", () => {
       expect(activityRoot(module)?.querySelectorAll(".tile")).toHaveLength(10);
     });
 
-    // Classification is filtered before the server page limit. It must not
-    // trigger loading the entire history before scrolling or a narrower filter.
-    expect(callWS).not.toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 50, summary_only: false }),
-    );
     filterContext.toggleLabel("camera.front", "Northern Cardinal");
     await vi.waitFor(() => {
       expect(
@@ -1341,7 +1189,7 @@ describe("reviews module", () => {
       }),
     } as unknown as HomeAssistantApi;
     const selection = new CameraSelectionContext();
-    const module = document.createElement(REVIEWS_TAG) as ReviewCollection;
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
     module.api = api;
     module.cameraSelection = selection;
     module.targetModuleId = "camera-module";
@@ -1440,6 +1288,6 @@ describe("reviews module", () => {
   });
 });
 
-function activityRoot(module: ReviewCollection): ShadowRoot | null | undefined {
+function activityRoot(module: ReviewsModule): ShadowRoot | null | undefined {
   return module.shadowRoot?.querySelector(ACTIVITY_LIST_TAG)?.shadowRoot;
 }

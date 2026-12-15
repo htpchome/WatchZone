@@ -163,27 +163,15 @@ for (const mode of ["draggable", "bottom_drawer"] as const) {
         )
         .toBe(0);
     }
-    // Fallback loading may finish fitting the draggable composition. Compare
-    // local geometry independently of that presentation scale.
-    const noticeGeometry = () =>
-      player.evaluate((element) => {
-        const viewport =
-          element.shadowRoot!.querySelector<HTMLElement>(".viewport")!;
-        const notice =
-          element.shadowRoot!.querySelector<HTMLElement>(".playback-notice")!;
-        const bounds = viewport.getBoundingClientRect();
-        const scale = bounds.width / viewport.offsetWidth;
-        const box = notice.getBoundingClientRect();
-        return { offset: (box.y - bounds.y) / scale, width: box.width / scale };
-      });
-    const before = await noticeGeometry();
+    const box = (await notice.boundingBox())!;
     const viewport = (await player.locator(".viewport").boundingBox())!;
     await player
       .locator(".viewport")
       .dblclick({ position: { x: 30, y: viewport.height - 30 } });
-    const after = await noticeGeometry();
-    expect(after.offset).toBeCloseTo(before.offset, 1);
-    expect(after.width).toBeCloseTo(before.width, 1);
+    const after = (await notice.boundingBox())!;
+    const afterViewport = (await player.locator(".viewport").boundingBox())!;
+    expect(after.y - afterViewport.y).toBeCloseTo(box.y - viewport.y, 1);
+    expect(after.width).toBeCloseTo(box.width, 1);
     await fixture.locator("button.close").click();
     await expect(player).toHaveCount(0);
   });

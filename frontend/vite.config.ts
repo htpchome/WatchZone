@@ -10,21 +10,6 @@ const packageJson = JSON.parse(
 export default defineConfig(({ mode }) => ({
   plugins: [
     {
-      name: "final-browser-annotations",
-      apply: "build",
-      renderChunk: {
-        order: "post",
-        handler(code) {
-          // These are final browser assets. Keep license comments and source
-          // positions, but omit compiler-only hints after all optimization.
-          const output = code.replace(/\/\* @__PURE__ \*\//g, (annotation) =>
-            " ".repeat(annotation.length),
-          );
-          return output === code ? null : { code: output, map: null };
-        },
-      },
-    },
-    {
       name: "independent-administration-entry",
       generateBundle(_options, bundle) {
         for (const chunk of Object.values(bundle)) {
@@ -54,7 +39,7 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     manifest: true,
     minify: "terser",
-    terserOptions: { ecma: 2022, compress: { passes: 5, hoist_funs: true } },
+    terserOptions: { compress: { passes: 3 } },
     outDir: resolve(import.meta.dirname, "../dist/frontend"),
     lib: {
       entry: resolve(import.meta.dirname, "src/main.ts"),
@@ -66,7 +51,6 @@ export default defineConfig(({ mode }) => ({
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
-          if (/\/src\/main\.ts$/u.test(id)) return "core-runtime";
           if (/\/src\/core\/diagnostics\.ts$/u.test(id)) return "diagnostics";
           if (
             /\/node_modules\/(?:lit\/(?:directives\/repeat|static-html)|lit-html\/(?:directives\/repeat|static))\.js$/u.test(

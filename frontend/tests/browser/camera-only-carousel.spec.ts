@@ -94,8 +94,7 @@ for (const width of [320, 600, 1100]) {
       frame.getByRole("tab", { name: "Reviews", exact: true }).boundingBox(),
       frame.locator("wzc-activity-calendar .calendar-trigger").boundingBox(),
     ]);
-    expect(handleBox!.height).toBeGreaterThanOrEqual(30);
-    expect(handleBox!.height).toBeLessThanOrEqual(100);
+    expect(handleBox!.height).toBeGreaterThanOrEqual(80);
     expect(handleBox!.width).toBeLessThanOrEqual(30);
     expect(handleBox!.x).toBeCloseTo(panel.x + panel.width, 1);
     expect(tabBox!.x).toBeCloseTo(panel.x + panel.width, 1);
@@ -109,17 +108,14 @@ for (const width of [320, 600, 1100]) {
     expect(filterBox.y + filterBox.height).toBeLessThanOrEqual(
       before.y + before.height + 1,
     );
-    const lastTab = (await frame
-      .getByRole("tab", { name: "Exports", exact: true })
-      .boundingBox())!;
-    expect(calendarBox!.y).toBeGreaterThanOrEqual(lastTab.y + lastTab.height);
-    expect(calendarBox!.y - (lastTab.y + lastTab.height)).toBeLessThanOrEqual(
-      10,
-    );
-    expect(filterBox.y).toBeGreaterThanOrEqual(
-      calendarBox!.y + calendarBox!.height,
-    );
-    expect(handleBox!.y).toBeGreaterThanOrEqual(filterBox.y + filterBox.height);
+    if (calendarBox!.x < handleBox!.x + handleBox!.width) {
+      expect(calendarBox!.y).toBeGreaterThanOrEqual(
+        handleBox!.y + handleBox!.height,
+      );
+      expect(
+        calendarBox!.y - (handleBox!.y + handleBox!.height),
+      ).toBeLessThanOrEqual(10);
+    }
     const up = frame.locator(".page.previous");
     await expect(up).toBeDisabled();
     await expect(up).toHaveCSS("opacity", "1");

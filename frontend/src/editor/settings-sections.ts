@@ -1,10 +1,8 @@
 import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
-import { DEFAULT_CAMERA_ONLY_CONFIG } from "../core/config";
 import type {
   CardConfig,
-  CameraOnlyConfig,
   PreviewPageConfig,
   RecordedMediaPlayerType,
 } from "../core/config";
@@ -123,9 +121,6 @@ interface RecordedMediaPlayerSettingsOptions extends CommonSectionOptions {
 }
 
 interface ReviewSettingsOptions extends CommonSectionOptions {
-  readonly onReviewDisplayChange: (
-    event: CustomEvent<SegmentedControlValueDetail>,
-  ) => void;
   readonly onActivityThumbnailOutlineModeChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -220,65 +215,6 @@ function takeoverOptions(
     { label: localize("filter.detections"), value: "detections" },
     { label: localize("editor.alert_detection_takeover_both"), value: "both" },
   ];
-}
-
-interface CameraOnlySettingsOptions {
-  readonly config: CardConfig | undefined;
-  readonly localize: LocalizeFunction;
-  readonly onCameraOnlyChange: (
-    key: keyof CameraOnlyConfig,
-    value: string,
-  ) => void;
-}
-export function renderCameraOnlySettings(options: CameraOnlySettingsOptions) {
-  const { config, localize, onCameraOnlyChange } = options;
-  const settings = config?.camera_only ?? DEFAULT_CAMERA_ONLY_CONFIG;
-  const renderChoice = (
-    key: keyof CameraOnlyConfig,
-    label: string,
-    choices: readonly SegmentedControlOption[],
-    description?: string,
-  ) =>
-    renderActivityClassificationMode(
-      `camera-only-${key.replaceAll("_", "-")}`,
-      label,
-      localize,
-      settings[key],
-      (event) => {
-        event.stopPropagation();
-        onCameraOnlyChange(key, event.detail.value);
-      },
-      choices,
-      description,
-    );
-  return html`
-    ${renderChoice(
-      "activity_carousel",
-      localize("editor.camera_only_activity"),
-      [
-        { value: "none", label: localize("editor.ptz_overlay_none") },
-        { value: "overlay", label: localize("editor.camera_only_overlay") },
-        { value: "outside", label: localize("editor.camera_only_outside") },
-      ],
-      localize("editor.camera_only_outside_help"),
-    )}
-    ${renderChoice("recent_alerts", localize("editor.camera_only_recent"), [
-      { value: "none", label: localize("editor.ptz_overlay_none") },
-      { value: "active", label: localize("editor.camera_only_active") },
-      { value: "all", label: localize("editor.camera_only_all") },
-    ])}
-    ${
-      settings.recent_alerts !== "none"
-        ? html`
-            <h4 class="segmented-setting-label">
-              ${localize("editor.camera_only_thumbnails")}
-            </h4>
-            ${renderChoice("recent_activity", localize("editor.camera_only_display"), takeoverOptions(localize))}
-            ${renderChoice("recent_alert_highlight", localize("editor.camera_only_highlight"), takeoverOptions(localize))}
-          `
-        : null
-    }
-  `;
 }
 
 interface PreviewPageSettingsOptions {
@@ -737,7 +673,6 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
         .value=${config?.event_history_days ?? DEFAULT_EVENT_HISTORY_DAYS}
         @wzc-number-stepper-change=${options.onEventHistoryDaysChange}
       ></wzc-number-stepper>
-      ${renderActivityClassificationMode("review-display", localize("editor.review_display"), localize, config?.review_display ?? "both", options.onReviewDisplayChange, takeoverOptions(localize))}
       ${renderActivityClassificationMode(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),
@@ -782,5 +717,3 @@ export function renderLayoutSettings(options: CommonSectionOptions) {
     ></${heightSelectorTag}>
   `;
 }
-
-export { renderCameraSettings } from "./camera-settings-section";

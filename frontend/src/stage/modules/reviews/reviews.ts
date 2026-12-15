@@ -1,9 +1,4 @@
-import { html, LitElement, type PropertyValues } from "lit";
-import { renderIcon } from "../../../ui/icons";
-import type {
-  PagedCarouselHandle,
-  PagedCarouselViewportChange,
-} from "../../../ui/paged-carousel.controller";
+import { LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
@@ -22,7 +17,6 @@ import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { MediaDateContext } from "../../media-date-context";
 import {
   REVIEWS_TAG,
-  PAGED_CAROUSEL_VIEWPORT_EVENT,
   DEFAULT_EVENT_HISTORY_DAYS,
   ACTIVITY_LIST_INTENT_EVENT,
   EXPORT_NAME_CLOSE_EVENT,
@@ -41,7 +35,6 @@ import {
 import {
   activityClassificationModeIncludes,
   type ActivityClassificationMode,
-  type ReviewDisplayMode,
 } from "../../../core/config";
 import type {
   HomeAssistantApi,
@@ -77,7 +70,7 @@ const reviewTrackingCloseEvent = unsafeStatic(REVIEW_TRACKING_CLOSE_EVENT);
 const reviewTrackingRetryEvent = unsafeStatic(REVIEW_TRACKING_RETRY_EVENT);
 
 /** Active-camera provider review activity presented as CameraOptics Reviews. */
-export class ReviewCollection extends LitElement {
+export class ReviewsModule extends LitElement {
   public static properties = {
     api: { attribute: false },
     activityFilter: { attribute: false },
@@ -87,13 +80,10 @@ export class ReviewCollection extends LitElement {
     displayObjectBadges: { attribute: false },
     displayZone: { attribute: false },
     historyDays: { attribute: false },
-    classification: { attribute: false },
     hoverPreviewEnabled: { attribute: false, type: Boolean },
     localize: { attribute: false },
     mediaDate: { attribute: false },
     presentation: { reflect: true },
-    recentScope: { attribute: false },
-    _recentPager: { state: true },
     roundedCorners: { attribute: false, type: Boolean },
     shadows: { attribute: false, type: Boolean },
     targetModuleId: { attribute: false },
@@ -107,17 +97,10 @@ export class ReviewCollection extends LitElement {
   public displayObjectBadges = true;
   public displayZone = true;
   public historyDays = DEFAULT_EVENT_HISTORY_DAYS;
-  public classification: ReviewDisplayMode = "both";
   public hoverPreviewEnabled = true;
   public localize: LocalizeFunction = englishLocalize;
   public mediaDate?: MediaDateContext;
-  public presentation: ActivityListPresentation | "recent-thumbnails" =
-    "standard";
-  public recentScope: "active" | "all" = "active";
-  private _recentPager?: PagedCarouselHandle;
-  private get _recent(): boolean {
-    return this.presentation === "recent-thumbnails";
-  }
+  public presentation: ActivityListPresentation = "standard";
   public roundedCorners = true;
   public shadows = true;
   public targetModuleId = "";
@@ -138,9 +121,9 @@ export class ReviewCollection extends LitElement {
   private _filteredLoadSignature = "";
   private readonly _filter = new ActivityFilterController(
     this,
-    () => (this._recent ? undefined : this.activityFilter),
-    () => (this._recent ? undefined : this.mediaDate),
-    () => (this._recent ? undefined : this.cameraSelection),
+    () => this.activityFilter,
+    () => this.mediaDate,
+    () => this.cameraSelection,
     () => this.targetModuleId,
     () => this.api?.locale,
     "reviews",
@@ -151,59 +134,24 @@ export class ReviewCollection extends LitElement {
       api: this.api,
       cameraSelection: this.cameraSelection,
       historyDays: this.historyDays,
-      classification:
-        this.classification === "both"
-          ? undefined
-          : this.classification === "alerts"
-            ? "alert"
-            : "detection",
-      selectedDate: this._recent ? undefined : this._filter.selectedDate(),
-      ...(this._recent ? { scope: this.recentScope } : {}),
+      selectedDate: this._filter.selectedDate(),
       targetModuleId: this.targetModuleId,
       timezone: resolvedHomeAssistantTimeZone(this.api?.locale),
     }),
-    (api, entity, options) =>
-      listReviews(api, entity, {
-        ...options,
-        ...(this.classification === "both"
-          ? {}
-          : {
-              classification:
-                this.classification === "alerts"
-                  ? ("alert" as const)
-                  : ("detection" as const),
-            }),
-      }),
+    listReviews,
     () =>
       this._toasts.error(this.localize("reviews.load_failed"), {
         key: "reviews-load-failed",
       }),
     "reviews",
-    (notification) =>
-      notification.review &&
-      !activityClassificationModeIncludes(
-        this.classification,
-        notification.review.classification,
-      )
-        ? undefined
-        : notification.review,
-    (state) =>
-      this._recent && this.recentScope === "all"
-        ? []
-        : this._recent
-          ? (state.activeReviews ?? []).filter((review) =>
-              activityClassificationModeIncludes(
-                this.classification,
-                review.classification,
-              ),
-            )
-          : (state.activeReviews ?? []),
+    (notification) => notification.review,
+    (state) => state.activeReviews ?? [],
   );
   private readonly _index = new ActiveCameraReviewIndexController(
     this,
     () => ({
       api: this.api,
-      cameraSelection: this._recent ? undefined : this.cameraSelection,
+      cameraSelection: this.cameraSelection,
       historyDays: this.historyDays,
       targetModuleId: this.targetModuleId,
     }),
@@ -233,28 +181,7 @@ export class ReviewCollection extends LitElement {
     (item) => this._activity.entityIdFor(item.id),
   );
 
-  public connectedCallback(): void {
-    super.connectedCallback();
-    this.addEventListener(
-      PAGED_CAROUSEL_VIEWPORT_EVENT,
-      this._receiveRecentPager as EventListener,
-    );
-  }
-  private readonly _receiveRecentPager = (
-    event: CustomEvent<PagedCarouselViewportChange>,
-  ): void => {
-    if (!this._recent) return;
-    event.stopPropagation();
-    this._recentPager = event.detail.handle;
-    this._recentPager?.setOrientation("horizontal");
-    this.requestUpdate();
-  };
   public disconnectedCallback(): void {
-    this.removeEventListener(
-      PAGED_CAROUSEL_VIEWPORT_EVENT,
-      this._receiveRecentPager as EventListener,
-    );
-    this._recentPager = undefined;
     this._clearPublishedDates();
     if (this._filteredLoadFrame !== undefined)
       cancelAnimationFrame(this._filteredLoadFrame);
@@ -267,7 +194,6 @@ export class ReviewCollection extends LitElement {
     const entityId = this._activity.activeEntityId;
     if (
       entityId &&
-      !this._recent &&
       this.activityFilter &&
       (this._publishedActivity !== this._activity.items ||
         this._publishedIndex !== this._index.items ||
@@ -295,14 +221,10 @@ export class ReviewCollection extends LitElement {
   }
 
   protected updated(): void {
-    if (!this._recent) this._scheduleFilteredLoading();
+    this._scheduleFilteredLoading();
   }
 
   private _publishAvailableDates(): void {
-    if (this._recent) {
-      this._clearPublishedDates();
-      return;
-    }
     const entityId = this._activity.activeEntityId;
     const context = this.mediaDate;
     if (
@@ -346,7 +268,6 @@ export class ReviewCollection extends LitElement {
     const state = this._filter.state;
     const signature = JSON.stringify([
       state.classification,
-      this.classification,
       state.reviewStatus,
       state.labels,
       state.zones,
@@ -374,10 +295,6 @@ export class ReviewCollection extends LitElement {
     const missingMatch = this._index.items.some(
       (review) =>
         !loaded.has(review.id) &&
-        activityClassificationModeIncludes(
-          this.classification,
-          review.classification,
-        ) &&
         this._filter.includesReview({
           classification: review.classification,
           labels: [...review.labels, ...review.sub_labels],
@@ -406,45 +323,32 @@ export class ReviewCollection extends LitElement {
   }
 
   protected render() {
-    const indexedItems = this._recent
-      ? []
-      : this._reviewIndex().filter(
-          (review) =>
-            activityClassificationModeIncludes(
-              this.classification,
-              review.classification,
-            ) &&
-            this._filter.includesReview({
-              classification: review.classification,
-              labels: [...review.labels, ...review.sub_labels],
-              reviewed: review.reviewed,
-              startTime: review.start_time,
-              zones: review.zones,
-            }),
-        );
+    const indexedItems = this._reviewIndex().filter((review) =>
+      this._filter.includesReview({
+        classification: review.classification,
+        labels: [...review.labels, ...review.sub_labels],
+        reviewed: review.reviewed,
+        startTime: review.start_time,
+        zones: review.zones,
+      }),
+    );
     const items = this._activity.items
-      .filter(
-        (review) =>
-          activityClassificationModeIncludes(
-            this.classification,
-            review.classification,
-          ) &&
-          (this._recent ||
-            this._filter.includesReview({
-              classification: review.classification,
-              labels: [...review.labels, ...review.sub_labels],
-              reviewed: review.reviewed,
-              startTime: review.start_time,
-              zones: review.zones,
-            })),
+      .filter((review) =>
+        this._filter.includesReview({
+          classification: review.classification,
+          labels: [...review.labels, ...review.sub_labels],
+          reviewed: review.reviewed,
+          startTime: review.start_time,
+          zones: review.zones,
+        }),
       )
       .map((review) => this._listItem(review));
-    const content = staticHtml`
+    return staticHtml`
       <wzc-activity-list
         .displayObjectBadges=${this.displayObjectBadges}
         .displayTypeBadges=${this.displayEventTypeBadges}
         .displayZone=${this.displayZone}
-        .emptyKey=${this._recent ? "reviews.recent_alerts_empty" : "reviews.empty"}
+        .emptyKey=${"reviews.empty"}
         .estimatedDayCount=${activityDates(indexedItems, this.api?.locale).length}
         .estimatedItemCount=${indexedItems.length}
         .hasMore=${this._activity.hasMore}
@@ -455,46 +359,16 @@ export class ReviewCollection extends LitElement {
         .loadingKey=${"reviews.loading"}
         .locale=${this.api?.locale}
         .localize=${this.localize}
-        .presentation=${this._recent ? "thumbnail" : this.presentation}
-        .thumbnailShape=${this._recent ? "square" : "landscape"}
+        .presentation=${this.presentation}
         .resolveUrl=${this.api?.resolveUrl}
         .roundedCorners=${this.roundedCorners}
         .selectedDate=${this._filter.selectedDate()}
         .shadows=${this.shadows}
         @${activityListIntentEvent}=${this._handleActivityIntent}
-      ></wzc-activity-list>`;
-    return staticHtml`
-      ${
-        this._recent
-          ? html`<section
-              class="recent-strip"
-              aria-label=${this.localize("reviews.recent_alerts")}
-            >
-              <button
-                class="recent-page"
-                aria-label=${this.localize("carousel.previous")}
-                title=${this.localize("carousel.previous")}
-                ?disabled=${!this._recentPager?.previous}
-                @click=${() => this._recentPager?.page(-1)}
-              >
-                ${renderIcon("chevronLeft")}
-              </button>
-              ${content}
-              <button
-                class="recent-page"
-                aria-label=${this.localize("carousel.next")}
-                title=${this.localize("carousel.next")}
-                ?disabled=${!this._recentPager?.next}
-                @click=${() => this._recentPager?.page(1)}
-              >
-                ${renderIcon("chevronRight")}
-              </button>
-            </section>`
-          : content
-      }
+      ></wzc-activity-list>
       <wzc-review-analysis-dialog
         .analysis=${this._analysis}
-        .centered=${this._recent || this.presentation === "thumbnail"}
+        .centered=${this.presentation === "thumbnail"}
         .localize=${this.localize}
         .locale=${this.api?.locale}
         @wzc-review-analysis-close=${this._closeAnalysis}
@@ -529,9 +403,8 @@ export class ReviewCollection extends LitElement {
             analysisTitle: review.analysis_title,
           }
         : {}),
-      cameraLabel: this._recent
-        ? (this._activity.cameraLabelFor(review.id) ?? review.camera)
-        : this._activity.activeEntityIds.length > 1
+      cameraLabel:
+        this._activity.activeEntityIds.length > 1
           ? review.camera
           : (this._activity.activeCameraLabel ?? review.camera),
       cameraBadgeLabel:
@@ -547,8 +420,7 @@ export class ReviewCollection extends LitElement {
       exportPending: this._exports.isPending(review.id),
       ...this._exports.feedback(review.id),
       hoverPreviewUrl:
-        this._recent ||
-        (this.hoverPreviewEnabled && this.presentation !== "thumbnail")
+        this.hoverPreviewEnabled && this.presentation !== "thumbnail"
           ? review.preview_url
           : null,
       id: review.id,
@@ -784,11 +656,11 @@ function activityDates(
 }
 
 if (!customElements.get(REVIEWS_TAG)) {
-  customElements.define(REVIEWS_TAG, ReviewCollection);
+  customElements.define(REVIEWS_TAG, ReviewsModule);
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [REVIEWS_TAG]: ReviewCollection;
+    [REVIEWS_TAG]: ReviewsModule;
   }
 }

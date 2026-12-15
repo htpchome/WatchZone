@@ -157,7 +157,6 @@ export class ActivityList extends LitElement {
     locale: { attribute: false },
     localize: { attribute: false },
     presentation: { reflect: true },
-    thumbnailShape: { attribute: false },
     resolveUrl: { attribute: false },
     reviewTiles: { attribute: false, type: Boolean },
     roundedCorners: { attribute: false, type: Boolean },
@@ -179,7 +178,6 @@ export class ActivityList extends LitElement {
   public locale?: HomeAssistantLocale;
   public localize: LocalizeFunction = englishLocalize;
   public presentation: ActivityListPresentation = "standard";
-  public thumbnailShape: "landscape" | "square" = "landscape";
   public resolveUrl?: (path: string) => string;
   public reviewTiles = false;
   public roundedCorners = true;
@@ -268,21 +266,9 @@ export class ActivityList extends LitElement {
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("items")) return;
-    const previous =
-      (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [];
-    this._captureScrollAnchor(previous);
-    const previousById = new Map(previous.map((item) => [item.id, item]));
-    for (const item of this.items) {
-      const old = previousById.get(item.id);
-      if (!old || old.revision === item.revision) continue;
-      for (const url of [item.thumbnailUrl, item.snapshotUrl]) {
-        if (!url || (url !== old.thumbnailUrl && url !== old.snapshotUrl))
-          continue;
-        const key = mediaKey(item, url);
-        if (!old.inProgress && !this._failedMedia.has(key)) continue;
-        this._thumbnailRecovery.refresh(key, this.resolveUrl?.(url) ?? url);
-      }
-    }
+    this._captureScrollAnchor(
+      (changed.get("items") as readonly ActivityListItem[] | undefined) ?? [],
+    );
   }
 
   protected updated(changed: Map<PropertyKey, unknown>): void {
@@ -317,7 +303,6 @@ export class ActivityList extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
-
     for (const item of this.items) {
       for (const url of [item.thumbnailUrl, item.snapshotUrl]) {
         if (url && this._failedMedia.has(mediaKey(item, url)))
@@ -367,7 +352,6 @@ export class ActivityList extends LitElement {
     return html`<section
         class=${[
           "viewport",
-          this.thumbnailShape === "square" ? "thumbnail-square" : "",
           this.presentation === "thumbnail"
             ? "thumbnail-presentation"
             : this.presentation,
@@ -578,15 +562,13 @@ export class ActivityList extends LitElement {
       ${this._renderThumbnail(item, previewUrl, duration, index)}
       ${
         this.presentation === "thumbnail"
-          ? this.thumbnailShape === "square"
-            ? nothing
-            : html`<footer class="thumbnail-footer">
-                  <span title=${thumbnailLabel}>${thumbnailLabel}</span>
-                  <time datetime=${start.toISOString()}
-                    >${formatHomeAssistantTime(start, this.locale)}</time
-                  >
-                </footer>
-                ${this._renderAnalysis(item)}`
+          ? html`<footer class="thumbnail-footer">
+                <span title=${thumbnailLabel}>${thumbnailLabel}</span>
+                <time datetime=${start.toISOString()}
+                  >${formatHomeAssistantTime(start, this.locale)}</time
+                >
+              </footer>
+              ${this._renderAnalysis(item)}`
           : this._renderStandardContent(
               item,
               start,
@@ -604,32 +586,31 @@ export class ActivityList extends LitElement {
     duration: number,
     index: number,
   ) {
-    const source = previewUrl;
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
           ${renderIcon("camera")}
         </div>
         ${
-          source
+          previewUrl
             ? html`<img
-                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, source!)) || this._thumbnailRecovery.url(mediaKey(item, source!)) ? " loaded" : ""}`}
+                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
                 loading=${this.presentation === "thumbnail" && index < 4 ? "eager" : "lazy"}
                 fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
-                src=${this._thumbnailRecovery.url(mediaKey(item, source!)) ?? this.resolveUrl?.(source!) ?? source}
+                src=${this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ?? this.resolveUrl?.(previewUrl) ?? previewUrl}
                 alt=""
                 @load=${() => {
-                  this._loadedMedia.add(mediaKey(item, source!));
+                  this._loadedMedia.add(mediaKey(item, previewUrl));
                   this.requestUpdate();
                 }}
                 @error=${(event: Event) =>
-                  this._mediaFailed(event, item, source!, true)}
+                  this._mediaFailed(event, item, previewUrl, true)}
               />`
             : nothing
         }
-        ${this.thumbnailShape === "square" ? nothing : html`<span class="duration">${formatDuration(duration, this.locale)}</span>`}
+        <span class="duration">${formatDuration(duration, this.locale)}</span>
         ${
-          item.inProgress && this.thumbnailShape !== "square"
+          item.inProgress
             ? html`<span class="in-progress"
                 >${this.localize("reviews.progress")}</span
               >`

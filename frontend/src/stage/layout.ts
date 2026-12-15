@@ -59,7 +59,6 @@ export interface StageGridArea {
 }
 
 export interface StagePlacement {
-  readonly surface?: "card-footer";
   readonly grid: StageGridArea;
   readonly node: StageContainerNode | StageModuleNode | StageStackNode;
 }
@@ -97,7 +96,6 @@ export interface StageStackNode {
   readonly kind: "stack";
   readonly navigation?: { readonly icon: string; readonly labelKey: string };
   readonly presentation?: "tabs" | "carousel";
-  readonly carouselPlacement?: "overlay" | "outside";
   readonly targetModuleId?: string;
 }
 
@@ -271,7 +269,7 @@ function validateFlowEntries(
 function validateVariant(value: unknown, name: StageVariantName): StageVariant {
   const source = objectValue(value, `variant.${name}`);
   const ids = new Set<string>();
-  const root = validateContainer(source.root, ids, true);
+  const root = validateContainer(source.root, ids);
   const nodes = stageNodes(root.children);
   const cameras = new Set(
     nodes
@@ -306,7 +304,6 @@ function validateVariant(value: unknown, name: StageVariantName): StageVariant {
 function validateContainer(
   value: unknown,
   ids: Set<string>,
-  cardRoot = false,
 ): StageContainerNode {
   const source = objectValue(value, "container");
   const id = uniqueId(source.id, ids);
@@ -317,7 +314,7 @@ function validateContainer(
   const rows = validateRows(source.rows);
   return {
     children: source.children.map((child) =>
-      validatePlacement(child, columns, rows.length, ids, cardRoot),
+      validatePlacement(child, columns, rows.length, ids),
     ),
     columns,
     id,
@@ -331,14 +328,8 @@ function validatePlacement(
   columns: number,
   rows: number,
   ids: Set<string>,
-  cardRoot = false,
 ): StagePlacement {
   const source = objectValue(value, "placement");
-  if (
-    source.surface !== undefined &&
-    (!cardRoot || source.surface !== "card-footer")
-  )
-    fail("placement.surface");
   const grid = objectValue(source.grid, "grid");
   const column = positiveInteger(grid.column, "grid.column");
   const columnSpan = positiveInteger(grid.columnSpan, "grid.columnSpan");
@@ -357,9 +348,6 @@ function validatePlacement(
       row,
       rowSpan,
     },
-    ...(source.surface === "card-footer"
-      ? { surface: "card-footer" as const }
-      : {}),
     node: validatePlacementNode(source.node, ids),
   };
 }
@@ -392,12 +380,6 @@ function validateStack(
   ) {
     fail(`stack.presentation:${id}`);
   }
-  if (
-    source.carouselPlacement !== undefined &&
-    (source.presentation !== "carousel" ||
-      !["overlay", "outside"].includes(String(source.carouselPlacement)))
-  )
-    fail(`carousel.placement:${id}`);
   if (source.presentation === "tabs" && source.children.length > 1)
     uniqueId(stackNavigationId(id), ids);
   if (source.presentation === "carousel") {
@@ -434,12 +416,6 @@ function validateStack(
             source.targetModuleId,
             "carousel.target",
           ),
-          ...(source.carouselPlacement !== undefined
-            ? {
-                carouselPlacement: source.carouselPlacement as
-                  "overlay" | "outside",
-              }
-            : {}),
         }
       : {}),
   };
