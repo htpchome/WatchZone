@@ -5,6 +5,18 @@ import { CARD_TYPE, DEFAULT_CARD_TITLE } from "../src/core/constants";
 import { toYamlCardConfig } from "../src/core/yaml-config";
 
 describe("CameraOptics YAML configuration manager", () => {
+  it("round-trips Left and omits the default Right overlay button position", () => {
+    const key = "live_media_player_overlay_buttons_position";
+    expect(normalizeCardConfig({})[key]).toBe("right");
+    expect(
+      toYamlCardConfig(normalizeCardConfig({ [key]: "right" })),
+    ).not.toHaveProperty(key);
+    const yaml = toYamlCardConfig(normalizeCardConfig({ [key]: "left" }));
+    expect(yaml[key]).toBe("left");
+    expect(normalizeCardConfig(yaml)[key]).toBe("left");
+    expect(() => normalizeCardConfig({ [key]: "center" })).toThrow(key);
+  });
+
   it("keeps the Camera Only carousel default implicit and round-trips alternate presentations", () => {
     const defaults = normalizeCardConfig({ stage_type: "camera_only" });
     expect(defaults.camera_only_carousel).toBe("overlay");

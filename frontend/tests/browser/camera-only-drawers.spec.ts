@@ -111,11 +111,7 @@ test("Side Drawer uses the camera opener and retains painted thumbnails when it 
     "true",
   );
   const tabCenter = (await frame.getByRole("tab").first().boundingBox())!;
-  for (const label of [
-    "Close",
-    "Open activity calendar",
-    "Open activity filters",
-  ]) {
+  for (const label of ["Open activity calendar", "Open activity filters"]) {
     const button = (await frame
       .getByRole("button", { name: label, exact: true })
       .boundingBox())!;
@@ -293,8 +289,8 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
       frame.locator(".panel").boundingBox(),
       frame.getByRole("tab").first().boundingBox(),
     ]);
-    expect(closeButton!.width).toBeCloseTo(36, 0);
-    expect(closeButton!.height).toBeCloseTo(36, 0);
+    expect(closeButton!.width).toBeCloseTo(44, 0);
+    expect(closeButton!.height).toBeCloseTo(44, 0);
     const pill = await grip.evaluate((element) => {
       const style = getComputedStyle(element, "::before");
       return {
@@ -308,8 +304,9 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
       expect(hitArea!.width).toBeGreaterThan(pill.width);
       expect(pill.width).toBe(4);
       expect(pill.height).toBeCloseTo(surface!.height * 0.53, 0);
-      expect(closeButton!.y + closeButton!.height).toBeLessThan(firstTab!.y);
-      expect(hitArea!.x + hitArea!.width).toBeLessThan(closeButton!.x);
+      expect(firstTab!.y - surface!.y).toBeCloseTo(44, 0);
+      expect(closeButton!.y + closeButton!.height).toBeCloseTo(firstTab!.y, 0);
+      expect(closeButton!.x).toBeCloseTo(hitArea!.x, 0);
     } else {
       await expect(
         frame.locator("footer.drawer-footer .drawer-close"),
@@ -356,5 +353,114 @@ for (const placement of ["side_drawer", "bottom_drawer"] as const) {
     await expect(reviewThumbnails(page).first()).toHaveClass(/loaded/);
     await close.click();
     await expect(frame.locator(".panel")).toBeHidden();
+  });
+}
+
+for (const direction of ["ltr", "rtl"] as const) {
+  test(`left live buttons mirror the Side Drawer and its Overlay fallback in ${direction}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 850 });
+    const frame = await installRecordings(page, {
+      cameraOnly: true,
+      cameraOnlyCarousel: "side_drawer",
+      dark: false,
+      reviewCount: 8,
+    });
+    const card = page.locator("camera-optics-card");
+    await card.evaluate((element, direction) => {
+      document.documentElement.dir = direction;
+      Object.assign(element.style, {
+        position: "absolute",
+        width: "600px",
+        left: "100px",
+      });
+      const card = element as HTMLElement & {
+        setConfig(config: unknown): void;
+      };
+      card.setConfig({
+        type: "custom:camera-optics-card",
+        stage_type: "camera_only",
+        camera_only_carousel: "side_drawer",
+        live_media_player_overlay_buttons_position: "left",
+        cameras: [
+          { entity_id: "camera.front", title: "Front porch" },
+          { entity_id: "camera.back", title: "Back porch" },
+        ],
+      });
+    }, direction);
+
+    await expect(frame).toHaveAttribute("side", "right");
+    await revealCameraControls(page);
+    const toggle = frame.locator(".handle");
+    const camera = cameraOn(page);
+    const right = (box: { x: number; width: number }) => box.x + box.width;
+    await expect
+      .poll(async () =>
+        Math.abs(
+          right((await toggle.boundingBox())!) -
+            right((await camera.boundingBox())!),
+        ),
+      )
+      .toBeLessThan(1);
+    await expect(toggle.locator("svg path")).toHaveAttribute(
+      "d",
+      iconPath("chevronRight")!,
+    );
+    await toggle.click();
+    await expect(frame).toHaveAttribute("effective-placement", "side_drawer");
+    const surface = frame.locator(".drawer-surface");
+    const grip = frame.locator(".swipe-handle");
+    const close = frame.locator(".drawer-close");
+    const panel = frame.locator(".panel");
+    await expect(frame.locator(".frame")).not.toHaveAttribute(
+      "data-moving",
+      "true",
+    );
+    const surfaceBox = (await surface.boundingBox())!;
+    expect(surfaceBox.x).toBeCloseTo(right((await camera.boundingBox())!), 0);
+    expect((await panel.boundingBox())!.x).toBeCloseTo(surfaceBox.x, 0);
+    expect(right((await close.boundingBox())!)).toBeCloseTo(
+      right(surfaceBox),
+      0,
+    );
+    const gripBox = (await grip.boundingBox())!;
+    expect(right(gripBox)).toBeCloseTo(right(surfaceBox), 0);
+    await expect(toggle.locator("svg path")).toHaveAttribute(
+      "d",
+      iconPath("chevronLeft")!,
+    );
+
+    const x = gripBox.x + gripBox.width / 2;
+    const y = gripBox.y + gripBox.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 115, y, { steps: 6 });
+    await page.mouse.up();
+    await expect(panel).toBeHidden();
+
+    await revealCameraControls(page);
+    await toggle.click();
+    await expect(frame).toHaveAttribute("effective-placement", "side_drawer");
+    await card.evaluate((element) => {
+      element.style.left = "590px";
+    });
+    await expect(frame).toHaveAttribute("effective-placement", "overlay");
+    await expect
+      .poll(async () =>
+        Math.abs(
+          right((await panel.boundingBox())!) -
+            right((await camera.boundingBox())!),
+        ),
+      )
+      .toBeLessThan(1);
+    await expect(toggle.locator("svg path")).toHaveAttribute(
+      "d",
+      iconPath("chevronRight")!,
+    );
+    const tabBox = (await frame
+      .getByRole("tab", { name: "Reviews" })
+      .boundingBox())!;
+    expect(right(tabBox)).toBeCloseTo((await panel.boundingBox())!.x, 0);
   });
 }

@@ -138,7 +138,7 @@ export class RecordedMediaDialogContent {
       >
         ${options.headerHandle}
         <button
-          class=${options.overlay ? "close wzc-icon-button" : "close"}
+          class=${options.overlay ? "close wzc-icon-button" : "close wzc-media-close"}
           type="button"
           title=${options.localize("media_player.close")}
           aria-label=${options.localize("media_player.close")}

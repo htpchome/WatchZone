@@ -530,6 +530,8 @@ export class CardEditor extends LitElement {
               onActivityHighlightModeChange:
                 this._handleActivityHighlightModeChange,
               onAlertTakeoverModeChange: this._handleAlertTakeoverModeChange,
+              onOverlayButtonsPositionChange:
+                this._handleOverlayButtonsPositionChange,
               onPtzOverlayControlChange: this._handlePtzOverlayControlChange,
               onSlideAdvanceTimeChange: this._handleSlideAdvanceTimeChange,
               onSlideTransitionChange: this._handleSlideTransitionChange,
@@ -2178,6 +2180,20 @@ export class CardEditor extends LitElement {
       normalizeCardConfig({
         ...this._config,
         stage_flow: { ...this._config.stage_flow, [profile]: next },
+      }),
+      true,
+    );
+  };
+
+  private readonly _handleOverlayButtonsPositionChange = (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ): void => {
+    const { value } = event.detail;
+    if (!this._config || (value !== "left" && value !== "right")) return;
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        live_media_player_overlay_buttons_position: value,
       }),
       true,
     );

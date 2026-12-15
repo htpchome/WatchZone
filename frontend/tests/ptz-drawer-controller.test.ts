@@ -39,6 +39,7 @@ it("retires positioning from the original shadow root after its host disconnects
     host,
     () => true,
     () => new DOMRect(20, 20, 700, 500),
+    () => "right",
     vi.fn(),
   );
   controller.hostUpdated();

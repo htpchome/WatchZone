@@ -27,6 +27,15 @@ const cameraPrivateStyles = css`
     --wzc-stage-resize-handle-visibility: hidden;
   }
 
+  :host([overlay-buttons-position="left"]) {
+    --wzc-live-controls-left: var(--wzc-camera-control-inline-inset);
+    --wzc-live-controls-right: auto;
+    --wzc-live-controls-overflow-left: calc(100% + var(--wzc-control-dock-gap));
+    --wzc-live-controls-overflow-right: auto;
+    --wzc-live-controls-safe-left: var(--wzc-safe-area-inset-left);
+    --wzc-live-controls-safe-right: 0px;
+  }
+
   .camera-carousel {
     container-type: inline-size;
     position: relative;

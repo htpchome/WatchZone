@@ -24,6 +24,7 @@ export class PtzDrawerController implements ReactiveController {
     private readonly _host: ReactiveControllerHost & HTMLElement,
     private readonly _open: () => boolean,
     private readonly _bounds: () => DOMRectReadOnly | undefined,
+    private readonly _side: () => "left" | "right",
     private readonly _close: (restoreFocus: boolean) => void,
   ) {
     this._layer = new PresentationLayerController(_host, this._position);
@@ -72,10 +73,13 @@ export class PtzDrawerController implements ReactiveController {
     const surface = element.querySelector<HTMLElement>(".drawer-surface");
     if (!surface) return;
     this._motion.stop();
+    const placement = element.dataset.placement;
     const hidden =
-      element.dataset.placement === "right"
-        ? "translateX(-100%)"
-        : "translateY(-100%)";
+      placement === "below"
+        ? "translateY(-100%)"
+        : placement === "left"
+          ? "translateX(100%)"
+          : "translateX(-100%)";
     const start = entering ? hidden : getComputedStyle(surface).transform;
     const target = open ? "translateX(0%)" : hidden;
     const generation = ++this._generation;
@@ -174,7 +178,11 @@ export class PtzDrawerController implements ReactiveController {
     const right = left + (viewport?.width ?? window.innerWidth) - 32;
     const bottom = top + (viewport?.height ?? window.innerHeight) - 32;
     const width = Math.min(320, right - left);
-    const outside = bounds.right + width <= right;
+    const side = this._side();
+    const outside =
+      side === "left"
+        ? bounds.left - width >= left
+        : bounds.right + width <= right;
     const visibleBottom = Math.max(top + 56, Math.min(bounds.bottom, bottom));
     const availableHeight = outside
       ? visibleBottom - top
@@ -185,9 +193,17 @@ export class PtzDrawerController implements ReactiveController {
       `${Math.min(400, availableHeight)}px`,
     );
     const height = element.getBoundingClientRect().height;
-    element.dataset.placement = outside ? "right" : "below";
+    const inlinePosition = outside
+      ? side === "left"
+        ? bounds.left - width
+        : bounds.right
+      : Math.min(
+          right - width,
+          Math.max(left, side === "left" ? bounds.left : bounds.right - width),
+        );
+    element.dataset.placement = outside ? side : "below";
     Object.assign(element.style, {
-      left: `${outside ? bounds.right : Math.max(left, bounds.right - width)}px`,
+      left: `${inlinePosition}px`,
       top: `${outside ? visibleBottom - height : bounds.bottom}px`,
     });
   };

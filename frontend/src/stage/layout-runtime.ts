@@ -14,6 +14,7 @@ import {
   CAMERA_PREVIEW_MODULE_TYPE,
 } from "../core/constants";
 import { StageLiveActivityRegistry } from "./live-activity-context";
+import type { LiveOverlayButtonsPosition } from "../core/config";
 import type { StageNavigationContext } from "./stage-navigation-context";
 import { CameraSessionContext } from "./camera-session-context";
 import { CameraSelectionContext } from "./camera-selection-context";
@@ -83,6 +84,7 @@ export class LayoutRuntime implements ReactiveController {
   #tabbedStacks = new Set<string>();
   #carousel?: CarouselStackController;
   #carouselLoading?: Promise<void>;
+  #overlayButtonsPosition: LiveOverlayButtonsPosition = "right";
   readonly #dateOwners = new Map<string, object>();
   readonly #moduleStackNavigation = new ModuleStackNavigationContext(
     (stackId, moduleId) => this.#showStackModule(stackId, moduleId),
@@ -171,12 +173,17 @@ export class LayoutRuntime implements ReactiveController {
     this.#syncActiveVariant();
   }
 
-  public setStageSet(designs: readonly unknown[], flow: unknown): void {
+  public setStageSet(
+    designs: readonly unknown[],
+    flow: unknown,
+    overlayButtonsPosition: LiveOverlayButtonsPosition = "right",
+  ): void {
     try {
       const catalog = validateStageCatalog(designs);
       const validatedFlow = validateStageFlow(flow, catalog);
       this.#catalog = catalog;
       this.#flow = validatedFlow;
+      this.#overlayButtonsPosition = overlayButtonsPosition;
       this.#liveActivity.retain(
         new Set(
           [...catalog.values()].flatMap((design) =>
@@ -354,6 +361,7 @@ export class LayoutRuntime implements ReactiveController {
             host: this._host,
             cameraSession: this.#cameraSession,
             navigation: this.#moduleStackNavigation,
+            overlayButtonsPosition: () => this.#overlayButtonsPosition,
             localize: (...parameters) => this.#localize(...parameters),
             changed: () => this.#syncActiveVariant(),
             renderRecord: (node, className) =>

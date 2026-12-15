@@ -194,6 +194,7 @@ describe("PTZ component", () => {
       }),
     ).toEqual({
       cameras: [{ entityId: "camera.front", provider: "frigate_go2rtc" }],
+      drawerSide: "right",
       initialState: "open",
       presentation: "overlay",
     });

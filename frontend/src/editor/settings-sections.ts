@@ -100,6 +100,9 @@ interface MinimalCameraSettingsOptions extends CommonSectionOptions {
 type MobileAndTouchSettingsOptions = CommonSectionOptions;
 
 interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
+  readonly onOverlayButtonsPositionChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
   readonly onActivityHighlightModeChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -548,6 +551,17 @@ export function renderLiveMediaPlayerSettings(
     { label: localize("editor.ptz_overlay_side_drawer"), value: "side_drawer" },
   ];
   return html`
+    ${renderSegmentedSetting(
+      "live-overlay-buttons-position",
+      localize("editor.overlay_buttons_position"),
+      localize,
+      config?.live_media_player_overlay_buttons_position ?? "right",
+      options.onOverlayButtonsPositionChange,
+      [
+        { label: localize("editor.position_left"), value: "left" },
+        { label: localize("editor.position_right"), value: "right" },
+      ],
+    )}
     ${renderSegmentedSetting(
       "alert-detection-highlight",
       localize("editor.alert_detection_highlight"),

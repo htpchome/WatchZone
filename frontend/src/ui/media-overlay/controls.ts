@@ -489,7 +489,10 @@ export class MediaControlsOverlay extends LitElement {
         mute.top - bounds.top + (mute.height - height) / 2,
       ),
     );
-    const left = Math.max(gap, mute.left - bounds.left - width - gap);
+    const inward = mute.left + mute.width / 2 < bounds.left + bounds.width / 2;
+    const left = inward
+      ? Math.min(bounds.width - width - gap, mute.right - bounds.left + gap)
+      : Math.max(gap, mute.left - bounds.left - width - gap);
     const topLayer = typeof panel.showPopover === "function";
     panel.style.position = topLayer ? "fixed" : "absolute";
     panel.style.height = `${height}px`;

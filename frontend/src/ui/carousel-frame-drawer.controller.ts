@@ -4,6 +4,7 @@ import { PresentationLayerController } from "./presentation-layer.controller";
 
 export type CarouselFramePlacement =
   "overlay" | "side_drawer" | "bottom_drawer";
+export type CarouselFrameSide = "left" | "right";
 
 const VIEWPORT_INSET = 8;
 const BOTTOM_DRAWER_HEIGHT = 248;
@@ -49,6 +50,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
   public constructor(
     private readonly _host: LitElement,
     private readonly _requested: () => CarouselFramePlacement,
+    private readonly _side: () => CarouselFrameSide,
     private readonly _open: () => boolean,
     private readonly _setPlacement: (placement: CarouselFramePlacement) => void,
     private readonly _dismiss: () => void,
@@ -102,8 +104,7 @@ export class CarouselFrameDrawerController implements ReactiveController {
       handle,
       id: event.pointerId,
       side,
-      direction:
-        side && getComputedStyle(this._host).direction !== "rtl" ? 1 : -1,
+      direction: side && this._side() === "left" ? 1 : -1,
       start: side ? event.clientX : event.clientY,
       extent: side ? geometry.width : geometry.height,
       distance: 0,
@@ -245,8 +246,8 @@ export class CarouselFrameDrawerController implements ReactiveController {
         frameStyle.getPropertyValue("--wzc-carousel-drawer-grip-hit-size"),
       );
       const width = panelWidth + edgeWidth + gripSize;
-      const rtl = frameStyle.direction === "rtl";
-      const available = rtl ? right - anchor.right : anchor.left - left;
+      const opensRight = this._side() === "right";
+      const available = opensRight ? right - anchor.right : anchor.left - left;
       const drawerTop = Math.max(anchor.top, top);
       const height = Math.min(anchor.bottom, bottom) - drawerTop;
       const fits = width > 0 && width <= available && height > 0;
@@ -258,11 +259,11 @@ export class CarouselFrameDrawerController implements ReactiveController {
       }
       geometry = {
         placement: requested,
-        left: rtl ? anchor.right : anchor.left - width,
+        left: opensRight ? anchor.right : anchor.left - width,
         top: drawerTop,
         width,
         height,
-        start: rtl ? "translateX(-100%)" : "translateX(100%)",
+        start: opensRight ? "translateX(-100%)" : "translateX(100%)",
         docked: false,
       };
     } else {
@@ -287,7 +288,9 @@ export class CarouselFrameDrawerController implements ReactiveController {
       };
     }
 
-    const entering = this._geometry?.placement !== geometry.placement;
+    const entering =
+      this._geometry?.placement !== geometry.placement ||
+      this._geometry.start !== geometry.start;
     this._geometry = geometry;
     this._setPlacement(geometry.placement);
     if (frame.dataset.docked !== String(geometry.docked)) {

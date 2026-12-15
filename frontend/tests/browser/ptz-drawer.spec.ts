@@ -157,6 +157,30 @@ test("drawer falls below the camera and stops movement on Escape or playback", a
   await expect(drawer).toHaveCount(0);
 });
 
+test("left PTZ drawer attaches to the left edge and falls below that edge when space runs out", async ({
+  page,
+}) => {
+  await installPtz(page, ["Entrance"], "drawer");
+  const camera = page.locator("#fixture");
+  await camera.evaluate((el) => (el.style.left = "360px"));
+  await page.locator("wzc-ptz").evaluate((el) => {
+    (el as HTMLElement & { drawerSide: string }).drawerSide = "left";
+  });
+  await page.locator('button[data-control="wzc-ptz"]').click();
+  const drawer = page.locator(".ptz-drawer");
+  await expect(drawer).toHaveAttribute("data-placement", "left");
+  await expect(drawer).toBeVisible();
+  const outside = (await drawer.boundingBox())!;
+  expect(outside.x + outside.width).toBeCloseTo(360, 1);
+
+  await camera.evaluate((el) => (el.style.left = "20px"));
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(drawer).toHaveAttribute("data-placement", "below");
+  const below = (await drawer.boundingBox())!;
+  expect(below.x).toBeCloseTo(20, 1);
+  expect(below.y).toBeCloseTo(620, 1);
+});
+
 test("drawer keeps every preset reachable through its own scroller", async ({
   page,
 }) => {

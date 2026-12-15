@@ -8,6 +8,7 @@ import type { MediaRetentionPreference } from "../../../core/media-retention-pol
 import type {
   ActivityHighlightMode,
   AlertTakeoverMode,
+  LiveOverlayButtonsPosition,
   SlideAdvanceSeconds,
   SlideTransition,
 } from "../../../core/config";
@@ -28,6 +29,7 @@ export interface CameraModuleConfig {
   readonly activityHighlightMode: ActivityHighlightMode;
   readonly retentionPreference: MediaRetentionPreference;
   readonly roundedCorners: boolean;
+  readonly overlayButtonsPosition: LiveOverlayButtonsPosition;
   readonly shadowStyle: CameraShadowStyle;
   readonly slideAdvanceSeconds: SlideAdvanceSeconds;
   readonly transition: SlideTransition;
@@ -119,6 +121,7 @@ function updateCameraElement(
     context.stagePresentation === "wide-short";
   camera.stageConstrained = companionLandscape;
   camera.roundedCorners = companionLandscape || config.roundedCorners;
+  camera.overlayButtonsPosition = config.overlayButtonsPosition;
   camera.shadowStyle = companionLandscape ? "medium" : config.shadowStyle;
   camera.slideAdvanceSeconds = config.slideAdvanceSeconds;
   camera.transition = config.transition;
@@ -203,6 +206,8 @@ function validateCameraConfig(value: unknown): CameraModuleConfig {
     activityHighlightMode: source.activityHighlightMode,
     retentionPreference: source.retentionPreference,
     roundedCorners: source.roundedCorners,
+    overlayButtonsPosition:
+      source.overlayButtonsPosition === "left" ? "left" : "right",
     shadowStyle: source.shadowStyle,
     slideAdvanceSeconds: source.slideAdvanceSeconds,
     transition: source.transition,

@@ -114,6 +114,10 @@ export class CameraModule extends LitElement {
     retentionPreference: { attribute: false },
     preview: { attribute: false, type: Boolean },
     positioningPreview: { attribute: false, type: Boolean },
+    overlayButtonsPosition: {
+      attribute: "overlay-buttons-position",
+      reflect: true,
+    },
     roundedCorners: { attribute: false, type: Boolean },
     shadowStyle: { attribute: false },
     stageConstrained: {
@@ -185,6 +189,7 @@ export class CameraModule extends LitElement {
   public retentionPreference: MediaRetentionPreference = "automatic";
   public preview = false;
   public positioningPreview = false;
+  public overlayButtonsPosition: "left" | "right" = "right";
   public roundedCorners = true;
   public shadowStyle: CameraShadowStyle = "medium";
   public stageConstrained = false;

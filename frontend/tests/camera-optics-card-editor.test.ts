@@ -223,7 +223,7 @@ describe("camera-optics-card-editor", () => {
       "Use Theme for Video Background",
     );
     expect(videoBackground?.checked).toBe(false);
-    expect(liveMedia.childElementCount).toBe(7);
+    expect(liveMedia.childElementCount).toBe(8);
     expect(
       liveMedia.querySelector('[data-setting="alert-detection-highlight"]'),
     ).not.toBeNull();
@@ -1359,6 +1359,41 @@ describe("camera-optics-card-editor", () => {
       info?.shadowRoot?.querySelector(".timezone-copy a")?.getAttribute("href"),
     ).toBe("/profile/general");
   });
+
+  it.each(["full", "camera_only"])(
+    "places the live overlay buttons position first and saves Left in %s",
+    async (stage_type) => {
+      const editor = document.createElement(
+        "camera-optics-card-editor",
+      ) as CardEditor;
+      editor.setConfig({ type: CARD_TYPE, stage_type, title: "Camera" });
+      const changed = vi.fn();
+      editor.addEventListener("config-changed", changed);
+      document.body.append(editor);
+      await editor.updateComplete;
+
+      const section = await openEditorSection(editor, "live-media-player");
+      const selector =
+        section.firstElementChild!.querySelector<SegmentedControl>(
+          '[data-setting="live-overlay-buttons-position"]',
+        )!;
+      await selector.updateComplete;
+      expect(selector.label).toBe("Live Media Player Overlay Buttons Position");
+      expect(selector.options).toEqual([
+        { label: "Left", value: "left" },
+        { label: "Right", value: "right" },
+      ]);
+      expect(selector.value).toBe("right");
+      selector
+        .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="left"]')!
+        .click();
+      await editor.updateComplete;
+      expect(selector.value).toBe("left");
+      expect(changed.mock.calls.at(-1)?.[0].detail.config).toMatchObject({
+        live_media_player_overlay_buttons_position: "left",
+      });
+    },
+  );
 
   it("defaults camera activity highlighting to both and saves an opt-out", async () => {
     const editor = document.createElement(

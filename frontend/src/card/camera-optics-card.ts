@@ -583,7 +583,11 @@ export class DashboardCard extends LitElement {
     const { designs, flow } = stageCatalog.createBuiltInStageSet(
       activeDeviceAppearanceConfig(config, CLIENT_PROFILE.isPhone),
     );
-    this._layoutRuntime.setStageSet(designs, flow);
+    this._layoutRuntime.setStageSet(
+      designs,
+      flow,
+      config.live_media_player_overlay_buttons_position,
+    );
   }
 
   private readonly _handleConnectionDisconnected: HomeAssistantConnectionEventListener =

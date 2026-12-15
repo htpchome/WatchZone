@@ -8,6 +8,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { BADGE_TAG } from "../core/constants";
 import type { LocalizeFunction } from "../core/localization";
 import "./badge";
+import type { Badge } from "./badge";
 import {
   OwnedMotion,
   reducedMotionRequested,
@@ -26,6 +27,7 @@ export class MediaSourceStatusController implements ReactiveController {
   private readonly _visibility = new VisibilityMotion();
   private readonly _spinner = new OwnedMotion();
   private _spinnerElement?: HTMLElement;
+  private _spinnerGeneration = 0;
   public constructor(
     private readonly _host: ReactiveControllerHost & { renderRoot: ParentNode },
     private readonly _selector = ".source-indicator",
@@ -50,8 +52,7 @@ export class MediaSourceStatusController implements ReactiveController {
 
   public hostUpdated(): void {
     const badge =
-      this._host.renderRoot.querySelector<HTMLElement>(this._selector) ??
-      undefined;
+      this._host.renderRoot.querySelector<Badge>(this._selector) ?? undefined;
     this._visibility.update(
       badge,
       badge?.classList.contains("visible") ?? false,
@@ -61,14 +62,26 @@ export class MediaSourceStatusController implements ReactiveController {
     if (spinner === this._spinnerElement) return;
     this._spinner.cancel();
     this._spinnerElement = spinner;
-    if (spinner && !reducedMotionRequested())
-      this._spinner.start(
-        spinner,
-        { transform: ["rotate(0deg)", "rotate(360deg)"] },
-        { duration: 0.8, ease: "linear", repeat: Infinity },
-      );
+    const generation = ++this._spinnerGeneration;
+    if (!spinner || !badge) return;
+    // The slotted spinner has no rendered box until the Badge renders.
+    void badge.updateComplete.then(() => {
+      if (generation !== this._spinnerGeneration || !spinner.isConnected)
+        return;
+      if (!spinner.getClientRects().length) {
+        this._spinnerElement = undefined;
+        return;
+      }
+      if (!reducedMotionRequested())
+        this._spinner.start(
+          spinner,
+          { transform: ["rotate(0deg)", "rotate(360deg)"] },
+          { duration: 0.8, ease: "linear", repeat: Infinity },
+        );
+    });
   }
   public hostDisconnected(): void {
+    this._spinnerGeneration += 1;
     this._visibility.disconnect();
     this._spinner.cancel();
     this._spinnerElement = undefined;

@@ -15,6 +15,7 @@ export async function installRecordings(
     roundedCorners?: boolean;
     cameraOnly?: boolean;
     cameraOnlyCarousel?: "none" | "overlay" | "side_drawer" | "bottom_drawer";
+    liveControlsPosition?: "left" | "right";
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
     takeover?: boolean;
@@ -127,6 +128,7 @@ export async function installRecordings(
       card_height_mode: "auto",
       stage_type: options.cameraOnly ? "camera_only" : "full",
       camera_only_carousel: options.cameraOnlyCarousel,
+      live_media_player_overlay_buttons_position: options.liveControlsPosition,
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
       recorded_media_player_type: options.playerType ?? "draggable",
       camera_switcher_overlay: options.cameraSwitcher ?? false,

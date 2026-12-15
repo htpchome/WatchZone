@@ -13600,7 +13600,21 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).toBeLessThanOrEqual(48);
   await liveMedia.locator("summary").click();
   const selectionBars = liveMedia.locator("wzc-segmented-control");
-  await expect(selectionBars).toHaveCount(5);
+  await expect(selectionBars).toHaveCount(6);
+  await expect(selectionBars.first()).toHaveAttribute(
+    "data-setting",
+    "live-overlay-buttons-position",
+  );
+  const overlayButtonsPosition = selectionBars.first().getByRole("radiogroup", {
+    name: "Live Media Player Overlay Buttons Position",
+  });
+  await expect(overlayButtonsPosition.getByRole("radio")).toHaveText([
+    "Left",
+    "Right",
+  ]);
+  await expect(
+    overlayButtonsPosition.getByRole("radio", { name: "Right" }),
+  ).toHaveAttribute("aria-checked", "true");
   const activityHighlight = liveMedia.locator(
     '[data-setting="alert-detection-highlight"]',
   );

@@ -488,6 +488,7 @@ function hydrateModule(
         ? "reduced_bandwidth"
         : "automatic",
       roundedCorners: config.camera_rounded_corners,
+      overlayButtonsPosition: config.live_media_player_overlay_buttons_position,
       shadowStyle: config.camera_shadows ? "medium" : "none",
       transition: config.slide_transition,
       slideAdvanceSeconds: config.slide_advance_time,
@@ -603,6 +604,7 @@ function hydrateCameraComponent(
           config: {
             cameras,
             initialState: "closed",
+            drawerSide: config.live_media_player_overlay_buttons_position,
             presentation:
               config.ptz_overlay_control === "side_drawer"
                 ? "drawer"

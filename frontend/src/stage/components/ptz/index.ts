@@ -6,6 +6,7 @@ import type { PtzComponent } from "./ptz";
 import type { PtzCameraSource } from "./session.controller";
 import {
   PTZ_CONTROL_ROTATIONS,
+  type LiveOverlayButtonsPosition,
   type PtzControlRotation,
 } from "../../../core/config";
 
@@ -13,6 +14,7 @@ export interface PtzComponentConfig {
   readonly cameras: readonly PtzCameraSource[];
   readonly initialState: "closed" | "open";
   readonly presentation: "overlay" | "panel" | "drawer";
+  readonly drawerSide: LiveOverlayButtonsPosition;
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -37,6 +39,7 @@ export const componentDefinition: ComponentDefinition<
         : config.initialState;
     ptz.localize = context.localize ?? englishLocalize;
     ptz.presentation = config.presentation;
+    ptz.drawerSide = config.drawerSide;
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null)
@@ -80,6 +83,7 @@ export const componentDefinition: ComponentDefinition<
     return {
       cameras: normalized,
       initialState: sourceConfig.initialState === "closed" ? "closed" : "open",
+      drawerSide: sourceConfig.drawerSide === "left" ? "left" : "right",
       presentation:
         sourceConfig.presentation === "panel"
           ? "panel"

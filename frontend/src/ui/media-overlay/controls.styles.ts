@@ -61,7 +61,11 @@ export const mediaControlsOverlayStyles = css`
   :host([live]) .control-group {
     position: absolute;
     inset-block: var(--wzc-camera-overlay-top-row-size) 0;
-    inset-inline-end: var(--wzc-camera-control-inline-inset);
+    left: var(--wzc-live-controls-left, auto);
+    right: var(
+      --wzc-live-controls-right,
+      var(--wzc-camera-control-inline-inset)
+    );
     inline-size: var(--wzc-control-size);
     justify-content: center;
   }
@@ -87,6 +91,15 @@ export const mediaControlsOverlayStyles = css`
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+  }
+
+  :host([live]) .overflow-actions {
+    inset-inline-end: auto;
+    left: var(--wzc-live-controls-overflow-left, auto);
+    right: var(
+      --wzc-live-controls-overflow-right,
+      calc(100% + var(--wzc-control-gap))
+    );
   }
 
   .volume-panel {
@@ -192,8 +205,16 @@ export const mediaControlsOverlayStyles = css`
     border-radius: 50%;
   }
 
-  :host([viewport-edge]) .control-group {
+  :host([viewport-edge]:not([live])) .control-group {
     margin-inline-end: env(safe-area-inset-right, 0px);
+  }
+
+  :host([live][viewport-edge]) .control-group {
+    margin-left: var(--wzc-live-controls-safe-left, 0px);
+    margin-right: var(
+      --wzc-live-controls-safe-right,
+      env(safe-area-inset-right, 0px)
+    );
   }
 
   @container media-tools (max-width: ${responsiveWidths.narrow}) {

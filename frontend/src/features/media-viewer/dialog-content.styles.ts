@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { mediaCloseButtonStyles } from "../../ui/controls/media-close-button.styles";
 
 export const recordedMediaDialogContentStyles = css`
   .header {
@@ -22,30 +23,7 @@ export const recordedMediaDialogContentStyles = css`
     white-space: nowrap;
   }
 
-  .close {
-    align-items: center;
-    appearance: none;
-    background: var(--wzc-recorded-media-close-background);
-    border: 0;
-    border-radius: 50%;
-    color: var(--wzc-recorded-media-close-color);
-    cursor: pointer;
-    display: inline-flex;
-    justify-content: center;
-    flex: none;
-    min-block-size: var(--wzc-recorded-media-close-size);
-    min-inline-size: var(--wzc-recorded-media-close-size);
-    padding: 0;
-  }
-
-  .close:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 1px;
-  }
-
-  .close ha-icon {
-    --mdc-icon-size: 1.5rem;
-  }
+  ${mediaCloseButtonStyles}
 
   .body {
     align-content: start;
@@ -110,12 +88,5 @@ export const recordedMediaDialogContentStyles = css`
 
   wzc-toast-region {
     z-index: 2;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .close:hover {
-      background: var(--wzc-recorded-media-close-hover-background);
-      color: var(--wzc-recorded-media-close-color);
-    }
   }
 `;

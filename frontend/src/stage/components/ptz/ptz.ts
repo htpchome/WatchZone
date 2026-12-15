@@ -54,6 +54,7 @@ export class PtzComponent extends LitElement {
     initialState: { attribute: false },
     localize: { attribute: false },
     presentation: { reflect: true },
+    drawerSide: { attribute: false },
     _presetsOpen: { state: true },
   };
 
@@ -80,6 +81,7 @@ export class PtzComponent extends LitElement {
       this._session.camera?.available === true &&
       !this._session.camera.recordedPlayback,
     () => this._session.camera?.getViewportRect?.(),
+    () => this.drawerSide,
     (restoreFocus) => {
       this._stop();
       this.expanded = false;
@@ -115,6 +117,7 @@ export class PtzComponent extends LitElement {
   public initialState: "closed" | "open" = "open";
   public localize: LocalizeFunction = englishLocalize;
   public presentation: "overlay" | "panel" | "drawer" = "overlay";
+  public drawerSide: "left" | "right" = "right";
 
   public connectedCallback(): void {
     super.connectedCallback();

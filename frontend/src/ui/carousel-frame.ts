@@ -10,12 +10,14 @@ import { ModalDialogInputController } from "./modal-dialog-input.controller";
 import { isIconName, renderIcon } from "./icons";
 import { roundButtonStyles } from "./controls/overlay-control.styles";
 import { toolbarActivityButtonStyles } from "./controls/toolbar-activity-button.styles";
+import { mediaCloseButtonStyles } from "./controls/media-close-button.styles";
 import { renderControlTooltip } from "./tooltip";
 import { controlTooltipStyles } from "./tooltip.styles";
 import { carouselFrameStyles } from "./carousel-frame.styles";
 import {
   CarouselFrameDrawerController,
   type CarouselFramePlacement,
+  type CarouselFrameSide,
 } from "./carousel-frame-drawer.controller";
 
 export type { CarouselFramePlacement } from "./carousel-frame-drawer.controller";
@@ -49,6 +51,7 @@ export class CarouselFrame extends LitElement {
     previousLabel: { attribute: false },
     nextLabel: { attribute: false },
     orientation: { reflect: true },
+    side: { reflect: true },
     placement: { attribute: false },
     _effectivePlacement: { state: true },
     _sideFits: { state: true },
@@ -65,6 +68,7 @@ export class CarouselFrame extends LitElement {
   public previousLabel = "";
   public nextLabel = "";
   public orientation: CarouselOrientation = "vertical";
+  public side: CarouselFrameSide = "left";
   public placement: CarouselFramePlacement = "overlay";
   private _effectivePlacement: CarouselFramePlacement = "overlay";
   private _reportedRequest?: CarouselFramePlacement;
@@ -74,6 +78,7 @@ export class CarouselFrame extends LitElement {
   private readonly _drawer = new CarouselFrameDrawerController(
     this,
     () => this.placement,
+    () => this.side,
     () => this.open,
     (placement) => this._updatePlacement(placement),
     () => this._close(),
@@ -157,7 +162,7 @@ export class CarouselFrame extends LitElement {
     const anchoredHandle = drawer || this.placement !== "overlay";
     const closeButton = drawer
       ? html`<button
-          class="drawer-close"
+          class="drawer-close wzc-media-close"
           type="button"
           aria-label=${this.dismissLabel || this.closeLabel}
           title=${this.dismissLabel || this.closeLabel}
@@ -222,7 +227,6 @@ export class CarouselFrame extends LitElement {
             class="edge"
             ?hidden=${!presented && (anchoredHandle || !this.handleVisible)}
           >
-            ${bottomDrawer ? nothing : closeButton}
             ${
               presented
                 ? html`
@@ -251,7 +255,7 @@ export class CarouselFrame extends LitElement {
               ? html`<footer class="drawer-footer">
                   ${swipeArea}${closeButton}
                 </footer>`
-              : swipeArea
+              : html`${swipeArea}${closeButton}`
           }
         </div>
       </div>
@@ -278,12 +282,13 @@ export class CarouselFrame extends LitElement {
       placement === "side_drawer" ||
       (placement === "overlay" && this.orientation === "vertical");
     const opensForward =
-      placement !== "side_drawer" && (placement !== "overlay" || inline);
+      placement === "side_drawer"
+        ? this.side === "right"
+        : placement === "bottom_drawer" || (inline && this.side === "left");
     const forward = this.open ? !opensForward : opensForward;
     return html`
       <button
         class="handle"
-        ?data-inline-direction=${inline}
         type="button"
         aria-expanded=${this.open}
         aria-label=${this.open ? this.closeLabel : this.openLabel}
@@ -364,6 +369,7 @@ export class CarouselFrame extends LitElement {
     );
   }
   public static styles = [
+    mediaCloseButtonStyles,
     ...roundButtonStyles,
     toolbarActivityButtonStyles,
     controlTooltipStyles,

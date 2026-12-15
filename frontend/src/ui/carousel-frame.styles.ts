@@ -54,11 +54,11 @@ export const carouselFrameStyles = css`
     gap: 4px;
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    left: 0;
     inline-size: var(--wzc-carousel-panel-size);
     box-sizing: border-box;
     padding: 4px;
-    border-inline-end: 1px solid var(--wzc-media-overlay-border-color);
+    border-right: 1px solid var(--wzc-media-overlay-border-color);
     background: var(--wzc-media-overlay-background);
     overflow: hidden;
     pointer-events: auto;
@@ -96,9 +96,6 @@ export const carouselFrameStyles = css`
     inline-size: 24px;
     block-size: 24px;
   }
-  .handle[data-inline-direction]:dir(rtl) svg {
-    transform: scaleX(-1);
-  }
   .page:disabled {
     cursor: default;
   }
@@ -108,7 +105,7 @@ export const carouselFrameStyles = css`
   .edge {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    left: 0;
     inline-size: var(--wzc-carousel-tab-width);
     pointer-events: none;
     display: grid;
@@ -119,12 +116,12 @@ export const carouselFrameStyles = css`
     scrollbar-width: none;
   }
   :host([open]) .edge:not(.opener) {
-    inset-inline-start: var(--wzc-carousel-panel-size);
+    left: var(--wzc-carousel-panel-size);
   }
   :host(:not([open])) .edge,
   .edge.opener {
     grid-template-rows: minmax(0, 1fr);
-    inset-inline-start: 0;
+    left: 0;
   }
   nav {
     display: grid;
@@ -133,7 +130,7 @@ export const carouselFrameStyles = css`
   .tab {
     min-block-size: var(--wzc-carousel-action-size);
     padding: 4px 2px;
-    border-inline-start: 0;
+    border-left: 0;
     border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
     font-size: var(--wzc-carousel-tab-font-size);
     white-space: nowrap;
@@ -164,7 +161,7 @@ export const carouselFrameStyles = css`
     display: grid;
     place-items: center;
     padding: 0;
-    border-inline-start: 0;
+    border-left: 0;
     border-radius: 0 var(--wzc-radius-medium) var(--wzc-radius-medium) 0;
   }
   .accessories {
@@ -201,9 +198,47 @@ export const carouselFrameStyles = css`
     outline-offset: -2px;
   }
   @media (hover: hover) and (pointer: fine) {
-    button:hover:not(:disabled) {
+    button:hover:not(:disabled, .drawer-close) {
       background: var(--wzc-media-overlay-hover-background);
     }
+  }
+  :host([side="right"]:not([orientation="horizontal"])) .panel {
+    left: auto;
+    right: 0;
+    border-left: 1px solid var(--wzc-media-overlay-border-color);
+    border-right: 0;
+  }
+  :host([side="right"]:not([orientation="horizontal"])) .edge {
+    left: auto;
+    right: 0;
+  }
+  :host([side="right"][open]:not([orientation="horizontal"]))
+    .edge:not(.opener) {
+    left: auto;
+    right: var(--wzc-carousel-panel-size);
+  }
+  :host([side="right"]:not([orientation="horizontal"])) :is(.tab, .handle) {
+    border-left: 1px solid var(--wzc-media-overlay-border-color);
+    border-right: 0;
+    border-radius: var(--wzc-radius-medium) 0 0 var(--wzc-radius-medium);
+  }
+  :host(
+      :not([orientation="horizontal"]):is(
+        [side="right"]:not(:dir(rtl)),
+        [side="left"]:dir(rtl)
+      )
+    )
+    .opener
+    .edge-actions,
+  :host(
+      [effective-placement="overlay"]:not([orientation="horizontal"]):is(
+          [side="right"]:not(:dir(rtl)),
+          [side="left"]:dir(rtl)
+        )
+    )
+    .edge-actions {
+    align-items: end;
+    align-content: end;
   }
   @container carousel-frame (max-width: calc(${responsiveWidths.wide} - 1px)) {
     .frame {
@@ -273,7 +308,7 @@ export const carouselFrameStyles = css`
     min-inline-size: var(--wzc-carousel-tab-width);
     border-radius: var(--wzc-radius-medium) var(--wzc-radius-medium) 0 0;
     border-block-end: 0;
-    border-inline-start: 1px solid var(--wzc-media-overlay-border-color);
+    border-left: 1px solid var(--wzc-media-overlay-border-color);
   }
   :host([orientation="horizontal"]) .edge-actions {
     block-size: auto;
@@ -404,23 +439,44 @@ export const carouselFrameStyles = css`
     grid-template-columns:
       var(--wzc-carousel-drawer-grip-hit-size) var(--wzc-carousel-tab-width)
       var(--wzc-carousel-panel-size);
+    --wzc-carousel-grip-column: 1;
+    --wzc-carousel-panel-column: 3;
     grid-template-rows: minmax(0, 1fr);
   }
-  :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-surface {
+  :host([effective-placement="side_drawer"][side="right"]) .drawer-surface {
     --wzc-carousel-drawer-radius: 0
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium))
       var(--wzc-carousel-camera-radius, var(--wzc-radius-medium)) 0;
   }
+  :host(
+      [effective-placement="side_drawer"]:is(
+        [side="right"]:not(:dir(rtl)),
+        [side="left"]:dir(rtl)
+      )
+    )
+    .drawer-surface {
+    grid-template-columns:
+      var(--wzc-carousel-panel-size) var(--wzc-carousel-tab-width)
+      var(--wzc-carousel-drawer-grip-hit-size);
+    --wzc-carousel-grip-column: 3;
+    --wzc-carousel-panel-column: 1;
+  }
   :host([effective-placement="side_drawer"]) .drawer-surface .panel {
-    grid-area: 1 / 3;
+    grid-area: 1 / var(--wzc-carousel-panel-column);
   }
   :host([effective-placement="side_drawer"]) .drawer-surface .edge {
     grid-area: 1 / 2;
-    grid-template-rows: max-content max-content minmax(0, 1fr);
+    grid-template-rows: max-content minmax(0, 1fr);
     box-sizing: border-box;
-    padding: 4px 0;
-    border-inline-end: 1px solid var(--wzc-color-border);
+    padding: 44px 0 4px;
+    border-right: 1px solid var(--wzc-color-border);
     gap: 4px;
+  }
+  :host([effective-placement="side_drawer"][side="right"])
+    .drawer-surface
+    .edge {
+    border-left: 1px solid var(--wzc-color-border);
+    border-right: 0;
   }
   .drawer-tabs {
     gap: var(--wzc-stage-stack-navigation-gap);
@@ -508,27 +564,6 @@ export const carouselFrameStyles = css`
     slot[name="accessories"]::slotted(*) {
     display: flex;
   }
-  .drawer-surface .drawer-close {
-    display: grid;
-    place-items: center;
-    border: 0;
-    background: transparent;
-    border-radius: var(--wzc-radius-pill);
-    color: var(--wzc-color-text-1);
-    flex: 0 0 auto;
-    inline-size: 36px;
-    block-size: 36px;
-    padding: 0;
-  }
-  .drawer-close svg {
-    inline-size: 20px;
-    block-size: 20px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .drawer-surface .drawer-close:hover {
-      background: var(--wzc-neutral-control-hover-background);
-    }
-  }
   .swipe-handle {
     display: grid;
     place-items: center;
@@ -545,10 +580,16 @@ export const carouselFrameStyles = css`
     content: "";
   }
   :host([effective-placement="side_drawer"]) .drawer-close {
-    justify-self: center;
+    grid-area: 1 / var(--wzc-carousel-grip-column);
+    align-self: start;
+    justify-self: left;
+    z-index: 1;
+  }
+  :host([effective-placement="side_drawer"][side="right"]) .drawer-close {
+    justify-self: right;
   }
   :host([effective-placement="side_drawer"]) .swipe-handle {
-    grid-area: 1 / 1;
+    grid-area: 1 / var(--wzc-carousel-grip-column);
   }
   :host([effective-placement="side_drawer"]) .swipe-handle::before {
     background: var(--wzc-color-border);
@@ -588,7 +629,8 @@ export const carouselFrameStyles = css`
     .frame[data-join-top]:not([data-moving])
     .drawer-clip::before {
     content: "";
-    inset-inline-start: 100%;
+    left: var(--wzc-carousel-join-left, 100%);
+    right: var(--wzc-carousel-join-right, auto);
     inset-block-start: 0;
     background: radial-gradient(
       circle at var(--wzc-carousel-side-corner) bottom,
@@ -600,7 +642,8 @@ export const carouselFrameStyles = css`
     .frame[data-join-bottom]:not([data-moving])
     .drawer-clip::after {
     content: "";
-    inset-inline-start: 100%;
+    left: var(--wzc-carousel-join-left, 100%);
+    right: var(--wzc-carousel-join-right, auto);
     inset-block-end: 0;
     background: radial-gradient(
       circle at var(--wzc-carousel-side-corner) top,
@@ -611,8 +654,10 @@ export const carouselFrameStyles = css`
   :host([effective-placement="side_drawer"]) .drawer-clip {
     --wzc-carousel-side-corner: right;
   }
-  :host([effective-placement="side_drawer"]:dir(rtl)) .drawer-clip {
+  :host([effective-placement="side_drawer"][side="right"]) .drawer-clip {
     --wzc-carousel-side-corner: left;
+    --wzc-carousel-join-left: auto;
+    --wzc-carousel-join-right: 100%;
   }
   :host([effective-placement="bottom_drawer"])
     .frame[data-join-bottom]:not([data-moving])

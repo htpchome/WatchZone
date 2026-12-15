@@ -32,6 +32,7 @@ interface CarouselStackOwner {
   readonly cameraSession: CameraSessionContext;
   readonly navigation: ModuleStackNavigationContext;
   readonly localize: LocalizeFunction;
+  readonly overlayButtonsPosition: () => "left" | "right";
   readonly changed: () => void;
   readonly renderRecord: (
     node: StageComponentNode | StageModuleNode,
@@ -120,6 +121,7 @@ export class CarouselStackController {
       class="stage-placement stage-carousel" data-layout-node=${node.id} data-media-touch-ignore
       style=${`${style};${carouselStackInlineStyles};--wzc-carousel-camera-radius:${radius}`}
       .placement=${node.carouselPlacement ?? "overlay"} .open=${open} .activeId=${activeId}
+      .side=${owner.overlayButtonsPosition() === "left" ? "right" : "left"}
       .handleVisible=${owner.cameraSession.session?.overlayVisible === true}
       @pointerenter=${this._interaction.handlePointerEnter}
       @pointerleave=${this._interaction.handlePointerLeave}
