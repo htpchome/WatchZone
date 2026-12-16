@@ -5,6 +5,29 @@ import { CARD_TYPE, DEFAULT_CARD_TITLE } from "../src/core/constants";
 import { toYamlCardConfig } from "../src/core/yaml-config";
 
 describe("CameraOptics YAML configuration manager", () => {
+  it("omits the All Cameras ribbon default and preserves Active Camera", () => {
+    const defaults = normalizeCardConfig({});
+    expect(toYamlCardConfig(defaults)).not.toHaveProperty("latest_ribbon_data");
+    const active = toYamlCardConfig(
+      normalizeCardConfig({ latest_ribbon_data: "active_camera" }),
+    );
+    expect(active.latest_ribbon_data).toBe("active_camera");
+    expect(normalizeCardConfig(active).latest_ribbon_data).toBe(
+      "active_camera",
+    );
+  });
+
+  it("omits focused ribbon thumbnails by default and preserves Standard", () => {
+    expect(toYamlCardConfig(normalizeCardConfig({}))).not.toHaveProperty(
+      "latest_ribbon_bounding_boxes",
+    );
+    const standard = toYamlCardConfig(
+      normalizeCardConfig({ latest_ribbon_bounding_boxes: false }),
+    );
+    expect(normalizeCardConfig(standard).latest_ribbon_bounding_boxes).toBe(
+      false,
+    );
+  });
   it("round-trips Left and omits the default Right overlay button position", () => {
     const key = "live_media_player_overlay_buttons_position";
     expect(normalizeCardConfig({})[key]).toBe("right");

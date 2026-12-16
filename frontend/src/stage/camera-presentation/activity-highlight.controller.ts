@@ -1,8 +1,8 @@
+import { activityClassificationModeIncludes } from "../activity/classification";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ACTIVITY_UPDATE_SUBSCRIBE_RETRY_MS } from "../../core/constants";
 import {
-  activityClassificationModeIncludes,
   type ActivityHighlightMode,
   type CameraLiveMode,
 } from "../../core/config";

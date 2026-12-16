@@ -7,7 +7,11 @@ import {
   LATEST_RIBBON_TAG,
 } from "../../../core/constants";
 import type { ReviewItem } from "../../../api/reviews";
-import type { LatestRibbonSize, ReviewDisplayMode } from "../../../core/config";
+import type {
+  LatestRibbonData,
+  LatestRibbonSize,
+  ReviewDisplayMode,
+} from "../../../core/config";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import {
   englishLocalize,
@@ -37,6 +41,8 @@ export class LatestRibbon extends LitElement {
     api: { attribute: false },
     cameraSelection: { attribute: false },
     classification: { attribute: false },
+    data: { attribute: false },
+    boundingBoxes: { attribute: false },
     historyDays: { attribute: false },
     hoverPreviewEnabled: { attribute: false },
     localize: { attribute: false },
@@ -50,6 +56,8 @@ export class LatestRibbon extends LitElement {
   public api?: HomeAssistantApi;
   public cameraSelection?: CameraSelectionContext;
   public classification: ReviewDisplayMode = "both";
+  public data: LatestRibbonData = "all_cameras";
+  public boundingBoxes = true;
   public historyDays = DEFAULT_EVENT_HISTORY_DAYS;
   public hoverPreviewEnabled = true;
   public localize: LocalizeFunction = englishLocalize;
@@ -75,9 +83,11 @@ export class LatestRibbon extends LitElement {
     this,
     () => ({
       api: this.api,
+      allCameras: this.data === "all_cameras",
       cameraSelection: this.cameraSelection,
       classification: this.classification,
       historyDays: this.historyDays,
+      minimumPageSize: this._columns,
       targetModuleId: this.targetModuleId,
     }),
     () => {
@@ -145,8 +155,12 @@ export class LatestRibbon extends LitElement {
         mediaEndTime: review.media_end_time,
         thumbnailUrl: review.thumbnail_url,
         snapshotUrl: review.snapshot_url,
-        annotatedSnapshotUrl: review.annotated_snapshot_url,
-        annotatedSnapshotCrop: review.annotated_snapshot_crop,
+        annotatedSnapshotUrl: this.boundingBoxes
+          ? review.annotated_snapshot_url
+          : undefined,
+        annotatedSnapshotCrop: this.boundingBoxes
+          ? review.annotated_snapshot_crop
+          : undefined,
         hoverPreviewUrl: this.hoverPreviewEnabled ? review.preview_url : null,
         objectLabels: [...review.labels, ...review.sub_labels],
         zones: review.zones,

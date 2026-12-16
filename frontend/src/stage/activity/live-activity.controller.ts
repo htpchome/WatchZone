@@ -1,7 +1,7 @@
+import { activityClassificationModeIncludes } from "./classification";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import {
-  activityClassificationModeIncludes,
   type ActivityHighlightMode,
   type AlertTakeoverMode,
 } from "../../core/config";

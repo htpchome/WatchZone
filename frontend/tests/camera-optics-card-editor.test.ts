@@ -1177,6 +1177,22 @@ describe("camera-optics-card-editor", () => {
       ribbonGroup.querySelector("h3#latest-ribbon-heading")?.textContent,
     ).toBe("Latest Ribbon");
     expect(ribbonGroup.previousElementSibling?.contains(selector)).toBe(true);
+    const ribbonData = ribbonGroup.querySelector<SegmentedControl>(
+      '[data-setting="latest-ribbon-data"]',
+    )!;
+    await ribbonData.updateComplete;
+    expect(ribbonData.label).toBe("Ribbon Data");
+    expect(ribbonData.value).toBe("all_cameras");
+    expect(ribbonData.options).toEqual([
+      { value: "active_camera", label: "Active Camera" },
+      { value: "all_cameras", label: "All Cameras" },
+    ]);
+    expect(ribbonGroup.querySelector("wzc-segmented-control")).toBe(ribbonData);
+    ribbonData
+      .shadowRoot!.querySelector<HTMLButtonElement>(
+        '[data-value="active_camera"]',
+      )!
+      .click();
     const ribbon = ribbonGroup.querySelector<SegmentedControl>(
       '[data-setting="latest-ribbon-position"]',
     )!;
@@ -1207,17 +1223,35 @@ describe("camera-optics-card-editor", () => {
       .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="small"]')!
       .click();
     await editor.updateComplete;
+    const ribbonStyle = ribbonGroup.querySelector<SegmentedControl>(
+      '[data-setting="latest-ribbon-style"]',
+    )!;
+    await ribbonStyle.updateComplete;
+    expect(ribbonStyle.label).toBe("Thumbnail Style");
+    expect(ribbonStyle.value).toBe("focused");
+    expect(ribbonStyle.options).toEqual([
+      { value: "focused", label: "Bounded Box" },
+      { value: "standard", label: "No Bounded Box" },
+    ]);
+    ribbonStyle
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="standard"]')!
+      .click();
+    await editor.updateComplete;
     expect(states.at(-1)).toMatchObject({
       camera_only_carousel: "bottom_drawer",
       latest_ribbon_position: "above",
+      latest_ribbon_data: "active_camera",
       latest_ribbon_size: "small",
+      latest_ribbon_bounding_boxes: false,
     });
     expect(dialog._cardConfig?.camera_only_carousel).toBe("overlay");
     expect(changed).not.toHaveBeenCalled();
     save.click();
     expect(dialog._cardConfig?.camera_only_carousel).toBe("bottom_drawer");
     expect(dialog._cardConfig?.latest_ribbon_position).toBe("above");
+    expect(dialog._cardConfig?.latest_ribbon_data).toBe("active_camera");
     expect(dialog._cardConfig?.latest_ribbon_size).toBe("small");
+    expect(dialog._cardConfig?.latest_ribbon_bounding_boxes).toBe(false);
 
     const reopened = document.createElement(
       "camera-optics-card-editor",
@@ -1238,6 +1272,11 @@ describe("camera-optics-card-editor", () => {
         '[data-setting="latest-ribbon-size"]',
       )?.value,
     ).toBe("small");
+    expect(
+      reopenedSection.querySelector<SegmentedControl>(
+        '[data-setting="latest-ribbon-style"]',
+      )?.value,
+    ).toBe("standard");
   });
 
   it.each(["full", "minimal_camera_only"])(

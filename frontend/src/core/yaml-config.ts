@@ -1,5 +1,6 @@
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
+  DEFAULT_DISABLED_CARD_FLAGS,
   DEFAULT_ENABLED_CARD_FLAGS,
   type CameraConfig,
   type CardConfig,
@@ -36,6 +37,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     ptz_overlay_control: "overlay",
     camera_only_carousel: "overlay",
     latest_ribbon_position: "none",
+    latest_ribbon_data: "all_cameras",
     latest_ribbon_size: "medium",
     recorded_media_player_type: "draggable",
     slide_transition: "slide",
@@ -43,33 +45,14 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     stage_type: "full",
   }))
     if (config[key] === value) delete yaml[key];
-  for (const key of [
-    "rounded_outer_corners_phone",
-    "outer_shadows_phone",
-    "outer_padding_phone",
-    "camera_rounded_corners_phone",
-    "camera_shadows_phone",
-    "camera_switcher_overlay",
-    "start_alert_takeover_on",
-    "use_theme_video_background",
-    "mobile_data_saving",
-  ] as const)
+  for (const key of DEFAULT_DISABLED_CARD_FLAGS)
     if (!config[key]) delete yaml[key];
   for (const key of [
     "camera_rounded_corners",
     "camera_shadows",
-    "display_event_type_badges",
-    "display_object_badges",
-    "display_zone",
-    "view_timelapse_on_thumbnail_hover",
     ...DEFAULT_ENABLED_CARD_FLAGS,
-    "preview_camera_rounded_corners",
-    "preview_camera_rounded_corners_phone",
-    "preview_camera_shadows",
-    "preview_camera_shadows_phone",
   ] as const)
     if (config[key] !== false) delete yaml[key];
-  if (config.edge_to_edge_phone) delete yaml.edge_to_edge_phone;
   const preview = Object.fromEntries(
     Object.entries(config.preview_page).filter(
       ([key, value]) =>

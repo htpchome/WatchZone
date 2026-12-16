@@ -177,6 +177,94 @@ test("Latest Ribbon is optional in Camera Only", async ({ page }) => {
   );
 });
 
+test("Latest Ribbon Standard uses the regular thumbnail even when a focused crop is available", async ({
+  page,
+}) => {
+  await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    latestRibbonPosition: "below",
+    annotatedSnapshot: "/history-thumbnail.svg?annotated=1",
+    annotatedSnapshotCrop: [0.1, 0.2, 0.25, 0.45],
+  });
+  const card = page.locator("camera-optics-card");
+  const image = card.locator("wzc-latest-ribbon img.thumbnail.loaded").first();
+  await expect(image).toHaveAttribute(
+    "src",
+    "/history-thumbnail.svg?annotated=1",
+  );
+  await card.evaluate((element) => {
+    (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
+      type: "custom:camera-optics-card",
+      stage_type: "camera_only",
+      latest_ribbon_position: "below",
+      latest_ribbon_bounding_boxes: false,
+      cameras: [
+        { entity_id: "camera.front", title: "Front porch" },
+        { entity_id: "camera.back", title: "Back porch" },
+      ],
+    });
+  });
+  await expect(image).toHaveAttribute("src", "/history-thumbnail.svg");
+  await expect(image).toHaveCSS("object-fit", "cover");
+  const box = (await image.boundingBox())!;
+  expect(box.width).toBeCloseTo(box.height, 0);
+});
+
+test("Latest Ribbon defaults to all cameras and can follow the active camera", async ({
+  page,
+}) => {
+  await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    latestRibbonPosition: "below",
+    backReviewCount: 1,
+  });
+  const card = page.locator("camera-optics-card");
+  const tiles = card.locator("wzc-latest-ribbon .tile");
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.first()).toHaveAttribute(
+    "data-activity-id",
+    "back-review-1",
+  );
+  await page.evaluate(() => {
+    (
+      window as unknown as {
+        recordingFixturePublishReview(camera: string): void;
+      }
+    ).recordingFixturePublishReview("back");
+  });
+  await expect(tiles.first()).toHaveAttribute(
+    "data-activity-id",
+    "new-back-review",
+  );
+  await expect(
+    tiles.first().getByRole("button", { name: /Back porch/ }),
+  ).toBeVisible();
+
+  await card.evaluate((element) => {
+    (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
+      type: "custom:camera-optics-card",
+      stage_type: "camera_only",
+      latest_ribbon_position: "below",
+      latest_ribbon_data: "active_camera",
+      cameras: [
+        { entity_id: "camera.front", title: "Front porch" },
+        { entity_id: "camera.back", title: "Back porch" },
+      ],
+    });
+  });
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.first()).toHaveAttribute("data-activity-id", "review-2");
+  await card.locator("wzc-camera").hover();
+  await card.getByRole("button", { name: "Next camera", exact: true }).click();
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.first()).toHaveAttribute(
+    "data-activity-id",
+    "new-back-review",
+  );
+});
+
 for (const [scenario, annotatedSnapshot, annotatedSnapshotCrop] of [
   ["missing", undefined, undefined],
   ["missing crop coordinates", "/history-thumbnail.svg?annotated=1", undefined],

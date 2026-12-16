@@ -33,6 +33,76 @@ describe("active camera activity controller", () => {
     vi.restoreAllMocks();
   });
 
+  it("combines the physical members of all camera selections without reloading on a slide change", async () => {
+    const selection = new CameraSelectionContext();
+    const owner = {};
+    const api = {} as HomeAssistantApi;
+    const now = Date.now() / 1000;
+    const fetch = vi.fn(async (_api: HomeAssistantApi, entityId: string) =>
+      page([
+        review({
+          id: entityId,
+          start_time: now - (entityId === "camera.secondary" ? 1 : 2),
+        }),
+      ]),
+    );
+    const controller = new ActiveCameraActivityController(
+      new TestHost(),
+      () => ({
+        api,
+        allCameras: true,
+        cameraSelection: selection,
+        historyDays: 5,
+        minimumPageSize: 13,
+        targetModuleId: "camera-module",
+      }),
+      fetch,
+      vi.fn(),
+      "reviews",
+    );
+    const items = [
+      { entityId: "camera.front", label: "Front" },
+      {
+        entityId: "group.back",
+        entityIds: ["camera.back", "camera.secondary"],
+        label: "Back group",
+      },
+    ];
+    controller.hostConnected();
+    selection.publish(
+      "camera-module",
+      owner,
+      { activeEntityId: "camera.front", items },
+      vi.fn(),
+    );
+    await vi.waitFor(() => expect(controller.items).toHaveLength(3));
+    expect(fetch.mock.calls.map(([, entityId]) => entityId)).toEqual([
+      "camera.front",
+      "camera.back",
+      "camera.secondary",
+    ]);
+    expect(fetch).toHaveBeenCalledWith(
+      api,
+      "camera.back",
+      expect.objectContaining({ limit: 13 }),
+    );
+    expect(controller.items[0]?.id).toBe("camera.secondary");
+    expect(controller.entityIdFor("camera.secondary")).toBe("camera.secondary");
+    selection.publish(
+      "camera-module",
+      owner,
+      {
+        activeEntityId: "camera.back",
+        activeEntityIds: ["camera.back", "camera.secondary"],
+        activeSelectionId: "group.back",
+        items,
+      },
+      vi.fn(),
+    );
+    expect(fetch).toHaveBeenCalledTimes(3);
+    controller.hostDisconnected();
+  });
+
   it("coalesces notification bursts without starving reconciliation", async () => {
     vi.useFakeTimers();
     let notify: (() => void) | undefined;

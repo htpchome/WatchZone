@@ -1,3 +1,4 @@
+import { activityClassificationModeIncludes } from "../../activity/classification";
 import { LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -29,7 +30,6 @@ import {
 } from "../../../core/activity-media";
 import { homeAssistantDateKey } from "../../../core/date-time";
 import {
-  activityClassificationModeIncludes,
   type ActivityClassificationMode,
   type ReviewDisplayMode,
 } from "../../../core/config";

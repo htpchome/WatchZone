@@ -1,3 +1,4 @@
+import { activityClassificationModeIncludes } from "../../activity/classification";
 import {
   cameraLabel,
   navigationPresentations,
@@ -21,7 +22,6 @@ import {
 } from "../../../core/constants";
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
-  activityClassificationModeIncludes,
   type CameraConfig,
   type PreviewPageConfig,
 } from "../../../core/config";

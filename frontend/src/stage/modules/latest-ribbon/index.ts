@@ -6,7 +6,11 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
-import type { LatestRibbonSize, ReviewDisplayMode } from "../../../core/config";
+import type {
+  LatestRibbonData,
+  LatestRibbonSize,
+  ReviewDisplayMode,
+} from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { LatestRibbon } from "./latest-ribbon";
 
@@ -14,6 +18,8 @@ interface LatestRibbonConfig {
   readonly targetModuleId: string;
   readonly historyDays: number;
   readonly classification: ReviewDisplayMode;
+  readonly data: LatestRibbonData;
+  readonly boundingBoxes: boolean;
   readonly hoverPreviewEnabled: boolean;
   readonly roundedCorners: boolean;
   readonly size: LatestRibbonSize;
@@ -55,6 +61,9 @@ export const moduleDefinition: ModuleDefinition<
       throw new Error("Latest Ribbon requires a valid Review classification.");
     const historyDays = source.historyDays ?? DEFAULT_EVENT_HISTORY_DAYS;
     const size = source.size ?? "medium";
+    const data = source.data ?? "all_cameras";
+    if (data !== "active_camera" && data !== "all_cameras")
+      throw new Error("Latest Ribbon requires a valid Review scope.");
     if (size !== "small" && size !== "medium" && size !== "large")
       throw new Error("Latest Ribbon requires a valid thumbnail size.");
     if (
@@ -67,6 +76,8 @@ export const moduleDefinition: ModuleDefinition<
       targetModuleId: source.targetModuleId,
       historyDays,
       classification,
+      data,
+      boundingBoxes: source.boundingBoxes !== false,
       hoverPreviewEnabled: source.hoverPreviewEnabled !== false,
       roundedCorners: source.roundedCorners !== false,
       size,

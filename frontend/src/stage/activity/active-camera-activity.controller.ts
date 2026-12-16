@@ -35,8 +35,10 @@ interface RetriableActivityItem {
 
 interface ActiveCameraActivityContext {
   readonly api?: HomeAssistantApi;
+  readonly allCameras?: boolean;
   readonly cameraSelection?: CameraSelectionContext;
   readonly historyDays: number;
+  readonly minimumPageSize?: number;
   readonly classification?: ActivityWindowOptions["classification"];
   readonly selectedDate?: string;
   readonly targetModuleId: string;
@@ -86,10 +88,12 @@ export class ActiveCameraActivityController<
   private _refreshTimer?: number;
   private readonly _retriedMedia = new Set<string>();
   private _subscribedSelection?: CameraSelectionContext;
+  private _subscribedAllCameras?: boolean;
   private _subscribedTarget = "";
   private _unsubscribe?: () => void;
   private _lastApiIdentity?: HomeAssistantApi["identity"];
   private _lastHistoryDays?: number;
+  private _lastPageSize = ACTIVITY_INITIAL_PAGE_SIZE;
   private _lastClassification?: ActivityWindowOptions["classification"];
   private _lastSelectedDate?: string;
   private _lastTimezone?: string;
@@ -208,11 +212,13 @@ export class ActiveCameraActivityController<
     }
     const selectionChanged =
       context.cameraSelection !== this._subscribedSelection ||
-      context.targetModuleId !== this._subscribedTarget;
+      context.targetModuleId !== this._subscribedTarget ||
+      context.allCameras !== this._subscribedAllCameras;
     if (selectionChanged) {
       this._unsubscribe?.();
       this._unsubscribe = undefined;
       this._subscribedSelection = context.cameraSelection;
+      this._subscribedAllCameras = context.allCameras;
       this._subscribedTarget = context.targetModuleId;
       this._activeEntityId = undefined;
       this._activeEntityIds = [];
@@ -237,14 +243,17 @@ export class ActiveCameraActivityController<
       }
     }
     const apiChanged = context.api?.identity !== this._lastApiIdentity;
+    const pageSize = initialPageSize(context.minimumPageSize);
     const queryChanged =
       apiChanged ||
       classificationChanged ||
+      pageSize > this._lastPageSize ||
       context.historyDays !== this._lastHistoryDays ||
       context.selectedDate !== this._lastSelectedDate ||
       context.timezone !== this._lastTimezone;
     this._lastApiIdentity = context.api?.identity;
     this._lastHistoryDays = context.historyDays;
+    this._lastPageSize = pageSize;
     this._lastSelectedDate = context.selectedDate;
     this._lastTimezone = context.timezone;
     if (apiChanged) this._recentItemsByScope.clear();
@@ -272,24 +281,31 @@ export class ActiveCameraActivityController<
         this._cameraLabelByEntityId.set(member.entityId, member.label);
       }
     }
-    this._pruneSelectionCaches(state);
-    const activeEntityId = state.activeEntityId;
+    const allCameras = this._subscribedAllCameras === true;
+    const selectionIds = allCameras
+      ? state.items.flatMap(({ entityId, entityIds }) =>
+          entityIds?.length ? entityIds : [entityId],
+        )
+      : state.activeEntityIds?.length
+        ? state.activeEntityIds
+        : [state.activeEntityId];
     const activeEntityIds = [
-      ...new Set(
-        (state.activeEntityIds?.length
-          ? state.activeEntityIds
-          : activeEntityId
-            ? [activeEntityId]
-            : []
-        ).filter(Boolean),
-      ),
+      ...new Set(selectionIds.filter((id): id is string => Boolean(id))),
     ];
     const scopeKey = activeEntityIds.join("\u0000");
-    const activeCameraLabel = state.items.find(
-      ({ entityId }) =>
-        entityId === (state.activeSelectionId ?? activeEntityId),
-    )?.label;
-    const selectionItems = this._selectionItems?.(state) ?? [];
+    this._pruneSelectionCaches(state, allCameras ? scopeKey : undefined);
+    const activeEntityId = allCameras
+      ? activeEntityIds[0]
+      : state.activeEntityId;
+    const activeCameraLabel = allCameras
+      ? undefined
+      : state.items.find(
+          ({ entityId }) =>
+            entityId === (state.activeSelectionId ?? activeEntityId),
+        )?.label;
+    const selectionItems = allCameras
+      ? []
+      : (this._selectionItems?.(state) ?? []);
     if (
       scopeKey === this._activeScopeKey &&
       activeCameraLabel === this._activeCameraLabel
@@ -302,9 +318,7 @@ export class ActiveCameraActivityController<
     const cameraChanged = scopeKey !== this._activeScopeKey;
     this._activeEntityId = activeEntityId;
     this._activeEntityIds = activeEntityIds;
-    if (activeCameraLabel !== undefined) {
-      this._activeCameraLabel = activeCameraLabel;
-    }
+    this._activeCameraLabel = activeCameraLabel;
     if (!cameraChanged) {
       this._host.requestUpdate();
       return;
@@ -315,7 +329,7 @@ export class ActiveCameraActivityController<
     this._stopUpdates();
     this._stopEmptyConfirmation();
     this._generation += 1;
-    if (scopeKey && this._itemsScopeKey !== scopeKey) {
+    if (this._itemsScopeKey !== scopeKey) {
       this.items = this._recentItemsByScope.get(scopeKey) ?? [];
       this._itemsScopeKey = scopeKey;
     }
@@ -360,7 +374,7 @@ export class ActiveCameraActivityController<
             bypassCache,
             historyDays: context.historyDays,
             classification: context.classification,
-            limit: ACTIVITY_INITIAL_PAGE_SIZE,
+            limit: initialPageSize(context.minimumPageSize),
             ...(context.selectedDate && context.timezone
               ? {
                   selectedDate: context.selectedDate,
@@ -381,12 +395,12 @@ export class ActiveCameraActivityController<
         throw failure?.reason;
       }
       const items = responses.flat();
+      if (generation !== this._generation || scopeKey !== this._activeScopeKey)
+        return;
       responses.forEach((response, index) => {
         const entityId = entityIds[index];
         if (entityId) this._rememberItemSources(entityId, response);
       });
-      if (generation !== this._generation || scopeKey !== this._activeScopeKey)
-        return;
       if (resetWindow) {
         results.forEach((result, index) => {
           const entityId = entityIds[index];
@@ -719,8 +733,12 @@ export class ActiveCameraActivityController<
     }
   }
 
-  private _pruneSelectionCaches(state: CameraSelectionState): void {
+  private _pruneSelectionCaches(
+    state: CameraSelectionState,
+    aggregateScope?: string,
+  ): void {
     const validScopes = new Set<string>();
+    if (aggregateScope) validScopes.add(aggregateScope);
     for (const item of state.items) {
       const entityIds = item.entityIds?.length
         ? [...new Set(item.entityIds.filter(Boolean))]
@@ -735,6 +753,10 @@ export class ActiveCameraActivityController<
     }
     this._pruneItemSources();
   }
+}
+
+function initialPageSize(minimum?: number): number {
+  return Math.min(500, Math.max(ACTIVITY_INITIAL_PAGE_SIZE, minimum ?? 0));
 }
 
 function mergeActivityItems<T extends ActiveCameraActivityItem>(

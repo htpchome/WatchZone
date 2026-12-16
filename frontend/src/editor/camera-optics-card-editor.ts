@@ -10,7 +10,6 @@ import {
   normalizeCardConfig,
   normalizeCardTitle,
   sanitizeCameraTitleInput,
-  sanitizeCardTitleInput,
   type AdditionalCameraLayout,
   type ActivityClassificationMode,
   type AlertTakeoverMode,
@@ -39,6 +38,7 @@ import {
   EDITOR_PREVIEW_DRAFT_EVENT,
   EDITOR_TAG,
   EDITOR_TEXT_PREVIEW_DELAY_MS,
+  MAX_CARD_TITLE_LENGTH,
   MAX_CAMERA_TITLE_LENGTH,
   MAX_CAMERAS,
   MAX_EVENT_HISTORY_DAYS,
@@ -53,6 +53,7 @@ import {
   type HomeAssistant,
 } from "../core/home-assistant";
 import { LocalizationController } from "../core/localization";
+import { sanitizePlainTextInput } from "../core/plain-text";
 import { ThemeProfileController } from "../core/theme-profile";
 import { toYamlCardConfig, type YamlCardConfig } from "../core/yaml-config";
 import { DEFAULT_PREVIEW_STAGE_ID, defaultStageFlow } from "../core/stage";
@@ -434,33 +435,10 @@ export class CardEditor extends LitElement {
             (settings) =>
               settings.renderCameraOnlySettings({
                 ...commonSettings,
-                onRibbonPositionChange: (latest_ribbon_position) => {
+                onConfigChange: (patch) => {
                   if (this._config)
                     this._applyDraft(
-                      normalizeCardConfig({
-                        ...this._config,
-                        latest_ribbon_position,
-                      }),
-                      true,
-                    );
-                },
-                onRibbonSizeChange: (latest_ribbon_size) => {
-                  if (this._config)
-                    this._applyDraft(
-                      normalizeCardConfig({
-                        ...this._config,
-                        latest_ribbon_size,
-                      }),
-                      true,
-                    );
-                },
-                onCarouselChange: (camera_only_carousel) => {
-                  if (this._config)
-                    this._applyDraft(
-                      normalizeCardConfig({
-                        ...this._config,
-                        camera_only_carousel,
-                      }),
+                      normalizeCardConfig({ ...this._config, ...patch }),
                       true,
                     );
                 },
@@ -1311,7 +1289,9 @@ export class CardEditor extends LitElement {
 
   private _updateTitleInput(event: Event, commitConfig: boolean): void {
     const input = event.currentTarget as InputElement;
-    const sanitized = sanitizeCardTitleInput(input.value);
+    const sanitized = sanitizePlainTextInput(input.value, {
+      maxLength: MAX_CARD_TITLE_LENGTH,
+    });
     if (input.value !== sanitized) input.value = sanitized;
     this._updateTitle(sanitized, commitConfig);
   }

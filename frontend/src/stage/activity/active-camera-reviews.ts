@@ -1,9 +1,7 @@
+import { activityClassificationModeIncludes } from "./classification";
 import type { ReactiveControllerHost } from "lit";
 import { listReviews, type ReviewItem } from "../../api/reviews";
-import {
-  activityClassificationModeIncludes,
-  type ReviewDisplayMode,
-} from "../../core/config";
+import { type ReviewDisplayMode } from "../../core/config";
 import { resolvedHomeAssistantTimeZone } from "../../core/date-time";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { CameraSelectionContext } from "../camera-selection-context";
@@ -11,9 +9,11 @@ import { ActiveCameraActivityController } from "./active-camera-activity.control
 
 interface ReviewActivityContext {
   readonly api?: HomeAssistantApi;
+  readonly allCameras?: boolean;
   readonly cameraSelection?: CameraSelectionContext;
   readonly classification: ReviewDisplayMode;
   readonly historyDays: number;
+  readonly minimumPageSize?: number;
   readonly selectedDate?: string;
   readonly targetModuleId: string;
 }

@@ -21,6 +21,13 @@ import {
 } from "./stage";
 
 export const DEFAULT_ENABLED_CARD_FLAGS = [
+  "preview_camera_rounded_corners",
+  "preview_camera_rounded_corners_phone",
+  "preview_camera_shadows",
+  "preview_camera_shadows_phone",
+  "display_event_type_badges",
+  "display_object_badges",
+  "display_zone",
   "camera_bar_rounded_corners",
   "camera_bar_rounded_corners_phone",
   "camera_bar_shadows",
@@ -37,6 +44,21 @@ export const DEFAULT_ENABLED_CARD_FLAGS = [
   "minimal_camera_show_pip_button",
   "minimal_camera_show_source_label",
   "minimal_camera_show_snapshot_button",
+  "view_timelapse_on_thumbnail_hover",
+  "latest_ribbon_bounding_boxes",
+  "edge_to_edge_phone",
+] as const;
+
+export const DEFAULT_DISABLED_CARD_FLAGS = [
+  "camera_rounded_corners_phone",
+  "camera_shadows_phone",
+  "camera_switcher_overlay",
+  "mobile_data_saving",
+  "outer_padding_phone",
+  "outer_shadows_phone",
+  "rounded_outer_corners_phone",
+  "start_alert_takeover_on",
+  "use_theme_video_background",
 ] as const;
 
 export interface LinkedLightConfig {
@@ -50,6 +72,7 @@ export type CameraOnlyCarousel =
   "none" | "overlay" | "side_drawer" | "bottom_drawer";
 export type LiveOverlayButtonsPosition = "left" | "right";
 export type LatestRibbonPosition = "none" | "above" | "below";
+export type LatestRibbonData = "active_camera" | "all_cameras";
 export type LatestRibbonSize = "small" | "medium" | "large";
 export type PtzOverlayControl = "none" | "overlay" | "side_drawer";
 export type SlideTransition = "none" | "slide" | "fade";
@@ -135,6 +158,8 @@ export interface CardConfig {
   readonly camera_switcher_overlay: boolean;
   readonly camera_only_carousel: CameraOnlyCarousel;
   readonly latest_ribbon_position: LatestRibbonPosition;
+  readonly latest_ribbon_data: LatestRibbonData;
+  readonly latest_ribbon_bounding_boxes: boolean;
   readonly latest_ribbon_size: LatestRibbonSize;
   readonly camera_bar_rounded_corners: boolean;
   readonly camera_bar_rounded_corners_phone: boolean;
@@ -196,13 +221,12 @@ export interface CardConfig {
   readonly [key: string]: unknown;
 }
 
-const explicitConfigKeys = new WeakMap<object, ReadonlySet<string>>();
+const explicitConfigKeys = new WeakMap<object, readonly string[]>();
+const ACTIVITY_CLASSIFICATION_MODES = ["off", "alerts", "detections", "both"];
 
 export function hasExplicitConfigKey(value: unknown, key: string): boolean {
   if (typeof value !== "object" || value === null) return false;
-  return (explicitConfigKeys.get(value) ?? new Set(Object.keys(value))).has(
-    key,
-  );
+  return (explicitConfigKeys.get(value) ?? Object.keys(value)).includes(key);
 }
 
 export function normalizeCardConfig(value: unknown): CardConfig {
@@ -245,49 +269,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     "none",
   );
 
-  for (const key of ["card_height_mode", "card_height_mode_phone"] as const) {
-    const mode = source[key];
-    if (
-      mode !== undefined &&
-      mode !== "auto" &&
-      mode !== "fit_viewport" &&
-      mode !== "fill_container"
-    ) {
-      throw new Error(
-        `${APP_NAME} ${key} must be auto, fit_viewport, or fill_container.`,
-      );
-    }
-  }
-
-  for (const key of [
-    "camera_rounded_corners",
-    "camera_rounded_corners_phone",
-    "camera_shadows",
-    "camera_shadows_phone",
-    "preview_camera_rounded_corners",
-    "preview_camera_rounded_corners_phone",
-    "preview_camera_shadows",
-    "preview_camera_shadows_phone",
-    "camera_switcher_overlay",
-    "display_event_type_badges",
-    "display_object_badges",
-    "display_zone",
-    ...DEFAULT_ENABLED_CARD_FLAGS,
-    "edge_to_edge_phone",
-    "highlight_camera_on_activity",
-    "start_alert_takeover_on",
-    "use_theme_video_background",
-    "view_timelapse_on_thumbnail_hover",
-    "rounded_outer_corners_phone",
-    "outer_shadows_phone",
-    "outer_padding_phone",
-    "mobile_data_saving",
-  ] as const) {
-    if (key in source && typeof source[key] !== "boolean") {
-      throw new Error(`${APP_NAME} ${key} must be a boolean.`);
-    }
-  }
-
   const cameras = normalizeCameras(source);
   const eventHistoryDays = source.event_history_days;
   if (
@@ -308,7 +289,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   ] as const) {
     if (
       source[key] !== undefined &&
-      !["off", "alerts", "detections", "both"].includes(source[key] as string)
+      !ACTIVITY_CLASSIFICATION_MODES.includes(source[key] as string)
     )
       throw new Error(
         `${APP_NAME} ${key} must be off, alerts, detections, or both.`,
@@ -326,8 +307,14 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     type: CARD_TYPE,
     title,
   };
-  normalized.card_height_mode = source.card_height_mode ?? "auto";
-  normalized.card_height_mode_phone = source.card_height_mode_phone ?? "auto";
+  for (const key of ["card_height_mode", "card_height_mode_phone"] as const) {
+    const mode = source[key] === undefined ? "auto" : source[key];
+    if (mode !== "auto" && mode !== "fit_viewport" && mode !== "fill_container")
+      throw new Error(
+        `${APP_NAME} ${key} must be auto, fit_viewport, or fill_container.`,
+      );
+    normalized[key] = mode;
+  }
   for (const legacyKey of [
     "camera_entity",
     "companion_rotate_action",
@@ -337,69 +324,63 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   ]) {
     delete normalized[legacyKey];
   }
-  for (const key of [
-    "camera_rounded_corners_phone",
-    "camera_shadows_phone",
-    "camera_switcher_overlay",
-    "mobile_data_saving",
-    "outer_padding_phone",
-    "outer_shadows_phone",
-    "rounded_outer_corners_phone",
-    "start_alert_takeover_on",
-    "use_theme_video_background",
+  for (const [keys, fallback] of [
+    [DEFAULT_DISABLED_CARD_FLAGS, false],
+    [DEFAULT_ENABLED_CARD_FLAGS, true],
+    [
+      [
+        "camera_rounded_corners",
+        "camera_shadows",
+        "highlight_camera_on_activity",
+      ],
+      undefined,
+    ],
   ] as const) {
-    normalized[key] = source[key] === true;
+    for (const key of keys) {
+      const supplied = source[key];
+      if (key in source && typeof supplied !== "boolean")
+        throw new Error(`${APP_NAME} ${key} must be a boolean.`);
+      if (fallback !== undefined) normalized[key] = supplied ?? fallback;
+    }
   }
   normalized.camera_rounded_corners = moduleAppearanceValue(
     source,
     "camera_rounded_corners",
   );
   normalized.camera_shadows = moduleAppearanceValue(source, "camera_shadows");
-  for (const key of [
-    "preview_camera_rounded_corners",
-    "preview_camera_rounded_corners_phone",
-    "preview_camera_shadows",
-    "preview_camera_shadows_phone",
-    "display_event_type_badges",
-    "display_object_badges",
-    "display_zone",
-  ] as const)
-    normalized[key] = source[key] !== false;
   normalized.event_history_days =
     eventHistoryDays ?? DEFAULT_EVENT_HISTORY_DAYS;
+  const highlight = source.alert_detection_highlight;
   normalized.alert_detection_highlight =
-    source.alert_detection_highlight === "off" ||
-    source.alert_detection_highlight === "alerts" ||
-    source.alert_detection_highlight === "detections"
-      ? source.alert_detection_highlight
-      : source.highlight_camera_on_activity === false
+    highlight === undefined || highlight === "both"
+      ? source.highlight_camera_on_activity === false
         ? "off"
-        : "both";
+        : "both"
+      : highlight;
   normalized.alert_detection_thumbnail_outline =
     source.alert_detection_thumbnail_outline ?? "both";
   delete normalized.highlight_camera_on_activity;
-  for (const key of DEFAULT_ENABLED_CARD_FLAGS)
-    normalized[key] = source[key] !== false;
-  for (const [key, fallback, choices] of [
-    ["minimal_camera_live", "always", ["detection", "alert", "both", "always"]],
-    ["minimal_camera_snapshot_interval", 10, [5, 10, 30, 60]],
-    ["minimal_camera_menu_position", "top_left", ["top_left", "top_right"]],
-  ] as const) {
-    const value = source[key] === undefined ? fallback : source[key];
-    if (!(choices as readonly unknown[]).includes(value))
-      throw new Error(`${APP_NAME} ${key} is invalid.`);
-    normalized[key] = value;
-  }
-  if (source.alert_detection_takeover === "off")
-    normalized.start_alert_takeover_on = false;
+  const takeover = source.alert_detection_takeover;
+  if (takeover === "off") normalized.start_alert_takeover_on = false;
   normalized.alert_detection_takeover =
-    source.alert_detection_takeover === "alerts" ||
-    source.alert_detection_takeover === "detections"
-      ? source.alert_detection_takeover
-      : "both";
+    takeover === "off" ? "both" : (takeover ?? "both");
   for (const [key, fallback, choices, suffix = ""] of [
+    [
+      "minimal_camera_live",
+      "always",
+      ["detection", "alert", "both", "always"],
+      null,
+    ],
+    ["minimal_camera_snapshot_interval", 10, [5, 10, 30, 60], null],
+    [
+      "minimal_camera_menu_position",
+      "top_left",
+      ["top_left", "top_right"],
+      null,
+    ],
     ["review_display", "both", ["alerts", "detections", "both"]],
     ["latest_ribbon_position", "none", ["none", "above", "below"]],
+    ["latest_ribbon_data", "all_cameras", ["active_camera", "all_cameras"]],
     ["latest_ribbon_size", "medium", ["small", "medium", "large"]],
     ["live_media_player_overlay_buttons_position", "right", ["left", "right"]],
     ["ptz_overlay_control", "overlay", ["none", "overlay", "side_drawer"]],
@@ -416,15 +397,15 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     ["slide_transition", "slide", ["none", "slide", "fade"]],
     ["slide_advance_time", 10, [5, 10, 20, 30], " seconds"],
   ] as const) {
-    if (
-      source[key] !== undefined &&
-      !(choices as readonly unknown[]).includes(source[key])
-    ) {
-      throw new Error(
-        `${APP_NAME} ${key} must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}${suffix}.`,
-      );
+    const value = source[key] === undefined ? fallback : source[key];
+    if (!(choices as readonly unknown[]).includes(value)) {
+      const requirement =
+        suffix === null
+          ? "is invalid"
+          : `must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}${suffix}`;
+      throw new Error(`${APP_NAME} ${key} ${requirement}.`);
     }
-    normalized[key] = source[key] ?? fallback;
+    normalized[key] = value;
   }
   if (
     stageType === "minimal_camera_only" &&
@@ -432,14 +413,11 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   ) {
     normalized.recorded_media_player_type = "draggable";
   }
-  normalized.view_timelapse_on_thumbnail_hover =
-    source.view_timelapse_on_thumbnail_hover !== false;
   delete normalized.edge_to_edge_non_phone;
-  normalized.edge_to_edge_phone = source.edge_to_edge_phone !== false;
   const config = normalized as CardConfig;
   explicitConfigKeys.set(
     config,
-    explicitConfigKeys.get(value) ?? new Set(Object.keys(source)),
+    explicitConfigKeys.get(value) ?? Object.keys(source),
   );
   return config;
 }
@@ -458,10 +436,6 @@ export function createDefaultCameraConfig(entityId = ""): CameraConfig {
     title: "",
     two_way_talk_enabled: false,
   };
-}
-
-export function sanitizeCardTitleInput(value: string): string {
-  return sanitizePlainTextInput(value, { maxLength: MAX_CARD_TITLE_LENGTH });
 }
 
 export function normalizeCardTitle(value: string): string {
@@ -925,17 +899,6 @@ export function activeRecordedMediaPlayerType(
   return isPhone ? "bottom_drawer" : config.recorded_media_player_type;
 }
 
-export function activityClassificationModeIncludes(
-  mode: ActivityClassificationMode,
-  classification: "alert" | "detection",
-): boolean {
-  return (
-    mode === "both" ||
-    (mode === "alerts" && classification === "alert") ||
-    (mode === "detections" && classification === "detection")
-  );
-}
-
 function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
   if (value === undefined) return { ...DEFAULT_PREVIEW_PAGE_CONFIG };
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -944,8 +907,8 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
   const source = value as Record<string, unknown>;
   const choices = {
     live: ["detection", "alert", "both", "always"],
-    highlight: ["off", "alerts", "detections", "both"],
-    takeover: ["off", "alerts", "detections", "both"],
+    highlight: ACTIVITY_CLASSIFICATION_MODES,
+    takeover: ACTIVITY_CLASSIFICATION_MODES,
     snapshot_interval: [5, 10, 30, 60],
   };
   for (const [key, allowed] of Object.entries(choices)) {

@@ -376,6 +376,8 @@ function hydrateModule(
         historyDays: config.event_history_days,
         classification: config.review_display,
         size: config.latest_ribbon_size,
+        data: config.latest_ribbon_data,
+        boundingBoxes: config.latest_ribbon_bounding_boxes,
         hoverPreviewEnabled: config.view_timelapse_on_thumbnail_hover,
         roundedCorners: config.event_rounded_corners,
       },

@@ -28,6 +28,7 @@ export async function installRecordings(
     phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer" | "video_overlay";
     reviewCount?: number;
+    backReviewCount?: number;
     reviewThumbnail?: string;
     reviewSnapshot?: string;
     eventCount?: number;
@@ -158,15 +159,23 @@ export async function installRecordings(
     Object.assign(window, { recordingFixtureControl: control });
     const calls: Record<string, unknown>[] = [];
     Object.assign(window, { recordingFixtureCalls: calls });
-    const reviewUpdates = new Set<(value: unknown) => void>();
-    let latestReview: ReturnType<typeof review> | undefined;
+    const reviewUpdates = new Map<string, Set<(value: unknown) => void>>();
+    const latestReviews = new Map<string, ReturnType<typeof review>>();
     Object.assign(window, {
-      recordingFixturePublishReview: () => {
-        latestReview = review("new-review", 3_590);
-        for (const callback of reviewUpdates)
+      recordingFixturePublishReview: (camera = "front") => {
+        const entityId = `camera.${camera}`;
+        const latestReview = {
+          ...review(
+            camera === "front" ? "new-review" : "new-back-review",
+            3_590,
+          ),
+          camera,
+        };
+        latestReviews.set(entityId, latestReview);
+        for (const callback of reviewUpdates.get(entityId) ?? [])
           callback({
             topic: "reviews",
-            cameraName: "front",
+            cameraName: camera,
             phase: "new",
             review: latestReview,
           });
@@ -195,10 +204,12 @@ export async function installRecordings(
           if (
             message.type === "camera_optics/activity/subscribe" &&
             message.kind === "reviews" &&
-            message.entity_id === "camera.front"
+            typeof message.entity_id === "string"
           ) {
-            reviewUpdates.add(callback);
-            return () => void reviewUpdates.delete(callback);
+            const callbacks = reviewUpdates.get(message.entity_id) ?? new Set();
+            reviewUpdates.set(message.entity_id, callbacks);
+            callbacks.add(callback);
+            return () => void callbacks.delete(callback);
           }
           if (message.type === "camera_optics/camera/runtime/subscribe")
             callback({
@@ -241,20 +252,38 @@ export async function installRecordings(
             dates: options.retainedDates ?? ["2026-12-04", "2026-12-05"],
           };
         if (message.type === "camera_optics/reviews/list") {
+          const backRibbon =
+            options.latestRibbonPosition &&
+            options.latestRibbonPosition !== "none" &&
+            message.entity_id === "camera.back";
+          const latestReview = latestReviews.get(String(message.entity_id));
           const items = [
             ...(latestReview ? [latestReview] : []),
-            ...Array.from({ length: options.reviewCount ?? 2 }, (_, index) => ({
-              ...review(`review-${index + 1}`, 1 + index * 4),
-              ...(options.mixedReviews && index === 1
-                ? {
-                    classification: "detection",
-                    labels: ["car"],
-                    sub_labels: ["DeliveryDriver"],
-                    zones: ["Driveway"],
-                    reviewed: true,
-                  }
-                : {}),
-            })),
+            ...Array.from(
+              {
+                length: backRibbon
+                  ? (options.backReviewCount ?? 0)
+                  : (options.reviewCount ?? 2),
+              },
+              (_, index) => ({
+                ...review(
+                  backRibbon
+                    ? `back-review-${index + 1}`
+                    : `review-${index + 1}`,
+                  (backRibbon ? 201 : 1) + index * 4,
+                ),
+                camera: backRibbon ? "back" : "front",
+                ...(options.mixedReviews && index === 1
+                  ? {
+                      classification: "detection",
+                      labels: ["car"],
+                      sub_labels: ["DeliveryDriver"],
+                      zones: ["Driveway"],
+                      reviewed: true,
+                    }
+                  : {}),
+              }),
+            ),
           ].filter(
             (review) =>
               !message.classification ||

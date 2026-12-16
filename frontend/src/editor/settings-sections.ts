@@ -2,10 +2,7 @@ import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import type {
-  CameraOnlyCarousel,
   CardConfig,
-  LatestRibbonPosition,
-  LatestRibbonSize,
   PreviewPageConfig,
   RecordedMediaPlayerType,
 } from "../core/config";
@@ -699,18 +696,21 @@ export function renderRecordedMediaPlayerSettings(
 
 export function renderCameraOnlySettings(
   options: Pick<CommonSectionOptions, "config" | "localize"> & {
-    readonly onCarouselChange: (value: CameraOnlyCarousel) => void;
-    readonly onRibbonPositionChange: (value: LatestRibbonPosition) => void;
-    readonly onRibbonSizeChange: (value: LatestRibbonSize) => void;
+    readonly onConfigChange: (
+      patch: Partial<
+        Pick<
+          CardConfig,
+          | "camera_only_carousel"
+          | "latest_ribbon_data"
+          | "latest_ribbon_position"
+          | "latest_ribbon_size"
+          | "latest_ribbon_bounding_boxes"
+        >
+      >,
+    ) => void;
   },
 ) {
-  const {
-    config,
-    localize,
-    onCarouselChange,
-    onRibbonPositionChange,
-    onRibbonSizeChange,
-  } = options;
+  const { config, localize, onConfigChange } = options;
   const choices = [
     { value: "none", label: localize("editor.ptz_overlay_none") },
     { value: "overlay", label: localize("editor.ptz_overlay_overlay") },
@@ -725,10 +725,24 @@ export function renderCameraOnlySettings(
     { value: "above", label: localize("editor.latest_ribbon_above") },
     { value: "below", label: localize("editor.latest_ribbon_below") },
   ] as const;
+  const ribbonData = [
+    {
+      value: "active_camera",
+      label: localize("editor.latest_ribbon_active_camera"),
+    },
+    {
+      value: "all_cameras",
+      label: localize("editor.latest_ribbon_all_cameras"),
+    },
+  ] as const;
   const ribbonSizes = [
     { value: "small", label: localize("editor.latest_ribbon_small") },
     { value: "medium", label: localize("editor.latest_ribbon_medium") },
     { value: "large", label: localize("editor.latest_ribbon_large") },
+  ] as const;
+  const ribbonStyles = [
+    { value: "focused", label: localize("editor.latest_ribbon_focused") },
+    { value: "standard", label: localize("editor.latest_ribbon_standard") },
   ] as const;
   return html`${renderSegmentedSetting(
     "camera-only-carousel",
@@ -737,7 +751,7 @@ export function renderCameraOnlySettings(
     config?.camera_only_carousel ?? "overlay",
     ({ detail }) => {
       const choice = choices.find(({ value }) => value === detail.value);
-      if (choice) onCarouselChange(choice.value);
+      if (choice) onConfigChange({ camera_only_carousel: choice.value });
     },
     choices,
   )}
@@ -745,6 +759,17 @@ export function renderCameraOnlySettings(
     "latest-ribbon-heading",
     localize("editor.latest_ribbon_heading"),
     html`${renderSegmentedSetting(
+      "latest-ribbon-data",
+      localize("editor.latest_ribbon_data"),
+      localize,
+      config?.latest_ribbon_data ?? "all_cameras",
+      ({ detail }) => {
+        const choice = ribbonData.find(({ value }) => value === detail.value);
+        if (choice) onConfigChange({ latest_ribbon_data: choice.value });
+      },
+      ribbonData,
+    )}
+    ${renderSegmentedSetting(
       "latest-ribbon-position",
       localize("editor.latest_ribbon_position"),
       localize,
@@ -753,7 +778,7 @@ export function renderCameraOnlySettings(
         const choice = ribbonChoices.find(
           ({ value }) => value === detail.value,
         );
-        if (choice) onRibbonPositionChange(choice.value);
+        if (choice) onConfigChange({ latest_ribbon_position: choice.value });
       },
       ribbonChoices,
     )}
@@ -764,9 +789,23 @@ export function renderCameraOnlySettings(
       config?.latest_ribbon_size ?? "medium",
       ({ detail }) => {
         const choice = ribbonSizes.find(({ value }) => value === detail.value);
-        if (choice) onRibbonSizeChange(choice.value);
+        if (choice) onConfigChange({ latest_ribbon_size: choice.value });
       },
       ribbonSizes,
+    )}
+    ${renderSegmentedSetting(
+      "latest-ribbon-style",
+      localize("editor.latest_ribbon_style"),
+      localize,
+      config?.latest_ribbon_bounding_boxes === false ? "standard" : "focused",
+      ({ detail }) => {
+        const choice = ribbonStyles.find(({ value }) => value === detail.value);
+        if (choice)
+          onConfigChange({
+            latest_ribbon_bounding_boxes: choice.value === "focused",
+          });
+      },
+      ribbonStyles,
     )}`,
   )}`;
 }
