@@ -50,6 +50,19 @@ describe("CameraOptics YAML configuration manager", () => {
     );
   });
 
+  it("omits the default Medium ribbon size and round-trips Small and Large", () => {
+    const key = "latest_ribbon_size";
+    expect(
+      toYamlCardConfig(normalizeCardConfig({ [key]: "medium" })),
+    ).not.toHaveProperty(key);
+    for (const size of ["small", "large"]) {
+      const yaml = toYamlCardConfig(normalizeCardConfig({ [key]: size }));
+      expect(yaml[key]).toBe(size);
+      expect(normalizeCardConfig(yaml)[key]).toBe(size);
+    }
+    expect(() => normalizeCardConfig({ [key]: "normal" })).toThrow(key);
+  });
+
   it("omits Minimal Camera playback defaults and preserves chosen policies", () => {
     const defaults = toYamlCardConfig(normalizeCardConfig({}));
     expect(defaults).not.toHaveProperty("minimal_camera_live");

@@ -1185,15 +1185,32 @@ describe("camera-optics-card-editor", () => {
       .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="above"]')!
       .click();
     await editor.updateComplete;
+    const ribbonSize = section.querySelector<SegmentedControl>(
+      '[data-setting="latest-ribbon-size"]',
+    )!;
+    await ribbonSize.updateComplete;
+    expect(ribbonSize.label).toBe("Latest Thumbnail Ribbon Size");
+    expect(ribbonSize.value).toBe("medium");
+    expect(ribbonSize.options).toEqual([
+      { value: "small", label: "Small" },
+      { value: "medium", label: "Medium" },
+      { value: "large", label: "Large" },
+    ]);
+    ribbonSize
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="small"]')!
+      .click();
+    await editor.updateComplete;
     expect(states.at(-1)).toMatchObject({
       camera_only_carousel: "bottom_drawer",
       latest_ribbon_position: "above",
+      latest_ribbon_size: "small",
     });
     expect(dialog._cardConfig?.camera_only_carousel).toBe("overlay");
     expect(changed).not.toHaveBeenCalled();
     save.click();
     expect(dialog._cardConfig?.camera_only_carousel).toBe("bottom_drawer");
     expect(dialog._cardConfig?.latest_ribbon_position).toBe("above");
+    expect(dialog._cardConfig?.latest_ribbon_size).toBe("small");
 
     const reopened = document.createElement(
       "camera-optics-card-editor",
@@ -1209,6 +1226,11 @@ describe("camera-optics-card-editor", () => {
       reopenedSection.querySelector<SegmentedControl>("wzc-segmented-control")
         ?.value,
     ).toBe("bottom_drawer");
+    expect(
+      reopenedSection.querySelector<SegmentedControl>(
+        '[data-setting="latest-ribbon-size"]',
+      )?.value,
+    ).toBe("small");
   });
 
   it.each(["full", "minimal_camera_only"])(

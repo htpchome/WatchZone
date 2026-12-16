@@ -375,6 +375,7 @@ function hydrateModule(
         ...(node.config as object),
         historyDays: config.event_history_days,
         classification: config.review_display,
+        size: config.latest_ribbon_size,
         hoverPreviewEnabled: config.view_timelapse_on_thumbnail_hover,
         roundedCorners: config.event_rounded_corners,
       },

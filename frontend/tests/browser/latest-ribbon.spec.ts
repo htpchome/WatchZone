@@ -12,6 +12,7 @@ for (const position of ["above", "below"] as const) {
       dark: false,
       cameraOnly: true,
       latestRibbonPosition: position,
+      latestRibbonSize: "large",
       reviewCount: 20,
       annotatedSnapshot: "/history-thumbnail.svg?annotated=1",
     });
@@ -59,6 +60,57 @@ for (const position of ["above", "below"] as const) {
     await expect(tiles).toHaveCount(13);
   });
 }
+
+test("Latest Ribbon recomputes tile size and count at a fixed card width", async ({
+  page,
+}) => {
+  await installNativeCard(page);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    latestRibbonPosition: "below",
+    reviewCount: 20,
+  });
+  const card = page.locator("camera-optics-card");
+  const ribbon = card.locator("wzc-latest-ribbon");
+  const tiles = ribbon.locator(".tile");
+  await expect(tiles).toHaveCount(9);
+  const ribbonElement = await ribbon.elementHandle();
+  const medium = (await tiles.first().boundingBox())!;
+  for (const [size, count] of [
+    ["small", 11],
+    ["large", 8],
+  ] as const) {
+    await card.evaluate((element, size) => {
+      (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
+        {
+          type: "custom:camera-optics-card",
+          stage_type: "camera_only",
+          latest_ribbon_position: "below",
+          latest_ribbon_size: size,
+          cameras: [
+            { entity_id: "camera.front", title: "Front porch" },
+            { entity_id: "camera.back", title: "Back porch" },
+          ],
+        },
+      );
+    }, size);
+    await expect(tiles).toHaveCount(count);
+    expect(await ribbonElement.evaluate((element) => element.isConnected)).toBe(
+      true,
+    );
+    const tile = (await tiles.first().boundingBox())!;
+    expect(tile.width).toBeCloseTo(tile.height, 0);
+    if (size === "small") {
+      expect(tile.width).toBeGreaterThanOrEqual(84);
+      expect(tile.width).toBeLessThanOrEqual(94);
+      expect(tile.width).toBeLessThan(medium.width);
+    } else {
+      expect(tile.width).toBeGreaterThan(medium.width);
+    }
+  }
+});
 
 test("Latest Ribbon falls back to Review thumbnails and plays inline previews on hover and long press", async ({
   page,

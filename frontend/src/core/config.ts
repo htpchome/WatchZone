@@ -50,6 +50,7 @@ export type CameraOnlyCarousel =
   "none" | "overlay" | "side_drawer" | "bottom_drawer";
 export type LiveOverlayButtonsPosition = "left" | "right";
 export type LatestRibbonPosition = "none" | "above" | "below";
+export type LatestRibbonSize = "small" | "medium" | "large";
 export type PtzOverlayControl = "none" | "overlay" | "side_drawer";
 export type SlideTransition = "none" | "slide" | "fade";
 export type SlideAdvanceSeconds = 5 | 10 | 20 | 30;
@@ -134,6 +135,7 @@ export interface CardConfig {
   readonly camera_switcher_overlay: boolean;
   readonly camera_only_carousel: CameraOnlyCarousel;
   readonly latest_ribbon_position: LatestRibbonPosition;
+  readonly latest_ribbon_size: LatestRibbonSize;
   readonly camera_bar_rounded_corners: boolean;
   readonly camera_bar_rounded_corners_phone: boolean;
   readonly camera_bar_shadows: boolean;
@@ -286,17 +288,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     }
   }
 
-  for (const [key, choices] of [
-    ["minimal_camera_live", ["detection", "alert", "both", "always"]],
-    ["minimal_camera_snapshot_interval", [5, 10, 30, 60]],
-    ["minimal_camera_menu_position", ["top_left", "top_right"]],
-  ] as const) {
-    if (
-      source[key] !== undefined &&
-      !(choices as readonly unknown[]).includes(source[key])
-    )
-      throw new Error(`${APP_NAME} ${key} is invalid.`);
-  }
   const cameras = normalizeCameras(source);
   const eventHistoryDays = source.event_history_days;
   if (
@@ -322,33 +313,6 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       throw new Error(
         `${APP_NAME} ${key} must be off, alerts, detections, or both.`,
       );
-  }
-  for (const [key, choices, suffix] of [
-    ["review_display", ["alerts", "detections", "both"], ""],
-    ["latest_ribbon_position", ["none", "above", "below"], ""],
-    ["live_media_player_overlay_buttons_position", ["left", "right"], ""],
-    ["ptz_overlay_control", ["none", "overlay", "side_drawer"], ""],
-    [
-      "camera_only_carousel",
-      ["none", "overlay", "side_drawer", "bottom_drawer"],
-      "",
-    ],
-    [
-      "recorded_media_player_type",
-      ["draggable", "bottom_drawer", "video_overlay"],
-      "",
-    ],
-    ["slide_transition", ["none", "slide", "fade"], ""],
-    ["slide_advance_time", [5, 10, 20, 30], " seconds"],
-  ] as const) {
-    if (
-      source[key] !== undefined &&
-      !(choices as readonly unknown[]).includes(source[key])
-    ) {
-      throw new Error(
-        `${APP_NAME} ${key} must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}${suffix}.`,
-      );
-    }
   }
   const normalized: Record<string, unknown> = {
     ...source,
@@ -411,19 +375,21 @@ export function normalizeCardConfig(value: unknown): CardConfig {
       : source.highlight_camera_on_activity === false
         ? "off"
         : "both";
-  normalized.review_display = source.review_display ?? "both";
   normalized.alert_detection_thumbnail_outline =
     source.alert_detection_thumbnail_outline ?? "both";
   delete normalized.highlight_camera_on_activity;
   for (const key of DEFAULT_ENABLED_CARD_FLAGS)
     normalized[key] = source[key] !== false;
-  normalized.minimal_camera_live = (source.minimal_camera_live ??
-    "always") as CameraLiveMode;
-  normalized.minimal_camera_snapshot_interval =
-    (source.minimal_camera_snapshot_interval ?? 10) as CameraSnapshotInterval;
-  normalized.minimal_camera_menu_position =
-    (source.minimal_camera_menu_position ??
-      "top_left") as MinimalCameraMenuPosition;
+  for (const [key, fallback, choices] of [
+    ["minimal_camera_live", "always", ["detection", "alert", "both", "always"]],
+    ["minimal_camera_snapshot_interval", 10, [5, 10, 30, 60]],
+    ["minimal_camera_menu_position", "top_left", ["top_left", "top_right"]],
+  ] as const) {
+    const value = source[key] === undefined ? fallback : source[key];
+    if (!(choices as readonly unknown[]).includes(value))
+      throw new Error(`${APP_NAME} ${key} is invalid.`);
+    normalized[key] = value;
+  }
   if (source.alert_detection_takeover === "off")
     normalized.start_alert_takeover_on = false;
   normalized.alert_detection_takeover =
@@ -431,18 +397,41 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     source.alert_detection_takeover === "detections"
       ? source.alert_detection_takeover
       : "both";
-  normalized.live_media_player_overlay_buttons_position =
-    source.live_media_player_overlay_buttons_position ?? "right";
-  normalized.ptz_overlay_control = source.ptz_overlay_control ?? "overlay";
-  normalized.camera_only_carousel = source.camera_only_carousel ?? "overlay";
-  normalized.latest_ribbon_position = source.latest_ribbon_position ?? "none";
-  normalized.recorded_media_player_type =
-    source.recorded_media_player_type === "video_overlay" &&
-    stageType === "minimal_camera_only"
-      ? "draggable"
-      : (source.recorded_media_player_type ?? "draggable");
-  normalized.slide_transition = source.slide_transition ?? "slide";
-  normalized.slide_advance_time = source.slide_advance_time ?? 10;
+  for (const [key, fallback, choices, suffix = ""] of [
+    ["review_display", "both", ["alerts", "detections", "both"]],
+    ["latest_ribbon_position", "none", ["none", "above", "below"]],
+    ["latest_ribbon_size", "medium", ["small", "medium", "large"]],
+    ["live_media_player_overlay_buttons_position", "right", ["left", "right"]],
+    ["ptz_overlay_control", "overlay", ["none", "overlay", "side_drawer"]],
+    [
+      "camera_only_carousel",
+      "overlay",
+      ["none", "overlay", "side_drawer", "bottom_drawer"],
+    ],
+    [
+      "recorded_media_player_type",
+      "draggable",
+      ["draggable", "bottom_drawer", "video_overlay"],
+    ],
+    ["slide_transition", "slide", ["none", "slide", "fade"]],
+    ["slide_advance_time", 10, [5, 10, 20, 30], " seconds"],
+  ] as const) {
+    if (
+      source[key] !== undefined &&
+      !(choices as readonly unknown[]).includes(source[key])
+    ) {
+      throw new Error(
+        `${APP_NAME} ${key} must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}${suffix}.`,
+      );
+    }
+    normalized[key] = source[key] ?? fallback;
+  }
+  if (
+    stageType === "minimal_camera_only" &&
+    normalized.recorded_media_player_type === "video_overlay"
+  ) {
+    normalized.recorded_media_player_type = "draggable";
+  }
   normalized.view_timelapse_on_thumbnail_hover =
     source.view_timelapse_on_thumbnail_hover !== false;
   delete normalized.edge_to_edge_non_phone;

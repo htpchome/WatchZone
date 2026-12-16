@@ -5,6 +5,7 @@ import type {
   CameraOnlyCarousel,
   CardConfig,
   LatestRibbonPosition,
+  LatestRibbonSize,
   PreviewPageConfig,
   RecordedMediaPlayerType,
 } from "../core/config";
@@ -698,10 +699,17 @@ export function renderRecordedMediaPlayerSettings(
 export function renderCameraOnlySettings(
   options: Pick<CommonSectionOptions, "config" | "localize"> & {
     readonly onCarouselChange: (value: CameraOnlyCarousel) => void;
-    readonly onRibbonChange: (value: LatestRibbonPosition) => void;
+    readonly onRibbonPositionChange: (value: LatestRibbonPosition) => void;
+    readonly onRibbonSizeChange: (value: LatestRibbonSize) => void;
   },
 ) {
-  const { config, localize, onCarouselChange, onRibbonChange } = options;
+  const {
+    config,
+    localize,
+    onCarouselChange,
+    onRibbonPositionChange,
+    onRibbonSizeChange,
+  } = options;
   const choices = [
     { value: "none", label: localize("editor.ptz_overlay_none") },
     { value: "overlay", label: localize("editor.ptz_overlay_overlay") },
@@ -715,6 +723,11 @@ export function renderCameraOnlySettings(
     { value: "none", label: localize("editor.ptz_overlay_none") },
     { value: "above", label: localize("editor.latest_ribbon_above") },
     { value: "below", label: localize("editor.latest_ribbon_below") },
+  ] as const;
+  const ribbonSizes = [
+    { value: "small", label: localize("editor.latest_ribbon_small") },
+    { value: "medium", label: localize("editor.latest_ribbon_medium") },
+    { value: "large", label: localize("editor.latest_ribbon_large") },
   ] as const;
   return html`${renderSegmentedSetting(
     "camera-only-carousel",
@@ -734,9 +747,20 @@ export function renderCameraOnlySettings(
     config?.latest_ribbon_position ?? "none",
     ({ detail }) => {
       const choice = ribbonChoices.find(({ value }) => value === detail.value);
-      if (choice) onRibbonChange(choice.value);
+      if (choice) onRibbonPositionChange(choice.value);
     },
     ribbonChoices,
+  )}
+  ${renderSegmentedSetting(
+    "latest-ribbon-size",
+    localize("editor.latest_ribbon_size"),
+    localize,
+    config?.latest_ribbon_size ?? "medium",
+    ({ detail }) => {
+      const choice = ribbonSizes.find(({ value }) => value === detail.value);
+      if (choice) onRibbonSizeChange(choice.value);
+    },
+    ribbonSizes,
   )}`;
 }
 

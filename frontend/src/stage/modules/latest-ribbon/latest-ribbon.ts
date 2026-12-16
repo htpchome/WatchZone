@@ -1,4 +1,4 @@
-import { html, LitElement } from "lit";
+import { html, LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
@@ -7,7 +7,7 @@ import {
   LATEST_RIBBON_TAG,
 } from "../../../core/constants";
 import type { ReviewItem } from "../../../api/reviews";
-import type { ReviewDisplayMode } from "../../../core/config";
+import type { LatestRibbonSize, ReviewDisplayMode } from "../../../core/config";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import {
   englishLocalize,
@@ -25,7 +25,11 @@ import type { CameraSelectionContext } from "../../camera-selection-context";
 import { latestRibbonStyles } from "./latest-ribbon.styles";
 
 const activityIntent = unsafeStatic(ACTIVITY_LIST_INTENT_EVENT);
-const PREFERRED_TILE_PITCH = 128;
+const TILE_PITCH: Record<LatestRibbonSize, number> = {
+  small: 96,
+  medium: 112,
+  large: 128,
+};
 
 export class LatestRibbon extends LitElement {
   public static styles = latestRibbonStyles;
@@ -37,6 +41,7 @@ export class LatestRibbon extends LitElement {
     hoverPreviewEnabled: { attribute: false },
     localize: { attribute: false },
     roundedCorners: { attribute: false },
+    size: { attribute: false },
     targetModuleId: { attribute: false },
     _loadFailed: { state: true },
     _columns: { state: true },
@@ -49,6 +54,7 @@ export class LatestRibbon extends LitElement {
   public hoverPreviewEnabled = true;
   public localize: LocalizeFunction = englishLocalize;
   public roundedCorners = true;
+  public size: LatestRibbonSize = "medium";
   public targetModuleId = "";
 
   private _loadFailed = false;
@@ -62,10 +68,7 @@ export class LatestRibbon extends LitElement {
           if (this._resizeFrame !== undefined) return;
           this._resizeFrame = requestAnimationFrame(() => {
             this._resizeFrame = undefined;
-            this._columns = Math.max(
-              3,
-              Math.floor(this.clientWidth / PREFERRED_TILE_PITCH),
-            );
+            this._updateColumnCount();
           });
         });
   private readonly _activity = activeCameraReviews(
@@ -96,6 +99,10 @@ export class LatestRibbon extends LitElement {
     super.disconnectedCallback();
   }
 
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("size")) this._updateColumnCount();
+  }
+
   protected updated(): void {
     const { items, hasMore, loading } = this._activity;
     if (
@@ -110,6 +117,13 @@ export class LatestRibbon extends LitElement {
           void this._activity.loadMore();
       });
     }
+  }
+
+  private _updateColumnCount(): void {
+    this._columns = Math.max(
+      3,
+      Math.floor(this.clientWidth / TILE_PITCH[this.size]),
+    );
   }
 
   protected render() {

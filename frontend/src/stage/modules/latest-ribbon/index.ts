@@ -6,7 +6,7 @@ import {
   MIN_EVENT_HISTORY_DAYS,
 } from "../../../core/constants";
 import { englishLocalize } from "../../../core/localization";
-import type { ReviewDisplayMode } from "../../../core/config";
+import type { LatestRibbonSize, ReviewDisplayMode } from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { LatestRibbon } from "./latest-ribbon";
 
@@ -16,6 +16,7 @@ interface LatestRibbonConfig {
   readonly classification: ReviewDisplayMode;
   readonly hoverPreviewEnabled: boolean;
   readonly roundedCorners: boolean;
+  readonly size: LatestRibbonSize;
 }
 
 let definition: Promise<void> | undefined;
@@ -53,6 +54,9 @@ export const moduleDefinition: ModuleDefinition<
     )
       throw new Error("Latest Ribbon requires a valid Review classification.");
     const historyDays = source.historyDays ?? DEFAULT_EVENT_HISTORY_DAYS;
+    const size = source.size ?? "medium";
+    if (size !== "small" && size !== "medium" && size !== "large")
+      throw new Error("Latest Ribbon requires a valid thumbnail size.");
     if (
       !Number.isInteger(historyDays) ||
       historyDays < MIN_EVENT_HISTORY_DAYS ||
@@ -65,6 +69,7 @@ export const moduleDefinition: ModuleDefinition<
       classification,
       hoverPreviewEnabled: source.hoverPreviewEnabled !== false,
       roundedCorners: source.roundedCorners !== false,
+      size,
     };
   },
 };

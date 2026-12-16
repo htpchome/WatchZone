@@ -16,6 +16,7 @@ export async function installRecordings(
     cameraOnly?: boolean;
     cameraOnlyCarousel?: "none" | "overlay" | "side_drawer" | "bottom_drawer";
     latestRibbonPosition?: "none" | "above" | "below";
+    latestRibbonSize?: "small" | "medium" | "large";
     annotatedSnapshot?: string;
     liveControlsPosition?: "left" | "right";
     exportLibrary?: boolean;
@@ -133,6 +134,7 @@ export async function installRecordings(
       stage_type: options.cameraOnly ? "camera_only" : "full",
       camera_only_carousel: options.cameraOnlyCarousel,
       latest_ribbon_position: options.latestRibbonPosition ?? "none",
+      latest_ribbon_size: options.latestRibbonSize,
       view_timelapse_on_thumbnail_hover: options.hoverPreviewEnabled ?? true,
       live_media_player_overlay_buttons_position: options.liveControlsPosition,
       ...(options.cameraOnly ? { edge_to_edge_phone: false } : {}),
