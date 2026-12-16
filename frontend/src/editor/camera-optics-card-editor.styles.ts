@@ -138,6 +138,33 @@ export const cardEditorStyles = css`
     margin-block-start: 0;
   }
 
+  .editor-settings-group {
+    display: grid;
+    gap: 0.75rem;
+    margin-block-start: 1.5rem;
+  }
+
+  .editor-settings-group > .segmented-setting {
+    margin-block-start: 0;
+  }
+
+  .editor-settings-group-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.5rem;
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-medium);
+    font-weight: var(--wzc-font-weight-semibold);
+    line-height: var(--wzc-line-height-condensed);
+  }
+
+  .editor-settings-group-heading::after {
+    content: "";
+    flex: 1;
+    border-block-start: 1px solid var(--wzc-accordion-border-color);
+  }
+
   [data-setting="camera-only-carousel"]::part(option) {
     flex: 1 1 auto;
     min-inline-size: min-content;

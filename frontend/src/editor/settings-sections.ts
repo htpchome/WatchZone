@@ -29,6 +29,7 @@ import type {
 } from "../ui/segmented-control";
 import "../ui/number-stepper";
 import { booleanControlValueChanged } from "./boolean-control";
+import { renderEditorSettingsGroup } from "./settings-group";
 
 export { renderInteractionSettings } from "./interaction-settings-section";
 
@@ -740,27 +741,33 @@ export function renderCameraOnlySettings(
     },
     choices,
   )}
-  ${renderSegmentedSetting(
-    "latest-ribbon-position",
-    localize("editor.latest_ribbon_position"),
-    localize,
-    config?.latest_ribbon_position ?? "none",
-    ({ detail }) => {
-      const choice = ribbonChoices.find(({ value }) => value === detail.value);
-      if (choice) onRibbonPositionChange(choice.value);
-    },
-    ribbonChoices,
-  )}
-  ${renderSegmentedSetting(
-    "latest-ribbon-size",
-    localize("editor.latest_ribbon_size"),
-    localize,
-    config?.latest_ribbon_size ?? "medium",
-    ({ detail }) => {
-      const choice = ribbonSizes.find(({ value }) => value === detail.value);
-      if (choice) onRibbonSizeChange(choice.value);
-    },
-    ribbonSizes,
+  ${renderEditorSettingsGroup(
+    "latest-ribbon-heading",
+    localize("editor.latest_ribbon_heading"),
+    html`${renderSegmentedSetting(
+      "latest-ribbon-position",
+      localize("editor.latest_ribbon_position"),
+      localize,
+      config?.latest_ribbon_position ?? "none",
+      ({ detail }) => {
+        const choice = ribbonChoices.find(
+          ({ value }) => value === detail.value,
+        );
+        if (choice) onRibbonPositionChange(choice.value);
+      },
+      ribbonChoices,
+    )}
+    ${renderSegmentedSetting(
+      "latest-ribbon-size",
+      localize("editor.latest_ribbon_size"),
+      localize,
+      config?.latest_ribbon_size ?? "medium",
+      ({ detail }) => {
+        const choice = ribbonSizes.find(({ value }) => value === detail.value);
+        if (choice) onRibbonSizeChange(choice.value);
+      },
+      ribbonSizes,
+    )}`,
   )}`;
 }
 

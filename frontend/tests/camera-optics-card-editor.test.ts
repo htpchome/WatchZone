@@ -1170,11 +1170,18 @@ describe("camera-optics-card-editor", () => {
       .click();
     await editor.updateComplete;
     expect(section.querySelector("wzc-segmented-control")).toBe(selector);
-    const ribbon = section.querySelector<SegmentedControl>(
+    const ribbonGroup = section.querySelector(
+      'section[aria-labelledby="latest-ribbon-heading"]',
+    )!;
+    expect(
+      ribbonGroup.querySelector("h3#latest-ribbon-heading")?.textContent,
+    ).toBe("Latest Ribbon");
+    expect(ribbonGroup.previousElementSibling?.contains(selector)).toBe(true);
+    const ribbon = ribbonGroup.querySelector<SegmentedControl>(
       '[data-setting="latest-ribbon-position"]',
     )!;
     await ribbon.updateComplete;
-    expect(ribbon.label).toBe("Latest Thumbnail Ribbon Position");
+    expect(ribbon.label).toBe("Ribbon Position");
     expect(ribbon.value).toBe("none");
     expect(ribbon.options).toEqual([
       { value: "none", label: "None" },
@@ -1185,11 +1192,11 @@ describe("camera-optics-card-editor", () => {
       .shadowRoot!.querySelector<HTMLButtonElement>('[data-value="above"]')!
       .click();
     await editor.updateComplete;
-    const ribbonSize = section.querySelector<SegmentedControl>(
+    const ribbonSize = ribbonGroup.querySelector<SegmentedControl>(
       '[data-setting="latest-ribbon-size"]',
     )!;
     await ribbonSize.updateComplete;
-    expect(ribbonSize.label).toBe("Latest Thumbnail Ribbon Size");
+    expect(ribbonSize.label).toBe("Thumbnail Size");
     expect(ribbonSize.value).toBe("medium");
     expect(ribbonSize.options).toEqual([
       { value: "small", label: "Small" },
