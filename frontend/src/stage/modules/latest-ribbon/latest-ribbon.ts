@@ -120,9 +120,10 @@ export class LatestRibbon extends LitElement {
   }
 
   private _updateColumnCount(): void {
+    const columns = this.clientWidth / TILE_PITCH[this.size];
     this._columns = Math.max(
       3,
-      Math.floor(this.clientWidth / TILE_PITCH[this.size]),
+      this.size === "large" ? Math.floor(columns) : Math.ceil(columns),
     );
   }
 
@@ -175,7 +176,8 @@ export class LatestRibbon extends LitElement {
     event.stopPropagation();
     const intent = event.detail;
     if (intent.kind === "retry_media") {
-      this._activity.retryMedia(intent.item, intent.url);
+      if (intent.url !== intent.item.annotatedSnapshotUrl)
+        this._activity.retryMedia(intent.item, intent.url);
     } else if (intent.kind === "open_media") {
       const kind = intent.item.playbackSources.length ? "video" : "snapshot";
       const request = activityRecordedMediaRequest(

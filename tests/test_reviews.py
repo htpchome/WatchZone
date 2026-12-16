@@ -156,6 +156,29 @@ def test_review_normalization_omits_incomplete_analysis() -> None:
     assert item.analysis_concerns == ()
 
 
+def test_review_snapshot_candidate_survives_incomplete_event_metadata() -> None:
+    """The ribbon can try a snapshot when availability is unknown."""
+    item = _normalize_review(
+        {
+            "camera": "front",
+            "data": {"detections": ["no-snapshot", "missing-event"]},
+            "id": "review-with-missing-event",
+            "severity": "detection",
+            "start_time": 100,
+        },
+        _source(),
+        110,
+        {"no-snapshot": {"has_snapshot": False}},
+    )
+
+    assert item is not None
+    assert item.snapshot_url is None
+    assert item.annotated_snapshot_url == (
+        "/api/frigate/frigate_workshop/notifications/missing-event/"
+        "snapshot.jpg?v=active&bbox=1&crop=0"
+    )
+
+
 def test_review_summary_excludes_media_and_analysis_payloads() -> None:
     """Calendar and filter metadata does not retain enriched media fields."""
     item = _normalize_review(

@@ -527,11 +527,11 @@ export class ActivityList extends LitElement {
     virtualized: boolean,
   ) {
     const start = new Date(item.startTime * 1000);
-    const previewUrl = [
-      item.annotatedSnapshotUrl,
-      item.thumbnailUrl,
-      item.snapshotUrl,
-    ].find(
+    const previewSources =
+      this.presentation === "ribbon"
+        ? [item.annotatedSnapshotUrl, item.snapshotUrl, item.thumbnailUrl]
+        : [item.thumbnailUrl, item.snapshotUrl];
+    const previewUrl = previewSources.find(
       (url): url is string =>
         typeof url === "string" &&
         (!this._failedMedia.has(mediaKey(item, url)) ||
@@ -627,6 +627,10 @@ export class ActivityList extends LitElement {
         ? this._previewImage.url
         : undefined;
     const previewSource = item.hoverPreviewUrl;
+    const ribbonSnapshot =
+      this.presentation === "ribbon" &&
+      (previewUrl === item.annotatedSnapshotUrl ||
+        previewUrl === item.snapshotUrl);
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
@@ -635,7 +639,7 @@ export class ActivityList extends LitElement {
         ${
           previewUrl
             ? html`<img
-                class=${`thumbnail${previewUrl === item.annotatedSnapshotUrl ? " annotated-snapshot" : ""}${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
+                class=${`thumbnail${ribbonSnapshot ? " ribbon-snapshot" : ""}${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
                 loading=${this.presentation === "ribbon" || (this.presentation === "thumbnail" && index < 4) ? "eager" : "lazy"}
                 fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
                 src=${this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ?? this.resolveUrl?.(previewUrl) ?? previewUrl}

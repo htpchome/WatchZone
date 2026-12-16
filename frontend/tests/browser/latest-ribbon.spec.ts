@@ -32,7 +32,7 @@ for (const position of ["above", "below"] as const) {
       }, width);
       await expect(tiles).toHaveCount(count);
       await expect(
-        ribbon.locator("img.annotated-snapshot.loaded").first(),
+        ribbon.locator("img.ribbon-snapshot.loaded").first(),
       ).toBeVisible();
       const [cameraBox, ribbonBox, tile] = await Promise.all([
         stage.boundingBox(),
@@ -65,7 +65,7 @@ test("Latest Ribbon recomputes tile size and count at a fixed card width", async
   page,
 }) => {
   await installNativeCard(page);
-  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.setViewportSize({ width: 1032, height: 900 });
   await installRecordings(page, {
     dark: false,
     cameraOnly: true,
@@ -78,9 +78,10 @@ test("Latest Ribbon recomputes tile size and count at a fixed card width", async
   await expect(tiles).toHaveCount(9);
   const ribbonElement = await ribbon.elementHandle();
   const medium = (await tiles.first().boundingBox())!;
+  expect(medium.width).toBeCloseTo(104, 0);
   for (const [size, count] of [
     ["small", 11],
-    ["large", 8],
+    ["large", 7],
   ] as const) {
     await card.evaluate((element, size) => {
       (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
@@ -103,8 +104,8 @@ test("Latest Ribbon recomputes tile size and count at a fixed card width", async
     const tile = (await tiles.first().boundingBox())!;
     expect(tile.width).toBeCloseTo(tile.height, 0);
     if (size === "small") {
-      expect(tile.width).toBeGreaterThanOrEqual(84);
-      expect(tile.width).toBeLessThanOrEqual(94);
+      expect(tile.width).toBeGreaterThanOrEqual(82);
+      expect(tile.width).toBeLessThanOrEqual(88);
       expect(tile.width).toBeLessThan(medium.width);
     } else {
       expect(tile.width).toBeGreaterThan(medium.width);
@@ -166,6 +167,30 @@ test("Latest Ribbon is optional in Camera Only", async ({ page }) => {
     0,
   );
 });
+
+for (const [scenario, annotatedSnapshot] of [
+  ["missing", undefined],
+  ["unavailable", "/unavailable-snapshot.jpg"],
+] as const) {
+  test(`Latest Ribbon uses the Review viewer snapshot if the annotated variant is ${scenario}`, async ({
+    page,
+  }) => {
+    await page.route("**/unavailable-snapshot.jpg", (route) =>
+      route.fulfill({ status: 404 }),
+    );
+    const reviewSnapshot = "/history-thumbnail.svg?snapshot=1";
+    await installRecordings(page, {
+      dark: false,
+      cameraOnly: true,
+      latestRibbonPosition: "above",
+      reviewSnapshot,
+      annotatedSnapshot,
+    });
+    await expect(
+      page.locator("wzc-latest-ribbon img.ribbon-snapshot.loaded").first(),
+    ).toHaveAttribute("src", reviewSnapshot);
+  });
+}
 
 test("Latest Ribbon honors the Reviews timelapse setting", async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 900 });

@@ -200,7 +200,7 @@ class FrigateReviewsProvider:
             )
         else:
             config = {}
-            related_events = {}
+            related_events = None
         reviews = [
             item
             for raw in raw_reviews
@@ -494,12 +494,23 @@ def _normalize_review(
         ),
         None,
     )
+    preview_event_id = snapshot_event_id
+    if preview_event_id is None and related_events is not None:
+        # Frigate can still serve the snapshot if the event lookup was incomplete.
+        preview_event_id = next(
+            (
+                event_id
+                for event_id in event_ids
+                if events.get(event_id, {}).get("has_snapshot") is None
+            ),
+            None,
+        )
     recording_url = _recording_url(source, camera, media_start, media_end)
     vod_base = _vod_url(source, camera, media_start, media_end)
-    snapshot_url = (
+    preview_snapshot_url = (
         f"/api/frigate/{encoded_instance}/notifications/"
-        f"{quote(snapshot_event_id, safe='')}/snapshot.jpg?v={media_revision}"
-        if snapshot_event_id
+        f"{quote(preview_event_id, safe='')}/snapshot.jpg?v={media_revision}"
+        if preview_event_id
         else None
     )
     return ReviewItem(
@@ -529,9 +540,9 @@ def _normalize_review(
             f"/api/frigate/{encoded_instance}/notifications/{encoded_review}/"
             f"{encoded_camera}/review_thumbnail.webp?v={media_revision}"
         ),
-        snapshot_url=snapshot_url,
-        annotated_snapshot_url=f"{snapshot_url}&bbox=1&crop=0"
-        if snapshot_url
+        snapshot_url=preview_snapshot_url if snapshot_event_id else None,
+        annotated_snapshot_url=f"{preview_snapshot_url}&bbox=1&crop=0"
+        if preview_snapshot_url
         else None,
         clip_url=recording_url,
         download_url=f"{recording_url}?download=true",

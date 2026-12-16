@@ -430,7 +430,7 @@ export const activityListStyles = css`
     border-radius: inherit;
   }
 
-  .ribbon .annotated-snapshot {
+  .ribbon-snapshot {
     object-fit: contain;
   }
 
