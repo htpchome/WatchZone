@@ -146,6 +146,7 @@ export class LatestRibbon extends LitElement {
         thumbnailUrl: review.thumbnail_url,
         snapshotUrl: review.snapshot_url,
         annotatedSnapshotUrl: review.annotated_snapshot_url,
+        annotatedSnapshotCrop: review.annotated_snapshot_crop,
         hoverPreviewUrl: this.hoverPreviewEnabled ? review.preview_url : null,
         objectLabels: [...review.labels, ...review.sub_labels],
         zones: review.zones,

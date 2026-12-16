@@ -486,33 +486,30 @@ def _normalize_review(
     encoded_instance = quote(source.frigate_instance_id, safe="")
     encoded_review = quote(review_id, safe="")
     encoded_camera = quote(camera, safe="")
-    snapshot_event_id = next(
-        (
-            event_id
-            for event_id in event_ids
-            if events.get(event_id, {}).get("has_snapshot") is True
-        ),
-        None,
+    snapshot_event_ids = tuple(
+        event_id
+        for event_id in event_ids
+        if events.get(event_id, {}).get("has_snapshot") is True
     )
-    preview_event_id = snapshot_event_id
-    if preview_event_id is None and related_events is not None:
-        # Frigate can still serve the snapshot if the event lookup was incomplete.
-        preview_event_id = next(
-            (
-                event_id
-                for event_id in event_ids
-                if events.get(event_id, {}).get("has_snapshot") is None
-            ),
-            None,
+
+    def snapshot_url(event_id: str) -> str:
+        return (
+            f"/api/frigate/{encoded_instance}/notifications/"
+            f"{quote(event_id, safe='')}/snapshot.jpg?v={media_revision}"
         )
+
+    ribbon_snapshot = None
+    ribbon_crop = None
+    if snapshot_event_ids and (dimensions := _detect_dimensions(config or {}, camera)):
+        for event_id in snapshot_event_ids:
+            box = _box(_mapping(events[event_id].get("data")).get("box"))
+            if box is not None and (crop := _square_snapshot_crop(box, dimensions)):
+                ribbon_snapshot = f"{snapshot_url(event_id)}&bbox=1&crop=0"
+                ribbon_crop = crop
+                break
+
     recording_url = _recording_url(source, camera, media_start, media_end)
     vod_base = _vod_url(source, camera, media_start, media_end)
-    preview_snapshot_url = (
-        f"/api/frigate/{encoded_instance}/notifications/"
-        f"{quote(preview_event_id, safe='')}/snapshot.jpg?v={media_revision}"
-        if preview_event_id
-        else None
-    )
     return ReviewItem(
         id=f"{source.frigate_instance_id}:{review_id}",
         camera=camera,
@@ -540,10 +537,11 @@ def _normalize_review(
             f"/api/frigate/{encoded_instance}/notifications/{encoded_review}/"
             f"{encoded_camera}/review_thumbnail.webp?v={media_revision}"
         ),
-        snapshot_url=preview_snapshot_url if snapshot_event_id else None,
-        annotated_snapshot_url=f"{preview_snapshot_url}&bbox=1&crop=0"
-        if preview_snapshot_url
+        snapshot_url=snapshot_url(snapshot_event_ids[0])
+        if snapshot_event_ids
         else None,
+        annotated_snapshot_url=ribbon_snapshot,
+        annotated_snapshot_crop=ribbon_crop,
         clip_url=recording_url,
         download_url=f"{recording_url}?download=true",
         playback_sources=recording_playback_sources(vod_base, recording_url),
@@ -715,6 +713,34 @@ def _box(value: object) -> tuple[float, float, float, float] | None:
     if any(part is None for part in values):
         return None
     return values  # type: ignore[return-value]
+
+
+def _square_snapshot_crop(
+    box: tuple[float, float, float, float], dimensions: tuple[int, int]
+) -> tuple[float, float, float, float] | None:
+    """Return a normalized square around the saved snapshot's detection."""
+    x, y, width, height = box
+    if not (0 <= x < x + width <= 1 and 0 <= y < y + height <= 1):
+        return None
+    frame_width, frame_height = dimensions
+    object_width = width * frame_width
+    object_height = height * frame_height
+    object_side = max(object_width, object_height)
+    frame_side = min(frame_width, frame_height)
+    if not 0 < object_side <= frame_side:
+        return None
+
+    side = min(object_side * 1.5, frame_side)
+    left = min(max(x * frame_width + (object_width - side) / 2, 0), frame_width - side)
+    top = min(
+        max(y * frame_height + (object_height - side) / 2, 0), frame_height - side
+    )
+    return (
+        left / frame_width,
+        top / frame_height,
+        side / frame_width,
+        side / frame_height,
+    )
 
 
 def _native_id(value: str, instance_id: str) -> str:

@@ -51,13 +51,17 @@ export class ThumbnailRecoveryController implements ReactiveController {
   }
 
   public retain(keys: ReadonlySet<string>): void {
-    for (const [key, image] of this._images) {
-      if (keys.has(key)) continue;
-      this._images.delete(key);
-      clearTimeout(image.timer);
-      image.request?.abort();
-      if (image.url) URL.revokeObjectURL(image.url);
-    }
+    for (const key of this._images.keys())
+      if (!keys.has(key)) this.discard(key);
+  }
+
+  public discard(key: string): void {
+    const image = this._images.get(key);
+    if (!image) return;
+    this._images.delete(key);
+    clearTimeout(image.timer);
+    image.request?.abort();
+    if (image.url) URL.revokeObjectURL(image.url);
   }
 
   private _schedule(image: Recovery): void {

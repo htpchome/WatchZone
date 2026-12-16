@@ -15,6 +15,7 @@ for (const position of ["above", "below"] as const) {
       latestRibbonSize: "large",
       reviewCount: 20,
       annotatedSnapshot: "/history-thumbnail.svg?annotated=1",
+      annotatedSnapshotCrop: [0.1, 0.2, 0.25, 0.45],
     });
     const card = page.locator("camera-optics-card");
     const ribbon = card.locator("wzc-latest-ribbon");
@@ -31,9 +32,12 @@ for (const position of ["above", "below"] as const) {
         element.style.inlineSize = `${width}px`;
       }, width);
       await expect(tiles).toHaveCount(count);
-      await expect(
-        ribbon.locator("img.ribbon-snapshot.loaded").first(),
-      ).toBeVisible();
+      const image = ribbon.locator("img.thumbnail.loaded").first();
+      await expect(image).toHaveAttribute(
+        "src",
+        "/history-thumbnail.svg?annotated=1",
+      );
+      await expect(image).toHaveCSS("object-fit", "cover");
       const [cameraBox, ribbonBox, tile] = await Promise.all([
         stage.boundingBox(),
         ribbon.boundingBox(),
@@ -42,6 +46,10 @@ for (const position of ["above", "below"] as const) {
       expect(ribbonBox!.x).toBeCloseTo(cameraBox!.x, 0);
       expect(ribbonBox!.width).toBeCloseTo(cameraBox!.width, 0);
       expect(tile!.width).toBeCloseTo(tile!.height, 0);
+      const frame = (await image.boundingBox())!;
+      expect(frame.width / tile!.width).toBeCloseTo(4, 1);
+      expect((tile!.x - frame.x) / frame.width).toBeCloseTo(0.1, 2);
+      expect((tile!.y - frame.y) / frame.height).toBeCloseTo(0.2, 2);
       if (position === "above")
         expect(ribbonBox!.y + ribbonBox!.height).toBeLessThan(cameraBox!.y);
       else
@@ -125,6 +133,7 @@ test("Latest Ribbon falls back to Review thumbnails and plays inline previews on
     dark: false,
     latestRibbonPosition: "below",
     annotatedSnapshot: "/unavailable-snapshot.jpg",
+    annotatedSnapshotCrop: [0.1, 0.2, 0.25, 0.45],
     previewUrl: "/history-thumbnail.svg?preview=1",
   });
   const ribbon = page.locator("wzc-latest-ribbon");
@@ -168,11 +177,13 @@ test("Latest Ribbon is optional in Camera Only", async ({ page }) => {
   );
 });
 
-for (const [scenario, annotatedSnapshot] of [
-  ["missing", undefined],
-  ["unavailable", "/unavailable-snapshot.jpg"],
+for (const [scenario, annotatedSnapshot, annotatedSnapshotCrop] of [
+  ["missing", undefined, undefined],
+  ["missing crop coordinates", "/history-thumbnail.svg?annotated=1", undefined],
+  ["unavailable", "/unavailable-snapshot.jpg", [0.1, 0.2, 0.25, 0.45]],
+  ["already cropped", "/history-thumbnail.svg?annotated=1", [0, 0, 0.5, 0.5]],
 ] as const) {
-  test(`Latest Ribbon uses the Review viewer snapshot if the annotated variant is ${scenario}`, async ({
+  test(`Latest Ribbon uses the regular thumbnail if the annotated variant is ${scenario}`, async ({
     page,
   }) => {
     await page.route("**/unavailable-snapshot.jpg", (route) =>
@@ -185,10 +196,13 @@ for (const [scenario, annotatedSnapshot] of [
       latestRibbonPosition: "above",
       reviewSnapshot,
       annotatedSnapshot,
+      annotatedSnapshotCrop,
     });
-    await expect(
-      page.locator("wzc-latest-ribbon img.ribbon-snapshot.loaded").first(),
-    ).toHaveAttribute("src", reviewSnapshot);
+    const image = page
+      .locator("wzc-latest-ribbon img.thumbnail.loaded")
+      .first();
+    await expect(image).toHaveAttribute("src", "/history-thumbnail.svg");
+    await expect(image).toHaveCSS("object-fit", "cover");
   });
 }
 

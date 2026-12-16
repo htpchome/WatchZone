@@ -60,6 +60,8 @@ export interface ReviewItem {
   readonly reviewed: boolean;
   readonly snapshot_url: string | null;
   readonly annotated_snapshot_url?: string | null;
+  readonly annotated_snapshot_crop?:
+    readonly [number, number, number, number] | null;
   readonly start_time: number;
   readonly sub_labels: readonly string[];
   readonly thumbnail_url: string | null;

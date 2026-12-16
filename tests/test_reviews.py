@@ -67,6 +67,7 @@ def test_review_normalization_preserves_classification_and_media() -> None:
                 "sub_label": "Northern Mockingbird",
                 "zones": ["bird_feeder"],
                 "has_snapshot": True,
+                "data": {"box": [0.02, 0.35, 0.1, 0.2]},
             },
             "event-goldfinch": {
                 "id": "event-goldfinch",
@@ -79,7 +80,12 @@ def test_review_normalization_preserves_classification_and_media() -> None:
         },
         {
             "record": {"alerts": {"pre_capture": 5, "post_capture": 5}},
-            "cameras": {"front": {"record": {"alerts": {"pre_capture": 7}}}},
+            "cameras": {
+                "front": {
+                    "record": {"alerts": {"pre_capture": 7}},
+                    "detect": {"width": 1280, "height": 720},
+                }
+            },
         },
     )
 
@@ -119,6 +125,7 @@ def test_review_normalization_preserves_classification_and_media() -> None:
     assert item.snapshot_url is not None
     assert "/notifications/event-bird/snapshot.jpg" in item.snapshot_url
     assert item.annotated_snapshot_url == f"{item.snapshot_url}&bbox=1&crop=0"
+    assert item.annotated_snapshot_crop == pytest.approx((0, 0.3, 0.16875, 0.3))
     assert item.preferred_transport == "hls"
     assert [source.transport for source in item.playback_sources] == [
         "hls",
@@ -156,8 +163,8 @@ def test_review_normalization_omits_incomplete_analysis() -> None:
     assert item.analysis_concerns == ()
 
 
-def test_review_snapshot_candidate_survives_incomplete_event_metadata() -> None:
-    """The ribbon can try a snapshot when availability is unknown."""
+def test_review_snapshot_without_object_coordinates_keeps_regular_thumbnail() -> None:
+    """A snapshot with unknown framing leaves the Review thumbnail available."""
     item = _normalize_review(
         {
             "camera": "front",
@@ -173,10 +180,9 @@ def test_review_snapshot_candidate_survives_incomplete_event_metadata() -> None:
 
     assert item is not None
     assert item.snapshot_url is None
-    assert item.annotated_snapshot_url == (
-        "/api/frigate/frigate_workshop/notifications/missing-event/"
-        "snapshot.jpg?v=active&bbox=1&crop=0"
-    )
+    assert item.annotated_snapshot_url is None
+    assert item.annotated_snapshot_crop is None
+    assert item.thumbnail_url is not None
 
 
 def test_review_summary_excludes_media_and_analysis_payloads() -> None:

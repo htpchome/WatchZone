@@ -90,6 +90,7 @@ class ReviewItem:
     zones: tuple[str, ...]
     revision: str
     annotated_snapshot_url: str | None = None
+    annotated_snapshot_crop: tuple[float, float, float, float] | None = None
 
 
 class ReviewsProvider(Protocol):

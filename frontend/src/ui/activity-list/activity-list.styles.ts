@@ -430,10 +430,6 @@ export const activityListStyles = css`
     border-radius: inherit;
   }
 
-  .ribbon-snapshot {
-    object-fit: contain;
-  }
-
   .thumbnail-preview {
     background: var(--wzc-media-preview-surface);
     border: 1px solid var(--wzc-media-preview-border);

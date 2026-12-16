@@ -18,6 +18,7 @@ export async function installRecordings(
     latestRibbonPosition?: "none" | "above" | "below";
     latestRibbonSize?: "small" | "medium" | "large";
     annotatedSnapshot?: string;
+    annotatedSnapshotCrop?: readonly [number, number, number, number];
     liveControlsPosition?: "left" | "right";
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
@@ -116,6 +117,7 @@ export async function installRecordings(
       clip_url: null,
       snapshot_url: options.reviewSnapshot ?? null,
       annotated_snapshot_url: options.annotatedSnapshot ?? null,
+      annotated_snapshot_crop: options.annotatedSnapshotCrop ?? null,
       preview_url: options.previewUrl ?? null,
       analysis_description: options.cameraOnly
         ? "A visitor walked past the porch."

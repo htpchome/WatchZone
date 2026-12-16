@@ -73,6 +73,8 @@ export interface ActivityListItem {
   readonly exportStatusText?: string;
   readonly hoverPreviewUrl?: string | null;
   readonly annotatedSnapshotUrl?: string | null;
+  readonly annotatedSnapshotCrop?:
+    readonly [number, number, number, number] | null;
   readonly id: string;
   readonly inProgress?: boolean;
   readonly trackingAvailable?: boolean;
@@ -529,7 +531,10 @@ export class ActivityList extends LitElement {
     const start = new Date(item.startTime * 1000);
     const previewSources =
       this.presentation === "ribbon"
-        ? [item.annotatedSnapshotUrl, item.snapshotUrl, item.thumbnailUrl]
+        ? [
+            item.annotatedSnapshotCrop ? item.annotatedSnapshotUrl : null,
+            item.thumbnailUrl,
+          ]
         : [item.thumbnailUrl, item.snapshotUrl];
     const previewUrl = previewSources.find(
       (url): url is string =>
@@ -627,10 +632,10 @@ export class ActivityList extends LitElement {
         ? this._previewImage.url
         : undefined;
     const previewSource = item.hoverPreviewUrl;
-    const ribbonSnapshot =
-      this.presentation === "ribbon" &&
-      (previewUrl === item.annotatedSnapshotUrl ||
-        previewUrl === item.snapshotUrl);
+    const crop =
+      previewUrl === item.annotatedSnapshotUrl
+        ? item.annotatedSnapshotCrop
+        : undefined;
     return html`
       <div class=${`thumbnail-wrap ${item.thumbnailOutline ?? ""}`.trim()}>
         <div class="placeholder" aria-hidden="true">
@@ -639,13 +644,28 @@ export class ActivityList extends LitElement {
         ${
           previewUrl
             ? html`<img
-                class=${`thumbnail${ribbonSnapshot ? " ribbon-snapshot" : ""}${this._loadedMedia.has(mediaKey(item, previewUrl)) || this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ? " loaded" : ""}`}
+                class=${`thumbnail${this._loadedMedia.has(mediaKey(item, previewUrl)) || (!crop && this._thumbnailRecovery.url(mediaKey(item, previewUrl))) ? " loaded" : ""}`}
                 loading=${this.presentation === "ribbon" || (this.presentation === "thumbnail" && index < 4) ? "eager" : "lazy"}
                 fetchpriority=${this.presentation === "thumbnail" && index === 0 ? "high" : "auto"}
                 src=${this._thumbnailRecovery.url(mediaKey(item, previewUrl)) ?? this.resolveUrl?.(previewUrl) ?? previewUrl}
+                style=${styleMap(crop ? snapshotCropStyle(crop) : {})}
                 alt=""
-                @load=${() => {
-                  this._loadedMedia.add(mediaKey(item, previewUrl));
+                @load=${({ currentTarget }: Event) => {
+                  const key = mediaKey(item, previewUrl);
+                  const { naturalWidth, naturalHeight } =
+                    currentTarget as HTMLImageElement;
+                  // A previously cropped snapshot no longer matches the full-frame coordinates.
+                  if (
+                    crop &&
+                    Math.abs(
+                      (naturalWidth * crop[2]) / (naturalHeight * crop[3]) - 1,
+                    ) > 0.02
+                  ) {
+                    this._failedMedia.add(key);
+                    this._thumbnailRecovery.discard(key);
+                  } else {
+                    this._loadedMedia.add(key);
+                  }
                   this.requestUpdate();
                 }}
                 @error=${(event: Event) =>
@@ -1487,6 +1507,22 @@ export class ActivityList extends LitElement {
 
 function mediaKey(item: ActivityListItem, url: string): string {
   return `${item.id}:${url}`;
+}
+
+function snapshotCropStyle([x, y, width, height]: readonly [
+  number,
+  number,
+  number,
+  number,
+]) {
+  return {
+    width: `${100 / width}%`,
+    height: `${100 / height}%`,
+    left: `${(-100 * x) / width}%`,
+    top: `${(-100 * y) / height}%`,
+    right: "auto",
+    bottom: "auto",
+  };
 }
 
 function capitalizeBadgeText(value: string, locale?: string): string {
