@@ -19,7 +19,8 @@ export const stageExteriorStyles = css`
     margin-block-start: var(--wzc-stage-module-gap);
   }
 
-  :host(:has(.no-outer-padding)) .stage-exterior {
+  .stage-exterior:has(+ ha-card.no-outer-padding),
+  ha-card.no-outer-padding + .stage-exterior {
     padding-inline: 0;
   }
 

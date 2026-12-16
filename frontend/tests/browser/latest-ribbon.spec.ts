@@ -69,6 +69,59 @@ for (const position of ["above", "below"] as const) {
   });
 }
 
+for (const [position, phone] of [
+  ["above", false],
+  ["below", false],
+  ["below", true],
+] as const) {
+  test(`Latest Ribbon ${position} Camera follows the ${phone ? "mobile" : "standard"} Card Padding setting`, async ({
+    page,
+  }) => {
+    await installNativeCard(page);
+    await page.setViewportSize({ width: phone ? 390 : 1100, height: 900 });
+    await installRecordings(page, {
+      dark: false,
+      cameraOnly: true,
+      latestRibbonPosition: position,
+      phone,
+    });
+    const card = page.locator("camera-optics-card");
+    const exterior = card.locator(".stage-exterior");
+    const stage = card.locator("wzc-camera");
+    const ribbon = exterior.locator("wzc-latest-ribbon");
+    for (const enabled of [true, false, true]) {
+      await card.evaluate(
+        (element, { enabled, phone, position }) => {
+          const cardElement = element as HTMLElement & {
+            setConfig(config: unknown): void;
+          };
+          cardElement.style.setProperty("--ha-space-4", "22px");
+          cardElement.setConfig({
+            type: "custom:camera-optics-card",
+            stage_type: "camera_only",
+            edge_to_edge_phone: false,
+            outer_padding: phone ? !enabled : enabled,
+            outer_padding_phone: phone ? enabled : !enabled,
+            latest_ribbon_position: position,
+            cameras: [{ entity_id: "camera.front", title: "Front porch" }],
+          });
+        },
+        { enabled, phone, position },
+      );
+      const padding = enabled ? "22px" : "0px";
+      await expect(card.locator("ha-card")).toHaveCSS("padding-left", padding);
+      await expect(exterior).toHaveCSS("padding-left", padding);
+      await expect(exterior).toHaveCSS("padding-right", padding);
+      const [cameraBox, ribbonBox] = await Promise.all([
+        stage.boundingBox(),
+        ribbon.boundingBox(),
+      ]);
+      expect(ribbonBox!.x).toBeCloseTo(cameraBox!.x, 0);
+      expect(ribbonBox!.width).toBeCloseTo(cameraBox!.width, 0);
+    }
+  });
+}
+
 test("Latest Ribbon recomputes tile size and count at a fixed card width", async ({
   page,
 }) => {
