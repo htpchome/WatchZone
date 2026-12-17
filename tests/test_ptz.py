@@ -191,6 +191,51 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
     ]
 
 
+@pytest.mark.parametrize("mode", ["ContinuousMove", "RelativeMove"])
+async def test_home_assistant_onvif_routes_zoom_through_native_service(
+    hass: Any, mode: str
+) -> None:
+    """The native HA provider uses the selected profile's existing motion mode."""
+    config_entry = MockConfigEntry(domain="onvif", data={})
+    config_entry.add_to_hass(hass)
+    config_entry.runtime_data = SimpleNamespace(
+        profiles=[
+            SimpleNamespace(
+                token="main",
+                ptz=SimpleNamespace(
+                    continuous=mode == "ContinuousMove", relative=mode == "RelativeMove"
+                ),
+            )
+        ]
+    )
+    camera = er.async_get(hass).async_get_or_create(
+        "camera", "onvif", "device#main", config_entry=config_entry
+    )
+    calls: list[dict[str, Any]] = []
+
+    async def async_move(call: Any) -> None:
+        calls.append(dict(call.data))
+
+    hass.services.async_register("onvif", "ptz", async_move)
+    provider = HomeAssistantPtzProvider()
+
+    assert (await provider.async_capabilities(hass, camera.entity_id)).zoom is True
+    await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
+    await provider.async_stop(hass, camera.entity_id, Context())
+
+    assert calls[0] == {
+        "entity_id": camera.entity_id,
+        "zoom": "ZOOM_IN",
+        "move_mode": mode,
+        "continuous_duration": 0,
+    }
+    assert calls[1:] == (
+        [{"entity_id": camera.entity_id, "move_mode": "Stop"}]
+        if mode == "ContinuousMove"
+        else []
+    )
+
+
 async def test_frigate_ptz_movement_requires_runtime_capability(
     hass: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

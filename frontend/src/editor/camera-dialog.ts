@@ -52,6 +52,7 @@ interface CameraDialogOptions {
     key:
       | "low_latency_hls"
       | "ptz_enabled"
+      | "ptz_optical_zoom"
       | "start_live_unmuted_pc_tablet"
       | "start_live_unmuted_phone"
       | "two_way_talk_enabled",
@@ -280,33 +281,52 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                                 ? html`${options.renderBoolean("ptz_enabled", localize("editor.enable_ptz"), camera.ptz_enabled, false, localize("editor.ptz_available"))}
                                   ${
                                     camera.ptz_enabled
-                                      ? html`<fieldset
-                                          class="ptz-rotation-setting"
-                                        >
-                                          <legend>
-                                            ${localize("editor.ptz_rotation")}
-                                          </legend>
-                                          <div class="editor-choices">
-                                            ${PTZ_CONTROL_ROTATIONS.map(
-                                              (rotation) =>
-                                                html`<label
-                                                  class=${`editor-choice${camera.ptz_rotation === rotation ? " selected" : ""}`}
-                                                >
-                                                  <input
-                                                    type="radio"
-                                                    name="ptz-rotation"
-                                                    value=${String(rotation)}
-                                                    .checked=${camera.ptz_rotation === rotation}
-                                                    @change=${options.onPtzRotationChange}
-                                                  />
-                                                  <strong>${rotation}°</strong>
-                                                </label>`,
-                                            )}
-                                          </div>
-                                          <small class="capability-status"
-                                            >${localize("editor.ptz_rotation_description")}</small
+                                      ? html`${
+                                            capabilities.ptz.zoom ||
+                                            camera.ptz_optical_zoom
+                                              ? options.renderBoolean(
+                                                  "ptz_optical_zoom",
+                                                  localize(
+                                                    "editor.ptz_optical_zoom",
+                                                  ),
+                                                  camera.ptz_optical_zoom ===
+                                                    true,
+                                                  false,
+                                                  localize(
+                                                    "editor.ptz_optical_zoom_description",
+                                                  ),
+                                                )
+                                              : nothing
+                                          }
+                                          <fieldset
+                                            class="ptz-rotation-setting"
                                           >
-                                        </fieldset>`
+                                            <legend>
+                                              ${localize("editor.ptz_rotation")}
+                                            </legend>
+                                            <div class="editor-choices">
+                                              ${PTZ_CONTROL_ROTATIONS.map(
+                                                (rotation) =>
+                                                  html`<label
+                                                    class=${`editor-choice${camera.ptz_rotation === rotation ? " selected" : ""}`}
+                                                  >
+                                                    <input
+                                                      type="radio"
+                                                      name="ptz-rotation"
+                                                      value=${String(rotation)}
+                                                      .checked=${camera.ptz_rotation === rotation}
+                                                      @change=${options.onPtzRotationChange}
+                                                    />
+                                                    <strong
+                                                      >${rotation}°</strong
+                                                    >
+                                                  </label>`,
+                                              )}
+                                            </div>
+                                            <small class="capability-status"
+                                              >${localize("editor.ptz_rotation_description")}</small
+                                            >
+                                          </fieldset>`
                                       : nothing
                                   }`
                                 : html`<p class="capability-notice">

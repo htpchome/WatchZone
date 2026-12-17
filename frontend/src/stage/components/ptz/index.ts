@@ -65,9 +65,15 @@ export const componentDefinition: ComponentDefinition<
         !(PTZ_CONTROL_ROTATIONS as readonly unknown[]).includes(source.rotation)
       )
         throw new Error("PTZ rotation must be 0, 90, 180, or 270.");
+      if (
+        source.opticalZoom !== undefined &&
+        typeof source.opticalZoom !== "boolean"
+      )
+        throw new Error("PTZ optical zoom must be a boolean.");
       return {
         entityId: source.entityId,
         provider: source.provider as PtzProviderId,
+        ...(source.opticalZoom === true ? { opticalZoom: true } : {}),
         ...(source.rotation === undefined
           ? {}
           : { rotation: source.rotation as PtzControlRotation }),

@@ -357,6 +357,8 @@
   "editor.ptz": "PTZ Controls",
   "editor.enable_ptz": "Enable PTZ Controls",
   "editor.ptz_rotation": "PTZ Control Rotation",
+  "editor.ptz_optical_zoom": "Use Optical Zoom",
+  "editor.ptz_optical_zoom_description": "For cameras with an optical zoom lens.",
   "editor.ptz_rotation_description": "At 90°, Up sends Left.",
   "editor.checking_ptz": "Checking PTZ capability…",
   "editor.ptz_available": "Adds pan and tilt controls when supported.",

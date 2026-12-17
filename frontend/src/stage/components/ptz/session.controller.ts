@@ -17,6 +17,7 @@ import type { PtzControlRotation } from "../../../core/config";
 export interface PtzCameraSource {
   readonly entityId: string;
   readonly provider: PtzProviderId;
+  readonly opticalZoom?: boolean;
   readonly rotation?: PtzControlRotation;
 }
 
@@ -36,6 +37,7 @@ export class PtzSessionController implements ReactiveController {
   private _contextUnsubscribe?: () => void;
   private _motionGeneration = 0;
   private _motionUnsubscribe?: HomeAssistantUnsubscribe;
+  private _pendingZoomFallback?: number;
   private _releaseOverlay?: () => void;
   private readonly _resolver = new PtzSourceResolver();
   private _source?: PtzCameraSource;
@@ -56,6 +58,10 @@ export class PtzSessionController implements ReactiveController {
   }
 
   public supportsDirection(direction: PtzDirection): boolean {
+    if (direction === "zoom_in" || direction === "zoom_out")
+      return (
+        this._source?.opticalZoom === true && this._capability?.zoom === true
+      );
     const native = this._mapDirection(direction);
     return Boolean(
       native === "left" || native === "right"
@@ -98,16 +104,21 @@ export class PtzSessionController implements ReactiveController {
     const api = this._api;
     const camera = this._camera;
     const source = this._source;
-    const zoom = direction === "zoom_in" || direction === "zoom_out";
+    const zoom =
+      direction === "zoom_in"
+        ? "in"
+        : direction === "zoom_out"
+          ? "out"
+          : undefined;
     if (!camera?.available) return;
-    if (zoom) {
-      camera.zoomDisplay?.(direction === "zoom_in" ? "in" : "out");
-      return;
-    }
-    if (!api || !source || !this.supportsDirection(direction)) return;
 
     this._stopMotion(false);
+    if (!api || !source || !this.supportsDirection(direction)) {
+      if (zoom) camera.zoomDisplay?.(zoom);
+      return;
+    }
     const generation = ++this._motionGeneration;
+    if (zoom) this._pendingZoomFallback = generation;
     this._releaseOverlay = holdInteraction ? camera.holdOverlay() : undefined;
     try {
       const unsubscribe = await this._resolver.start(
@@ -122,9 +133,15 @@ export class PtzSessionController implements ReactiveController {
       }
       this._motionUnsubscribe = unsubscribe;
     } catch {
-      if (generation !== this._motionGeneration) return;
-      this._releaseMotionOverlay();
-      this._callbacks.onFailure("motion");
+      if (generation === this._motionGeneration) this._releaseMotionOverlay();
+      if (zoom && this._pendingZoomFallback === generation) {
+        this._camera?.zoomDisplay?.(zoom);
+      } else if (generation === this._motionGeneration) {
+        this._callbacks.onFailure("motion");
+      }
+    } finally {
+      if (this._pendingZoomFallback === generation)
+        this._pendingZoomFallback = undefined;
     }
   }
 
@@ -156,15 +173,16 @@ export class PtzSessionController implements ReactiveController {
     }
   }
 
-  public stop(): void {
-    this._stopMotion(true);
+  public stop(allowPendingZoomFallback = false): void {
+    this._stopMotion(true, allowPendingZoomFallback);
   }
 
-  private _stopMotion(notify: boolean): void {
+  private _stopMotion(notify: boolean, allowPendingZoomFallback = false): void {
     const wasMoving =
       this._motionUnsubscribe !== undefined ||
       this._releaseOverlay !== undefined;
     this._motionGeneration += 1;
+    if (!allowPendingZoomFallback) this._pendingZoomFallback = undefined;
     this._motionUnsubscribe?.();
     this._motionUnsubscribe = undefined;
     this._releaseMotionOverlay();
@@ -209,7 +227,11 @@ export class PtzSessionController implements ReactiveController {
       // Overlay visibility and callbacks are republished as a new session
       // object. Retain the resolved capability and active DOM presentation for
       // the same physical camera while refreshing those live callbacks.
-      if ((source?.rotation ?? 0) !== (this._source?.rotation ?? 0))
+      if (
+        !camera?.available ||
+        (source?.rotation ?? 0) !== (this._source?.rotation ?? 0) ||
+        source?.opticalZoom !== this._source?.opticalZoom
+      )
         this.stop();
       this._source = source;
       this._camera = camera;

@@ -122,6 +122,7 @@ function compactCameraConfig(camera: CameraConfig): Record<string, unknown> {
   }
   if (!camera.low_latency_hls) compact.low_latency_hls = false;
   if (camera.ptz_enabled) compact.ptz_enabled = true;
+  if (camera.ptz_optical_zoom) compact.ptz_optical_zoom = true;
   if (camera.ptz_rotation) compact.ptz_rotation = camera.ptz_rotation;
   if (camera.start_live_unmuted_pc_tablet)
     compact.start_live_unmuted_pc_tablet = true;

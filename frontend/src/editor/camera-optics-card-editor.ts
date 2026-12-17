@@ -1329,7 +1329,12 @@ export class CardEditor extends LitElement {
   ): void => {
     if (!this._cameraDraft) return;
     const value = eventString(event);
-    this._cameraDraft = { ...this._cameraDraft, entity_id: value };
+    if (value === this._cameraDraft.entity_id) return;
+    this._cameraDraft = {
+      ...this._cameraDraft,
+      entity_id: value,
+      ptz_optical_zoom: false,
+    };
     this._checkCapabilities(value, this._cameraDraft.connection);
     this.requestUpdate();
   };

@@ -5,12 +5,13 @@ async function setup(
   width: number,
   supported = true,
   stage = "full",
+  zoom = false,
 ) {
   await page.setViewportSize({ width, height: 950 });
   await page.goto("/");
   await page.waitForFunction(() => customElements.get("camera-optics-card"));
   await page.evaluate(
-    async ({ supported, stage }) => {
+    async ({ supported, stage, zoom }) => {
       if (!customElements.get("ha-switch"))
         customElements.define(
           "ha-switch",
@@ -113,7 +114,7 @@ async function setup(
               pan: supported,
               tilt: supported,
               presets: [],
-              zoom: false,
+              zoom,
               focus: false,
             };
           if (message.type === "camera_optics/talk/capability")
@@ -136,7 +137,7 @@ async function setup(
       root.append(editor, save);
       document.body.replaceChildren(dialog);
     },
-    { supported, stage },
+    { supported, stage, zoom },
   );
   const editor = page.locator("#camera-options-editor");
   await editor
@@ -156,10 +157,16 @@ async function setup(
 }
 
 for (const width of [390, 1100]) {
-  test(`camera options pin Camera and persist PTZ rotation at ${width}px`, async ({
+  test(`camera options pin Camera and persist PTZ settings at ${width}px`, async ({
     page,
   }) => {
-    const { editor, dialog, section } = await setup(page, width);
+    const { editor, dialog, section } = await setup(
+      page,
+      width,
+      true,
+      "full",
+      true,
+    );
     await expect(section("camera").locator("details")).toHaveAttribute(
       "open",
       "",
@@ -173,7 +180,12 @@ for (const width of [390, 1100]) {
       "open",
       "",
     );
-    await expect(section("options").locator(".camera-option")).toHaveCount(4);
+    await expect(section("options").locator(".camera-option")).toHaveCount(5);
+    const opticalZoom = section("options").getByRole("switch", {
+      name: "Use Optical Zoom",
+    });
+    await expect(opticalZoom).not.toBeChecked();
+    await opticalZoom.check();
     const radio = section("options").getByRole("radio", {
       name: "90°",
       exact: true,
@@ -219,16 +231,20 @@ for (const width of [390, 1100]) {
       (el) =>
         (
           el as HTMLElement & {
-            _cardConfig: { cameras: { ptz_rotation?: number }[] };
+            _cardConfig: {
+              cameras: { ptz_rotation?: number; ptz_optical_zoom?: boolean }[];
+            };
           }
         )._cardConfig,
     );
     expect(saved.cameras[0]!.ptz_rotation).toBe(90);
+    expect(saved.cameras[0]!.ptz_optical_zoom).toBe(true);
     await editor.locator('[aria-label="Edit camera: Front"]').click();
     await section("options").locator("summary").click();
     await expect(
       section("options").getByRole("radio", { name: "90°", exact: true }),
     ).toBeChecked();
+    await expect(opticalZoom).toBeChecked();
     expect(
       await page.evaluate(
         () =>

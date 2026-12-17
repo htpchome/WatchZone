@@ -242,9 +242,10 @@ class HomeAssistantPtzProvider:
         relative = getattr(ptz, "relative", False) is True
         if not continuous and not relative:
             return _Surface("onvif", PtzCapabilities())
+        # HA exposes a zoom command for these modes without reporting lens hardware.
         return _Surface(
             "onvif",
-            PtzCapabilities(pan=True, tilt=True),
+            PtzCapabilities(pan=True, tilt=True, zoom=True),
             onvif_mode="ContinuousMove" if continuous else "RelativeMove",
         )
 

@@ -35,8 +35,16 @@ for (const platform of ["iOS", "Android"]) {
       card.setConfig({
         type: "custom:camera-optics-card",
         card_height_mode: "fit_viewport",
-        cameras: [{ entity_id: "camera.front", ptz_enabled: true }],
+        cameras: [
+          {
+            entity_id: "camera.front",
+            ptz_enabled: true,
+            ptz_optical_zoom: true,
+          },
+        ],
       });
+      const zoomCommands: string[] = [];
+      Object.assign(window, { zoomCommands });
       card.hass = {
         states: {
           "camera.front": {
@@ -45,7 +53,17 @@ for (const platform of ["iOS", "Android"]) {
             attributes: { friendly_name: "Front" },
           },
         },
-        connection: { subscribeMessage: async () => () => undefined },
+        connection: {
+          subscribeMessage: async (
+            _callback: unknown,
+            message: { type: string; direction: string },
+          ) => {
+            if (message.type !== "camera_optics/ptz/move")
+              return () => undefined;
+            zoomCommands.push(message.direction);
+            return () => zoomCommands.push("stop");
+          },
+        },
         hassUrl: (path: string) => path,
         callWS: async (message: { type: string; preset?: string }) => {
           if (message.type === "camera_optics/live/camera/ready")
@@ -55,7 +73,7 @@ for (const platform of ["iOS", "Android"]) {
               supported: true,
               pan: true,
               tilt: true,
-              zoom: false,
+              zoom: true,
               focus: false,
               presets: [
                 "Entrance One",
@@ -81,6 +99,12 @@ for (const platform of ["iOS", "Android"]) {
     const presets = component.locator(".ptz-preset");
     await expect(presets).toHaveCount(6);
     await expect(presets.first()).toBeVisible();
+    await component
+      .getByRole("button", { name: "Zoom in", exact: true })
+      .press("Enter");
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, "zoomCommands")))
+      .toEqual(["zoom_in", "stop"]);
     const original = await component.elementHandle();
     const portrait = (await pad.boundingBox())!;
     expect((await presets.first().boundingBox())!.height).toBe(44);

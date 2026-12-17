@@ -725,11 +725,13 @@ function configuredPtzCameras(config: CardConfig) {
       ({
         connection: provider,
         entity_id: entityId,
+        ptz_optical_zoom: opticalZoom,
         ptz_rotation: rotation,
       }) => ({
         entityId,
         provider,
         rotation,
+        ...(opticalZoom ? { opticalZoom } : {}),
       }),
     );
 }

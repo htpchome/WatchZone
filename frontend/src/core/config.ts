@@ -142,6 +142,7 @@ export interface CameraConfig {
   readonly lights: readonly LinkedLightConfig[];
   readonly low_latency_hls: boolean;
   readonly ptz_enabled: boolean;
+  readonly ptz_optical_zoom: boolean;
   readonly ptz_rotation: PtzControlRotation;
   readonly start_live_unmuted_pc_tablet: boolean;
   readonly start_live_unmuted_phone: boolean;
@@ -422,19 +423,24 @@ export function normalizeCardConfig(value: unknown): CardConfig {
   return config;
 }
 
+const CAMERA_BOOLEAN_DEFAULTS = {
+  low_latency_hls: true,
+  ptz_enabled: false,
+  ptz_optical_zoom: false,
+  start_live_unmuted_pc_tablet: false,
+  start_live_unmuted_phone: false,
+  two_way_talk_enabled: false,
+};
+
 export function createDefaultCameraConfig(entityId = ""): CameraConfig {
   return {
     connection: "home_assistant",
     entity_id: entityId,
     frigate_fallback: "mse",
     lights: [],
-    low_latency_hls: true,
-    ptz_enabled: false,
+    ...CAMERA_BOOLEAN_DEFAULTS,
     ptz_rotation: 0,
-    start_live_unmuted_pc_tablet: false,
-    start_live_unmuted_phone: false,
     title: "",
-    two_way_talk_enabled: false,
   };
 }
 
@@ -508,77 +514,57 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
       `${APP_NAME} camera ${index + 1} must use a camera entity.`,
     );
   }
-  if (
-    "frigate_fallback" in source &&
-    source.frigate_fallback !== undefined &&
-    source.frigate_fallback !== "mse" &&
-    source.frigate_fallback !== "hls"
-  ) {
-    throw new Error(
-      `${APP_NAME} camera ${index + 1} Frigate fallback must be mse/hls.`,
-    );
-  }
   const defaults = createDefaultCameraConfig(source.entity_id.trim());
-  const legacyGroupTitle =
-    typeof (source.additional_camera as Record<string, unknown> | undefined)
-      ?.title === "string"
-      ? ((source.additional_camera as Record<string, unknown>).title as string)
-      : undefined;
   const lights = normalizeLights(source, index);
   for (const [key, choices] of [
     ["connection", ["home_assistant", "frigate_go2rtc"]],
+    ["frigate_fallback", ["mse", "hls"]],
     ["ptz_rotation", PTZ_CONTROL_ROTATIONS],
   ] as const) {
     if (
       source[key] !== undefined &&
       !(choices as readonly unknown[]).includes(source[key])
     )
-      throw new Error(`${APP_NAME} camera ${index + 1} ${key} is invalid.`);
+      throw new Error(
+        `${APP_NAME} camera ${index + 1} ${key} must be ${choices.join(", ")}.`,
+      );
   }
-  for (const key of [
-    "low_latency_hls",
-    "ptz_enabled",
-    "start_live_unmuted_pc_tablet",
-    "start_live_unmuted_phone",
-    "two_way_talk_enabled",
-  ] as const) {
-    if (
-      key in source &&
-      source[key] !== undefined &&
-      typeof source[key] !== "boolean"
-    ) {
+  const booleanOptions = { ...CAMERA_BOOLEAN_DEFAULTS };
+  for (const key of Object.keys(
+    booleanOptions,
+  ) as (keyof typeof booleanOptions)[]) {
+    const option = source[key];
+    if (option === undefined) continue;
+    if (typeof option !== "boolean") {
       throw new Error(
         `${APP_NAME} camera ${index + 1} ${key} must be a boolean.`,
       );
     }
+    booleanOptions[key] = option;
   }
   for (const key of ["title", "group_name"] as const) {
-    if (
-      key in source &&
-      source[key] !== undefined &&
-      typeof source[key] !== "string"
-    ) {
+    if (source[key] !== undefined && typeof source[key] !== "string") {
       throw new Error(
         `${APP_NAME} camera ${index + 1} ${key} must be a string.`,
       );
     }
   }
   const hasAdditionalCamera = source.additional_camera !== undefined;
-  const explicitGroupName =
-    typeof source.group_name === "string" ? source.group_name : undefined;
+  const legacyGroupTitle = (
+    source.additional_camera as Record<string, unknown> | undefined
+  )?.title;
+  const explicitGroupName = source.group_name as string | undefined;
+  const title = (source.title as string | undefined) ?? defaults.title;
   const groupName = hasAdditionalCamera
     ? normalizeCameraTitle(
         explicitGroupName ??
-          legacyGroupTitle ??
-          (typeof source.title === "string" ? source.title : ""),
+          (typeof legacyGroupTitle === "string" ? legacyGroupTitle : title),
       )
     : undefined;
   const cameraTitle =
     hasAdditionalCamera && explicitGroupName === undefined
       ? defaults.title
-      : normalizeCameraTitle(
-          typeof source.title === "string" ? source.title : defaults.title,
-        );
+      : normalizeCameraTitle(title);
   return {
     ...(source.home_assistant_elements === undefined
       ? {}
@@ -604,16 +590,9 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
       : {}),
     ...(groupName === undefined ? {} : { group_name: groupName }),
     lights,
-    low_latency_hls:
-      typeof source.low_latency_hls === "boolean"
-        ? source.low_latency_hls
-        : defaults.low_latency_hls,
-    ptz_enabled: source.ptz_enabled === true,
+    ...booleanOptions,
     ptz_rotation: (source.ptz_rotation ?? 0) as PtzControlRotation,
-    start_live_unmuted_pc_tablet: source.start_live_unmuted_pc_tablet === true,
-    start_live_unmuted_phone: source.start_live_unmuted_phone === true,
     title: cameraTitle,
-    two_way_talk_enabled: source.two_way_talk_enabled === true,
   };
 }
 

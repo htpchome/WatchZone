@@ -12,7 +12,7 @@ type PtzDirection = Literal["down", "left", "right", "up", "zoom_in", "zoom_out"
 
 @dataclass(frozen=True, slots=True)
 class PtzCapabilities:
-    """Normalized optical PTZ capabilities for one camera."""
+    """Normalized camera PTZ commands. A zoom command does not prove an optical lens."""
 
     pan: bool = False
     tilt: bool = False

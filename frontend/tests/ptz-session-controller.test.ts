@@ -170,7 +170,9 @@ describe("PTZ session lifecycle", () => {
     });
     const context = new CameraSessionContext();
     const session = camera("camera.front");
-    controller.configure(api(), context, [source("camera.front")]);
+    controller.configure(api(), context, [
+      { ...source("camera.front"), opticalZoom: true },
+    ]);
     context.publish({}, session);
     await vi.waitFor(() => expect(controller.capability?.supported).toBe(true));
 
@@ -179,6 +181,76 @@ describe("PTZ session lifecycle", () => {
     expect(session.zoomDisplay).toHaveBeenCalledWith("out");
     expect(resolver.start).not.toHaveBeenCalled();
   });
+
+  it("routes an opted-in Frigate camera to provider zoom and stops on release", async () => {
+    const unsubscribe = vi.fn();
+    resolver.start.mockResolvedValue(unsubscribe);
+    resolver.capability.mockResolvedValue({ ...capability(), zoom: true });
+    const controller = new PtzSessionController(new Host(), {
+      onFailure: vi.fn(),
+      onStopped: vi.fn(),
+    });
+    const context = new CameraSessionContext();
+    const session = camera("camera.front");
+    controller.configure(api(), context, [
+      {
+        entityId: session.entityId,
+        provider: "frigate_go2rtc",
+        opticalZoom: true,
+        rotation: 90,
+      },
+    ]);
+    context.publish({}, session);
+    await vi.waitFor(() => expect(controller.capability?.zoom).toBe(true));
+
+    await controller.start("zoom_in", false);
+    controller.stop();
+
+    expect(resolver.start).toHaveBeenCalledWith(
+      expect.anything(),
+      "frigate_go2rtc",
+      "camera.front",
+      "zoom_in",
+    );
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(session.zoomDisplay).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    "handles a rejected optical zoom after release (camera changed: %s)",
+    async (changed) => {
+      let rejectStart!: (reason: Error) => void;
+      resolver.start.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectStart = reject;
+        }),
+      );
+      resolver.capability.mockResolvedValue({ ...capability(), zoom: true });
+      const callbacks = { onFailure: vi.fn(), onStopped: vi.fn() };
+      const controller = new PtzSessionController(new Host(), callbacks);
+      const context = new CameraSessionContext();
+      const session = camera("camera.front");
+      const next = camera("camera.back");
+      const owner = {};
+      controller.configure(api(), context, [
+        { ...source("camera.front"), opticalZoom: true },
+        source("camera.back"),
+      ]);
+      context.publish(owner, session);
+      await vi.waitFor(() => expect(controller.capability?.zoom).toBe(true));
+
+      const starting = controller.start("zoom_out", false);
+      controller.stop(true);
+      if (changed) context.publish(owner, next);
+      rejectStart(new Error("Provider rejected zoom"));
+      await starting;
+
+      expect(session.zoomDisplay).toHaveBeenCalledTimes(changed ? 0 : 1);
+      if (!changed) expect(session.zoomDisplay).toHaveBeenCalledWith("out");
+      expect(next.zoomDisplay).not.toHaveBeenCalled();
+      expect(callbacks.onFailure).not.toHaveBeenCalled();
+    },
+  );
 });
 
 class Host {

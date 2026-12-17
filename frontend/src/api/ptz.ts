@@ -12,6 +12,7 @@ export interface PtzCapability {
   readonly supported: boolean;
   readonly pan: boolean;
   readonly tilt: boolean;
+  /** Provider-reported zoom command support. */
   readonly zoom: boolean;
   readonly focus: boolean;
   readonly presets: readonly string[];

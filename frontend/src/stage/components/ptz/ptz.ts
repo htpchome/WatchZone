@@ -95,7 +95,7 @@ export class PtzComponent extends LitElement {
   private readonly _overlay = new OverlayInteractionController(this);
   private readonly _press = new PressInteractionController<PtzDirection>(this, {
     actionFor: (target) => target.dataset.direction as PtzDirection,
-    end: () => this._stop(),
+    end: (_direction, cancelled) => this._stop(!cancelled),
     start: (direction) => this._start(direction),
   });
   private readonly _toasts = new ToastManager(
@@ -329,11 +329,11 @@ export class PtzComponent extends LitElement {
     void this._session.start(direction, this.presentation === "overlay");
   }
 
-  private _stop(): void {
-    if (!this._activeDirection) return;
+  private _stop(allowPendingZoomFallback = false): void {
+    const wasActive = this._activeDirection !== undefined;
     this._activeDirection = undefined;
-    this._session.stop();
-    this.requestUpdate();
+    this._session.stop(allowPendingZoomFallback);
+    if (wasActive) this.requestUpdate();
   }
 
   private _showFailure(operation: "motion" | "preset"): void {
