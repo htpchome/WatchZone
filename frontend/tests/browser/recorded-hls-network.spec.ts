@@ -60,13 +60,13 @@ type NetworkTestWindow = Window & {
     video: HTMLVideoElement;
     failed: boolean;
     ready: boolean;
-    load(presentation?: "recording" | "review" | "export"): void;
+    load(mode?: "timeline" | "recording" | "export"): void;
     seek(time: number): void;
     stop(): void;
   };
 };
 
-test("isolates timeline HLS while reviews and native exports use ordinary playback", async ({
+test("isolates timeline HLS while recording dialogs and native exports use ordinary playback", async ({
   page,
 }) => {
   const transfers: {
@@ -228,13 +228,14 @@ test("isolates timeline HLS while reviews and native exports use ordinary playba
           state.ready = true;
         },
       );
-      state.load = (presentation = "recording") => {
-        const native = presentation === "export";
+      state.load = (mode = "timeline") => {
+        const native = mode === "export";
         state.ready = false;
         void controller.load(video, {
           id: "network-regression",
           kind: "video",
-          presentation,
+          presentation: native ? "export" : "recording",
+          ...(mode === "timeline" ? { networkIsolation: true as const } : {}),
           title: "Network regression",
           preferredTransport: native ? "file" : "hls",
           sources: [
@@ -341,12 +342,15 @@ test("isolates timeline HLS while reviews and native exports use ordinary playba
     slowSegments = false;
     phase = 2;
     await page.evaluate(() =>
-      (window as unknown as NetworkTestWindow).networkPlayback.load("review"),
+      (window as unknown as NetworkTestWindow).networkPlayback.load(
+        "recording",
+      ),
     );
     await page.waitForFunction(() => {
       const { video, ready, failed } = (window as unknown as NetworkTestWindow)
         .networkPlayback;
-      if (failed) throw new Error("Review HLS failed before its first frame");
+      if (failed)
+        throw new Error("Recording dialog HLS failed before its first frame");
       return ready && video.videoWidth > 0;
     });
     expect(

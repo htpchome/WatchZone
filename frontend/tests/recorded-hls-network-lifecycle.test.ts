@@ -62,7 +62,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
   },
 }));
 
-const request: RecordedMediaRequest = {
+const ordinaryRequest: RecordedMediaRequest = {
   id: "recording",
   kind: "video",
   title: "Recording",
@@ -75,6 +75,10 @@ const request: RecordedMediaRequest = {
       url: "/api/frigate/main/vod/front/index.m3u8",
     },
   ],
+};
+const request: RecordedMediaRequest = {
+  ...ordinaryRequest,
+  networkIsolation: true,
 };
 const active: RecordedMediaPlaybackController[] = [];
 
@@ -205,13 +209,35 @@ describe("recorded HLS broker lifecycle", () => {
 
   it.each([
     ["Reviews", { presentation: "review" }],
-    ["Recording Hourlys", { networkIsolation: false }],
+    ["Recording Hourlys", {}],
+    [
+      "Recording Details",
+      {
+        history: {
+          view: "details",
+          entityId: "camera.front",
+          cameraLabel: "Front",
+          selectedDate: "2026-12-17",
+        },
+      },
+    ],
+    [
+      "Recording Events",
+      {
+        history: {
+          view: "events",
+          entityId: "camera.front",
+          cameraLabel: "Front",
+          selectedDate: "2026-12-17",
+        },
+      },
+    ],
   ] as const)(
     "starts signed HLS for %s without opening the network broker",
     async (_name, options) => {
       const view = await setup();
       await view.controller.load(view.video, {
-        ...request,
+        ...ordinaryRequest,
         ...options,
       });
       expect(state.openBroker).not.toHaveBeenCalled();

@@ -460,15 +460,6 @@ test("details drawer overlays surrounding content and reuses recording tools wit
   await frame.getByRole("tab", { name: "Recordings", exact: true }).click();
   await page.locator("wzc-recording-hourly .tile-player").first().click();
   const player = shell.locator("wzc-recorded-video-player");
-  await expect
-    .poll(() =>
-      player.evaluate(
-        (element) =>
-          (element as HTMLElement & { request?: { networkIsolation?: false } })
-            .request?.networkIsolation,
-      ),
-    )
-    .toBe(false);
   const transport = player.locator("wzc-recorded-video-transport");
   const toggle = transport.locator('[data-control="toggle_details"]');
   const before = await stageHeight(page);

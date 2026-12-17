@@ -362,7 +362,6 @@ export class RecordingHourlyModule extends LitElement {
       },
       id: hour.id,
       kind: "video",
-      networkIsolation: false,
       presentation: "recording",
       metadata: {
         camera: this._recordings.activeCameraLabel ?? hour.camera,

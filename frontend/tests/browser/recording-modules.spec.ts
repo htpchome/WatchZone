@@ -85,7 +85,16 @@ test("nested recording navigation retains its selected child and releases inacti
       }),
     ),
   );
-  await expect(page.locator("wzc-recording-stage")).toBeVisible();
+  const player = page.locator("wzc-recording-stage wzc-recorded-video-player");
+  await expect
+    .poll(() =>
+      player.evaluate(
+        (element) =>
+          (element as HTMLElement & { request?: { networkIsolation?: true } })
+            .request?.networkIsolation,
+      ),
+    )
+    .toBe(true);
   const outer = page.getByRole("navigation", {
     name: "Activity modules",
     exact: true,

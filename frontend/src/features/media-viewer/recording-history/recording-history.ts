@@ -401,14 +401,17 @@ export class RecordingHistory extends LitElement {
       // Camera owns the player and seeks the retained request to this target.
     } else {
       this._playbackHour = hour;
-      this._playback = recordingRequest(
-        hour,
-        snapshot.entityId,
-        snapshot.cameraLabel,
-        this._timestamp,
-        `history:${hour.id}:${++this._playbackGeneration}`,
-        this._progress,
-      );
+      this._playback = {
+        ...recordingRequest(
+          hour,
+          snapshot.entityId,
+          snapshot.cameraLabel,
+          this._timestamp,
+          `history:${hour.id}:${++this._playbackGeneration}`,
+          this._progress,
+        ),
+        networkIsolation: true,
+      };
     }
     this._publishPlayback();
     this.requestUpdate();

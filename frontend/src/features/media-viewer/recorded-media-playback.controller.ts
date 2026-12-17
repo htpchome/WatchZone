@@ -130,8 +130,7 @@ export class RecordedMediaPlaybackController {
             video,
             source,
             generation,
-            request.presentation !== "review" &&
-              request.networkIsolation !== false,
+            request.networkIsolation === true,
           );
           if (generation !== this._generation) return;
           if (this._transportError) throw this._transportError;

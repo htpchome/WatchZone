@@ -50,6 +50,16 @@ for (const playerType of ["draggable", "bottom_drawer"] as const) {
           .click();
       await settled(shell);
       const player = shell.locator("wzc-recorded-video-player");
+      expect(
+        await player.evaluate((element) => {
+          const request = (
+            element as HTMLElement & {
+              request?: { networkIsolation?: true };
+            }
+          ).request;
+          return Boolean(request && request.networkIsolation === undefined);
+        }),
+      ).toBe(true);
       const viewport = player.locator(".viewport");
       await expect(
         player.locator("wzc-recorded-video-transport"),
