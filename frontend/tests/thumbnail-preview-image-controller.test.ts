@@ -66,7 +66,7 @@ describe("thumbnail preview image lifecycle", () => {
     controller.hostDisconnected();
   });
 
-  it("aborts an abandoned load and ignores its late completion", async () => {
+  it("coalesces hover changes behind an in-flight preview without aborting it", async () => {
     let resolve!: (response: Response) => void;
     const fetch = vi.fn().mockImplementation(
       () =>
@@ -78,13 +78,22 @@ describe("thumbnail preview image lifecycle", () => {
     const { controller, show, create, failed } = setup();
     show("/preview.gif");
     const signal = fetch.mock.calls[0][1].signal as AbortSignal;
-    show(undefined);
-    expect(signal.aborted).toBe(true);
+    show("/skipped.gif");
+    show("/latest.gif");
+    expect(signal.aborted).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
     resolve(new Response("GIF89a"));
     await new Promise((done) => setTimeout(done, 0));
     expect(create).not.toHaveBeenCalled();
     expect(failed).not.toHaveBeenCalled();
+    controller.hostUpdated();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/preview.gif",
+      "/latest.gif",
+    ]);
+    const latestSignal = fetch.mock.calls[1][1].signal as AbortSignal;
     controller.hostDisconnected();
+    expect(latestSignal.aborted).toBe(true);
   });
 
   it("cancels an oversized image rather than retaining unlimited bytes", async () => {

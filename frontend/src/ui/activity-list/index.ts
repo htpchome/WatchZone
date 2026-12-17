@@ -1400,12 +1400,13 @@ export class ActivityList extends LitElement {
     }
     this._loadedMedia.delete(mediaKey(item, url));
     this._failedMedia.add(mediaKey(item, url));
-    if (thumbnail)
+    if (thumbnail) {
       this._thumbnailRecovery.failed(
         mediaKey(item, url),
         this.resolveUrl?.(url) ?? url,
       );
-    this._dispatch({ kind: "retry_media", item, url });
+      this._dispatch({ kind: "retry_media", item, url });
+    }
     this.requestUpdate();
   }
 

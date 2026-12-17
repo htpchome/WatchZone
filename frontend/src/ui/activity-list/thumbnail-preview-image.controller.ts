@@ -25,14 +25,14 @@ export class ThumbnailPreviewImageController implements ReactiveController {
   public hostUpdate(): void {
     const source = this._getSource();
     if (source === this._source) return;
-    this._release();
+    this._releaseImage();
     this._source = source;
     this._pending = Boolean(source);
   }
 
   public hostUpdated(): void {
     const source = this._source;
-    if (!this._pending || !source) return;
+    if (!this._pending || !source || this._request) return;
     this._pending = false;
     if (this._cached?.source === source) {
       this._present(this._cached.bytes, this._cached.type);
@@ -45,7 +45,9 @@ export class ThumbnailPreviewImageController implements ReactiveController {
   }
 
   public hostDisconnected(): void {
-    this._release();
+    this._request?.abort();
+    this._request = undefined;
+    this._releaseImage();
     this._source = undefined;
     this._pending = false;
     this._cached = undefined;
@@ -83,13 +85,22 @@ export class ThumbnailPreviewImageController implements ReactiveController {
       }
       const type = response.headers.get("Content-Type") ?? "image/webp";
       this._cached = { source, bytes, type };
-      this._present(bytes, type);
+      if (this._source === source) {
+        this._pending = false;
+        this._present(bytes, type);
+      }
     } catch {
-      request.abort();
-      if (this._request === request) this._failed();
+      if (this._request === request && this._source === source) {
+        this._pending = false;
+        this._failed();
+      }
     } finally {
       clearTimeout(timeout);
-      if (this._request === request) this._request = undefined;
+      if (this._request === request) {
+        this._request = undefined;
+        // Keep only the latest hover intent while one request is in flight.
+        if (this._pending) this._host.requestUpdate();
+      }
     }
   }
 
@@ -98,9 +109,7 @@ export class ThumbnailPreviewImageController implements ReactiveController {
     this._host.requestUpdate();
   }
 
-  private _release(): void {
-    this._request?.abort();
-    this._request = undefined;
+  private _releaseImage(): void {
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = undefined;
   }
