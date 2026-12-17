@@ -200,7 +200,7 @@ describe("PTZ component", () => {
     });
   });
 
-  it("renders and recalls at most six presets in the panel presentation", async () => {
+  it("renders every preset and recalls the last preset in the panel presentation", async () => {
     resolver.capability.mockResolvedValue({
       focus: false,
       pan: true,
@@ -225,13 +225,13 @@ describe("PTZ component", () => {
     await vi.waitFor(() =>
       expect(
         element.shadowRoot?.querySelectorAll("button.ptz-preset"),
-      ).toHaveLength(6),
+      ).toHaveLength(7),
     );
     expect(
       element.shadowRoot?.querySelectorAll("button.center-half"),
     ).toHaveLength(2);
     element.shadowRoot
-      ?.querySelector<HTMLButtonElement>("button.ptz-preset")
+      ?.querySelector<HTMLButtonElement>("button.ptz-preset:last-child")
       ?.click();
 
     await vi.waitFor(() =>
@@ -239,7 +239,7 @@ describe("PTZ component", () => {
         expect.anything(),
         "frigate_go2rtc",
         "camera.front",
-        "One",
+        "Seven",
       ),
     );
     expect(session.holdOverlay).not.toHaveBeenCalled();

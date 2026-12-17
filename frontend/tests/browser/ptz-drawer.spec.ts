@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installPtz } from "./ptz-fixture";
 
 for (const presentation of ["drawer", "panel"] as const) {
-  test(`${presentation} puts Focus to the right of the dial and stops on release`, async ({
+  test(`${presentation} centers the dial with Focus to its right and stops on release`, async ({
     page,
   }) => {
     await installPtz(page, [], presentation, {
@@ -11,15 +11,26 @@ for (const presentation of ["drawer", "panel"] as const) {
     });
     if (presentation === "drawer")
       await page.locator('button[data-control="wzc-ptz"]').click();
-    const pad = page.locator(".ptz-panel-directional");
+    const row = page.locator(".ptz-panel-row");
     const focus = page.getByRole("group", { name: "Focus", exact: true });
     await expect(focus).toBeVisible();
-    const [dialBox, focusBox] = await Promise.all([
-      pad.boundingBox(),
-      focus.boundingBox(),
-    ]);
-    expect(focusBox!.x).toBeGreaterThanOrEqual(dialBox!.x + dialBox!.width);
-    expect(dialBox!.width).toBeCloseTo(dialBox!.height, 0);
+    const bounds = await row.evaluate((element) => {
+      const rowBox = element.getBoundingClientRect();
+      const dial = element.querySelector(".ptz-panel-directional")!;
+      const focusPanel = element.querySelector(".ptz-focus")!;
+      const dialBox = dial.getBoundingClientRect();
+      return {
+        rowCenter: (rowBox.left + rowBox.right) / 2,
+        dialCenter: (dialBox.left + dialBox.right) / 2,
+        dialRight: dialBox.right,
+        dialWidth: dialBox.width,
+        dialHeight: dialBox.height,
+        focusLeft: focusPanel.getBoundingClientRect().left,
+      };
+    });
+    expect(bounds.dialCenter).toBeCloseTo(bounds.rowCenter, 0);
+    expect(bounds.focusLeft).toBeGreaterThanOrEqual(bounds.dialRight);
+    expect(bounds.dialWidth).toBeCloseTo(bounds.dialHeight, 0);
     await focus
       .getByRole("button", { name: "Focus +", exact: true })
       .press("Enter");

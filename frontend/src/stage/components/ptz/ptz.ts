@@ -363,10 +363,7 @@ export class PtzComponent extends LitElement {
   };
 
   private _renderPanel(capability: PtzCapability) {
-    const presets =
-      this.presentation === "drawer"
-        ? capability.presets
-        : capability.presets.slice(0, 6);
+    const { presets } = capability;
     return staticHtml`<div class="ptz-panel-presentation">
       <${toastRegionTag}
         class="ptz-panel-toast"

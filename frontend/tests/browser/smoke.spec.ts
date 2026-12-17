@@ -11332,7 +11332,7 @@ test("toggles the PTZ backsheet without changing the activity selection and reca
   await panel.locator("button.center-half").first().click();
   await expect(liveViewport).toHaveAttribute("aria-label", /125 percent/);
   const presetButtons = panel.locator("button.ptz-preset");
-  await expect(presetButtons).toHaveCount(6);
+  await expect(presetButtons).toHaveCount(7);
   const presetRows = new Set(
     await Promise.all(
       (await presetButtons.all()).map(async (button) =>

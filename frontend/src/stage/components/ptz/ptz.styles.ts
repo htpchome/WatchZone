@@ -394,6 +394,10 @@ export const ptzStyles = css`
     pointer-events: auto;
   }
 
+  :host([presentation="panel"]) .ptz-panel-presentation {
+    min-block-size: 0;
+  }
+
   .ptz-panel-directional {
     inline-size: var(--wzc-ptz-panel-module-control-size);
     block-size: var(--wzc-ptz-panel-module-control-size);
@@ -428,7 +432,22 @@ export const ptzStyles = css`
     aspect-ratio: 1;
   }
 
+  .ptz-panel-row:has(> .ptz-focus) {
+    display: grid;
+    grid-template-columns:
+      minmax(var(--wzc-round-button-size), 1fr)
+      minmax(0, max-content)
+      minmax(var(--wzc-round-button-size), 1fr);
+  }
+
+  .ptz-panel-row:has(> .ptz-focus) .ptz-panel-directional {
+    grid-column: 2;
+    max-inline-size: 100%;
+  }
+
   .ptz-focus {
+    grid-column: 3;
+    justify-self: start;
     display: grid;
     justify-items: center;
     flex: none;

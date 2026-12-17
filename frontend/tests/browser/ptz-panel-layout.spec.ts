@@ -1,5 +1,95 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { PtzComponent } from "../../src/stage/components/ptz/ptz";
+
+async function openPanelCard(page: Page, heightMode: "fit_viewport" | "auto") {
+  await page.goto("/");
+  await page.waitForFunction(() => customElements.get("camera-optics-card"));
+  await page.locator("camera-optics-card").evaluate((element, heightMode) => {
+    const card = element as HTMLElement & {
+      setConfig(config: unknown): void;
+      hass: unknown;
+    };
+    card.setConfig({
+      type: "custom:camera-optics-card",
+      card_height_mode: heightMode,
+      cameras: [
+        {
+          entity_id: "camera.front",
+          ptz_enabled: true,
+          ptz_optical_zoom: true,
+        },
+      ],
+    });
+    const zoomCommands: string[] = [];
+    Object.assign(window, { zoomCommands });
+    card.hass = {
+      states: {
+        "camera.front": {
+          entity_id: "camera.front",
+          state: "streaming",
+          attributes: { friendly_name: "Front" },
+        },
+      },
+      connection: {
+        subscribeMessage: async (
+          _callback: unknown,
+          message: { type: string; direction: string },
+        ) => {
+          if (message.type !== "camera_optics/ptz/move") return () => undefined;
+          zoomCommands.push(message.direction);
+          return () => zoomCommands.push("stop");
+        },
+      },
+      hassUrl: (path: string) => path,
+      callWS: async (message: { type: string; preset?: string }) => {
+        if (message.type === "camera_optics/live/camera/ready")
+          return { ready: false };
+        if (message.type === "camera_optics/ptz/capability")
+          return {
+            supported: true,
+            pan: true,
+            tilt: true,
+            zoom: true,
+            focus: false,
+            presets: Array.from(
+              { length: 255 },
+              (_, index) => `Preset ${index + 1}`,
+            ),
+          };
+        if (message.type === "camera_optics/ptz/preset")
+          Object.assign(window, { recalledPreset: message.preset });
+        if (message.type.endsWith("/list")) return { items: [] };
+        return undefined;
+      },
+    };
+  }, heightMode);
+}
+
+test("stacked PTZ keeps its full preset list scrollable in desktop auto height", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1120, height: 900 });
+  await openPanelCard(page, "auto");
+  await page.locator("wzc-ptz-panel-toggle button").click();
+
+  const panel = page.locator("wzc-ptz-panel");
+  const viewport = panel.locator(".ptz-panel-presentation");
+  const presets = viewport.locator(".ptz-preset");
+  await expect(presets).toHaveCount(255);
+  await expect
+    .poll(() =>
+      viewport.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true);
+  const before = await panel.boundingBox();
+  await presets.last().click();
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "recalledPreset")))
+    .toBe("Preset 255");
+  expect((await panel.boundingBox())?.height).toBe(before?.height);
+});
 
 for (const platform of ["iOS", "Android"]) {
   test(`PTZ fits and scrolls through ${platform} Companion rotation`, async ({
@@ -25,79 +115,14 @@ for (const platform of ["iOS", "Android"]) {
         value: 5,
       });
     }, platform);
-    await page.goto("/");
-    await page.waitForFunction(() => customElements.get("camera-optics-card"));
-    await page.locator("camera-optics-card").evaluate((element) => {
-      const card = element as HTMLElement & {
-        setConfig(config: unknown): void;
-        hass: unknown;
-      };
-      card.setConfig({
-        type: "custom:camera-optics-card",
-        card_height_mode: "fit_viewport",
-        cameras: [
-          {
-            entity_id: "camera.front",
-            ptz_enabled: true,
-            ptz_optical_zoom: true,
-          },
-        ],
-      });
-      const zoomCommands: string[] = [];
-      Object.assign(window, { zoomCommands });
-      card.hass = {
-        states: {
-          "camera.front": {
-            entity_id: "camera.front",
-            state: "streaming",
-            attributes: { friendly_name: "Front" },
-          },
-        },
-        connection: {
-          subscribeMessage: async (
-            _callback: unknown,
-            message: { type: string; direction: string },
-          ) => {
-            if (message.type !== "camera_optics/ptz/move")
-              return () => undefined;
-            zoomCommands.push(message.direction);
-            return () => zoomCommands.push("stop");
-          },
-        },
-        hassUrl: (path: string) => path,
-        callWS: async (message: { type: string; preset?: string }) => {
-          if (message.type === "camera_optics/live/camera/ready")
-            return { ready: false };
-          if (message.type === "camera_optics/ptz/capability")
-            return {
-              supported: true,
-              pan: true,
-              tilt: true,
-              zoom: true,
-              focus: false,
-              presets: [
-                "Entrance One",
-                "Entrance Two",
-                "Entrance Three",
-                "Entrance Four",
-                "Entrance Five",
-                "Entrance Six",
-              ],
-            };
-          if (message.type === "camera_optics/ptz/preset")
-            Object.assign(window, { recalledPreset: message.preset });
-          if (message.type.endsWith("/list")) return { items: [] };
-          return undefined;
-        },
-      };
-    });
+    await openPanelCard(page, "fit_viewport");
     await page.locator("wzc-ptz-panel-toggle button").click();
     const module = page.locator("wzc-ptz-panel");
     const component = module.locator("wzc-ptz[presentation='panel']");
     const pad = component.locator(".ptz-panel-directional");
     const viewport = component.locator(".ptz-panel-presentation");
     const presets = component.locator(".ptz-preset");
-    await expect(presets).toHaveCount(6);
+    await expect(presets).toHaveCount(255);
     await expect(presets.first()).toBeVisible();
     await component
       .getByRole("button", { name: "Zoom in", exact: true })
@@ -168,7 +193,7 @@ for (const platform of ["iOS", "Android"]) {
               (window as unknown as { recalledPreset?: string }).recalledPreset,
           ),
         )
-        .toBe("Entrance Six");
+        .toBe("Preset 255");
       await viewport.evaluate((element) => {
         element.scrollTop = 0;
       });

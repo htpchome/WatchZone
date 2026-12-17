@@ -13,6 +13,7 @@ export const ptzPanelStyles = css`
   :host([available][open]) {
     display: grid;
     grid-template-rows: var(--wzc-media-day-header-block-size) minmax(0, 1fr);
+    contain: size;
   }
 
   :host([short]) {
