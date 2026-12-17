@@ -3,6 +3,7 @@ import { LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
+  getReview,
   setReviewReviewed,
   type ReviewIndexItem,
   type ReviewItem,
@@ -115,6 +116,7 @@ export class ReviewsModule extends LitElement {
   private _publishedDateEntityId?: string;
   private _publishedDateContext?: MediaDateContext;
   private readonly _pendingReviewIds = new Set<string>();
+  private _mediaOpenGeneration = 0;
   private _filteredLoadFrame?: number;
   private _filteredLoadItems?: readonly ReviewItem[];
   private _filteredLoadSignature = "";
@@ -177,6 +179,7 @@ export class ReviewsModule extends LitElement {
   );
 
   public disconnectedCallback(): void {
+    this._mediaOpenGeneration += 1;
     this._clearPublishedDates();
     if (this._filteredLoadFrame !== undefined)
       cancelAnimationFrame(this._filteredLoadFrame);
@@ -485,6 +488,7 @@ export class ReviewsModule extends LitElement {
     item: ActivityListItem,
     kind: "snapshot" | "video",
   ): Promise<void> {
+    const generation = ++this._mediaOpenGeneration;
     const markReviewedOnOpen = item.inProgress !== true;
     if (kind === "snapshot") {
       const request = activityRecordedMediaRequest(
@@ -529,7 +533,7 @@ export class ReviewsModule extends LitElement {
       return;
     }
     const resolved = await this._resolvePlayback(item);
-    if (!resolved) return;
+    if (!resolved || generation !== this._mediaOpenGeneration) return;
     const request = activityRecordedMediaRequest(
       resolved,
       kind,
@@ -607,6 +611,22 @@ export class ReviewsModule extends LitElement {
   private readonly _resolvePlayback = async (
     item: ActivityListItem,
   ): Promise<ActivityListItem | undefined> => {
+    const api = this.api;
+    const entityId = item.sourceEntityId ?? this._activity.entityIdFor(item.id);
+    if (api && entityId) {
+      const review = await getReview(api, entityId, item.id).catch(
+        () => undefined,
+      );
+      if (this.api?.identity !== api.identity || !this.isConnected) return;
+      const current = this._activity.items.find(({ id }) => id === item.id);
+      if (!current || this._activity.entityIdFor(item.id) !== entityId) return;
+      if (current.playback_sources.length > 0) return this._listItem(current);
+      if (review?.id === item.id && review.playback_sources.length > 0) {
+        const resolved = { ...review, reviewed: current.reviewed };
+        this._activity.updateItem(item.id, () => resolved);
+        return this._listItem(resolved);
+      }
+    }
     for (const delay of MEDIA_RESOLVE_DELAYS_MS) {
       if (delay > 0) await wait(delay);
       await this._activity.refresh();

@@ -116,6 +116,70 @@ describe("reviews module", () => {
     vi.unstubAllGlobals();
   });
 
+  it("opens a Review whose playback URL is missing without reloading history", async () => {
+    const ready = reviews[0];
+    const pending = {
+      ...ready,
+      clip_url: null,
+      download_url: null,
+      playback_sources: [],
+      preview_url: null,
+      snapshot_url: null,
+      thumbnail_url: null,
+    };
+    const callWS = vi.fn(async ({ type }: { type: string }) =>
+      type === "camera_optics/reviews/get"
+        ? { item: ready }
+        : { items: [pending] },
+    );
+    const module = document.createElement(REVIEWS_TAG) as ReviewsModule;
+    module.api = {
+      callWS,
+      identity: {},
+      resolveUrl: (path: string) => path,
+      subscribeMessage: vi.fn(),
+    } as unknown as HomeAssistantApi;
+    const selection = new CameraSelectionContext();
+    module.cameraSelection = selection;
+    module.targetModuleId = "camera-module";
+    document.body.append(module);
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(
+        activityRoot(module)?.querySelector(".tile-player"),
+      ).toBeInstanceOf(HTMLButtonElement),
+    );
+    const opened = vi.fn<(event: CustomEvent<RecordedMediaRequest>) => void>();
+    module.addEventListener(RECORDED_MEDIA_OPEN_EVENT, opened);
+    callWS.mockClear();
+
+    activityRoot(module)
+      ?.querySelector<HTMLButtonElement>(".tile-player")
+      ?.click();
+
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledOnce());
+    expect(opened.mock.calls[0][0].detail.sources).toEqual(
+      ready.playback_sources,
+    );
+    expect(callWS.mock.calls).toEqual([
+      [
+        {
+          type: "camera_optics/reviews/get",
+          entity_id: "camera.front",
+          review_id: ready.id,
+        },
+      ],
+    ]);
+  });
+
   it("presents alert and detection review activity", async () => {
     const callWS = vi.fn().mockResolvedValue({ items: reviews });
     const api = {
