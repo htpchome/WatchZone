@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createFrigateWebRtcConnection } from "../src/providers/frigate/live/webrtc";
 import { createHomeAssistantWebRtcConnection } from "../src/providers/home-assistant/live/webrtc";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import { LiveStartupTiming } from "../src/core/live-startup-timing";
@@ -67,7 +68,7 @@ class FakePeerConnection {
   }
 }
 
-describe("Home Assistant WebRTC connection", () => {
+describe("WebRTC connections", () => {
   const originalMediaStream = globalThis.MediaStream;
   const originalPeerConnection = globalThis.RTCPeerConnection;
 
@@ -87,6 +88,69 @@ describe("Home Assistant WebRTC connection", () => {
     globalThis.MediaStream = originalMediaStream;
     globalThis.RTCPeerConnection = originalPeerConnection;
   });
+
+  const fallbackStun = {
+    urls: [
+      "stun:stun.home-assistant.io:3478",
+      "stun:stun.home-assistant.io:80",
+    ],
+  };
+  const turn = {
+    urls: "turn:relay.example.net:3478",
+    username: "browser",
+    credential: "test-credential",
+  };
+  const stunAndTurn = [{ urls: ["stun:stun.example.net:3478", turn.urls] }];
+
+  it.each([
+    ["adds STUN for an empty ICE list", { iceServers: [] }, [fallbackStun]],
+    ["adds STUN when ICE servers are omitted", {}, [fallbackStun]],
+    [
+      "keeps TURN credentials when adding STUN",
+      { iceServers: [turn] },
+      [turn, fallbackStun],
+    ],
+    ["keeps configured STUN", { iceServers: stunAndTurn }, stunAndTurn],
+    [
+      "keeps a relay-only policy",
+      { iceServers: [turn], iceTransportPolicy: "relay" },
+      [turn],
+    ],
+  ] as const)(
+    "Frigate WebRTC %s",
+    async (_label, configuration, expectedServers) => {
+      const api: HomeAssistantApi = {
+        identity: {} as HomeAssistantApi["identity"],
+        callWS: vi.fn(async () => ({
+          configuration,
+        })) as HomeAssistantApi["callWS"],
+        resolveUrl: (path) => path,
+        subscribeMessage: vi.fn(async () => vi.fn()),
+      };
+      const abort = new AbortController();
+      const connecting = createFrigateWebRtcConnection(
+        api,
+        "camera.front",
+        abort.signal,
+        vi.fn(),
+        new LiveStartupTiming("frigate:camera.front"),
+      );
+      const cancelled = expect(connecting).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      try {
+        await vi.waitFor(() =>
+          expect(FakePeerConnection.instance?.configuration).toEqual({
+            ...configuration,
+            iceServers: expectedServers,
+          }),
+        );
+      } finally {
+        abort.abort();
+        await cancelled;
+      }
+    },
+  );
 
   it("bounds a client-configuration request stalled by an HA reboot", async () => {
     vi.useFakeTimers();
@@ -174,7 +238,7 @@ describe("Home Assistant WebRTC connection", () => {
     peer.ontrack?.({ track } as unknown as RTCTrackEvent);
     const connection = await connecting;
 
-    expect(peer.configuration).toEqual({ iceServers: [] });
+    expect(peer.configuration).toEqual({ iceServers: [fallbackStun] });
     expect(peer.createDataChannel).toHaveBeenCalledWith("camera");
     expect(peer.addTransceiver).toHaveBeenCalledWith("audio", {
       direction: "recvonly",

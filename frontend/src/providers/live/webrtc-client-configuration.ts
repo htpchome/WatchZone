@@ -9,6 +9,31 @@ export interface WebRtcClientConfiguration {
   readonly dataChannel?: string;
 }
 
+const FALLBACK_STUN_URLS = [
+  "stun:stun.home-assistant.io:3478",
+  "stun:stun.home-assistant.io:80",
+];
+
+function withFallbackStun(
+  client: WebRtcClientConfiguration,
+): WebRtcClientConfiguration {
+  const { configuration } = client;
+  const iceServers = configuration.iceServers ?? [];
+  const hasStun = iceServers.some(({ urls }) =>
+    (typeof urls === "string" ? [urls] : urls).some((url) =>
+      /^stuns?:/i.test(url),
+    ),
+  );
+  if (hasStun || configuration.iceTransportPolicy === "relay") return client;
+  return {
+    ...client,
+    configuration: {
+      ...configuration,
+      iceServers: [...iceServers, { urls: FALLBACK_STUN_URLS }],
+    },
+  };
+}
+
 function abortError(): DOMException {
   return new DOMException("Connection cancelled", "AbortError");
 }
@@ -52,8 +77,9 @@ export function requestWebRtcClientConfiguration(
         type: "camera/webrtc/get_client_config",
         entity_id: entityId,
       })
+      .then(withFallbackStun)
       .then(
-        (configuration) => finish(() => resolve(configuration)),
+        (client) => finish(() => resolve(client)),
         (error: unknown) =>
           finish(() =>
             reject(
