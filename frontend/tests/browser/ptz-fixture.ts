@@ -4,11 +4,12 @@ export async function installPtz(
   page: Page,
   presets: string[],
   presentation: "overlay" | "drawer" | "panel" = "overlay",
+  lens = { opticalZoom: false, focus: false },
 ) {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
   await page.evaluate(
-    async ({ presets, presentation }) => {
+    async ({ presets, presentation, lens }) => {
       const contextPath = "/src/stage/camera-session-context.ts";
       const ptzPath = "/src/stage/components/ptz/ptz.ts";
       const controlsPath = "/src/stage/camera-presentation/controls-overlay.ts";
@@ -63,7 +64,13 @@ export async function installPtz(
       }
       if (presentation === "panel") Object.assign(ptz, { presentation });
       ptz.cameraSession = context;
-      ptz.cameras = [{ entityId: "camera.front", provider: "home_assistant" }];
+      ptz.cameras = [
+        {
+          entityId: "camera.front",
+          provider: "home_assistant",
+          opticalZoom: lens.opticalZoom,
+        },
+      ];
       ptz.api = {
         identity: {},
         callWS: async (message: { type: string }) => {
@@ -72,7 +79,7 @@ export async function installPtz(
               supported: true,
               pan: true,
               tilt: true,
-              focus: false,
+              focus: lens.focus,
               zoom: false,
               presets,
             };
@@ -111,7 +118,7 @@ export async function installPtz(
         },
       );
     },
-    { presets, presentation },
+    { presets, presentation, lens },
   );
   if (presentation === "overlay")
     await expect(page.locator(".ptz-control")).toBeVisible();

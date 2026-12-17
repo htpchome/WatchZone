@@ -58,6 +58,10 @@ export class PtzSessionController implements ReactiveController {
   }
 
   public supportsDirection(direction: PtzDirection): boolean {
+    if (direction === "focus_in" || direction === "focus_out")
+      return (
+        this._source?.opticalZoom === true && this._capability?.focus === true
+      );
     if (direction === "zoom_in" || direction === "zoom_out")
       return (
         this._source?.opticalZoom === true && this._capability?.zoom === true

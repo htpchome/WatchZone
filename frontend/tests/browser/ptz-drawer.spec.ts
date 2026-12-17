@@ -1,6 +1,55 @@
 import { expect, test } from "@playwright/test";
 import { installPtz } from "./ptz-fixture";
 
+for (const presentation of ["drawer", "panel"] as const) {
+  test(`${presentation} puts Focus to the right of the dial and stops on release`, async ({
+    page,
+  }) => {
+    await installPtz(page, [], presentation, {
+      opticalZoom: true,
+      focus: true,
+    });
+    if (presentation === "drawer")
+      await page.locator('button[data-control="wzc-ptz"]').click();
+    const pad = page.locator(".ptz-panel-directional");
+    const focus = page.getByRole("group", { name: "Focus", exact: true });
+    await expect(focus).toBeVisible();
+    const [dialBox, focusBox] = await Promise.all([
+      pad.boundingBox(),
+      focus.boundingBox(),
+    ]);
+    expect(focusBox!.x).toBeGreaterThanOrEqual(dialBox!.x + dialBox!.width);
+    expect(dialBox!.width).toBeCloseTo(dialBox!.height, 0);
+    await focus
+      .getByRole("button", { name: "Focus +", exact: true })
+      .press("Enter");
+    await focus
+      .getByRole("button", { name: "Focus −", exact: true })
+      .press("Space");
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, "ptzDirections")))
+      .toEqual(["focus_in", "focus_out"]);
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, "ptzCalls")))
+      .toEqual(["motion", "stop", "motion", "stop"]);
+  });
+}
+
+for (const { presentation, opticalZoom, focus } of [
+  { presentation: "panel", opticalZoom: false, focus: true },
+  { presentation: "panel", opticalZoom: true, focus: false },
+  { presentation: "overlay", opticalZoom: true, focus: true },
+] as const) {
+  test(`focus is hidden in ${presentation} with optical zoom ${opticalZoom} and focus support ${focus}`, async ({
+    page,
+  }) => {
+    await installPtz(page, [], presentation, { opticalZoom, focus });
+    await expect(
+      page.getByRole("button", { name: "Focus +", exact: true }),
+    ).toHaveCount(0);
+  });
+}
+
 for (const touch of [false, true]) {
   test.describe(`PTZ attached drawer, touch=${touch}`, () => {
     test.use({ hasTouch: touch });

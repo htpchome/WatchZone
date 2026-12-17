@@ -372,6 +372,7 @@
   "ptz.right": "Move camera right",
   "ptz.zoom_in": "Zoom in",
   "ptz.zoom_out": "Zoom out",
+  "ptz.focus": "Focus",
   "ptz.failed": "Camera movement failed",
   "ptz.presets": "Camera presets",
   "ptz.preset": "Move camera to {preset}",

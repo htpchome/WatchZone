@@ -7,7 +7,9 @@ from typing import Literal, Protocol
 
 from homeassistant.core import Context, HomeAssistant
 
-type PtzDirection = Literal["down", "left", "right", "up", "zoom_in", "zoom_out"]
+type PtzDirection = Literal[
+    "down", "left", "right", "up", "zoom_in", "zoom_out", "focus_in", "focus_out"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +26,18 @@ class PtzCapabilities:
     def directional(self) -> bool:
         """Return whether the initial directional presentation is usable."""
         return self.pan or self.tilt
+
+    def supports(self, direction: PtzDirection) -> bool:
+        """Check the capability for a movement direction."""
+        match direction:
+            case "focus_in" | "focus_out":
+                return self.focus
+            case "zoom_in" | "zoom_out":
+                return self.zoom
+            case "left" | "right":
+                return self.pan
+            case "up" | "down":
+                return self.tilt
 
 
 class PtzProvider(Protocol):

@@ -9,7 +9,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from ..frigate_integration import async_ptz_capabilities
+from ..frigate_integration import async_ptz_capabilities, async_start_ptz_motion
 from ..ptz import PtzCapabilities, PtzDirection
 
 _DIRECTION_KEYS: dict[PtzDirection, str] = {
@@ -19,9 +19,11 @@ _DIRECTION_KEYS: dict[PtzDirection, str] = {
     "up": "ptz_up",
     "zoom_in": "ptz_zoom_in",
     "zoom_out": "ptz_zoom_out",
+    "focus_in": "ptz_focus_near",
+    "focus_out": "ptz_focus_far",
 }
 _ZOOM_KEYS = frozenset({"ptz_zoom_in", "ptz_zoom_out"})
-_FOCUS_KEYS = frozenset({"focus_far", "focus_near", "ptz_focus_far", "ptz_focus_near"})
+_FOCUS_KEYS = frozenset({"ptz_focus_far", "ptz_focus_near"})
 
 type _SurfaceKind = Literal["buttons", "frigate_service", "onvif"]
 
@@ -68,7 +70,8 @@ class HomeAssistantPtzProvider:
             if surface.kind == "frigate_service"
             else surface.capabilities
         )
-        self._require_direction(capabilities, direction)
+        if not capabilities.supports(direction):
+            raise HomeAssistantError("Camera does not support that PTZ direction")
         if surface.kind == "buttons":
             control = (surface.controls or {}).get(_DIRECTION_KEYS[direction])
             if not control:
@@ -102,17 +105,7 @@ class HomeAssistantPtzProvider:
                 target={"entity_id": entity_id},
             )
             return
-        await hass.services.async_call(
-            "frigate",
-            "ptz",
-            {
-                "action": "zoom" if direction.startswith("zoom_") else "move",
-                "argument": direction.removeprefix("zoom_"),
-            },
-            blocking=True,
-            context=context,
-            target={"entity_id": entity_id},
-        )
+        await async_start_ptz_motion(hass, entity_id, direction, context)
 
     async def async_stop(
         self, hass: HomeAssistant, entity_id: str, context: Context
@@ -198,13 +191,12 @@ class HomeAssistantPtzProvider:
             if entry.domain != "button" or entry.disabled_by is not None:
                 continue
             key = entry.translation_key
-            if isinstance(key, str) and (
-                key in _DIRECTION_KEYS.values()
-                or key in _ZOOM_KEYS
-                or key in _FOCUS_KEYS
-                or key == "ptz_stop"
-            ):
+            if not isinstance(key, str):
+                continue
+            if key in _DIRECTION_KEYS.values() or key == "ptz_stop":
                 controls[key] = entry.entity_id
+            elif key in {"focus_far", "focus_near"}:
+                controls.setdefault(f"ptz_{key}", entry.entity_id)
         pan = "ptz_left" in controls and "ptz_right" in controls
         tilt = "ptz_up" in controls and "ptz_down" in controls
         if not pan and not tilt:
@@ -215,7 +207,7 @@ class HomeAssistantPtzProvider:
                 pan=pan,
                 tilt=tilt,
                 zoom=_ZOOM_KEYS.issubset(controls),
-                focus=bool(_FOCUS_KEYS & controls.keys()),
+                focus=_FOCUS_KEYS.issubset(controls),
             ),
             controls,
         )
@@ -263,20 +255,6 @@ class HomeAssistantPtzProvider:
         if not isinstance(camera_name, str) or not camera_name.strip():
             return _Surface("frigate_service", PtzCapabilities())
         return _Surface("frigate_service", PtzCapabilities())
-
-    @staticmethod
-    def _require_direction(
-        capabilities: PtzCapabilities, direction: PtzDirection
-    ) -> None:
-        supported = (
-            capabilities.zoom
-            if direction in {"zoom_in", "zoom_out"}
-            else capabilities.pan
-            if direction in {"left", "right"}
-            else capabilities.tilt
-        )
-        if not supported:
-            raise HomeAssistantError("Camera does not support that PTZ direction")
 
 
 ptz = HomeAssistantPtzProvider()

@@ -34,15 +34,12 @@ import {
 } from "../../../ui/motion";
 
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
-const DIRECTIONS: readonly {
-  readonly direction: PtzDirection;
-  readonly icon: IconName;
-}[] = [
+const DIRECTIONS = [
   { direction: "up", icon: "chevronUp" },
   { direction: "left", icon: "chevronLeft" },
   { direction: "right", icon: "chevronRight" },
   { direction: "down", icon: "chevronDown" },
-];
+] as const satisfies readonly { direction: PtzDirection; icon: IconName }[];
 
 /** Independently placeable PTZ presentation for the active camera. */
 export class PtzComponent extends LitElement {
@@ -376,12 +373,29 @@ export class PtzComponent extends LitElement {
         mode="inline"
         .notices=${this._toasts.notices}
       ></${toastRegionTag}>
-      <div
-        class="ptz-panel-directional circle-pad"
-        role="group"
-        aria-label=${this.localize("ptz.controls")}
-      >
-        ${this._renderPad(capability, "panel")}
+      <div class="ptz-panel-row">
+        <div
+          class="ptz-panel-directional circle-pad"
+          role="group"
+          aria-label=${this.localize("ptz.controls")}
+        >
+          ${this._renderPad(capability, "panel")}
+        </div>
+        ${
+          this._session.supportsDirection("focus_in")
+            ? html`<div
+                class="ptz-focus"
+                role="group"
+                aria-label=${this.localize("ptz.focus")}
+              >
+                <span class="ptz-focus-label" aria-hidden="true"
+                  >${this.localize("ptz.focus")}</span
+                >
+                ${this._renderLensButton("focus_in", "+", "focus-button")}
+                ${this._renderLensButton("focus_out", "−", "focus-button")}
+              </div>`
+            : nothing
+        }
       </div>
       ${
         presets.length > 0
@@ -436,8 +450,8 @@ export class PtzComponent extends LitElement {
       presentation === "overlay"
         ? this._renderPresetToggle(capability)
         : html`<div class="center-hub">
-            ${this._renderZoomButton("zoom_in", "+")}
-            ${this._renderZoomButton("zoom_out", "−")}
+            ${this._renderLensButton("zoom_in", "+", "center-half top")}
+            ${this._renderLensButton("zoom_out", "−", "center-half bottom")}
           </div>`
     }`;
   }
@@ -553,14 +567,21 @@ export class PtzComponent extends LitElement {
     if (event.key === "Tab") this._setPresetsOpen(false);
   };
 
-  private _renderZoomButton(direction: "zoom_in" | "zoom_out", label: string) {
+  private _renderLensButton(
+    direction: "zoom_in" | "zoom_out" | "focus_in" | "focus_out",
+    label: string,
+    classes: string,
+  ) {
+    const accessibleLabel =
+      direction === "focus_in" || direction === "focus_out"
+        ? `${this.localize("ptz.focus")} ${label}`
+        : this.localize(`ptz.${direction}`);
     return html`<button
-      class=${`center-half ${direction === "zoom_in" ? "top" : "bottom"}`}
+      class=${classes}
       type="button"
       data-direction=${direction}
-      aria-label=${this.localize(
-        direction === "zoom_in" ? "ptz.zoom_in" : "ptz.zoom_out",
-      )}
+      aria-label=${accessibleLabel}
+      title=${accessibleLabel}
       @contextmenu=${this._preventDefault}
       @pointerdown=${this._press.handlePointerDown}
       @pointerup=${this._handleDirectionPointerUp}

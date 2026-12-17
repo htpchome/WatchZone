@@ -5,7 +5,14 @@ import type {
 } from "../core/home-assistant";
 
 export type PtzDirection =
-  "down" | "left" | "right" | "up" | "zoom_in" | "zoom_out";
+  | "down"
+  | "left"
+  | "right"
+  | "up"
+  | "zoom_in"
+  | "zoom_out"
+  | "focus_in"
+  | "focus_out";
 export type PtzProviderId = "home_assistant" | "frigate_go2rtc";
 
 export interface PtzCapability {

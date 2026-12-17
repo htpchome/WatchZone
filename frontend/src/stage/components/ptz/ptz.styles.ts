@@ -414,6 +414,53 @@ export const ptzStyles = css`
     --wzc-ptz-pad-shadow: var(--wzc-ptz-module-pad-shadow);
   }
 
+  .ptz-panel-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wzc-ptz-panel-module-gap);
+    inline-size: 100%;
+  }
+
+  .ptz-panel-row .ptz-panel-directional {
+    block-size: auto;
+    min-inline-size: 0;
+    aspect-ratio: 1;
+  }
+
+  .ptz-focus {
+    display: grid;
+    justify-items: center;
+    flex: none;
+    gap: var(--wzc-ptz-preset-gap);
+  }
+
+  .ptz-focus-label {
+    font-size: var(--wzc-font-size-small);
+  }
+
+  .focus-button {
+    display: grid;
+    place-items: center;
+    inline-size: var(--wzc-round-button-size);
+    block-size: var(--wzc-round-button-size);
+    padding: 0;
+    border: 1px solid var(--wzc-ptz-preset-border-color);
+    border-radius: 50%;
+    color: var(--wzc-ptz-preset-color);
+    background: var(--wzc-ptz-preset-background);
+    font-size: var(--wzc-ptz-pad-zoom-font-size);
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .focus-button:focus-visible,
+  .focus-button:active {
+    background: var(--wzc-ptz-preset-hover-background);
+  }
+
   .ptz-presets {
     display: flex;
     flex-wrap: wrap;
@@ -464,7 +511,8 @@ export const ptzStyles = css`
       background: var(--wzc-ptz-pad-hover-background);
     }
 
-    button.ptz-preset:hover:not(:disabled) {
+    button.ptz-preset:hover:not(:disabled),
+    .focus-button:hover {
       background: var(--wzc-ptz-preset-hover-background);
     }
   }

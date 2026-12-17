@@ -9,14 +9,15 @@ from typing import Any, Protocol, cast
 from aiohttp import ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.importlib import async_import_module
 from yarl import URL
 
 from .live import ProviderPreparationError
-from .ptz import PtzCapabilities
+from .ptz import PtzCapabilities, PtzDirection
 
 _CAPABILITY_TIMEOUT = ClientTimeout(total=5)
 _TALK_CAPABILITY_KEYS = frozenset(
@@ -111,6 +112,23 @@ async def async_ptz_capabilities(
         except json.JSONDecodeError:
             return PtzCapabilities()
     return _normalize_ptz_capabilities(payload)
+
+
+async def async_start_ptz_motion(
+    hass: HomeAssistant, entity_id: str, direction: PtzDirection, context: Context
+) -> None:
+    """Send movement through the installed Frigate integration's PTZ service."""
+    if not hass.services.has_service("frigate", "ptz"):
+        raise HomeAssistantError("Frigate PTZ service is unavailable")
+    action, _, argument = direction.partition("_")
+    await hass.services.async_call(
+        "frigate",
+        "ptz",
+        {"action": action if argument else "move", "argument": argument or direction},
+        blocking=True,
+        context=context,
+        target={"entity_id": entity_id},
+    )
 
 
 def _normalize_ptz_capabilities(payload: object) -> PtzCapabilities:

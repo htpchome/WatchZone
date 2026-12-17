@@ -157,6 +157,8 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
         "ptz_right",
         "ptz_zoom_in",
         "ptz_zoom_out",
+        "ptz_focus_near",
+        "focus_far",
         "ptz_stop",
     ):
         entry = entity_registry.async_get_or_create(
@@ -180,14 +182,19 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
     await provider.async_start(hass, camera.entity_id, "left", Context())
     await provider.async_stop(hass, camera.entity_id, Context())
     await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
+    await provider.async_start(hass, camera.entity_id, "focus_in", Context())
+    await provider.async_start(hass, camera.entity_id, "focus_out", Context())
 
     assert capabilities.pan is True
     assert capabilities.tilt is True
     assert capabilities.zoom is True
+    assert capabilities.focus is True
     assert calls == [
         buttons["ptz_left"],
         buttons["ptz_stop"],
         buttons["ptz_zoom_in"],
+        buttons["ptz_focus_near"],
+        buttons["focus_far"],
     ]
 
 
@@ -293,10 +300,22 @@ async def test_frigate_preset_recall_is_one_finite_service_call(hass: Any) -> No
     }
 
 
-async def test_frigate_optical_zoom_uses_zoom_action_without_second_discovery(
-    hass: Any, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("direction", "action", "argument"),
+    [
+        ("zoom_out", "zoom", "out"),
+        ("focus_in", "focus", "in"),
+        ("focus_out", "focus", "out"),
+    ],
+)
+async def test_frigate_lens_motion_uses_service_without_second_discovery(
+    hass: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    direction: str,
+    action: str,
+    argument: str,
 ) -> None:
-    """Optical zoom uses Frigate's command without a second capability poll."""
+    """Optical lens movement relies on already-discovered capabilities."""
     calls: list[Any] = []
 
     async def async_ptz(call: Any) -> None:
@@ -308,6 +327,7 @@ async def test_frigate_optical_zoom_uses_zoom_action_without_second_discovery(
         pan=True,
         tilt=True,
         zoom=True,
+        focus=True,
     )
 
     async def unexpected_capabilities(hass_arg: Any, entity_id: str) -> PtzCapabilities:
@@ -316,11 +336,11 @@ async def test_frigate_optical_zoom_uses_zoom_action_without_second_discovery(
 
     monkeypatch.setattr(provider, "async_capabilities", unexpected_capabilities)
 
-    await provider.async_start(hass, "camera.front", "zoom_out", Context())
+    await provider.async_start(hass, "camera.front", direction, Context())
     await provider.async_stop(hass, "camera.front", Context())
 
-    assert [call.data["action"] for call in calls] == ["zoom", "stop"]
-    assert calls[0].data["argument"] == "out"
+    assert [call.data["action"] for call in calls] == [action, "stop"]
+    assert calls[0].data["argument"] == argument
 
 
 def registry(provider: FakePtzProvider) -> ProviderRegistry:

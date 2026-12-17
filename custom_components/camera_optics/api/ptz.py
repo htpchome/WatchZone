@@ -21,7 +21,16 @@ from ..const import DOMAIN
 from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
 
 _LOGGER = logging.getLogger(__name__)
-_DIRECTIONS = ("down", "left", "right", "up", "zoom_in", "zoom_out")
+_DIRECTIONS = (
+    "down",
+    "left",
+    "right",
+    "up",
+    "zoom_in",
+    "zoom_out",
+    "focus_in",
+    "focus_out",
+)
 
 
 def _require_permission(

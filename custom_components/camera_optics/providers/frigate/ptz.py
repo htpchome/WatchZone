@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from ..frigate_integration import async_ptz_capabilities
+from ..frigate_integration import async_ptz_capabilities, async_start_ptz_motion
 from ..ptz import PtzCapabilities, PtzDirection
 from .source import async_resolve_source
 
@@ -34,28 +34,9 @@ class FrigatePtzProvider:
         context: Context,
     ) -> None:
         capabilities = self._capabilities.get(entity_id, PtzCapabilities())
-        supported = (
-            capabilities.zoom
-            if direction in {"zoom_in", "zoom_out"}
-            else capabilities.pan
-            if direction in {"left", "right"}
-            else capabilities.tilt
-        )
-        if not supported:
+        if not capabilities.supports(direction):
             raise HomeAssistantError("Camera does not support that PTZ direction")
-        if not hass.services.has_service("frigate", "ptz"):
-            raise HomeAssistantError("Frigate PTZ service is unavailable")
-        await hass.services.async_call(
-            "frigate",
-            "ptz",
-            {
-                "action": "zoom" if direction.startswith("zoom_") else "move",
-                "argument": direction.removeprefix("zoom_"),
-            },
-            blocking=True,
-            context=context,
-            target={"entity_id": entity_id},
-        )
+        await async_start_ptz_motion(hass, entity_id, direction, context)
 
     async def async_stop(
         self, hass: HomeAssistant, entity_id: str, context: Context
