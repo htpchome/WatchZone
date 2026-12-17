@@ -127,7 +127,13 @@ export class RecordedMediaPlaybackController {
         if (generation !== this._generation) return;
         this._transportError = undefined;
         try {
-          await this._trySource(video, source, generation, remoteSources);
+          await this._trySource(
+            video,
+            source,
+            generation,
+            remoteSources,
+            request.presentation !== "review",
+          );
           if (generation !== this._generation) return;
           if (this._transportError) throw this._transportError;
           await this._startPlayback(video);
@@ -231,6 +237,7 @@ export class RecordedMediaPlaybackController {
     source: RecordedMediaSource,
     generation: number,
     remoteSources: readonly RecordedMediaSource[],
+    useNetworkIsolation: boolean,
   ): Promise<void> {
     if (source.transport === "file") {
       const url = await this._resolveSourceUrl(source.url);
@@ -296,6 +303,7 @@ export class RecordedMediaPlaybackController {
         generation,
         managed.Hls,
         managed.remoteSources,
+        useNetworkIsolation,
       );
       return;
     } catch (error) {
@@ -310,10 +318,11 @@ export class RecordedMediaPlaybackController {
     generation: number,
     Hls: typeof HlsType,
     remoteSources: readonly RemotePlaybackSourceAlternative[],
+    useNetworkIsolation: boolean,
   ): Promise<void> {
     const startup = new AbortController();
     this._networkStartup = startup;
-    const api = this._api();
+    const api = useNetworkIsolation ? this._api() : undefined;
     let broker: MediaNetworkBroker | undefined;
     if (api) {
       try {

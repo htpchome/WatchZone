@@ -60,13 +60,13 @@ type NetworkTestWindow = Window & {
     video: HTMLVideoElement;
     failed: boolean;
     ready: boolean;
-    load(native?: boolean): void;
+    load(presentation?: "recording" | "review" | "export"): void;
     seek(time: number): void;
     stop(): void;
   };
 };
 
-test("isolates recorded HLS network, seeks, and cancels without changing native exports", async ({
+test("isolates timeline HLS while reviews and native exports use ordinary playback", async ({
   page,
 }) => {
   const transfers: {
@@ -228,12 +228,13 @@ test("isolates recorded HLS network, seeks, and cancels without changing native 
           state.ready = true;
         },
       );
-      state.load = (native = false) => {
+      state.load = (presentation = "recording") => {
+        const native = presentation === "export";
         state.ready = false;
         void controller.load(video, {
           id: "network-regression",
           kind: "video",
-          presentation: "recording",
+          presentation,
           title: "Network regression",
           preferredTransport: native ? "file" : "hls",
           sources: [
@@ -308,7 +309,7 @@ test("isolates recorded HLS network, seeks, and cancels without changing native 
       closedBytes,
     );
     await page.evaluate(() =>
-      (window as unknown as NetworkTestWindow).networkPlayback.load(true),
+      (window as unknown as NetworkTestWindow).networkPlayback.load("export"),
     );
     await page.waitForFunction(
       () => (window as unknown as NetworkTestWindow).networkPlayback.ready,
@@ -336,6 +337,36 @@ test("isolates recorded HLS network, seeks, and cancels without changing native 
       ),
     ).toBe(false);
     expect(errors).toEqual([]);
+
+    slowSegments = false;
+    phase = 2;
+    await page.evaluate(() =>
+      (window as unknown as NetworkTestWindow).networkPlayback.load("review"),
+    );
+    await page.waitForFunction(() => {
+      const { video, ready, failed } = (window as unknown as NetworkTestWindow)
+        .networkPlayback;
+      if (failed) throw new Error("Review HLS failed before its first frame");
+      return ready && video.videoWidth > 0;
+    });
+    expect(
+      transfers.some(({ path, phase }) => phase === 2 && path.endsWith(".m4s")),
+    ).toBe(true);
+    expect(
+      await page.evaluate(async (mediaBase) => {
+        const channel = new MessageChannel();
+        const result = new Promise<string[]>((resolve) => {
+          channel.port1.onmessage = ({ data }: MessageEvent<string[]>) => {
+            channel.port1.close();
+            resolve(data);
+          };
+        });
+        navigator.serviceWorker.controller!.postMessage("requests", [
+          channel.port2,
+        ]);
+        return (await result).some((path) => path.startsWith(mediaBase));
+      }, mediaBase),
+    ).toBe(true);
   } finally {
     await page.close();
     server.closeAllConnections();
