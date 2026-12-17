@@ -203,21 +203,27 @@ describe("recorded HLS broker lifecycle", () => {
     expect(view.ready).toHaveBeenCalledOnce();
   });
 
-  it("starts signed review HLS without opening the network broker", async () => {
-    const view = await setup();
-    await view.controller.load(view.video, {
-      ...request,
-      presentation: "review",
-    });
-    expect(state.openBroker).not.toHaveBeenCalled();
-    const [hls] = state.instances;
-    expect(hls.config).not.toHaveProperty("fLoader");
-    expect(hls.config).not.toHaveProperty("pLoader");
-    expect(hls.loadSource).toHaveBeenCalledWith(
-      `https://ha.example${request.sources[0].url}?authSig=exact`,
-    );
-    expect(view.ready).toHaveBeenCalledOnce();
-  });
+  it.each([
+    ["Reviews", { presentation: "review" }],
+    ["Recording Hourlys", { networkIsolation: false }],
+  ] as const)(
+    "starts signed HLS for %s without opening the network broker",
+    async (_name, options) => {
+      const view = await setup();
+      await view.controller.load(view.video, {
+        ...request,
+        ...options,
+      });
+      expect(state.openBroker).not.toHaveBeenCalled();
+      const [hls] = state.instances;
+      expect(hls.config).not.toHaveProperty("fLoader");
+      expect(hls.config).not.toHaveProperty("pLoader");
+      expect(hls.loadSource).toHaveBeenCalledWith(
+        `https://ha.example${request.sources[0].url}?authSig=exact`,
+      );
+      expect(view.ready).toHaveBeenCalledOnce();
+    },
+  );
 
   it("keeps ordinary managed playback when no Home Assistant API is available", async () => {
     const view = await setup(false);

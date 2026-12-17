@@ -275,8 +275,8 @@ describe("RecordedMediaPlaybackController", () => {
 
       expect(signedPaths).toEqual([
         "/api/frigate/main/vod/front/index.m3u8?v=one",
-        "/api/frigate/main/vod/front/recording.mp4",
         "/api/frigate/main/vod/front/init-v1.mp4",
+        "/api/frigate/main/vod/front/recording.mp4",
       ]);
       expect(hlsTestState.openedUrls).toEqual([
         "https://ha.example/api/frigate/main/vod/front/index.m3u8?v=one&authSig=exact",
@@ -284,6 +284,9 @@ describe("RecordedMediaPlaybackController", () => {
       ]);
       expect(ready).toHaveBeenCalledWith(false);
       expect(ready).toHaveBeenCalledOnce();
+      await vi.waitFor(() =>
+        expect(video.querySelector("source")).not.toBeNull(),
+      );
       const remoteSources = [
         ...video.querySelectorAll<HTMLSourceElement>(
           "source[data-wzc-remote-playback-source]",
@@ -403,6 +406,9 @@ describe("RecordedMediaPlaybackController", () => {
       title: "Review",
     });
 
+    await vi.waitFor(() =>
+      expect(video.querySelector("source")).not.toBeNull(),
+    );
     expect(signedPaths).toContain(
       "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
     );
@@ -417,14 +423,21 @@ describe("RecordedMediaPlaybackController", () => {
 
   it.each([
     {
-      name: "prepares receiver signing before primary signing finishes",
+      name: "starts local playback before AirPlay signing finishes",
+      airPlay: true,
+      stop: false,
+    },
+    {
+      name: "starts local playback before Cast signing finishes",
+      airPlay: false,
       stop: false,
     },
     {
       name: "ignores preparation completed after the player closes",
+      airPlay: true,
       stop: true,
     },
-  ])("$name", async ({ stop }) => {
+  ])("$name", async ({ airPlay, stop }) => {
     hlsTestState.attachCount = 0;
     const primaryPath = "/api/frigate/main/vod/front/index.m3u8";
     const receiverPath =
@@ -448,9 +461,11 @@ describe("RecordedMediaPlaybackController", () => {
       ready,
     );
     const video = document.createElement("video");
-    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
-      value: vi.fn(),
-    });
+    if (airPlay)
+      Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+        value: vi.fn(),
+      });
+    else Object.defineProperty(video, "remote", { value: { prompt: vi.fn() } });
     vi.spyOn(video, "load").mockImplementation(() => undefined);
     vi.spyOn(video, "pause").mockImplementation(() => undefined);
     const play = vi.spyOn(video, "play").mockResolvedValue(undefined);
@@ -475,20 +490,21 @@ describe("RecordedMediaPlaybackController", () => {
       title: "Pending Review",
     });
 
-    // Both signatures must be requested while neither response is available.
-    await vi.waitFor(() => expect(pending.size).toBe(2));
+    await vi.waitFor(() => expect(pending.has(primaryPath)).toBe(true));
+    expect(pending.has(receiverPath)).toBe(false);
     expect(hlsTestState.attachCount).toBe(0);
-    if (stop) controller.stop(video);
     pending.get(primaryPath)!();
-    await Promise.resolve();
-    expect(hlsTestState.attachCount).toBe(0);
-    pending.get(receiverPath)!();
     await loading;
 
-    expect(hlsTestState.attachCount).toBe(stop ? 0 : 1);
-    expect(ready).toHaveBeenCalledTimes(stop ? 0 : 1);
-    expect(play).toHaveBeenCalledTimes(stop ? 0 : 1);
+    expect(hlsTestState.attachCount).toBe(1);
+    expect(ready).toHaveBeenCalledOnce();
+    expect(play).toHaveBeenCalledOnce();
     expect(failed).not.toHaveBeenCalled();
+    expect(video.querySelector("source")).toBeNull();
+    expect(pending.has(receiverPath)).toBe(true);
+    if (stop) controller.stop(video);
+    pending.get(receiverPath)!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(video.querySelector("source")?.src).toBe(
       stop ? undefined : `https://ha.example${receiverPath}?authSig=exact`,
     );

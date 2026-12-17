@@ -24,7 +24,6 @@ import {
   clearRemotePlaybackSourceAlternative,
   setRemotePlaybackSourceAlternatives,
   suspendAirPlay,
-  type RemotePlaybackSourceAlternative,
 } from "../../core/remote-playback";
 import type {
   RecordedMediaRequest,
@@ -131,8 +130,8 @@ export class RecordedMediaPlaybackController {
             video,
             source,
             generation,
-            remoteSources,
-            request.presentation !== "review",
+            request.presentation !== "review" &&
+              request.networkIsolation !== false,
           );
           if (generation !== this._generation) return;
           if (this._transportError) throw this._transportError;
@@ -143,6 +142,7 @@ export class RecordedMediaPlaybackController {
           this.recordDiagnostic("recorded_ready", {
             transport: source.transport,
           });
+          void this._prepareReceiverSources(video, remoteSources, generation);
           this._onReady(failedSources > 0);
           return;
         } catch {
@@ -236,7 +236,6 @@ export class RecordedMediaPlaybackController {
     video: HTMLVideoElement,
     source: RecordedMediaSource,
     generation: number,
-    remoteSources: readonly RecordedMediaSource[],
     useNetworkIsolation: boolean,
   ): Promise<void> {
     if (source.transport === "file") {
@@ -256,35 +255,17 @@ export class RecordedMediaPlaybackController {
       return this._loadNativeSource(video, url, generation);
     }
 
-    // Sign the local source while the engine and receiver alternatives prepare.
-    // WebKit still needs its alternatives in place when managed media attaches.
-    const supportsReceiver =
-      airPlayPickerSupported(video) ||
-      (!profile.isIOS && typeof video.remote?.prompt === "function");
-    const [url, managed] = await Promise.all([
+    const [url, Hls] = await Promise.all([
       this._resolveSourceUrl(source.url),
       loadHlsModule().then(
-        async ({ default: Hls }) => {
-          if (
-            generation !== this._generation ||
-            selectRecordedHlsEngine(
-              profile,
-              Hls.isSupported(),
-              nativeSupported,
-            ) !== "hls_js"
-          ) {
-            return undefined;
-          }
-          const resolvedRemoteSources = supportsReceiver
-            ? await Promise.all(
-                remoteSources.map(async (remoteSource) => ({
-                  contentType: remoteSource.content_type,
-                  url: await this._resolveSourceUrl(remoteSource.url),
-                })),
-              )
-            : [];
-          return { Hls, remoteSources: resolvedRemoteSources };
-        },
+        ({ default: Hls }) =>
+          selectRecordedHlsEngine(
+            profile,
+            Hls.isSupported(),
+            nativeSupported,
+          ) === "hls_js"
+            ? Hls
+            : undefined,
         (error: unknown) => {
           if (!nativeSupported) throw error;
           return undefined;
@@ -294,7 +275,7 @@ export class RecordedMediaPlaybackController {
     if (generation !== this._generation) {
       throw new DOMException("Playback superseded", "AbortError");
     }
-    if (!managed) {
+    if (!Hls) {
       if (nativeSupported) {
         return this._loadNativeSource(video, url, generation);
       }
@@ -306,8 +287,7 @@ export class RecordedMediaPlaybackController {
         video,
         url,
         generation,
-        managed.Hls,
-        managed.remoteSources,
+        Hls,
         useNetworkIsolation,
       );
       return;
@@ -317,12 +297,50 @@ export class RecordedMediaPlaybackController {
     }
   }
 
+  private async _prepareReceiverSources(
+    video: HTMLVideoElement,
+    remoteSources: readonly RecordedMediaSource[],
+    generation: number,
+  ): Promise<void> {
+    const hls = this._hls;
+    if (
+      !hls ||
+      remoteSources.length === 0 ||
+      (!airPlayPickerSupported(video) &&
+        (detectClientProfile().isIOS ||
+          typeof video.remote?.prompt !== "function"))
+    ) {
+      return;
+    }
+    const results = await Promise.allSettled(
+      remoteSources.map(async ({ content_type, url }) => ({
+        contentType: content_type,
+        url: await this._resolveSourceUrl(url),
+      })),
+    );
+    const alternatives = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    );
+    if (
+      generation !== this._generation ||
+      this._hls !== hls ||
+      !alternatives.length
+    )
+      return;
+    const install = (): void => {
+      if (generation !== this._generation || this._hls !== hls) return;
+      setRemotePlaybackSourceAlternatives(video, alternatives);
+      this._onRemotePlaybackAvailabilityChanged(true);
+    };
+    install();
+    hls.on((hls.constructor as typeof HlsType).Events.MEDIA_ATTACHED, install);
+  }
+
   private async _loadManagedHls(
     video: HTMLVideoElement,
     url: string,
     generation: number,
     Hls: typeof HlsType,
-    remoteSources: readonly RemotePlaybackSourceAlternative[],
     useNetworkIsolation: boolean,
   ): Promise<void> {
     const startup = new AbortController();
@@ -394,13 +412,6 @@ export class RecordedMediaPlaybackController {
       () => this._generation,
       startup.signal,
     );
-    if (remoteSources.length > 0) {
-      hls.on(Hls.Events.MEDIA_ATTACHED, () => {
-        if (generation !== this._generation || this._hls !== hls) return;
-        setRemotePlaybackSourceAlternatives(video, remoteSources);
-        this._onRemotePlaybackAvailabilityChanged(true);
-      });
-    }
     hls.attachMedia(video);
     hls.loadSource(url);
     await new Promise<void>((resolve, reject) => {

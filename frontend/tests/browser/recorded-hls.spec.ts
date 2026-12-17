@@ -26,14 +26,16 @@ type PlaybackTestWindow = Window & {
     aborted: boolean;
     failed: boolean;
     ready: boolean;
-    receiverSigningRequests: number;
+    receiverSigningPending: boolean;
+    releaseReceiver(): void;
     video: HTMLVideoElement;
     load(): void;
     stop(): void;
   };
 };
 
-test("plays authenticated progressive HLS and aborts its fetch on close", async ({
+test("plays signed HLS before the receiver is ready and aborts its fetch on close", async ({
+  browserName,
   page,
 }) => {
   let holdSegment = false;
@@ -63,17 +65,21 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
     }
   });
   await page.goto("/");
-  await page.evaluate(async () => {
+  await page.evaluate(async (browserName) => {
     const modulePath =
       "/src/features/media-viewer/recorded-media-playback.controller.ts";
     const { RecordedMediaPlaybackController } = (await import(
       modulePath
     )) as typeof import("../../src/features/media-viewer/recorded-media-playback.controller");
     const video = document.createElement("video");
-    Object.defineProperties(video, {
-      remote: { value: undefined },
-      webkitShowPlaybackTargetPicker: { value: undefined },
-    });
+    if (browserName === "webkit")
+      Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+        value: () => undefined,
+      });
+    else
+      Object.defineProperty(video, "remote", {
+        value: { prompt: () => Promise.resolve() },
+      });
     video.autoplay = true;
     video.playsInline = true;
     document.body.append(video);
@@ -81,7 +87,8 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
       aborted: false,
       failed: false,
       ready: false,
-      receiverSigningRequests: 0,
+      receiverSigningPending: false,
+      releaseReceiver: () => undefined,
       video,
       load: () => undefined,
       stop: () => undefined,
@@ -100,8 +107,11 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
       resolveUrl: (path: string) => new URL(path, location.origin).href,
       callWS: async ({ path }: { path: string }) => {
         if (path.startsWith("/api/camera_optics/recorded-media/")) {
-          state.receiverSigningRequests += 1;
-          await new Promise((resolve) => setTimeout(resolve, 3000));
+          state.receiverSigningPending = true;
+          await new Promise<void>(
+            (resolve) => (state.releaseReceiver = resolve),
+          );
+          state.receiverSigningPending = false;
         }
         return { path: `${path}?authSig=${encodeURIComponent(path)}` };
       },
@@ -140,19 +150,39 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
     };
     state.stop = () => controller.stop(video);
     state.load();
-  });
+  }, browserName);
   try {
     await page.waitForFunction(() => {
       const state = (window as unknown as PlaybackTestWindow).recordedHlsTest;
       return state.ready && state.video.videoWidth > 0;
     });
+    const localSource = await page.evaluate(() => {
+      const state = (window as unknown as PlaybackTestWindow).recordedHlsTest;
+      return {
+        url: state.video.currentSrc,
+        signing: state.receiverSigningPending,
+      };
+    });
+    expect(localSource.signing).toBe(true);
+    expect(localSource.url).toMatch(/^blob:/);
+    await page.evaluate(() =>
+      (
+        window as unknown as PlaybackTestWindow
+      ).recordedHlsTest.releaseReceiver(),
+    );
+    await expect(
+      page.locator("source[data-wzc-remote-playback-source]"),
+    ).toHaveAttribute(
+      "src",
+      /recorded-media\/camera.front\/100\/110\/master\.m3u8\?authSig=/,
+    );
     expect(
       await page.evaluate(
         () =>
-          (window as unknown as PlaybackTestWindow).recordedHlsTest
-            .receiverSigningRequests,
+          (window as unknown as PlaybackTestWindow).recordedHlsTest.video
+            .currentSrc,
       ),
-    ).toBe(0);
+    ).toBe(localSource.url);
     expect(requests.map(({ path }) => path)).toEqual([
       "/api/frigate/test/vod/front/index.m3u8",
       "/api/frigate/test/vod/front/init.mp4",
