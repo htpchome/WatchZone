@@ -258,6 +258,9 @@ export class RecordedMediaPlaybackController {
 
     // Sign the local source while the engine and receiver alternatives prepare.
     // WebKit still needs its alternatives in place when managed media attaches.
+    const supportsReceiver =
+      airPlayPickerSupported(video) ||
+      (!profile.isIOS && typeof video.remote?.prompt === "function");
     const [url, managed] = await Promise.all([
       this._resolveSourceUrl(source.url),
       loadHlsModule().then(
@@ -272,12 +275,14 @@ export class RecordedMediaPlaybackController {
           ) {
             return undefined;
           }
-          const resolvedRemoteSources = await Promise.all(
-            remoteSources.map(async (remoteSource) => ({
-              contentType: remoteSource.content_type,
-              url: await this._resolveSourceUrl(remoteSource.url),
-            })),
-          );
+          const resolvedRemoteSources = supportsReceiver
+            ? await Promise.all(
+                remoteSources.map(async (remoteSource) => ({
+                  contentType: remoteSource.content_type,
+                  url: await this._resolveSourceUrl(remoteSource.url),
+                })),
+              )
+            : [];
           return { Hls, remoteSources: resolvedRemoteSources };
         },
         (error: unknown) => {

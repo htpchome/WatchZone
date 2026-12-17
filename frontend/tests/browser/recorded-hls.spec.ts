@@ -26,6 +26,7 @@ type PlaybackTestWindow = Window & {
     aborted: boolean;
     failed: boolean;
     ready: boolean;
+    receiverSigningRequests: number;
     video: HTMLVideoElement;
     load(): void;
     stop(): void;
@@ -69,6 +70,10 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
       modulePath
     )) as typeof import("../../src/features/media-viewer/recorded-media-playback.controller");
     const video = document.createElement("video");
+    Object.defineProperties(video, {
+      remote: { value: undefined },
+      webkitShowPlaybackTargetPicker: { value: undefined },
+    });
     video.autoplay = true;
     video.playsInline = true;
     document.body.append(video);
@@ -76,6 +81,7 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
       aborted: false,
       failed: false,
       ready: false,
+      receiverSigningRequests: 0,
       video,
       load: () => undefined,
       stop: () => undefined,
@@ -92,9 +98,13 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
     };
     const api = {
       resolveUrl: (path: string) => new URL(path, location.origin).href,
-      callWS: async ({ path }: { path: string }) => ({
-        path: `${path}?authSig=${encodeURIComponent(path)}`,
-      }),
+      callWS: async ({ path }: { path: string }) => {
+        if (path.startsWith("/api/camera_optics/recorded-media/")) {
+          state.receiverSigningRequests += 1;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+        return { path: `${path}?authSig=${encodeURIComponent(path)}` };
+      },
     };
     const controller = new RecordedMediaPlaybackController(
       () => api as never,
@@ -118,6 +128,12 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
             transport: "hls",
             url: "/api/frigate/test/vod/front/index.m3u8",
           },
+          {
+            content_type: "application/vnd.apple.mpegurl",
+            remote_playback_only: true,
+            transport: "hls",
+            url: "/api/camera_optics/recorded-media/camera.front/100/110/master.m3u8",
+          },
         ],
         title: "Recorded HLS regression",
       });
@@ -130,6 +146,13 @@ test("plays authenticated progressive HLS and aborts its fetch on close", async 
       const state = (window as unknown as PlaybackTestWindow).recordedHlsTest;
       return state.ready && state.video.videoWidth > 0;
     });
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as PlaybackTestWindow).recordedHlsTest
+            .receiverSigningRequests,
+      ),
+    ).toBe(0);
     expect(requests.map(({ path }) => path)).toEqual([
       "/api/frigate/test/vod/front/index.m3u8",
       "/api/frigate/test/vod/front/init.mp4",

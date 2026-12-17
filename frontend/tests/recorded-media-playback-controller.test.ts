@@ -248,6 +248,7 @@ describe("RecordedMediaPlaybackController", () => {
         ready,
       );
       const video = document.createElement("video");
+      Object.defineProperty(video, "remote", { value: { prompt: vi.fn() } });
       vi.spyOn(video, "load").mockImplementation(() => undefined);
       vi.spyOn(video, "pause").mockImplementation(() => undefined);
       vi.spyOn(video, "play").mockResolvedValue(undefined);
@@ -374,6 +375,9 @@ describe("RecordedMediaPlaybackController", () => {
       vi.fn(),
     );
     const video = document.createElement("video");
+    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+      value: vi.fn(),
+    });
     vi.spyOn(video, "load").mockImplementation(() => undefined);
     vi.spyOn(video, "pause").mockImplementation(() => undefined);
     vi.spyOn(video, "play").mockResolvedValue(undefined);
@@ -444,6 +448,9 @@ describe("RecordedMediaPlaybackController", () => {
       ready,
     );
     const video = document.createElement("video");
+    Object.defineProperty(video, "webkitShowPlaybackTargetPicker", {
+      value: vi.fn(),
+    });
     vi.spyOn(video, "load").mockImplementation(() => undefined);
     vi.spyOn(video, "pause").mockImplementation(() => undefined);
     const play = vi.spyOn(video, "play").mockResolvedValue(undefined);
