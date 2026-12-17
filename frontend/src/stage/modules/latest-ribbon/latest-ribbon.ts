@@ -151,6 +151,7 @@ export class LatestRibbon extends LitElement {
         downloadUrl: review.download_url ?? review.clip_url,
         startTime: review.start_time,
         endTime: review.end_time,
+        inProgress: review.end_time === null,
         mediaStartTime: review.media_start_time,
         mediaEndTime: review.media_end_time,
         thumbnailUrl: review.thumbnail_url,

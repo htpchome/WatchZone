@@ -53,6 +53,24 @@ export function activeCameraReviews(
           ? review
           : undefined,
       ({ activeReviews }) => (activeReviews ?? []).filter(includes),
+      reconcileReview,
     );
   return activity;
+}
+
+function reconcileReview(
+  current: ReviewItem,
+  incoming: ReviewItem,
+): ReviewItem {
+  if (current.end_time === null) return incoming;
+  // A stale list response can arrive after the end notification. A later
+  // summary of that same completion can also lack the detail already loaded.
+  if (
+    incoming.end_time === null ||
+    (incoming.end_time === current.end_time &&
+      !incoming.playback_sources.length &&
+      current.playback_sources.length)
+  )
+    return current;
+  return incoming;
 }

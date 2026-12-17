@@ -534,6 +534,7 @@ export class ActivityList extends LitElement {
         ? [
             item.annotatedSnapshotCrop ? item.annotatedSnapshotUrl : null,
             item.thumbnailUrl,
+            item.snapshotUrl,
           ]
         : [item.thumbnailUrl, item.snapshotUrl];
     const previewUrl = previewSources.find(
@@ -686,7 +687,7 @@ export class ActivityList extends LitElement {
         }
         ${this.presentation === "ribbon" ? nothing : html`<span class="duration">${formatDuration(duration, this.locale)}</span>`}
         ${
-          item.inProgress && this.presentation !== "ribbon"
+          item.inProgress
             ? html`<span class="in-progress"
                 >${this.localize("reviews.progress")}</span
               >`

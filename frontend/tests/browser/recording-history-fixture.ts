@@ -160,9 +160,15 @@ export async function installRecordings(
     const calls: Record<string, unknown>[] = [];
     Object.assign(window, { recordingFixtureCalls: calls });
     const reviewUpdates = new Map<string, Set<(value: unknown) => void>>();
-    const latestReviews = new Map<string, ReturnType<typeof review>>();
+    const latestReviews = new Map<
+      string,
+      Omit<ReturnType<typeof review>, "end_time"> & { end_time: number | null }
+    >();
     Object.assign(window, {
-      recordingFixturePublishReview: (camera = "front") => {
+      recordingFixturePublishReview: (
+        camera = "front",
+        step?: "active" | "finish" | "loaded",
+      ) => {
         const entityId = `camera.${camera}`;
         const latestReview = {
           ...review(
@@ -171,13 +177,38 @@ export async function installRecordings(
           ),
           camera,
         };
-        latestReviews.set(entityId, latestReview);
+        const update = {
+          ...latestReview,
+          revision: step ? `${latestReview.id}:${step}` : latestReview.revision,
+          ...(step === "active"
+            ? {
+                end_time: null,
+                thumbnail_url: "/history-thumbnail.svg?active=1",
+                playback_sources: [],
+                snapshot_url: null,
+                annotated_snapshot_url: null,
+              }
+            : step === "finish"
+              ? {
+                  thumbnail_url: "/history-thumbnail.svg?finished=1",
+                  playback_sources: [],
+                  snapshot_url: null,
+                  annotated_snapshot_url: null,
+                }
+              : step === "loaded"
+                ? {
+                    thumbnail_url: "/history-thumbnail.svg?final=1",
+                  }
+                : {}),
+        };
+        if (step !== "finish") latestReviews.set(entityId, update);
         for (const callback of reviewUpdates.get(entityId) ?? [])
           callback({
             topic: "reviews",
             cameraName: camera,
-            phase: "new",
-            review: latestReview,
+            phase:
+              step === "finish" ? "end" : step === "loaded" ? "update" : "new",
+            ...(step === "loaded" ? {} : { review: update }),
           });
       },
     });

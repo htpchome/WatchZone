@@ -509,6 +509,11 @@ export const activityListStyles = css`
     z-index: 3;
   }
 
+  .ribbon .in-progress {
+    box-sizing: border-box;
+    max-inline-size: calc(100% - 0.5rem);
+  }
+
   .review-state {
     align-items: center;
     appearance: none;

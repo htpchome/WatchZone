@@ -318,6 +318,76 @@ test("Latest Ribbon defaults to all cameras and can follow the active camera", a
   );
 });
 
+test("Latest Ribbon marks a live review and upgrades its thumbnail after completion", async ({
+  page,
+}) => {
+  await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    latestRibbonPosition: "below",
+  });
+  await page.route("**/history-thumbnail.svg?active=1", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  const ribbon = page.locator("wzc-latest-ribbon");
+  const first = ribbon.locator(".tile").first();
+  await expect(first.locator(".thumbnail.loaded")).toBeVisible();
+
+  const publish = (step: "active" | "finish" | "loaded") =>
+    page.evaluate((step) => {
+      (
+        window as unknown as {
+          recordingFixturePublishReview(camera: string, step: string): void;
+        }
+      ).recordingFixturePublishReview("front", step);
+    }, step);
+
+  await publish("active");
+  await expect(first).toHaveAttribute("data-activity-id", "new-review");
+  await expect(first.getByText("In progress", { exact: true })).toBeVisible();
+  await expect(first.locator(".placeholder")).toBeVisible();
+
+  await publish("finish");
+  // The first list response after the completion notification still reports the draft.
+  await expect(ribbon.locator("section.ribbon")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(first.locator(".thumbnail.loaded")).toHaveAttribute(
+    "src",
+    "/history-thumbnail.svg?finished=1",
+  );
+  await expect(first.getByText("In progress", { exact: true })).toHaveCount(0);
+
+  await publish("loaded");
+  await expect(first.locator(".thumbnail.loaded")).toHaveAttribute(
+    "src",
+    "/history-thumbnail.svg?final=1",
+  );
+  await expect(first).toHaveAttribute("data-activity-id", "new-review");
+});
+
+test("Latest Ribbon can fall back to a review snapshot while its thumbnail is unavailable", async ({
+  page,
+}) => {
+  await page.route("**/unavailable-review-thumbnail.webp", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await installRecordings(page, {
+    dark: false,
+    cameraOnly: true,
+    latestRibbonPosition: "below",
+    reviewThumbnail: "/unavailable-review-thumbnail.webp",
+    reviewSnapshot: "/history-thumbnail.svg?snapshot=1",
+  });
+  await expect(
+    page
+      .locator("wzc-latest-ribbon .tile")
+      .first()
+      .locator("img.thumbnail.loaded"),
+  ).toHaveAttribute("src", "/history-thumbnail.svg?snapshot=1");
+});
+
 for (const [scenario, annotatedSnapshot, annotatedSnapshotCrop] of [
   ["missing", undefined, undefined],
   ["missing crop coordinates", "/history-thumbnail.svg?annotated=1", undefined],

@@ -112,6 +112,7 @@ export class ActiveCameraActivityController<
     private readonly _selectionItems?: (
       state: CameraSelectionState,
     ) => readonly T[],
+    private readonly _reconcileItem?: (current: T, incoming: T) => T,
   ) {
     _host.addController(this);
   }
@@ -422,6 +423,7 @@ export class ActiveCameraActivityController<
             items,
             context.historyDays,
             context.selectedDate !== undefined,
+            this._reconcileItem,
           ),
         );
         return;
@@ -444,6 +446,7 @@ export class ActiveCameraActivityController<
           items,
           context.historyDays,
           context.selectedDate !== undefined,
+          this._reconcileItem,
         ),
       );
     } catch {
@@ -525,6 +528,7 @@ export class ActiveCameraActivityController<
           incoming,
           context.historyDays,
           context.selectedDate !== undefined,
+          this._reconcileItem,
         ),
       );
     } catch {
@@ -601,6 +605,7 @@ export class ActiveCameraActivityController<
                 [update],
                 this._context().historyDays,
                 this._context().selectedDate !== undefined,
+                this._reconcileItem,
               ),
             );
             this._host.requestUpdate();
@@ -702,6 +707,7 @@ export class ActiveCameraActivityController<
         incoming,
         this._context().historyDays,
         this._context().selectedDate !== undefined,
+        this._reconcileItem,
       ),
     );
     return true;
@@ -764,6 +770,7 @@ function mergeActivityItems<T extends ActiveCameraActivityItem>(
   incoming: readonly T[],
   historyDays: number,
   preserveHistorical = false,
+  reconcileItem?: (current: T, incoming: T) => T,
 ): readonly T[] {
   const after = Date.now() / 1000 - historyDays * 24 * 60 * 60;
   const merged = new Map(
@@ -771,7 +778,13 @@ function mergeActivityItems<T extends ActiveCameraActivityItem>(
       .filter(({ start_time }) => preserveHistorical || start_time >= after)
       .map((item) => [item.id, item]),
   );
-  for (const item of incoming) merged.set(item.id, item);
+  for (const item of incoming) {
+    const previous = merged.get(item.id);
+    merged.set(
+      item.id,
+      previous && reconcileItem ? reconcileItem(previous, item) : item,
+    );
+  }
   return [...merged.values()].sort(
     (left, right) =>
       right.start_time - left.start_time || left.id.localeCompare(right.id),
