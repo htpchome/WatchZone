@@ -1,0 +1,35 @@
+# Camera administration
+
+In Home Assistant, open **Settings → Devices & services → CameraOptics →
+Configure** for settings shared across cards.
+
+## Camera Groups
+
+Use **Camera Groups** to organize cameras into collections, such as
+Entrances or Outdoors. In each card editor, choose which groups appear under
+**Preview Page → Camera Groups**. A group filters the cameras that are already
+on that card. To include another camera, first add it in **Camera Settings**.
+[Stages and Preview](cameras-and-stages.md#use-preview)
+
+## Preloaded Cameras
+
+Use **Preloaded Cameras** to keep Home Assistant live HLS streams ready for
+selected cameras. You can select up to 12. Preloading uses server resources
+while the streams are warm and applies to live HLS.
+
+## Diagnostics
+
+Enable logging in **Diagnostics**, reproduce the problem, and then refresh or
+download the capture. Review it before sharing. The current capture is cleared
+when logging is disabled or Home Assistant restarts.
+[Troubleshooting](troubleshooting.md#report-a-problem)
+
+## Suspend a camera in Frigate
+
+For a supported Frigate camera, use the suspend control on the camera and
+confirm. Suspending pauses Frigate live video, new recordings, and detections
+for that camera. Existing footage remains available. Camera-local recording
+and direct go2rtc feeds can continue.
+
+Choose **Automatically resume** if you want Frigate to resume after a set
+time, or use the resume control when you are ready.

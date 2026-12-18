@@ -29,7 +29,7 @@ cameras:
 
 Start with the default **Full Stage** to see live video alongside activity and
 recordings. You can change the layout and the camera's live connection in the
-card editor. [Cameras and Stages](cameras-and-stages.md)
+card editor. [Cameras](cameras/index.md) · [Stages and Preview](cameras-and-stages.md)
 
 ## Update CameraOptics
 

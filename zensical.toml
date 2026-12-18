@@ -11,10 +11,21 @@ strict = true
 nav = [
   { "Home" = "index.md" },
   { "Get started" = "getting-started.md" },
-  { "Cameras and Stages" = "cameras-and-stages.md" },
+  { "Cameras" = [
+    { "Camera settings" = "cameras/index.md" },
+    { "Connections and providers" = "cameras/connections.md" },
+    { "Second lens" = "cameras/second-lens.md" },
+    { "Two-way talk" = "cameras/two-way-talk.md" },
+    { "PTZ" = "cameras/ptz.md" },
+    { "Linked lights" = "cameras/linked-lights.md" },
+    { "Home Assistant elements" = "cameras/elements.md" },
+  ] },
+  { "Stages and Preview" = "cameras-and-stages.md" },
   { "Live view" = "live-view.md" },
+  { "Slideshow and alert takeover" = "automatic-camera-switching.md" },
   { "Reviews and recordings" = "reviews-and-recordings.md" },
   { "Exports and Cases" = "exports-and-cases.md" },
+  { "Camera administration" = "camera-administration.md" },
   { "Configuration reference" = "configuration.md" },
   { "Troubleshooting" = "troubleshooting.md" },
 ]

@@ -19,7 +19,9 @@ bundled resource as part of integration setup. [Installation](getting-started.md
    your local network and which transport is shown in each case.
 
 If a control is missing, check the camera's capabilities, the card's Stage
-type, and the browser or Companion app you're using. [Live view](live-view.md)
+type, and the browser or Companion app you're using.
+[Connections and providers](cameras/connections.md) · [PTZ](cameras/ptz.md) ·
+[Two-way talk](cameras/two-way-talk.md)
 
 ## A Review or recording is slow to start
 

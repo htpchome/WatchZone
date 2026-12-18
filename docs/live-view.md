@@ -12,23 +12,17 @@ badge shows the transport currently playing, such as **WebRTC**, **HLS**, or
   Some browsers require a tap or click before they allow audio.
 - Use **Fullscreen**, **Take Snapshot**, or **Picture-in-Picture** when
   available. Picture-in-Picture depends on the browser or app.
-- **PTZ** appears for supported cameras when enabled in **Edit Camera**.
-  Supported cameras can also expose presets or optical zoom.
-- Enable **Two-Way Talk** for a camera with a supported audio backchannel.
-  Allow microphone access when your browser or app prompts you.
-- Add a Home Assistant light under **Edit Camera → Lights** to control it from
-  the camera view. Dimming is available when the light supports brightness.
+- Open the [PTZ controls](cameras/ptz.md) to move a supported camera or recall
+  a preset.
+- Start [two-way talk](cameras/two-way-talk.md) with a supported backchannel
+  and microphone access.
+- Select the light icon to control [linked lights](cameras/linked-lights.md).
 
 ## Follow activity automatically
 
-**Alert and Detection Highlight** controls which activity highlights a camera.
-**Alert and Detection Takeover** controls which activity can switch the live
-view to another camera.
-
-Turn takeover on from the live controls, or enable **Start with Alert Takeover
-Turned On** in the card editor. You can select another camera manually to take
-control back. Future qualifying activity can still trigger takeover while it
-is enabled.
+Start a slideshow to cycle through cameras, or enable takeover to switch to
+cameras with qualifying activity.
+[Slideshow and alert takeover](automatic-camera-switching.md)
 
 ## Start an on-demand recording
 

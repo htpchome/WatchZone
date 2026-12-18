@@ -36,7 +36,8 @@ and go2rtc stream.
 
 ## Per-camera settings
 
-Set these keys on an entry under `cameras`.
+Set these keys on an entry under `cameras`. For all options in the card
+editor, see [Cameras](cameras/index.md).
 
 | YAML key | Default | What it controls |
 | --- | --- | --- |
@@ -49,6 +50,12 @@ Set these keys on an entry under `cameras`.
 | `start_live_unmuted_pc_tablet` | `false` | Requests live audio at startup on PCs and tablets. |
 | `start_live_unmuted_phone` | `false` | Requests live audio at startup on phones. |
 | `ptz_enabled` | `false` | Enables PTZ controls when supported. |
+| `ptz_optical_zoom` | `false` | Prefers optical zoom when supported. |
+| `ptz_rotation` | `0` | Rotates PTZ control directions. Use `0`, `90`, `180`, or `270`. |
+| `additional_camera` | Omitted | Pairs the main camera with another entry in `cameras`. Supply the second lens's `entity_id` and a `layout` of `side_by_side` or `stacked`. |
+| `group_name` | Omitted | Display name for a lens pair. Set it on the main camera. |
+| `lights` | Empty | Up to two entries with a light `entity_id` and optional `icon`. |
+| `home_assistant_elements` | Omitted | Elements positioned over this camera. Use the [element editor](cameras/elements.md) to configure them. |
 | `two_way_talk_enabled` | `false` | Enables talk when the camera has a supported audio backchannel. |
 
 ## Open a clip from a notification

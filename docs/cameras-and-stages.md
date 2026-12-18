@@ -1,38 +1,7 @@
-# Cameras and Stages
+# Stages and Preview
 
-## Add or edit a camera
-
-1. Edit the CameraOptics card and open **Camera Settings**.
-2. Select **Add camera**, then choose a Home Assistant `camera` entity. For a
-   camera already on the card, open **Edit Camera**.
-3. Set an optional **Camera Name** and choose the live **Connection**.
-4. Save the card in Home Assistant.
-
-CameraOptics supports up to 12 camera entities in a card, including any second
-lenses. Each entity can appear once in the card's camera list.
-
-### Choose a live connection
-
-| Connection | When to use it |
-| --- | --- |
-| **Home Assistant** | Start here for cameras that already play in Home Assistant. The card can use WebRTC and HLS. |
-| **Frigate go2rtc** | Use this for a camera linked to a Frigate integration with a usable go2rtc stream. WebRTC is preferred and MSE is the default fallback. The editor also offers **HLS (testing)** as a fallback option. |
-
-For **Frigate go2rtc**, leave **Live stream** on **Automatic (main stream)**
-unless you want a specific stream for live viewing. Selecting a different
-stream affects live video only. Reviews, recordings, snapshots, PTZ, and talk
-continue to use the configured camera.
-
-Frigate activity comes from the camera's provider. A Frigate camera can still
-show Reviews and recordings when its live connection is set to **Home
-Assistant**. [Reviews and recordings](reviews-and-recordings.md)
-
-### Pair two lenses
-
-Under **Edit Camera**, select **Add second lens** and choose another camera
-entity. Pick **Side by Side** or **Stacked** for the combined view. Choose an
-individual lens when you need that lens's own view or its available camera
-actions.
+Add and configure the cameras you want on the card before choosing a Stage.
+[Cameras](cameras/index.md)
 
 ## Pick a Stage type
 
