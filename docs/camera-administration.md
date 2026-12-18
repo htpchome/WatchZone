@@ -11,6 +11,19 @@ Entrances or Outdoors. In each card editor, choose which groups appear under
 on that card. To include another camera, first add it in **Camera Settings**.
 [Stages and Preview](cameras-and-stages.md#use-preview)
 
+## Swipe Navigation
+
+Open **Swipe Navigation**, expand a dashboard, and select **Enable swipe
+navigation**. Check the views and subviews you want to swipe between, then
+select **Save**. You need at least two selected views that are visible to you.
+Use **Allow mouse swipes** to enable click-and-drag navigation on that
+dashboard. It starts off.
+
+Swipe horizontally from clear dashboard space or the dashboard title. The
+views advance in Home Assistant's view order. Use the left or right edge for
+your Companion app or browser gestures. Camera carousels, timelines, sliders,
+and other interactive surfaces keep their own gestures.
+
 ## Preloaded Cameras
 
 Use **Preloaded Cameras** to keep Home Assistant live HLS streams ready for

@@ -54,6 +54,7 @@ async def ws_catalog(
         vol.Required("dashboard_path"): _DASHBOARD_PATH,
         vol.Required("enabled"): bool,
         vol.Required("view_ids"): [_VIEW_ID],
+        vol.Optional("mouse_swipe", default=False): bool,
     }
 )
 @async_response
@@ -71,7 +72,11 @@ async def ws_save(
             hass,
             _entry(hass),
             msg["dashboard_path"],
-            {"enabled": msg["enabled"], "view_ids": msg["view_ids"]},
+            {
+                "enabled": msg["enabled"],
+                "view_ids": msg["view_ids"],
+                "mouse_swipe": msg["mouse_swipe"],
+            },
         )
     except InvalidSelection as err:
         connection.send_error(msg["id"], "invalid_selection", str(err))
@@ -93,7 +98,7 @@ async def ws_routes(
     routes = await async_routes(
         hass, _entry(hass), connection.user, msg["dashboard_path"]
     )
-    connection.send_result(msg["id"], {"routes": routes})
+    connection.send_result(msg["id"], routes)
 
 
 def async_register(hass: HomeAssistant) -> None:

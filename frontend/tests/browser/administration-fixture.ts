@@ -75,6 +75,7 @@ export async function openAdministration(
                   ? {
                       ...dashboard,
                       enabled: message.enabled as boolean,
+                      mouse_swipe: message.mouse_swipe as boolean,
                       view_ids: message.view_ids as string[],
                     }
                   : dashboard,

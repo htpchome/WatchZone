@@ -88,7 +88,7 @@ async def test_swipe_commands(
         return_value=SimpleNamespace(entry_id=entry.entry_id),
     ):
         response = await request(viewer_client, "routes", dashboard_path="lovelace")
-        assert response["result"] == {"routes": []}
+        assert response["result"] == {"routes": [], "mouse_swipe": False}
         overview.async_load.assert_not_awaited()
         assert (await request(viewer_client, "catalog"))["error"]["code"] == (
             "unauthorized"
@@ -111,6 +111,7 @@ async def test_swipe_commands(
             "dashboard_path": "lovelace",
             "enabled": True,
             "view_ids": [view["id"] for view in reversed(items)],
+            "mouse_swipe": True,
         }
         response = await request(viewer_client, "save", **selection)
         assert response["error"]["code"] == "unauthorized"
@@ -126,6 +127,7 @@ async def test_swipe_commands(
         assert entry.options[CONF_SWIPE_NAVIGATION]["version"] == 1
         overview_views.insert(0, {"path": "new", "title": "Added after selection"})
         response = await request(viewer_client, "routes", dashboard_path="lovelace")
+        assert response["result"]["mouse_swipe"] is True
         assert response["result"]["routes"] == [
             "/lovelace/front",
             "/lovelace/detail",
@@ -147,17 +149,17 @@ async def test_swipe_commands(
         )["success"]
         private.async_load.reset_mock()
         response = await request(viewer_client, "routes", dashboard_path="dash-private")
-        assert response["result"] == {"routes": []}
+        assert response["result"] == {"routes": [], "mouse_swipe": False}
         private.async_load.assert_not_awaited()
 
         hass.data[DATA_PANELS_CONFIG] = {"lovelace": {"require_admin": True}}
         response = await request(viewer_client, "routes", dashboard_path="lovelace")
-        assert response["result"] == {"routes": []}
+        assert response["result"] == {"routes": [], "mouse_swipe": False}
         assert (await request(admin_client, "save", **{**selection, "enabled": False}))[
             "success"
         ]
         response = await request(admin_client, "routes", dashboard_path="lovelace")
-        assert response["result"] == {"routes": []}
+        assert response["result"] == {"routes": [], "mouse_swipe": False}
         assert (
             entry.options[CONF_SWIPE_NAVIGATION]["dashboards"]["lovelace"]["view_ids"]
             == selection["view_ids"]

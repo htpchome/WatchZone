@@ -1,6 +1,6 @@
 """Manage integration-wide dashboard swipe selections."""
 
-from typing import TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 
 from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
@@ -17,6 +17,14 @@ class Selection(TypedDict):
 
     enabled: bool
     view_ids: list[str]
+    mouse_swipe: NotRequired[bool]
+
+
+class SwipeRoutes(TypedDict):
+    """Dashboard routes and input policy for the signed-in user."""
+
+    routes: list[str]
+    mouse_swipe: bool
 
 
 class InvalidSelection(ValueError):
@@ -121,14 +129,14 @@ async def async_save_selection(
 
 async def async_routes(
     hass: HomeAssistant, entry: ConfigEntry, user: User, dashboard_path: str
-) -> list[str]:
+) -> SwipeRoutes:
     """Return participating routes visible to the signed-in user."""
     selection = _selections(entry).get(dashboard_path)
     if not selection or not selection["enabled"] or len(selection["view_ids"]) < 2:
-        return []
+        return {"routes": [], "mouse_swipe": False}
     dashboard = dashboards(hass).get(dashboard_path)
     if dashboard is None or (dashboard.require_admin and not user.is_admin):
-        return []
+        return {"routes": [], "mouse_swipe": False}
 
     views = await async_views(hass, dashboard)
     # Settings or dashboard permissions can change while Lovelace loads.
@@ -136,11 +144,14 @@ async def async_routes(
         _selections(entry).get(dashboard_path) != selection
         or dashboards(hass).get(dashboard_path) != dashboard
     ):
-        return []
+        return {"routes": [], "mouse_swipe": False}
     selected = set(selection["view_ids"])
     routes = [
         view.path
         for view in views or ()
         if view.id in selected and view.visible_to(user.id)
     ]
-    return routes if len(routes) > 1 else []
+    return {
+        "routes": routes if len(routes) > 1 else [],
+        "mouse_swipe": len(routes) > 1 and selection.get("mouse_swipe") is True,
+    }

@@ -59,7 +59,11 @@ test("swipe settings load on demand and save the selected dashboard and subview"
     name: "Enable swipe navigation",
   });
   await expect(enable).toBeEnabled();
+  const mouse = group.getByRole("checkbox", { name: "Allow mouse swipes" });
+  await expect(mouse).toBeDisabled();
   await enable.check();
+  await expect(mouse).not.toBeChecked();
+  await mouse.check();
   await group.getByRole("checkbox", { name: "Front" }).check();
   await group.getByRole("checkbox", { name: "Detail (subview)" }).check();
 
@@ -96,6 +100,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
     type: "camera_optics/swipe_navigation/save",
     dashboard_path: "security",
     enabled: true,
+    mouse_swipe: true,
     view_ids: ["path:front", "path:detail"],
   });
   await page.getByText("Energy", { exact: true }).click();

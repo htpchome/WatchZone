@@ -4,6 +4,7 @@ import type { HomeAssistantApi } from "../core/home-assistant";
 export interface SwipeSelection {
   readonly enabled: boolean;
   readonly view_ids: readonly string[];
+  readonly mouse_swipe?: boolean;
 }
 
 export interface SwipeDashboard extends SwipeSelection {
@@ -42,5 +43,19 @@ export function saveSwipeSelection(
     dashboard_path: dashboardPath,
     enabled: selection.enabled,
     view_ids: selection.view_ids,
+    mouse_swipe: selection.mouse_swipe ?? false,
+  });
+}
+
+export function fetchSwipeRoutes(
+  api: Pick<HomeAssistantApi, "callWS">,
+  dashboardPath: string,
+): Promise<{
+  readonly routes: readonly string[];
+  readonly mouse_swipe: boolean;
+}> {
+  return api.callWS({
+    type: `${INTEGRATION_ID}/swipe_navigation/routes`,
+    dashboard_path: dashboardPath,
   });
 }

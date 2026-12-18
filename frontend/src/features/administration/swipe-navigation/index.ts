@@ -130,10 +130,20 @@ class SwipeNavigationPanel extends LitElement {
               ?disabled=${!dashboard.available && !draft.enabled}
               @change=${(event: Event) =>
                 this._edit(dashboard, {
+                  ...draft,
                   enabled: (event.target as HTMLInputElement).checked,
-                  view_ids: draft.view_ids,
                 })} />
             ${t("swipe_navigation.enable")}
+          </label>
+          <label>
+            <input type="checkbox" .checked=${draft.mouse_swipe === true}
+              ?disabled=${!draft.enabled || !dashboard.available}
+              @change=${(event: Event) =>
+                this._edit(dashboard, {
+                  ...draft,
+                  mouse_swipe: (event.target as HTMLInputElement).checked,
+                })} />
+            ${t("swipe_navigation.mouse")}
           </label>
           ${
             dashboard.available
@@ -145,7 +155,7 @@ class SwipeNavigationPanel extends LitElement {
                         .checked=${draft.view_ids.includes(view.id)}
                         @change=${(event: Event) =>
                           this._edit(dashboard, {
-                            enabled: draft.enabled,
+                            ...draft,
                             view_ids: (event.target as HTMLInputElement).checked
                               ? [...draft.view_ids, view.id]
                               : draft.view_ids.filter((id) => id !== view.id),
@@ -166,7 +176,7 @@ class SwipeNavigationPanel extends LitElement {
                     class="wzc-button"
                     @click=${() =>
                       this._edit(dashboard, {
-                        enabled: draft.enabled,
+                        ...draft,
                         view_ids: draft.view_ids.filter(
                           (id) => !unavailableViews.includes(id),
                         ),
@@ -188,6 +198,7 @@ class SwipeNavigationPanel extends LitElement {
     const path = dashboard.dashboard_path;
     const changed =
       selection.enabled !== dashboard.enabled ||
+      (selection.mouse_swipe ?? false) !== (dashboard.mouse_swipe ?? false) ||
       selection.view_ids.length !== dashboard.view_ids.length ||
       selection.view_ids.some((id) => !dashboard.view_ids.includes(id));
     if (changed) this._drafts.set(path, selection);
