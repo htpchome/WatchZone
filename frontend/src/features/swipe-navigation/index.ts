@@ -1,9 +1,8 @@
 import { fetchSwipeRoutes } from "../../api/swipe-navigation";
 import {
   CAMERA_MINIMAL_TAG,
-  CAMERA_NAVIGATION_TAG,
   CAMERA_TAG,
-  CAROUSEL_FRAME_TAG,
+  CAMERA_NAVIGATION_TAG,
   RECORDED_VIDEO_VIEWER_TAG,
   RECORDING_TIMELINE_TAG,
 } from "../../core/constants";
@@ -50,7 +49,6 @@ const CONTROL = [
   CAMERA_TAG,
   CAMERA_MINIMAL_TAG,
   CAMERA_NAVIGATION_TAG,
-  CAROUSEL_FRAME_TAG,
   RECORDING_TIMELINE_TAG,
   RECORDED_VIDEO_VIEWER_TAG,
 ].join(",");
@@ -70,9 +68,10 @@ function reservesGesture(target: EventTarget): boolean {
   if (!(target instanceof Element)) return false;
   if (target.matches(CONTROL)) return true;
   const { touchAction, overflowX } = getComputedStyle(target);
+  // pan-y still allows dashboard swipes. Explicit controls and carousel
+  // surfaces handle their own gestures.
   return (
     touchAction === "none" ||
-    touchAction === "pan-y" ||
     (/^(auto|scroll)$/u.test(overflowX) &&
       target.scrollWidth > target.clientWidth)
   );

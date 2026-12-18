@@ -32,9 +32,12 @@ async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
             <div main-title style="height: 50px">Dashboard title</div>
             <hui-view-container style="display:block;padding-inline:16px">
               <hui-view style="display:block">
-                <div id="content" style="height:280px"></div>
+                <wzc-carousel-frame style="display:block">
+                  <div id="content" style="height:280px;touch-action:pan-y"></div>
+                  <div id="drawer-handle" style="height:24px;touch-action:none"></div>
+                </wzc-carousel-frame>
                 <input id="slider" type="range" />
-                <wzc-camera id="camera">Camera</wzc-camera>
+                <wzc-camera style="display:block"><div id="camera" class="swiper camera-carousel camera-carousel-interactive" style="height:220px"></div></wzc-camera>
               </hui-view>
             </hui-view-container>\`;
           await import("/src/main.ts");
@@ -73,9 +76,10 @@ async function touchSwipe(
       const main = document
         .querySelector("home-assistant")!
         .shadowRoot!.querySelector("home-assistant-main")!;
-      const source = main
-        .shadowRoot!.querySelector("hui-root")!
-        .shadowRoot!.querySelector(target)!;
+      let source = main.shadowRoot!.querySelector("hui-root")!;
+      for (const selector of target.split(" >>> ")) {
+        source = source.shadowRoot!.querySelector(selector)!;
+      }
       const start = { identifier: 1, clientX: startX, clientY: 120 };
       const end = { identifier: 1, clientX: endX, clientY: 120 + deltaY };
       for (const [type, touches, changedTouches] of [
@@ -133,6 +137,7 @@ test("touch swipes follow selected views and yield to native edges and controls"
   await touchSwipe(page, 285, 110, { browserHistoryChanged: true });
   await touchSwipe(page, 285, 110, { deltaY: 210 });
   await touchSwipe(page, 285, 110, { target: "#slider" });
+  await touchSwipe(page, 285, 110, { target: "#drawer-handle" });
   await touchSwipe(page, 285, 110, { target: "#camera" });
   await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
 
@@ -154,6 +159,40 @@ test("touch swipes follow selected views and yield to native edges and controls"
   });
   await touchSwipe(page, 280, 114);
   await expect(page).toHaveURL(/\/dashboard-swipe\/unselected$/u);
+});
+
+async function addLivePresentation(page: Page) {
+  const camera = page.locator("#camera");
+  await camera.evaluate(async (element, path) => {
+    await import(path);
+    element.append(document.createElement("wzc-camera-live"));
+  }, "/src/stage/camera-presentation/live/presentation.ts");
+  const surface = camera.locator(".media-surface");
+  await expect(surface).toHaveCSS("touch-action", "pan-y");
+  return { camera, surface };
+}
+
+test("the Camera module keeps its gestures with or without an active carousel", async ({
+  page,
+}) => {
+  await openDashboard(page);
+  const { camera } = await addLivePresentation(page);
+  const target = "#live >>> .media-surface";
+  await camera.locator("wzc-camera-live").evaluate((element) => {
+    element.id = "live";
+  });
+
+  await touchSwipe(page, 280, 114, { target });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+
+  await camera.evaluate((element) =>
+    element.classList.remove("swiper", "camera-carousel-interactive"),
+  );
+  await touchSwipe(page, 280, 114, { target });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+
+  await touchSwipe(page, 280, 114, { target: "#content" });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/detail$/u);
 });
 
 for (const mouseSwipe of [false, true]) {
@@ -188,23 +227,25 @@ for (const mouseSwipe of [false, true]) {
   });
 }
 
-test("Chromium touch input navigates without blocking native event defaults", async ({
+test("Chromium touch input swipes over the passive activity frame", async ({
   browserName,
   page,
 }) => {
   test.skip(browserName !== "chromium", "CDP touch input is Chromium-specific");
   await openDashboard(page);
+  const bounds = (await page.locator("#content").boundingBox())!;
+  const y = Math.floor(bounds.y + bounds.height / 2);
   const client = await page.context().newCDPSession(page);
   await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   try {
     await client.send("Input.dispatchTouchEvent", {
       type: "touchStart",
-      touchPoints: [{ x: 280, y: 120 }],
+      touchPoints: [{ x: 280, y }],
     });
     for (const x of [250, 220, 190, 160, 130]) {
       await client.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: [{ x, y: 120 }],
+        touchPoints: [{ x, y }],
       });
     }
     await client.send("Input.dispatchTouchEvent", {

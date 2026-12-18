@@ -19,10 +19,11 @@ select **Save**. You need at least two selected views that are visible to you.
 Use **Allow mouse swipes** to enable click-and-drag navigation on that
 dashboard. It starts off.
 
-Swipe horizontally from clear dashboard space or the dashboard title. The
-views advance in Home Assistant's view order. Use the left or right edge for
-your Companion app or browser gestures. Camera carousels, timelines, sliders,
-and other interactive surfaces keep their own gestures.
+Swipe horizontally from clear dashboard space, the dashboard title, or a
+non-interactive part of a CameraOptics card. Views advance in Home Assistant’s
+view order. The Camera module keeps its own swipe behavior. Timelines,
+scrollable thumbnail strips, and other gesture controls keep their own
+interactions. Use the screen edges for Companion app or browser gestures.
 
 ## Preloaded Cameras
 
