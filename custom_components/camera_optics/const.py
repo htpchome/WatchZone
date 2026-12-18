@@ -2,13 +2,15 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.263"
+VERSION = "0.0.5-dev.264"
 CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"
 
 CONF_DIAGNOSTIC_LOGGING = "diagnostic_logging"
 DEFAULT_DIAGNOSTIC_LOGGING = False
+
+CONF_SWIPE_NAVIGATION = "swipe_navigation"
 
 CONF_HLS_PREWARM_CAMERAS = "hls_prewarm_cameras"
 MAX_HLS_PREWARM_CAMERAS = 12

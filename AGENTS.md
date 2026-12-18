@@ -195,6 +195,10 @@ For frontend changes, run from `frontend/` as applicable:
 - Run the complete `corepack yarn test:browser` matrix before handing off a
   browser-visible feature. Chromium, Firefox, and WebKit are mandatory; one
   engine passing is not evidence that the feature is portable.
+- For changes affecting media, gestures, fullscreen, background handling, or
+  editor lifecycle, follow the platform smoke matrix. Run affected Microsoft
+  Edge and Opera checks in the installed browsers and report any unverified
+  results.
 
 For Python changes, run Ruff, type checking, and focused pytest coverage once
 their project configuration exists. On the Windows-mounted development

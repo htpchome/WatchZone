@@ -610,7 +610,7 @@ logical sizing, container-aware rules, bounded fluid values, and explicit
 overflow behavior. The card shell is the future constraint boundary for panel
 and full-size layouts and must not assume a dashboard column count or viewport.
 
-CameraOptics supports current Chrome, Edge, Firefox, and Safari releases, plus
+CameraOptics supports current Chrome, Edge, Opera, Firefox, and Safari releases, plus
 Home Assistant Companion on Android and iOS and Home Assistant clients using
 Catalyst. Interfaces must work at phone, tablet, and desktop sizes with touch,
 pointer, and keyboard input. Chromium-only behavior, user-agent branching, and
@@ -1291,9 +1291,9 @@ Required layers as their corresponding features appear:
 - Build tests verifying the asset manifest, dynamic-import paths, content
   hashes, and release package contents.
 - A small end-to-end smoke path for Home Assistant loading the packaged card.
-- Browser-visible behavior runs against Chromium, Firefox, and WebKit. This
-  engine matrix supplements, but does not replace, milestone testing in Chrome,
-  Edge, Firefox, Safari, Home Assistant Companion on Android and iOS, and a
+- Browser-visible behavior runs against Chromium, Firefox, and WebKit.
+  Milestone testing also uses the installed Chrome, Edge, Opera, Firefox, and
+  Safari browsers, Home Assistant Companion on Android and iOS, and a
   Catalyst-based Home Assistant client.
 - Responsive component coverage includes representative phone, tablet, and
   desktop containers and both touch/coarse-pointer and mouse/keyboard paths

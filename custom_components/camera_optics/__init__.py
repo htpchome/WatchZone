@@ -174,6 +174,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .api.recorded_media import async_register as async_register_recorded_media_api
     from .api.recordings import async_register as async_register_recordings_api
     from .api.reviews import async_register as async_register_reviews_api
+    from .api.swipe_navigation import (
+        async_register as async_register_swipe_navigation_api,
+    )
     from .api.system_info import async_register as async_register_system_info_api
     from .api.talk import async_register as async_register_talk_api
 
@@ -193,6 +196,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_recorded_media_api(hass)
     async_register_reviews_api(hass)
     async_register_system_info_api(hass)
+    async_register_swipe_navigation_api(hass)
     return True
 
 

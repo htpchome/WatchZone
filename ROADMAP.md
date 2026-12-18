@@ -326,7 +326,7 @@ designer UI so saved layouts are declarative and testable.
 - Localization from the first broadly user-facing feature set.
 - Accessible names, focus order, keyboard operation, reduced motion, text
   scaling, and screen-reader status announcements.
-- Physical smoke matrix for Chrome, Edge, Firefox, Safari, iOS/iPadOS,
+- Physical smoke matrix for Chrome, Edge, Opera, Firefox, Safari, iOS/iPadOS,
   Companion Android/iOS, and Catalyst in addition to automated browser tests.
 - Security review for provider credentials, signed media, downloads, layout
   validation, permissions, microphone use, and external URLs.
