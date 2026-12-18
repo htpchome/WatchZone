@@ -32,4 +32,25 @@ describe("activity updates", () => {
     release();
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
+
+  it("accepts an unsupported camera response and rethrows a temporary failure", async () => {
+    const temporaryFailure = { code: "activity_subscribe_failed" };
+    const subscribeMessage = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "activity_unsupported" })
+      .mockRejectedValueOnce(temporaryFailure);
+    const api = { subscribeMessage } as unknown as HomeAssistantApi;
+    const receive = vi.fn();
+
+    const release = await subscribeActivityUpdates(
+      api,
+      "camera.doorbell",
+      "reviews",
+      receive,
+    );
+    release();
+    await expect(
+      subscribeActivityUpdates(api, "camera.doorbell", "reviews", receive),
+    ).rejects.toBe(temporaryFailure);
+  });
 });

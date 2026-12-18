@@ -26,12 +26,16 @@ def send_api_error(
     error: Exception,
     *,
     operation: str,
+    entity_id: str | None = None,
 ) -> None:
     """Translate one feature failure into a stable client-safe response."""
     if isinstance(error, ClientVisibleError):
         connection.send_error(message_id, code, str(error))
         return
-    _LOGGER.warning("%s failed: %s", operation, sanitize_diagnostic_message(str(error)))
+    context = f" ({entity_id})" if entity_id else ""
+    _LOGGER.warning(
+        "%s%s failed: %s", operation, context, sanitize_diagnostic_message(str(error))
+    )
     connection.send_error(message_id, code, public_message)
 
 

@@ -23,10 +23,15 @@ from pytest_homeassistant_custom_component.typing import (
 )
 
 from custom_components.camera_optics import async_setup
+from custom_components.camera_optics.extensions import ProviderRegistry
+from custom_components.camera_optics.features.activity_updates import (
+    ActivityUpdatesService,
+)
 from custom_components.camera_optics.features.camera_runtime import (
     CameraRuntimeSnapshot,
 )
 from custom_components.camera_optics.features.exports import ExportItem
+from custom_components.camera_optics.features.reviews import ReviewsService
 from custom_components.camera_optics.providers.media import RecordedMediaResource
 from custom_components.camera_optics.providers.recordings import RecordingTimelineWindow
 
@@ -46,6 +51,95 @@ async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:
         patch("custom_components.camera_optics._ASSET_DIRECTORY", tmp_path / "assets"),
     ):
         assert await async_setup(hass, {})
+
+
+async def test_activity_subscription_reports_missing_and_unsupported_without_warnings(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A missing camera waits, and an existing unsupported camera is explicit."""
+    await _async_setup_api(hass, tmp_path)
+    providers = ProviderRegistry()
+    service = ActivityUpdatesService(hass, providers)
+    runtime = SimpleNamespace(
+        activity_updates=service, reviews=ReviewsService(hass, providers)
+    )
+    message = {
+        "type": "camera_optics/activity/subscribe",
+        "entity_id": "camera.doorbell",
+        "kind": "reviews",
+    }
+    with (
+        patch(
+            "custom_components.camera_optics.api.activity_updates.runtime_from_hass",
+            return_value=runtime,
+        ),
+        patch(
+            "custom_components.camera_optics.api.reviews.runtime_from_hass",
+            return_value=runtime,
+        ),
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(message)
+        assert (await client.receive_json())["success"] is True
+        await client.send_json_auto_id(
+            {"type": "camera_optics/reviews/list", "entity_id": "camera.doorbell"}
+        )
+        assert (await client.receive_json())["result"] == {"items": []}
+
+        hass.states.async_set("camera.entryway", "idle")
+        await client.send_json_auto_id({**message, "entity_id": "camera.entryway"})
+        response = await client.receive_json()
+        assert response["success"] is False
+        assert response["error"]["code"] == "activity_unsupported"
+
+        await client.close()
+    await service.async_close()
+    assert "Subscribe to activity updates" not in caplog.text
+    assert "List reviews" not in caplog.text
+
+
+async def test_activity_provider_failure_logs_camera_and_operation(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Real failures keep the camera and operation in the sanitized warning."""
+    await _async_setup_api(hass, tmp_path)
+    failure = AsyncMock(side_effect=HomeAssistantError("Connection failed"))
+    runtime = SimpleNamespace(
+        activity_updates=SimpleNamespace(async_subscribe=failure),
+        reviews=SimpleNamespace(async_list=failure),
+    )
+    with (
+        patch(
+            "custom_components.camera_optics.api.activity_updates.runtime_from_hass",
+            return_value=runtime,
+        ),
+        patch(
+            "custom_components.camera_optics.api.reviews.runtime_from_hass",
+            return_value=runtime,
+        ),
+    ):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/activity/subscribe",
+                "entity_id": "camera.doorbell",
+                "kind": "reviews",
+            }
+        )
+        assert (await client.receive_json())["success"] is False
+        await client.send_json_auto_id(
+            {"type": "camera_optics/reviews/list", "entity_id": "camera.doorbell"}
+        )
+        assert (await client.receive_json())["success"] is False
+
+    assert "Subscribe to activity updates [reviews] (camera.doorbell)" in caplog.text
+    assert "List reviews (camera.doorbell)" in caplog.text
 
 
 async def test_recording_timeline_validates_bounded_queries(

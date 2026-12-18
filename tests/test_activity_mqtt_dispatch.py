@@ -49,6 +49,7 @@ async def test_mqtt_review_delivery_stays_on_home_assistant_loop(
     """HA must dispatch provider updates on-loop before runtime and WS fanout."""
     del mqtt_mock  # The fixture installs HA's real MQTT subscription/job dispatcher.
     entity = er.async_get(hass).async_get_or_create("camera", "frigate", "front")
+    hass.states.async_set(entity.entity_id, "streaming")
     recording = SimpleNamespace(
         async_get_recording_state=AsyncMock(
             return_value=CameraRecordingState(True, True),

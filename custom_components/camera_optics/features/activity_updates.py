@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 from asyncio import Lock, Task, TimerHandle
 from dataclasses import dataclass, field, replace
 from time import time
 from typing import Final
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant
+from homeassistant.core import callback as ha_callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 
+from ..backend_log import sanitize_diagnostic_message
 from ..extensions import ProviderRegistry
 from ..providers.activity_updates import (
     ActivityUpdateCallback,
@@ -18,10 +22,17 @@ from ..providers.activity_updates import (
     ActivityUpdateNotification,
     ActivityUpdateUnsubscribe,
 )
+from ..providers.live import ProviderPreparationError
 from ..providers.reviews import ReviewQuery
 
 _IDLE_CHANNEL_RETENTION_SECONDS: Final = 60.0
 _ACTIVE_CHANNEL_RETENTION_SECONDS: Final = 60 * 60.0
+_RECOVERY_RETRY_SECONDS: Final = 5.0
+_LOGGER = logging.getLogger(__name__)
+
+
+class ActivityUpdatesUnsupported(HomeAssistantError):
+    """The camera's entity platform has no real-time activity provider."""
 
 
 @dataclass(slots=True)
@@ -34,6 +45,10 @@ class _ActivityChannel:
     reconcile_task: Task[None] | None = None
     release_timer: TimerHandle | None = None
     unsubscribe: ActivityUpdateUnsubscribe | None = None
+    stop_waiting: ActivityUpdateUnsubscribe | None = None
+    recovery_task: Task[None] | None = None
+    recovery_timer: TimerHandle | None = None
+    recovery_failure_logged: bool = False
 
 
 class ActivityUpdatesService:
@@ -56,26 +71,11 @@ class ActivityUpdatesService:
         async with self._lock:
             channel = self._channels.get(key)
             if channel is None:
-                entry = er.async_get(self._hass).async_get(entity_id)
-                provider = (
-                    self._providers.activity_updates(entry.platform) if entry else None
-                )
-                if provider is None:
-                    raise HomeAssistantError(
-                        "Real-time activity is unavailable for this camera"
-                    )
                 channel = _ActivityChannel()
                 self._channels[key] = channel
-
-                def receive(notification: ActivityUpdateNotification) -> None:
-                    self._receive(key, channel, notification)
-
                 try:
-                    channel.unsubscribe = (
-                        await provider.async_subscribe_activity_updates(
-                            self._hass, entity_id, kind, receive
-                        )
-                    )
+                    if not await self._async_connect(key, channel):
+                        self._wait_for_camera(key, channel)
                 except BaseException:
                     self._channels.pop(key, None)
                     raise
@@ -103,6 +103,93 @@ class ActivityUpdatesService:
             self._release(key, channel, callback)
 
         return release
+
+    async def _async_connect(
+        self, key: tuple[str, ActivityUpdateKind], channel: _ActivityChannel
+    ) -> bool:
+        entity_id, kind = key
+        if self._hass.states.get(entity_id) is None:
+            return False
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.activity_updates(entry.platform) if entry else None
+        if provider is None:
+            raise ActivityUpdatesUnsupported(
+                "Real-time activity is unavailable for this camera"
+            )
+
+        def receive(notification: ActivityUpdateNotification) -> None:
+            self._receive(key, channel, notification)
+
+        channel.unsubscribe = await provider.async_subscribe_activity_updates(
+            self._hass, entity_id, kind, receive
+        )
+        return True
+
+    def _wait_for_camera(
+        self, key: tuple[str, ActivityUpdateKind], channel: _ActivityChannel
+    ) -> None:
+        @ha_callback
+        def camera_changed(event: Event[EventStateChangedData]) -> None:
+            if event.data["old_state"] is None and event.data["new_state"] is not None:
+                self._start_recovery(key, channel)
+
+        channel.stop_waiting = async_track_state_change_event(
+            self._hass, [key[0]], camera_changed
+        )
+
+    @ha_callback
+    def _start_recovery(
+        self, key: tuple[str, ActivityUpdateKind], channel: _ActivityChannel
+    ) -> None:
+        if (
+            channel.callbacks
+            and channel.recovery_task is None
+            and channel.recovery_timer is None
+        ):
+            channel.recovery_task = self._hass.async_create_task(
+                self._async_recover(key, channel), eager_start=False
+            )
+
+    async def _async_recover(
+        self, key: tuple[str, ActivityUpdateKind], channel: _ActivityChannel
+    ) -> None:
+        @ha_callback
+        def retry() -> None:
+            channel.recovery_timer = None
+            self._start_recovery(key, channel)
+
+        try:
+            async with self._lock:
+                if self._channels.get(key) is not channel or not channel.callbacks:
+                    return
+                if await self._async_connect(key, channel):
+                    self._stop_waiting(channel)
+        except ActivityUpdatesUnsupported:
+            # Keep listening for an entity to be recreated with a provider.
+            pass
+        except (HomeAssistantError, ProviderPreparationError) as err:
+            if not channel.recovery_failure_logged:
+                _LOGGER.warning(
+                    "Resume activity updates [%s] (%s) failed: %s",
+                    key[1],
+                    key[0],
+                    sanitize_diagnostic_message(str(err)),
+                )
+                channel.recovery_failure_logged = True
+            channel.recovery_timer = self._hass.loop.call_later(
+                _RECOVERY_RETRY_SECONDS, retry
+            )
+        finally:
+            channel.recovery_task = None
+
+    @staticmethod
+    def _stop_waiting(channel: _ActivityChannel) -> None:
+        if channel.stop_waiting is not None:
+            channel.stop_waiting()
+            channel.stop_waiting = None
+        if channel.recovery_timer is not None:
+            channel.recovery_timer.cancel()
+            channel.recovery_timer = None
 
     async def _async_reconcile_replay(
         self,
@@ -196,6 +283,9 @@ class ActivityUpdatesService:
         channel.pending_replays.discard(callback)
         if channel.callbacks:
             return
+        if channel.stop_waiting is not None:
+            self._expire(key, channel)
+            return
         self._schedule_expiry(key, channel)
 
     def _schedule_expiry(
@@ -233,6 +323,9 @@ class ActivityUpdatesService:
         channel.release_timer = None
         channel.active_reviews.clear()
         channel.pending_replays.clear()
+        self._stop_waiting(channel)
+        if channel.recovery_task is not None:
+            channel.recovery_task.cancel()
         if channel.reconcile_task is not None:
             channel.reconcile_task.cancel()
             channel.reconcile_task = None
@@ -252,6 +345,9 @@ class ActivityUpdatesService:
             channel.callbacks.clear()
             channel.active_reviews.clear()
             channel.pending_replays.clear()
+            self._stop_waiting(channel)
+            if channel.recovery_task is not None:
+                channel.recovery_task.cancel()
             if channel.reconcile_task is not None:
                 channel.reconcile_task.cancel()
                 channel.reconcile_task = None

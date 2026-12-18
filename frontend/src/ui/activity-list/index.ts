@@ -588,6 +588,7 @@ export class ActivityList extends LitElement {
         item.playable
           ? html`<button
               class="tile-player"
+              data-dashboard-swipe-tap-surface
               data-recorded-media-opener="true"
               type="button"
               title=${playLabel}

@@ -65,10 +65,12 @@ async def ws_reviews_dates(
             "Unable to load review dates",
             err,
             operation="List review dates",
+            entity_id=entity_id,
         )
         return
-    record_api_success(hass, msg)
-    connection.send_result(msg["id"], {"dates": dates})
+    if dates is not None:
+        record_api_success(hass, msg)
+    connection.send_result(msg["id"], {"dates": dates or ()})
 
 
 @websocket_command(
@@ -103,6 +105,7 @@ async def ws_reviews_get(
             "Unable to load review",
             err,
             operation="Load review",
+            entity_id=entity_id,
         )
         return
     record_api_success(hass, msg)
@@ -187,7 +190,11 @@ async def ws_reviews_list(
             "Unable to load reviews",
             err,
             operation="List reviews",
+            entity_id=entity_id,
         )
+        return
+    if items is None:
+        connection.send_result(msg["id"], {"items": []})
         return
     record_api_success(hass, msg)
     connection.send_result(
@@ -258,6 +265,7 @@ async def ws_reviews_set_reviewed(
             "Unable to update review",
             err,
             operation="Update review",
+            entity_id=entity_id,
         )
         return
     record_api_success(hass, msg)
@@ -296,6 +304,7 @@ async def ws_reviews_tracking_details(
             "Unable to load review tracking details",
             err,
             operation="Load review tracking details",
+            entity_id=entity_id,
         )
         return
     record_api_success(hass, msg)

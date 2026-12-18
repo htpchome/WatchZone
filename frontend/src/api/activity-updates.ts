@@ -22,14 +22,26 @@ export async function subscribeActivityUpdates(
   kind: ActivityUpdateKind,
   callback: (notification: ActivityUpdateNotification) => void,
 ): Promise<HomeAssistantUnsubscribe> {
-  const unsubscribe = await api.subscribeMessage(
-    callback,
-    {
-      type: "camera_optics/activity/subscribe",
-      entity_id: entityId,
-      kind,
-    },
-    { resubscribe: true },
-  );
+  let unsubscribe: HomeAssistantUnsubscribe | undefined;
+  try {
+    unsubscribe = await api.subscribeMessage(
+      callback,
+      {
+        type: "camera_optics/activity/subscribe",
+        entity_id: entityId,
+        kind,
+      },
+      { resubscribe: true },
+    );
+  } catch (error) {
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("code" in error) ||
+      error.code !== "activity_unsupported"
+    ) {
+      throw error;
+    }
+  }
   return typeof unsubscribe === "function" ? unsubscribe : () => undefined;
 }

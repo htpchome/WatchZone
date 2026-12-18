@@ -62,11 +62,15 @@ interface Gesture {
   readonly identifier: number;
   readonly x: number;
   readonly y: number;
+  readonly tapSurface: boolean;
 }
 
-function reservesGesture(target: EventTarget): boolean {
+function reservesGesture(
+  target: EventTarget,
+  tapSurface: Element | undefined,
+): boolean {
   if (!(target instanceof Element)) return false;
-  if (target.matches(CONTROL)) return true;
+  if (target !== tapSurface && target.matches(CONTROL)) return true;
   const { touchAction, overflowX } = getComputedStyle(target);
   // pan-y still allows dashboard swipes. Explicit controls and carousel
   // surfaces handle their own gestures.
@@ -122,8 +126,17 @@ function enableDashboardSwipe(): void {
 
     const chain = event.composedPath();
     const view = dashboardContent(chain);
-    if (!view || chain.slice(0, chain.indexOf(view) + 1).some(reservesGesture))
-      return;
+    if (!view) return;
+    const surfaces = chain.slice(0, chain.indexOf(view) + 1);
+    const tapSurface =
+      input === "touch"
+        ? surfaces.find(
+            (target): target is Element =>
+              target instanceof Element &&
+              target.matches("button[data-dashboard-swipe-tap-surface]"),
+          )
+        : undefined;
+    if (surfaces.some((target) => reservesGesture(target, tapSurface))) return;
 
     if (input === "touch") {
       const viewport = chain.find(
@@ -140,7 +153,14 @@ function enableDashboardSwipe(): void {
       )
         return;
     }
-    gesture = { path, input, identifier, x: point.clientX, y: point.clientY };
+    gesture = {
+      path,
+      input,
+      identifier,
+      x: point.clientX,
+      y: point.clientY,
+      tapSurface: tapSurface !== undefined,
+    };
   }
 
   function move(point: Point, identifier: number, input: SwipeInput): void {
@@ -186,6 +206,9 @@ function enableDashboardSwipe(): void {
     const forward = rtl ? deltaX > 0 : deltaX < 0;
     const destination = routes[index + (forward ? 1 : -1)];
     if (index < 0 || !destination) return;
+
+    // A committed swipe on a tile must not also activate its play/open button.
+    if (start.tapSurface) event.preventDefault();
 
     // Let Home Assistant's own sidebar event or a browser cancellation win.
     pendingNavigation = requestAnimationFrame(() => {
@@ -253,7 +276,10 @@ function enableDashboardSwipe(): void {
     window.addEventListener("touchstart", onTouchStart, capture);
     window.addEventListener("touchmove", onTouchMove, capture);
     window.addEventListener("touchcancel", cancel, capture);
-    window.addEventListener("touchend", onTouchEnd, options);
+    window.addEventListener("touchend", onTouchEnd, {
+      ...options,
+      passive: false,
+    });
     window.addEventListener("hass-toggle-menu", cancel, capture);
     window.addEventListener("blur", cancel, options);
     if (mouseSwipe) {

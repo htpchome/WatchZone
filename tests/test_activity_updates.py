@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from asyncio import Event
+from asyncio import Event, wait_for
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -62,6 +62,112 @@ class FakeActivityUpdatesProvider:
         return self.unsubscribe
 
 
+@pytest.mark.parametrize("stale_registry_entry", [False, True])
+async def test_missing_camera_waits_and_subscribes_when_it_appears(
+    hass: HomeAssistant, stale_registry_entry: bool
+) -> None:
+    """A missing camera can return without recreating its card subscription."""
+    entity_id = "camera.front"
+    entities = er.async_get(hass)
+    if stale_registry_entry:
+        entities.async_get_or_create(
+            "camera", "frigate", "front", suggested_object_id="front"
+        )
+    provider = FakeActivityUpdatesProvider()
+    providers = ProviderRegistry()
+    providers.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="frigate",
+            entity_platforms=frozenset({"frigate"}),
+            activity_updates=provider,
+        )
+    )
+    service = ActivityUpdatesService(hass, providers)
+    receive = Mock()
+    receive_second = Mock()
+    discarded = Mock()
+    unsubscribe = await service.async_subscribe(entity_id, "reviews", receive)
+    unsubscribe_second = await service.async_subscribe(
+        entity_id, "reviews", receive_second
+    )
+    release_discarded = await service.async_subscribe(entity_id, "reviews", discarded)
+    release_discarded()
+    unrelated = entities.async_get_or_create("camera", "frigate", "side")
+    release_unrelated = await service.async_subscribe(
+        unrelated.entity_id, "reviews", Mock()
+    )
+    release_unrelated()
+    hass.states.async_set(unrelated.entity_id, "idle")
+    await hass.async_block_till_done()
+    assert provider.calls == []
+
+    entity = entities.async_get_or_create(
+        "camera", "frigate", "front", suggested_object_id="front"
+    )
+    assert entity.entity_id == entity_id
+    hass.states.async_set(entity_id, "idle")
+    await hass.async_block_till_done()
+
+    assert provider.calls == [(entity_id, "reviews")]
+    assert provider.callback is not None
+    notification = ActivityUpdateNotification(camera_name="front", topic="reviews")
+    provider.callback(notification)
+    receive.assert_called_once_with(notification)
+    receive_second.assert_called_once_with(notification)
+    discarded.assert_not_called()
+    unsubscribe()
+    unsubscribe_second()
+    await service.async_close()
+    provider.unsubscribe.assert_called_once()
+
+
+async def test_returning_camera_recovers_from_a_temporary_provider_failure(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed first attempt after the camera appears is retried centrally."""
+    entity = er.async_get(hass).async_get_or_create("camera", "frigate", "front")
+    recovered = Event()
+    release_provider = Mock()
+
+    async def connect(
+        *_args: object,
+    ) -> ActivityUpdateUnsubscribe:
+        if provider.async_subscribe_activity_updates.await_count == 1:
+            raise HomeAssistantError("Provider connection is initializing")
+        recovered.set()
+        return release_provider
+
+    provider = Mock()
+    provider.async_subscribe_activity_updates = AsyncMock(side_effect=connect)
+    providers = ProviderRegistry()
+    providers.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="frigate",
+            entity_platforms=frozenset({"frigate"}),
+            activity_updates=provider,
+        )
+    )
+    service = ActivityUpdatesService(hass, providers)
+    release = await service.async_subscribe(entity.entity_id, "reviews", Mock())
+    with patch(
+        "custom_components.camera_optics.features.activity_updates._RECOVERY_RETRY_SECONDS",
+        0,
+    ):
+        hass.states.async_set(entity.entity_id, "idle")
+        await wait_for(recovered.wait(), timeout=2)
+
+    assert provider.async_subscribe_activity_updates.await_count == 2
+    assert (
+        caplog.text.count(f"Resume activity updates [reviews] ({entity.entity_id})")
+        == 1
+    )
+    release()
+    await service.async_close()
+    release_provider.assert_called_once()
+
+
 async def test_service_subscribes_through_entity_platform(
     hass: HomeAssistant,
 ) -> None:
@@ -69,6 +175,7 @@ async def test_service_subscribes_through_entity_platform(
     entity = er.async_get(hass).async_get_or_create(
         "camera", "frigate", "front", suggested_object_id="front"
     )
+    hass.states.async_set(entity.entity_id, "streaming")
     provider = FakeActivityUpdatesProvider()
     providers = ProviderRegistry()
     providers.register(
@@ -108,6 +215,7 @@ async def test_service_replays_active_review_across_dashboard_replacement(
     entity = er.async_get(hass).async_get_or_create(
         "camera", "frigate", "front", suggested_object_id="front"
     )
+    hass.states.async_set(entity.entity_id, "streaming")
     provider = FakeActivityUpdatesProvider()
     providers = ProviderRegistry()
     providers.register(
@@ -200,6 +308,7 @@ async def test_retained_replay_checks_authoritative_summary(
 ) -> None:
     """A missed end cannot replay forever; missing data cannot end real alerts."""
     entity = er.async_get(hass).async_get_or_create("camera", "example", "front")
+    hass.states.async_set(entity.entity_id, "streaming")
     activity = FakeActivityUpdatesProvider()
     reviews = Mock(spec=ReviewsProvider)
     item = _active_review()
@@ -266,6 +375,7 @@ async def test_replay_reconciliation_coalesces_and_preserves_newer_updates(
 ) -> None:
     """A stale HTTP response cannot clear a newer MQTT notification."""
     entity = er.async_get(hass).async_get_or_create("camera", "example", "front")
+    hass.states.async_set(entity.entity_id, "streaming")
     activity = FakeActivityUpdatesProvider()
     reviews = Mock(spec=ReviewsProvider)
     started, complete = Event(), Event()

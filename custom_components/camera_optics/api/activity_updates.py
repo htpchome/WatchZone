@@ -20,7 +20,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
+from ..features.activity_updates import ActivityUpdatesUnsupported
 from ..providers.activity_updates import ActivityUpdateNotification
+from ..providers.live import ProviderPreparationError
 from . import runtime_from_hass, send_api_error
 
 
@@ -39,9 +41,13 @@ async def ws_activity_subscribe(
 ) -> None:
     """Subscribe to normalized activity for one authorized camera."""
     entity_id = msg["entity_id"]
-    if connection.user is None or not connection.user.permissions.check_entity(
-        entity_id, POLICY_READ
-    ):
+
+    def can_read_camera() -> bool:
+        return connection.user is not None and connection.user.permissions.check_entity(
+            entity_id, POLICY_READ
+        )
+
+    if not can_read_camera():
         connection.send_error(
             msg["id"], "activity_forbidden", "Camera access is not permitted"
         )
@@ -49,6 +55,8 @@ async def ws_activity_subscribe(
 
     @callback
     def send_now(notification: ActivityUpdateNotification) -> None:
+        if not can_read_camera():
+            return
         payload: dict[str, object] = {
             "cameraName": notification.camera_name,
             "topic": notification.topic,
@@ -86,6 +94,8 @@ async def ws_activity_subscribe(
         if not notification.runtime_changed:
             send_now(notification)
             return
+        if not can_read_camera():
+            return
         pending[notification.id or notification.camera_name] = notification
         if forward_task is None:
             forward_task = hass.async_create_task(forward_reviews(), eager_start=False)
@@ -95,14 +105,18 @@ async def ws_activity_subscribe(
         unsubscribe = await runtime.activity_updates.async_subscribe(
             entity_id, msg["kind"], send
         )
-    except HomeAssistantError as err:
+    except ActivityUpdatesUnsupported as err:
+        connection.send_error(msg["id"], "activity_unsupported", str(err))
+        return
+    except (HomeAssistantError, ProviderPreparationError) as err:
         send_api_error(
             connection,
             msg["id"],
             "activity_subscribe_failed",
             "Unable to subscribe to activity updates",
             err,
-            operation="Subscribe to activity updates",
+            operation=f"Subscribe to activity updates [{msg['kind']}]",
+            entity_id=entity_id,
         )
         return
 

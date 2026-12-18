@@ -213,6 +213,7 @@ export class RecordingHourlyModule extends LitElement {
     return html`<article class="tile">
       <button
         class="tile-player"
+        data-dashboard-swipe-tap-surface
         data-recorded-media-opener="true"
         type="button"
         title=${this.localize("recordings.open", { title })}

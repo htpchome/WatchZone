@@ -19,12 +19,14 @@ class ReviewsService:
         self._hass = hass
         self._providers = providers
 
-    async def async_list_dates(self, entity_id: str, timezone: str) -> tuple[str, ...]:
+    async def async_list_dates(
+        self, entity_id: str, timezone: str
+    ) -> tuple[str, ...] | None:
         """Return available review dates through the camera's provider."""
         entry = er.async_get(self._hass).async_get(entity_id)
         provider = self._providers.reviews(entry.platform) if entry else None
         if provider is None:
-            raise HomeAssistantError("Review dates are unavailable for this camera")
+            return None
         return await provider.async_list_review_dates(self._hass, entity_id, timezone)
 
     async def async_get(self, entity_id: str, review_id: str) -> ReviewItem | None:
@@ -35,12 +37,14 @@ class ReviewsService:
             raise HomeAssistantError("Reviews are unavailable for this camera")
         return await provider.async_get_review(self._hass, entity_id, review_id)
 
-    async def async_list(self, entity_id: str, query: ReviewQuery) -> list[ReviewItem]:
+    async def async_list(
+        self, entity_id: str, query: ReviewQuery
+    ) -> list[ReviewItem] | None:
         """Return one authoritative review window for a Home Assistant camera."""
         entry = er.async_get(self._hass).async_get(entity_id)
         provider = self._providers.reviews(entry.platform) if entry else None
         if provider is None:
-            raise HomeAssistantError("Reviews are unavailable for this camera")
+            return None
         items = await provider.async_list_reviews(self._hass, entity_id, query)
         if query.classification is None or all(
             item.classification == query.classification for item in items
