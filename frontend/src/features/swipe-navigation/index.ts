@@ -8,6 +8,7 @@ import {
   RECORDING_TIMELINE_TAG,
 } from "../../core/constants";
 import { touchDragAxis } from "../../core/touch-gesture";
+import { reservesDashboardSwipe } from "./dashboard-exceptions";
 import {
   dashboardContent,
   dashboardHost,
@@ -22,14 +23,20 @@ const HORIZONTAL_RATIO = 1.5;
 const TAP_CONTROL = [
   "a[href]",
   "button",
+  "input:is([type=button], [type=checkbox], [type=image], [type=radio], [type=reset], [type=submit])",
   "label",
   "summary",
   "[role=button]",
+  "[role=checkbox]",
+  "[role=radio]",
+  "[role=switch]",
   "[role=tab]",
+  "ha-checkbox",
   "ha-icon-button",
+  "ha-switch",
 ].join(",");
 const GESTURE_CONTROL = [
-  "input",
+  "input:not([type=button], [type=checkbox], [type=image], [type=radio], [type=reset], [type=submit])",
   "select",
   "textarea",
   "[contenteditable]:not([contenteditable=false])",
@@ -38,14 +45,9 @@ const GESTURE_CONTROL = [
   "[draggable=true]",
   "video",
   "iframe",
-  "ha-control-scrubber",
-  "ha-slider",
   "ha-control-slider",
-  "ha-tab-group",
-  "hui-map-card",
   "ha-map",
   ".leaflet-container",
-  ".swiper",
   "dialog",
   "ha-dialog",
   "[role=dialog]",
@@ -66,15 +68,16 @@ interface Gesture {
   readonly identifier: number;
   readonly x: number;
   readonly y: number;
-  readonly cardTouch: boolean;
   readonly tapSurface: boolean;
 }
 
 function reservesGesture(
   surface: Element,
   card: Element | undefined,
-  cardTouch: boolean,
+  input: SwipeInput,
 ): boolean {
+  const touch = input === "touch";
+  const cardTouch = touch && card !== undefined;
   const stageWrapper =
     card !== undefined &&
     surface.matches("dialog.companion-stage-dialog") &&
@@ -82,8 +85,9 @@ function reservesGesture(
   const verticalTimeline =
     cardTouch && surface.matches("[data-dashboard-swipe-vertical]");
   if (
+    reservesDashboardSwipe(surface) ||
     (!stageWrapper && !verticalTimeline && surface.matches(GESTURE_CONTROL)) ||
-    (!cardTouch &&
+    (!touch &&
       (surface.localName === RECORDING_TIMELINE_TAG ||
         surface.matches(TAP_CONTROL)))
   ) {
@@ -153,10 +157,9 @@ function enableDashboardSwipe(): void {
       (target) => target.localName === CARD_TAG,
     );
     const card = surfaces[cardIndex];
-    const cardTouch = input === "touch" && cardIndex !== -1;
     if (
       surfaces.some((surface, index) =>
-        reservesGesture(surface, card, cardTouch && index < cardIndex),
+        reservesGesture(surface, index < cardIndex ? card : undefined, input),
       )
     ) {
       return;
@@ -183,12 +186,9 @@ function enableDashboardSwipe(): void {
       identifier,
       x: point.clientX,
       y: point.clientY,
-      cardTouch,
       tapSurface:
-        cardTouch &&
-        surfaces
-          .slice(0, cardIndex)
-          .some((surface) => surface.matches(TAP_CONTROL)),
+        input === "touch" &&
+        surfaces.some((surface) => surface.matches(TAP_CONTROL)),
     };
   }
 
@@ -309,15 +309,11 @@ function enableDashboardSwipe(): void {
     window.addEventListener("touchstart", onTouchStart, capture);
     window.addEventListener("touchmove", onTouchMove, capture);
     window.addEventListener("touchcancel", cancel, capture);
-    // Activity drawers stop input from bubbling out of their frame.
-    window.addEventListener(
-      "touchend",
-      (event) => {
-        if (gesture?.cardTouch) onTouchEnd(event);
-      },
-      { ...capture, passive: false },
-    );
-    window.addEventListener("touchend", onTouchEnd, options);
+    // Entities rows and activity drawers can stop touchend before it bubbles.
+    window.addEventListener("touchend", onTouchEnd, {
+      ...capture,
+      passive: false,
+    });
     window.addEventListener("hass-toggle-menu", cancel, capture);
     window.addEventListener("blur", cancel, options);
     if (mouseSwipe) {

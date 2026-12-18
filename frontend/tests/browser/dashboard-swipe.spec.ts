@@ -61,6 +61,7 @@ async function touchSwipe(
     readonly opensMenu?: boolean;
     readonly canceled?: boolean;
     readonly browserHistoryChanged?: boolean;
+    readonly preventsDefault?: boolean;
   } = {},
 ): Promise<void> {
   await page.evaluate(
@@ -72,6 +73,7 @@ async function touchSwipe(
       opensMenu,
       canceled,
       browserHistoryChanged,
+      preventsDefault,
     }) => {
       const main = document
         .querySelector("home-assistant")!
@@ -98,8 +100,8 @@ async function touchSwipe(
         });
         Object.assign(event, { touches, changedTouches });
         source.dispatchEvent(event);
-        if (event.defaultPrevented)
-          throw new Error("Touch defaults were prevented");
+        if (event.defaultPrevented !== (type === "touchend" && preventsDefault))
+          throw new Error(`Unexpected default prevention on ${type}`);
       }
       if (opensMenu) {
         main.dispatchEvent(
@@ -122,6 +124,7 @@ async function touchSwipe(
       opensMenu: options.opensMenu ?? false,
       canceled: options.canceled ?? false,
       browserHistoryChanged: options.browserHistoryChanged ?? false,
+      preventsDefault: options.preventsDefault ?? false,
     },
   );
 }
@@ -159,6 +162,94 @@ test("touch swipes follow selected views and yield to native edges and controls"
   });
   await touchSwipe(page, 280, 114);
   await expect(page).toHaveURL(/\/dashboard-swipe\/unselected$/u);
+});
+
+test("tap controls in Entities rows still tap and allow a horizontal swipe", async ({
+  page,
+}) => {
+  await openDashboard(page);
+  await page.locator("hui-view").evaluate((view) => {
+    const row = document.createElement("hui-generic-entity-row");
+    const slot = document.createElement("slot");
+    slot.addEventListener("touchend", (event) => event.stopPropagation());
+    row.attachShadow({ mode: "open" }).append(slot);
+    row.innerHTML = '<button id="row-control">Toggle light</button>';
+    row.addEventListener("click", () => {
+      row.dataset.clicks = String(Number(row.dataset.clicks ?? 0) + 1);
+    });
+    view.append(row);
+  });
+  const row = page.locator("hui-generic-entity-row");
+  const control = row.getByRole("button", { name: "Toggle light" });
+  await control.click();
+  await expect(row).toHaveAttribute("data-clicks", "1");
+  await touchSwipe(page, 280, 114, {
+    target: "#row-control",
+    preventsDefault: true,
+  });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/detail$/u);
+  await expect(row).toHaveAttribute("data-clicks", "1");
+});
+
+test("dashboard exceptions protect the matching control and preserve nearby swipe targets", async ({
+  page,
+}) => {
+  await openDashboard(page);
+  await page.locator("hui-view").evaluate((view) => {
+    const add = (id: string, tag: string, html: string): void => {
+      const card = document.createElement(tag);
+      card.id = id;
+      card.attachShadow({ mode: "open" }).innerHTML = html;
+      view.append(card);
+    };
+    const scrollStrip = (className: string) =>
+      `<div class="${className}" style="width:100px;overflow:hidden">
+        <div style="width:200px;height:10px"></div>
+      </div>`;
+    add("header", "hui-view-header", scrollStrip("badges scroll"));
+    add("heading", "hui-heading-card", scrollStrip("badges"));
+    add("weather", "hui-weather-forecast-card", scrollStrip("forecast"));
+    add(
+      "camera-carousel",
+      "advanced-camera-card-carousel",
+      scrollStrip("embla__container"),
+    );
+    add("floor", "floor3d-card", "<canvas></canvas><p>Floor title</p>");
+    add("unrelated", "other-card", "<canvas></canvas>");
+    view.insertAdjacentHTML(
+      "beforeend",
+      `<div id="plotly"><svg><g class="rangeslider-container"></g></svg></div>
+       <remote-touchpad id="remote"><span id="touchpad"></span></remote-touchpad>
+       <remote-dialog id="remote-keyboard"></remote-dialog>`,
+    );
+  });
+
+  for (const target of [
+    "#header >>> .badges",
+    "#heading >>> .badges",
+    "#weather >>> .forecast",
+    "#camera-carousel >>> .embla__container",
+    "#floor >>> canvas",
+    "#plotly .rangeslider-container",
+    "#touchpad",
+    "#remote-keyboard",
+  ]) {
+    await touchSwipe(page, 280, 114, { target });
+    await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+  }
+  await touchSwipe(page, 280, 114, { target: "#floor >>> p" });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/detail$/u);
+  await touchSwipe(page, 114, 280, { target: "#unrelated >>> canvas" });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+
+  await page.locator("#header .badges").evaluate((row) => {
+    const badge = row.firstElementChild as HTMLElement;
+    badge.style.width = "80px";
+    badge.style.height = "50px";
+    (row as HTMLElement).style.height = "15px";
+  });
+  await touchSwipe(page, 280, 114, { target: "#header >>> .badges" });
+  await expect(page).toHaveURL(/\/dashboard-swipe\/detail$/u);
 });
 
 async function addLivePresentation(page: Page) {
