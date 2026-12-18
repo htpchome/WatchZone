@@ -7,6 +7,7 @@ export const APP_BUILD = __APP_BUILD__;
 
 export const CAMERA_GROUPS_PANEL_TAG = `${APP_ID}-camera-groups-panel`;
 
+export const SWIPE_NAVIGATION_PANEL_TAG = `${APP_ID}-swipe-navigation-panel`;
 export const ADMINISTRATION_TAG = `${APP_ID}-administration`;
 
 export const CARD_TAG = `${CARD_ID}-card`;

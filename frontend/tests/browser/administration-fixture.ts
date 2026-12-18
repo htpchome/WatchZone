@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { HomeAssistant } from "../../src/core/home-assistant";
+import type { SwipeCatalog } from "../../src/api/swipe-navigation";
 import type { CameraGroup } from "../../src/api/camera-groups";
 import type {
   AdministrationSettings,
@@ -11,6 +12,7 @@ export async function openAdministration(
   width = 1100,
   records: readonly DiagnosticRecord[] = [],
   groups: readonly CameraGroup[] = [],
+  swipe: SwipeCatalog = { dashboards: [], missing_dashboards: {} },
 ) {
   await page.setViewportSize({ width, height: 740 });
   await page.route("**/administration-fixture*", (route) =>
@@ -22,7 +24,7 @@ export async function openAdministration(
   await page.goto("/administration-fixture?config_entry=entry-1");
   await page.waitForFunction(() => !!customElements.get("wzc-administration"));
   await page.evaluate(
-    ({ records, groups }) => {
+    ({ records, groups, swipe }) => {
       const panel = document.createElement(
         "wzc-administration",
       ) as HTMLElement & { hass: HomeAssistant };
@@ -41,6 +43,7 @@ export async function openAdministration(
         records,
         groups: [...groups],
         revision: 1,
+        swipe,
       };
       (
         window as unknown as { administrationFixture: typeof fixture }
@@ -62,6 +65,23 @@ export async function openAdministration(
         ): Promise<T> => {
           fixture.calls.push({ ...message });
           if (fixture.fail) throw new Error("Not available");
+          if (message.type === "camera_optics/swipe_navigation/catalog")
+            return fixture.swipe as T;
+          if (message.type === "camera_optics/swipe_navigation/save") {
+            fixture.swipe = {
+              ...fixture.swipe,
+              dashboards: fixture.swipe.dashboards.map((dashboard) =>
+                dashboard.dashboard_path === message.dashboard_path
+                  ? {
+                      ...dashboard,
+                      enabled: message.enabled as boolean,
+                      view_ids: message.view_ids as string[],
+                    }
+                  : dashboard,
+              ),
+            };
+            return undefined as T;
+          }
           if (message.type === "camera_optics/camera_groups/list")
             return {
               revision: fixture.revision,
@@ -142,7 +162,7 @@ export async function openAdministration(
       };
       document.body.append(panel);
     },
-    { records, groups },
+    { records, groups, swipe },
   );
   await expect(
     page.getByRole("heading", { name: "Preloaded Cameras" }),

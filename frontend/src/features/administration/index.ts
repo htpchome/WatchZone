@@ -4,6 +4,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
   ADMINISTRATION_TAG,
   CAMERA_GROUPS_PANEL_TAG,
+  SWIPE_NAVIGATION_PANEL_TAG,
   APP_NAME,
   INTEGRATION_ID,
 } from "../../core/constants";
@@ -28,6 +29,14 @@ import { AdministrationController } from "./administration.controller";
 import { administrationStyles } from "./administration.styles";
 
 const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
+const swipePanelTag = unsafeStatic(SWIPE_NAVIGATION_PANEL_TAG);
+const sections = {
+  cameras: "administration.cameras",
+  groups: "administration.groups",
+  swipe: "administration.swipe",
+  diagnostics: "administration.diagnostics",
+} as const;
+type Section = keyof typeof sections;
 
 /** A separate HA panel: no card, Stage, provider, or media-session dependencies. */
 export class AdministrationPanel extends LitElement {
@@ -38,6 +47,7 @@ export class AdministrationPanel extends LitElement {
     narrow: { type: Boolean },
     _section: { state: true },
     _groupsLoaded: { state: true },
+    _swipe: { state: true },
     _groupsFailed: { state: true },
     _search: { state: true },
     _problemsOnly: { state: true },
@@ -52,7 +62,8 @@ export class AdministrationPanel extends LitElement {
   public panel?: { config?: { entry_id?: string } };
   public route?: { path?: string };
   public narrow = false;
-  private _section: "cameras" | "groups" | "diagnostics" = "cameras";
+  private _section: Section = "cameras";
+  private _swipe: "idle" | "loading" | "ready" | "failed" = "idle";
   private _groupsLoaded = false;
   private _groupsFailed = false;
   private _groupsLoading?: Promise<void>;
@@ -113,7 +124,7 @@ export class AdministrationPanel extends LitElement {
       </header>
       <main>
         <nav role="tablist" aria-label=${t("administration.title")}>
-          ${(["cameras", "groups", "diagnostics"] as const).map(
+          ${(Object.keys(sections) as Section[]).map(
             (section) => html`
               <button
                 class="wzc-button tab"
@@ -123,11 +134,13 @@ export class AdministrationPanel extends LitElement {
                 @click=${() => {
                   this._section = section;
                   if (section === "groups") this._loadGroups();
+                  if (section === "swipe" && this._swipe === "idle")
+                    void this._loadSwipe();
                   if (section === "diagnostics" && !state.settings?.backend_log)
                     void state.refresh(true);
                 }}
               >
-                ${t(section === "cameras" ? "administration.cameras" : section === "groups" ? "administration.groups" : "administration.diagnostics")}
+                ${t(sections[section])}
               </button>
             `,
           )}
@@ -154,10 +167,42 @@ export class AdministrationPanel extends LitElement {
               ? this._renderGroups()
               : this._section === "cameras"
                 ? this._renderCameras()
-                : this._renderDiagnostics()
+                : this._section === "diagnostics"
+                  ? this._renderDiagnostics()
+                  : nothing
+        }
+        ${
+          this._swipe === "ready" && state.settings
+            ? staticHtml`
+          <${swipePanelTag} ?hidden=${this._section !== "swipe"}
+            .api=${this.hass ? createHomeAssistantApi(this.hass) : undefined}
+            .localize=${t}
+          ></${swipePanelTag}>`
+            : nothing
+        }
+        ${this._section === "swipe" && this._swipe === "loading" ? html`<p role="status">${t("administration.loading")}</p>` : nothing}
+        ${
+          this._section === "swipe" && this._swipe === "failed"
+            ? html`
+                <p role="alert">${t("swipe_navigation.loadFailed")}</p>
+                <button class="wzc-button" @click=${this._loadSwipe}>
+                  ${t("administration.retry")}
+                </button>
+              `
+            : nothing
         }
       </main>
     `;
+  }
+
+  private async _loadSwipe(): Promise<void> {
+    this._swipe = "loading";
+    try {
+      await import("./swipe-navigation");
+      this._swipe = "ready";
+    } catch {
+      this._swipe = "failed";
+    }
   }
 
   private _loadGroups(): void {

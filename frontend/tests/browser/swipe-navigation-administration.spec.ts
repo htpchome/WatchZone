@@ -1,0 +1,112 @@
+import { expect, test } from "@playwright/test";
+import { openAdministration } from "./administration-fixture";
+
+test("swipe settings load on demand and save the selected dashboard and subview", async ({
+  page,
+}) => {
+  const panel = await openAdministration(page, 390, [], [], {
+    dashboards: [
+      {
+        dashboard_path: "security",
+        title: "Security",
+        enabled: false,
+        require_admin: false,
+        available: true,
+        view_ids: [],
+        views: [
+          {
+            id: "path:front",
+            title: "Front",
+            path: "/security/front",
+            subview: false,
+          },
+          {
+            id: "path:detail",
+            title: "Detail",
+            path: "/security/detail",
+            subview: true,
+          },
+        ],
+      },
+      {
+        dashboard_path: "energy",
+        title: "Energy",
+        enabled: false,
+        require_admin: false,
+        available: false,
+        view_ids: [],
+        views: [],
+      },
+    ],
+    missing_dashboards: {},
+  });
+  const calls = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          administrationFixture: { calls: Record<string, unknown>[] };
+        }
+      ).administrationFixture.calls.filter((message) =>
+        String(message.type).includes("/swipe_navigation/"),
+      ),
+    );
+  expect(await calls()).toEqual([]);
+  const swipe = page.getByRole("tab", { name: "Swipe Navigation" });
+  await swipe.click();
+  await page.getByText("Security", { exact: true }).click();
+  const group = page.getByRole("group", { name: "Security" });
+  const enable = group.getByRole("checkbox", {
+    name: "Enable swipe navigation",
+  });
+  await expect(enable).toBeEnabled();
+  await enable.check();
+  await group.getByRole("checkbox", { name: "Front" }).check();
+  await group.getByRole("checkbox", { name: "Detail (subview)" }).check();
+
+  await page.getByRole("tab", { name: "Preloaded Cameras" }).click();
+  await expect(enable).toBeHidden();
+  await swipe.click();
+  await expect(enable).toBeChecked();
+  const save = group.getByRole("button", { name: "Save", exact: true });
+  await page.evaluate(() => {
+    (
+      window as unknown as {
+        administrationFixture: { fail: boolean };
+      }
+    ).administrationFixture.fail = true;
+  });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Unable to save swipe settings",
+  );
+  await expect(
+    group.getByRole("checkbox", { name: "Detail (subview)" }),
+  ).toBeChecked();
+  await page.evaluate(() => {
+    (
+      window as unknown as {
+        administrationFixture: { fail: boolean };
+      }
+    ).administrationFixture.fail = false;
+  });
+  await save.click();
+  await expect(page.getByText("Swipe settings saved.")).toBeVisible();
+  await expect(save).toBeDisabled();
+  expect((await calls()).at(-1)).toMatchObject({
+    type: "camera_optics/swipe_navigation/save",
+    dashboard_path: "security",
+    enabled: true,
+    view_ids: ["path:front", "path:detail"],
+  });
+  await page.getByText("Energy", { exact: true }).click();
+  await expect(
+    page
+      .getByRole("group", { name: "Energy" })
+      .getByRole("checkbox", { name: "Enable swipe navigation" }),
+  ).toBeDisabled();
+  expect(
+    await panel.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+});
