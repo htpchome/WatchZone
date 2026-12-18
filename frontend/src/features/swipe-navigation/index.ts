@@ -1,4 +1,7 @@
-import { fetchSwipeRoutes } from "../../api/swipe-navigation";
+import {
+  fetchSwipeRoutes,
+  type SwipeTransition,
+} from "../../api/swipe-navigation";
 import {
   CAMERA_MINIMAL_TAG,
   CAMERA_TAG,
@@ -12,9 +15,11 @@ import { reservesDashboardSwipe } from "./dashboard-exceptions";
 import {
   dashboardContent,
   dashboardHost,
+  dashboardViewContainer,
   navigateToDashboardView,
   homeAssistantMenuOpen,
 } from "./home-assistant-dashboard";
+import type { DashboardViewTransition } from "./view-transition";
 
 // Android Companion reserves 24 dp from each available touch edge.
 const COMPANION_EDGE_WIDTH = 24;
@@ -69,6 +74,7 @@ interface Gesture {
   readonly x: number;
   readonly y: number;
   readonly tapSurface: boolean;
+  readonly viewContainer: Element | null;
 }
 
 function reservesGesture(
@@ -126,6 +132,8 @@ function enableDashboardSwipe(): void {
   let routes: readonly string[] = [];
   let listeners: AbortController | undefined;
   let gesture: Gesture | undefined;
+  let transition: SwipeTransition = "instant";
+  let viewTransition: DashboardViewTransition | undefined;
 
   let pendingNavigation: number | undefined;
 
@@ -186,6 +194,8 @@ function enableDashboardSwipe(): void {
       identifier,
       x: point.clientX,
       y: point.clientY,
+      viewContainer:
+        transition === "fade" ? dashboardViewContainer(view) : null,
       tapSurface:
         input === "touch" &&
         surfaces.some((surface) => surface.matches(TAP_CONTROL)),
@@ -246,6 +256,8 @@ function enableDashboardSwipe(): void {
         currentPath() === start.path &&
         swipeAllowed()
       ) {
+        if (start.viewContainer)
+          viewTransition?.prepare(start.viewContainer, destination);
         navigateToDashboardView(destination);
       }
     });
@@ -297,12 +309,25 @@ function enableDashboardSwipe(): void {
     }
   }
 
-  function setRoutes(next: readonly string[], mouseSwipe = false): void {
+  function setRoutes(
+    next: readonly string[],
+    mouseSwipe = false,
+    nextTransition: SwipeTransition = "instant",
+  ): void {
     listeners?.abort();
     listeners = undefined;
     routes = next;
     cancel();
+    viewTransition?.cancel();
+    transition = nextTransition;
     if (routes.length < 2) return;
+    if (transition === "fade" && !viewTransition) {
+      void import("./view-transition")
+        .then(({ DashboardViewTransition }) => {
+          viewTransition ??= new DashboardViewTransition();
+        })
+        .catch(() => undefined);
+    }
     listeners = new AbortController();
     const options = { passive: true, signal: listeners.signal } as const;
     const capture = { ...options, capture: true };
@@ -356,10 +381,11 @@ function enableDashboardSwipe(): void {
     if (!dashboard || !hass || document.hidden) return;
     requestedDashboard = dashboard;
     try {
-      const { routes: next, mouse_swipe: mouseSwipe } = await fetchSwipeRoutes(
-        hass,
-        decodeURIComponent(dashboard),
-      );
+      const {
+        routes: next,
+        mouse_swipe: mouseSwipe,
+        transition: nextTransition,
+      } = await fetchSwipeRoutes(hass, decodeURIComponent(dashboard));
       if (request !== generation) return;
       // Accept only view routes for the dashboard that issued the request.
       const prefix = `/${dashboard}/`;
@@ -371,16 +397,24 @@ function enableDashboardSwipe(): void {
             new URL(route, location.origin).pathname === route,
         ),
         mouseSwipe,
+        nextTransition,
       );
     } catch {
       if (request === generation) requestedDashboard = "";
     }
   }
 
-  const onLocationChanged = () => void refresh();
+  const onLocationChanged = () => {
+    viewTransition?.locationChanged(currentPath());
+    void refresh();
+  };
   const reload = () => void refresh(true);
   window.addEventListener("location-changed", onLocationChanged);
-  window.addEventListener("popstate", onLocationChanged);
+  window.addEventListener("popstate", () => {
+    viewTransition?.cancel();
+    void refresh();
+  });
+  window.addEventListener("pagehide", () => viewTransition?.cancel());
   window.addEventListener("pageshow", onLocationChanged);
   document.addEventListener("visibilitychange", reload);
   void refresh();

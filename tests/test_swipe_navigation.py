@@ -134,6 +134,21 @@ async def test_swipe_commands(
             "/lovelace/4",
             "/lovelace/%C3%BCberblick",
         ]
+        assert response["result"]["transition"] == "instant"
+        response = await request(admin_client, "save", **selection, transition="slide")
+        assert response["error"]["code"] == "invalid_format"
+        assert (await request(admin_client, "save", **selection, transition="fade"))[
+            "success"
+        ]
+        response = await request(admin_client, "catalog")
+        saved = next(
+            dash
+            for dash in response["result"]["dashboards"]
+            if dash["dashboard_path"] == "lovelace"
+        )
+        assert saved["transition"] == "fade"
+        response = await request(viewer_client, "routes", dashboard_path="lovelace")
+        assert response["result"]["transition"] == "fade"
         response = await request(admin_client, "routes", dashboard_path="lovelace")
         assert "/lovelace/only-admin" in response["result"]["routes"]
         assert "/lovelace/hidden" not in response["result"]["routes"]

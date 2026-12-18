@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
+async function openDashboard(
+  page: Page,
+  mouseSwipe = false,
+  transition?: "fade",
+): Promise<void> {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.route("**/dashboard-swipe/**", (route) =>
     route.fulfill({
@@ -19,6 +23,7 @@ async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
                   "/dashboard-swipe/0", "/dashboard-swipe/detail", "/dashboard-swipe/last"
                 ] : [],
                 mouse_swipe: ${mouseSwipe},
+                transition: ${JSON.stringify(transition)},
               };
             },
           };
@@ -31,7 +36,7 @@ async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
           root.innerHTML = \`
             <div main-title style="height: 50px">Dashboard title</div>
             <hui-view-container style="display:block;padding-inline:16px">
-              <hui-view style="display:block">
+              <hui-view id="outgoing" style="display:block">
                 <wzc-carousel-frame style="display:block">
                   <div id="content" style="height:280px;touch-action:pan-y"></div>
                   <div id="drawer-handle" style="height:24px;touch-action:none"></div>
@@ -40,6 +45,23 @@ async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
                 <wzc-camera style="display:block"><div id="camera" class="swiper camera-carousel camera-carousel-interactive" style="height:220px"></div></wzc-camera>
               </hui-view>
             </hui-view-container>\`;
+          window.addEventListener("fixture-mount-view", () => {
+            const view = document.createElement("hui-view");
+            view.id = "incoming";
+            view.style.display = "block";
+            root.querySelector("hui-view").replaceWith(view);
+          });
+          window.addEventListener("fixture-render-view", () => {
+            const view = root.querySelector("#incoming");
+            view.innerHTML = '<div style="height: 200px">Destination view</div>';
+          });
+          const animate = Element.prototype.animate;
+          Element.prototype.animate = function(...args) {
+            if (root.contains(this)) {
+              document.body.dataset.animated = this.id || this.localName;
+            }
+            return animate.apply(this, args);
+          };
           await import("/src/main.ts");
         </script>`,
     }),
@@ -49,6 +71,72 @@ async function openDashboard(page: Page, mouseSwipe = false): Promise<void> {
     "data-dashboard",
     "dashboard-swipe",
   );
+  if (transition) {
+    await page.evaluate(async (path) => {
+      await import(path);
+    }, "/src/features/swipe-navigation/view-transition.ts");
+  }
+}
+
+test("a committed fade swipe navigates immediately and animates only the rendered destination", async ({
+  page,
+}) => {
+  await openDashboard(page, false, "fade");
+  await touchSwipe(page, 300, 130);
+  await expect(page).toHaveURL(/\/detail$/);
+  await expect(page.locator("#outgoing")).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-animated");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("fixture-mount-view")),
+  );
+  await expect(page.locator("body")).not.toHaveAttribute("data-animated");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("fixture-render-view")),
+  );
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-animated",
+    "incoming",
+  );
+  await expect
+    .poll(() =>
+      page.locator("#incoming").evaluate((view) => view.getAnimations().length),
+    )
+    .toBe(0);
+  await expect
+    .poll(() =>
+      page
+        .locator("#incoming")
+        .evaluate((view) => (view as HTMLElement).style.opacity),
+    )
+    .toBe("");
+});
+
+for (const scenario of [
+  "instant",
+  "reduced motion",
+  "browser navigation",
+] as const) {
+  test(`dashboard fade is skipped for ${scenario}`, async ({ page }) => {
+    if (scenario === "reduced motion")
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    await openDashboard(
+      page,
+      false,
+      scenario === "instant" ? undefined : "fade",
+    );
+    await touchSwipe(page, 300, 130);
+    await expect(page).toHaveURL(/\/detail$/);
+    if (scenario === "browser navigation") {
+      await page.goBack();
+      await expect(page).toHaveURL(/\/0$/);
+    }
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("fixture-mount-view"));
+      window.dispatchEvent(new Event("fixture-render-view"));
+    });
+    await expect(page.getByText("Destination view")).toBeVisible();
+    await expect(page.locator("body")).not.toHaveAttribute("data-animated");
+  });
 }
 
 async function touchSwipe(

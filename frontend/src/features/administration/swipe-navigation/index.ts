@@ -1,4 +1,5 @@
 import { html, LitElement } from "lit";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -145,6 +146,24 @@ class SwipeNavigationPanel extends LitElement {
                 })} />
             ${t("swipe_navigation.mouse")}
           </label>
+          <label>
+            ${t("swipe_navigation.transition")}
+            <select
+              .value=${live(draft.transition ?? "instant")}
+              ?disabled=${!draft.enabled || !dashboard.available}
+              @change=${(event: Event) =>
+                this._edit(dashboard, {
+                  ...draft,
+                  transition:
+                    (event.target as HTMLSelectElement).value === "fade"
+                      ? "fade"
+                      : "instant",
+                })}
+            >
+              <option value="instant">${t("swipe_navigation.instant")}</option>
+              <option value="fade">${t("swipe_navigation.fade")}</option>
+            </select>
+          </label>
           ${
             dashboard.available
               ? html`${dashboard.views.map(
@@ -199,6 +218,8 @@ class SwipeNavigationPanel extends LitElement {
     const changed =
       selection.enabled !== dashboard.enabled ||
       (selection.mouse_swipe ?? false) !== (dashboard.mouse_swipe ?? false) ||
+      (selection.transition ?? "instant") !==
+        (dashboard.transition ?? "instant") ||
       selection.view_ids.length !== dashboard.view_ids.length ||
       selection.view_ids.some((id) => !dashboard.view_ids.includes(id));
     if (changed) this._drafts.set(path, selection);

@@ -51,3 +51,10 @@ export function navigateToDashboardView(path: string): void {
     new CustomEvent("location-changed", { detail: { replace: false } }),
   );
 }
+
+export function dashboardViewContainer(surface: Element): Element | null {
+  const root = surface.getRootNode();
+  return root instanceof ShadowRoot
+    ? root.querySelector("hui-view-container")
+    : null;
+}

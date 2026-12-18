@@ -60,8 +60,12 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   });
   await expect(enable).toBeEnabled();
   const mouse = group.getByRole("checkbox", { name: "Allow mouse swipes" });
+  const transition = group.getByRole("combobox", { name: "Page transition" });
   await expect(mouse).toBeDisabled();
+  await expect(transition).toBeDisabled();
   await enable.check();
+  await expect(transition).toHaveValue("instant");
+  await transition.selectOption("fade");
   await expect(mouse).not.toBeChecked();
   await mouse.check();
   await group.getByRole("checkbox", { name: "Front" }).check();
@@ -71,6 +75,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   await expect(enable).toBeHidden();
   await swipe.click();
   await expect(enable).toBeChecked();
+  await expect(transition).toHaveValue("fade");
   const save = group.getByRole("button", { name: "Save", exact: true });
   await page.evaluate(() => {
     (
@@ -101,9 +106,13 @@ test("swipe settings load on demand and save the selected dashboard and subview"
     dashboard_path: "security",
     enabled: true,
     mouse_swipe: true,
+    transition: "fade",
     view_ids: ["path:front", "path:detail"],
   });
   await page.getByText("Energy", { exact: true }).click();
+  await expect(
+    page.getByRole("group", { name: "Energy" }).getByRole("combobox"),
+  ).toHaveValue("instant");
   await expect(
     page
       .getByRole("group", { name: "Energy" })

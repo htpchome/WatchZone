@@ -1,10 +1,13 @@
 import { INTEGRATION_ID } from "../core/constants";
 import type { HomeAssistantApi } from "../core/home-assistant";
 
+export type SwipeTransition = "instant" | "fade";
+
 export interface SwipeSelection {
   readonly enabled: boolean;
   readonly view_ids: readonly string[];
   readonly mouse_swipe?: boolean;
+  readonly transition?: SwipeTransition;
 }
 
 export interface SwipeDashboard extends SwipeSelection {
@@ -44,6 +47,7 @@ export function saveSwipeSelection(
     enabled: selection.enabled,
     view_ids: selection.view_ids,
     mouse_swipe: selection.mouse_swipe ?? false,
+    transition: selection.transition ?? "instant",
   });
 }
 
@@ -53,6 +57,7 @@ export function fetchSwipeRoutes(
 ): Promise<{
   readonly routes: readonly string[];
   readonly mouse_swipe: boolean;
+  readonly transition?: SwipeTransition;
 }> {
   return api.callWS({
     type: `${INTEGRATION_ID}/swipe_navigation/routes`,

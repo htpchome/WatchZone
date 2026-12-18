@@ -1,6 +1,6 @@
 """Manage integration-wide dashboard swipe selections."""
 
-from typing import NotRequired, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
@@ -10,6 +10,7 @@ from ...const import CONF_SWIPE_NAVIGATION
 from .lovelace import Dashboard, View, async_views, dashboards
 
 _SCHEMA_VERSION = 1
+type SwipeTransition = Literal["instant", "fade"]
 
 
 class Selection(TypedDict):
@@ -18,6 +19,7 @@ class Selection(TypedDict):
     enabled: bool
     view_ids: list[str]
     mouse_swipe: NotRequired[bool]
+    transition: NotRequired[SwipeTransition]
 
 
 class SwipeRoutes(TypedDict):
@@ -25,6 +27,7 @@ class SwipeRoutes(TypedDict):
 
     routes: list[str]
     mouse_swipe: bool
+    transition: NotRequired[SwipeTransition]
 
 
 class InvalidSelection(ValueError):
@@ -154,4 +157,9 @@ async def async_routes(
     return {
         "routes": routes if len(routes) > 1 else [],
         "mouse_swipe": len(routes) > 1 and selection.get("mouse_swipe") is True,
+        "transition": (
+            "fade"
+            if len(routes) > 1 and selection.get("transition") == "fade"
+            else "instant"
+        ),
     }

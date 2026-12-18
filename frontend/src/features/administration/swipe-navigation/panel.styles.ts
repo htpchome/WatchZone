@@ -39,7 +39,20 @@ export const panelStyles = css`
     margin: 0;
     accent-color: var(--wzc-color-primary);
   }
-  input:focus-visible {
+  select {
+    min-height: 36px;
+    padding-inline: 8px;
+    border: 1px solid var(--wzc-color-border);
+    border-radius: 6px;
+    background: var(--wzc-color-background);
+    color: inherit;
+    font: inherit;
+  }
+  select:disabled {
+    opacity: 0.5;
+  }
+  input:focus-visible,
+  select:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 3px;
   }
