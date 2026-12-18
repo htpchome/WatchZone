@@ -1,10 +1,8 @@
 # CameraOptics
 
-CameraOptics is a modular camera interface delivered as one Home Assistant custom
-integration. Version `0.0.5-dev.4` provides a responsive, theme-aware Lovelace
-card with an accessible name and a retained Home Assistant live view that races
-HLS and WebRTC for fast initial video, then prefers WebRTC. Backend camera
-providers have not been added yet.
+CameraOptics is a Home Assistant custom integration for live camera viewing,
+Frigate Reviews and recordings, and configurable dashboards. See the
+[user manual](docs/index.md) for installation and setup.
 
 ## Install for development
 
@@ -90,3 +88,17 @@ depend on restarting Core.
 
 Architecture and contributor invariants are documented in
 [`architecture.md`](architecture.md) and [`AGENTS.md`](AGENTS.md).
+
+## Preview the user manual
+
+Run these commands from the repository root with Python 3.11 or later.
+
+```sh
+python -m venv dist/docs-venv
+dist/docs-venv/bin/python -m pip install zensical==0.1.7
+dist/docs-venv/bin/zensical serve
+```
+
+Open `http://localhost:8000/WatchZone/`. On Windows, use the executables under
+`dist\docs-venv\Scripts`. Edit public pages in `docs/`. The production build
+writes to `dist/docs/`.

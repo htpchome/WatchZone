@@ -1,0 +1,13 @@
+[project]
+site_name = "CameraOptics"
+site_description = "Installation and user guides for CameraOptics on Home Assistant"
+site_url = "https://htpchome.github.io/WatchZone/"
+repo_url = "https://github.com/htpchome/WatchZone"
+repo_name = "htpchome/WatchZone"
+docs_dir = "docs"
+site_dir = "dist/docs"
+strict = true
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = "getting-started.md" },
+]
