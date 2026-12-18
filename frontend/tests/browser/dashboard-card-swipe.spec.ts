@@ -1,13 +1,30 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installRecordings } from "./recording-history-fixture";
 
 test.use({ hasTouch: true });
 
-test("touch can navigate from a Review tile without opening playback", async ({
-  page,
-  browserName,
-}) => {
-  await page.setViewportSize({ width: 390, height: 850 });
+async function installSwipeCard(
+  page: Page,
+  layout: Partial<Parameters<typeof installRecordings>[1]> & {
+    companion?: "app" | "desktop";
+  } = {},
+) {
+  const { companion, ...options } = layout;
+  await page.setViewportSize(
+    companion === "desktop"
+      ? { width: 1100, height: 850 }
+      : { width: 390, height: 850 },
+  );
+  if (companion && companion !== "desktop") {
+    await page.addInitScript((platform) => {
+      Object.defineProperty(navigator, "userAgent", {
+        value:
+          platform === "iOS"
+            ? "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Home Assistant/2026.9 Mobile/HomeAssistant, like Safari"
+            : "Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Mobile Home Assistant/2026.9",
+      });
+    }, options.phonePlatform);
+  }
   await page.route(/\/$/u, (route) => {
     if (!route.request().isNavigationRequest()) return route.continue();
     return route.fulfill({
@@ -33,74 +50,109 @@ test("touch can navigate from a Review tile without opening playback", async ({
         </script>`,
     });
   });
-  await installRecordings(page, { dark: false, phone: true, reviewCount: 4 });
+  await installRecordings(page, {
+    dark: false,
+    phone: companion !== "desktop",
+    reviewCount: 12,
+    ...options,
+  });
+  if (companion && companion !== "desktop")
+    await expect(
+      page.locator("camera-optics-card .companion-stage-dialog"),
+    ).toBeVisible();
   await expect(page.locator("body")).toHaveAttribute(
     "data-swipe-routes",
     "loaded",
   );
+}
+
+async function swipe(
+  page: Page,
+  browserName: string,
+  surface: Locator,
+  axis: "horizontal" | "vertical" = "horizontal",
+): Promise<void> {
+  await surface.scrollIntoViewIfNeeded();
+  const box = (await surface.boundingBox())!;
+  const start = {
+    x: Math.round(box.x + box.width * (axis === "horizontal" ? 0.6 : 0.5)),
+    y: Math.round(box.y + box.height * (axis === "vertical" ? 0.75 : 0.5)),
+  };
+  const end = {
+    x: axis === "horizontal" ? Math.max(45, start.x - 130) : start.x,
+    y: axis === "vertical" ? Math.max(15, start.y - 90) : start.y,
+  };
+  if (browserName !== "chromium") {
+    await surface.evaluate(
+      (element, { start, end }) => {
+        const point = ({ x, y }: typeof start) => ({
+          identifier: 1,
+          clientX: x,
+          clientY: y,
+          pageX: x + window.scrollX,
+          pageY: y + window.scrollY,
+          target: element,
+        });
+        for (const [type, coordinates] of [
+          ["touchstart", start],
+          ["touchmove", end],
+          ["touchend", end],
+        ] as const) {
+          const event = new Event(type, {
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          });
+          const changedTouches = [point(coordinates)];
+          const touches = type === "touchend" ? [] : changedTouches;
+          Object.assign(event, {
+            touches,
+            targetTouches: touches,
+            changedTouches,
+          });
+          element.dispatchEvent(event);
+        }
+        return new Promise(requestAnimationFrame);
+      },
+      { start, end },
+    );
+    return;
+  }
+
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  try {
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [start],
+    });
+    for (let step = 1; step <= 6; step++) {
+      const x = start.x + ((end.x - start.x) * step) / 6;
+      const y = start.y + ((end.y - start.y) * step) / 6;
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } finally {
+    await client.detach();
+  }
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+}
+
+test("touch can navigate from a Review tile without opening playback", async ({
+  page,
+  browserName,
+}) => {
+  await installSwipeCard(page);
   await page
     .getByRole("navigation", { name: "Activity modules" })
     .getByRole("button", { name: "Reviews", exact: true })
     .click();
-
-  async function swipe(surface: Locator): Promise<void> {
-    await surface.scrollIntoViewIfNeeded();
-    const box = (await surface.boundingBox())!;
-    const y = Math.round(box.y + box.height / 2);
-    const startX = Math.round(box.x + box.width * 0.75);
-    const endX = Math.round(box.x + box.width * 0.25);
-    if (browserName !== "chromium") {
-      await surface.evaluate(
-        (element, { startX, endX, y }) => {
-          const point = (clientX: number) => ({
-            identifier: 1,
-            clientX,
-            clientY: y,
-          });
-          for (const [type, x] of [
-            ["touchstart", startX],
-            ["touchmove", endX],
-            ["touchend", endX],
-          ] as const) {
-            const event = new Event(type, {
-              bubbles: true,
-              composed: true,
-              cancelable: true,
-            });
-            Object.assign(event, {
-              touches: type === "touchend" ? [] : [point(x)],
-              changedTouches: [point(x)],
-            });
-            element.dispatchEvent(event);
-          }
-        },
-        { startX, endX, y },
-      );
-      return;
-    }
-
-    const client = await page.context().newCDPSession(page);
-    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    try {
-      await client.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: startX, y }],
-      });
-      for (let step = 1; step <= 6; step++) {
-        const x = startX + ((endX - startX) * step) / 6;
-        await client.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: [{ x, y }],
-        });
-      }
-      await client.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
-    } finally {
-      await client.detach();
-    }
-  }
 
   const tile = page.locator("wzc-reviews button.tile-player").first();
   await page.evaluate(() => {
@@ -122,7 +174,7 @@ test("touch can navigate from a Review tile without opening playback", async ({
       true,
     );
   });
-  await swipe(tile);
+  await swipe(page, browserName, tile);
   await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
   await expect(page.locator("body")).not.toHaveAttribute("data-tile-activated");
   await tile.tap();
@@ -131,3 +183,128 @@ test("touch can navigate from a Review tile without opening playback", async ({
     "true",
   );
 });
+
+for (const phonePlatform of ["Android", "iOS"] as const) {
+  test(`${phonePlatform} Companion routes touch from card controls and preserves camera gestures`, async ({
+    page,
+    browserName,
+  }) => {
+    await installSwipeCard(page, { companion: "app", phonePlatform });
+    const stage = page.locator(".companion-stage-dialog");
+    const camera = stage.getByRole("group", { name: "Camera 1 of 2" });
+    await swipe(page, browserName, camera);
+    await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+
+    await swipe(
+      page,
+      browserName,
+      stage.locator("wzc-camera-navigation .viewport"),
+    );
+    await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+
+    const activity = stage.getByRole("navigation", {
+      name: "Activity modules",
+    });
+    const exports = activity.getByRole("button", {
+      name: "Exports",
+      exact: true,
+    });
+    await swipe(page, browserName, exports);
+    await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+    await expect(exports).toHaveAttribute("aria-pressed", "false");
+    await exports.tap();
+    await expect(exports).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("the full landscape Companion card routes a swipe through its top-layer wrapper", async ({
+  page,
+  browserName,
+}) => {
+  await installSwipeCard(page, { companion: "app" });
+  await page.setViewportSize({ width: 850, height: 390 });
+  const stage = page.locator(".companion-stage-dialog");
+  await expect(stage).toHaveAttribute("role", "dialog");
+  const activity = stage.getByRole("navigation", { name: "Activity modules" });
+  const exports = activity.getByRole("button", {
+    name: "Exports",
+    exact: true,
+  });
+  await swipe(page, browserName, exports);
+  await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+  await expect(exports).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the vertical recording timeline yields horizontal swipes without seeking", async ({
+  page,
+  browserName,
+}) => {
+  await installSwipeCard(page, { companion: "app" });
+  await page.getByRole("tab", { name: "Timeline", exact: true }).tap();
+  const timeline = page.locator(
+    "wzc-recording-timeline wzc-timeline [role=slider]",
+  );
+  await expect(timeline).toBeVisible();
+  await timeline.evaluate(() => {
+    window.addEventListener("wzc-timeline-change", (event) => {
+      if ((event as CustomEvent).detail.phase === "commit")
+        document.body.dataset.timelineCommitted = "true";
+    });
+  });
+  await swipe(page, browserName, timeline);
+  await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-timeline-committed",
+  );
+});
+
+for (const [placement, orientation] of [
+  ["side_drawer", "vertical"],
+  ["bottom_drawer", "horizontal"],
+] as const) {
+  test(`activity ${placement} reserves only its paging axis`, async ({
+    page,
+    browserName,
+  }) => {
+    await installSwipeCard(page, {
+      companion: "desktop",
+      cameraOnly: true,
+      cameraOnlyCarousel: placement,
+      reviewCount: 32,
+    });
+    await page.locator("camera-optics-card").evaluate((card) => {
+      Object.assign(card.style, { width: "650px", marginLeft: "380px" });
+    });
+    const camera = page.locator("wzc-camera .viewport").first();
+    await camera.hover({ force: true });
+    const frame = page.locator("wzc-carousel-frame");
+    await frame.getByRole("button", { name: "Open camera activity" }).click();
+    await expect(frame).toHaveAttribute("effective-placement", placement);
+    await expect(frame.locator(".frame")).not.toHaveAttribute(
+      "data-moving",
+      "true",
+    );
+    const viewport = frame.locator(
+      `wzc-reviews [data-carousel-orientation=${orientation}]`,
+    );
+    await expect(viewport).toBeVisible();
+    if (orientation === "vertical") {
+      await swipe(page, browserName, viewport, "vertical");
+      await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+      if (browserName === "chromium")
+        await expect
+          .poll(() => viewport.evaluate((el) => el.scrollTop))
+          .toBeGreaterThan(0);
+    }
+    await swipe(page, browserName, viewport);
+    if (orientation === "vertical") {
+      await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+    } else {
+      await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+      if (browserName === "chromium")
+        await expect
+          .poll(() => viewport.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0);
+    }
+  });
+}

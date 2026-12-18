@@ -3,9 +3,11 @@ import {
   CAMERA_MINIMAL_TAG,
   CAMERA_TAG,
   CAMERA_NAVIGATION_TAG,
+  CARD_TAG,
   RECORDED_VIDEO_VIEWER_TAG,
   RECORDING_TIMELINE_TAG,
 } from "../../core/constants";
+import { touchDragAxis } from "../../core/touch-gesture";
 import {
   dashboardContent,
   dashboardHost,
@@ -16,21 +18,23 @@ import {
 // Android Companion reserves 24 dp from each available touch edge.
 const COMPANION_EDGE_WIDTH = 24;
 const MINIMUM_DISTANCE = 56;
-const INTENT_DISTANCE = 12;
 const HORIZONTAL_RATIO = 1.5;
-const CONTROL = [
+const TAP_CONTROL = [
   "a[href]",
   "button",
+  "label",
+  "summary",
+  "[role=button]",
+  "[role=tab]",
+  "ha-icon-button",
+].join(",");
+const GESTURE_CONTROL = [
   "input",
   "select",
   "textarea",
-  "label",
-  "summary",
   "[contenteditable]:not([contenteditable=false])",
   "[role=slider]",
   "[role=scrollbar]",
-  "[role=button]",
-  "[role=tab]",
   "[draggable=true]",
   "video",
   "iframe",
@@ -38,7 +42,6 @@ const CONTROL = [
   "ha-slider",
   "ha-control-slider",
   "ha-tab-group",
-  "ha-icon-button",
   "hui-map-card",
   "ha-map",
   ".leaflet-container",
@@ -49,9 +52,10 @@ const CONTROL = [
   CAMERA_TAG,
   CAMERA_MINIMAL_TAG,
   CAMERA_NAVIGATION_TAG,
-  RECORDING_TIMELINE_TAG,
   RECORDED_VIDEO_VIEWER_TAG,
 ].join(",");
+const VERTICAL_PAGER =
+  '.wzc-paged-carousel[data-carousel-orientation="vertical"]';
 
 type SwipeInput = "touch" | "mouse";
 type Point = Pick<Touch, "clientX" | "clientY">;
@@ -62,22 +66,37 @@ interface Gesture {
   readonly identifier: number;
   readonly x: number;
   readonly y: number;
+  readonly cardTouch: boolean;
   readonly tapSurface: boolean;
 }
 
 function reservesGesture(
-  target: EventTarget,
-  tapSurface: Element | undefined,
+  surface: Element,
+  card: Element | undefined,
+  cardTouch: boolean,
 ): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target !== tapSurface && target.matches(CONTROL)) return true;
-  const { touchAction, overflowX } = getComputedStyle(target);
-  // pan-y still allows dashboard swipes. Explicit controls and carousel
-  // surfaces handle their own gestures.
+  const stageWrapper =
+    card !== undefined &&
+    surface.matches("dialog.companion-stage-dialog") &&
+    surface.getRootNode() === card.shadowRoot;
+  const verticalTimeline =
+    cardTouch && surface.matches("[data-dashboard-swipe-vertical]");
+  if (
+    (!stageWrapper && !verticalTimeline && surface.matches(GESTURE_CONTROL)) ||
+    (!cardTouch &&
+      (surface.localName === RECORDING_TIMELINE_TAG ||
+        surface.matches(TAP_CONTROL)))
+  ) {
+    return true;
+  }
+  const { touchAction, overflowX } = getComputedStyle(surface);
+  const verticalPager =
+    cardTouch &&
+    surface.matches(`${VERTICAL_PAGER}, ${VERTICAL_PAGER} .thumbnail-wrap`);
   return (
-    touchAction === "none" ||
+    (touchAction === "none" && !verticalTimeline && !verticalPager) ||
     (/^(auto|scroll)$/u.test(overflowX) &&
-      target.scrollWidth > target.clientWidth)
+      surface.scrollWidth > surface.clientWidth)
   );
 }
 
@@ -127,16 +146,21 @@ function enableDashboardSwipe(): void {
     const chain = event.composedPath();
     const view = dashboardContent(chain);
     if (!view) return;
-    const surfaces = chain.slice(0, chain.indexOf(view) + 1);
-    const tapSurface =
-      input === "touch"
-        ? surfaces.find(
-            (target): target is Element =>
-              target instanceof Element &&
-              target.matches("button[data-dashboard-swipe-tap-surface]"),
-          )
-        : undefined;
-    if (surfaces.some((target) => reservesGesture(target, tapSurface))) return;
+    const surfaces = chain
+      .slice(0, chain.indexOf(view) + 1)
+      .filter((target): target is Element => target instanceof Element);
+    const cardIndex = surfaces.findIndex(
+      (target) => target.localName === CARD_TAG,
+    );
+    const card = surfaces[cardIndex];
+    const cardTouch = input === "touch" && cardIndex !== -1;
+    if (
+      surfaces.some((surface, index) =>
+        reservesGesture(surface, card, cardTouch && index < cardIndex),
+      )
+    ) {
+      return;
+    }
 
     if (input === "touch") {
       const viewport = chain.find(
@@ -159,16 +183,20 @@ function enableDashboardSwipe(): void {
       identifier,
       x: point.clientX,
       y: point.clientY,
-      tapSurface: tapSurface !== undefined,
+      cardTouch,
+      tapSurface:
+        cardTouch &&
+        surfaces
+          .slice(0, cardIndex)
+          .some((surface) => surface.matches(TAP_CONTROL)),
     };
   }
 
   function move(point: Point, identifier: number, input: SwipeInput): void {
     if (gesture?.input !== input || gesture.identifier !== identifier) return;
-    const vertical = Math.abs(point.clientY - gesture.y);
     if (
-      vertical >= INTENT_DISTANCE &&
-      vertical >= Math.abs(point.clientX - gesture.x)
+      touchDragAxis(point.clientX - gesture.x, point.clientY - gesture.y) ===
+      "vertical"
     ) {
       cancel();
     }
@@ -207,14 +235,19 @@ function enableDashboardSwipe(): void {
     const destination = routes[index + (forward ? 1 : -1)];
     if (index < 0 || !destination) return;
 
-    // A committed swipe on a tile must not also activate its play/open button.
+    // A committed swipe must not also activate the control under the finger.
     if (start.tapSurface) event.preventDefault();
 
     // Let Home Assistant's own sidebar event or a browser cancellation win.
     pendingNavigation = requestAnimationFrame(() => {
       pendingNavigation = undefined;
-      if (currentPath() === start.path && swipeAllowed())
+      if (
+        (start.tapSurface || !event.defaultPrevented) &&
+        currentPath() === start.path &&
+        swipeAllowed()
+      ) {
         navigateToDashboardView(destination);
+      }
     });
   }
 
@@ -276,10 +309,15 @@ function enableDashboardSwipe(): void {
     window.addEventListener("touchstart", onTouchStart, capture);
     window.addEventListener("touchmove", onTouchMove, capture);
     window.addEventListener("touchcancel", cancel, capture);
-    window.addEventListener("touchend", onTouchEnd, {
-      ...options,
-      passive: false,
-    });
+    // Activity drawers stop input from bubbling out of their frame.
+    window.addEventListener(
+      "touchend",
+      (event) => {
+        if (gesture?.cardTouch) onTouchEnd(event);
+      },
+      { ...capture, passive: false },
+    );
+    window.addEventListener("touchend", onTouchEnd, options);
     window.addEventListener("hass-toggle-menu", cancel, capture);
     window.addEventListener("blur", cancel, options);
     if (mouseSwipe) {

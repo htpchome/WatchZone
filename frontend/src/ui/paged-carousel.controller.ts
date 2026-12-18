@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { PAGED_CAROUSEL_VIEWPORT_EVENT } from "../core/constants";
+import { touchDragAxis } from "../core/touch-gesture";
 import {
   motionDurations,
   motionEasings,
@@ -36,6 +37,7 @@ interface PagedCarouselOptions {
 interface Drag {
   readonly id: number;
   readonly origin: number;
+  readonly touchCrossOrigin?: number;
   readonly offset: number;
   readonly page: number;
   active: boolean;
@@ -83,7 +85,7 @@ export class PagedCarouselController implements ReactiveController {
       viewport.addEventListener("pointermove", this._pointerMove);
       viewport.addEventListener("pointerup", this._pointerUp);
       viewport.addEventListener("pointercancel", this._pointerCancel);
-      viewport.addEventListener("lostpointercapture", this._pointerCancel);
+      viewport.addEventListener("lostpointercapture", this._lostPointerCapture);
       viewport.addEventListener("click", this._click, true);
       viewport.addEventListener("keydown", this._keydown);
       viewport.addEventListener("focusin", this._focusIn);
@@ -115,7 +117,10 @@ export class PagedCarouselController implements ReactiveController {
       viewport.removeEventListener("pointermove", this._pointerMove);
       viewport.removeEventListener("pointerup", this._pointerUp);
       viewport.removeEventListener("pointercancel", this._pointerCancel);
-      viewport.removeEventListener("lostpointercapture", this._pointerCancel);
+      viewport.removeEventListener(
+        "lostpointercapture",
+        this._lostPointerCapture,
+      );
       viewport.removeEventListener("click", this._click, true);
       viewport.removeEventListener("keydown", this._keydown);
       viewport.removeEventListener("focusin", this._focusIn);
@@ -298,6 +303,10 @@ export class PagedCarouselController implements ReactiveController {
     return this._orientation === "vertical" ? event.clientY : event.clientX;
   }
 
+  private _crossCoordinate(event: PointerEvent): number {
+    return this._orientation === "vertical" ? event.clientX : event.clientY;
+  }
+
   private readonly _wheel = (event: WheelEvent): void => {
     if (event.ctrlKey || this._nativeInput(event)) return;
     event.preventDefault();
@@ -341,6 +350,10 @@ export class PagedCarouselController implements ReactiveController {
     this._drag = {
       id: event.pointerId,
       origin: this._coordinate(event),
+      touchCrossOrigin:
+        event.pointerType === "touch"
+          ? this._crossCoordinate(event)
+          : undefined,
       offset: this._position(),
       page: this._pageIndex,
       active: false,
@@ -350,7 +363,21 @@ export class PagedCarouselController implements ReactiveController {
     const drag = this._drag;
     if (!drag || drag.id !== event.pointerId) return;
     const distance = this._coordinate(event) - drag.origin;
-    if (!drag.active && Math.abs(distance) < DRAG_START_PX) return;
+    if (!drag.active) {
+      if (drag.touchCrossOrigin !== undefined) {
+        const crossDistance =
+          this._crossCoordinate(event) - drag.touchCrossOrigin;
+        const axis =
+          this._orientation === "vertical"
+            ? touchDragAxis(crossDistance, distance)
+            : touchDragAxis(distance, crossDistance);
+        if (!axis) return;
+        if (axis !== this._orientation) {
+          this._drag = undefined;
+          return;
+        }
+      } else if (Math.abs(distance) < DRAG_START_PX) return;
+    }
     event.preventDefault();
     if (!drag.active) {
       drag.active = true;
@@ -372,6 +399,11 @@ export class PagedCarouselController implements ReactiveController {
     this._finishDrag(event, false);
   private readonly _pointerCancel = (event: PointerEvent): void =>
     this._finishDrag(event, true);
+  private readonly _lostPointerCapture = (event: PointerEvent): void => {
+    // Touch initially captures on the tile. Moving capture to the viewport
+    // dispatches a bubbling loss from the tile without ending the drag.
+    if (event.target === this._viewport) this._finishDrag(event, true);
+  };
   private _finishDrag(event: PointerEvent, cancelled: boolean): void {
     const drag = this._drag;
     if (!drag || drag.id !== event.pointerId) return;

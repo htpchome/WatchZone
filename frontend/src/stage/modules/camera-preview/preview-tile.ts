@@ -138,7 +138,6 @@ export class PreviewTile extends LitElement {
         <button
           type="button"
           class="open-camera"
-          data-dashboard-swipe-tap-surface
           aria-label=${this.label}
           @click=${this._open}
         ></button>

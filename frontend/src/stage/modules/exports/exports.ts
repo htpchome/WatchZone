@@ -366,7 +366,6 @@ export class ExportsModule extends LitElement {
     >
       <button
         class="case-tile-open tile-player"
-        data-dashboard-swipe-tap-surface
         type="button"
         title=${this.localize("cases.open", { name: item.name })}
         aria-label=${this.localize("cases.open", { name: item.name })}
@@ -505,7 +504,6 @@ export class ExportsModule extends LitElement {
           ? nothing
           : html`<button
               class="tile-player"
-              data-dashboard-swipe-tap-surface
               data-recorded-media-opener="true"
               type="button"
               title=${title}

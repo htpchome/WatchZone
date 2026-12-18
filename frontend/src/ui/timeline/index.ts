@@ -2,6 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { TIMELINE_CHANGE_EVENT, TIMELINE_TAG } from "../../core/timeline";
+import { touchDragAxis } from "../../core/touch-gesture";
 import { renderIcon, type IconName } from "../icons";
 import { renderObjectIcon, type ObjectIconName } from "../icons/objects";
 import {
@@ -40,6 +41,7 @@ export interface TimelineChangeDetail {
 interface Drag {
   readonly pointerId: number;
   readonly startY: number;
+  readonly touchStartX?: number;
   readonly timestamp: number;
   readonly surface: HTMLElement;
   moved: boolean;
@@ -174,6 +176,7 @@ export class TimelineControl extends LitElement {
     return html`<div
       class=${`timeline${this._drag ? " dragging" : ""}`}
       role="slider"
+      data-dashboard-swipe-vertical
       tabindex=${this.disabled ? "-1" : "0"}
       aria-label=${this.label}
       aria-orientation="vertical"
@@ -312,13 +315,15 @@ export class TimelineControl extends LitElement {
     event.preventDefault();
     if (this._wheelTimer !== undefined) window.clearTimeout(this._wheelTimer);
     this._wheelTimer = undefined;
-    this._begin();
+    const touch = event.pointerType === "touch";
+    if (!touch) this._begin();
     const surface = event.currentTarget as HTMLElement;
     surface.focus({ preventScroll: true });
     surface.setPointerCapture?.(event.pointerId);
     this._drag = {
       pointerId: event.pointerId,
       startY: event.clientY,
+      touchStartX: touch ? event.clientX : undefined,
       timestamp: this._geometry().timestamp,
       surface,
       moved: false,
@@ -331,6 +336,15 @@ export class TimelineControl extends LitElement {
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
     const distance = event.clientY - drag.startY;
+    if (drag.touchStartX !== undefined && !drag.moved) {
+      const axis = touchDragAxis(event.clientX - drag.touchStartX, distance);
+      if (axis === "horizontal") {
+        this._pointerCancel(event);
+        return;
+      }
+      if (!axis) return;
+      this._begin();
+    }
     if (Math.abs(distance) > 3) drag.moved = true;
     this._change(
       drag.timestamp + (distance * this.visibleDuration) / this._height,
@@ -341,19 +355,27 @@ export class TimelineControl extends LitElement {
     const drag = this._drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
-    if (drag.moved) this._pointerMove(event);
-    else
+    if (drag.moved || drag.touchStartX !== undefined) this._pointerMove(event);
+    if (!this._drag) return;
+    if (!drag.moved) {
+      this._begin();
       this._change(
         timestampAtY(
           event.clientY - drag.surface.getBoundingClientRect().top,
           this._geometry(),
         ),
       );
+    }
     this._commit();
   };
 
   private readonly _pointerCancel = (event: PointerEvent): void => {
     if (this._drag?.pointerId !== event.pointerId) return;
+    if (!this._active) {
+      this._clearInteraction();
+      this.requestUpdate();
+      return;
+    }
     const original = this._interactionStart;
     const originalLive = this._interactionStartLive;
     this._clearInteraction();
