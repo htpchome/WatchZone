@@ -99,6 +99,8 @@ dist/docs-venv/bin/python -m pip install zensical==0.1.7
 dist/docs-venv/bin/zensical serve
 ```
 
-Open `http://localhost:8000/WatchZone/`. On Windows, use the executables under
+Open `http://localhost:8012/WatchZone/`. From a VS Code devcontainer, use the
+**Ports** panel to forward port **8012** and open the forwarded address with
+`/WatchZone/` appended. On Windows, use the executables under
 `dist\docs-venv\Scripts`. Edit public pages in `docs/`. The production build
 writes to `dist/docs/`.

@@ -27,5 +27,13 @@ cameras:
   - entity_id: camera.front_door
 ```
 
-If the card is missing from the picker, confirm that CameraOptics appears under
-**Devices & services**, then fully reload the dashboard.
+Start with the default **Full Stage** to see live video alongside activity and
+recordings. You can change the layout and the camera's live connection in the
+card editor. [Cameras and Stages](cameras-and-stages.md)
+
+## Update CameraOptics
+
+Download the desired release through HACS. Follow its restart prompt, then
+fully reload the dashboard in each browser or Companion app you use. If one
+device still shows an older version, the troubleshooting guide explains how to
+identify the frontend that device loaded. [Troubleshooting](troubleshooting.md#an-update-is-missing-on-one-device)

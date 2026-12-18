@@ -6,8 +6,15 @@ repo_url = "https://github.com/htpchome/WatchZone"
 repo_name = "htpchome/WatchZone"
 docs_dir = "docs"
 site_dir = "dist/docs"
+dev_addr = "127.0.0.1:8012"
 strict = true
 nav = [
   { "Home" = "index.md" },
   { "Get started" = "getting-started.md" },
+  { "Cameras and Stages" = "cameras-and-stages.md" },
+  { "Live view" = "live-view.md" },
+  { "Reviews and recordings" = "reviews-and-recordings.md" },
+  { "Exports and Cases" = "exports-and-cases.md" },
+  { "Configuration reference" = "configuration.md" },
+  { "Troubleshooting" = "troubleshooting.md" },
 ]
