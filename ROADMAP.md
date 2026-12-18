@@ -5,7 +5,7 @@
 This is a living product and engineering planning reference. It records likely
 future capabilities early enough that today's boundaries do not make them
 expensive to add later. It is not a release schedule, a compatibility promise,
-or a substitute for the normative rules in `architecture.md` and `docs/`.
+or a substitute for the normative rules in `architecture.md` and `docs-internal/`.
 
 The capability inventory is informed by the useful parts of FrigateViewCard,
 but CameraOptics will not reproduce its fixed page/view architecture or copy its

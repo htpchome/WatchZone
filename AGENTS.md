@@ -8,61 +8,61 @@ Before changing source code, read:
 
 1. `architecture.md`
 2. `ROADMAP.md` for known future capabilities and planning pressure
-3. Any contract in `docs/` that governs the affected feature
+3. Any contract in `docs-internal/` that governs the affected feature
 
 For card configuration, editor previews, Home Assistant controls, theming, or
-responsive card layout, also read `docs/config-editor-lifecycle.md` in full.
+responsive card layout, also read `docs-internal/config-editor-lifecycle.md` in full.
 
 For live video, connection management, editor transitions, navigation
-retention, or audio state, also read `docs/live-session-lifecycle.md` in full.
+retention, or audio state, also read `docs-internal/live-session-lifecycle.md` in full.
 
 For the Home Assistant direct live connection, also read
-`docs/home-assistant-live-connection.md` in full.
+`docs-internal/home-assistant-live-connection.md` in full.
 
 For two-way talk signaling, controls, audio visualization, or microphone
-lifecycle, also read `docs/two-way-talk.md` in full.
+lifecycle, also read `docs-internal/two-way-talk.md` in full.
 
 For PTZ capability discovery, controls, or motion lifecycle, also read
-`docs/ptz.md` in full.
+`docs-internal/ptz.md` in full.
 
 For diagnostics, timing instrumentation, or future logging work, also read
-`docs/diagnostics.md` in full.
+`docs-internal/diagnostics.md` in full.
 
 For any frontend, media, interaction, layout, or styling change, also read
-`docs/platform-compatibility.md` in full.
+`docs-internal/platform-compatibility.md` in full.
 
 For animation, transition, gesture settlement, animated scrolling, or visual
-state interpolation, also read `docs/animation-system.md` in full.
+state interpolation, also read `docs-internal/animation-system.md` in full.
 
 For phone bottom sheets, modal overlay conversion, or swipe-to-dismiss
-behavior, also read `docs/bottom-sheet.md` in full.
+behavior, also read `docs-internal/bottom-sheet.md` in full.
 
 For camera display zoom, pan, or gesture changes, also read
-`docs/camera-display-zoom.md` in full.
+`docs-internal/camera-display-zoom.md` in full.
 
 For camera stage, card sizing, aspect-ratio, or media fitting changes, also read
-`docs/camera-presentation-layout.md` in full.
+`docs-internal/camera-presentation-layout.md` in full.
 
 For camera carousel, slide navigation, or Swiper lifecycle changes, also read
-`docs/camera-carousel.md` in full.
+`docs-internal/camera-carousel.md` in full.
 
 For accordion behavior or editor disclosure groups, also read
-`docs/accordion.md` in full.
+`docs-internal/accordion.md` in full.
 
-For user-visible text or locale handling, also read `docs/localization.md` in
+For user-visible text or locale handling, also read `docs-internal/localization.md` in
 full.
 
 For toast timing, presentation, or placement, also read
-`docs/toast-system.md` in full.
+`docs-internal/toast-system.md` in full.
 
 For badge presentation or object-label color policy, also read
-`docs/badge-system.md` in full.
+`docs-internal/badge-system.md` in full.
 
 For reusable draggable tiles or ordered editor lists, also read
-`docs/sortable-list.md` in full.
+`docs-internal/sortable-list.md` in full.
 
 For Stage Design schemas, placeable classification, slots, responsive variants,
-or future designer work, also read `docs/stage-layout-system.md` in full.
+or future designer work, also read `docs-internal/stage-layout-system.md` in full.
 
 ## Architecture stability
 

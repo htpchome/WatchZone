@@ -120,7 +120,8 @@ architecture decision recorded in this document or a future ADR.
 ├── architecture.md
 ├── ROADMAP.md                      # Living future-capability reference
 ├── hacs.json                       # HACS release-install metadata
-├── docs/
+├── docs/                         # Public user documentation
+├── docs-internal/                # Internal contracts and handoffs
 │   ├── config-editor-lifecycle.md # Draft and preview contract
 │   └── live-session-lifecycle.md  # Retention and audio-state contract
 ├── dist/                          # Generated output; never source
@@ -494,7 +495,7 @@ animation is cancellable, cleanup-owned, reduced-motion aware, and prevented
 from outliving its element or controller. Frame scheduling remains available
 for coalesced measurement and direct pointer writes, but not interpolation.
 The normative rules are defined in
-[docs/animation-system.md](docs/animation-system.md).
+[docs-internal/animation-system.md](docs-internal/animation-system.md).
 
 ### 8.4 Custom elements and Lit
 
@@ -535,7 +536,7 @@ context key; it does not repeatedly emit `config-changed` or reconstruct the
 preview card. Draft preview uses a coalesced CameraOptics-owned path that
 preserves component identity. Save hands the final draft to Home Assistant;
 Cancel discards it. The normative behavior and required tests are defined in
-[docs/config-editor-lifecycle.md](docs/config-editor-lifecycle.md).
+[docs-internal/config-editor-lifecycle.md](docs-internal/config-editor-lifecycle.md).
 
 CameraOptics's editor is a write-only dirty-state consumer and therefore requests
 the context once without subscribing to provider publications. Dirty state only
@@ -617,7 +618,7 @@ desktop-only interaction assumptions are prohibited. Browser capabilities are
 feature-detected at their ownership boundary; an unavailable media capability
 produces an explicit fallback or actionable local error rather than breaking
 the card. The normative platform and validation matrix is defined in
-[docs/platform-compatibility.md](docs/platform-compatibility.md).
+[docs-internal/platform-compatibility.md](docs-internal/platform-compatibility.md).
 
 ### 8.7 Interaction state
 
@@ -793,7 +794,7 @@ receive peer and owns the temporary document audio attachment; it never routes
 incoming audio through the outgoing peer.
 
 The detailed normative lifecycle, lease, retention, eviction, and mute-state
-contract is defined in [docs/live-session-lifecycle.md](docs/live-session-lifecycle.md).
+contract is defined in [docs-internal/live-session-lifecycle.md](docs-internal/live-session-lifecycle.md).
 
 ### 8.10 Recorded-media playback
 
@@ -827,7 +828,7 @@ sequential rather than competing, and Catalyst is restricted to native HLS.
 Opening recorded media acquires a document-scoped temporary live-audio mute;
 closing it releases that mute without changing any camera's user preference.
 The detailed contract is defined in
-[docs/recorded-media-player.md](docs/recorded-media-player.md).
+[docs-internal/recorded-media-player.md](docs-internal/recorded-media-player.md).
 
 ## 9. Python-owned layout system
 
@@ -896,7 +897,7 @@ components control portable capability presentation. None may absorb another
 category's responsibility.
 
 The normative schema and runtime rules are defined in
-[docs/stage-layout-system.md](docs/stage-layout-system.md).
+[docs-internal/stage-layout-system.md](docs-internal/stage-layout-system.md).
 
 Stored values are declarative data. Arbitrary executable content, unvalidated
 URLs containing credentials, raw HTML, and unrestricted CSS are prohibited.
