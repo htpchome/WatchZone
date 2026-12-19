@@ -75,7 +75,7 @@ async def async_catalog(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, ob
                 "path": dashboard.path,
                 "title": dashboard.title,
                 "views": [
-                    {"id": view.id, "title": view.title}
+                    {"id": view.id, "title": view.title, "path": view.path}
                     for view in await async_views(hass, dashboard) or ()
                 ],
             }

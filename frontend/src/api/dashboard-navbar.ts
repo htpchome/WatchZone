@@ -40,7 +40,11 @@ export interface NavbarCatalog extends NavbarSettings {
   readonly dashboards: readonly {
     readonly path: string;
     readonly title: string;
-    readonly views: readonly { readonly id: string; readonly title: string }[];
+    readonly views: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly path?: string;
+    }[];
   }[];
 }
 

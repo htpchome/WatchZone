@@ -202,6 +202,7 @@ export class AdministrationPanel extends LitElement {
           this._navbar === "ready" && state.settings
             ? staticHtml`
           <${navbarPanelTag} ?hidden=${this._section !== "navbar"}
+            .hass=${this.hass}
             .api=${this.hass ? createHomeAssistantApi(this.hass) : undefined}
             .localize=${t}
           ></${navbarPanelTag}>`

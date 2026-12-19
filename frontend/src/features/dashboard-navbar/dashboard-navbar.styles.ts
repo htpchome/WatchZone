@@ -25,6 +25,17 @@ export const dashboardNavbarStyles = css`
     --wzc-navbar-row-height: max(56px, var(--wzc-ha-header-height));
   }
 
+  :host(${bottom}) {
+    --wzc-navbar-row-height: 48px;
+  }
+
+  :host(${bottom}${stacked}) {
+    --wzc-navbar-row-height: max(
+      48px,
+      calc(30px + 1.2 * var(--wzc-navbar-stacked-label-size))
+    );
+  }
+
   .header .toolbar {
     height: var(--wzc-navbar-row-height);
   }
@@ -60,6 +71,14 @@ export const dashboardNavbarStyles = css`
 
   :host(${bottom}) .toolbar > ha-tab-group > ha-tab-group-tab {
     position: relative;
+    block-size: var(--wzc-navbar-row-height);
+  }
+
+  :host(${bottom}) ha-tab-group-tab::part(base) {
+    display: flex;
+    align-items: center;
+    block-size: 100%;
+    padding-block: 0;
   }
 
   :host(${bottom}) .toolbar > ha-tab-group > ha-tab-group-tab[active] {
@@ -121,6 +140,15 @@ export const dashboardNavbarStyles = css`
   :host(${stacked}) ${links} a {
     flex-direction: column;
     font-size: var(--wzc-navbar-stacked-label-size);
+  }
+
+  :host(${bottom}${stacked}) ${links} a {
+    gap: 2px;
+  }
+
+  :host(${bottom}${stacked}) ${links} a > ha-icon {
+    inline-size: 20px;
+    block-size: 20px;
   }
 
   ${links} a[aria-current="page"] {

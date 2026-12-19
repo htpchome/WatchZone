@@ -125,7 +125,7 @@ test("moves the complete native bar and follows a custom link to a different ass
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(740);
   await expect(root.locator("hui-view-container")).toHaveCSS(
     "padding-bottom",
-    "90px",
+    "82px",
   );
   await page.getByRole("button", { name: "Menu" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "menu");
@@ -249,7 +249,7 @@ test("saves a named bar for a single view and phone with a custom link", async (
       {
         path: "cameras",
         title: "Cameras",
-        views: [{ id: "path:front", title: "Front" }],
+        views: [{ id: "path:front", title: "Front", path: "/cameras/front" }],
       },
     ],
   });
@@ -259,17 +259,29 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await page.getByRole("checkbox", { name: "Tablets" }).uncheck();
   await page.getByText("Cameras", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Front", exact: true }).check();
-  await page
-    .getByRole("combobox", { name: "Appearance" })
-    .selectOption("stacked");
+  await page.getByRole("combobox", { name: "Style" }).selectOption("stacked");
   await page.getByRole("button", { name: "Add Custom Link" }).click();
-  await page.getByRole("textbox", { name: "Label" }).fill("Garage");
-  await page
-    .getByRole("textbox", { name: "Home Assistant path" })
-    .fill("/cameras/garage");
+  const destination = page.locator("ha-navigation-picker");
+  const icon = page.locator("ha-icon-picker");
+  await destination.evaluate((picker) =>
+    picker.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: "/cameras/front" } }),
+    ),
+  );
+  await icon.evaluate((picker) =>
+    picker.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: "mdi:garage" } }),
+    ),
+  );
+  await expect(
+    page.getByRole("textbox", { name: "Label (optional)" }),
+  ).toHaveAttribute("placeholder", "Front");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Navbar settings saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Phone Cameras" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Phone Cameras" });
+  await expect(row).toContainText("Cameras / Front");
+  await expect(row).toContainText("Bottom · Phones");
+  await row.getByRole("button").click();
   await expect(page.getByRole("checkbox", { name: "Phones" })).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: "Tablets" }),
@@ -277,7 +289,50 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await expect(
     page.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCSS("border-radius", "20px");
+  await page.getByRole("button", { name: "Front /cameras/front" }).click();
+  await expect(destination).toHaveJSProperty("value", "/cameras/front");
+  await expect(icon).toHaveJSProperty("value", "mdi:garage");
   await expect(
-    page.getByRole("textbox", { name: "Home Assistant path" }),
-  ).toHaveValue("/cameras/garage");
+    page.getByRole("textbox", { name: "Label (optional)" }),
+  ).toHaveValue("Front");
+});
+
+test("identifies the existing navbar and scope while configuring an overlap", async ({
+  page,
+}) => {
+  await openAdministration(page, 390, [], [], undefined, {
+    revision: 0,
+    bars: [
+      {
+        id: "existing",
+        name: "Phone bar",
+        devices: ["phone"],
+        all_dashboards: false,
+        assignments: [{ dashboard: "security", view: "path:front" }],
+        position: "bottom",
+        appearance: "default",
+        automatic: true,
+        links: [],
+      },
+    ],
+    dashboards: [
+      {
+        path: "security",
+        title: "Security",
+        views: [{ id: "path:front", title: "Front" }],
+      },
+    ],
+  });
+  await page.getByRole("tab", { name: "Dashboard Navbars" }).click();
+  await page.getByRole("button", { name: "Add Navbar" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Second bar");
+  await page.getByRole("radio", { name: "All dashboards" }).check();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(page.getByRole("alert")).toContainText(
+    "“Phone bar” is already assigned to Security / Front on Phones",
+  );
+  await expect(save).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Phones" }).uncheck();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(save).toBeEnabled();
 });
