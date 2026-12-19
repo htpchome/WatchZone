@@ -38,6 +38,10 @@ test("phone panel reaches final camera and diagnostics while retaining drafts", 
   page,
 }) => {
   const panel = await openAdministration(page, 390);
+  const cameraList = page.getByRole("group", { name: "Preloaded Cameras" });
+  await expect
+    .poll(() => cameraList.evaluate((list) => list.clientHeight))
+    .toBeGreaterThanOrEqual(7 * 64);
   await camera(page, 1).check();
   await camera(page, 15).scrollIntoViewIfNeeded();
   await expect(camera(page, 15)).toBeInViewport();

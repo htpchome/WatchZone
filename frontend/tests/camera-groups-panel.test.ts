@@ -141,6 +141,14 @@ async function setMembers(panel: CameraGroupsPanel, ids: string[]) {
 }
 
 beforeEach(async () => {
+  HTMLDialogElement.prototype.showModal ??= function (): void {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (value = ""): void {
+    this.returnValue = value;
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
   await ensureCameraGroupsPanel();
 });
 afterEach(() => document.body.replaceChildren());
@@ -240,6 +248,7 @@ describe("shared camera group panel", () => {
       ) as HTMLButtonElement
     ).click();
     await panel.updateComplete;
+    expect(panel.shadowRoot!.querySelector("dialog")?.open).toBe(true);
     expect(callWS).toHaveBeenCalledTimes(1);
     expect(
       panel.shadowRoot!.querySelector(".source-removal-warning"),
@@ -268,7 +277,7 @@ describe("shared camera group panel", () => {
     action(panel, "Cancel").click();
     await panel.updateComplete;
     expect(callWS).toHaveBeenCalledTimes(1);
-    expect(panel.shadowRoot!.querySelector(".confirm")).toBeNull();
+    expect(panel.shadowRoot!.querySelector("dialog")?.open).toBe(false);
     (
       panel.shadowRoot!.querySelector(
         '[aria-label="Remove Doors (Frigate)"]',

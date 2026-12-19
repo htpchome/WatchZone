@@ -82,6 +82,7 @@ export class CameraGroupsPanel extends LitElement {
     if (this.hasUpdated && this.api && this.active) void this._load();
   }
   disconnectedCallback(): void {
+    this._dismissRemoval();
     this._generation++;
     this._loadGeneration++;
     this._mutationGeneration++;
@@ -103,9 +104,10 @@ export class CameraGroupsPanel extends LitElement {
       this._result = undefined;
       this._draft = undefined;
       this._pendingMember = "";
-      this._deleteId = undefined;
+      this._dismissRemoval();
     }
     if (changed.has("active") && !this.active) {
+      this._dismissRemoval();
       this._loadGeneration++;
       this._loading = false;
     }
@@ -219,9 +221,7 @@ export class CameraGroupsPanel extends LitElement {
                         ?disabled=${this._pending || !result.can_manage || !group.can_edit}
                         title=${this.localize("camera_groups.remove", { name: this._groupLabel(group) })}
                         aria-label=${this.localize("camera_groups.remove", { name: this._groupLabel(group) })}
-                        @click=${() => {
-                          this._deleteId = group.id;
-                        }}
+                        @click=${(event: MouseEvent) => this._requestRemoval(group.id, event.currentTarget as HTMLButtonElement)}
                       >
                         ${renderIcon("remove")}
                       </button>
@@ -249,35 +249,39 @@ export class CameraGroupsPanel extends LitElement {
             `
           : nothing
       }
-      ${
-        this._deleteId
-          ? html`<div class="confirm">
-              <div class="confirm-copy">
-                <span
-                  >${this.localize("camera_groups.remove_confirm", { name: removing ? this._groupLabel(removing) : "" })}</span
-                >
-                ${removing?.source === "provider" ? html`<strong class="source-removal-warning">${this.localize("camera_groups.remove_source_warning", { provider: removing.provider_name ?? this.localize("camera_groups.provider_source"), source: this._sourceName(removing) })}</strong>` : nothing}
-              </div>
-              <button
-                type="button"
-                class="wzc-button danger"
-                ?disabled=${this._pending}
-                @click=${() => void this._remove()}
-              >
-                ${this.localize("camera_groups.confirm_remove")}</button
-              ><button
-                type="button"
-                class="wzc-button"
-                ?disabled=${this._pending}
-                @click=${() => {
-                  this._deleteId = undefined;
-                }}
-              >
-                ${this.localize("common.cancel")}
-              </button>
-            </div>`
-          : nothing
-      }
+      <dialog
+        aria-labelledby="group-removal-heading"
+        aria-describedby="group-removal-description"
+        @close=${this._onRemovalClosed}
+      >
+        <header>
+          <button
+            type="button"
+            class="wzc-icon-button"
+            title=${this.localize("common.close")}
+            aria-label=${this.localize("common.close")}
+            @click=${this._dismissRemoval}
+          >${renderIcon("close")}</button>
+          <h2 id="group-removal-heading">${this.localize("camera_groups.remove_heading")}</h2>
+        </header>
+        <div id="group-removal-description" class="confirm-copy">
+          ${removing ? this.localize("camera_groups.remove_confirm", { name: this._groupLabel(removing) }) : nothing}
+          ${removing?.source === "provider" ? html`<strong class="source-removal-warning">${this.localize("camera_groups.remove_source_warning", { provider: removing.provider_name ?? this.localize("camera_groups.provider_source"), source: this._sourceName(removing) })}</strong>` : nothing}
+        </div>
+        <footer>
+          <button type="button" class="wzc-button" autofocus @click=${this._dismissRemoval}>
+            ${this.localize("common.cancel")}
+          </button>
+          <button
+            type="button"
+            class="wzc-button danger"
+            ?disabled=${!removing || this._pending}
+            @click=${() => this.renderRoot.querySelector("dialog")?.close("remove")}
+          >
+            ${this.localize("camera_groups.confirm_remove")}
+          </button>
+        </footer>
+      </dialog>
       ${
         draft
           ? html`<form
@@ -439,7 +443,6 @@ export class CameraGroupsPanel extends LitElement {
   }
   private readonly _add = (): void => {
     if (!this._result?.can_manage || this._pending || !this.active) return;
-    this._deleteId = undefined;
     this._pendingMember = "";
     this._draft = {
       baseRevision: this._result.revision,
@@ -456,7 +459,6 @@ export class CameraGroupsPanel extends LitElement {
       !this.active
     )
       return;
-    this._deleteId = undefined;
     this._pendingMember = "";
     this._draft = {
       baseRevision: this._result.revision,
@@ -579,7 +581,6 @@ export class CameraGroupsPanel extends LitElement {
       if (generation !== this._generation || !this.isConnected) return;
       this._draft = undefined;
       this._pendingMember = "";
-      this._deleteId = undefined;
       const refreshed = await this._load();
       if (refreshed) this._toasts.success(this.localize("camera_groups.saved"));
     } catch {
@@ -602,12 +603,33 @@ export class CameraGroupsPanel extends LitElement {
       }),
     );
   }
-  private async _remove(): Promise<void> {
-    const id = this._deleteId;
-    if (!id || !this._result?.groups.find((group) => group.id === id)?.can_edit)
-      return;
-    await this._mutate((api, revision) => deleteCameraGroup(api, revision, id));
+  private _requestRemoval(id: string, button: HTMLButtonElement): void {
+    const dialog = this.renderRoot.querySelector("dialog");
+    if (!dialog || dialog.open || this._deleteId) return;
+    this._deleteId = id;
+    dialog.returnValue = "";
+    button.focus();
+    dialog.showModal();
   }
+  private readonly _dismissRemoval = (): void => {
+    this._deleteId = undefined;
+    const dialog = this.renderRoot.querySelector("dialog");
+    if (dialog?.open) dialog.close();
+  };
+  private readonly _onRemovalClosed = (event: Event): void => {
+    const dialog = event.currentTarget as HTMLDialogElement;
+    if (dialog.open) return;
+    const id = this._deleteId;
+    this._deleteId = undefined;
+    if (
+      dialog.returnValue === "remove" &&
+      id &&
+      this._result?.groups.find((group) => group.id === id)?.can_edit
+    )
+      void this._mutate((api, revision) =>
+        deleteCameraGroup(api, revision, id),
+      );
+  };
   static styles = cameraGroupsPanelStyles;
 }
 if (!customElements.get(CAMERA_GROUPS_PANEL_TAG))

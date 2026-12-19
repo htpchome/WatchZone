@@ -41,7 +41,7 @@ export const cameraGroupsPanelStyles = css`
     padding: 0.25rem 0.35rem 0.25rem 0.65rem;
     border: 1px solid var(--wzc-sortable-border-color);
     border-radius: var(--wzc-sortable-radius);
-    background: var(--wzc-sortable-background);
+    background: var(--wzc-color-background);
   }
   .members {
     --wzc-sortable-tile-min-block-size: 2.75rem;
@@ -145,18 +145,42 @@ export const cameraGroupsPanelStyles = css`
     cursor: not-allowed;
   }
 
-  .confirm {
+  dialog {
+    box-sizing: border-box;
+    inline-size: min(34rem, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    padding: 1rem;
+    border: 1px solid var(--wzc-color-border);
+    border-radius: var(--wzc-task-dialog-radius);
+    box-shadow: var(--wzc-task-dialog-shadow);
+    background: var(--wzc-task-dialog-background);
+    color: var(--wzc-color-text-1);
+  }
+  dialog::backdrop {
+    background: var(--wzc-dialog-scrim-background);
+    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
+  }
+  dialog header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.75rem;
-    margin-block: 0.75rem;
-    border: 1px solid var(--wzc-color-border-danger);
-    border-radius: var(--wzc-radius-medium);
+    margin-inline-start: -0.35rem;
+  }
+  dialog h2 {
+    margin: 0;
+  }
+  dialog footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-block-start: 1rem;
+  }
+  dialog .wzc-button.danger {
+    background: var(--wzc-color-fill-error);
+    color: var(--wzc-color-on-error);
   }
   .confirm-copy {
-    flex: 1 1 12rem;
     display: grid;
     gap: 0.35rem;
     overflow-wrap: anywhere;

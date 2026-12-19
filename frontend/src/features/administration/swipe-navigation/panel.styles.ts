@@ -32,8 +32,15 @@ export const panelStyles = css`
     margin-inline-start: 12px;
     border-block-start: 1px solid var(--wzc-color-border);
   }
-  .preview-option {
-    margin-inline-start: 32px;
+  .view:has(.preview-option) {
+    display: grid;
+    grid-template-columns: minmax(0, min(10rem, 42%)) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .view label {
+    min-inline-size: 0;
+    padding-block: 4px;
+    box-sizing: border-box;
   }
   small {
     display: block;

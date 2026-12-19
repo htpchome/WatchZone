@@ -11,6 +11,10 @@ Entrances or Outdoors. In each card editor, choose which groups appear under
 on that card. To include another camera, first add it in **Camera Settings**.
 [Stages and Preview](cameras-and-stages.md#use-preview)
 
+Removing a group opens a confirmation dialog. For a provider group, the dialog
+names the provider and instance where the group will be removed. The cameras
+and recordings remain available.
+
 ## Swipe Navigation
 
 Open **Swipe Navigation**, expand a dashboard, and select **Enable swipe
@@ -31,15 +35,15 @@ scrollable thumbnail strips, and other gesture controls keep their own
 interactions. Use the screen edges for Companion app or browser gestures.
 
 Views with a CameraOptics card are marked in the dashboard settings. For a
-selected Full Stage view, **Include preview page** is checked by default.
-With one Full Stage card on the view, swiping forward from the previous
+selected Full Stage view, **Include CameraOptics Preview Page** is checked by
+default. With one Full Stage card on the view, swiping forward from the previous
 dashboard view opens **All** on the first visit. Swipe forward again to show
 the camera. In reverse, **All** appears before you leave for the previous
 dashboard view.
 
-Uncheck **Include preview page** to skip **All** during swipes on that view.
-The **All** tab remains available. When dashboard swipe navigation is off,
-you can still swipe between the camera and **All** from within the card.
+Uncheck **Include CameraOptics Preview Page** to skip **All** during swipes on
+that view. The **All** tab remains available. When dashboard swipe navigation
+is off, you can still swipe between the camera and **All** from within the card.
 
 ## Dashboard Navbars
 

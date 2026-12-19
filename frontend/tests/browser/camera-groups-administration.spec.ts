@@ -40,19 +40,26 @@ for (const width of [390, 1100])
     await expect(
       panel.getByRole("button", { name: "Edit Yard", exact: true }),
     ).toBeVisible();
-    await panel
-      .getByRole("button", { name: "Remove Yard", exact: true })
-      .click();
-    await expect(panel.locator(".confirm")).toContainText(
+    const removeYard = panel.getByRole("button", {
+      name: "Remove Yard",
+      exact: true,
+    });
+    const confirmation = panel.getByRole("dialog", { name: "Are you sure?" });
+    await removeYard.click();
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toContainText(
       "Cameras and recordings will remain available",
     );
-    await expect(panel.locator(".confirm")).not.toContainText(
-      "This also removes",
-    );
-    await panel
-      .locator(".confirm")
+    await expect(confirmation).not.toContainText("This also removes");
+    await confirmation
       .getByRole("button", { name: "Cancel", exact: true })
       .click();
+    await expect(confirmation).toBeHidden();
+    await expect(removeYard).toBeFocused();
+    await removeYard.click();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(removeYard).toBeFocused();
     await expect(
       panel.getByRole("button", { name: "Save group order", exact: true }),
     ).toHaveCount(0);
@@ -148,10 +155,10 @@ for (const width of [390, 1100])
     await panel
       .getByRole("button", { name: "Remove Entrances (Frigate)", exact: true })
       .click();
-    await expect(panel.locator(".confirm")).toContainText(
+    await expect(confirmation).toContainText(
       "This also removes the group from Frigate (Home NVR).",
     );
-    await panel
+    await confirmation
       .getByRole("button", { name: "Remove group", exact: true })
       .click();
     await expect(

@@ -244,7 +244,7 @@ class SwipeNavigationPanel extends LitElement {
             ? html` <label class="preview-option">
                 <input
                   type="checkbox"
-                  aria-label=${t("swipe_navigation.previewForView", { title: viewTitle })}
+                  aria-label=${t("swipe_navigation.previewForView", { app: APP_NAME, title: viewTitle })}
                   .checked=${selected && !excluded.includes(id)}
                   ?disabled=${!selected}
                   @change=${(event: Event) =>
@@ -257,7 +257,7 @@ class SwipeNavigationPanel extends LitElement {
                         : [...excluded, id],
                     })}
                 />
-                ${t("swipe_navigation.includePreview")}
+                ${t("swipe_navigation.includePreview", { app: APP_NAME })}
               </label>`
             : ""
         }

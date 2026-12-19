@@ -95,7 +95,7 @@ export const administrationStyles = css`
     outline-offset: 3px;
   }
   .camera-list {
-    max-height: 360px;
+    max-block-size: max(360px, 65dvh);
     overflow: auto;
     overscroll-behavior: contain;
     border-block: 1px solid var(--wzc-color-border);

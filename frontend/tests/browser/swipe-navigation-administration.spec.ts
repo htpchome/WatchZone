@@ -72,8 +72,12 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   await mouse.check();
   const front = group.getByRole("checkbox", { name: "Front CameraOptics" });
   const preview = group.getByRole("checkbox", {
-    name: "Include preview page for Front",
+    name: "Include CameraOptics Preview Page for Front",
   });
+  const frontBox = (await front.boundingBox())!;
+  const previewBox = (await preview.boundingBox())!;
+  expect(previewBox.x).toBeGreaterThan(frontBox.x + frontBox.width);
+  expect(previewBox.y).toBeCloseTo(frontBox.y, 0);
   await expect(preview).toBeDisabled();
   await front.check();
   await expect(preview).toBeChecked();
