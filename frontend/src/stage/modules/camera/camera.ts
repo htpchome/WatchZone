@@ -3,6 +3,7 @@ import type { CameraPageSelectionIntent } from "../../camera-selection-context";
 import {
   navigationPresentations,
   navigationSelectionItems,
+  rememberFocusedCamera,
 } from "../../../core/camera-navigation";
 import { LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -181,6 +182,7 @@ export class CameraModule extends LitElement {
   public alertTakeoverMode: AlertTakeoverMode = "both";
   public cameraSession?: CameraSessionContext;
   public cameraSelection?: CameraSelectionContext;
+  public card?: HTMLElement;
   public liveActivity?: StageLiveActivityContext;
   public cameras: readonly CameraItemConfig[] = [];
   public groups: readonly CameraGroupConfig[] = [];
@@ -674,8 +676,12 @@ export class CameraModule extends LitElement {
     // Lit's completed update includes the carousel's initial observe call.
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
-      if (kind === "presentation") this._selectEntity(entityId);
-      else if (takeover) this._takeoverEntity(entityId);
+      if (kind === "presentation") {
+        const item = this._presentationItems.find(({ cameras }) =>
+          cameras.some((camera) => camera.entityId === entityId),
+        );
+        this._selectEntity(item?.id ?? entityId);
+      } else if (takeover) this._takeoverEntity(entityId);
       else this._selectPhysicalEntity(entityId);
     });
   };
@@ -828,13 +834,23 @@ export class CameraModule extends LitElement {
 
   private _publishSelection(): void {
     if (!this.isConnected || !this.cameraSelection || !this.selectionId) return;
+    const entityId = this._activeEntityId;
+    const presentation = this._activeNavigationPresentation;
+    if (this.card && !this.preview && entityId) {
+      const combined =
+        !CLIENT_PROFILE.isPhone &&
+        presentation !== undefined &&
+        presentation.cameras.length > 1 &&
+        this._groupMode(presentation) === "combined";
+      rememberFocusedCamera(this.card, entityId, combined);
+    }
     this.cameraSelection.publish(
       this.selectionId,
       this,
       {
-        activeEntityId: this._activeEntityId,
+        activeEntityId: entityId,
         activeEntityIds: this._activeScopeEntityIds,
-        activeSelectionId: this._activeNavigationPresentation?.id,
+        activeSelectionId: presentation?.id,
         activeReviews: mergeActiveReviews(
           this._activeScopeEntityIds.flatMap((entityId) =>
             this._activityHighlight.reviewsFor(entityId),
@@ -845,12 +861,8 @@ export class CameraModule extends LitElement {
         ).map((item) => ({
           ...item,
           position:
-            item.entityId === this._activeNavigationPresentation?.id
-              ? this._groupPosition(
-                  this._presentationItems.find(
-                    (presentation) => presentation.id === item.entityId,
-                  )!,
-                )
+            item.entityId === presentation?.id
+              ? this._groupPosition(presentation)
               : undefined,
         })),
         settled: this._selectionSettled,

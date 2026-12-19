@@ -108,6 +108,7 @@ function updateCameraElement(
   camera.headerHidden = context.cameraHeaderHidden === true;
   camera.alertTakeoverMode = config.alertTakeoverMode;
   camera.cameraSelection = context.cameraSelection;
+  camera.card = context.card;
   camera.liveActivity = context.liveActivity;
   camera.cameraSession = context.cameraSession;
   camera.localize = context.localize ?? englishLocalize;

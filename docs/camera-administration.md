@@ -30,10 +30,11 @@ view order. The Camera module keeps its own swipe behavior. Timelines,
 scrollable thumbnail strips, and other gesture controls keep their own
 interactions. Use the screen edges for Companion app or browser gestures.
 
-In a Full Stage card, a leftward swipe on a surface that allows dashboard
-swipes opens the **All** preview first. Continue swiping from the preview to
-advance to the next selected dashboard view. The preview swipe also works when
-dashboard swipe navigation is off.
+In a Full Stage card, the swipe toward the previous dashboard view opens the
+**All** preview first. Repeat that swipe from **All** to reach the previous
+selected dashboard view. Reverse the swipe from **All** to return to the same
+camera. Both swipes between Full Stage and **All** work when dashboard swipe
+navigation is off.
 
 ## Preloaded Cameras
 

@@ -3,6 +3,7 @@ import {
   type SwipeTransition,
 } from "../../api/swipe-navigation";
 import type { DashboardCard } from "../../card/camera-optics-card";
+import { lastFocusedCamera } from "../../core/camera-navigation";
 import {
   CAMERA_MINIMAL_TAG,
   CAMERA_TAG,
@@ -118,15 +119,16 @@ function currentPath(): string {
 
 function previewSwipe(
   card: DashboardCard | undefined,
+  forward: boolean,
 ): (() => boolean) | undefined {
-  const navigation = card?.stageNavigation;
-  if (
-    navigation?.previewAvailable &&
-    !navigation.previewActive &&
-    !card?.preview
-  )
-    return navigation.openPreview;
-  return undefined;
+  if (!card || card.preview) return;
+  const navigation = card.stageNavigation;
+  if (!navigation?.previewAvailable || navigation.previewActive !== forward)
+    return;
+  if (!forward) return navigation.openPreview;
+  const camera = lastFocusedCamera(card);
+  if (camera)
+    return () => navigation.openCamera(camera.entityId, camera.presentation);
 }
 
 function swipeAllowed(): boolean {
@@ -180,7 +182,8 @@ function enableDashboardSwipe(): void {
       (target) => target.localName === CARD_TAG,
     );
     const card = surfaces[cardIndex] as DashboardCard | undefined;
-    if (!previewSwipe(card) && !routes.includes(path)) return;
+    if (!card?.stageNavigation?.previewAvailable && !routes.includes(path))
+      return;
     if (
       surfaces.some((surface, index) =>
         reservesGesture(surface, index < cardIndex ? card : undefined, input),
@@ -261,8 +264,8 @@ function enableDashboardSwipe(): void {
     const forward = rtl ? deltaX > 0 : deltaX < 0;
     const destination =
       index < 0 ? undefined : routes[index + (forward ? 1 : -1)];
-    const card = deltaX < 0 ? start.card : undefined;
-    if (!previewSwipe(card) && !destination) return;
+    const { card } = start;
+    if (!previewSwipe(card, forward) && !destination) return;
 
     // A committed swipe must not also activate the control under the finger.
     if (start.tapSurface) event.preventDefault();
@@ -275,7 +278,7 @@ function enableDashboardSwipe(): void {
         currentPath() === start.path &&
         swipeAllowed()
       ) {
-        if (card?.isConnected && previewSwipe(card)?.()) return;
+        if (card?.isConnected && previewSwipe(card, forward)?.()) return;
         if (!destination) return;
         if (start.viewContainer && transition !== "instant")
           viewTransition?.prepare(

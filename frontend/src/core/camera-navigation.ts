@@ -1,6 +1,28 @@
 import type { HomeAssistant } from "./home-assistant";
 
 const friendlyNames = new WeakMap<object, Map<string, string>>();
+const focusedCameras = new WeakMap<
+  HTMLElement,
+  {
+    readonly entityId: string;
+    readonly presentation: boolean;
+  }
+>();
+
+export function rememberFocusedCamera(
+  card: HTMLElement,
+  entityId: string,
+  presentation: boolean,
+): void {
+  const previous = focusedCameras.get(card);
+  if (previous?.entityId === entityId && previous.presentation === presentation)
+    return;
+  focusedCameras.set(card, { entityId, presentation });
+}
+
+export function lastFocusedCamera(card: HTMLElement) {
+  return focusedCameras.get(card);
+}
 
 /** One naming policy for every camera selector and physical-camera caption. */
 export function cameraLabel(
