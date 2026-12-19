@@ -104,7 +104,7 @@
   "dashboard_navbar.empty": "No navbars configured.",
   "dashboard_navbar.assignmentCount": "Assignments: {count}",
   "dashboard_navbar.viewScope": "{dashboard} / {view}",
-  "dashboard_navbar.conflict": "“{name}” is already assigned to {scope} on {devices}. Change the devices or dashboard selection here, or edit that navbar.",
+  "dashboard_navbar.conflict": "“{name}” already uses the {position} position on {scope} for {devices}. Change the position, devices, or dashboard selection, or edit that navbar.",
   "dashboard_navbar.selectedDashboards": "Selected dashboards and views",
   "dashboard_navbar.layout": "Style",
   "dashboard_navbar.position": "Position",

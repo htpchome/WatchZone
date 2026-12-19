@@ -8,6 +8,7 @@ async function openDashboard(
   delay = 0,
   keepTop = false,
   fixedAppBar = false,
+  dual = false,
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.route("**/navbar-fixture/**", (route) =>
@@ -25,7 +26,8 @@ async function openDashboard(
           document.body.dataset.device = message.device;
           await new Promise((resolve) => setTimeout(resolve, ${delay}));
           return [{
-            views: ["0", "subview"], position: "bottom", keep_top: ${keepTop}, appearance: "stacked", automatic: true,
+            views: ${dual} ? ["0", "subview", "text", "footer-only"] : ["0", "subview"],
+            position: "bottom", keep_top: ${keepTop}, appearance: "stacked", automatic: true,
             catalog_available: true,
             automatic_links: [
               { title: "Front", path: "/navbar-fixture/0", icon: "mdi:camera", show_title: false },
@@ -33,15 +35,23 @@ async function openDashboard(
             ],
             custom_links: [
               { title: "Garage", path: "/navbar-fixture/garage", icon: "mdi:garage" },
+              ...(${dual} ? [{ title: "Filtered text", path: "/navbar-fixture/text?filter=one", icon: "mdi:filter" }] : []),
               ...Array.from({length: 5}, (_, i) => ({
-                title: "Other view " + i, path: "/navbar-fixture/other-" + i, icon: "",
+                title: "Other view " + i, path: "/navbar-fixture/other-" + i, icon: ${dual} ? "mdi:camera" : "",
               })),
             ],
           }, {
             views: ["garage"], position: "top", appearance: "icon", automatic: false,
             catalog_available: true, automatic_links: [],
             custom_links: [{ title: "Detail", path: "/navbar-fixture/detail", icon: "mdi:door" }],
-          }];
+          }, ...(${dual} ? [{
+            views: ["0", "text"], position: "top", appearance: "default", automatic: false,
+            catalog_available: true, automatic_links: [],
+            custom_links: [
+              { title: "Top tools", path: "/navbar-fixture/0", icon: "" },
+              { title: "Top text", path: "/navbar-fixture/text", icon: "" },
+            ],
+          }] : [])];
         };
         window.hassConnection = Promise.resolve({conn: {sendMessagePromise: reply}});
         await import("/src/features/dashboard-navbar/startup.ts");
@@ -59,6 +69,8 @@ async function openDashboard(
               --safe-area-inset-top: 47px;
               --safe-area-inset-bottom: 34px;
               --app-header-selection-bar-color: rgb(58, 142, 183);
+              --app-header-background-color: rgb(248, 243, 237);
+              background: rgb(161, 105, 151);
             }
             .header { position: fixed; top: 0; width: 100%; }
             .toolbar { display: flex; align-items: center; height: 56px; }
@@ -146,6 +158,28 @@ test("moves the complete native bar and follows a custom link to a different ass
   await expect(root).toHaveAttribute("data-wzc-navbar", "bottom");
   const box = await header.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(740);
+  await expect(root.locator("hui-view-container")).toHaveCSS(
+    "padding-top",
+    "47px",
+  );
+  const sample = await page.screenshot({
+    clip: { x: 10, y: 10, width: 1, height: 1 },
+  });
+  expect(
+    await page.evaluate(
+      async (imageUrl) => {
+        const img = new Image();
+        img.src = imageUrl;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(img, 0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
+      },
+      `data:image/png;base64,${sample.toString("base64")}`,
+    ),
+  ).toEqual([248, 243, 237, 255]);
   await expect(root.locator("hui-view-container")).toHaveCSS(
     "padding-bottom",
     "82px",
@@ -260,6 +294,65 @@ test("a narrow desktop retains the native top bar", async ({ page }) => {
   await expect(page.locator("hui-root")).not.toHaveAttribute("data-wzc-navbar");
   await expect(page.locator("body")).not.toHaveAttribute("data-device");
   await expect(page.getByRole("button", { name: "Native tab" })).toBeVisible();
+});
+
+test("custom top and bottom bars coexist and each marks only its current link", async ({
+  page,
+}) => {
+  await openDashboard(page, true, 0, false, false, true);
+  const root = page.locator("hui-root");
+  const top = root.locator('nav[data-wzc-navbar-position="top"]');
+  const bottom = root.locator('nav[data-wzc-navbar-position="bottom"]');
+  await expect(top.getByRole("link", { name: "Top tools" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(bottom.getByRole("link", { name: "Front" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const footerBox = (await bottom.boundingBox())!;
+  expect(footerBox.y + footerBox.height).toBe(740);
+  expect(
+    await root.evaluate(
+      (element) => getComputedStyle(element, "::before").content,
+    ),
+  ).toBe("none");
+  await expect(root.locator("hui-view-container")).toHaveCSS(
+    "padding-bottom",
+    "82px",
+  );
+  await expect(top.getByRole("link", { name: "Top tools" })).toHaveCSS(
+    "font-size",
+    "14px",
+  );
+  await expect(bottom.getByRole("link", { name: "Front" })).toHaveCSS(
+    "font-size",
+    "12px",
+  );
+  await root.evaluate((element) => {
+    const staleTab = document.createElement("ha-tab-group-tab");
+    staleTab.setAttribute("active", "");
+    staleTab.dataset.path = "other-1";
+    element.shadowRoot!.querySelector("ha-tab-group")!.append(staleTab);
+    history.pushState({}, "", "/navbar-fixture/text?filter=one");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(top.locator('[aria-current="page"]')).toHaveText("Top text");
+  await expect(bottom.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(bottom.locator('[aria-current="page"]')).toHaveText(
+    "Filtered text",
+  );
+  await page.evaluate(() => {
+    history.pushState({}, "", "/navbar-fixture/footer-only");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(top).toHaveCount(0);
+  await expect(root).toHaveAttribute("data-wzc-navbar", "bottom");
+  await expect(
+    root.locator('.toolbar nav[data-wzc-navbar-position="bottom"]'),
+  ).toBeVisible();
+  await expect(bottom.locator('[aria-current="page"]')).toHaveCount(0);
 });
 
 test("a separate bottom navbar preserves the native tabs, safe area, and subview Back button", async ({
@@ -463,10 +556,15 @@ test("identifies the existing navbar and scope while configuring an overlap", as
   await page.getByRole("radio", { name: "All dashboards" }).check();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(page.getByRole("alert")).toContainText(
-    "“Phone bar” is already assigned to Security / Front on Phones",
+    "“Phone bar” already uses the Bottom position on Security / Front for Phones",
   );
   await expect(save).toBeDisabled();
-  await page.getByRole("checkbox", { name: "Phones" }).uncheck();
+  await page.getByRole("combobox", { name: "Position" }).selectOption("top");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.getByText("Navbar settings saved.")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Second bar" }),
+  ).toContainText("Top");
 });

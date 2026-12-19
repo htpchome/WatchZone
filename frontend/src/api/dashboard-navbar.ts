@@ -54,6 +54,7 @@ export interface NavbarCatalog extends NavbarSettings {
 
 export interface ResolvedNavbar {
   readonly views: readonly string[] | null;
+  readonly view_aliases?: Readonly<Record<string, string>>;
   readonly position: NavbarPosition;
   readonly keep_top?: boolean;
   readonly appearance: NavbarAppearance;

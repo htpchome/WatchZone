@@ -57,7 +57,7 @@ class InvalidNavbar(ValueError):
 
 
 class NavbarConflict(InvalidNavbar):
-    """Two bars would match the same dashboard and device."""
+    """Two bars in the same position would match a dashboard and device."""
 
 
 class StaleNavbars(InvalidNavbar):
@@ -154,6 +154,8 @@ def _link_target(path: str) -> tuple[str, str]:
 
 
 def _overlap(first: Navbar, second: Navbar) -> bool:
+    if first["position"] != second["position"]:
+        return False
     if not set(first["devices"]).intersection(second["devices"]):
         return False
     if first["all_dashboards"] or second["all_dashboards"]:
@@ -219,7 +221,9 @@ async def async_save(
         if len(bars) >= 50:
             raise InvalidNavbar("The navbar limit is 50")
         if any(_overlap(bar, candidate) for candidate in bars):
-            raise NavbarConflict("Another navbar covers that location and device")
+            raise NavbarConflict(
+                "A navbar in that position already covers the location and device"
+            )
         bar = {**bar, "id": bar_id or uuid4().hex}
         bars.insert(current["bars"].index(previous) if previous else len(bars), bar)
     updated: NavbarSettings = {"version": 1, "revision": revision + 1, "bars": bars}
@@ -259,6 +263,9 @@ async def async_layouts(
         return []
     visible = [view for view in views or () if view.visible_to(user.id)]
     default_view = next((view for view in visible if not view.subview), None)
+    view_aliases = {str(view.index): view.path for view in visible}
+    if default_view is not None:
+        view_aliases[""] = default_view.path
     automatic = [
         ViewLink(title=v.title, path=v.path, icon=v.icon, show_title=v.show_title)
         for v in visible
@@ -296,6 +303,7 @@ async def async_layouts(
         layouts.append(
             {
                 "views": sorted(paths) if paths is not None else None,
+                "view_aliases": view_aliases,
                 "position": bar["position"],
                 "keep_top": keep_top,
                 "appearance": bar["appearance"],

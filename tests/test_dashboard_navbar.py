@@ -135,6 +135,11 @@ async def test_dashboard_navbar_commands(
         assert config.async_load.await_count == 1
         [layout] = result["result"]
         assert layout["views"] == ["", "0", "front"]
+        assert layout["view_aliases"] == {
+            "": "/cameras/front",
+            "0": "/cameras/front",
+            "2": "/cameras/detail",
+        }
         assert layout["position"] == "bottom"
         assert layout["keep_top"] is False
         assert [link["title"] for link in layout["automatic_links"]] == ["Front"]
@@ -142,11 +147,23 @@ async def test_dashboard_navbar_commands(
         assert (await request(viewer, "layouts", dashboard="cameras", device="tablet"))[
             "result"
         ] == []
+        top = {**bar, "name": "Top tools", "position": "top"}
+        added = await request(manager, "save", revision=1, bar_id="", bar=top)
+        assert added["success"], added
+        top_id = added["result"]["bars"][1]["id"]
+        assert (await request(manager, "save", revision=2, bar_id="", bar=top))[
+            "error"
+        ]["code"] == "overlap"
+        both = await request(viewer, "layouts", dashboard="cameras", device="phone")
+        assert {layout["position"] for layout in both["result"]} == {"top", "bottom"}
+        assert (await request(manager, "save", revision=2, bar_id=top_id, bar=None))[
+            "success"
+        ]
         assert (
             await request(
                 manager,
                 "save",
-                revision=1,
+                revision=3,
                 bar_id=bar_id,
                 bar=None,
             )
@@ -154,7 +171,7 @@ async def test_dashboard_navbar_commands(
         result = await request(
             manager,
             "save",
-            revision=2,
+            revision=4,
             bar_id="",
             bar={
                 **bar,

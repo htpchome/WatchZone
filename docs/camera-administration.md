@@ -50,12 +50,13 @@ is off, you can still swipe between the camera and **All** from within the card.
 Open **Dashboard Navbars → Add Navbar**. Name the bar and choose **Top** or
 **Bottom**. New bottom bars keep Home Assistant’s top bar by default. Clear
 **Keep Home Assistant’s top bar** to move the whole bar to the bottom, including
-the Menu, Back, and Overflow buttons.
+the Menu, Back, and Overflow buttons. When a custom top bar and a custom bottom
+bar share a view, the native dashboard controls stay with the top bar.
 
 Select **Phones**, **Tablets**, or both. Under **Show on**, choose all dashboards,
 whole dashboards, or individual views and subviews. The list follows
 **In sidebar** in Home Assistant’s Dashboards settings. Each view can use one
-configured bar per device type.
+configured bar per position and device type.
 
 Enable **Include Dashboard Page Links** to include the dashboard’s visible
 views. **Add Custom Link** accepts a Home Assistant destination or a path such

@@ -204,7 +204,7 @@ class DashboardNavbarPanel extends LitElement {
 
   private _conflict(draft: Navbar, catalog: NavbarCatalog): string | undefined {
     for (const bar of catalog.bars) {
-      if (bar.id === draft.id) continue;
+      if (bar.id === draft.id || bar.position !== draft.position) continue;
       const devices = draft.devices.filter((device) =>
         bar.devices.includes(device),
       );
@@ -231,6 +231,7 @@ class DashboardNavbarPanel extends LitElement {
           : overlap;
       return this.localize("dashboard_navbar.conflict", {
         name: bar.name,
+        position: this.localize(`dashboard_navbar.${bar.position}`),
         devices: this._deviceNames(devices),
         scope: shared
           ? this._assignmentName(shared)

@@ -11,11 +11,15 @@ const top = unsafeCSS(`[${navbarAttribute}="top"]`);
 const replaceTabs = unsafeCSS(`[${navbarAttribute}-links]`);
 const pending = unsafeCSS(`[${navbarAttribute}-pending]`);
 const stacked = unsafeCSS(`[${navbarAttribute}-stacked]`);
+const footer = unsafeCSS(`[${navbarAttribute}-footer]`);
+const footerStacked = unsafeCSS(`[${navbarAttribute}-footer-stacked]`);
+const bottomLinks = unsafeCSS(`[${navbarAttribute}-position="bottom"]`);
 const links = unsafeCSS(`.${navbarLinksClass}`);
 
 export const dashboardNavbarStyles = css`
   :host {
     --wzc-navbar-row-height: var(--wzc-ha-header-height);
+    --wzc-navbar-footer-height: 48px;
   }
 
   :host(${pending}) {
@@ -26,12 +30,19 @@ export const dashboardNavbarStyles = css`
     --wzc-navbar-row-height: max(56px, var(--wzc-ha-header-height));
   }
 
-  :host(:is(${bottom}, ${added})) {
+  :host(${bottom}) {
     --wzc-navbar-row-height: 48px;
   }
 
-  :host(:is(${bottom}, ${added})${stacked}) {
+  :host(${bottom}${stacked}) {
     --wzc-navbar-row-height: max(
+      48px,
+      calc(30px + 1.2 * var(--wzc-navbar-stacked-label-size))
+    );
+  }
+
+  :host(${footerStacked}) {
+    --wzc-navbar-footer-height: max(
       48px,
       calc(30px + 1.2 * var(--wzc-navbar-stacked-label-size))
     );
@@ -45,6 +56,23 @@ export const dashboardNavbarStyles = css`
     inset-block: auto 0;
     padding-top: 0;
     padding-bottom: var(--wzc-navbar-safe-bottom);
+  }
+
+  :host(${bottom})::before {
+    content: "";
+    position: fixed;
+    inset-block-start: 0;
+    inline-size: var(--wzc-navbar-header-width);
+    block-size: var(--wzc-navbar-safe-top);
+    background: var(--wzc-navbar-background);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  :host(ha-top-app-bar-fixed${bottom})::before {
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: 100%;
   }
 
   :host(${bottom}) :is(.toolbar, .top-app-bar .row) {
@@ -64,8 +92,10 @@ export const dashboardNavbarStyles = css`
     padding-bottom: 0;
   }
 
-  :host(${added}) .top-app-bar-fixed-adjust {
-    bottom: calc(var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom));
+  :host(${footer}) .top-app-bar-fixed-adjust {
+    bottom: calc(
+      var(--wzc-navbar-footer-height) + var(--wzc-navbar-safe-bottom)
+    );
     padding-bottom: 0;
   }
 
@@ -76,19 +106,26 @@ export const dashboardNavbarStyles = css`
     );
   }
 
-  :host(:is(${bottom}, ${added})) hui-view-container {
+  :host(${bottom}) hui-view-container {
     padding-bottom: calc(
       var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom) +
         var(--wzc-navbar-view-bottom)
     );
   }
 
-  :host(${added}) > ${links} {
+  :host(${footer}) hui-view-container {
+    padding-bottom: calc(
+      var(--wzc-navbar-footer-height) + var(--wzc-navbar-safe-bottom) +
+        var(--wzc-navbar-view-bottom)
+    );
+  }
+
+  :host(${footer}) > ${links} {
     position: fixed;
     inset-block-end: 0;
     inline-size: var(--wzc-navbar-header-width);
     block-size: calc(
-      var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom)
+      var(--wzc-navbar-footer-height) + var(--wzc-navbar-safe-bottom)
     );
     box-sizing: border-box;
     display: flex;
@@ -100,7 +137,7 @@ export const dashboardNavbarStyles = css`
     z-index: 4;
   }
 
-  :host(ha-top-app-bar-fixed${added}) > ${links} {
+  :host(ha-top-app-bar-fixed${footer}) > ${links} {
     position: absolute;
     inline-size: 100%;
   }
@@ -188,16 +225,16 @@ export const dashboardNavbarStyles = css`
     block-size: 24px;
   }
 
-  :host(${stacked}) ${links} a {
+  ${links}${stacked} a {
     flex-direction: column;
     font-size: var(--wzc-navbar-stacked-label-size);
   }
 
-  :host(:is(${bottom}, ${added})${stacked}) ${links} a {
+  ${links}${bottomLinks}${stacked} a {
     gap: 2px;
   }
 
-  :host(:is(${bottom}, ${added})${stacked}) ${links} a > ha-icon {
+  ${links}${bottomLinks}${stacked} a > ha-icon {
     inline-size: 20px;
     block-size: 20px;
   }
@@ -214,7 +251,7 @@ export const dashboardNavbarStyles = css`
     pointer-events: none;
   }
 
-  :host(:is(${bottom}, ${added})) ${links} a[aria-current="page"]::after {
+  ${links}${bottomLinks} a[aria-current="page"]::after {
     inset-block: 0 auto;
   }
 
