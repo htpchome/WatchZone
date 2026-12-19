@@ -5,7 +5,7 @@ export type HomeAssistantActionGesture = "double_tap" | "hold" | "tap";
 export function dispatchHomeAssistantAction(
   host: HTMLElement,
   config: HomeAssistantActionConfig,
-  entityId: string,
+  entityId: string | undefined,
   gesture: HomeAssistantActionGesture,
 ): void {
   const actionKey = `${gesture}_action`;
@@ -16,7 +16,7 @@ export function dispatchHomeAssistantAction(
       detail: {
         action: gesture,
         config: {
-          entity: entityId,
+          ...(entityId ? { entity: entityId } : {}),
           [actionKey]: config,
         },
       },

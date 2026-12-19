@@ -162,10 +162,24 @@ export const navbarPanelStyles = css`
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     align-items: end;
   }
-  ha-navigation-picker,
+  ha-yaml-editor,
+  ha-form,
   ha-icon-picker {
     display: block;
     min-inline-size: 0;
+  }
+  .editor-mode {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .add-interaction {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .remove-interaction {
+    justify-self: end;
   }
   .link-icon {
     display: grid;
@@ -189,6 +203,12 @@ export const navbarPanelStyles = css`
   .scope-options {
     column-gap: 18px;
   }
+  .dashboard-section h3 {
+    margin: 0;
+    padding-block: 10px;
+    font-size: var(--wzc-font-size-small);
+    color: var(--wzc-color-text-2);
+  }
   .views {
     padding-inline-start: 16px;
   }
@@ -202,7 +222,8 @@ export const navbarPanelStyles = css`
   .delete-navbar {
     margin-inline-start: auto;
   }
-  .conflict {
+  .conflict,
+  .error {
     padding: 10px 12px;
     border-inline-start: 3px solid var(--wzc-color-error);
     background: var(--wzc-color-surface);

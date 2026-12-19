@@ -1,9 +1,15 @@
 import {
   fetchNavbarLayouts,
+  navbarNavigationPath,
+  type NavbarAction,
   type NavbarDevice,
   type NavbarLink,
   type ResolvedNavbar,
 } from "../../api/dashboard-navbar";
+import {
+  dispatchHomeAssistantAction,
+  type HomeAssistantActionGesture,
+} from "../../core/home-assistant-actions";
 import {
   dashboardHost,
   navigateToDashboardView,
@@ -13,8 +19,14 @@ import { dashboardNavbarTokens } from "../../styles/theme-tokens";
 import {
   dashboardNavbarStyles,
   navbarAttribute,
+  navbarHoldAttribute,
+  navbarDoubleTapAttribute,
   navbarLinksClass,
 } from "./dashboard-navbar.styles";
+
+const HOLD_DELAY_MS = 500;
+const DOUBLE_TAP_DELAY_MS = 250;
+const HOLD_DRAG_THRESHOLD = 10;
 
 const linksAttribute = `${navbarAttribute}-links`;
 const pendingAttribute = `${navbarAttribute}-pending`;
@@ -28,8 +40,6 @@ interface NavbarSelection {
   bottom?: ResolvedNavbar;
 }
 
-type DashboardLink = NavbarLink & { readonly show_title: boolean };
-
 function dashboardView(root?: HTMLElement | null): Element | null | undefined {
   return (
     root?.shadowRoot?.querySelector("hui-view-container") ??
@@ -39,10 +49,10 @@ function dashboardView(root?: HTMLElement | null): Element | null | undefined {
 
 // Generated dashboards have no server-side view catalog. Read only the tabs
 // that Home Assistant already rendered for the signed-in user.
-function linksFromNativeTabs(tabs: Element | null): DashboardLink[] {
+function linksFromNativeTabs(tabs: Element | null): NavbarLink[] {
   const dashboard = location.pathname.split("/")[1];
   if (!tabs || !dashboard) return [];
-  const links: DashboardLink[] = [];
+  const links: NavbarLink[] = [];
   for (const tab of tabs.querySelectorAll<HTMLElement>(
     "ha-tab-group-tab[data-path]:not(.hide-tab):not([hidden]):not([disabled])",
   )) {
@@ -56,14 +66,14 @@ function linksFromNativeTabs(tabs: Element | null): DashboardLink[] {
       title,
       icon,
       path: `/${dashboard}/${encodeURIComponent(segment)}`,
-      show_title: !tab.classList.contains("icon-only"),
+      show_title: tab.classList.contains("icon-and-title"),
     });
   }
   return links;
 }
 
 function activeLinkIndex(
-  links: readonly DashboardLink[],
+  links: readonly NavbarLink[],
   config: ResolvedNavbar,
   nativeTabs: Element | null,
 ): number {
@@ -86,7 +96,9 @@ function activeLinkIndex(
   let bestScore = -1;
   let active = -1;
   for (const [index, link] of links.entries()) {
-    const url = new URL(link.path, location.href);
+    const path = navbarNavigationPath(link);
+    if (!path) continue;
+    const url = new URL(path, location.href);
     const linkPath = url.pathname.replace(/\/$/u, "");
     if (linkPath !== pathname && linkPath !== alias) continue;
     if (
@@ -115,25 +127,32 @@ function barLinks(
       ? linksFromNativeTabs(nativeTabs)
       : [];
   const available = nativeLinks.length ? nativeLinks : config.automatic_links;
-  const replaceTabs =
-    !separate &&
-    (config.automatic
-      ? (config.appearance !== "default" || config.custom_links.length > 0) &&
-        (available.length > 0 ||
-          (config.catalog_available && config.custom_links.length > 0))
-      : config.custom_links.length > 0);
-  const customPaths = new Set(config.custom_links.map(({ path }) => path));
-  const automatic =
-    separate || replaceTabs || (!nativeTabs && available.length > 1)
-      ? available.filter(({ path }) => !customPaths.has(path))
-      : [];
+  const customPaths = new Set(config.custom_links.map(navbarNavigationPath));
+  const links = [
+    ...available.filter((link) => !customPaths.has(navbarNavigationPath(link))),
+    ...config.custom_links,
+  ];
   return {
-    replaceTabs,
-    links: [
-      ...automatic,
-      ...config.custom_links.map((link) => ({ ...link, show_title: true })),
-    ],
+    replaceTabs: !separate && links.length > 0,
+    links,
   };
+}
+
+function isStacked(link: NavbarLink): boolean {
+  return !!link.icon && link.show_title === true;
+}
+
+function runNavbarAction(
+  item: HTMLElement,
+  action: NavbarAction,
+  gesture: HomeAssistantActionGesture,
+): void {
+  if (action.action === "url") {
+    if (action.url_path)
+      window.open(action.url_path, "_blank", "noopener,noreferrer");
+  } else {
+    dispatchHomeAssistantAction(item, action, undefined, gesture);
+  }
 }
 
 class NavbarLinks {
@@ -144,6 +163,7 @@ class NavbarLinks {
   private readonly _resize = new ResizeObserver(() => this._updateOverflow());
   private _config?: ResolvedNavbar;
   private _renderedLinks = "";
+  private readonly _pendingTaps = new Map<HTMLElement, number>();
 
   public constructor(
     private readonly _localize: (key: "previous" | "next") => string,
@@ -186,7 +206,7 @@ class NavbarLinks {
   }
 
   public render(
-    links: readonly DashboardLink[],
+    links: readonly NavbarLink[],
     config: ResolvedNavbar,
     nativeTabs: Element | null,
     target: ShadowRoot | HTMLElement,
@@ -203,66 +223,187 @@ class NavbarLinks {
       this._resize.observe(this._strip);
     }
     this._links.setAttribute(positionAttribute, config.position);
-    this._links.toggleAttribute(
-      stackedAttribute,
-      config.appearance === "stacked",
-    );
     const selected = activeLinkIndex(links, config, nativeTabs);
     const renderKey = JSON.stringify([selected, links]);
     if (this._config === config && this._renderedLinks === renderKey) return;
     this._config = config;
     this._renderedLinks = renderKey;
+    this._cancelTaps();
     this._strip.replaceChildren(
-      ...links.map((link, index) =>
-        this._createLink(link, config, index === selected),
-      ),
+      ...links.map((link, index) => this._createLink(link, index === selected)),
     );
     this._updateOverflow();
   }
 
-  private _createLink(
-    link: DashboardLink,
-    config: ResolvedNavbar,
-    active: boolean,
-  ): HTMLAnchorElement {
-    const anchor = document.createElement("a");
-    anchor.href = link.path;
-    anchor.title = link.title;
-    anchor.setAttribute("aria-label", link.title);
-    if (active) anchor.setAttribute("aria-current", "page");
+  private _createLink(link: NavbarLink, active: boolean): HTMLElement {
+    const path = navbarNavigationPath(link);
+    const external =
+      link.tap_action?.action === "url" && link.tap_action.url_path;
+    const href = path || external;
+    const item = href
+      ? document.createElement("a")
+      : document.createElement("button");
+    if (item instanceof HTMLAnchorElement && href) {
+      item.href = href;
+      if (external) {
+        item.target = "_blank";
+        item.rel = "noopener noreferrer";
+      }
+      if (link.hold_action || link.double_tap_action) item.draggable = false;
+    } else if (item instanceof HTMLButtonElement) item.type = "button";
+    item.title = link.title;
+    item.setAttribute("aria-label", link.title);
+    item.toggleAttribute(stackedAttribute, isStacked(link));
+    if (active) item.setAttribute("aria-current", "page");
     if (link.icon) {
       const icon = document.createElement("ha-icon") as HTMLElement & {
         icon: string;
       };
       icon.icon = link.icon;
       icon.setAttribute("aria-hidden", "true");
-      anchor.append(icon);
+      item.append(icon);
     }
-    if (
-      !link.icon ||
-      config.appearance === "stacked" ||
-      (config.appearance === "default" && link.show_title)
-    ) {
+    if (!link.icon || link.show_title) {
       const label = document.createElement("span");
       label.textContent = link.title;
-      anchor.append(label);
+      item.append(label);
     }
-    anchor.addEventListener("click", (event) => {
+    const isAction = (action?: NavbarAction): action is NavbarAction =>
+      !!action && action.action !== "none";
+    const hold = isAction(link.hold_action) ? link.hold_action : undefined;
+    const doubleTap = isAction(link.double_tap_action)
+      ? link.double_tap_action
+      : undefined;
+    const cancelTap = () => {
+      window.clearTimeout(this._pendingTaps.get(item));
+      this._pendingTaps.delete(item);
+    };
+    const tap = () => {
+      if (path) {
+        if (new URL(path, location.href).href !== location.href)
+          navigateToDashboardView(path);
+      } else if (isAction(link.tap_action)) {
+        runNavbarAction(item, link.tap_action, "tap");
+      }
+    };
+    if (hold)
+      this._bindHold(item, () => {
+        cancelTap();
+        runNavbarAction(item, hold, "hold");
+      });
+    if (doubleTap) {
+      item.setAttribute(navbarDoubleTapAttribute, "");
+      item.addEventListener("keydown", (event) => {
+        if (
+          !(event instanceof KeyboardEvent) ||
+          event.key !== " " ||
+          !event.shiftKey
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat) {
+          cancelTap();
+          runNavbarAction(item, doubleTap, "double_tap");
+        }
+      });
+      item.setAttribute(
+        "aria-keyshortcuts",
+        hold ? "Shift+Enter Shift+Space" : "Shift+Space",
+      );
+    }
+    item.addEventListener("click", (event) => {
       if (
+        !(event instanceof MouseEvent) ||
         event.button ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey
+        (href &&
+          (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))
       )
         return;
+      if (external && (!doubleTap || event.detail === 0)) return;
       event.preventDefault();
-      if (anchor.href !== location.href) navigateToDashboardView(link.path);
+      if (!doubleTap || event.detail === 0) {
+        cancelTap();
+        tap();
+      } else if (this._pendingTaps.has(item)) {
+        cancelTap();
+        runNavbarAction(item, doubleTap, "double_tap");
+      } else {
+        this._pendingTaps.set(
+          item,
+          window.setTimeout(() => {
+            this._pendingTaps.delete(item);
+            tap();
+          }, DOUBLE_TAP_DELAY_MS),
+        );
+      }
     });
-    return anchor;
+    return item;
+  }
+
+  private _bindHold(item: HTMLElement, run: () => void): void {
+    let start: PointerEvent | undefined;
+    let suppressClick = false;
+    item.setAttribute(navbarHoldAttribute, "");
+    item.setAttribute("aria-keyshortcuts", "Shift+Enter");
+    item.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      start = event;
+      suppressClick = false;
+    });
+    item.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== start?.pointerId) return;
+      if (
+        Math.hypot(
+          event.clientX - start.clientX,
+          event.clientY - start.clientY,
+        ) >= HOLD_DRAG_THRESHOLD
+      ) {
+        start = undefined;
+        suppressClick = true;
+      }
+    });
+    item.addEventListener("pointercancel", () => {
+      start = undefined;
+    });
+    item.addEventListener("pointerleave", () => {
+      start = undefined;
+    });
+    item.addEventListener("pointerup", (event) => {
+      if (event.pointerId !== start?.pointerId) return;
+      const elapsed = event.timeStamp - start.timeStamp;
+      start = undefined;
+      if (elapsed < HOLD_DELAY_MS) return;
+      suppressClick = true;
+      run();
+    });
+    item.addEventListener("contextmenu", (event) => {
+      if (start?.pointerType === "touch" || suppressClick)
+        event.preventDefault();
+    });
+    item.addEventListener(
+      "click",
+      (event) => {
+        if (!suppressClick || event.detail === 0) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        suppressClick = false;
+      },
+      { capture: true },
+    );
+    item.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.shiftKey) return;
+      event.preventDefault();
+      if (!event.repeat) run();
+    });
+  }
+
+  private _cancelTaps(): void {
+    for (const timer of this._pendingTaps.values()) window.clearTimeout(timer);
+    this._pendingTaps.clear();
   }
 
   public clear(): void {
+    this._cancelTaps();
     this._resize.disconnect();
     this._links.remove();
     this._config = undefined;
@@ -337,13 +478,10 @@ class DashboardHeader {
     root.toggleAttribute(linksAttribute, primary?.replaceTabs === true);
     root.toggleAttribute(
       stackedAttribute,
-      main?.appearance === "stacked" && !!primary?.links.length,
+      primary?.links.some(isStacked) === true,
     );
     root.toggleAttribute(footerAttribute, secondary.length > 0);
-    root.toggleAttribute(
-      footerStackedAttribute,
-      footer?.appearance === "stacked" && secondary.length > 0,
-    );
+    root.toggleAttribute(footerStackedAttribute, secondary.some(isStacked));
 
     if (main && primary)
       this._main.render(primary.links, main, nativeTabs, toolbar, actions);

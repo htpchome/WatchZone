@@ -29,6 +29,21 @@ from . import runtime_from_hass
 _PATH = vol.All(str, vol.Length(min=1, max=200))
 _TITLE = vol.All(str, vol.Strip, vol.Length(min=1, max=80))
 _DEVICE = vol.In(("phone", "tablet"))
+_NAVIGATION_PATH = vol.All(str, vol.Strip, vol.Length(min=1, max=512))
+_LINK_ACTION = vol.Schema(
+    {
+        vol.Required("action"): vol.In(
+            ("navigate", "url", "perform-action", "assist", "none")
+        ),
+        vol.Optional("navigation_path"): _NAVIGATION_PATH,
+        vol.Optional("url_path"): vol.All(str, vol.Strip, vol.Length(min=1, max=2048)),
+        vol.Optional("perform_action"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Optional("data"): dict,
+        vol.Optional("target"): dict,
+        vol.Optional("pipeline_id"): vol.All(str, vol.Length(max=255)),
+        vol.Optional("start_listening"): bool,
+    }
+)
 _BAR = vol.Schema(
     {
         vol.Required("name"): _TITLE,
@@ -47,16 +62,17 @@ _BAR = vol.Schema(
         ),
         vol.Required("position"): vol.In(("top", "bottom")),
         vol.Optional("keep_top"): bool,
-        vol.Required("appearance"): vol.In(("default", "stacked", "icon")),
         vol.Required("automatic"): bool,
         vol.Required("links"): vol.All(
             [
                 {
                     vol.Required("title"): _TITLE,
-                    vol.Required("path"): vol.All(
-                        str, vol.Strip, vol.Length(min=1, max=512)
-                    ),
+                    vol.Optional("path"): _NAVIGATION_PATH,
+                    vol.Optional("tap_action"): _LINK_ACTION,
+                    vol.Optional("hold_action"): _LINK_ACTION,
+                    vol.Optional("double_tap_action"): _LINK_ACTION,
                     vol.Required("icon"): vol.Match(r"(?:[\w-]+:[\w-]+)?$"),
+                    vol.Optional("show_title", default=False): bool,
                 }
             ],
             vol.Length(max=40),

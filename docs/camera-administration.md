@@ -48,23 +48,34 @@ is off, you can still swipe between the camera and **All** from within the card.
 ## Dashboard Navbars
 
 Open **Dashboard Navbars → Add Navbar**. Name the bar and choose **Top** or
-**Bottom**. New bottom bars keep Home Assistant’s top bar by default. Clear
+**Bottom**. A top navbar replaces Home Assistant’s default top navbar. New
+bottom bars keep Home Assistant’s top bar by default. Clear
 **Keep Home Assistant’s top bar** to move the whole bar to the bottom, including
 the Menu, Back, and Overflow buttons. When a custom top bar and a custom bottom
 bar share a view, the native dashboard controls stay with the top bar.
 
 Select **Phones**, **Tablets**, or both. Under **Show on**, choose all dashboards,
-whole dashboards, or individual views and subviews. The list follows
-**In sidebar** in Home Assistant’s Dashboards settings. Each view can use one
-configured bar per position and device type.
+whole dashboards, or individual views and subviews. The list groups built-in
+and user-created dashboards, including dashboards hidden from the sidebar.
+Each view can use one configured bar per position and device type.
 
 Enable **Include Dashboard Page Links** to include the dashboard’s visible
-views. **Add Custom Link** accepts a Home Assistant destination or a path such
-as `/dashboard-cameras/garage`. Destinations with a default icon prefill the
-icon picker. Clear the icon for a text-only link. The default remains available
-in the picker’s suggestions or through **Restore default icon**, depending on
-your Home Assistant version. Choose **Default**,
-**Stacked** (icon above text), or **Icon Only**, then select **Save**.
+views. Choose **Add Custom Link** and set its **Tap behavior** to
+**Navigate**, **URL**, **Perform action**, **Assist**, or **Nothing**.
+Choose **Add interaction** to configure **Hold behavior** or **Double tap
+behavior**, or both. Each interaction has the same action choices.
+
+When you choose a Home Assistant destination for **Navigate** in **Tap behavior**,
+its default icon prefills the icon picker. Clear the icon for a text-only link.
+The default remains available in the picker’s suggestions or through **Restore
+default icon**, depending on your Home Assistant version. Links with an icon
+display the icon by default. Enable **Show icon and title** to stack the title
+below the icon. Automatically included dashboard pages follow each page’s own
+icon and title settings.
+
+Choose **Show YAML editor** to view or edit the open navbar’s configuration.
+Use **Show visual editor** to return to the form. **Save** applies the current
+draft from either editor.
 
 ## Preloaded Cameras
 

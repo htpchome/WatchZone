@@ -9,6 +9,7 @@ async function openDashboard(
   keepTop = false,
   fixedAppBar = false,
   dual = false,
+  interactions = false,
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.route("**/navbar-fixture/**", (route) =>
@@ -27,13 +28,23 @@ async function openDashboard(
           await new Promise((resolve) => setTimeout(resolve, ${delay}));
           return [{
             views: ${dual} ? ["0", "subview", "text", "footer-only"] : ["0", "subview"],
-            position: "bottom", keep_top: ${keepTop}, appearance: "stacked", automatic: true,
+            position: "bottom", keep_top: ${keepTop}, automatic: true,
             catalog_available: true,
             automatic_links: [
-              { title: "Front", path: "/navbar-fixture/0", icon: "mdi:camera", show_title: false },
+              { title: "Front", path: "/navbar-fixture/0", icon: "mdi:camera", show_title: true },
               { title: "Text only", path: "/navbar-fixture/text", icon: "", show_title: false },
             ],
             custom_links: [
+              ...(${interactions} ? [{
+                title: "Control", icon: "", tap_action: {
+                  action: "perform-action", perform_action: "light.turn_on",
+                  target: { entity_id: "light.porch" },
+                },
+                hold_action: { action: "assist", start_listening: false },
+                double_tap_action: { action: "navigate", navigation_path: "/navbar-fixture/garage" },
+              }, {
+                title: "Nothing", icon: "", tap_action: { action: "none" },
+              }] : []),
               { title: "Garage", path: "/navbar-fixture/garage", icon: "mdi:garage" },
               ...(${dual} ? [{ title: "Filtered text", path: "/navbar-fixture/text?filter=one", icon: "mdi:filter" }] : []),
               ...Array.from({length: 5}, (_, i) => ({
@@ -41,11 +52,11 @@ async function openDashboard(
               })),
             ],
           }, {
-            views: ["garage"], position: "top", appearance: "icon", automatic: false,
+            views: ["garage"], position: "top", automatic: false,
             catalog_available: true, automatic_links: [],
             custom_links: [{ title: "Detail", path: "/navbar-fixture/detail", icon: "mdi:door" }],
           }, ...(${dual} ? [{
-            views: ["0", "text"], position: "top", appearance: "default", automatic: false,
+            views: ["0", "text"], position: "top", automatic: false,
             catalog_available: true, automatic_links: [],
             custom_links: [
               { title: "Top tools", path: "/navbar-fixture/0", icon: "" },
@@ -53,6 +64,10 @@ async function openDashboard(
             ],
           }] : [])];
         };
+        host.addEventListener("hass-action", ({ detail }) => {
+          const actions = JSON.parse(document.body.dataset.haActions || "[]");
+          document.body.dataset.haActions = JSON.stringify([...actions, detail]);
+        });
         window.hassConnection = Promise.resolve({conn: {sendMessagePromise: reply}});
         await import("/src/features/dashboard-navbar/startup.ts");
         const main = document.createElement("home-assistant-main");
@@ -70,6 +85,7 @@ async function openDashboard(
               --safe-area-inset-bottom: 34px;
               --app-header-selection-bar-color: rgb(58, 142, 183);
               --app-header-background-color: rgb(248, 243, 237);
+              --ha-font-size-m: 16px;
               background: rgb(161, 105, 151);
             }
             .header { position: fixed; top: 0; width: 100%; }
@@ -149,6 +165,34 @@ async function openDashboard(
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
 }
 
+test("dispatches tap, hold, and double tap independently", async ({ page }) => {
+  await openDashboard(page, true, 0, false, false, false, true);
+  const control = page.getByRole("button", { name: "Control" });
+  const body = page.locator("body");
+
+  await control.click();
+  await expect(body).toHaveAttribute(
+    "data-ha-actions",
+    /"action":"tap".*"perform_action":"light.turn_on"/,
+  );
+  await control.click({ delay: 550 });
+  await expect(body).toHaveAttribute(
+    "data-ha-actions",
+    /"action":"hold".*"action":"assist"/,
+  );
+  await control.dblclick();
+  await expect(body).toHaveAttribute(
+    "data-ha-actions",
+    /"action":"double_tap".*"navigation_path":"\/navbar-fixture\/garage"/,
+  );
+  const actions = await body.getAttribute("data-ha-actions");
+  expect(
+    JSON.parse(actions ?? "[]").map(({ action }: { action: string }) => action),
+  ).toEqual(["tap", "hold", "double_tap"]);
+  await page.getByRole("button", { name: "Nothing" }).click();
+  await expect(body).toHaveAttribute("data-ha-actions", actions ?? "");
+});
+
 test("moves the complete native bar and follows a custom link to a different assignment", async ({
   page,
 }) => {
@@ -194,8 +238,15 @@ test("moves the complete native bar and follows a custom link to a different ass
   );
   const textOnly = page.getByRole("link", { name: "Text only", exact: true });
   await expect(textOnly.locator("ha-icon")).toHaveCount(0);
-  await expect(textOnly).toHaveCSS("font-size", "12px");
+  await expect(textOnly).toHaveCSS("font-size", "16px");
+  const iconOnly = page.getByRole("link", { name: "Garage", exact: true });
+  await expect(iconOnly.locator("ha-icon")).toHaveCount(1);
+  await expect(iconOnly).toHaveText("");
   const front = page.getByRole("link", { name: "Front", exact: true });
+  await expect(front).toHaveText("Front");
+  await expect(front.locator("ha-icon")).toHaveCount(1);
+  await expect(front).toHaveCSS("font-size", "12px");
+  await expect(front).toHaveCSS("flex-direction", "column");
   expect(
     await front.evaluate(
       (link) => getComputedStyle(link, "::after").borderTopColor,
@@ -324,7 +375,7 @@ test("custom top and bottom bars coexist and each marks only its current link", 
   );
   await expect(top.getByRole("link", { name: "Top tools" })).toHaveCSS(
     "font-size",
-    "14px",
+    "16px",
   );
   await expect(bottom.getByRole("link", { name: "Front" })).toHaveCSS(
     "font-size",
@@ -340,9 +391,9 @@ test("custom top and bottom bars coexist and each marks only its current link", 
   });
   await expect(top.locator('[aria-current="page"]')).toHaveText("Top text");
   await expect(bottom.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(bottom.locator('[aria-current="page"]')).toHaveText(
-    "Filtered text",
-  );
+  await expect(
+    bottom.getByRole("link", { name: "Filtered text" }),
+  ).toHaveAttribute("aria-current", "page");
   await page.evaluate(() => {
     history.pushState({}, "", "/navbar-fixture/footer-only");
     window.dispatchEvent(new Event("location-changed"));
@@ -435,13 +486,25 @@ test("saves a named bar for a single view and phone with a custom link", async (
           })),
         ],
       },
-      { path: "energy", title: "Energy", views: [], single_page: true },
+      {
+        path: "energy",
+        title: "Energy",
+        views: [],
+        built_in: true,
+        single_page: true,
+      },
     ],
   });
   await page.getByRole("tab", { name: "Dashboard Navbars" }).click();
   await page.getByRole("button", { name: "Add Navbar" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Phone Cameras");
   await page.getByRole("checkbox", { name: "Tablets" }).uncheck();
+  await expect(page.getByRole("group", { name: "Built-in" })).toContainText(
+    "Energy",
+  );
+  await expect(page.getByRole("group", { name: "User-created" })).toContainText(
+    "Cameras",
+  );
   await page.getByText("Cameras", { exact: true }).click();
   const whole = page.getByRole("checkbox", {
     name: "All views on this dashboard",
@@ -458,13 +521,24 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await expect(
     page.getByRole("checkbox", { name: "Keep Home Assistant’s top bar" }),
   ).toBeChecked();
-  await page.getByRole("combobox", { name: "Style" }).selectOption("stacked");
+  await expect(page.getByRole("combobox", { name: "Style" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Position" }).selectOption("top");
+  await expect(
+    page.getByText("This navbar replaces Home Assistant’s default top navbar."),
+  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Position" }).selectOption("bottom");
   await page.getByRole("button", { name: "Add Custom Link" }).click();
-  const destination = page.locator("ha-navigation-picker");
+  const destination = page.locator("ha-form").first();
   const icon = page.locator("ha-icon-picker");
   await destination.evaluate((picker) =>
     picker.dispatchEvent(
-      new CustomEvent("value-changed", { detail: { value: "/energy" } }),
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            tap_action: { action: "navigate", navigation_path: "/energy" },
+          },
+        },
+      }),
     ),
   );
   await expect(icon).toHaveJSProperty("value", "mdi:lightning-bolt");
@@ -479,7 +553,16 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await expect(icon).toHaveJSProperty("value", "mdi:lightning-bolt");
   await destination.evaluate((picker) =>
     picker.dispatchEvent(
-      new CustomEvent("value-changed", { detail: { value: "/cameras/front" } }),
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            tap_action: {
+              action: "navigate",
+              navigation_path: "/cameras/front",
+            },
+          },
+        },
+      }),
     ),
   );
   await icon.evaluate((picker) =>
@@ -504,8 +587,18 @@ test("saves a named bar for a single view and phone with a custom link", async (
     page.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCSS("border-radius", "20px");
   await page.getByRole("button", { name: "Front /cameras/front" }).click();
-  await expect(destination).toHaveJSProperty("value", "/cameras/front");
+  await expect(destination).toHaveJSProperty("data", {
+    tap_action: { action: "navigate", navigation_path: "/cameras/front" },
+  });
   await expect(icon).toHaveJSProperty("value", "mdi:garage");
+  const showTitle = page.getByRole("checkbox", { name: "Show icon and title" });
+  await expect(showTitle).not.toBeChecked();
+  await showTitle.check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Navbar settings saved.")).toBeVisible();
+  await row.getByRole("button").click();
+  await page.getByRole("button", { name: "Front /cameras/front" }).click();
+  await expect(showTitle).toBeChecked();
   await expect(
     page.getByRole("textbox", { name: "Label (optional)" }),
   ).toHaveValue("Front");
@@ -537,7 +630,6 @@ test("identifies the existing navbar and scope while configuring an overlap", as
         all_dashboards: false,
         assignments: [{ dashboard: "security", view: "path:front" }],
         position: "bottom",
-        appearance: "default",
         automatic: true,
         links: [],
       },
@@ -567,4 +659,87 @@ test("identifies the existing navbar and scope while configuring an overlap", as
   await expect(
     page.getByRole("listitem").filter({ hasText: "Second bar" }),
   ).toContainText("Top");
+});
+
+test("adds optional interactions and keeps valid YAML edits in the navbar draft", async ({
+  page,
+}) => {
+  await openAdministration(page);
+  await page.getByRole("tab", { name: "Dashboard Navbars" }).click();
+  await page.getByRole("button", { name: "Add Navbar" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Quick actions");
+  await page.getByRole("radio", { name: "All dashboards" }).check();
+  await page.getByRole("button", { name: "Add Custom Link" }).click();
+  await expect(page.locator("ha-form")).toHaveCount(1);
+  const add = page.locator("ha-button").filter({ hasText: "Add interaction" });
+  await add.click();
+  await page.locator("ha-button").filter({ hasText: "Hold behavior" }).click();
+  await add.click();
+  await page
+    .locator("ha-button")
+    .filter({ hasText: "Double tap behavior" })
+    .click();
+  await expect(page.locator("ha-form")).toHaveCount(3);
+  await expect(add).toHaveCount(0);
+  const hold = page.locator("ha-form").nth(1);
+  await expect(hold).toHaveJSProperty("data", {
+    hold_action: { action: "none" },
+  });
+
+  await page.getByRole("button", { name: "Show YAML editor" }).click();
+  const yaml = page.locator("ha-yaml-editor");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await yaml.evaluate((editor) =>
+    editor.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { isValid: false, errorMsg: "Invalid YAML" },
+      }),
+    ),
+  );
+  await expect(page.getByRole("alert")).toHaveText("Invalid YAML");
+  await expect(save).toBeDisabled();
+  await yaml.evaluate((editor) => {
+    const draft = (
+      editor as HTMLElement & { defaultValue: Record<string, unknown> }
+    ).defaultValue;
+    editor.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: {
+          isValid: true,
+          value: {
+            ...draft,
+            name: "Edited quick actions",
+            links: [
+              {
+                title: "Voice",
+                icon: "mdi:microphone",
+                tap_action: { action: "assist" },
+                hold_action: { action: "none" },
+                double_tap_action: {
+                  action: "url",
+                  url_path: "https://www.home-assistant.io/",
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+  });
+  await page.getByRole("button", { name: "Show visual editor" }).click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Edited quick actions",
+  );
+  await page.getByRole("button", { name: "Voice" }).click();
+  await expect(page.locator("ha-form")).toHaveCount(3);
+  await expect(page.locator("ha-form").nth(2)).toHaveJSProperty("data", {
+    double_tap_action: {
+      action: "url",
+      url_path: "https://www.home-assistant.io/",
+    },
+  });
+  await save.click();
+  await expect(
+    page.getByRole("button", { name: /Edited quick actions/ }),
+  ).toBeVisible();
 });

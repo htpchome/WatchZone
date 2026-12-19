@@ -1,5 +1,6 @@
 """Store dashboard bars and resolve the layout for a dashboard and device."""
 
+import re
 from typing import Literal, NotRequired, TypedDict, cast
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
@@ -10,12 +11,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ..const import CONF_DASHBOARD_NAVBARS
-from .lovelace import Dashboard, View, async_views, dashboards, valid_segment
+from .lovelace import Dashboard, View, async_views, dashboards
 
 type Device = Literal["phone", "tablet"]
 
 # Home Assistant's Dashboards settings also lists these generated panels.
-_BUILT_IN_DASHBOARDS = {"home", "light", "security", "climate", "energy", "maintenance"}
+_BUILT_IN_DASHBOARDS = ("home", "light", "security", "climate", "energy", "maintenance")
 
 
 class Assignment(TypedDict):
@@ -23,14 +24,21 @@ class Assignment(TypedDict):
     view: str | None
 
 
+class LinkAction(TypedDict):
+    action: Literal["navigate", "url", "perform-action", "assist", "none"]
+    navigation_path: NotRequired[str]
+    url_path: NotRequired[str]
+    perform_action: NotRequired[str]
+
+
 class Link(TypedDict):
     title: str
-    path: str
+    path: NotRequired[str]
+    tap_action: NotRequired[LinkAction]
+    hold_action: NotRequired[LinkAction]
+    double_tap_action: NotRequired[LinkAction]
     icon: str
-
-
-class ViewLink(Link):
-    show_title: bool
+    show_title: NotRequired[bool]
 
 
 class Navbar(TypedDict):
@@ -41,7 +49,6 @@ class Navbar(TypedDict):
     assignments: list[Assignment]
     position: Literal["top", "bottom"]
     keep_top: NotRequired[bool]
-    appearance: Literal["default", "stacked", "icon"]
     automatic: bool
     links: list[Link]
 
@@ -67,25 +74,40 @@ class StaleNavbars(InvalidNavbar):
 def settings(entry: ConfigEntry) -> NavbarSettings:
     saved = entry.options.get(CONF_DASHBOARD_NAVBARS)
     if isinstance(saved, dict) and saved.get("version") == 1:
-        return cast(NavbarSettings, saved)
+        current = cast(NavbarSettings, saved)
+        if not any("appearance" in bar for bar in current["bars"]):
+            return current
+        bars = []
+        for bar in current["bars"]:
+            if "appearance" not in bar:
+                bars.append(bar)
+                continue
+            migrated = dict(bar)
+            show_title = migrated.pop("appearance") != "icon"
+            migrated["links"] = [
+                {**link, "show_title": link.get("show_title", show_title)}
+                for link in bar["links"]
+            ]
+            bars.append(cast(Navbar, migrated))
+        return {**current, "bars": bars}
     return {"version": 1, "revision": 0, "bars": []}
 
 
-def _sidebar_dashboards(hass: HomeAssistant) -> dict[str, Dashboard]:
+def _navbar_dashboards(hass: HomeAssistant) -> dict[str, Dashboard]:
     panels = hass.data.get(DATA_PANELS, {})
     overrides = hass.data.get(DATA_PANELS_CONFIG, {})
-    result = {}
-    for path, panel in panels.items():
-        if not valid_segment(path) or (
-            panel.component_name != "lovelace" and path not in _BUILT_IN_DASHBOARDS
-        ):
-            continue
-        if path == "lovelace" and not panel.config and not panel.sidebar_title:
-            # HA also registers a compatibility route without a dashboard.
+    result = dashboards(hass)
+    if (
+        (legacy := panels.get("lovelace"))
+        and not legacy.config
+        and not legacy.sidebar_title
+    ):
+        # HA registers this route for compatibility even without a dashboard.
+        result.pop("lovelace", None)
+    for path in _BUILT_IN_DASHBOARDS:
+        if (panel := panels.get(path)) is None:
             continue
         config = overrides.get(path, {})
-        if not config.get("show_in_sidebar", panel.show_in_sidebar):
-            continue
         result[path] = Dashboard(
             path,
             config.get("title", panel.sidebar_title) or path,
@@ -111,6 +133,7 @@ async def async_catalog(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, ob
             {
                 "path": dashboard.path,
                 "title": dashboard.title,
+                "built_in": dashboard.path in _BUILT_IN_DASHBOARDS,
                 "single_page": dashboard.path in _BUILT_IN_DASHBOARDS,
                 "views": [
                     {
@@ -122,7 +145,7 @@ async def async_catalog(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, ob
                     for view in await async_views(hass, dashboard) or ()
                 ],
             }
-            for dashboard in _sidebar_dashboards(hass).values()
+            for dashboard in _navbar_dashboards(hass).values()
         ],
     }
 
@@ -151,6 +174,32 @@ def _link_target(path: str) -> tuple[str, str]:
     ):
         raise InvalidNavbar("Invalid Home Assistant path")
     return decoded[1:].split("/", 1)[0], decoded.rstrip("/")
+
+
+def _validate_action(action: LinkAction) -> None:
+    match action["action"]:
+        case "navigate":
+            _link_target(action.get("navigation_path", ""))
+        case "url":
+            path = action.get("url_path", "")
+            try:
+                url = urlsplit(path)
+                if (
+                    url.scheme in {"http", "https"}
+                    and url.hostname
+                    and url.username is None
+                    and "\\" not in path
+                    and not any(ord(char) <= 32 for char in path)
+                ):
+                    return
+            except ValueError:
+                pass
+            raise InvalidNavbar("Enter a valid HTTP or HTTPS URL")
+        case "perform-action":
+            if not re.fullmatch(
+                r"[a-z0-9_]+\.[a-z0-9_]+", action.get("perform_action", "")
+            ):
+                raise InvalidNavbar("Choose a Home Assistant action")
 
 
 def _overlap(first: Navbar, second: Navbar) -> bool:
@@ -193,11 +242,19 @@ async def async_save(
         if len(set(targets)) != len(targets):
             raise InvalidNavbar("Choose each dashboard or view only once")
         for link in bar["links"]:
-            _link_target(link["path"])
+            if tap := link.get("tap_action"):
+                if "path" in link:
+                    raise InvalidNavbar("Choose one tap action")
+                _validate_action(tap)
+            else:
+                _link_target(link.get("path", ""))
+            for action in (link.get("hold_action"), link.get("double_tap_action")):
+                if action is not None:
+                    _validate_action(action)
         if not bar["automatic"] and not bar["links"]:
             raise InvalidNavbar("Add a custom link or enable automatic links")
 
-        available = _sidebar_dashboards(hass)
+        available = _navbar_dashboards(hass)
         previous_targets = (
             {(a["dashboard"], a["view"]) for a in previous["assignments"]}
             if previous
@@ -240,7 +297,7 @@ async def async_layouts(
     dashboard_path: str,
     device: Device,
 ) -> list[dict[str, object]]:
-    available = _sidebar_dashboards(hass)
+    available = _navbar_dashboards(hass)
     dashboard = available.get(dashboard_path)
     if dashboard is None or (dashboard.require_admin and not user.is_admin):
         return []
@@ -258,7 +315,7 @@ async def async_layouts(
         return []
     views = await async_views(hass, dashboard)
     if settings(entry)["revision"] != config["revision"] or (
-        _sidebar_dashboards(hass).get(dashboard_path) != dashboard
+        _navbar_dashboards(hass).get(dashboard_path) != dashboard
     ):
         return []
     visible = [view for view in views or () if view.visible_to(user.id)]
@@ -267,7 +324,7 @@ async def async_layouts(
     if default_view is not None:
         view_aliases[""] = default_view.path
     automatic = [
-        ViewLink(title=v.title, path=v.path, icon=v.icon, show_title=v.show_title)
+        Link(title=v.title, path=v.path, icon=v.icon, show_title=v.show_title)
         for v in visible
         if not v.subview
     ]
@@ -293,11 +350,10 @@ async def async_layouts(
         if views is None and dashboard_path in _BUILT_IN_DASHBOARDS:
             path = f"/{dashboard_path}"
             dashboard_links = [
-                ViewLink(
+                Link(
                     title=dashboard.title,
                     path=path,
                     icon=_panel_icons(hass).get(path, ""),
-                    show_title=True,
                 )
             ]
         layouts.append(
@@ -306,7 +362,6 @@ async def async_layouts(
                 "view_aliases": view_aliases,
                 "position": bar["position"],
                 "keep_top": keep_top,
-                "appearance": bar["appearance"],
                 "automatic": bar["automatic"],
                 "automatic_links": dashboard_links if bar["automatic"] else [],
                 "custom_links": custom,
@@ -329,32 +384,49 @@ async def _visible_links(
     panels = hass.data.get(DATA_PANELS, {})
     overrides = hass.data.get(DATA_PANELS_CONFIG, {})
     cached = {current_dashboard: current_views}
-    permitted = []
-    for link in links:
+
+    async def can_navigate(path: str) -> bool:
         try:
-            panel_path, target = _link_target(link["path"])
+            panel_path, target = _link_target(path)
         except InvalidNavbar:
-            continue
+            return False
         panel = panels.get(panel_path)
         if (
             panel is not None
             and not user.is_admin
             and overrides.get(panel_path, {}).get("require_admin", panel.require_admin)
         ):
-            continue
-        dashboard = directory.get(panel_path)
-        if dashboard is not None and target != f"/{panel_path}":
-            if panel_path not in cached:
-                cached[panel_path] = await async_views(hass, dashboard)
-            views = cached[panel_path]
-            if views is not None and not any(
-                (
-                    unquote(view.path) == target
-                    or f"/{panel_path}/{view.index}" == target
-                )
-                and view.visible_to(user.id)
-                for view in views
-            ):
+            return False
+        if panel_path not in directory or target == f"/{panel_path}":
+            return True
+        if panel_path not in cached:
+            cached[panel_path] = await async_views(hass, directory[panel_path])
+        views = cached[panel_path]
+        return views is None or any(
+            (unquote(view.path) == target or f"/{panel_path}/{view.index}" == target)
+            and view.visible_to(user.id)
+            for view in views
+        )
+
+    async def action_visible(action: LinkAction | None) -> bool:
+        return (
+            action is None
+            or action["action"] != "navigate"
+            or await can_navigate(action.get("navigation_path", ""))
+        )
+
+    permitted = []
+    for link in links:
+        tap = link.get("tap_action")
+        if tap is None:
+            if not await can_navigate(link.get("path", "")):
                 continue
-        permitted.append(link)
+        elif not await action_visible(tap):
+            continue
+        visible = link.copy()
+        if not await action_visible(link.get("hold_action")):
+            visible.pop("hold_action", None)
+        if not await action_visible(link.get("double_tap_action")):
+            visible.pop("double_tap_action", None)
+        permitted.append(visible)
     return permitted

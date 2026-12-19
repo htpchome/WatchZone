@@ -4,9 +4,12 @@ import { guard } from "lit/directives/guard.js";
 
 import {
   fetchNavbarCatalog,
+  navbarActionTypes,
+  navbarDraft,
+  navbarNavigationPath,
   saveNavbar,
   type Navbar,
-  type NavbarAppearance,
+  type NavbarAction,
   type NavbarAssignment,
   type NavbarCatalog,
   type NavbarDevice,
@@ -32,10 +35,111 @@ const newBar: Navbar = {
   assignments: [],
   position: "bottom",
   keep_top: true,
-  appearance: "default",
   automatic: true,
   links: [],
 };
+
+const actionSelector = { ui_action: { actions: navbarActionTypes } };
+const tapSchema = [
+  { name: "tap_action", required: true, selector: actionSelector },
+];
+const optionalInteractions = ["hold_action", "double_tap_action"] as const;
+type OptionalInteraction = (typeof optionalInteractions)[number];
+const interactionSchemas = {
+  tap_action: tapSchema,
+  hold_action: [
+    { name: "hold_action", required: true, selector: actionSelector },
+  ],
+  double_tap_action: [
+    { name: "double_tap_action", required: true, selector: actionSelector },
+  ],
+};
+const emptyAction: NavbarAction = { action: "navigate" };
+
+function completeAction(action: NavbarAction): boolean {
+  switch (action.action) {
+    case "navigate": {
+      const path = action.navigation_path ?? "";
+      return (
+        path.startsWith("/") && !path.startsWith("//") && path.length <= 512
+      );
+    }
+    case "url": {
+      const path = action.url_path ?? "";
+      try {
+        const url = new URL(path);
+        return (
+          /^https?:\/\//iu.test(path) &&
+          !!url.hostname &&
+          !url.username &&
+          !url.password &&
+          !/[\s\\]/u.test(path) &&
+          path.length <= 2048
+        );
+      } catch {
+        return false;
+      }
+    }
+    case "perform-action":
+      return /^[a-z0-9_]+\.[a-z0-9_]+$/u.test(action.perform_action ?? "");
+    case "assist":
+    case "none":
+      return true;
+  }
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+function yamlAction(value: unknown): boolean {
+  return (
+    record(value) &&
+    navbarActionTypes.some((action) => action === value.action) &&
+    ["navigation_path", "url_path", "perform_action", "pipeline_id"].every(
+      (key) => value[key] === undefined || typeof value[key] === "string",
+    )
+  );
+}
+
+function isYamlNavbar(value: unknown): value is Omit<Navbar, "id"> {
+  return (
+    record(value) &&
+    typeof value.name === "string" &&
+    (value.position === "top" || value.position === "bottom") &&
+    (value.keep_top === undefined || typeof value.keep_top === "boolean") &&
+    typeof value.automatic === "boolean" &&
+    typeof value.all_dashboards === "boolean" &&
+    Array.isArray(value.devices) &&
+    value.devices.every(
+      (device) => device === "phone" || device === "tablet",
+    ) &&
+    Array.isArray(value.assignments) &&
+    value.assignments.every(
+      (assignment: unknown) =>
+        record(assignment) &&
+        typeof assignment.dashboard === "string" &&
+        (assignment.view === null || typeof assignment.view === "string"),
+    ) &&
+    Array.isArray(value.links) &&
+    value.links.every(
+      (link: unknown) =>
+        record(link) &&
+        typeof link.title === "string" &&
+        typeof link.icon === "string" &&
+        (link.path === undefined || typeof link.path === "string") &&
+        (link.show_title === undefined ||
+          typeof link.show_title === "boolean") &&
+        (["tap_action", ...optionalInteractions] as const).every(
+          (key) => link[key] === undefined || yamlAction(link[key]),
+        ),
+    )
+  );
+}
 
 class DashboardNavbarPanel extends LitElement {
   public static properties = {
@@ -47,6 +151,9 @@ class DashboardNavbarPanel extends LitElement {
     _busy: { state: true },
     _message: { state: true },
     _editingLink: { state: true },
+    _choosingInteraction: { state: true },
+    _yamlDefault: { state: true },
+    _yamlError: { state: true },
   };
 
   public static styles = [
@@ -63,6 +170,9 @@ class DashboardNavbarPanel extends LitElement {
   private _generation = 0;
   private _busy = false;
   private _editingLink?: number;
+  private _choosingInteraction = false;
+  private _yamlDefault?: Omit<Navbar, "id">;
+  private _yamlError?: string;
   private _message?:
     "saved" | "loadFailed" | "saveFailed" | "overlap" | "stale";
 
@@ -84,7 +194,7 @@ class DashboardNavbarPanel extends LitElement {
     this._generation++;
     this._catalog = undefined;
     this._draft = undefined;
-    this._editingLink = undefined;
+    this._resetEditorMode();
     this._dismissDelete();
     this._message = undefined;
     this._busy = false;
@@ -196,7 +306,7 @@ class DashboardNavbarPanel extends LitElement {
     dashboard: NavbarCatalog["dashboards"][number],
   ): string {
     return (
-      (dashboard.single_page &&
+      (dashboard.built_in &&
         this.hass?.localize?.(`panel.${dashboard.title}`)) ||
       dashboard.title
     );
@@ -246,13 +356,17 @@ class DashboardNavbarPanel extends LitElement {
     const conflict = this._conflict(draft, catalog);
     const canSave =
       !conflict &&
+      !this._yamlError &&
       draft.name.trim() &&
       draft.devices.length &&
       (draft.all_dashboards || draft.assignments.length) &&
       (draft.automatic || draft.links.length) &&
       draft.links.every(
-        ({ path }) =>
-          path.startsWith("/") && !path.startsWith("//") && path.length <= 512,
+        (link) =>
+          completeAction(this._tapAction(link)) &&
+          optionalInteractions.every(
+            (key) => !link[key] || completeAction(link[key]),
+          ),
       );
     return html`
       <form
@@ -261,20 +375,49 @@ class DashboardNavbarPanel extends LitElement {
           if (canSave) void this._save(draft);
         }}
       >
-        <div class="name-field">
-          <label
-            >${t("dashboard_navbar.name")}
-            <input
-              ?disabled=${this._busy}
-              required
-              maxlength="80"
-              .value=${live(draft.name)}
-              @input=${(event: Event) => this._patch({ name: (event.target as HTMLInputElement).value })}
-            />
-          </label>
+        <div class="editor-mode">
+          <button
+            type="button"
+            class="wzc-button"
+            ?disabled=${this._busy || !!this._yamlError}
+            @click=${this._toggleYaml}
+          >
+            ${t(this._yamlDefault ? "dashboard_navbar.showVisualEditor" : "dashboard_navbar.showYamlEditor")}
+          </button>
         </div>
-        ${this._renderAssignments(draft, catalog, conflict)}
-        ${this._renderAppearance(draft)} ${this._renderLinks(draft)}
+        ${
+          this._yamlDefault
+            ? html`
+                <ha-yaml-editor
+                  .defaultValue=${this._yamlDefault}
+                  .requireMapping=${true}
+                  .readOnly=${this._busy}
+                  .disableFullscreen=${true}
+                  @value-changed=${this._onYamlChange}
+                  @editor-save=${() => {
+                    if (canSave) void this._save(draft);
+                  }}
+                ></ha-yaml-editor>
+                ${this._yamlError ? html`<p class="error" role="alert">${this._yamlError}</p>` : nothing}
+                ${conflict ? html`<p class="error" role="alert">${conflict}</p>` : nothing}
+              `
+            : html`
+                <div class="name-field">
+                  <label
+                    >${t("dashboard_navbar.name")}
+                    <input
+                      ?disabled=${this._busy}
+                      required
+                      maxlength="80"
+                      .value=${live(draft.name)}
+                      @input=${(event: Event) => this._patch({ name: (event.target as HTMLInputElement).value })}
+                    />
+                  </label>
+                </div>
+                ${this._renderAssignments(draft, catalog, conflict)}
+                ${this._renderAppearance(draft)} ${this._renderLinks(draft)}
+              `
+        }
         <div class="actions">
           <button
             class="wzc-button primary"
@@ -357,56 +500,24 @@ class DashboardNavbarPanel extends LitElement {
         ${conflict ? html`<p class="conflict" role="alert">${conflict}</p>` : nothing}
         ${
           !draft.all_dashboards
-            ? catalog.dashboards.map((dashboard) => {
-                const whole = draft.assignments.some(
-                  (a) => a.dashboard === dashboard.path && a.view === null,
+            ? [true, false].map((builtIn) => {
+                const dashboards = catalog.dashboards.filter(
+                  (dashboard) => (dashboard.built_in === true) === builtIn,
                 );
-                const count = whole
-                  ? dashboard.views.length ||
-                    Number(dashboard.single_page === true)
-                  : draft.assignments.filter(
-                      (a) => a.dashboard === dashboard.path,
-                    ).length;
-                return html`<details>
-                  <summary>
-                    ${this._dashboardTitle(dashboard)}${count ? ` (${count})` : ""}
-                  </summary>
-                  <div class="dashboard-views">
-                    ${this._checkbox(
-                      t("dashboard_navbar.wholeDashboard"),
-                      whole,
-                      (checked) =>
-                        this._assign(
-                          { dashboard: dashboard.path, view: null },
-                          checked,
-                        ),
-                    )}
-                    ${
-                      !whole && dashboard.views.length
-                        ? html`<div class="views">
-                            ${dashboard.views.map((view) =>
-                              this._checkbox(
-                                view.title,
-                                draft.assignments.some(
-                                  (a) =>
-                                    a.dashboard === dashboard.path &&
-                                    a.view === view.id,
-                                ),
-                                (checked) =>
-                                  this._assign(
-                                    {
-                                      dashboard: dashboard.path,
-                                      view: view.id,
-                                    },
-                                    checked,
-                                  ),
-                              ),
-                            )}
-                          </div>`
-                        : nothing
-                    }
-                  </div>
-                </details>`;
+                if (!dashboards.length) return nothing;
+                const title = t(
+                  builtIn
+                    ? "dashboard_navbar.builtIn"
+                    : "dashboard_navbar.userCreated",
+                );
+                return html`<div
+                  class="dashboard-section"
+                  role="group"
+                  aria-label=${title}
+                >
+                  <h3>${title}</h3>
+                  ${dashboards.map((dashboard) => this._renderDashboardAssignment(draft, dashboard))}
+                </div>`;
               })
             : nothing
         }
@@ -439,12 +550,61 @@ class DashboardNavbarPanel extends LitElement {
     `;
   }
 
+  private _renderDashboardAssignment(
+    draft: Navbar,
+    dashboard: NavbarCatalog["dashboards"][number],
+  ) {
+    const t = this.localize;
+    const whole = draft.assignments.some(
+      (a) => a.dashboard === dashboard.path && a.view === null,
+    );
+    const count = whole
+      ? dashboard.views.length || Number(dashboard.single_page === true)
+      : draft.assignments.filter((a) => a.dashboard === dashboard.path).length;
+    return html`<details>
+      <summary>
+        ${this._dashboardTitle(dashboard)}${count ? ` (${count})` : ""}
+      </summary>
+      <div class="dashboard-views">
+        ${this._checkbox(
+          t("dashboard_navbar.wholeDashboard"),
+          whole,
+          (checked) =>
+            this._assign({ dashboard: dashboard.path, view: null }, checked),
+        )}
+        ${
+          !whole && dashboard.views.length
+            ? html`<div class="views">
+                ${dashboard.views.map((view) =>
+                  this._checkbox(
+                    view.title,
+                    draft.assignments.some(
+                      (a) =>
+                        a.dashboard === dashboard.path && a.view === view.id,
+                    ),
+                    (checked) =>
+                      this._assign(
+                        {
+                          dashboard: dashboard.path,
+                          view: view.id,
+                        },
+                        checked,
+                      ),
+                  ),
+                )}
+              </div>`
+            : nothing
+        }
+      </div>
+    </details>`;
+  }
+
   private _renderAppearance(draft: Navbar) {
     const t = this.localize;
     return html`
       <fieldset class="settings-group" ?disabled=${this._busy}>
         <legend>${t("dashboard_navbar.appearance")}</legend>
-        <div class="fields">
+        <div class="name-field">
           <label
             >${t("dashboard_navbar.position")}
             <select
@@ -459,21 +619,6 @@ class DashboardNavbarPanel extends LitElement {
               <option value="bottom">${t("dashboard_navbar.bottom")}</option>
             </select>
           </label>
-          <label
-            >${t("dashboard_navbar.layout")}
-            <select
-              .value=${live(draft.appearance)}
-              @change=${(event: Event) =>
-                this._patch({
-                  appearance: (event.target as HTMLSelectElement)
-                    .value as NavbarAppearance,
-                })}
-            >
-              <option value="default">${t("dashboard_navbar.default")}</option>
-              <option value="stacked">${t("dashboard_navbar.stacked")}</option>
-              <option value="icon">${t("dashboard_navbar.iconOnly")}</option>
-            </select>
-          </label>
         </div>
         ${
           draft.position === "bottom"
@@ -484,7 +629,7 @@ class DashboardNavbarPanel extends LitElement {
                   (checked) => this._patch({ keep_top: checked }),
                 )} <small>${t("dashboard_navbar.keepTopHelp")}</small>
               </div>`
-            : nothing
+            : html`<small>${t("dashboard_navbar.replaceTopHelp")}</small>`
         }
       </fieldset>
     `;
@@ -509,15 +654,16 @@ class DashboardNavbarPanel extends LitElement {
                 aria-expanded=${String(this._editingLink === index)}
                 ?disabled=${this._busy}
                 @click=${() => {
+                  this._choosingInteraction = false;
                   this._editingLink =
                     this._editingLink === index ? undefined : index;
                 }}
               >
                 <span>
                   <strong
-                    >${link.title || this._destinationName(link.path) || t("dashboard_navbar.newLink")}</strong
+                    >${link.title || this._linkLabel(link) || t("dashboard_navbar.newLink")}</strong
                   >
-                  ${link.path ? html`<small>${link.path}</small>` : nothing}
+                  ${this._actionDetail(link) ? html`<small>${this._actionDetail(link)}</small>` : nothing}
                 </span>
                 ${link.icon ? html`<ha-icon .icon=${link.icon} aria-hidden="true"></ha-icon>` : nothing}
                 <span class="chevron" aria-hidden="true"></span>
@@ -526,33 +672,29 @@ class DashboardNavbarPanel extends LitElement {
                 this._editingLink === index
                   ? html`
                       <div class="link-edit">
-                        <ha-navigation-picker
-                          .hass=${this.hass}
-                          .label=${t("dashboard_navbar.link_path")}
-                          .value=${live(link.path)}
-                          .disabled=${this._busy}
-                          .required=${true}
-                          @value-changed=${(
-                            event: CustomEvent<{ value?: string }>,
-                          ) =>
-                            this._setLink(
-                              index,
-                              "path",
-                              event.detail.value ?? "",
-                            )}
-                        ></ha-navigation-picker>
+                        ${this._renderInteractions(link, index)}
                         <div class="fields">
                           <label>
                             ${t("dashboard_navbar.link_title")}
                             <input
                               maxlength="80"
                               .value=${live(link.title)}
-                              placeholder=${this._destinationName(link.path)}
-                              @input=${(event: Event) => this._setLink(index, "title", (event.target as HTMLInputElement).value)}
+                              placeholder=${this._linkLabel(link)}
+                              @input=${(event: Event) => this._setLink(index, { title: (event.target as HTMLInputElement).value })}
                             />
                           </label>
                           ${this._renderLinkIcon(link, index)}
                         </div>
+                        ${
+                          link.icon
+                            ? this._checkbox(
+                                t("dashboard_navbar.showIconAndTitle"),
+                                link.show_title === true,
+                                (checked) =>
+                                  this._setLink(index, { show_title: checked }),
+                              )
+                            : nothing
+                        }
                         <div class="actions">
                           ${
                             draft.links.length > 1
@@ -603,9 +745,13 @@ class DashboardNavbarPanel extends LitElement {
             class="wzc-button"
             ?disabled=${draft.links.length >= 40}
             @click=${() => {
+              this._choosingInteraction = false;
               this._editingLink = draft.links.length;
               this._patch({
-                links: [...draft.links, { title: "", path: "", icon: "" }],
+                links: [
+                  ...draft.links,
+                  { title: "", icon: "", tap_action: emptyAction },
+                ],
               });
             }}
           >
@@ -616,9 +762,140 @@ class DashboardNavbarPanel extends LitElement {
     `;
   }
 
+  private _tapAction(link: NavbarLink): NavbarAction {
+    return (
+      link.tap_action ?? { action: "navigate", navigation_path: link.path }
+    );
+  }
+
+  private _renderInteractions(link: NavbarLink, index: number) {
+    const t = this.localize;
+    const labels = {
+      tap_action: t("dashboard_navbar.tapAction"),
+      hold_action: t("dashboard_navbar.holdAction"),
+      double_tap_action: t("dashboard_navbar.doubleTapAction"),
+    };
+    const addable = optionalInteractions.filter((key) => !link[key]);
+    const renderAction = (
+      key: keyof typeof labels,
+      action: NavbarAction,
+    ) => html`
+      <ha-form
+        .hass=${this.hass}
+        .data=${{ [key]: action }}
+        .schema=${interactionSchemas[key]}
+        .disabled=${this._busy}
+        .computeLabel=${() => labels[key]}
+        @value-changed=${(
+          event: CustomEvent<{
+            value: Partial<Record<keyof typeof labels, NavbarAction>>;
+          }>,
+        ) => {
+          const next = event.detail.value[key] ?? emptyAction;
+          this._setLink(
+            index,
+            key === "tap_action"
+              ? { tap_action: next, path: undefined }
+              : { [key]: next },
+          );
+        }}
+      ></ha-form>
+    `;
+    return html`
+      ${renderAction("tap_action", this._tapAction(link))}
+      ${optionalInteractions.map((key) => {
+        const action = link[key];
+        return action
+          ? html`
+              ${renderAction(key, action)}
+              <ha-button
+                class="remove-interaction"
+                type="button"
+                appearance="plain"
+                variant="brand"
+                size="s"
+                aria-label=${t("dashboard_navbar.removeInteraction", { interaction: labels[key] })}
+                @click=${() => this._setLink(index, { [key]: undefined })}
+              >
+                ${t("dashboard_navbar.remove")}
+              </ha-button>
+            `
+          : nothing;
+      })}
+      ${
+        addable.length
+          ? html`
+              <div class="add-interaction">
+                <ha-button
+                  type="button"
+                  appearance="filled"
+                  variant="brand"
+                  size="s"
+                  aria-expanded=${String(this._choosingInteraction)}
+                  @click=${() => {
+                    this._choosingInteraction = !this._choosingInteraction;
+                  }}
+                >
+                  <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                  ${t("dashboard_navbar.addInteraction")}
+                </ha-button>
+                ${
+                  this._choosingInteraction
+                    ? addable.map(
+                        (key: OptionalInteraction) => html`
+                          <ha-button
+                            type="button"
+                            appearance="plain"
+                            variant="neutral"
+                            size="s"
+                            @click=${() => {
+                              this._choosingInteraction = false;
+                              this._setLink(index, {
+                                [key]: { action: "none" },
+                              });
+                            }}
+                          >
+                            ${labels[key]}
+                          </ha-button>
+                        `,
+                      )
+                    : nothing
+                }
+              </div>
+            `
+          : nothing
+      }
+    `;
+  }
+
+  private _actionDetail(link: NavbarLink): string {
+    const action = this._tapAction(link);
+    switch (action.action) {
+      case "navigate":
+        return action.navigation_path ?? "";
+      case "url":
+        return action.url_path ?? "";
+      case "perform-action":
+        return action.perform_action ?? "";
+      case "assist":
+      case "none":
+        return "";
+    }
+  }
+
+  private _linkLabel(link: NavbarLink): string {
+    const path = navbarNavigationPath(link);
+    if (path) return this._destinationName(path);
+    if (link.tap_action?.action === "assist")
+      return this.localize("dashboard_navbar.assist");
+    if (link.tap_action?.action === "none")
+      return this.localize("dashboard_navbar.noAction");
+    return this._actionDetail(link).slice(0, 80);
+  }
+
   private _renderLinkIcon(link: NavbarLink, index: number) {
     const t = this.localize;
-    const defaultIcon = this._destinationIcon(link.path);
+    const defaultIcon = this._destinationIcon(navbarNavigationPath(link));
     const picker = customElements.get("ha-icon-picker");
     const supportsSuggestions = picker && "suggestedIcons" in picker.prototype;
     return html`<div class="link-icon">
@@ -629,7 +906,7 @@ class DashboardNavbarPanel extends LitElement {
         .suggestedIcons=${guard([defaultIcon], () => (defaultIcon ? [defaultIcon] : undefined))}
         .disabled=${this._busy}
         @value-changed=${(event: CustomEvent<{ value?: string }>) =>
-          this._setLink(index, "icon", event.detail.value ?? "")}
+          this._setLink(index, { icon: event.detail.value ?? "" })}
       ></ha-icon-picker>
       ${
         defaultIcon && defaultIcon !== link.icon && !supportsSuggestions
@@ -637,7 +914,7 @@ class DashboardNavbarPanel extends LitElement {
               class="wzc-button"
               type="button"
               ?disabled=${this._busy}
-              @click=${() => this._setLink(index, "icon", defaultIcon)}
+              @click=${() => this._setLink(index, { icon: defaultIcon })}
             >
               ${t("dashboard_navbar.restoreIcon")}
             </button>`
@@ -662,14 +939,14 @@ class DashboardNavbarPanel extends LitElement {
 
   private _open(bar: Navbar): void {
     this._draft = bar;
-    this._editingLink = undefined;
+    this._resetEditorMode();
     this._message = undefined;
   }
 
   private readonly _close = (): void => {
     this._dismissDelete();
     this._draft = undefined;
-    this._editingLink = undefined;
+    this._resetEditorMode();
     this._message = undefined;
   };
 
@@ -716,15 +993,17 @@ class DashboardNavbarPanel extends LitElement {
     this._patch({ assignments });
   }
 
-  private _setLink(index: number, key: keyof NavbarLink, value: string): void {
+  private _setLink(index: number, change: Partial<NavbarLink>): void {
     const links = this._draft?.links.map((link, i) => {
-      if (i !== index || link[key] === value) return link;
-      const updated = { ...link, [key]: value };
+      if (i !== index) return link;
+      const updated = { ...link, ...change };
+      const previousPath = navbarNavigationPath(link);
+      const nextPath = navbarNavigationPath(updated);
       if (
-        key === "path" &&
-        (!link.icon || link.icon === this._destinationIcon(link.path))
+        nextPath !== previousPath &&
+        (!link.icon || link.icon === this._destinationIcon(previousPath))
       )
-        updated.icon = this._destinationIcon(value);
+        updated.icon = this._destinationIcon(nextPath);
       return updated;
     });
     if (links) this._patch({ links });
@@ -764,9 +1043,52 @@ class DashboardNavbarPanel extends LitElement {
     const [link] = links.splice(index, 1);
     if (!link) return;
     links.splice(index + offset, 0, link);
+    this._choosingInteraction = false;
     this._editingLink = index + offset;
     this._patch({ links });
   }
+
+  private _resetEditorMode(): void {
+    this._editingLink = undefined;
+    this._choosingInteraction = false;
+    this._yamlDefault = undefined;
+    this._yamlError = undefined;
+  }
+
+  private readonly _toggleYaml = (): void => {
+    if (!this._draft || this._yamlError) return;
+    if (this._yamlDefault) {
+      this._yamlDefault = undefined;
+      return;
+    }
+    const draft = navbarDraft(this._draft);
+    this._yamlDefault = {
+      ...draft,
+      links: draft.links.map(({ path, ...link }) => ({
+        ...link,
+        tap_action: link.tap_action ?? {
+          action: "navigate",
+          navigation_path: path ?? "",
+        },
+      })),
+    };
+  };
+
+  private readonly _onYamlChange = (
+    event: CustomEvent<{ value: unknown; isValid: boolean; errorMsg?: string }>,
+  ): void => {
+    if (!this._draft || this._busy) return;
+    const { value, isValid, errorMsg } = event.detail;
+    if (!isValid || !isYamlNavbar(value)) {
+      this._yamlError =
+        errorMsg || this.localize("dashboard_navbar.invalidYaml");
+      return;
+    }
+    this._yamlError = undefined;
+    this._draft = { ...value, id: this._draft.id };
+    this._editingLink = undefined;
+    this._choosingInteraction = false;
+  };
 
   private readonly _load = async (): Promise<void> => {
     if (!this.api || this._busy) return;
@@ -796,7 +1118,7 @@ class DashboardNavbarPanel extends LitElement {
             assignments: value.all_dashboards ? [] : value.assignments,
             links: value.links.map((link) => ({
               ...link,
-              title: link.title.trim() || this._destinationName(link.path),
+              title: link.title.trim() || this._linkLabel(link),
             })),
           }
         : null;

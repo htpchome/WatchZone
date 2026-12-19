@@ -3,6 +3,8 @@ import { css, unsafeCSS } from "lit";
 import { APP_ID } from "../../core/constants";
 
 export const navbarAttribute = `data-${APP_ID}-navbar`;
+export const navbarHoldAttribute = `${navbarAttribute}-hold`;
+export const navbarDoubleTapAttribute = `${navbarAttribute}-double-tap`;
 export const navbarLinksClass = `${APP_ID}-navbar-links`;
 
 const bottom = unsafeCSS(`[${navbarAttribute}="bottom"]`);
@@ -201,7 +203,7 @@ export const dashboardNavbarStyles = css`
     scroll-padding-inline: 36px;
   }
 
-  ${links} a {
+  ${links} > div > :is(a, button) {
     position: relative;
     flex: 0 0 auto;
     min-inline-size: 48px;
@@ -217,24 +219,40 @@ export const dashboardNavbarStyles = css`
     line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
+    cursor: pointer;
     opacity: 0.8;
   }
 
-  ${links} a > ha-icon {
+  ${links} > div > button {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+  }
+
+  ${links} [${unsafeCSS(navbarHoldAttribute)}] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  ${links} [${unsafeCSS(navbarDoubleTapAttribute)}] {
+    touch-action: manipulation;
+  }
+
+  ${links} :is(a, button) > ha-icon {
     inline-size: 24px;
     block-size: 24px;
   }
 
-  ${links}${stacked} a {
+  ${links} :is(a, button)${stacked} {
     flex-direction: column;
     font-size: var(--wzc-navbar-stacked-label-size);
   }
 
-  ${links}${bottomLinks}${stacked} a {
+  ${links}${bottomLinks} :is(a, button)${stacked} {
     gap: 2px;
   }
 
-  ${links}${bottomLinks}${stacked} a > ha-icon {
+  ${links}${bottomLinks} :is(a, button)${stacked} > ha-icon {
     inline-size: 20px;
     block-size: 20px;
   }
@@ -255,7 +273,7 @@ export const dashboardNavbarStyles = css`
     inset-block: 0 auto;
   }
 
-  ${links} button {
+  ${links} > button {
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
@@ -268,15 +286,15 @@ export const dashboardNavbarStyles = css`
     cursor: pointer;
   }
 
-  ${links} button:first-of-type {
+  ${links} > button:first-of-type {
     inset-inline: 0 auto;
   }
 
-  ${links} button[hidden] {
+  ${links} > button[hidden] {
     display: none;
   }
 
-  ${links} button::before {
+  ${links} > button::before {
     content: "";
     inline-size: 9px;
     block-size: 9px;
@@ -285,12 +303,12 @@ export const dashboardNavbarStyles = css`
     rotate: -45deg;
   }
 
-  ${links}:dir(rtl) button::before,
-  ${links}:dir(ltr) button:first-of-type::before {
+  ${links}:dir(rtl) > button::before,
+  ${links}:dir(ltr) > button:first-of-type::before {
     rotate: 135deg;
   }
 
-  ${links}:dir(rtl) button:first-of-type::before {
+  ${links}:dir(rtl) > button:first-of-type::before {
     rotate: -45deg;
   }
 

@@ -17,7 +17,27 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.camera_optics.api.dashboard_navbar import async_register
-from custom_components.camera_optics.const import DOMAIN
+from custom_components.camera_optics.const import CONF_DASHBOARD_NAVBARS, DOMAIN
+from custom_components.camera_optics.features.dashboard_navbar import settings
+
+
+def test_legacy_custom_link_titles_keep_their_presentation() -> None:
+    link = {"title": "Garage", "path": "/dashboard/garage", "icon": "mdi:garage"}
+    legacy = {
+        "version": 1,
+        "revision": 3,
+        "bars": [
+            {"id": "top", "appearance": "default", "links": [link]},
+            {"id": "bottom", "appearance": "icon", "links": [link]},
+        ],
+    }
+    entry = MockConfigEntry(domain=DOMAIN, options={CONF_DASHBOARD_NAVBARS: legacy})
+
+    assert settings(entry)["bars"] == [
+        {"id": "top", "links": [{**link, "show_title": True}]},
+        {"id": "bottom", "links": [{**link, "show_title": False}]},
+    ]
+    assert entry.options[CONF_DASHBOARD_NAVBARS] == legacy
 
 
 async def test_dashboard_navbar_commands(
@@ -44,6 +64,13 @@ async def test_dashboard_navbar_commands(
     async_register_built_in_panel(
         hass, "lovelace", frontend_url_path="hidden", show_in_sidebar=False
     )
+    async_register_built_in_panel(
+        hass,
+        "lovelace",
+        frontend_url_path="private-dashboard",
+        show_in_sidebar=False,
+        require_admin=True,
+    )
     hass.data[DATA_PANELS_CONFIG] = {"energy": {"show_in_sidebar": True}}
     hass.data[LOVELACE_DATA] = SimpleNamespace(dashboards={"cameras": config})
     async_register(hass)
@@ -68,14 +95,36 @@ async def test_dashboard_navbar_commands(
     bar = {
         "name": "Front",
         "position": "bottom",
-        "appearance": "stacked",
         "all_dashboards": False,
         "assignments": [{"dashboard": "cameras", "view": "path:front"}],
         "automatic": True,
         "devices": ["phone"],
         "links": [
             {"title": "Private", "path": "/cameras/private", "icon": ""},
-            {"title": "Detail", "path": "/cameras/detail", "icon": "mdi:door"},
+            {
+                "title": "Detail",
+                "path": "/cameras/detail",
+                "icon": "mdi:door",
+                "show_title": True,
+                "double_tap_action": {
+                    "action": "navigate",
+                    "navigation_path": "/cameras/private",
+                },
+            },
+            {
+                "title": "Controls",
+                "icon": "",
+                "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "light.turn_on",
+                    "target": {"entity_id": "light.driveway"},
+                },
+                "hold_action": {"action": "assist", "start_listening": True},
+                "double_tap_action": {
+                    "action": "url",
+                    "url_path": "https://www.home-assistant.io/",
+                },
+            },
         ],
     }
 
@@ -88,7 +137,14 @@ async def test_dashboard_navbar_commands(
         assert {dashboard["path"] for dashboard in catalog["dashboards"]} == {
             "cameras",
             "energy",
+            "hidden",
+            "private-dashboard",
         }
+        assert {
+            dashboard["path"]
+            for dashboard in catalog["dashboards"]
+            if dashboard["built_in"]
+        } == {"energy"}
         assert catalog["panel_icons"]["/energy"] == "mdi:lightning-bolt"
         assert catalog["dashboards"][0]["views"][0]["icon"] == "mdi:camera"
         assert (await request(viewer, "save", revision=0, bar_id="", bar=bar))["error"][
@@ -130,6 +186,21 @@ async def test_dashboard_navbar_commands(
                 },
             )
         )["error"]["code"] == "invalid_navbar"
+        for action, error in (
+            ({"action": "url", "url_path": "javascript:alert(1)"}, "invalid_navbar"),
+            ({"action": "toggle"}, "invalid_format"),
+        ):
+            rejected = await request(
+                manager,
+                "save",
+                revision=1,
+                bar_id=bar_id,
+                bar={
+                    **bar,
+                    "links": [{"title": "Invalid", "icon": "", "tap_action": action}],
+                },
+            )
+            assert rejected["error"]["code"] == error
         config.async_load.reset_mock()
         result = await request(viewer, "layouts", dashboard="cameras", device="phone")
         assert config.async_load.await_count == 1
@@ -143,7 +214,13 @@ async def test_dashboard_navbar_commands(
         assert layout["position"] == "bottom"
         assert layout["keep_top"] is False
         assert [link["title"] for link in layout["automatic_links"]] == ["Front"]
-        assert [link["title"] for link in layout["custom_links"]] == ["Detail"]
+        assert [link["title"] for link in layout["custom_links"]] == [
+            "Detail",
+            "Controls",
+        ]
+        assert "double_tap_action" not in layout["custom_links"][0]
+        assert layout["custom_links"][1] == {**bar["links"][2], "show_title": False}
+        assert layout["custom_links"][0]["show_title"] is True
         assert (await request(viewer, "layouts", dashboard="cameras", device="tablet"))[
             "result"
         ] == []
@@ -188,4 +265,31 @@ async def test_dashboard_navbar_commands(
         hass.data[DATA_PANELS_CONFIG]["energy"]["show_in_sidebar"] = False
         assert (await request(viewer, "layouts", dashboard="energy", device="phone"))[
             "result"
-        ] == []
+        ] == [layout]
+        hidden = await request(
+            manager,
+            "save",
+            revision=5,
+            bar_id=result["result"]["bars"][0]["id"],
+            bar={
+                **bar,
+                "assignments": [
+                    {"dashboard": "hidden", "view": None},
+                    {"dashboard": "private-dashboard", "view": None},
+                ],
+            },
+        )
+        assert hidden["success"], hidden
+        assert (await request(viewer, "layouts", dashboard="hidden", device="phone"))[
+            "result"
+        ]
+        assert not (
+            await request(
+                viewer, "layouts", dashboard="private-dashboard", device="phone"
+            )
+        )["result"]
+        assert (
+            await request(
+                manager, "layouts", dashboard="private-dashboard", device="phone"
+            )
+        )["result"]
