@@ -1392,58 +1392,73 @@ describe("camera-optics-card-editor", () => {
     },
   );
 
-  it("shows system versions and the effective Home Assistant time zone", async () => {
-    const editor = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    editor.hass = {
-      config: { time_zone: "UTC", version: "2026.11.2" },
-      states: {},
-      connection: { subscribeMessage: async () => () => undefined },
-      callService: async () => undefined,
-      callWS: async <T>(message: HomeAssistantMessage): Promise<T> => {
-        expect(message.type).toBe("camera_optics/system_info");
-        return {
-          home_assistant_version: "2026.11.2",
-          providers: [
-            {
-              integration_installed: true,
-              integration_version: "5.15.6",
-              product_name: "Frigate",
-              product_versions: ["0.18.1"],
-              provider_id: "frigate_go2rtc",
-            },
-          ],
-          camera_optics_version: "0.0.4-dev.272",
-        } as T;
-      },
-      hassUrl: (path: string) => path,
-      locale: { language: "en-US", time_zone: "America/Chicago" },
-    };
-    editor.setConfig({ type: CARD_TYPE, title: "Camera" });
-    document.body.append(editor);
-    await editor.updateComplete;
-    await openEditorSection(editor, "general");
+  it.each([
+    ["2026.9.3", "2026.9.3", "/profile/general"],
+    ["2026.10.0b0", "2026.10.0b0", "/profile/localization"],
+    ["2026.12.0", "2026.12.0", "/profile/localization"],
+    [undefined, "2027.1.0", "/profile/localization"],
+    [undefined, "unknown", "/profile"],
+  ])(
+    "shows system info and the profile link for Home Assistant %s (%s)",
+    async (installedVersion, reportedVersion, profilePath) => {
+      const editor = document.createElement(
+        "camera-optics-card-editor",
+      ) as CardEditor;
+      editor.hass = {
+        config: { time_zone: "UTC", version: installedVersion },
+        states: {},
+        connection: { subscribeMessage: async () => () => undefined },
+        callService: async () => undefined,
+        callWS: async <T>(message: HomeAssistantMessage): Promise<T> => {
+          expect(message.type).toBe("camera_optics/system_info");
+          return {
+            home_assistant_version: reportedVersion,
+            providers: [
+              {
+                integration_installed: true,
+                integration_version: "5.15.6",
+                product_name: "Frigate",
+                product_versions: ["0.18.1"],
+                provider_id: "frigate_go2rtc",
+              },
+            ],
+            camera_optics_version: "0.0.4-dev.272",
+          } as T;
+        },
+        hassUrl: (path: string) => `https://ha.example${path}`,
+        locale: { language: "en-US", time_zone: "America/Chicago" },
+      };
+      editor.setConfig({ type: CARD_TYPE, title: "Camera" });
+      document.body.append(editor);
+      await editor.updateComplete;
+      await openEditorSection(editor, "general");
 
-    await vi.waitFor(
-      () => {
-        const info = editor.shadowRoot?.querySelector(EDITOR_GENERAL_INFO_TAG);
-        const summary = info?.shadowRoot?.querySelector(".system-summary");
-        expect(summary?.textContent).toContain("Home Assistant Version");
-        expect(summary?.textContent).toContain("2026.11.2");
-        expect(summary?.textContent).toContain("0.18.1");
-        expect(summary?.textContent).toContain("Installed · v5.15.6");
-        expect(info?.shadowRoot?.textContent).toContain(
-          "Central Time (America/Chicago)",
-        );
-      },
-      { timeout: 3_000 },
-    );
-    const info = editor.shadowRoot?.querySelector(EDITOR_GENERAL_INFO_TAG);
-    expect(
-      info?.shadowRoot?.querySelector(".timezone-copy a")?.getAttribute("href"),
-    ).toBe("/profile/general");
-  });
+      await vi.waitFor(
+        () => {
+          const info = editor.shadowRoot?.querySelector(
+            EDITOR_GENERAL_INFO_TAG,
+          );
+          const summary = info?.shadowRoot?.querySelector(".system-summary");
+          expect(summary?.textContent).toContain("Home Assistant Version");
+          expect(summary?.textContent).toContain(
+            installedVersion ?? reportedVersion,
+          );
+          expect(summary?.textContent).toContain("0.18.1");
+          expect(summary?.textContent).toContain("Installed · v5.15.6");
+          expect(info?.shadowRoot?.textContent).toContain(
+            "Central Time (America/Chicago)",
+          );
+        },
+        { timeout: 3_000 },
+      );
+      const info = editor.shadowRoot?.querySelector(EDITOR_GENERAL_INFO_TAG);
+      expect(
+        info?.shadowRoot
+          ?.querySelector(".timezone-copy a")
+          ?.getAttribute("href"),
+      ).toBe(`https://ha.example${profilePath}`);
+    },
+  );
 
   it.each(["full", "camera_only"])(
     "places the live overlay buttons position first and saves Left in %s",

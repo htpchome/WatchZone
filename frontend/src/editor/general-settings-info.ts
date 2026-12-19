@@ -20,6 +20,18 @@ import { generalSettingsInfoStyles } from "./general-settings-info.styles";
 import "./height-mode-info";
 import { SystemInfoController } from "./system-info.controller";
 
+function timeZoneProfilePath(version: string | undefined): string {
+  const release = version?.match(/^(\d{4})\.(1[0-2]|[1-9])\.\d+/u);
+  if (!release) return "/profile";
+
+  const year = Number(release[1]);
+  const month = Number(release[2]);
+  // Home Assistant 2026.10 moved the time zone setting to Localization.
+  return year > 2026 || (year === 2026 && month >= 10)
+    ? "/profile/localization"
+    : "/profile/general";
+}
+
 export class GeneralSettingsInfo extends LitElement {
   public static properties = {
     hass: { attribute: false },
@@ -66,8 +78,11 @@ export class GeneralSettingsInfo extends LitElement {
       ? createHomeAssistantApi(this._hass).locale
       : undefined;
     const timeZone = formatHomeAssistantTimeZone(locale);
-    const profileUrl =
-      this._hass?.hassUrl("/profile/general") ?? "/profile/general";
+    const homeAssistantVersion =
+      this._hass?.config?.version ??
+      this._systemInfo.info?.home_assistant_version;
+    const profilePath = timeZoneProfilePath(homeAssistantVersion);
+    const profileUrl = this._hass?.hassUrl(profilePath) ?? profilePath;
     return html`
       <section
         class="system-summary"
@@ -83,13 +98,7 @@ export class GeneralSettingsInfo extends LitElement {
             </div>
             <div>
               <dt>${this._t("editor.home_assistant_version")}</dt>
-              <dd>
-                ${
-                  this._hass?.config?.version ??
-                  this._systemInfo.info?.home_assistant_version ??
-                  pendingValue
-                }
-              </dd>
+              <dd>${homeAssistantVersion ?? pendingValue}</dd>
             </div>
             <div>
               <dt>${this._t("editor.frigate_version")}</dt>
