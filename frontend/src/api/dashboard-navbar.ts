@@ -26,6 +26,7 @@ export interface Navbar {
   readonly all_dashboards: boolean;
   readonly assignments: readonly NavbarAssignment[];
   readonly position: NavbarPosition;
+  readonly keep_top?: boolean;
   readonly appearance: NavbarAppearance;
   readonly automatic: boolean;
   readonly links: readonly NavbarLink[];
@@ -37,13 +38,16 @@ export interface NavbarSettings {
 }
 
 export interface NavbarCatalog extends NavbarSettings {
+  readonly panel_icons?: Readonly<Record<string, string>>;
   readonly dashboards: readonly {
     readonly path: string;
     readonly title: string;
+    readonly single_page?: boolean;
     readonly views: readonly {
       readonly id: string;
       readonly title: string;
       readonly path?: string;
+      readonly icon?: string;
     }[];
   }[];
 }
@@ -51,6 +55,7 @@ export interface NavbarCatalog extends NavbarSettings {
 export interface ResolvedNavbar {
   readonly views: readonly string[] | null;
   readonly position: NavbarPosition;
+  readonly keep_top?: boolean;
   readonly appearance: NavbarAppearance;
   readonly automatic: boolean;
   readonly automatic_links: readonly (NavbarLink & {
@@ -78,6 +83,7 @@ export function saveNavbar(
     all_dashboards: draft.all_dashboards,
     assignments: draft.assignments,
     position: draft.position,
+    keep_top: draft.keep_top === true,
     appearance: draft.appearance,
     automatic: draft.automatic,
     links: draft.links,

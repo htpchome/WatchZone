@@ -3,7 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from homeassistant.components.frontend import async_register_built_in_panel
+from homeassistant.components.frontend import (
+    DATA_PANELS_CONFIG,
+    async_register_built_in_panel,
+)
 from homeassistant.components.lovelace.const import LOVELACE_DATA
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import (
@@ -33,6 +36,15 @@ async def test_dashboard_navbar_commands(
         ],
     }
     async_register_built_in_panel(hass, "lovelace", frontend_url_path="cameras")
+    async_register_built_in_panel(hass, "lovelace")
+    async_register_built_in_panel(
+        hass, "energy", "Energy", "mdi:lightning-bolt", show_in_sidebar=False
+    )
+    async_register_built_in_panel(hass, "history", "History", "mdi:chart-box")
+    async_register_built_in_panel(
+        hass, "lovelace", frontend_url_path="hidden", show_in_sidebar=False
+    )
+    hass.data[DATA_PANELS_CONFIG] = {"energy": {"show_in_sidebar": True}}
     hass.data[LOVELACE_DATA] = SimpleNamespace(dashboards={"cameras": config})
     async_register(hass)
 
@@ -72,6 +84,13 @@ async def test_dashboard_navbar_commands(
         return_value=SimpleNamespace(entry_id=entry.entry_id),
     ):
         assert (await request(viewer, "catalog"))["error"]["code"] == "unauthorized"
+        catalog = (await request(manager, "catalog"))["result"]
+        assert {dashboard["path"] for dashboard in catalog["dashboards"]} == {
+            "cameras",
+            "energy",
+        }
+        assert catalog["panel_icons"]["/energy"] == "mdi:lightning-bolt"
+        assert catalog["dashboards"][0]["views"][0]["icon"] == "mdi:camera"
         assert (await request(viewer, "save", revision=0, bar_id="", bar=bar))["error"][
             "code"
         ] == "unauthorized"
@@ -117,6 +136,7 @@ async def test_dashboard_navbar_commands(
         [layout] = result["result"]
         assert layout["views"] == ["", "0", "front"]
         assert layout["position"] == "bottom"
+        assert layout["keep_top"] is False
         assert [link["title"] for link in layout["automatic_links"]] == ["Front"]
         assert [link["title"] for link in layout["custom_links"]] == ["Detail"]
         assert (await request(viewer, "layouts", dashboard="cameras", device="tablet"))[
@@ -131,3 +151,24 @@ async def test_dashboard_navbar_commands(
                 bar=None,
             )
         )["result"]["bars"] == []
+        result = await request(
+            manager,
+            "save",
+            revision=2,
+            bar_id="",
+            bar={
+                **bar,
+                "keep_top": True,
+                "assignments": [{"dashboard": "energy", "view": None}],
+            },
+        )
+        assert result["success"]
+        [layout] = (
+            await request(viewer, "layouts", dashboard="energy", device="phone")
+        )["result"]
+        assert layout["keep_top"] is True
+        assert layout["automatic_links"][0]["path"] == "/energy"
+        hass.data[DATA_PANELS_CONFIG]["energy"]["show_in_sidebar"] = False
+        assert (await request(viewer, "layouts", dashboard="energy", device="phone"))[
+            "result"
+        ] == []

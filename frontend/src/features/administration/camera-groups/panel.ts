@@ -27,6 +27,8 @@ import type { SortableReorderDetail } from "../../../ui/sortable-list";
 import { renderIcon } from "../../../ui/icons";
 import { cameraGroupLabel } from "../../../ui/camera-group-label";
 import { ToastManager } from "../../../ui/toast/manager";
+import { renderRemovalDialog } from "../removal-dialog";
+import { removalDialogStyles } from "../removal-dialog.styles";
 import { cameraGroupsPanelStyles } from "./panel.styles";
 
 const listTag = unsafeStatic(SORTABLE_LIST_TAG);
@@ -249,39 +251,15 @@ export class CameraGroupsPanel extends LitElement {
             `
           : nothing
       }
-      <dialog
-        aria-labelledby="group-removal-heading"
-        aria-describedby="group-removal-description"
-        @close=${this._onRemovalClosed}
-      >
-        <header>
-          <button
-            type="button"
-            class="wzc-icon-button"
-            title=${this.localize("common.close")}
-            aria-label=${this.localize("common.close")}
-            @click=${this._dismissRemoval}
-          >${renderIcon("close")}</button>
-          <h2 id="group-removal-heading">${this.localize("camera_groups.remove_heading")}</h2>
-        </header>
-        <div id="group-removal-description" class="confirm-copy">
+      ${renderRemovalDialog(this.localize, {
+        description: html`
           ${removing ? this.localize("camera_groups.remove_confirm", { name: this._groupLabel(removing) }) : nothing}
           ${removing?.source === "provider" ? html`<strong class="source-removal-warning">${this.localize("camera_groups.remove_source_warning", { provider: removing.provider_name ?? this.localize("camera_groups.provider_source"), source: this._sourceName(removing) })}</strong>` : nothing}
-        </div>
-        <footer>
-          <button type="button" class="wzc-button" autofocus @click=${this._dismissRemoval}>
-            ${this.localize("common.cancel")}
-          </button>
-          <button
-            type="button"
-            class="wzc-button danger"
-            ?disabled=${!removing || this._pending}
-            @click=${() => this.renderRoot.querySelector("dialog")?.close("remove")}
-          >
-            ${this.localize("camera_groups.confirm_remove")}
-          </button>
-        </footer>
-      </dialog>
+        `,
+        label: this.localize("camera_groups.confirm_remove"),
+        disabled: !removing || this._pending,
+        closed: this._onRemovalClosed,
+      })}
       ${
         draft
           ? html`<form
@@ -630,7 +608,7 @@ export class CameraGroupsPanel extends LitElement {
         deleteCameraGroup(api, revision, id),
       );
   };
-  static styles = cameraGroupsPanelStyles;
+  static styles = [cameraGroupsPanelStyles, removalDialogStyles];
 }
 if (!customElements.get(CAMERA_GROUPS_PANEL_TAG))
   customElements.define(CAMERA_GROUPS_PANEL_TAG, CameraGroupsPanel);

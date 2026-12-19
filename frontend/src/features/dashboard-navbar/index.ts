@@ -22,6 +22,13 @@ const stackedAttribute = `${navbarAttribute}-stacked`;
 
 type DashboardLink = NavbarLink & { readonly show_title: boolean };
 
+function dashboardView(root?: HTMLElement | null): Element | null | undefined {
+  return (
+    root?.shadowRoot?.querySelector("hui-view-container") ??
+    root?.querySelector("hui-view-container")
+  );
+}
+
 // Generated dashboards have no server-side view catalog. Read only the tabs
 // that Home Assistant already rendered for the signed-in user.
 function linksFromNativeTabs(tabs: Element | null): DashboardLink[] {
@@ -109,8 +116,15 @@ class DashboardHeader {
     pending = false,
   ): void {
     const shadow = root?.shadowRoot;
-    const toolbar = shadow?.querySelector<HTMLElement>(".header .toolbar");
-    const actions = toolbar?.querySelector(":scope > .action-items");
+    const toolbar = shadow?.querySelector<HTMLElement>(
+      ".header .toolbar, .top-app-bar .row",
+    );
+    const actions = toolbar?.querySelector(
+      ":scope > .action-items, :scope > #actions",
+    );
+    const view = dashboardView(root);
+    const nestedView = view?.querySelector("hui-view") as
+      (Element & { lovelace?: { editMode?: boolean } }) | undefined;
     if (
       !root ||
       !shadow ||
@@ -119,7 +133,8 @@ class DashboardHeader {
       (!config && !pending) ||
       root.hasAttribute("embedded") ||
       toolbar.closest(".edit-mode") ||
-      !shadow.querySelector("hui-view-container")
+      !view ||
+      nestedView?.lovelace?.editMode
     ) {
       this.clear();
       return;
@@ -131,36 +146,48 @@ class DashboardHeader {
     root.toggleAttribute(pendingAttribute, pending);
     if (!config) return;
     const locationKey = location.pathname + location.search + location.hash;
-    root.setAttribute(navbarAttribute, config.position);
+    const addBottom = config.position === "bottom" && config.keep_top === true;
 
     if (
-      toolbar.querySelector('ha-icon-button-arrow-prev[slot="navigationIcon"]')
+      !addBottom &&
+      toolbar.querySelector(
+        'ha-icon-button-arrow-prev[slot="navigationIcon"], #navigation ha-icon-button-arrow-prev',
+      )
     ) {
+      root.setAttribute(navbarAttribute, config.position);
       root.removeAttribute(linksAttribute);
       root.removeAttribute(stackedAttribute);
       this._detachLinks();
       return;
     }
     const nativeTabs = toolbar.querySelector(":scope > ha-tab-group");
-    const available = config.catalog_available
-      ? config.automatic_links
-      : config.automatic
+    const nativeLinks =
+      config.automatic && !config.catalog_available
         ? linksFromNativeTabs(nativeTabs)
         : [];
-    const replaceTabs = config.automatic
-      ? (config.appearance !== "default" || config.custom_links.length > 0) &&
-        (available.length > 0 ||
-          (config.catalog_available && config.custom_links.length > 0))
-      : config.custom_links.length > 0;
+    const available = nativeLinks.length ? nativeLinks : config.automatic_links;
+    const replaceTabs =
+      !addBottom &&
+      (config.automatic
+        ? (config.appearance !== "default" || config.custom_links.length > 0) &&
+          (available.length > 0 ||
+            (config.catalog_available && config.custom_links.length > 0))
+        : config.custom_links.length > 0);
     const customPaths = new Set(config.custom_links.map(({ path }) => path));
     const automatic =
-      replaceTabs || (!nativeTabs && available.length > 1)
+      addBottom || replaceTabs || (!nativeTabs && available.length > 1)
         ? available.filter(({ path }) => !customPaths.has(path))
         : [];
     const links = [
       ...automatic,
       ...config.custom_links.map((link) => ({ ...link, show_title: true })),
     ];
+    if (addBottom && !links.length) root.removeAttribute(navbarAttribute);
+    else
+      root.setAttribute(
+        navbarAttribute,
+        addBottom ? "bottom-added" : config.position,
+      );
     root.toggleAttribute(linksAttribute, replaceTabs);
     root.toggleAttribute(
       stackedAttribute,
@@ -178,10 +205,11 @@ class DashboardHeader {
       selected === undefined
         ? location.pathname
         : `/${location.pathname.split("/")[1]}/${encodeURIComponent(selected)}`;
-    if (this._links.parentNode !== toolbar) {
+    if (this._links.parentNode !== (addBottom ? shadow : toolbar)) {
       this._previous.setAttribute("aria-label", this._localize("previous"));
       this._next.setAttribute("aria-label", this._localize("next"));
-      actions.before(this._links);
+      if (addBottom) shadow.append(this._links);
+      else actions.before(this._links);
       this._resize.observe(this._strip);
     }
     const renderKey = JSON.stringify([locationKey, activePath, links]);
@@ -275,10 +303,18 @@ function dashboardRoot(host: NonNullable<ReturnType<typeof dashboardHost>>) {
     "home-assistant-main",
   )?.shadowRoot;
   const resolver = shell?.querySelector("partial-panel-resolver");
-  const panel = (resolver ?? shell)?.querySelector("ha-panel-lovelace");
-  const dashboard = panel?.shadowRoot ?? shell;
-  const root = dashboard?.querySelector<HTMLElement>("hui-root");
-  return { shell, resolver, panel, dashboard, root };
+  const dashboard = dashboardRoute()?.dashboard;
+  const panelContainer = resolver ?? shell;
+  const panel =
+    (dashboard &&
+      panelContainer?.querySelector(CSS.escape(`ha-panel-${dashboard}`))) ||
+    panelContainer?.querySelector("ha-panel-lovelace");
+  const panelContent = panel?.shadowRoot ?? shell;
+  // HA's single-page panels render their view directly inside a fixed app bar.
+  const root = panelContent?.querySelector<HTMLElement>(
+    "hui-root, ha-top-app-bar-fixed:has(hui-view-container)",
+  );
+  return { shell, resolver, panel, dashboard: panelContent, root };
 }
 
 function dashboardRoute(): { dashboard: string; view: string } | undefined {
@@ -299,10 +335,7 @@ export function startDashboardNavbar(device: NavbarDevice): void {
   const layouts = new Map<string, readonly ResolvedNavbar[]>();
   const loading = new Set<string>();
   let host = dashboardHost();
-  let dashboardShown = Boolean(
-    host &&
-    dashboardRoot(host).root?.shadowRoot?.querySelector("hui-view-container"),
-  );
+  let dashboardShown = Boolean(host && dashboardView(dashboardRoot(host).root));
   let bootstrap: BootstrapConnection | undefined;
   let pathname = location.pathname;
   let viewRoot: HTMLElement | null | undefined;
@@ -375,7 +408,7 @@ export function startDashboardNavbar(device: NavbarDevice): void {
       firstPaint = 0;
     }
     if (route) load(route.dashboard);
-    const view = root?.shadowRoot?.querySelector("hui-view-container");
+    const view = dashboardView(root);
     if (!view || !route) {
       header.clear();
       return;
@@ -428,5 +461,6 @@ export function startDashboardNavbar(device: NavbarDevice): void {
   void customElements.whenDefined("home-assistant-main").then(sync);
   void customElements.whenDefined("ha-panel-lovelace").then(sync);
   void customElements.whenDefined("hui-root").then(sync);
+  void customElements.whenDefined("ha-top-app-bar-fixed").then(sync);
   sync();
 }

@@ -75,6 +75,7 @@ export interface HomeAssistant {
   readonly language?: string;
   readonly locale?: HomeAssistantLocale;
   readonly themes?: HomeAssistantThemes;
+  readonly localize?: (key: string) => string;
   callService<T = unknown>(
     domain: string,
     service: string,

@@ -167,6 +167,16 @@ export const navbarPanelStyles = css`
     display: block;
     min-inline-size: 0;
   }
+  .link-icon {
+    display: grid;
+    gap: 6px;
+  }
+  .link-edit .fields {
+    align-items: start;
+  }
+  .link-icon button {
+    justify-self: start;
+  }
   .actions,
   .device-options,
   .scope-options {

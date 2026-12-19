@@ -145,46 +145,6 @@ export const cameraGroupsPanelStyles = css`
     cursor: not-allowed;
   }
 
-  dialog {
-    box-sizing: border-box;
-    inline-size: min(34rem, calc(100vw - 2rem));
-    max-block-size: calc(100dvh - 2rem);
-    padding: 1rem;
-    border: 1px solid var(--wzc-color-border);
-    border-radius: var(--wzc-task-dialog-radius);
-    box-shadow: var(--wzc-task-dialog-shadow);
-    background: var(--wzc-task-dialog-background);
-    color: var(--wzc-color-text-1);
-  }
-  dialog::backdrop {
-    background: var(--wzc-dialog-scrim-background);
-    backdrop-filter: var(--wzc-dialog-scrim-backdrop-filter);
-  }
-  dialog header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-inline-start: -0.35rem;
-  }
-  dialog h2 {
-    margin: 0;
-  }
-  dialog footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-block-start: 1rem;
-  }
-  dialog .wzc-button.danger {
-    background: var(--wzc-color-fill-error);
-    color: var(--wzc-color-on-error);
-  }
-  .confirm-copy {
-    display: grid;
-    gap: 0.35rem;
-    overflow-wrap: anywhere;
-  }
   .source-removal-warning {
     color: var(--wzc-color-text-1);
     font-weight: var(--wzc-font-weight-semibold);

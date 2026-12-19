@@ -70,6 +70,17 @@ export const dashboardNavbarTokens = () => css`
       var(--primary-color, currentColor)
     );
     --wzc-navbar-background: var(--app-header-background-color, Canvas);
+    --wzc-navbar-text: var(--app-header-text-color, CanvasText);
+    --wzc-navbar-header-width: var(--ha-top-app-bar-width, 100%);
+    --wzc-navbar-sub-row-height: var(--sub-row-height, 0px);
+    --wzc-navbar-safe-left: var(
+      --safe-area-inset-left,
+      env(safe-area-inset-left, 0px)
+    );
+    --wzc-navbar-safe-right: var(
+      --safe-area-inset-right,
+      env(safe-area-inset-right, 0px)
+    );
     --wzc-navbar-label-size: var(--ha-font-size-m, 14px);
     --wzc-navbar-stacked-label-size: var(--ha-font-size-s, 12px);
     --wzc-navbar-label-weight: var(--ha-font-weight-medium, 500);

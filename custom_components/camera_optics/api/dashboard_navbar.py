@@ -46,6 +46,7 @@ _BAR = vol.Schema(
             vol.Length(max=200),
         ),
         vol.Required("position"): vol.In(("top", "bottom")),
+        vol.Optional("keep_top"): bool,
         vol.Required("appearance"): vol.In(("default", "stacked", "icon")),
         vol.Required("automatic"): bool,
         vol.Required("links"): vol.All(

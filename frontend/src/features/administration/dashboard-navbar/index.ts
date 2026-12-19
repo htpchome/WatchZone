@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from "lit";
 import { live } from "lit/directives/live.js";
+import { guard } from "lit/directives/guard.js";
 
 import {
   fetchNavbarCatalog,
@@ -19,6 +20,8 @@ import type {
 } from "../../../core/home-assistant";
 import type { localizeAdditionalCatalog } from "../../../core/localization";
 import { administrationButtonStyles } from "../button.styles";
+import { renderRemovalDialog } from "../removal-dialog";
+import { removalDialogStyles } from "../removal-dialog.styles";
 import { navbarPanelStyles } from "./panel.styles";
 
 const newBar: Navbar = {
@@ -28,6 +31,7 @@ const newBar: Navbar = {
   all_dashboards: false,
   assignments: [],
   position: "bottom",
+  keep_top: true,
   appearance: "default",
   automatic: true,
   links: [],
@@ -42,11 +46,14 @@ class DashboardNavbarPanel extends LitElement {
     _draft: { state: true },
     _busy: { state: true },
     _message: { state: true },
-    _confirmDelete: { state: true },
     _editingLink: { state: true },
   };
 
-  public static styles = [administrationButtonStyles, navbarPanelStyles];
+  public static styles = [
+    administrationButtonStyles,
+    navbarPanelStyles,
+    removalDialogStyles,
+  ];
   public api?: HomeAssistantApi;
   public hass?: HomeAssistant;
   public localize!: ReturnType<typeof localizeAdditionalCatalog>;
@@ -55,12 +62,12 @@ class DashboardNavbarPanel extends LitElement {
   private _identity?: HomeAssistantApi["identity"];
   private _generation = 0;
   private _busy = false;
-  private _confirmDelete = false;
   private _editingLink?: number;
   private _message?:
     "saved" | "loadFailed" | "saveFailed" | "overlap" | "stale";
 
   public override disconnectedCallback(): void {
+    this._dismissDelete();
     this._generation++;
     this._identity = undefined;
     super.disconnectedCallback();
@@ -78,7 +85,7 @@ class DashboardNavbarPanel extends LitElement {
     this._catalog = undefined;
     this._draft = undefined;
     this._editingLink = undefined;
-    this._confirmDelete = false;
+    this._dismissDelete();
     this._message = undefined;
     this._busy = false;
     if (this.api) void this._load();
@@ -174,13 +181,25 @@ class DashboardNavbarPanel extends LitElement {
     const dashboard = this._catalog?.dashboards.find(
       ({ path }) => path === assignment.dashboard,
     );
-    const title = dashboard?.title ?? assignment.dashboard;
+    const title = dashboard
+      ? this._dashboardTitle(dashboard)
+      : assignment.dashboard;
     if (assignment.view === null) return title;
     const view = dashboard?.views.find(({ id }) => id === assignment.view);
     return this.localize("dashboard_navbar.viewScope", {
       dashboard: title,
       view: view?.title ?? assignment.view,
     });
+  }
+
+  private _dashboardTitle(
+    dashboard: NavbarCatalog["dashboards"][number],
+  ): string {
+    return (
+      (dashboard.single_page &&
+        this.hass?.localize?.(`panel.${dashboard.title}`)) ||
+      dashboard.title
+    );
   }
 
   private _conflict(draft: Navbar, catalog: NavbarCatalog): string | undefined {
@@ -277,41 +296,24 @@ class DashboardNavbarPanel extends LitElement {
                   class="wzc-button delete-navbar"
                   type="button"
                   ?disabled=${this._busy}
-                  @click=${() => {
-                    this._confirmDelete = true;
-                  }}
+                  @click=${(event: Event) => this._requestDelete(event.currentTarget as HTMLButtonElement)}
                 >
                   ${t("dashboard_navbar.delete")}
                 </button>`
               : nothing
           }
         </div>
-        ${
-          this._confirmDelete
-            ? html`<div class="actions">
-                <span>${t("dashboard_navbar.confirmDelete")}</span>
-                <button
-                  class="wzc-button danger"
-                  type="button"
-                  ?disabled=${this._busy}
-                  @click=${() => this._save(null)}
-                >
-                  ${t("dashboard_navbar.delete")}
-                </button>
-                <button
-                  class="wzc-button"
-                  type="button"
-                  ?disabled=${this._busy}
-                  @click=${() => {
-                    this._confirmDelete = false;
-                  }}
-                >
-                  ${t("dashboard_navbar.cancel")}
-                </button>
-              </div>`
-            : nothing
-        }
       </form>
+      ${
+        draft.id
+          ? renderRemovalDialog(t, {
+              description: t("dashboard_navbar.confirmDelete"),
+              label: t("dashboard_navbar.delete"),
+              disabled: this._busy,
+              closed: this._onDeleteClosed,
+            })
+          : nothing
+      }
     `;
   }
 
@@ -358,14 +360,17 @@ class DashboardNavbarPanel extends LitElement {
                 const whole = draft.assignments.some(
                   (a) => a.dashboard === dashboard.path && a.view === null,
                 );
-                const count = draft.assignments.filter(
-                  (a) => a.dashboard === dashboard.path,
-                ).length;
+                const count = whole
+                  ? dashboard.views.length ||
+                    Number(dashboard.single_page === true)
+                  : draft.assignments.filter(
+                      (a) => a.dashboard === dashboard.path,
+                    ).length;
                 return html`<details>
                   <summary>
-                    ${dashboard.title}${count ? ` (${count})` : ""}
+                    ${this._dashboardTitle(dashboard)}${count ? ` (${count})` : ""}
                   </summary>
-                  <div class="views">
+                  <div class="dashboard-views">
                     ${this._checkbox(
                       t("dashboard_navbar.wholeDashboard"),
                       whole,
@@ -376,25 +381,27 @@ class DashboardNavbarPanel extends LitElement {
                         ),
                     )}
                     ${
-                      !whole
-                        ? dashboard.views.map((view) =>
-                            this._checkbox(
-                              view.title,
-                              draft.assignments.some(
-                                (a) =>
-                                  a.dashboard === dashboard.path &&
-                                  a.view === view.id,
-                              ),
-                              (checked) =>
-                                this._assign(
-                                  {
-                                    dashboard: dashboard.path,
-                                    view: view.id,
-                                  },
-                                  checked,
+                      !whole && dashboard.views.length
+                        ? html`<div class="views">
+                            ${dashboard.views.map((view) =>
+                              this._checkbox(
+                                view.title,
+                                draft.assignments.some(
+                                  (a) =>
+                                    a.dashboard === dashboard.path &&
+                                    a.view === view.id,
                                 ),
-                            ),
-                          )
+                                (checked) =>
+                                  this._assign(
+                                    {
+                                      dashboard: dashboard.path,
+                                      view: view.id,
+                                    },
+                                    checked,
+                                  ),
+                              ),
+                            )}
+                          </div>`
                         : nothing
                     }
                   </div>
@@ -467,6 +474,17 @@ class DashboardNavbarPanel extends LitElement {
             </select>
           </label>
         </div>
+        ${
+          draft.position === "bottom"
+            ? html`<div>
+                ${this._checkbox(
+                  t("dashboard_navbar.keepTop"),
+                  draft.keep_top === true,
+                  (checked) => this._patch({ keep_top: checked }),
+                )} <small>${t("dashboard_navbar.keepTopHelp")}</small>
+              </div>`
+            : nothing
+        }
       </fieldset>
     `;
   }
@@ -532,20 +550,7 @@ class DashboardNavbarPanel extends LitElement {
                               @input=${(event: Event) => this._setLink(index, "title", (event.target as HTMLInputElement).value)}
                             />
                           </label>
-                          <ha-icon-picker
-                            .hass=${this.hass}
-                            .label=${t("dashboard_navbar.link_icon")}
-                            .value=${live(link.icon)}
-                            .disabled=${this._busy}
-                            @value-changed=${(
-                              event: CustomEvent<{ value?: string }>,
-                            ) =>
-                              this._setLink(
-                                index,
-                                "icon",
-                                event.detail.value ?? "",
-                              )}
-                          ></ha-icon-picker>
+                          ${this._renderLinkIcon(link, index)}
                         </div>
                         <div class="actions">
                           ${
@@ -610,6 +615,36 @@ class DashboardNavbarPanel extends LitElement {
     `;
   }
 
+  private _renderLinkIcon(link: NavbarLink, index: number) {
+    const t = this.localize;
+    const defaultIcon = this._destinationIcon(link.path);
+    const picker = customElements.get("ha-icon-picker");
+    const supportsSuggestions = picker && "suggestedIcons" in picker.prototype;
+    return html`<div class="link-icon">
+      <ha-icon-picker
+        .hass=${this.hass}
+        .label=${t("dashboard_navbar.link_icon")}
+        .value=${live(link.icon)}
+        .suggestedIcons=${guard([defaultIcon], () => (defaultIcon ? [defaultIcon] : undefined))}
+        .disabled=${this._busy}
+        @value-changed=${(event: CustomEvent<{ value?: string }>) =>
+          this._setLink(index, "icon", event.detail.value ?? "")}
+      ></ha-icon-picker>
+      ${
+        defaultIcon && defaultIcon !== link.icon && !supportsSuggestions
+          ? html`<button
+              class="wzc-button"
+              type="button"
+              ?disabled=${this._busy}
+              @click=${() => this._setLink(index, "icon", defaultIcon)}
+            >
+              ${t("dashboard_navbar.restoreIcon")}
+            </button>`
+          : nothing
+      }
+    </div>`;
+  }
+
   private _checkbox(
     label: string,
     checked: boolean,
@@ -628,14 +663,32 @@ class DashboardNavbarPanel extends LitElement {
     this._draft = bar;
     this._editingLink = undefined;
     this._message = undefined;
-    this._confirmDelete = false;
   }
 
   private readonly _close = (): void => {
+    this._dismissDelete();
     this._draft = undefined;
     this._editingLink = undefined;
     this._message = undefined;
-    this._confirmDelete = false;
+  };
+
+  private _requestDelete(button: HTMLButtonElement): void {
+    const dialog = this.renderRoot.querySelector("dialog");
+    if (!dialog || dialog.open) return;
+    dialog.returnValue = "";
+    button.focus();
+    dialog.showModal();
+  }
+
+  private _dismissDelete(): void {
+    const dialog = this.renderRoot.querySelector("dialog");
+    if (dialog?.open) dialog.close("cancel");
+  }
+
+  private readonly _onDeleteClosed = (event: Event): void => {
+    const dialog = event.currentTarget as HTMLDialogElement;
+    if (dialog.isConnected && !dialog.open && dialog.returnValue === "remove")
+      void this._save(null);
   };
 
   private _patch(change: Partial<Navbar>): void {
@@ -663,10 +716,29 @@ class DashboardNavbarPanel extends LitElement {
   }
 
   private _setLink(index: number, key: keyof NavbarLink, value: string): void {
-    const links = this._draft?.links.map((link, i) =>
-      i === index ? { ...link, [key]: value } : link,
-    );
+    const links = this._draft?.links.map((link, i) => {
+      if (i !== index || link[key] === value) return link;
+      const updated = { ...link, [key]: value };
+      if (
+        key === "path" &&
+        (!link.icon || link.icon === this._destinationIcon(link.path))
+      )
+        updated.icon = this._destinationIcon(value);
+      return updated;
+    });
     if (links) this._patch({ links });
+  }
+
+  private _destinationIcon(path: string): string {
+    const pathname = path.split(/[?#]/u, 1)[0].replace(/\/$/u, "");
+    const dashboard = this._catalog?.dashboards.find(
+      ({ path: dashboardPath }) => pathname.split("/")[1] === dashboardPath,
+    );
+    return (
+      this._catalog?.panel_icons?.[pathname] ??
+      dashboard?.views.find((view) => view.path === pathname)?.icon ??
+      ""
+    );
   }
 
   private _destinationName(path: string): string {
@@ -678,7 +750,7 @@ class DashboardNavbarPanel extends LitElement {
     );
     const title = viewPath
       ? dashboard?.views.find((view) => view.path === pathname)?.title
-      : dashboard?.title;
+      : dashboard && this._dashboardTitle(dashboard);
     return (
       title ??
       pathname.split("/").filter(Boolean).pop()?.replace(/[-_]+/gu, " ") ??

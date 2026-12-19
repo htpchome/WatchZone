@@ -1,6 +1,6 @@
 """Store dashboard bars and resolve the layout for a dashboard and device."""
 
-from typing import Literal, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
@@ -10,9 +10,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ..const import CONF_DASHBOARD_NAVBARS
-from .lovelace import View, async_views, dashboards
+from .lovelace import Dashboard, View, async_views, dashboards, valid_segment
 
 type Device = Literal["phone", "tablet"]
+
+# Home Assistant's Dashboards settings also lists these generated panels.
+_BUILT_IN_DASHBOARDS = {"home", "light", "security", "climate", "energy", "maintenance"}
 
 
 class Assignment(TypedDict):
@@ -37,6 +40,7 @@ class Navbar(TypedDict):
     all_dashboards: bool
     assignments: list[Assignment]
     position: Literal["top", "bottom"]
+    keep_top: NotRequired[bool]
     appearance: Literal["default", "stacked", "icon"]
     automatic: bool
     links: list[Link]
@@ -67,19 +71,58 @@ def settings(entry: ConfigEntry) -> NavbarSettings:
     return {"version": 1, "revision": 0, "bars": []}
 
 
+def _sidebar_dashboards(hass: HomeAssistant) -> dict[str, Dashboard]:
+    panels = hass.data.get(DATA_PANELS, {})
+    overrides = hass.data.get(DATA_PANELS_CONFIG, {})
+    result = {}
+    for path, panel in panels.items():
+        if not valid_segment(path) or (
+            panel.component_name != "lovelace" and path not in _BUILT_IN_DASHBOARDS
+        ):
+            continue
+        if path == "lovelace" and not panel.config and not panel.sidebar_title:
+            # HA also registers a compatibility route without a dashboard.
+            continue
+        config = overrides.get(path, {})
+        if not config.get("show_in_sidebar", panel.show_in_sidebar):
+            continue
+        result[path] = Dashboard(
+            path,
+            config.get("title", panel.sidebar_title) or path,
+            bool(config.get("require_admin", panel.require_admin)),
+        )
+    return result
+
+
+def _panel_icons(hass: HomeAssistant) -> dict[str, str]:
+    overrides = hass.data.get(DATA_PANELS_CONFIG, {})
+    return {
+        f"/{path}": icon
+        for path, panel in hass.data.get(DATA_PANELS, {}).items()
+        if (icon := overrides.get(path, {}).get("icon", panel.sidebar_icon))
+    }
+
+
 async def async_catalog(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, object]:
     return {
         **settings(entry),
+        "panel_icons": _panel_icons(hass),
         "dashboards": [
             {
                 "path": dashboard.path,
                 "title": dashboard.title,
+                "single_page": dashboard.path in _BUILT_IN_DASHBOARDS,
                 "views": [
-                    {"id": view.id, "title": view.title, "path": view.path}
+                    {
+                        "id": view.id,
+                        "title": view.title,
+                        "path": view.path,
+                        "icon": view.icon,
+                    }
                     for view in await async_views(hass, dashboard) or ()
                 ],
             }
-            for dashboard in dashboards(hass).values()
+            for dashboard in _sidebar_dashboards(hass).values()
         ],
     }
 
@@ -152,7 +195,7 @@ async def async_save(
         if not bar["automatic"] and not bar["links"]:
             raise InvalidNavbar("Add a custom link or enable automatic links")
 
-        available = dashboards(hass)
+        available = _sidebar_dashboards(hass)
         previous_targets = (
             {(a["dashboard"], a["view"]) for a in previous["assignments"]}
             if previous
@@ -193,7 +236,7 @@ async def async_layouts(
     dashboard_path: str,
     device: Device,
 ) -> list[dict[str, object]]:
-    available = dashboards(hass)
+    available = _sidebar_dashboards(hass)
     dashboard = available.get(dashboard_path)
     if dashboard is None or (dashboard.require_admin and not user.is_admin):
         return []
@@ -211,7 +254,7 @@ async def async_layouts(
         return []
     views = await async_views(hass, dashboard)
     if settings(entry)["revision"] != config["revision"] or (
-        dashboards(hass).get(dashboard_path) != dashboard
+        _sidebar_dashboards(hass).get(dashboard_path) != dashboard
     ):
         return []
     visible = [view for view in views or () if view.visible_to(user.id)]
@@ -223,6 +266,7 @@ async def async_layouts(
     ]
     layouts: list[dict[str, object]] = []
     for bar in candidates:
+        keep_top = bar["position"] == "bottom" and bar.get("keep_top", False)
         assigned = [
             a["view"] for a in bar["assignments"] if a["dashboard"] == dashboard_path
         ]
@@ -238,13 +282,25 @@ async def async_layouts(
             if not paths:
                 continue
         custom = await _visible_links(hass, user, bar["links"], dashboard_path, views)
+        dashboard_links = automatic
+        if views is None and dashboard_path in _BUILT_IN_DASHBOARDS:
+            path = f"/{dashboard_path}"
+            dashboard_links = [
+                ViewLink(
+                    title=dashboard.title,
+                    path=path,
+                    icon=_panel_icons(hass).get(path, ""),
+                    show_title=True,
+                )
+            ]
         layouts.append(
             {
                 "views": sorted(paths) if paths is not None else None,
                 "position": bar["position"],
+                "keep_top": keep_top,
                 "appearance": bar["appearance"],
                 "automatic": bar["automatic"],
-                "automatic_links": automatic if bar["automatic"] else [],
+                "automatic_links": dashboard_links if bar["automatic"] else [],
                 "custom_links": custom,
                 "catalog_available": views is not None,
             }

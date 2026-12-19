@@ -6,6 +6,8 @@ async function openDashboard(
   page: Page,
   mobile: boolean,
   delay = 0,
+  keepTop = false,
+  fixedAppBar = false,
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.route("**/navbar-fixture/**", (route) =>
@@ -23,7 +25,7 @@ async function openDashboard(
           document.body.dataset.device = message.device;
           await new Promise((resolve) => setTimeout(resolve, ${delay}));
           return [{
-            views: ["0", "subview"], position: "bottom", appearance: "stacked", automatic: true,
+            views: ["0", "subview"], position: "bottom", keep_top: ${keepTop}, appearance: "stacked", automatic: true,
             catalog_available: true,
             automatic_links: [
               { title: "Front", path: "/navbar-fixture/0", icon: "mdi:camera", show_title: false },
@@ -48,7 +50,7 @@ async function openDashboard(
         const shell = main.attachShadow({mode: "open"});
         shell.innerHTML = "<partial-panel-resolver><ha-panel-lovelace></ha-panel-lovelace></partial-panel-resolver>";
         const panel = shell.querySelector("ha-panel-lovelace").attachShadow({mode: "open"});
-        const root = document.createElement("hui-root");
+        const root = document.createElement(${JSON.stringify(fixedAppBar ? "ha-top-app-bar-fixed" : "hui-root")});
         panel.append(root);
         const content = root.attachShadow({mode: "open"});
         content.innerHTML = \`
@@ -74,6 +76,27 @@ async function openDashboard(
           button.addEventListener("click", () => { document.body.dataset.action = id; });
         }
         const toolbar = content.querySelector(".toolbar");
+        if (${fixedAppBar}) {
+          document.body.style.margin = "0";
+          const header = content.querySelector(".header");
+          header.className = "top-app-bar";
+          toolbar.className = "row";
+          toolbar.querySelector(".action-items").id = "actions";
+          const view = content.querySelector("hui-view-container");
+          root.append(view);
+          const adjust = document.createElement("div");
+          adjust.className = "top-app-bar-fixed-adjust";
+          adjust.append(document.createElement("slot"));
+          content.append(adjust);
+          const style = document.createElement("style");
+          style.textContent = \`
+            :host { display: block; position: relative; height: 100vh; }
+            .top-app-bar { position: absolute; top: 0; width: 100%; }
+            .row { display: flex; height: 56px; }
+            .top-app-bar-fixed-adjust { position: absolute; inset: 56px 0 0; overflow: auto; }
+          \`;
+          content.append(style);
+        }
         const nativeMenu = content.getElementById("menu");
         const nativeTabs = toolbar.querySelector("ha-tab-group");
         const back = document.createElement("ha-icon-button-arrow-prev");
@@ -102,7 +125,7 @@ async function openDashboard(
             return;
           }
           document.body.dataset.firstPosition = root.getAttribute("data-wzc-navbar") ?? "native";
-          document.body.dataset.firstInset = getComputedStyle(content.querySelector("hui-view-container")).paddingTop;
+          document.body.dataset.firstInset = getComputedStyle(content.querySelector("hui-view-container") ?? root.querySelector("hui-view-container")).paddingTop;
         }
         customElements.define("hui-root", class extends HTMLElement {});
         requestAnimationFrame(sampleFirstFrame);
@@ -239,18 +262,87 @@ test("a narrow desktop retains the native top bar", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Native tab" })).toBeVisible();
 });
 
+test("a separate bottom navbar preserves the native tabs, safe area, and subview Back button", async ({
+  page,
+}) => {
+  await openDashboard(page, true, 0, true);
+  const root = page.locator("hui-root");
+  await expect(root).toHaveAttribute("data-wzc-navbar", "bottom-added");
+  const header = root.locator(".header");
+  const bottom = root.locator("nav.wzc-navbar-links");
+  await expect(header.locator(".toolbar")).toHaveCSS("height", "56px");
+  await expect(root.locator("hui-view-container")).toHaveCSS(
+    "padding-top",
+    "56px",
+  );
+  await expect(root.locator("hui-view-container")).toHaveCSS(
+    "padding-bottom",
+    "82px",
+  );
+  await expect(page.getByRole("button", { name: "Native tab" })).toBeVisible();
+  const bounds = (await bottom.boundingBox())!;
+  expect(bounds.y + bounds.height).toBe(740);
+  await expect(bottom.getByRole("link", { name: "Garage" })).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState({}, "", "/navbar-fixture/subview");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(header.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(bottom.getByRole("link", { name: "Garage" })).toBeVisible();
+  await header.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/0$/);
+});
+
+for (const keepTop of [true, false]) {
+  test(`single-page Home Assistant panels ${keepTop ? "keep their native header above the added navbar" : "move their native header with the navbar"}`, async ({
+    page,
+  }) => {
+    await openDashboard(page, true, 0, keepTop, true);
+    const root = page.locator("ha-top-app-bar-fixed");
+    const header = root.locator(".top-app-bar");
+    const links = root.locator("nav.wzc-navbar-links");
+    await expect(root).toHaveAttribute(
+      "data-wzc-navbar",
+      keepTop ? "bottom-added" : "bottom",
+    );
+    expect((await header.boundingBox())!.y).toBe(keepTop ? 0 : 658);
+    if (keepTop) {
+      const bar = (await links.boundingBox())!;
+      expect(bar.y + bar.height).toBe(740);
+      await expect(
+        page.getByRole("button", { name: "Native tab" }),
+      ).toBeVisible();
+    } else {
+      await expect(header.getByRole("link", { name: "Garage" })).toBeVisible();
+    }
+    await expect(root.locator(".top-app-bar-fixed-adjust")).toHaveCSS(
+      "bottom",
+      "82px",
+    );
+  });
+}
+
 test("saves a named bar for a single view and phone with a custom link", async ({
   page,
 }) => {
   await openAdministration(page, 390, [], [], undefined, {
     revision: 0,
     bars: [],
+    panel_icons: { "/energy": "mdi:lightning-bolt" },
     dashboards: [
       {
         path: "cameras",
         title: "Cameras",
-        views: [{ id: "path:front", title: "Front", path: "/cameras/front" }],
+        views: [
+          { id: "path:front", title: "Front", path: "/cameras/front" },
+          ...Array.from({ length: 6 }, (_, i) => ({
+            id: `path:view-${i}`,
+            title: `View ${i}`,
+            path: `/cameras/view-${i}`,
+          })),
+        ],
       },
+      { path: "energy", title: "Energy", views: [], single_page: true },
     ],
   });
   await page.getByRole("tab", { name: "Dashboard Navbars" }).click();
@@ -258,11 +350,40 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await page.getByRole("textbox", { name: "Name" }).fill("Phone Cameras");
   await page.getByRole("checkbox", { name: "Tablets" }).uncheck();
   await page.getByText("Cameras", { exact: true }).click();
+  const whole = page.getByRole("checkbox", {
+    name: "All views on this dashboard",
+  });
+  const front = page.getByRole("checkbox", { name: "Front", exact: true });
+  expect((await whole.boundingBox())!.x).toBeLessThan(
+    (await front.boundingBox())!.x,
+  );
+  await whole.check();
+  await expect(page.getByText("Cameras (7)", { exact: true })).toBeVisible();
+  await expect(front).toHaveCount(0);
+  await whole.uncheck();
   await page.getByRole("checkbox", { name: "Front", exact: true }).check();
+  await expect(
+    page.getByRole("checkbox", { name: "Keep Home Assistant’s top bar" }),
+  ).toBeChecked();
   await page.getByRole("combobox", { name: "Style" }).selectOption("stacked");
   await page.getByRole("button", { name: "Add Custom Link" }).click();
   const destination = page.locator("ha-navigation-picker");
   const icon = page.locator("ha-icon-picker");
+  await destination.evaluate((picker) =>
+    picker.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: "/energy" } }),
+    ),
+  );
+  await expect(icon).toHaveJSProperty("value", "mdi:lightning-bolt");
+  await icon.evaluate((picker) =>
+    picker.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: "" } }),
+    ),
+  );
+  await expect(icon).toHaveJSProperty("value", "");
+  await expect(icon).toHaveJSProperty("suggestedIcons", ["mdi:lightning-bolt"]);
+  await page.getByRole("button", { name: "Restore default icon" }).click();
+  await expect(icon).toHaveJSProperty("value", "mdi:lightning-bolt");
   await destination.evaluate((picker) =>
     picker.dispatchEvent(
       new CustomEvent("value-changed", { detail: { value: "/cameras/front" } }),
@@ -295,6 +416,19 @@ test("saves a named bar for a single view and phone with a custom link", async (
   await expect(
     page.getByRole("textbox", { name: "Label (optional)" }),
   ).toHaveValue("Front");
+  const remove = page.getByRole("button", {
+    name: "Delete Navbar",
+    exact: true,
+  });
+  const confirmation = page.getByRole("dialog", { name: "Are you sure?" });
+  await remove.click();
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Delete Navbar" }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("identifies the existing navbar and scope while configuring an overlap", async ({

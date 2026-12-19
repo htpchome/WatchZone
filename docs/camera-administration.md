@@ -48,16 +48,21 @@ is off, you can still swipe between the camera and **All** from within the card.
 ## Dashboard Navbars
 
 Open **Dashboard Navbars → Add Navbar**. Name the bar and choose **Top** or
-**Bottom**. The position applies to the whole dashboard bar, including Home
-Assistant's Menu, Back, and Overflow buttons.
+**Bottom**. New bottom bars keep Home Assistant’s top bar by default. Clear
+**Keep Home Assistant’s top bar** to move the whole bar to the bottom, including
+the Menu, Back, and Overflow buttons.
 
 Select **Phones**, **Tablets**, or both. Under **Show on**, choose all dashboards,
-whole dashboards, or individual views and subviews. Each view can use one bar
-per device type. You can save different bars for different locations.
+whole dashboards, or individual views and subviews. The list follows
+**In sidebar** in Home Assistant’s Dashboards settings. Each view can use one
+configured bar per device type.
 
-Enable **Use dashboard view links** to include the dashboard's visible views.
-Use **Add Custom Link** to add a label, a Home Assistant path such as
-`/dashboard-cameras/garage`, and an optional icon. Choose **Default**,
+Enable **Include Dashboard Page Links** to include the dashboard’s visible
+views. **Add Custom Link** accepts a Home Assistant destination or a path such
+as `/dashboard-cameras/garage`. Destinations with a default icon prefill the
+icon picker. Clear the icon for a text-only link. The default remains available
+in the picker’s suggestions or through **Restore default icon**, depending on
+your Home Assistant version. Choose **Default**,
 **Stacked** (icon above text), or **Icon Only**, then select **Save**.
 
 ## Preloaded Cameras

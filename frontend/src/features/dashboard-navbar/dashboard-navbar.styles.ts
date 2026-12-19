@@ -6,6 +6,7 @@ export const navbarAttribute = `data-${APP_ID}-navbar`;
 export const navbarLinksClass = `${APP_ID}-navbar-links`;
 
 const bottom = unsafeCSS(`[${navbarAttribute}="bottom"]`);
+const added = unsafeCSS(`[${navbarAttribute}="bottom-added"]`);
 const top = unsafeCSS(`[${navbarAttribute}="top"]`);
 const replaceTabs = unsafeCSS(`[${navbarAttribute}-links]`);
 const pending = unsafeCSS(`[${navbarAttribute}-pending]`);
@@ -25,37 +26,83 @@ export const dashboardNavbarStyles = css`
     --wzc-navbar-row-height: max(56px, var(--wzc-ha-header-height));
   }
 
-  :host(${bottom}) {
+  :host(:is(${bottom}, ${added})) {
     --wzc-navbar-row-height: 48px;
   }
 
-  :host(${bottom}${stacked}) {
+  :host(:is(${bottom}, ${added})${stacked}) {
     --wzc-navbar-row-height: max(
       48px,
       calc(30px + 1.2 * var(--wzc-navbar-stacked-label-size))
     );
   }
 
-  .header .toolbar {
+  :host(:not(${added})) :is(.header .toolbar, .top-app-bar .row) {
     height: var(--wzc-navbar-row-height);
   }
 
-  :host(${bottom}) .header {
+  :host(${bottom}) :is(.header, .top-app-bar) {
     inset-block: auto 0;
     padding-top: 0;
     padding-bottom: var(--wzc-navbar-safe-bottom);
   }
 
-  :host(${bottom}) .toolbar {
+  :host(${bottom}) :is(.toolbar, .top-app-bar .row) {
     border-bottom: 0;
   }
 
   :host(${bottom}) hui-view-container {
     padding-top: calc(var(--wzc-navbar-safe-top) + var(--wzc-navbar-view-top));
+  }
+
+  :host(${bottom}) .top-app-bar-fixed-adjust {
+    top: var(--wzc-navbar-safe-top);
+    bottom: calc(
+      var(--wzc-navbar-row-height) + var(--wzc-navbar-sub-row-height) +
+        var(--wzc-navbar-safe-bottom)
+    );
+    padding-bottom: 0;
+  }
+
+  :host(${added}) .top-app-bar-fixed-adjust {
+    bottom: calc(var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom));
+    padding-bottom: 0;
+  }
+
+  :host(${top}${stacked}) .top-app-bar-fixed-adjust {
+    top: calc(
+      var(--wzc-navbar-row-height) + var(--wzc-navbar-sub-row-height) +
+        var(--wzc-navbar-safe-top)
+    );
+  }
+
+  :host(:is(${bottom}, ${added})) hui-view-container {
     padding-bottom: calc(
       var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom) +
         var(--wzc-navbar-view-bottom)
     );
+  }
+
+  :host(${added}) > ${links} {
+    position: fixed;
+    inset-block-end: 0;
+    inline-size: var(--wzc-navbar-header-width);
+    block-size: calc(
+      var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom)
+    );
+    box-sizing: border-box;
+    display: flex;
+    padding-block-end: var(--wzc-navbar-safe-bottom);
+    padding-left: var(--wzc-navbar-safe-left);
+    padding-right: var(--wzc-navbar-safe-right);
+    background: var(--wzc-navbar-background);
+    color: var(--wzc-navbar-text);
+    z-index: 4;
+  }
+
+  :host(ha-top-app-bar-fixed${added}) > ${links} {
+    position: absolute;
+    inline-size: 100%;
   }
 
   :host(${top}${stacked}) hui-view-container {
@@ -93,12 +140,16 @@ export const dashboardNavbarStyles = css`
     pointer-events: none;
   }
 
-  .toolbar > ${links} {
+  :is(.toolbar, .top-app-bar .row) > ${links} {
     flex: 1 1 auto;
     min-inline-size: 0;
     block-size: 100%;
     display: flex;
     position: relative;
+  }
+
+  .top-app-bar .row > #navigation:has(~ ${links}) {
+    flex: 0 1 auto;
   }
 
   .toolbar > .main-title:has(~ ${links}) {
@@ -142,11 +193,11 @@ export const dashboardNavbarStyles = css`
     font-size: var(--wzc-navbar-stacked-label-size);
   }
 
-  :host(${bottom}${stacked}) ${links} a {
+  :host(:is(${bottom}, ${added})${stacked}) ${links} a {
     gap: 2px;
   }
 
-  :host(${bottom}${stacked}) ${links} a > ha-icon {
+  :host(:is(${bottom}, ${added})${stacked}) ${links} a > ha-icon {
     inline-size: 20px;
     block-size: 20px;
   }
@@ -163,7 +214,7 @@ export const dashboardNavbarStyles = css`
     pointer-events: none;
   }
 
-  :host(${bottom}) ${links} a[aria-current="page"]::after {
+  :host(:is(${bottom}, ${added})) ${links} a[aria-current="page"]::after {
     inset-block: 0 auto;
   }
 
