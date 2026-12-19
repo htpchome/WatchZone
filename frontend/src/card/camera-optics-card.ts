@@ -89,6 +89,10 @@ interface PendingRecordedExport {
 export class DashboardCard extends LitElement {
   public static readonly appVersion = APP_VERSION;
 
+  public get stageNavigation() {
+    return this._layoutRuntime.stageNavigation;
+  }
+
   private _layoutLoad?: Promise<void>;
   private _config: CardConfig = normalizeCardConfig({});
   private _hass?: HomeAssistant;

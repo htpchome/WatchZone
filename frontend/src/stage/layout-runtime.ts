@@ -96,13 +96,7 @@ export class LayoutRuntime implements ReactiveController {
   #flow?: StageFlow;
   #flowName: StageVariantName = "default";
   #layoutProfile?: StageLayoutProfile;
-  #stageNavigation: StageNavigationContext = {
-    previewAvailable: false,
-    previewActive: false,
-    openPreview: () => this.#openPreview(),
-    openCamera: (entityId, presentation) =>
-      this.#openCamera(entityId, false, presentation),
-  };
+  #stageNavigation!: StageNavigationContext;
   readonly #records = new Map<string, PlaceableRecord>();
   readonly #activeStackModules = new Map<string, string>();
   #variantName: StageVariantName = "default";
@@ -290,6 +284,10 @@ export class LayoutRuntime implements ReactiveController {
 
   public get activeRoot(): StageContainerNode | undefined {
     return this.#activeVariant()?.root;
+  }
+
+  public get stageNavigation(): StageNavigationContext | undefined {
+    return this.#flow && this.#stageNavigation;
   }
 
   #activeVariant() {

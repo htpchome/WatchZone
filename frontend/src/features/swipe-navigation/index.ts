@@ -2,6 +2,7 @@ import {
   fetchSwipeRoutes,
   type SwipeTransition,
 } from "../../api/swipe-navigation";
+import type { DashboardCard } from "../../card/camera-optics-card";
 import {
   CAMERA_MINIMAL_TAG,
   CAMERA_TAG,
@@ -74,6 +75,7 @@ interface Gesture {
   readonly x: number;
   readonly y: number;
   readonly tapSurface: boolean;
+  readonly card?: DashboardCard;
   readonly viewContainer: HTMLElement | null;
 }
 
@@ -114,6 +116,19 @@ function currentPath(): string {
   return location.pathname.replace(/\/$/u, "");
 }
 
+function previewSwipe(
+  card: DashboardCard | undefined,
+): (() => boolean) | undefined {
+  const navigation = card?.stageNavigation;
+  if (
+    navigation?.previewAvailable &&
+    !navigation.previewActive &&
+    !card?.preview
+  )
+    return navigation.openPreview;
+  return undefined;
+}
+
 function swipeAllowed(): boolean {
   return (
     !document.hidden &&
@@ -125,7 +140,7 @@ function swipeAllowed(): boolean {
   );
 }
 
-/** Recognize one-finger horizontal swipes on opted-in dashboard content. */
+/** Give the card first refusal before navigating an opted-in dashboard. */
 function enableDashboardSwipe(): void {
   let requestedDashboard = "";
   let generation = 0;
@@ -153,7 +168,7 @@ function enableDashboardSwipe(): void {
   ): void {
     cancel();
     const path = currentPath();
-    if (!swipeAllowed() || !routes.includes(path)) return;
+    if (!swipeAllowed()) return;
 
     const chain = event.composedPath();
     const view = dashboardContent(chain);
@@ -164,7 +179,8 @@ function enableDashboardSwipe(): void {
     const cardIndex = surfaces.findIndex(
       (target) => target.localName === CARD_TAG,
     );
-    const card = surfaces[cardIndex];
+    const card = surfaces[cardIndex] as DashboardCard | undefined;
+    if (!previewSwipe(card) && !routes.includes(path)) return;
     if (
       surfaces.some((surface, index) =>
         reservesGesture(surface, index < cardIndex ? card : undefined, input),
@@ -194,6 +210,7 @@ function enableDashboardSwipe(): void {
       identifier,
       x: point.clientX,
       y: point.clientY,
+      card,
       viewContainer:
         transition !== "instant" ? dashboardViewContainer(view) : null,
       tapSurface:
@@ -242,8 +259,10 @@ function enableDashboardSwipe(): void {
       getComputedStyle(dashboardHost() ?? document.documentElement)
         .direction === "rtl";
     const forward = rtl ? deltaX > 0 : deltaX < 0;
-    const destination = routes[index + (forward ? 1 : -1)];
-    if (index < 0 || !destination) return;
+    const destination =
+      index < 0 ? undefined : routes[index + (forward ? 1 : -1)];
+    const card = deltaX < 0 ? start.card : undefined;
+    if (!previewSwipe(card) && !destination) return;
 
     // A committed swipe must not also activate the control under the finger.
     if (start.tapSurface) event.preventDefault();
@@ -256,15 +275,16 @@ function enableDashboardSwipe(): void {
         currentPath() === start.path &&
         swipeAllowed()
       ) {
-        if (start.viewContainer && transition !== "instant" && viewTransition)
-          viewTransition.navigate(
+        if (card?.isConnected && previewSwipe(card)?.()) return;
+        if (!destination) return;
+        if (start.viewContainer && transition !== "instant")
+          viewTransition?.prepare(
             start.viewContainer,
             destination,
             transition,
             deltaX < 0 ? 1 : -1,
-            swipeAllowed,
           );
-        else navigateToDashboardView(destination);
+        navigateToDashboardView(destination);
       }
     });
   }
@@ -337,16 +357,6 @@ function enableDashboardSwipe(): void {
     listeners = new AbortController();
     const options = { passive: true, signal: listeners.signal } as const;
     const capture = { ...options, capture: true };
-    window.addEventListener("touchstart", onTouchStart, capture);
-    window.addEventListener("touchmove", onTouchMove, capture);
-    window.addEventListener("touchcancel", cancel, capture);
-    // Entities rows and activity drawers can stop touchend before it bubbles.
-    window.addEventListener("touchend", onTouchEnd, {
-      ...capture,
-      passive: false,
-    });
-    window.addEventListener("hass-toggle-menu", cancel, capture);
-    window.addEventListener("blur", cancel, options);
     if (mouseSwipe) {
       window.addEventListener("pointerdown", onMouseDown, capture);
       // Pointer Events emit pointerdown only for the first mouse button.
@@ -415,6 +425,14 @@ function enableDashboardSwipe(): void {
     void refresh();
   };
   const reload = () => void refresh(true);
+  const capture = { capture: true, passive: true };
+  window.addEventListener("touchstart", onTouchStart, capture);
+  window.addEventListener("touchmove", onTouchMove, capture);
+  window.addEventListener("touchcancel", cancel, capture);
+  // Entities rows and activity drawers can stop touchend before it bubbles.
+  window.addEventListener("touchend", onTouchEnd, { capture: true });
+  window.addEventListener("hass-toggle-menu", cancel, capture);
+  window.addEventListener("blur", cancel);
   window.addEventListener("location-changed", onLocationChanged);
   window.addEventListener("popstate", () => {
     viewTransition?.cancel();

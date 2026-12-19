@@ -7,9 +7,10 @@ async function installSwipeCard(
   page: Page,
   layout: Partial<Parameters<typeof installRecordings>[1]> & {
     companion?: "app" | "desktop";
+    dashboardSwipe?: boolean;
   } = {},
 ) {
-  const { companion, ...options } = layout;
+  const { companion, dashboardSwipe = true, ...options } = layout;
   await page.setViewportSize(
     companion === "desktop"
       ? { width: 1100, height: 850 }
@@ -38,7 +39,7 @@ async function installSwipeCard(
           host.hass = { callWS: async () => {
             document.body.dataset.swipeRoutes = "loaded";
             return {
-              routes: ["/dashboard-swipe/0", "/dashboard-swipe/details"],
+              routes: ${JSON.stringify(dashboardSwipe ? ["/dashboard-swipe/0", "/dashboard-swipe/details"] : [])},
               mouse_swipe: false,
             };
           } };
@@ -175,8 +176,13 @@ test("touch can navigate from a Review tile without opening playback", async ({
     );
   });
   await swipe(page, browserName, tile);
-  await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+  await expect(page.locator("wzc-camera-preview")).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-tile-activated");
+  await page
+    .locator("wzc-camera-navigation")
+    .getByRole("tab", { name: /Front porch/ })
+    .tap();
   await tile.tap();
   await expect(page.locator("body")).toHaveAttribute(
     "data-tile-activated",
@@ -210,10 +216,14 @@ for (const phonePlatform of ["Android", "iOS"] as const) {
       exact: true,
     });
     await swipe(page, browserName, exports);
+    await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+    const preview = stage.locator("wzc-camera-preview");
+    await expect(preview).toBeVisible();
+    await expect(
+      stage.locator("wzc-camera-navigation").getByRole("tab", { name: "All" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await swipe(page, browserName, preview.locator(".toolbar"));
     await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
-    await expect(exports).toHaveAttribute("aria-pressed", "false");
-    await exports.tap();
-    await expect(exports).toHaveAttribute("aria-pressed", "true");
   });
 }
 
@@ -231,8 +241,25 @@ test("the full landscape Companion card routes a swipe through its top-layer wra
     exact: true,
   });
   await swipe(page, browserName, exports);
-  await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
-  await expect(exports).toHaveAttribute("aria-pressed", "false");
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+  await expect(stage.locator("wzc-camera-preview")).toBeVisible();
+});
+
+test("Full Stage can swipe to All when dashboard swipes are disabled", async ({
+  page,
+  browserName,
+}) => {
+  await installSwipeCard(page, { dashboardSwipe: false });
+  const activity = page.getByRole("navigation", { name: "Activity modules" });
+  await swipe(
+    page,
+    browserName,
+    activity.getByRole("button", { name: "Exports", exact: true }),
+  );
+  const preview = page.locator("wzc-camera-preview");
+  await expect(preview).toBeVisible();
+  await swipe(page, browserName, preview.locator(".toolbar"));
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
 });
 
 test("the vertical recording timeline yields horizontal swipes without seeking", async ({
@@ -252,7 +279,8 @@ test("the vertical recording timeline yields horizontal swipes without seeking",
     });
   });
   await swipe(page, browserName, timeline);
-  await expect(page).toHaveURL(/\/dashboard-swipe\/details$/u);
+  await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
+  await expect(page.locator("wzc-camera-preview")).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute(
     "data-timeline-committed",
   );

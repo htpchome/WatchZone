@@ -20,17 +20,20 @@ Use **Allow mouse swipes** to enable click-and-drag navigation on that
 dashboard. It starts off.
 
 Under **Page transition**, choose **Instant** (the default), **Fade**, or
-**Slide** for each dashboard. Fade blends the outgoing and incoming views.
-Slide moves both views across the dashboard in the direction you swipe. The
-dashboard toolbar and sidebar stay in place. In Firefox, Slide reveals the
-incoming dashboard from the swipe direction. Browsers without snapshot support
-and devices with reduced motion enabled switch views immediately.
+**Slide** for each dashboard. Slide moves the incoming view in the direction
+you swipe. The dashboard toolbar and sidebar stay in place. Devices with
+reduced motion enabled switch views immediately.
 
 Swipe horizontally from clear dashboard space, the dashboard title, or a
 non-interactive part of a CameraOptics card. Views advance in Home Assistant’s
 view order. The Camera module keeps its own swipe behavior. Timelines,
 scrollable thumbnail strips, and other gesture controls keep their own
 interactions. Use the screen edges for Companion app or browser gestures.
+
+In a Full Stage card, a leftward swipe on a surface that allows dashboard
+swipes opens the **All** preview first. Continue swiping from the preview to
+advance to the next selected dashboard view. The preview swipe also works when
+dashboard swipe navigation is off.
 
 ## Preloaded Cameras
 

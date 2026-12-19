@@ -5,7 +5,6 @@ async function openDashboard(
   mouseSwipe = false,
   transition?: "fade" | "slide",
   initialView = "0",
-  autoMount = false,
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.route("**/dashboard-swipe/**", (route) =>
@@ -57,35 +56,12 @@ async function openDashboard(
             const view = root.querySelector("#incoming");
             view.innerHTML = '<div style="height: 200px">Destination view</div><div id="fixed-view-control" style="position:fixed;left:4px;top:4px">Fixed control</div>';
           });
-          const startViewTransition = document.startViewTransition.bind(document);
-          document.startViewTransition = (...args) => {
-            document.body.dataset.snapshot = "started";
-            const transition = startViewTransition(...args);
-            void transition.ready.then(() => {
-              document.body.dataset.nativeSnapshots = document.getAnimations()
-                .map((animation) => animation.effect?.pseudoElement)
-                .filter(Boolean).join(" ");
-            }, () => undefined);
-            void transition.finished.then(() => {
-              document.body.dataset.snapshot = "finished";
-            }, () => undefined);
-            return transition;
-          };
-          if (${autoMount}) {
-            window.addEventListener("location-changed", () => {
-              window.dispatchEvent(new Event("fixture-mount-view"));
-              window.dispatchEvent(new Event("fixture-render-view"));
-            });
-          }
           const animate = Element.prototype.animate;
           Element.prototype.animate = function(...args) {
             const animation = animate.apply(this, args);
-            if (args[1]?.pseudoElement?.startsWith("::view-transition-")) {
-              const layers = JSON.parse(document.body.dataset.snapshotLayers ?? "[]");
-              layers.push({ layer: args[1].pseudoElement, frames: animation.effect.getKeyframes() });
-              document.body.dataset.snapshotLayers = JSON.stringify(layers);
-              document.body.dataset.viewportClip =
-                document.documentElement.style.getPropertyValue("--wzc-dashboard-transition-clip");
+            if (root.contains(this)) {
+              document.body.dataset.animated = this.id || this.localName;
+              if (this.id === "incoming") animation.pause();
             }
             return animation;
           };
@@ -105,104 +81,111 @@ async function openDashboard(
   }
 }
 
-for (const effect of ["fade", "slide left", "slide right"] as const) {
-  test(`dashboard ${effect} animates both snapshots inside the existing viewport`, async ({
-    page,
-    browserName,
-  }) => {
-    const slide = effect !== "fade";
-    const right = effect === "slide right";
-    const direction = right ? -1 : 1;
-    await openDashboard(page, false, slide ? "slide" : "fade", "detail", true);
-    const toolbar = page.locator("[main-title]");
-    const headerBefore = await toolbar.boundingBox();
-    await touchSwipe(page, right ? 100 : 300, right ? 300 : 100);
-    await expect(page).toHaveURL(right ? /\/0$/ : /\/last$/);
-    await expect(page.locator("#outgoing")).toHaveCount(0);
-    await expect(page.getByText("Destination view")).toBeAttached();
-    const body = page.locator("body");
-    await expect(body).toHaveAttribute(
-      "data-native-snapshots",
-      /view-transition-old.*view-transition-new|view-transition-new.*view-transition-old/,
-    );
-    await expect(body).toHaveAttribute(
-      "data-snapshot-layers",
-      /view-transition-old.*view-transition-new|view-transition-new.*view-transition-old/,
-    );
-    const shot = await body.evaluate((element) => ({
-      layers: JSON.parse(element.dataset.snapshotLayers ?? "[]") as {
-        layer: string;
-        frames: ComputedKeyframe[];
-      }[],
-      viewportClip: element.dataset.viewportClip ?? "",
-    }));
-    const first = shot.layers.find(({ layer }) =>
-      layer.startsWith("::view-transition-old"),
-    );
-    const second = shot.layers.find(({ layer }) =>
-      layer.startsWith("::view-transition-new"),
-    );
-    expect(first).toBeDefined();
-    expect(second).toBeDefined();
-    if (slide && browserName === "firefox") {
-      expect(first!.frames.map((frame) => Number(frame.opacity))).toEqual([
-        1, 1,
-      ]);
-      expect(second!.frames.map((frame) => frame.clipPath)).toEqual(
-        right
-          ? ["inset(58px 382px 0px 8px)", "inset(58px 8px 0px)"]
-          : ["inset(58px 8px 0px 382px)", "inset(58px 8px 0px)"],
-      );
-    } else if (slide) {
-      expect(first!.frames.map((frame) => frame.transform)).toEqual([
-        "translateX(0%)",
-        `translateX(${-direction * 100}%)`,
-      ]);
-      expect(second!.frames.map((frame) => frame.transform)).toEqual([
-        `translateX(${direction * 100}%)`,
-        "translateX(0%)",
-      ]);
-    } else {
-      expect(first!.frames.map((frame) => Number(frame.opacity))).toEqual([
-        1, 0,
-      ]);
-      expect(second!.frames.map((frame) => Number(frame.opacity))).toEqual([
-        0, 1,
-      ]);
-    }
-    if (browserName !== "firefox")
-      expect(shot.viewportClip).toContain(
-        `inset(${headerBefore!.y + headerBefore!.height}px`,
-      );
-    expect(await toolbar.boundingBox()).toEqual(headerBefore);
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          document.documentElement.style.getPropertyValue(
-            "--wzc-dashboard-transition-clip",
-          ),
-        ),
-      )
-      .toBe("");
-  });
-}
-
-test("a slow destination can paint after the snapshot deadline", async ({
+test("a committed fade swipe navigates immediately and animates only the rendered destination", async ({
   page,
 }) => {
   await openDashboard(page, false, "fade");
   await touchSwipe(page, 300, 130);
   await expect(page).toHaveURL(/\/detail$/);
-  await expect(page.locator("body")).toHaveAttribute(
-    "data-snapshot",
-    "finished",
+  await expect(page.locator("#outgoing")).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-animated");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("fixture-mount-view")),
   );
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("fixture-mount-view"));
-    window.dispatchEvent(new Event("fixture-render-view"));
+  await expect(page.locator("body")).not.toHaveAttribute("data-animated");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("fixture-render-view")),
+  );
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-animated",
+    "incoming",
+  );
+  const frames = await page.locator("#incoming").evaluate((view) => {
+    const [animation] = view.getAnimations();
+    const opacities = [0, 50, 150].map((time) => {
+      animation.currentTime = time;
+      return Number(getComputedStyle(view).opacity);
+    });
+    animation.finish();
+    return opacities;
   });
-  await expect(page.getByText("Destination view")).toBeVisible();
+  expect(frames[0]).toBeCloseTo(0.3);
+  expect(frames[1]).toBeCloseTo(0.425);
+  expect(frames[2]).toBeCloseTo(0.675);
+  await expect
+    .poll(() =>
+      page.locator("#incoming").evaluate((view) => view.getAnimations().length),
+    )
+    .toBe(0);
+  await expect
+    .poll(() =>
+      page
+        .locator("#incoming")
+        .evaluate((view) => (view as HTMLElement).style.opacity),
+    )
+    .toBe("");
 });
+
+for (const direction of ["left", "right"] as const) {
+  test(`the incoming view slides ${direction} without moving viewport-fixed controls`, async ({
+    page,
+  }) => {
+    await openDashboard(page, false, "slide", "detail");
+    const left = direction === "left";
+    await touchSwipe(page, left ? 300 : 100, left ? 100 : 300);
+    await expect(page).toHaveURL(left ? /\/last$/ : /\/0$/);
+    await expect(page.locator("#outgoing")).toBeVisible();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("fixture-mount-view"));
+      window.dispatchEvent(new Event("fixture-render-view"));
+    });
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-animated",
+      "incoming",
+    );
+    const positions = await page.locator("#incoming").evaluate((view) => {
+      const animations = view.getAnimations();
+      const measure = () => {
+        const bounds = view.getBoundingClientRect();
+        return {
+          x: bounds.x,
+          width: bounds.width,
+          scrollWidth: document.documentElement.scrollWidth,
+          controlX: view
+            .querySelector("#fixed-view-control")!
+            .getBoundingClientRect().x,
+        };
+      };
+      for (const animation of animations) animation.currentTime = 0;
+      const start = measure();
+      for (const animation of animations)
+        animation.currentTime = Number(
+          animation.effect!.getComputedTiming().duration,
+        );
+      const end = measure();
+      for (const animation of animations) animation.finish();
+      return { start, end };
+    });
+    expect(positions.start.x - positions.end.x).toBeCloseTo(left ? 40 : -40);
+    expect(positions.start.width).toBeCloseTo(positions.end.width);
+    expect(positions.start.controlX).toBe(positions.end.controlX);
+    expect(positions.start.scrollWidth).toBe(positions.end.scrollWidth);
+    await expect
+      .poll(() =>
+        page
+          .locator("#incoming")
+          .evaluate((view) => (view as HTMLElement).style.marginLeft),
+      )
+      .toBe("");
+    await expect
+      .poll(() =>
+        page
+          .locator("hui-view-container")
+          .evaluate((viewport) => (viewport as HTMLElement).style.overflowX),
+      )
+      .toBe("");
+  });
+}
 
 for (const scenario of [
   "instant",
@@ -233,8 +216,7 @@ for (const scenario of [
       window.dispatchEvent(new Event("fixture-render-view"));
     });
     await expect(page.getByText("Destination view")).toBeVisible();
-    if (scenario !== "browser navigation")
-      await expect(page.locator("body")).not.toHaveAttribute("data-snapshot");
+    await expect(page.locator("body")).not.toHaveAttribute("data-animated");
   });
 }
 
