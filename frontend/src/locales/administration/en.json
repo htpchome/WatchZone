@@ -22,6 +22,8 @@
   "swipe_navigation.subview": "{title} (subview)",
   "swipe_navigation.unavailableViews": "{count} saved views are unavailable.",
   "swipe_navigation.missing": "Dashboard unavailable: {path}",
+  "swipe_navigation.includePreview": "Include preview page",
+  "swipe_navigation.previewForView": "Include preview page for {title}",
   "swipe_navigation.clear": "Clear unavailable selections",
   "administration.diagnostics": "Diagnostics",
   "administration.failed": "Unable to access settings. Check that the integration is loaded and you are signed in as an administrator, then retry.",

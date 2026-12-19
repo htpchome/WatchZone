@@ -30,11 +30,16 @@ view order. The Camera module keeps its own swipe behavior. Timelines,
 scrollable thumbnail strips, and other gesture controls keep their own
 interactions. Use the screen edges for Companion app or browser gestures.
 
-In a Full Stage card, the swipe toward the previous dashboard view opens the
-**All** preview first. Repeat that swipe from **All** to reach the previous
-selected dashboard view. Reverse the swipe from **All** to return to the same
-camera. Both swipes between Full Stage and **All** work when dashboard swipe
-navigation is off.
+Views with a CameraOptics card are marked in the dashboard settings. For a
+selected Full Stage view, **Include preview page** is checked by default.
+With one Full Stage card on the view, swiping forward from the previous
+dashboard view opens **All** on the first visit. Swipe forward again to show
+the camera. In reverse, **All** appears before you leave for the previous
+dashboard view.
+
+Uncheck **Include preview page** to skip **All** during swipes on that view.
+The **All** tab remains available. When dashboard swipe navigation is off,
+you can still swipe between the camera and **All** from within the card.
 
 ## Dashboard Navbars
 

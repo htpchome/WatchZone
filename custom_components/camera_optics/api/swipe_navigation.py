@@ -54,6 +54,7 @@ async def ws_catalog(
         vol.Required("dashboard_path"): _DASHBOARD_PATH,
         vol.Required("enabled"): bool,
         vol.Required("view_ids"): [_VIEW_ID],
+        vol.Optional("excluded_preview_view_ids", default=list): [_VIEW_ID],
         vol.Optional("mouse_swipe", default=False): bool,
         vol.Optional("transition", default="instant"): vol.In(
             ("instant", "fade", "slide")
@@ -78,6 +79,7 @@ async def ws_save(
             {
                 "enabled": msg["enabled"],
                 "view_ids": msg["view_ids"],
+                "excluded_preview_view_ids": msg["excluded_preview_view_ids"],
                 "mouse_swipe": msg["mouse_swipe"],
                 "transition": msg["transition"],
             },

@@ -11,6 +11,7 @@ import {
   CARD_TAG,
   RECORDED_VIDEO_VIEWER_TAG,
   RECORDING_TIMELINE_TAG,
+  STAGE_NAVIGATION_READY_EVENT,
 } from "../../core/constants";
 import { touchDragAxis } from "../../core/touch-gesture";
 import { reservesDashboardSwipe } from "./dashboard-exceptions";
@@ -161,8 +162,7 @@ function previewSwipe(
     return;
   if (!forward) return navigation.openPreview;
   const camera = lastFocusedCamera(card);
-  if (camera)
-    return () => navigation.openCamera(camera.entityId, camera.presentation);
+  return () => navigation.openCamera(camera?.entityId, camera?.presentation);
 }
 
 function swipeAllowed(): boolean {
@@ -181,6 +181,9 @@ function enableDashboardSwipe(): void {
   let requestedDashboard = "";
   let generation = 0;
   let routes: readonly string[] = [];
+  let previewRoutes = new Set<string>();
+  let excludedPreviewRoutes = new Set<string>();
+  let stageEntry: { route: string; preview: boolean } | undefined;
   let listeners: AbortController | undefined;
   let gesture: Gesture | undefined;
   let transition: SwipeTransition = "instant";
@@ -205,6 +208,7 @@ function enableDashboardSwipe(): void {
     input: SwipeInput,
   ): void {
     cancel();
+    stageEntry = undefined;
     const path = currentPath();
     if (!swipeAllowed()) return;
 
@@ -301,8 +305,9 @@ function enableDashboardSwipe(): void {
     const forward = rtl ? deltaX > 0 : deltaX < 0;
     const destination =
       index < 0 ? undefined : routes[index + (forward ? 1 : -1)];
-    const card =
-      start.card ?? (index < 0 ? undefined : viewPreviewCard(start.view));
+    const card = excludedPreviewRoutes.has(start.path)
+      ? undefined
+      : (start.card ?? (index < 0 ? undefined : viewPreviewCard(start.view)));
     if (!previewSwipe(card, forward) && !destination) return;
 
     // A committed swipe must not also activate the control under the finger.
@@ -328,9 +333,28 @@ function enableDashboardSwipe(): void {
             transition,
             deltaX < 0 ? 1 : -1,
           );
+        stageEntry = previewRoutes.has(destination)
+          ? {
+              route: destination,
+              preview: forward && !excludedPreviewRoutes.has(destination),
+            }
+          : undefined;
         navigateToDashboardView(destination);
       }
     });
+  }
+
+  function onStageReady(event: Event): void {
+    if (!stageEntry || stageEntry.route !== currentPath()) return;
+    const path = event.composedPath();
+    const card = path[0] as DashboardCard;
+    if (card.localName !== CARD_TAG || !dashboardContent(path)) return;
+    const navigation = card.stageNavigation;
+    if (!navigation?.previewAvailable) return;
+    const { preview } = stageEntry;
+    stageEntry = undefined;
+    if (preview) navigation.openPreview();
+    else if (navigation.previewActive) navigation.openCamera();
   }
 
   function onTouchStart(event: TouchEvent): void {
@@ -446,6 +470,8 @@ function enableDashboardSwipe(): void {
     if (!force && requestedDashboard === dashboard) return;
 
     setRoutes([]);
+    previewRoutes.clear();
+    excludedPreviewRoutes.clear();
     const request = ++generation;
     const hass = dashboardHost()?.hass;
     requestedDashboard = "";
@@ -454,6 +480,8 @@ function enableDashboardSwipe(): void {
     try {
       const {
         routes: next,
+        preview_routes: preview = [],
+        excluded_preview_routes: excluded = [],
         mouse_swipe: mouseSwipe,
         transition: nextTransition,
       } = await fetchSwipeRoutes(hass, decodeURIComponent(dashboard));
@@ -470,17 +498,21 @@ function enableDashboardSwipe(): void {
         mouseSwipe,
         nextTransition,
       );
+      previewRoutes = new Set(preview);
+      excludedPreviewRoutes = new Set(excluded);
     } catch {
       if (request === generation) requestedDashboard = "";
     }
   }
 
   const onLocationChanged = () => {
+    if (stageEntry?.route !== currentPath()) stageEntry = undefined;
     viewTransition?.locationChanged(currentPath());
     void refresh();
   };
   const reload = () => void refresh(true);
   const capture = { capture: true, passive: true };
+  window.addEventListener(STAGE_NAVIGATION_READY_EVENT, onStageReady);
   window.addEventListener("touchstart", onTouchStart, capture);
   window.addEventListener("touchmove", onTouchMove, capture);
   window.addEventListener("touchcancel", cancel, capture);
@@ -490,6 +522,7 @@ function enableDashboardSwipe(): void {
   window.addEventListener("blur", cancel);
   window.addEventListener("location-changed", onLocationChanged);
   window.addEventListener("popstate", () => {
+    stageEntry = undefined;
     viewTransition?.cancel();
     void refresh();
   });

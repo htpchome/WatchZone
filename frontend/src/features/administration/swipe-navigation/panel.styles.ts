@@ -32,6 +32,13 @@ export const panelStyles = css`
     margin-inline-start: 12px;
     border-block-start: 1px solid var(--wzc-color-border);
   }
+  .preview-option {
+    margin-inline-start: 32px;
+  }
+  small {
+    display: block;
+    color: var(--wzc-color-text-2);
+  }
   input {
     flex: none;
     height: 20px;

@@ -13,6 +13,7 @@ import {
 import {
   ACCORDION_ITEM_TAG,
   ACCORDION_TAG,
+  APP_NAME,
   SWIPE_NAVIGATION_PANEL_TAG,
 } from "../../../core/constants";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
@@ -167,23 +168,7 @@ class SwipeNavigationPanel extends LitElement {
           </label>
           ${
             dashboard.available
-              ? html`${dashboard.views.map(
-                  (view) =>
-                    html` <label class="view">
-                      <input
-                        type="checkbox"
-                        .checked=${draft.view_ids.includes(view.id)}
-                        @change=${(event: Event) =>
-                          this._edit(dashboard, {
-                            ...draft,
-                            view_ids: (event.target as HTMLInputElement).checked
-                              ? [...draft.view_ids, view.id]
-                              : draft.view_ids.filter((id) => id !== view.id),
-                          })}
-                      />
-                      ${view.subview ? t("swipe_navigation.subview", { title: view.title }) : view.title}
-                    </label>`,
-                )}
+              ? html`${dashboard.views.map((view) => this._renderView(dashboard, draft, view))}
                 ${dashboard.views.length ? "" : html`<p>${t("swipe_navigation.noViews")}</p>`}`
               : html`<p>${t("swipe_navigation.unavailable")}</p>`
           }
@@ -200,6 +185,10 @@ class SwipeNavigationPanel extends LitElement {
                         view_ids: draft.view_ids.filter(
                           (id) => !unavailableViews.includes(id),
                         ),
+                        excluded_preview_view_ids:
+                          draft.excluded_preview_view_ids?.filter(
+                            (id) => !unavailableViews.includes(id),
+                          ),
                       })}
                   >
                     ${t("swipe_navigation.clear")}
@@ -214,9 +203,75 @@ class SwipeNavigationPanel extends LitElement {
     `;
   }
 
+  private _renderView(
+    dashboard: SwipeDashboard,
+    draft: SwipeSelection,
+    view: SwipeDashboard["views"][number],
+  ) {
+    const t = this.localize;
+    const { id, title } = view;
+    const viewTitle = view.subview
+      ? t("swipe_navigation.subview", { title })
+      : title;
+    const selected = draft.view_ids.includes(id);
+    const excluded = draft.excluded_preview_view_ids ?? [];
+    return html`
+      <div class="view">
+        <label>
+          <input
+            type="checkbox"
+            .checked=${selected}
+            @change=${(event: Event) => {
+              const checked = (event.target as HTMLInputElement).checked;
+              this._edit(dashboard, {
+                ...draft,
+                view_ids: checked
+                  ? [...draft.view_ids, id]
+                  : draft.view_ids.filter((item) => item !== id),
+                excluded_preview_view_ids: checked
+                  ? excluded
+                  : excluded.filter((item) => item !== id),
+              });
+            }}
+          />
+          <span
+            >${viewTitle}
+            ${view.has_camera_optics ? html`<small>${APP_NAME}</small>` : ""}
+          </span>
+        </label>
+        ${
+          view.has_preview
+            ? html` <label class="preview-option">
+                <input
+                  type="checkbox"
+                  aria-label=${t("swipe_navigation.previewForView", { title: viewTitle })}
+                  .checked=${selected && !excluded.includes(id)}
+                  ?disabled=${!selected}
+                  @change=${(event: Event) =>
+                    this._edit(dashboard, {
+                      ...draft,
+                      excluded_preview_view_ids: (
+                        event.target as HTMLInputElement
+                      ).checked
+                        ? excluded.filter((item) => item !== id)
+                        : [...excluded, id],
+                    })}
+                />
+                ${t("swipe_navigation.includePreview")}
+              </label>`
+            : ""
+        }
+      </div>
+    `;
+  }
+
   private _edit(dashboard: SwipeDashboard, selection: SwipeSelection): void {
     const path = dashboard.dashboard_path;
+    const excluded = selection.excluded_preview_view_ids ?? [];
+    const savedExcluded = dashboard.excluded_preview_view_ids ?? [];
     const changed =
+      excluded.length !== savedExcluded.length ||
+      excluded.some((id) => !savedExcluded.includes(id)) ||
       selection.enabled !== dashboard.enabled ||
       (selection.mouse_swipe ?? false) !== (dashboard.mouse_swipe ?? false) ||
       (selection.transition ?? "instant") !==

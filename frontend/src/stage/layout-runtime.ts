@@ -406,11 +406,12 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   #openCamera(
-    entityId: string,
+    entityId: string | undefined,
     takeover = false,
     presentation = false,
   ): boolean {
     const page = this.#findPage(CAMERA_MODULE_TYPE);
+    if (!entityId) return !!page && this.showStage(page.stageId);
     const cameras = (
       page?.module.config as
         { cameras?: readonly { entityId: string }[] } | undefined

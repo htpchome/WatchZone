@@ -96,6 +96,8 @@ export async function openAdministration(
                       enabled: message.enabled as boolean,
                       mouse_swipe: message.mouse_swipe as boolean,
                       view_ids: message.view_ids as string[],
+                      excluded_preview_view_ids:
+                        message.excluded_preview_view_ids as string[],
                     }
                   : dashboard,
               ),

@@ -35,6 +35,7 @@ import {
   ACTIVITY_FILTER_COMPONENT_TYPE,
   ACTIVITY_CALENDAR_COMPONENT_TYPE,
   PTZ_PANEL_TOGGLE_COMPONENT_TYPE,
+  STAGE_NAVIGATION_READY_EVENT,
 } from "../../core/constants";
 import {
   validateStageDesign,
@@ -142,6 +143,23 @@ export function createBuiltInStageSet(
       phone: config.stage_flow.phone.map(namespacedId),
     },
   };
+}
+
+export function applyBuiltInStageSet(
+  runtime: LayoutRuntime,
+  config: CardConfig,
+  overlaySide: CardConfig["live_media_player_overlay_buttons_position"],
+  dashboardCard?: HTMLElement,
+): void {
+  const { designs, flow } = createBuiltInStageSet(config);
+  runtime.setStageSet(designs, flow, overlaySide);
+  if (runtime.stageNavigation?.previewAvailable)
+    dashboardCard?.dispatchEvent(
+      new Event(STAGE_NAVIGATION_READY_EVENT, {
+        bubbles: true,
+        composed: true,
+      }),
+    );
 }
 
 function namespaceTemplate(template: StageDesignDocument): StageDesignDocument {

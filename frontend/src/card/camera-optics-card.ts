@@ -589,13 +589,11 @@ export class DashboardCard extends LitElement {
       return;
     }
     this._layoutRuntime.setFlowProfile(USES_MOBILE_STAGE ? "phone" : "default");
-    const { designs, flow } = stageCatalog.createBuiltInStageSet(
+    stageCatalog.applyBuiltInStageSet(
+      this._layoutRuntime,
       activeDeviceAppearanceConfig(config, CLIENT_PROFILE.isPhone),
-    );
-    this._layoutRuntime.setStageSet(
-      designs,
-      flow,
       config.live_media_player_overlay_buttons_position,
+      this.preview ? undefined : this,
     );
   }
 

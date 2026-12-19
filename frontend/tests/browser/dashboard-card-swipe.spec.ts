@@ -10,6 +10,7 @@ async function installSwipeCard(
     dashboardSwipe?: boolean;
     viewLayout?: "sidebar" | "panel";
     mouseSwipe?: boolean;
+    previewOnEntry?: boolean;
   } = {},
 ) {
   const {
@@ -17,6 +18,7 @@ async function installSwipeCard(
     dashboardSwipe = true,
     viewLayout,
     mouseSwipe = false,
+    previewOnEntry,
     ...options
   } = layout;
   await page.setViewportSize(
@@ -49,6 +51,8 @@ async function installSwipeCard(
             return {
               routes: ${JSON.stringify(dashboardSwipe ? ["/dashboard-swipe/previous", "/dashboard-swipe/0", "/dashboard-swipe/details"] : [])},
               mouse_swipe: ${mouseSwipe},
+              preview_routes: ${JSON.stringify(previewOnEntry === undefined ? [] : ["/dashboard-swipe/0"])},
+              excluded_preview_routes: ${JSON.stringify(previewOnEntry === false ? ["/dashboard-swipe/0"] : [])},
             };
           } };
           const shell = host.attachShadow({ mode: "open" });
@@ -282,6 +286,69 @@ test("a touch swipe in the Panel view gutter uses All before the previous dashbo
   await swipe(page, browserName, gutter, "previous");
   await expect(page).toHaveURL(/\/previous$/u);
 });
+
+for (const includePreview of [true, false]) {
+  test(`the first off-card swipe into a view ${includePreview ? "opens" : "skips"} All`, async ({
+    page,
+  }) => {
+    await installSwipeCard(page, {
+      companion: "desktop",
+      mouseSwipe: true,
+      previewOnEntry: includePreview,
+    });
+    await page.locator("camera-optics-card").evaluate((card) => {
+      type TestCard = HTMLElement & {
+        hass: unknown;
+        setConfig(config: unknown): void;
+      };
+      const view = card.parentElement!;
+      const adjacent = document.createElement("div");
+      adjacent.id = "adjacent-surface";
+      adjacent.style.height = "140px";
+      const hass = (card as TestCard).hass;
+      card.replaceWith(adjacent);
+      history.replaceState(null, "", "/dashboard-swipe/previous");
+      window.dispatchEvent(new Event("location-changed"));
+      window.addEventListener("location-changed", () => {
+        if (location.pathname !== "/dashboard-swipe/0") return;
+        requestAnimationFrame(() => {
+          const freshCard = document.createElement(
+            "camera-optics-card",
+          ) as TestCard;
+          freshCard.setConfig({
+            type: "custom:camera-optics-card",
+            card_height_mode: "auto",
+            cameras: [{ entity_id: "camera.front", title: "Front porch" }],
+          });
+          freshCard.hass = hass;
+          view.prepend(freshCard);
+        });
+      });
+    });
+
+    const outside = page.locator("#adjacent-surface");
+    const all = page.locator("wzc-camera-preview");
+    const navigation = page.locator("wzc-camera-navigation");
+    await mouseSwipeOn(page, outside, -1);
+    await expect(page).toHaveURL(/\/0$/u);
+    if (includePreview) {
+      await expect(all).toBeVisible();
+      await mouseSwipeOn(page, outside, -1);
+      await expect(all).toHaveCount(0);
+      await expect(navigation).toBeVisible();
+      await expect(page).toHaveURL(/\/0$/u);
+      await mouseSwipeOn(page, outside, 1);
+      await expect(all).toBeVisible();
+    } else {
+      await expect(navigation).toBeVisible();
+      await expect(all).toHaveCount(0);
+      await navigation.getByRole("tab", { name: "All", exact: true }).click();
+      await expect(all).toBeVisible();
+    }
+    await mouseSwipeOn(page, outside, 1);
+    await expect(page).toHaveURL(/\/previous$/u);
+  });
+}
 
 test("an outside swipe uses dashboard navigation when two cards could open All", async ({
   page,

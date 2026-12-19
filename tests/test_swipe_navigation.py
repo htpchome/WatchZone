@@ -45,9 +45,33 @@ async def test_swipe_commands(
     _dashboard(hass, "dash-generated")
 
     overview_views = [
-        {"path": "front", "title": "Front"},
-        {"path": "detail", "title": "Detail", "subview": True},
-        {"path": "only-admin", "visible": [{"user": admin.id}]},
+        {
+            "path": "front",
+            "title": "Front",
+            "sections": [
+                {
+                    "cards": [
+                        {
+                            "type": "vertical-stack",
+                            "cards": [{"type": "custom:camera-optics-card"}],
+                        }
+                    ]
+                }
+            ],
+        },
+        {
+            "path": "detail",
+            "title": "Detail",
+            "subview": True,
+            "cards": [
+                {"type": "custom:camera-optics-card", "stage_type": "camera_only"}
+            ],
+        },
+        {
+            "path": "only-admin",
+            "visible": [{"user": admin.id}],
+            "cards": [{"type": "custom:camera-optics-card"}],
+        },
         {"title": "Back"},
         {"path": "hidden", "visible": False},
         {"path": "überblick", "title": "Überblick"},
@@ -102,7 +126,9 @@ async def test_swipe_commands(
         assert catalog["lovelace"]["enabled"] is False
         items = catalog["lovelace"]["views"]
         assert len(items) == 6
+        assert items[0]["has_camera_optics"] and items[0]["has_preview"]
         assert items[1]["subview"] is True
+        assert items[1]["has_camera_optics"] and not items[1]["has_preview"]
         assert items[3]["path"] == "/lovelace/3"
         assert items[5]["path"] == "/lovelace/%C3%BCberblick"
         assert all("visible" not in view for view in items)
@@ -135,6 +161,25 @@ async def test_swipe_commands(
             "/lovelace/%C3%BCberblick",
         ]
         assert response["result"]["transition"] == "instant"
+        assert response["result"]["preview_routes"] == ["/lovelace/front"]
+        assert response["result"]["excluded_preview_routes"] == []
+        response = await request(
+            admin_client,
+            "save",
+            **selection,
+            excluded_preview_view_ids=["path:missing"],
+        )
+        assert response["error"]["code"] == "invalid_selection"
+        assert (
+            await request(
+                admin_client,
+                "save",
+                **selection,
+                excluded_preview_view_ids=["path:front", "path:only-admin"],
+            )
+        )["success"]
+        response = await request(viewer_client, "routes", dashboard_path="lovelace")
+        assert response["result"]["excluded_preview_routes"] == ["/lovelace/front"]
         response = await request(admin_client, "save", **selection, transition="zoom")
         assert response["error"]["code"] == "invalid_format"
         assert (await request(admin_client, "save", **selection, transition="fade"))[
@@ -217,6 +262,8 @@ async def test_catalog_reads_storage_and_yaml_dashboards(
                 "title": "Home",
                 "path": "/lovelace/home",
                 "subview": False,
+                "has_camera_optics": False,
+                "has_preview": False,
             }
         ],
         "service-menu": [
@@ -225,6 +272,8 @@ async def test_catalog_reads_storage_and_yaml_dashboards(
                 "title": "Controls",
                 "path": "/service-menu/controls",
                 "subview": True,
+                "has_camera_optics": False,
+                "has_preview": False,
             }
         ],
     }

@@ -6,6 +6,7 @@ export type SwipeTransition = "instant" | "fade" | "slide";
 export interface SwipeSelection {
   readonly enabled: boolean;
   readonly view_ids: readonly string[];
+  readonly excluded_preview_view_ids?: readonly string[];
   readonly mouse_swipe?: boolean;
   readonly transition?: SwipeTransition;
 }
@@ -20,6 +21,8 @@ export interface SwipeDashboard extends SwipeSelection {
     readonly title: string;
     readonly path: string;
     readonly subview: boolean;
+    readonly has_camera_optics?: boolean;
+    readonly has_preview?: boolean;
   }[];
 }
 
@@ -46,6 +49,7 @@ export function saveSwipeSelection(
     dashboard_path: dashboardPath,
     enabled: selection.enabled,
     view_ids: selection.view_ids,
+    excluded_preview_view_ids: selection.excluded_preview_view_ids ?? [],
     mouse_swipe: selection.mouse_swipe ?? false,
     transition: selection.transition ?? "instant",
   });
@@ -56,6 +60,8 @@ export function fetchSwipeRoutes(
   dashboardPath: string,
 ): Promise<{
   readonly routes: readonly string[];
+  readonly preview_routes?: readonly string[];
+  readonly excluded_preview_routes?: readonly string[];
   readonly mouse_swipe: boolean;
   readonly transition?: SwipeTransition;
 }> {

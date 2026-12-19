@@ -18,6 +18,7 @@ class Selection(TypedDict):
 
     enabled: bool
     view_ids: list[str]
+    excluded_preview_view_ids: NotRequired[list[str]]
     mouse_swipe: NotRequired[bool]
     transition: NotRequired[SwipeTransition]
 
@@ -26,6 +27,8 @@ class SwipeRoutes(TypedDict):
     """Dashboard routes and input policy for the signed-in user."""
 
     routes: list[str]
+    preview_routes: NotRequired[list[str]]
+    excluded_preview_routes: NotRequired[list[str]]
     mouse_swipe: bool
     transition: NotRequired[SwipeTransition]
 
@@ -50,6 +53,8 @@ def _view_summary(view: View) -> dict[str, str | bool]:
         "title": view.title,
         "path": view.path,
         "subview": view.subview,
+        "has_camera_optics": view.camera_optics_cards > 0,
+        "has_preview": view.preview_cards > 0,
     }
 
 
@@ -96,6 +101,11 @@ async def async_save_selection(
 ) -> None:
     """Save one dashboard selection and preserve every unrelated option."""
     view_ids = selection["view_ids"]
+    excluded_preview_ids = selection.get("excluded_preview_view_ids", [])
+    if len(excluded_preview_ids) != len(set(excluded_preview_ids)) or not set(
+        excluded_preview_ids
+    ) <= set(view_ids):
+        raise InvalidSelection("Preview exclusions must refer to selected views")
     if len(set(view_ids)) != len(view_ids):
         raise InvalidSelection("A view may be selected only once")
 
@@ -135,7 +145,10 @@ async def async_routes(
 ) -> SwipeRoutes:
     """Return participating routes visible to the signed-in user."""
     selection = _selections(entry).get(dashboard_path)
-    if not selection or not selection["enabled"] or len(selection["view_ids"]) < 2:
+    if not selection or not selection["enabled"]:
+        return {"routes": [], "mouse_swipe": False}
+    excluded = set(selection.get("excluded_preview_view_ids", []))
+    if len(selection["view_ids"]) < 2 and not excluded:
         return {"routes": [], "mouse_swipe": False}
     dashboard = dashboards(hass).get(dashboard_path)
     if dashboard is None or (dashboard.require_admin and not user.is_admin):
@@ -149,18 +162,24 @@ async def async_routes(
     ):
         return {"routes": [], "mouse_swipe": False}
     selected = set(selection["view_ids"])
-    routes = [
-        view.path
-        for view in views or ()
-        if view.id in selected and view.visible_to(user.id)
+    eligible = [
+        view for view in views or () if view.id in selected and view.visible_to(user.id)
     ]
+    routes = [view.path for view in eligible]
+    excluded_routes = [view.path for view in eligible if view.id in excluded]
+    if len(routes) < 2:
+        return {
+            "routes": [],
+            "mouse_swipe": False,
+            "transition": "instant",
+            "excluded_preview_routes": excluded_routes,
+        }
+
     transition = selection.get("transition")
     return {
-        "routes": routes if len(routes) > 1 else [],
-        "mouse_swipe": len(routes) > 1 and selection.get("mouse_swipe") is True,
-        "transition": (
-            transition
-            if len(routes) > 1 and transition in ("fade", "slide")
-            else "instant"
-        ),
+        "routes": routes,
+        "preview_routes": [view.path for view in eligible if view.preview_cards == 1],
+        "excluded_preview_routes": excluded_routes,
+        "mouse_swipe": selection.get("mouse_swipe") is True,
+        "transition": (transition if transition in ("fade", "slide") else "instant"),
     }

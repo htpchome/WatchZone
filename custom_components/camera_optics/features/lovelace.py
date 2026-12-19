@@ -41,6 +41,8 @@ class View:
     icon: str = ""
     show_title: bool = False
     index: int = 0
+    camera_optics_cards: int = 0
+    preview_cards: int = 0
 
     def visible_to(self, user_id: str) -> bool:
         """Apply Home Assistant's view tab visibility rules."""
@@ -67,6 +69,29 @@ def dashboards(hass: HomeAssistant) -> dict[str, Dashboard]:
             bool(settings.get("require_admin", panel.require_admin)),
         )
     return result
+
+
+def _camera_optics_counts(view: dict[str, object]) -> tuple[int, int]:
+    """Inspect saved card placements, including Sections, stacks and conditionals."""
+    cards = previews = 0
+    pending: list[object] = [view]
+    while pending:
+        node = pending.pop()
+        if not isinstance(node, dict):
+            continue
+        if node.get("type") == "custom:camera-optics-card":
+            cards += 1
+            if node.get("stage_type", "full") == "full":
+                previews += 1
+            continue
+        for key in ("sections", "cards"):
+            children = node.get(key)
+            if isinstance(children, list):
+                pending.extend(children)
+        child = node.get("card")
+        if isinstance(child, dict):
+            pending.append(child)
+    return cards, previews
 
 
 async def async_views(hass: HomeAssistant, dashboard: Dashboard) -> list[View] | None:
@@ -126,6 +151,7 @@ async def async_views(hass: HomeAssistant, dashboard: Dashboard) -> list[View] |
                 raw["icon"] if isinstance(raw.get("icon"), str) else "",
                 raw.get("show_icon_and_title") is True,
                 index,
+                *_camera_optics_counts(raw),
             )
         )
 

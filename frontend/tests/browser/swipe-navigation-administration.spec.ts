@@ -19,6 +19,8 @@ test("swipe settings load on demand and save the selected dashboard and subview"
             title: "Front",
             path: "/security/front",
             subview: false,
+            has_camera_optics: true,
+            has_preview: true,
           },
           {
             id: "path:detail",
@@ -68,7 +70,14 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   await transition.selectOption("fade");
   await expect(mouse).not.toBeChecked();
   await mouse.check();
-  await group.getByRole("checkbox", { name: "Front" }).check();
+  const front = group.getByRole("checkbox", { name: "Front CameraOptics" });
+  const preview = group.getByRole("checkbox", {
+    name: "Include preview page for Front",
+  });
+  await expect(preview).toBeDisabled();
+  await front.check();
+  await expect(preview).toBeChecked();
+  await preview.uncheck();
   await group.getByRole("checkbox", { name: "Detail (subview)" }).check();
 
   await page.getByRole("tab", { name: "Preloaded Cameras" }).click();
@@ -76,6 +85,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   await swipe.click();
   await expect(enable).toBeChecked();
   await expect(transition).toHaveValue("fade");
+  await expect(preview).not.toBeChecked();
   await transition.selectOption("slide");
   const save = group.getByRole("button", { name: "Save", exact: true });
   await page.evaluate(() => {
@@ -109,6 +119,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
     mouse_swipe: true,
     transition: "slide",
     view_ids: ["path:front", "path:detail"],
+    excluded_preview_view_ids: ["path:front"],
   });
   await page.getByText("Energy", { exact: true }).click();
   await expect(
