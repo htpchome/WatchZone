@@ -58,3 +58,34 @@ export function dashboardViewContainer(surface: Element): HTMLElement | null {
     ? root.querySelector<HTMLElement>("hui-view-container")
     : null;
 }
+
+/** Export the existing viewport to a document-scoped snapshot name. */
+export function exposeDashboardTransitionPart(
+  viewport: HTMLElement,
+  name: string,
+): () => void {
+  const restore: (() => void)[] = [];
+  if (!viewport.part.contains(name)) {
+    viewport.part.add(name);
+    restore.push(() => viewport.part.remove(name));
+  }
+  let root = viewport.getRootNode();
+  while (root instanceof ShadowRoot) {
+    const host = root.host;
+    root = host.getRootNode();
+    if (!(root instanceof ShadowRoot)) break;
+    const previous = host.getAttribute("exportparts") ?? "";
+    if (previous.split(",").some((part) => part.trim() === name)) continue;
+    host.setAttribute("exportparts", previous ? `${previous}, ${name}` : name);
+    restore.push(() => {
+      const remaining = (host.getAttribute("exportparts") ?? "")
+        .split(",")
+        .filter((part) => part.trim() !== name)
+        .join(",")
+        .trim();
+      if (remaining) host.setAttribute("exportparts", remaining);
+      else host.removeAttribute("exportparts");
+    });
+  }
+  return () => restore.forEach((release) => release());
+}

@@ -256,14 +256,15 @@ function enableDashboardSwipe(): void {
         currentPath() === start.path &&
         swipeAllowed()
       ) {
-        if (start.viewContainer && transition !== "instant")
-          viewTransition?.prepare(
+        if (start.viewContainer && transition !== "instant" && viewTransition)
+          viewTransition.navigate(
             start.viewContainer,
             destination,
             transition,
             deltaX < 0 ? 1 : -1,
+            swipeAllowed,
           );
-        navigateToDashboardView(destination);
+        else navigateToDashboardView(destination);
       }
     });
   }

@@ -9,10 +9,9 @@ import { getLiveStartupTimings } from "./core/live-startup-diagnostics";
 
 const activeCard = customElements.get(CARD_TAG) as
   (CustomElementConstructor & { readonly appVersion?: string }) | undefined;
-const activeCardVersion = activeCard?.appVersion ?? null;
 const runtime = window as unknown as Record<string, unknown>;
 runtime[RUNTIME_DIAGNOSTICS_KEY] = Object.freeze({
-  activeCardVersion,
+  activeCardVersion: activeCard?.appVersion ?? null,
   build: APP_BUILD,
   getLiveStartupTimings,
   version: APP_VERSION,

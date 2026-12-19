@@ -29,6 +29,7 @@ const allowedHomeAssistantTokens = new Map([
 ]);
 const motionBoundary = resolve(sourceRoot, "ui/motion/index.ts");
 const motionValueBoundary = resolve(sourceRoot, "ui/motion/value.ts");
+const motionViewBoundary = resolve(sourceRoot, "ui/motion/view.ts");
 
 async function collectTypeScript(directory, files = []) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -74,7 +75,9 @@ for (const path of await collectTypeScript(sourceRoot)) {
   }
   if (
     isStyleFile &&
-    /\b(?:transition|animation)(?:-[a-z-]+)?\s*:|@keyframes\b/.test(source)
+    /(?<![\w-])(?:-(?:webkit|moz|o)-)?(?:transition|animation)(?:-[a-z-]+)?\s*:|@keyframes\b/.test(
+      source,
+    )
   ) {
     violations.push(
       `${relativePath}: CSS animation is prohibited; use the shared Motion boundary`,
@@ -92,6 +95,7 @@ for (const path of await collectTypeScript(sourceRoot)) {
   if (
     path !== motionBoundary &&
     path !== motionValueBoundary &&
+    path !== motionViewBoundary &&
     /from\s+["']motion(?:\/mini)?["']/.test(source)
   ) {
     violations.push(
