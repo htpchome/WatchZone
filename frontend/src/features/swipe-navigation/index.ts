@@ -74,7 +74,7 @@ interface Gesture {
   readonly x: number;
   readonly y: number;
   readonly tapSurface: boolean;
-  readonly viewContainer: Element | null;
+  readonly viewContainer: HTMLElement | null;
 }
 
 function reservesGesture(
@@ -195,7 +195,7 @@ function enableDashboardSwipe(): void {
       x: point.clientX,
       y: point.clientY,
       viewContainer:
-        transition === "fade" ? dashboardViewContainer(view) : null,
+        transition !== "instant" ? dashboardViewContainer(view) : null,
       tapSurface:
         input === "touch" &&
         surfaces.some((surface) => surface.matches(TAP_CONTROL)),
@@ -256,8 +256,13 @@ function enableDashboardSwipe(): void {
         currentPath() === start.path &&
         swipeAllowed()
       ) {
-        if (start.viewContainer)
-          viewTransition?.prepare(start.viewContainer, destination);
+        if (start.viewContainer && transition !== "instant")
+          viewTransition?.prepare(
+            start.viewContainer,
+            destination,
+            transition,
+            deltaX < 0 ? 1 : -1,
+          );
         navigateToDashboardView(destination);
       }
     });
@@ -321,7 +326,7 @@ function enableDashboardSwipe(): void {
     viewTransition?.cancel();
     transition = nextTransition;
     if (routes.length < 2) return;
-    if (transition === "fade" && !viewTransition) {
+    if (transition !== "instant" && !viewTransition) {
       void import("./view-transition")
         .then(({ DashboardViewTransition }) => {
           viewTransition ??= new DashboardViewTransition();

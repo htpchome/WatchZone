@@ -1,7 +1,7 @@
 import { INTEGRATION_ID } from "../core/constants";
 import type { HomeAssistantApi } from "../core/home-assistant";
 
-export type SwipeTransition = "instant" | "fade";
+export type SwipeTransition = "instant" | "fade" | "slide";
 
 export interface SwipeSelection {
   readonly enabled: boolean;

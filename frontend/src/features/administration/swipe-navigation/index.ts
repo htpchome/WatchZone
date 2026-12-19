@@ -151,17 +151,18 @@ class SwipeNavigationPanel extends LitElement {
             <select
               .value=${live(draft.transition ?? "instant")}
               ?disabled=${!draft.enabled || !dashboard.available}
-              @change=${(event: Event) =>
+              @change=${(event: Event) => {
+                const value = (event.target as HTMLSelectElement).value;
                 this._edit(dashboard, {
                   ...draft,
                   transition:
-                    (event.target as HTMLSelectElement).value === "fade"
-                      ? "fade"
-                      : "instant",
-                })}
+                    value === "fade" || value === "slide" ? value : "instant",
+                });
+              }}
             >
               <option value="instant">${t("swipe_navigation.instant")}</option>
               <option value="fade">${t("swipe_navigation.fade")}</option>
+              <option value="slide">${t("swipe_navigation.slide")}</option>
             </select>
           </label>
           ${

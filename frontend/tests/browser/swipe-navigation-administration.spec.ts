@@ -76,6 +76,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
   await swipe.click();
   await expect(enable).toBeChecked();
   await expect(transition).toHaveValue("fade");
+  await transition.selectOption("slide");
   const save = group.getByRole("button", { name: "Save", exact: true });
   await page.evaluate(() => {
     (
@@ -106,7 +107,7 @@ test("swipe settings load on demand and save the selected dashboard and subview"
     dashboard_path: "security",
     enabled: true,
     mouse_swipe: true,
-    transition: "fade",
+    transition: "slide",
     view_ids: ["path:front", "path:detail"],
   });
   await page.getByText("Energy", { exact: true }).click();

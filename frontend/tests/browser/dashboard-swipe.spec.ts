@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 async function openDashboard(
   page: Page,
   mouseSwipe = false,
-  transition?: "fade",
+  transition?: "fade" | "slide",
+  initialView = "0",
 ): Promise<void> {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.route("**/dashboard-swipe/**", (route) =>
@@ -35,8 +36,8 @@ async function openDashboard(
           const root = content.querySelector("hui-root").attachShadow({mode:"open"});
           root.innerHTML = \`
             <div main-title style="height: 50px">Dashboard title</div>
-            <hui-view-container style="display:block;padding-inline:16px">
-              <hui-view id="outgoing" style="display:block">
+            <hui-view-container style="display:flex;padding-inline:16px">
+              <hui-view id="outgoing" style="flex:1">
                 <wzc-carousel-frame style="display:block">
                   <div id="content" style="height:280px;touch-action:pan-y"></div>
                   <div id="drawer-handle" style="height:24px;touch-action:none"></div>
@@ -48,25 +49,27 @@ async function openDashboard(
           window.addEventListener("fixture-mount-view", () => {
             const view = document.createElement("hui-view");
             view.id = "incoming";
-            view.style.display = "block";
+            view.style.flex = "1";
             root.querySelector("hui-view").replaceWith(view);
           });
           window.addEventListener("fixture-render-view", () => {
             const view = root.querySelector("#incoming");
-            view.innerHTML = '<div style="height: 200px">Destination view</div>';
+            view.innerHTML = '<div style="height: 200px">Destination view</div><div id="fixed-view-control" style="position:fixed;left:4px;top:4px">Fixed control</div>';
           });
           const animate = Element.prototype.animate;
           Element.prototype.animate = function(...args) {
+            const animation = animate.apply(this, args);
             if (root.contains(this)) {
               document.body.dataset.animated = this.id || this.localName;
+              if (this.id === "incoming") animation.pause();
             }
-            return animate.apply(this, args);
+            return animation;
           };
           await import("/src/main.ts");
         </script>`,
     }),
   );
-  await page.goto("/dashboard-swipe/0");
+  await page.goto(`/dashboard-swipe/${initialView}`);
   await expect(page.locator("body")).toHaveAttribute(
     "data-dashboard",
     "dashboard-swipe",
@@ -97,6 +100,18 @@ test("a committed fade swipe navigates immediately and animates only the rendere
     "data-animated",
     "incoming",
   );
+  const frames = await page.locator("#incoming").evaluate((view) => {
+    const [animation] = view.getAnimations();
+    const opacities = [0, 50, 150].map((time) => {
+      animation.currentTime = time;
+      return Number(getComputedStyle(view).opacity);
+    });
+    animation.finish();
+    return opacities;
+  });
+  expect(frames[0]).toBeCloseTo(0.3);
+  expect(frames[1]).toBeCloseTo(0.425);
+  expect(frames[2]).toBeCloseTo(0.675);
   await expect
     .poll(() =>
       page.locator("#incoming").evaluate((view) => view.getAnimations().length),
@@ -111,18 +126,84 @@ test("a committed fade swipe navigates immediately and animates only the rendere
     .toBe("");
 });
 
+for (const direction of ["left", "right"] as const) {
+  test(`the incoming view slides ${direction} without moving viewport-fixed controls`, async ({
+    page,
+  }) => {
+    await openDashboard(page, false, "slide", "detail");
+    const left = direction === "left";
+    await touchSwipe(page, left ? 300 : 100, left ? 100 : 300);
+    await expect(page).toHaveURL(left ? /\/last$/ : /\/0$/);
+    await expect(page.locator("#outgoing")).toBeVisible();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("fixture-mount-view"));
+      window.dispatchEvent(new Event("fixture-render-view"));
+    });
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-animated",
+      "incoming",
+    );
+    const positions = await page.locator("#incoming").evaluate((view) => {
+      const animations = view.getAnimations();
+      const measure = () => {
+        const bounds = view.getBoundingClientRect();
+        return {
+          x: bounds.x,
+          width: bounds.width,
+          scrollWidth: document.documentElement.scrollWidth,
+          controlX: view
+            .querySelector("#fixed-view-control")!
+            .getBoundingClientRect().x,
+        };
+      };
+      for (const animation of animations) animation.currentTime = 0;
+      const start = measure();
+      for (const animation of animations)
+        animation.currentTime = Number(
+          animation.effect!.getComputedTiming().duration,
+        );
+      const end = measure();
+      for (const animation of animations) animation.finish();
+      return { start, end };
+    });
+    expect(positions.start.x - positions.end.x).toBeCloseTo(left ? 40 : -40);
+    expect(positions.start.width).toBeCloseTo(positions.end.width);
+    expect(positions.start.controlX).toBe(positions.end.controlX);
+    expect(positions.start.scrollWidth).toBe(positions.end.scrollWidth);
+    await expect
+      .poll(() =>
+        page
+          .locator("#incoming")
+          .evaluate((view) => (view as HTMLElement).style.marginLeft),
+      )
+      .toBe("");
+    await expect
+      .poll(() =>
+        page
+          .locator("hui-view-container")
+          .evaluate((viewport) => (viewport as HTMLElement).style.overflowX),
+      )
+      .toBe("");
+  });
+}
+
 for (const scenario of [
   "instant",
   "reduced motion",
+  "slide with reduced motion",
   "browser navigation",
 ] as const) {
-  test(`dashboard fade is skipped for ${scenario}`, async ({ page }) => {
-    if (scenario === "reduced motion")
+  test(`dashboard animation is skipped for ${scenario}`, async ({ page }) => {
+    if (scenario.includes("reduced motion"))
       await page.emulateMedia({ reducedMotion: "reduce" });
     await openDashboard(
       page,
       false,
-      scenario === "instant" ? undefined : "fade",
+      scenario === "instant"
+        ? undefined
+        : scenario === "slide with reduced motion"
+          ? "slide"
+          : "fade",
     );
     await touchSwipe(page, 300, 130);
     await expect(page).toHaveURL(/\/detail$/);

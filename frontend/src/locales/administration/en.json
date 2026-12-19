@@ -9,6 +9,7 @@
   "swipe_navigation.transition": "Page transition",
   "swipe_navigation.instant": "Instant",
   "swipe_navigation.fade": "Fade",
+  "swipe_navigation.slide": "Slide",
   "swipe_navigation.on": "Enabled",
   "swipe_navigation.off": "Off",
   "swipe_navigation.saved": "Swipe settings saved.",

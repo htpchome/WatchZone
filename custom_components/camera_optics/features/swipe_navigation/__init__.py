@@ -10,7 +10,7 @@ from ...const import CONF_SWIPE_NAVIGATION
 from .lovelace import Dashboard, View, async_views, dashboards
 
 _SCHEMA_VERSION = 1
-type SwipeTransition = Literal["instant", "fade"]
+type SwipeTransition = Literal["instant", "fade", "slide"]
 
 
 class Selection(TypedDict):
@@ -154,12 +154,13 @@ async def async_routes(
         for view in views or ()
         if view.id in selected and view.visible_to(user.id)
     ]
+    transition = selection.get("transition")
     return {
         "routes": routes if len(routes) > 1 else [],
         "mouse_swipe": len(routes) > 1 and selection.get("mouse_swipe") is True,
         "transition": (
-            "fade"
-            if len(routes) > 1 and selection.get("transition") == "fade"
+            transition
+            if len(routes) > 1 and transition in ("fade", "slide")
             else "instant"
         ),
     }

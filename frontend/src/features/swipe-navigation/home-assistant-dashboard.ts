@@ -52,9 +52,9 @@ export function navigateToDashboardView(path: string): void {
   );
 }
 
-export function dashboardViewContainer(surface: Element): Element | null {
+export function dashboardViewContainer(surface: Element): HTMLElement | null {
   const root = surface.getRootNode();
   return root instanceof ShadowRoot
-    ? root.querySelector("hui-view-container")
+    ? root.querySelector<HTMLElement>("hui-view-container")
     : null;
 }

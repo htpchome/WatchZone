@@ -19,10 +19,10 @@ select **Save**. You need at least two selected views that are visible to you.
 Use **Allow mouse swipes** to enable click-and-drag navigation on that
 dashboard. It starts off.
 
-Under **Page transition**, choose **Instant** (the default) or **Fade** for
-each dashboard. Fade briefly animates the incoming view after a swipe, while
-the dashboard toolbar and sidebar stay in place. Devices with reduced motion
-enabled switch views immediately.
+Under **Page transition**, choose **Instant** (the default), **Fade**, or
+**Slide** for each dashboard. Slide moves the incoming view in the direction
+you swipe. The dashboard toolbar and sidebar stay in place. Devices with
+reduced motion enabled switch views immediately.
 
 Swipe horizontally from clear dashboard space, the dashboard title, or a
 non-interactive part of a CameraOptics card. Views advance in Home Assistant’s
