@@ -20,7 +20,7 @@ import {
   dashboardViewContainer,
   navigateToDashboardView,
   homeAssistantMenuOpen,
-} from "./home-assistant-dashboard";
+} from "../../core/home-assistant-dashboard";
 import type { DashboardViewTransition } from "./view-transition";
 
 // Android Companion reserves 24 dp from each available touch edge.

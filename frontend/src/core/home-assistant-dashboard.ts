@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../../core/home-assistant";
+import type { HomeAssistant } from "./home-assistant";
 
 /** Narrow access to the dashboard host when there is no CameraOptics card. */
 export function dashboardHost() {

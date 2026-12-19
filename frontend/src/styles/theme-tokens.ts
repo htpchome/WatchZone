@@ -37,6 +37,21 @@ export function nativeBadgeAppearance(
   };
 }
 
+/** Home Assistant's native dashboard header and view geometry. */
+export const dashboardNavbarTokens = css`
+  :host {
+    --wzc-ha-header-height: var(--header-height, 56px);
+    --wzc-safe-area-inset-top: var(
+      --safe-area-inset-top,
+      env(safe-area-inset-top, 0px)
+    );
+    --wzc-safe-area-inset-bottom: var(
+      --safe-area-inset-bottom,
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+`;
+
 /**
  * The only Home Assistant theme boundary in CameraOptics.
  *
@@ -65,8 +80,8 @@ export const themeTokens = css`
       var(--wzc-shadow-medium)
     );
   }
+  ${dashboardNavbarTokens}
   :host {
-    --wzc-ha-header-height: var(--header-height, 56px);
     --wzc-color-primary: var(--primary-color, CanvasText);
     --wzc-color-primary-dark: var(
       --dark-primary-color,
@@ -272,10 +287,6 @@ export const themeTokens = css`
     --wzc-line-height-normal: var(--ha-line-height-normal, 1.5);
 
     --wzc-card-padding: var(--ha-space-4, 16px);
-    --wzc-safe-area-inset-bottom: var(
-      --safe-area-inset-bottom,
-      env(safe-area-inset-bottom, 0px)
-    );
     --wzc-safe-area-inset-left: var(
       --safe-area-inset-left,
       env(safe-area-inset-left, 0px)
@@ -283,10 +294,6 @@ export const themeTokens = css`
     --wzc-safe-area-inset-right: var(
       --safe-area-inset-right,
       env(safe-area-inset-right, 0px)
-    );
-    --wzc-safe-area-inset-top: var(
-      --safe-area-inset-top,
-      env(safe-area-inset-top, 0px)
     );
     --wzc-immersive-safe-bottom: 0px;
     --wzc-immersive-safe-left: 0px;

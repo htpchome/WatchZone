@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { HomeAssistant } from "../../src/core/home-assistant";
+import type { Navbar, NavbarCatalog } from "../../src/api/dashboard-navbar";
 import type { SwipeCatalog } from "../../src/api/swipe-navigation";
 import type { CameraGroup } from "../../src/api/camera-groups";
 import type {
@@ -13,6 +14,7 @@ export async function openAdministration(
   records: readonly DiagnosticRecord[] = [],
   groups: readonly CameraGroup[] = [],
   swipe: SwipeCatalog = { dashboards: [], missing_dashboards: {} },
+  navbars: NavbarCatalog = { dashboards: [], bars: [], revision: 0 },
 ) {
   await page.setViewportSize({ width, height: 740 });
   await page.route("**/administration-fixture*", (route) =>
@@ -24,7 +26,7 @@ export async function openAdministration(
   await page.goto("/administration-fixture?config_entry=entry-1");
   await page.waitForFunction(() => !!customElements.get("wzc-administration"));
   await page.evaluate(
-    ({ records, groups, swipe }) => {
+    ({ records, groups, swipe, navbars }) => {
       const panel = document.createElement(
         "wzc-administration",
       ) as HTMLElement & { hass: HomeAssistant };
@@ -44,6 +46,7 @@ export async function openAdministration(
         groups: [...groups],
         revision: 1,
         swipe,
+        navbars,
       };
       (
         window as unknown as { administrationFixture: typeof fixture }
@@ -65,6 +68,22 @@ export async function openAdministration(
         ): Promise<T> => {
           fixture.calls.push({ ...message });
           if (fixture.fail) throw new Error("Not available");
+          if (message.type === "camera_optics/dashboard_navbar/catalog") {
+            return fixture.navbars as T;
+          }
+          if (message.type === "camera_optics/dashboard_navbar/save") {
+            const id = (message.bar_id as string) || "navbar-1";
+            const draft = message.bar as Omit<Navbar, "id"> | null;
+            fixture.navbars = {
+              ...fixture.navbars,
+              revision: fixture.navbars.revision + 1,
+              bars: [
+                ...fixture.navbars.bars.filter((bar) => bar.id !== id),
+                ...(draft ? [{ id, ...draft }] : []),
+              ],
+            };
+            return fixture.navbars as T;
+          }
           if (message.type === "camera_optics/swipe_navigation/catalog")
             return fixture.swipe as T;
           if (message.type === "camera_optics/swipe_navigation/save") {
@@ -163,7 +182,7 @@ export async function openAdministration(
       };
       document.body.append(panel);
     },
-    { records, groups, swipe },
+    { records, groups, swipe, navbars },
   );
   await expect(
     page.getByRole("heading", { name: "Preloaded Cameras" }),

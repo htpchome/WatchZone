@@ -38,6 +38,9 @@ class View:
     path: str
     subview: bool
     visible: object
+    icon: str = ""
+    show_title: bool = False
+    index: int = 0
 
     def visible_to(self, user_id: str) -> bool:
         """Apply Home Assistant's view tab visibility rules."""
@@ -120,6 +123,9 @@ async def async_views(hass: HomeAssistant, dashboard: Dashboard) -> list[View] |
                 route,
                 raw.get("subview") is True,
                 raw.get("visible", True),
+                raw["icon"] if isinstance(raw.get("icon"), str) else "",
+                raw.get("show_icon_and_title") is True,
+                index,
             )
         )
 

@@ -36,6 +36,21 @@ selected dashboard view. Reverse the swipe from **All** to return to the same
 camera. Both swipes between Full Stage and **All** work when dashboard swipe
 navigation is off.
 
+## Dashboard Navbars
+
+Open **Dashboard Navbars → Add Navbar**. Name the bar and choose **Top** or
+**Bottom**. The position applies to the whole dashboard bar, including Home
+Assistant's Menu, Back, and Overflow buttons.
+
+Select **Phones**, **Tablets**, or both. Under **Show on**, choose all dashboards,
+whole dashboards, or individual views and subviews. Each view can use one bar
+per device type. You can save different bars for different locations.
+
+Enable **Use dashboard view links** to include the dashboard's visible views.
+Use **Add Custom Link** to add a label, a Home Assistant path such as
+`/dashboard-cameras/garage`, and an optional icon. Choose **Default**,
+**Stacked** (icon above text), or **Icon Only**, then select **Save**.
+
 ## Preloaded Cameras
 
 Use **Preloaded Cameras** to keep Home Assistant live HLS streams ready for

@@ -2,7 +2,7 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.278"
+VERSION = "0.0.5-dev.279"
 CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"
@@ -10,6 +10,7 @@ DATA_RUNTIME = "runtime"
 CONF_DIAGNOSTIC_LOGGING = "diagnostic_logging"
 DEFAULT_DIAGNOSTIC_LOGGING = False
 
+CONF_DASHBOARD_NAVBARS = "dashboard_navbars"
 CONF_SWIPE_NAVIGATION = "swipe_navigation"
 
 CONF_HLS_PREWARM_CAMERAS = "hls_prewarm_cameras"

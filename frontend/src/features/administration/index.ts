@@ -5,6 +5,7 @@ import {
   ADMINISTRATION_TAG,
   CAMERA_GROUPS_PANEL_TAG,
   SWIPE_NAVIGATION_PANEL_TAG,
+  DASHBOARD_NAVBAR_PANEL_TAG,
   APP_NAME,
   INTEGRATION_ID,
 } from "../../core/constants";
@@ -30,10 +31,12 @@ import { administrationStyles } from "./administration.styles";
 
 const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
 const swipePanelTag = unsafeStatic(SWIPE_NAVIGATION_PANEL_TAG);
+const navbarPanelTag = unsafeStatic(DASHBOARD_NAVBAR_PANEL_TAG);
 const sections = {
   cameras: "administration.cameras",
   groups: "administration.groups",
   swipe: "administration.swipe",
+  navbar: "administration.navbar",
   diagnostics: "administration.diagnostics",
 } as const;
 type Section = keyof typeof sections;
@@ -48,6 +51,7 @@ export class AdministrationPanel extends LitElement {
     _section: { state: true },
     _groupsLoaded: { state: true },
     _swipe: { state: true },
+    _navbar: { state: true },
     _groupsFailed: { state: true },
     _search: { state: true },
     _problemsOnly: { state: true },
@@ -64,6 +68,7 @@ export class AdministrationPanel extends LitElement {
   public narrow = false;
   private _section: Section = "cameras";
   private _swipe: "idle" | "loading" | "ready" | "failed" = "idle";
+  private _navbar: "idle" | "loading" | "ready" | "failed" = "idle";
   private _groupsLoaded = false;
   private _groupsFailed = false;
   private _groupsLoading?: Promise<void>;
@@ -136,6 +141,8 @@ export class AdministrationPanel extends LitElement {
                   if (section === "groups") this._loadGroups();
                   if (section === "swipe" && this._swipe === "idle")
                     void this._loadSwipe();
+                  if (section === "navbar" && this._navbar === "idle")
+                    void this._loadNavbar();
                   if (section === "diagnostics" && !state.settings?.backend_log)
                     void state.refresh(true);
                 }}
@@ -191,8 +198,40 @@ export class AdministrationPanel extends LitElement {
               `
             : nothing
         }
+        ${
+          this._navbar === "ready" && state.settings
+            ? staticHtml`
+          <${navbarPanelTag} ?hidden=${this._section !== "navbar"}
+            .api=${this.hass ? createHomeAssistantApi(this.hass) : undefined}
+            .localize=${t}
+          ></${navbarPanelTag}>`
+            : nothing
+        }
+        ${
+          this._section === "navbar" && this._navbar === "loading"
+            ? html`<p role="status">${t("administration.loading")}</p>`
+            : nothing
+        }
+        ${
+          this._section === "navbar" && this._navbar === "failed"
+            ? html`<p role="alert">${t("dashboard_navbar.loadFailed")}</p>
+                <button class="wzc-button" @click=${this._loadNavbar}>
+                  ${t("administration.retry")}
+                </button>`
+            : nothing
+        }
       </main>
     `;
+  }
+
+  private async _loadNavbar(): Promise<void> {
+    this._navbar = "loading";
+    try {
+      await import("./dashboard-navbar");
+      this._navbar = "ready";
+    } catch {
+      this._navbar = "failed";
+    }
   }
 
   private async _loadSwipe(): Promise<void> {

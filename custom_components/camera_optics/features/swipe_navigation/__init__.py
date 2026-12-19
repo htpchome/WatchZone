@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ...const import CONF_SWIPE_NAVIGATION
-from .lovelace import Dashboard, View, async_views, dashboards
+from ..lovelace import Dashboard, View, async_views, dashboards
 
 _SCHEMA_VERSION = 1
 type SwipeTransition = Literal["instant", "fade", "slide"]

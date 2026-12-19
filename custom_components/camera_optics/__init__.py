@@ -166,6 +166,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .api.camera import async_register as async_register_camera_api
     from .api.camera_groups import async_register as async_register_camera_groups_api
     from .api.cases import async_register as async_register_cases_api
+    from .api.dashboard_navbar import (
+        async_register as async_register_dashboard_navbar_api,
+    )
     from .api.diagnostics import async_register as async_register_diagnostics_api
     from .api.events import async_register as async_register_events_api
     from .api.exports import async_register as async_register_exports_api
@@ -197,6 +200,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_reviews_api(hass)
     async_register_system_info_api(hass)
     async_register_swipe_navigation_api(hass)
+    async_register_dashboard_navbar_api(hass)
     return True
 
 
