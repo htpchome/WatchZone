@@ -447,4 +447,6 @@ function enableDashboardSwipe(): void {
   void refresh();
 }
 
-if (dashboardHost()) enableDashboardSwipe();
+export function startDashboardSwipe(): void {
+  if (dashboardHost()) enableDashboardSwipe();
+}

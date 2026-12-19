@@ -1,6 +1,5 @@
 import {
   APP_BUILD,
-  APP_NAME,
   APP_VERSION,
   CARD_TAG,
   RUNTIME_DIAGNOSTICS_KEY,
@@ -17,9 +16,7 @@ runtime[RUNTIME_DIAGNOSTICS_KEY] = Object.freeze({
   version: APP_VERSION,
 });
 
-console.info(`${APP_NAME} v${APP_VERSION}`);
-
 export { DashboardCard } from "./card/camera-optics-card";
 
 // Lovelace loads this resource even on dashboards with no CameraOptics card.
-void import("./features/swipe-navigation").catch(console.warn);
+void import("./startup").catch(console.warn);

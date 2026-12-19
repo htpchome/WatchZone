@@ -112,9 +112,9 @@ test("loads the responsive CameraOptics card shell", async ({ page }) => {
     "CameraOptics",
   );
   await expect(page.locator("camera-optics-card ha-card")).toBeVisible();
-  expect(
-    (
-      await Promise.all(
+  await expect
+    .poll(async () => {
+      const matches = await Promise.all(
         consoleMessages.map(async (message) => {
           const arguments_ = await message.arguments;
           return (
@@ -124,9 +124,10 @@ test("loads the responsive CameraOptics card shell", async ({ page }) => {
               arguments_.includes(expectedVersion))
           );
         }),
-      )
-    ).filter(Boolean),
-  ).toHaveLength(1);
+      );
+      return matches.filter(Boolean).length;
+    })
+    .toBe(1);
   expect(await page.evaluate(() => window.wzc)).toMatchObject({
     activeCardVersion: expectedVersion,
     build: expectedBuild,

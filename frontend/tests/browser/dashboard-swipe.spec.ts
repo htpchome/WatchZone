@@ -1,4 +1,29 @@
 import { expect, test, type Page } from "@playwright/test";
+import frontendPackage from "../../package.json" with { type: "json" };
+
+test("shows the styled startup badge on a dashboard without a card", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const info = console.info;
+    console.info = (...args: unknown[]) => {
+      if (args.includes("CameraOptics")) {
+        Reflect.set(window, "startupBadgeArgs", args);
+      }
+      info(...args);
+    };
+  });
+  await openDashboard(page);
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "startupBadgeArgs")))
+    .toEqual([
+      "%c%s%c v%s",
+      "background:Highlight;color:HighlightText;padding:2px",
+      "CameraOptics",
+      "",
+      frontendPackage.version,
+    ]);
+});
 
 async function openDashboard(
   page: Page,
