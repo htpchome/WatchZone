@@ -37,7 +37,7 @@ interface PagedCarouselOptions {
 interface Drag {
   readonly id: number;
   readonly origin: number;
-  readonly touchCrossOrigin?: number;
+  readonly crossOrigin?: number;
   readonly offset: number;
   readonly page: number;
   active: boolean;
@@ -350,8 +350,8 @@ export class PagedCarouselController implements ReactiveController {
     this._drag = {
       id: event.pointerId,
       origin: this._coordinate(event),
-      touchCrossOrigin:
-        event.pointerType === "touch"
+      crossOrigin:
+        event.pointerType === "touch" || this._orientation === "vertical"
           ? this._crossCoordinate(event)
           : undefined,
       offset: this._position(),
@@ -364,9 +364,8 @@ export class PagedCarouselController implements ReactiveController {
     if (!drag || drag.id !== event.pointerId) return;
     const distance = this._coordinate(event) - drag.origin;
     if (!drag.active) {
-      if (drag.touchCrossOrigin !== undefined) {
-        const crossDistance =
-          this._crossCoordinate(event) - drag.touchCrossOrigin;
+      if (drag.crossOrigin !== undefined) {
+        const crossDistance = this._crossCoordinate(event) - drag.crossOrigin;
         const axis =
           this._orientation === "vertical"
             ? touchDragAxis(crossDistance, distance)

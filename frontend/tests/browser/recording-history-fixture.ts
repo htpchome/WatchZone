@@ -22,6 +22,8 @@ export async function installRecordings(
     liveControlsPosition?: "left" | "right";
     exportLibrary?: boolean;
     cameraSwitcher?: boolean;
+    extraCameras?: number;
+    frontTitle?: string;
     takeover?: boolean;
     takeoverMode?: "both" | "off";
     phone?: boolean;
@@ -131,6 +133,13 @@ export async function installRecordings(
     card.style.cssText = `display:block;width:100%;--ha-font-family-body:Arial,sans-serif;--ha-card-background:${options.dark ? "rgb(25,28,31)" : "rgb(245,246,247)"};--primary-text-color:${options.dark ? "#eee" : "#222"};--secondary-text-color:${options.dark ? "#aaa" : "#555"};--primary-color:#008fb7;--text-primary-color:#fff;color-scheme:${options.dark ? "dark" : "light"}`;
     document.body.style.margin = "0";
     document.body.style.fontFamily = "Arial, sans-serif";
+    const extraCameras = Array.from(
+      { length: options.extraCameras ?? 0 },
+      (_, i) => ({
+        entity_id: `camera.extra_${i}`,
+        title: `Extra camera ${i}`,
+      }),
+    );
     card.setConfig({
       type: "custom:camera-optics-card",
       card_height_mode: "auto",
@@ -151,7 +160,11 @@ export async function installRecordings(
           }
         : {}),
       cameras: [
-        { entity_id: "camera.front", title: "Front porch" },
+        {
+          entity_id: "camera.front",
+          title: options.frontTitle ?? "Front porch",
+        },
+        ...extraCameras,
         { entity_id: "camera.back", title: "Back porch" },
       ],
     });
@@ -216,6 +229,12 @@ export async function installRecordings(
       config: { time_zone: "UTC" },
       locale: { language: "en", time_zone: "server", time_format: "24" },
       states: {
+        ...Object.fromEntries(
+          extraCameras.map(({ entity_id, title }) => [
+            entity_id,
+            { entity_id, state: "idle", attributes: { friendly_name: title } },
+          ]),
+        ),
         "camera.back": {
           entity_id: "camera.back",
           state: "streaming",

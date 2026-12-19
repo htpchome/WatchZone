@@ -77,6 +77,7 @@ interface Gesture {
   readonly y: number;
   readonly tapSurface: boolean;
   readonly card?: DashboardCard;
+  readonly view: Element;
   readonly viewContainer: HTMLElement | null;
 }
 
@@ -96,15 +97,13 @@ function reservesGesture(
   if (
     reservesDashboardSwipe(surface) ||
     (!stageWrapper && !verticalTimeline && surface.matches(GESTURE_CONTROL)) ||
-    (!touch &&
-      (surface.localName === RECORDING_TIMELINE_TAG ||
-        surface.matches(TAP_CONTROL)))
+    (!touch && surface.localName === RECORDING_TIMELINE_TAG)
   ) {
     return true;
   }
   const { touchAction, overflowX } = getComputedStyle(surface);
   const verticalPager =
-    cardTouch &&
+    card !== undefined &&
     surface.matches(`${VERTICAL_PAGER}, ${VERTICAL_PAGER} .thumbnail-wrap`);
   return (
     (touchAction === "none" && !verticalTimeline && !verticalPager) ||
@@ -115,6 +114,41 @@ function reservesGesture(
 
 function currentPath(): string {
   return location.pathname.replace(/\/$/u, "");
+}
+
+/** An off-card swipe can belong to a view with one rendered Preview stage. */
+function viewPreviewCard(surface: Element): DashboardCard | undefined {
+  const view =
+    surface.localName === "hui-view"
+      ? surface
+      : dashboardViewContainer(surface)?.querySelector(":scope > hui-view");
+  if (!view) return;
+
+  let match: DashboardCard | undefined;
+  const pending = [view];
+  while (pending.length) {
+    const element = pending.pop()!;
+    if (element.localName === "hui-root") continue;
+    if (element.localName === CARD_TAG) {
+      const card = element as DashboardCard;
+      if (
+        !card.preview &&
+        card.stageNavigation?.previewAvailable &&
+        card.getClientRects().length &&
+        getComputedStyle(card).visibility === "visible"
+      ) {
+        if (match) return;
+        match = card;
+      }
+      continue;
+    }
+    pending.push(
+      ...(element instanceof HTMLSlotElement
+        ? element.assignedElements({ flatten: true })
+        : (element.shadowRoot ?? element).children),
+    );
+  }
+  return match;
 }
 
 function previewSwipe(
@@ -153,9 +187,11 @@ function enableDashboardSwipe(): void {
   let viewTransition: DashboardViewTransition | undefined;
 
   let pendingNavigation: number | undefined;
+  let suppressMouseClick = false;
 
   function cancel(): void {
     gesture = undefined;
+    suppressMouseClick = false;
     if (pendingNavigation !== undefined) {
       cancelAnimationFrame(pendingNavigation);
       pendingNavigation = undefined;
@@ -214,6 +250,7 @@ function enableDashboardSwipe(): void {
       x: point.clientX,
       y: point.clientY,
       card,
+      view,
       viewContainer:
         transition !== "instant" ? dashboardViewContainer(view) : null,
       tapSurface:
@@ -264,15 +301,19 @@ function enableDashboardSwipe(): void {
     const forward = rtl ? deltaX > 0 : deltaX < 0;
     const destination =
       index < 0 ? undefined : routes[index + (forward ? 1 : -1)];
-    const { card } = start;
+    const card =
+      start.card ?? (index < 0 ? undefined : viewPreviewCard(start.view));
     if (!previewSwipe(card, forward) && !destination) return;
 
     // A committed swipe must not also activate the control under the finger.
     if (start.tapSurface) event.preventDefault();
+    // Mouse click is dispatched separately, after pointerup.
+    suppressMouseClick = input === "mouse";
 
     // Let Home Assistant's own sidebar event or a browser cancellation win.
     pendingNavigation = requestAnimationFrame(() => {
       pendingNavigation = undefined;
+      suppressMouseClick = false;
       if (
         (start.tapSurface || !event.defaultPrevented) &&
         currentPath() === start.path &&
@@ -338,6 +379,13 @@ function enableDashboardSwipe(): void {
     }
   }
 
+  function onMouseClick(event: MouseEvent): void {
+    if (!suppressMouseClick || event.detail === 0) return;
+    suppressMouseClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
   function setRoutes(
     next: readonly string[],
     mouseSwipe = false,
@@ -376,6 +424,10 @@ function enableDashboardSwipe(): void {
       );
       window.addEventListener("pointermove", onMouseMove, capture);
       window.addEventListener("pointerup", onMouseUp, options);
+      window.addEventListener("click", onMouseClick, {
+        capture: true,
+        signal: listeners.signal,
+      });
       window.addEventListener(
         "pointercancel",
         (event) => {

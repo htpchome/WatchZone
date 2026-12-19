@@ -218,6 +218,64 @@ test("Preview retains its own takeover header button on a phone", async ({
 });
 
 for (const cameraOnly of [false, true]) {
+  test(`camera switcher fits a short video with every camera reachable, cameraOnly=${cameraOnly}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 480, height: 900 });
+    await installRecordings(page, {
+      dark: false,
+      cameraOnly,
+      cameraSwitcher: true,
+      extraCameras: 8,
+      frontTitle: "Birdfeeder",
+    });
+    const card = page.locator("camera-optics-card");
+    const camera = card.locator("wzc-camera");
+    const stage = camera.locator(".camera-carousel");
+    const trigger = camera.locator("wzc-camera-switcher button.trigger");
+    await stage
+      .locator(".swiper-slide-active wzc-camera-live .viewport")
+      .hover();
+    await expect(trigger).toHaveAttribute("title", "Birdfeeder");
+    expect((await trigger.boundingBox())!.width).toBeGreaterThanOrEqual(128);
+    await trigger.click();
+
+    const menu = camera.getByRole("listbox", { name: "Camera switcher" });
+    await expect(menu.getByRole("option")).toHaveCount(cameraOnly ? 10 : 11);
+    for (const width of [480, 350, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(async () => {
+          const [stageBox, menuBox, scrollable, labelFits] = await Promise.all([
+            stage.boundingBox(),
+            menu.boundingBox(),
+            menu.evaluate(
+              (element) => element.scrollHeight > element.clientHeight,
+            ),
+            trigger
+              .locator("span")
+              .evaluate(
+                (element) => element.scrollWidth <= element.clientWidth,
+              ),
+          ]);
+          return (
+            !!stageBox &&
+            !!menuBox &&
+            scrollable &&
+            labelFits &&
+            menuBox.y + menuBox.height <= stageBox.y + stageBox.height
+          );
+        })
+        .toBe(true);
+    }
+
+    await menu.getByRole("option", { name: "Back porch", exact: true }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toContainText("Back porch");
+  });
+}
+
+for (const cameraOnly of [false, true]) {
   for (const width of [480, 1100]) {
     test(`resize handle keeps live overlays visible, cameraOnly=${cameraOnly}, width=${width}`, async ({
       page,

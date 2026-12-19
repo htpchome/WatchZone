@@ -36,8 +36,9 @@ export function dashboardContent(
     (target): target is Element =>
       target instanceof Element &&
       (target.localName === "hui-view" ||
-        (target.hasAttribute("main-title") &&
-          target.getRootNode() === root.shadowRoot)),
+        (target.getRootNode() === root.shadowRoot &&
+          (target.localName === "hui-view-container" ||
+            target.hasAttribute("main-title")))),
   );
 }
 
@@ -53,6 +54,7 @@ export function navigateToDashboardView(path: string): void {
 }
 
 export function dashboardViewContainer(surface: Element): HTMLElement | null {
+  if (surface.localName === "hui-view-container") return surface as HTMLElement;
   const root = surface.getRootNode();
   return root instanceof ShadowRoot
     ? root.querySelector<HTMLElement>("hui-view-container")

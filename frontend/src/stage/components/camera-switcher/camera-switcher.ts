@@ -115,6 +115,7 @@ export class CameraSwitcherComponent extends LitElement {
         aria-expanded=${this._open ? "true" : "false"}
         aria-haspopup="listbox"
         aria-label=${this.localize("camera.select")}
+        title=${active?.label ?? nothing}
         @click=${this._toggle}
       >
         <span>${active?.label ?? this.localize("camera.switcher")}</span>

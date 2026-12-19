@@ -7,7 +7,7 @@ const cameraSwitcherPrivateStyles = css`
     display: block;
     position: relative;
     z-index: 5;
-    inline-size: var(--wzc-camera-switcher-inline-size);
+    min-inline-size: 0;
     pointer-events: none;
   }
 
@@ -34,10 +34,12 @@ const cameraSwitcherPrivateStyles = css`
   }
 
   .trigger {
+    --wzc-picker-chevron-size: min(1.125rem, var(--wzc-control-icon-size));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--wzc-control-icon-size);
+    grid-template-columns: minmax(0, 1fr) var(--wzc-picker-chevron-size);
     align-items: center;
-    gap: var(--wzc-overlay-control-gap);
+    gap: 0.25rem;
+    padding-inline: 0.4rem;
   }
 
   .trigger span {
@@ -48,8 +50,8 @@ const cameraSwitcherPrivateStyles = css`
   }
 
   .trigger svg {
-    inline-size: var(--wzc-control-icon-size);
-    block-size: var(--wzc-control-icon-size);
+    inline-size: var(--wzc-picker-chevron-size);
+    block-size: var(--wzc-picker-chevron-size);
   }
 
   .switcher.open .trigger svg {
@@ -61,10 +63,22 @@ const cameraSwitcherPrivateStyles = css`
     position: absolute;
     inset-block-start: calc(100% + 0.2rem);
     inset-inline: 0;
-    max-block-size: min(18rem, 52cqb);
+    box-sizing: border-box;
+    max-block-size: min(
+      18rem,
+      max(
+        0px,
+        calc(
+          100cqb - var(--wzc-camera-overlay-top-row-size) - var(
+              --wzc-camera-overlay-block-inset
+            )
+        )
+      )
+    );
     gap: 0.18rem;
     padding: 0.2rem;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     background: var(--wzc-media-overlay-background);
     border: 1px solid var(--wzc-media-overlay-border-color);
     border-radius: var(--wzc-media-overlay-radius);

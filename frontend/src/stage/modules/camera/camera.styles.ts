@@ -68,6 +68,7 @@ const cameraPrivateStyles = css`
   }
 
   .camera-overlay-grid {
+    container-type: size;
     position: absolute;
     z-index: 3;
     inset: 0;
@@ -85,13 +86,17 @@ const cameraPrivateStyles = css`
   }
 
   .overlay-top {
+    --wzc-camera-picker-track: max(
+      8.5rem,
+      var(--wzc-camera-switcher-inline-size)
+    );
     grid-column: 1 / -1;
     padding-inline: var(--wzc-camera-control-inline-inset);
     grid-row: 1;
     display: grid;
     grid-template-columns:
       minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
-      var(--wzc-control-dock-gap) var(--wzc-camera-switcher-inline-size)
+      var(--wzc-control-dock-gap) minmax(0, var(--wzc-camera-picker-track))
       var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
       minmax(0, 1fr);
     align-items: center;
@@ -110,7 +115,7 @@ const cameraPrivateStyles = css`
         1fr
       )
       var(--wzc-slideshow-control-inline-size) var(--wzc-control-dock-gap)
-      var(--wzc-camera-switcher-inline-size) var(--wzc-control-dock-gap)
+      minmax(0, var(--wzc-camera-picker-track)) var(--wzc-control-dock-gap)
       var(--wzc-camera-control-size) minmax(0, 1fr);
   }
 

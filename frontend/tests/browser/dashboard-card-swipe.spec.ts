@@ -8,9 +8,17 @@ async function installSwipeCard(
   layout: Partial<Parameters<typeof installRecordings>[1]> & {
     companion?: "app" | "desktop";
     dashboardSwipe?: boolean;
+    viewLayout?: "sidebar" | "panel";
+    mouseSwipe?: boolean;
   } = {},
 ) {
-  const { companion, dashboardSwipe = true, ...options } = layout;
+  const {
+    companion,
+    dashboardSwipe = true,
+    viewLayout,
+    mouseSwipe = false,
+    ...options
+  } = layout;
   await page.setViewportSize(
     companion === "desktop"
       ? { width: 1100, height: 850 }
@@ -40,13 +48,31 @@ async function installSwipeCard(
             document.body.dataset.swipeRoutes = "loaded";
             return {
               routes: ${JSON.stringify(dashboardSwipe ? ["/dashboard-swipe/previous", "/dashboard-swipe/0", "/dashboard-swipe/details"] : [])},
-              mouse_swipe: false,
+              mouse_swipe: ${mouseSwipe},
             };
           } };
           const shell = host.attachShadow({ mode: "open" });
           shell.innerHTML = "<hui-root></hui-root>";
           shell.querySelector("hui-root").attachShadow({ mode: "open" }).innerHTML =
             '<hui-view-container style="display:block"><hui-view style="display:block"><camera-optics-card></camera-optics-card></hui-view></hui-view-container>';
+          if (${Boolean(viewLayout)}) {
+            const view = shell.querySelector("hui-root").shadowRoot.querySelector("hui-view");
+            const card = view.firstElementChild;
+            const layout = document.createElement(${JSON.stringify(viewLayout ? `hui-${viewLayout}-view` : "")});
+            layout.style.display = "block";
+            view.append(layout);
+            const root = layout.attachShadow({ mode: "open" });
+            if (${viewLayout === "sidebar"}) {
+              root.innerHTML = '<div style="display:grid;grid-template-columns:3fr 1fr"><slot></slot><aside id="off-card" style="min-height:100px">Another card</aside></div>';
+            } else {
+              root.innerHTML = '<slot></slot>';
+              const gutter = document.createElement("div");
+              gutter.id = "off-card";
+              gutter.style.height = "120px";
+              view.after(gutter);
+            }
+            layout.append(card);
+          }
           await import("/src/main.ts");
         </script>`,
     });
@@ -149,6 +175,142 @@ async function swipe(
   }
   await page.evaluate(() => new Promise(requestAnimationFrame));
 }
+
+async function mouseSwipeOn(
+  page: Page,
+  surface: Locator,
+  direction: -1 | 1,
+): Promise<void> {
+  await surface.scrollIntoViewIfNeeded();
+  const box = (await surface.boundingBox())!;
+  const x = box.x + box.width * (direction > 0 ? 0.25 : 0.75);
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + direction * 100, y, { steps: 6 });
+  await page.mouse.up();
+}
+
+test("a mouse swipe on a Review opens All without playing the review", async ({
+  page,
+}) => {
+  await installSwipeCard(page, { companion: "desktop", mouseSwipe: true });
+  await page
+    .getByRole("navigation", { name: "Activity modules" })
+    .getByRole("button", { name: "Reviews", exact: true })
+    .click();
+  const tile = page.locator("wzc-reviews button.tile-player").first();
+  await expect(tile).toBeVisible();
+  await mouseSwipeOn(page, tile, 1);
+  await expect(page.locator("wzc-camera-preview")).toBeVisible();
+  await expect(page.locator("wzc-recorded-video-viewer")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/0$/u);
+});
+
+test("a mouse swipe on a Preview tile returns to the last camera while a click opens the tile", async ({
+  page,
+}) => {
+  await installSwipeCard(page, { companion: "desktop", mouseSwipe: true });
+  const navigation = page.locator("wzc-camera-navigation");
+  const all = navigation.getByRole("tab", { name: "All", exact: true });
+  const back = navigation.getByRole("tab", { name: /Back porch/ });
+  const front = navigation.getByRole("tab", { name: /Front porch/ });
+  await back.click();
+  await all.click();
+  const preview = page.locator("wzc-camera-preview");
+  const frontTile = preview.getByRole("button", {
+    name: "Front porch",
+    exact: true,
+  });
+  await expect(frontTile).toBeVisible();
+  await mouseSwipeOn(page, frontTile, -1);
+  await expect(preview).toHaveCount(0);
+  await expect(back).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/0$/u);
+
+  await all.click();
+  await frontTile.click();
+  await expect(front).toHaveAttribute("aria-selected", "true");
+});
+
+test("a mouse swipe next to the Sidebar card uses All and returns to the same camera", async ({
+  page,
+}) => {
+  await installSwipeCard(page, {
+    viewLayout: "sidebar",
+    companion: "desktop",
+    mouseSwipe: true,
+  });
+  const navigation = page.locator("wzc-camera-navigation");
+  const camera = navigation.getByRole("tab", { name: /Back porch/ });
+  await camera.click();
+  await expect(camera).toHaveAttribute("aria-selected", "true");
+
+  const gutter = page.locator("#off-card");
+  const { x, y } = (await gutter.boundingBox())!;
+  const drag = async (distance: number) => {
+    await page.mouse.move(x + 125, y + 90);
+    await page.mouse.down();
+    await page.mouse.move(x + 125 + distance, y + 90, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  await drag(110);
+  const preview = page.locator("wzc-camera-preview");
+  await expect(preview).toBeVisible();
+  await expect(page).toHaveURL(/\/0$/u);
+  await drag(-110);
+  await expect(preview).toHaveCount(0);
+  await expect(camera).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/0$/u);
+
+  await drag(110);
+  await expect(preview).toBeVisible();
+  await drag(110);
+  await expect(page).toHaveURL(/\/previous$/u);
+});
+
+test("a touch swipe in the Panel view gutter uses All before the previous dashboard view", async ({
+  page,
+  browserName,
+}) => {
+  await installSwipeCard(page, { viewLayout: "panel" });
+  const gutter = page.locator("#off-card");
+  await swipe(page, browserName, gutter, "previous");
+  await expect(page.locator("wzc-camera-preview")).toBeVisible();
+  await expect(page).toHaveURL(/\/0$/u);
+  await swipe(page, browserName, gutter, "previous");
+  await expect(page).toHaveURL(/\/previous$/u);
+});
+
+test("an outside swipe uses dashboard navigation when two cards could open All", async ({
+  page,
+}) => {
+  await installSwipeCard(page, {
+    viewLayout: "panel",
+    companion: "desktop",
+    mouseSwipe: true,
+  });
+  const card = page.locator("camera-optics-card");
+  await expect(card.locator("wzc-camera-navigation")).toBeVisible();
+  await card.evaluate((element) => {
+    const anotherCard = document.createElement("camera-optics-card");
+    Object.defineProperty(anotherCard, "stageNavigation", {
+      value: {
+        previewAvailable: true,
+        previewActive: false,
+        openPreview: () => true,
+      },
+    });
+    anotherCard.style.cssText = "display:block;height:40px";
+    element.after(anotherCard);
+  });
+  const gutter = page.locator("#off-card");
+  await gutter.evaluate((element) => element.parentElement?.prepend(element));
+  await mouseSwipeOn(page, gutter, 1);
+  await expect(page).toHaveURL(/\/previous$/u);
+  await expect(page.locator("wzc-camera-preview")).toHaveCount(0);
+});
 
 test("touch can navigate from a Review tile without opening playback", async ({
   page,
