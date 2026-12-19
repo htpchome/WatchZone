@@ -24,7 +24,7 @@ import {
 } from "../../core/localization";
 import { themeTokens } from "../../styles/theme-tokens";
 import { tabStyles } from "../../ui/tab.styles";
-import { buttonBaseStyles } from "../../ui/controls/button.styles";
+import { administrationButtonStyles } from "./button.styles";
 import english from "../../locales/administration/en.json";
 import { AdministrationController } from "./administration.controller";
 import { administrationStyles } from "./administration.styles";
@@ -58,7 +58,7 @@ export class AdministrationPanel extends LitElement {
   };
   public static styles = [
     themeTokens,
-    buttonBaseStyles,
+    administrationButtonStyles,
     administrationStyles,
     tabStyles,
   ];

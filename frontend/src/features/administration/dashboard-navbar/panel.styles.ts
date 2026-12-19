@@ -7,6 +7,15 @@ export const navbarPanelStyles = css`
   :host([hidden]) {
     display: none;
   }
+  section {
+    border: 1px solid var(--wzc-color-border);
+    border-radius: 12px;
+    background: var(--wzc-color-background);
+    padding: 16px;
+  }
+  h2 {
+    font-size: 20px;
+  }
   h2,
   h3 {
     margin-block: 0;

@@ -1,5 +1,8 @@
 import { INTEGRATION_ID } from "../core/constants";
-import type { HomeAssistantApi } from "../core/home-assistant";
+import type {
+  HomeAssistantApi,
+  HomeAssistantMessage,
+} from "../core/home-assistant";
 
 export type NavbarDevice = "phone" | "tablet";
 export type NavbarPosition = "top" | "bottom";
@@ -42,6 +45,7 @@ export interface NavbarCatalog extends NavbarSettings {
 }
 
 export interface ResolvedNavbar {
+  readonly views: readonly string[] | null;
   readonly position: NavbarPosition;
   readonly appearance: NavbarAppearance;
   readonly automatic: boolean;
@@ -82,16 +86,14 @@ export function saveNavbar(
   });
 }
 
-export function resolveNavbar(
-  hass: Pick<HomeAssistantApi, "callWS">,
+export function fetchNavbarLayouts(
+  send: <T>(message: HomeAssistantMessage) => Promise<T>,
   dashboard: string,
-  view: string,
   device: NavbarDevice,
-): Promise<ResolvedNavbar | null> {
-  return hass.callWS({
-    type: `${INTEGRATION_ID}/dashboard_navbar/resolve`,
+): Promise<readonly ResolvedNavbar[]> {
+  return send({
+    type: `${INTEGRATION_ID}/dashboard_navbar/layouts`,
     dashboard,
-    view,
     device,
   });
 }

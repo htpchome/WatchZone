@@ -18,7 +18,7 @@ import {
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import type { localizeAdditionalCatalog } from "../../../core/localization";
 import "../../../ui/accordion";
-import { buttonBaseStyles } from "../../../ui/controls/button.styles";
+import { administrationButtonStyles } from "../button.styles";
 import { panelStyles } from "./panel.styles";
 
 const accordion = unsafeStatic(ACCORDION_TAG);
@@ -33,7 +33,7 @@ class SwipeNavigationPanel extends LitElement {
     _busy: { state: true },
     _message: { state: true },
   };
-  public static styles = [buttonBaseStyles, panelStyles];
+  public static styles = [administrationButtonStyles, panelStyles];
 
   public api?: HomeAssistantApi;
   public localize!: ReturnType<typeof localizeAdditionalCatalog>;

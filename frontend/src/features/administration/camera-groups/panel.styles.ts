@@ -1,8 +1,8 @@
 import { css } from "lit";
-import { buttonBaseStyles } from "../../../ui/controls/button.styles";
+import { administrationButtonStyles } from "../button.styles";
 
 export const cameraGroupsPanelStyles = css`
-  ${buttonBaseStyles}
+  ${administrationButtonStyles}
   :host {
     display: block;
     min-inline-size: 0;
@@ -143,14 +143,6 @@ export const cameraGroupsPanelStyles = css`
   select:disabled {
     opacity: var(--wzc-control-disabled-opacity, 0.55);
     cursor: not-allowed;
-  }
-  .wzc-button {
-    min-block-size: 2.75rem;
-    padding: 0.45rem 0.75rem;
-    border: 1px solid var(--wzc-color-border-control);
-    border-radius: var(--wzc-radius-medium);
-    background: var(--wzc-color-surface);
-    color: var(--wzc-color-text-1);
   }
 
   .confirm {

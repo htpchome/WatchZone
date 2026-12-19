@@ -6,7 +6,11 @@ import logging
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from homeassistant.components.frontend import async_remove_panel
+from homeassistant.components.frontend import (
+    add_extra_js_url,
+    async_remove_panel,
+    remove_extra_js_url,
+)
 from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.components.lovelace.const import (
     CONF_RESOURCE_TYPE_WS,
@@ -39,6 +43,7 @@ from .const import (
     DOMAIN,
     FRONTEND_URL_BASE,
     LEGACY_PRELOAD_SUBENTRY_TYPE,
+    VERSION,
 )
 from .extensions import (
     EXTENSION_API_VERSION,
@@ -51,6 +56,7 @@ from .features.administration import preloaded_camera_ids
 from .features.camera_groups import CameraGroupsService
 from .features.camera_runtime import CameraRuntimeService
 from .features.cases import CasesService
+from .features.dashboard_navbar import settings as navbar_settings
 from .features.events import EventsService
 from .features.exports import ExportsService
 from .features.hls_prewarm import HlsPrewarmService
@@ -106,6 +112,9 @@ _CARD_PATH = _FRONTEND_DIRECTORY / CARD_FILENAME
 _ADMINISTRATION_PATH = _FRONTEND_DIRECTORY / ADMINISTRATION_FILENAME
 _ASSET_DIRECTORY = _FRONTEND_DIRECTORY / "assets"
 _MEDIA_NETWORK_DIRECTORY = _FRONTEND_DIRECTORY / "media-network"
+_NAVBAR_PATH = _FRONTEND_DIRECTORY / "dashboard-navbar.js"
+_NAVBAR_URL = f"{FRONTEND_URL_BASE}/{_NAVBAR_PATH.name}?v={VERSION}"
+_DATA_NAVBAR_MODULE = "navbar_module"
 _DATA_RESOURCE_ID = "resource_id"
 _DATA_YAML_RESOURCE = "yaml_resource"
 _DATA_BUILTIN_PROVIDERS = "builtin_providers_registered"
@@ -153,6 +162,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             False,
         )
     )
+    if _NAVBAR_PATH.is_file():
+        static_paths.append(
+            StaticPathConfig(
+                f"{FRONTEND_URL_BASE}/{_NAVBAR_PATH.name}", str(_NAVBAR_PATH), False
+            )
+        )
     await hass.http.async_register_static_paths(static_paths)
     hass.data.setdefault(DOMAIN, {})
     _register_builtin_providers(hass)
@@ -257,6 +272,7 @@ async def async_setup_entry(
     )
     entry.runtime_data = runtime
     hass.data.setdefault(DOMAIN, {})[DATA_RUNTIME] = runtime
+    _update_navbar_module(hass, enabled=bool(navbar_settings(entry)["bars"]))
     hass.bus.async_fire(
         DIAGNOSTICS_STATE_EVENT,
         {"enabled": backend_log.enabled, "generation": backend_log.capture_generation},
@@ -265,10 +281,21 @@ async def async_setup_entry(
     return True
 
 
+def _update_navbar_module(hass: HomeAssistant, *, enabled: bool) -> None:
+    domain_data = hass.data[DOMAIN]
+    if enabled and _NAVBAR_PATH.is_file():
+        if not domain_data.get(_DATA_NAVBAR_MODULE):
+            add_extra_js_url(hass, _NAVBAR_URL)
+            domain_data[_DATA_NAVBAR_MODULE] = True
+    elif domain_data.pop(_DATA_NAVBAR_MODULE, False):
+        remove_extra_js_url(hass, _NAVBAR_URL)
+
+
 async def _async_entry_updated(
     hass: HomeAssistant, entry: CameraOpticsConfigEntry
 ) -> None:
     """Apply integration settings without reloading frontend resources."""
+    _update_navbar_module(hass, enabled=bool(navbar_settings(entry)["bars"]))
     log = entry.runtime_data.backend_log
     enabled = _diagnostic_logging_enabled(entry)
     changed = enabled != log.enabled
@@ -382,6 +409,7 @@ async def async_unload_entry(
 
     hass.bus.async_fire(DIAGNOSTICS_STATE_EVENT, {"enabled": False})
     async_remove_panel(hass, ADMINISTRATION_PATH, warn_if_unknown=False)
+    _update_navbar_module(hass, enabled=False)
     await entry.runtime_data.async_close()
     domain_data.pop(DATA_RUNTIME, None)
 

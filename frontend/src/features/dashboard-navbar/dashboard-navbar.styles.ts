@@ -8,6 +8,7 @@ export const navbarLinksClass = `${APP_ID}-navbar-links`;
 const bottom = unsafeCSS(`[${navbarAttribute}="bottom"]`);
 const top = unsafeCSS(`[${navbarAttribute}="top"]`);
 const replaceTabs = unsafeCSS(`[${navbarAttribute}-links]`);
+const pending = unsafeCSS(`[${navbarAttribute}-pending]`);
 const stacked = unsafeCSS(`[${navbarAttribute}-stacked]`);
 const links = unsafeCSS(`.${navbarLinksClass}`);
 
@@ -16,8 +17,12 @@ export const dashboardNavbarStyles = css`
     --wzc-navbar-row-height: var(--wzc-ha-header-height);
   }
 
+  :host(${pending}) {
+    visibility: hidden;
+  }
+
   :host(${stacked}) {
-    --wzc-navbar-row-height: max(60px, var(--wzc-ha-header-height));
+    --wzc-navbar-row-height: max(56px, var(--wzc-ha-header-height));
   }
 
   .header .toolbar {
@@ -25,10 +30,9 @@ export const dashboardNavbarStyles = css`
   }
 
   :host(${bottom}) .header {
-    top: auto;
-    bottom: 0;
+    inset-block: auto 0;
     padding-top: 0;
-    padding-bottom: var(--wzc-safe-area-inset-bottom);
+    padding-bottom: var(--wzc-navbar-safe-bottom);
   }
 
   :host(${bottom}) .toolbar {
@@ -36,17 +40,17 @@ export const dashboardNavbarStyles = css`
   }
 
   :host(${bottom}) hui-view-container {
-    padding-top: calc(
-      var(--wzc-safe-area-inset-top) + var(--wzc-navbar-view-top)
-    );
+    padding-top: calc(var(--wzc-navbar-safe-top) + var(--wzc-navbar-view-top));
     padding-bottom: calc(
-      var(--wzc-navbar-row-height) + var(--wzc-safe-area-inset-bottom)
+      var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-bottom) +
+        var(--wzc-navbar-view-bottom)
     );
   }
 
   :host(${top}${stacked}) hui-view-container {
     padding-top: calc(
-      var(--wzc-navbar-row-height) + var(--wzc-safe-area-inset-top)
+      var(--wzc-navbar-row-height) + var(--wzc-navbar-safe-top) +
+        var(--wzc-navbar-view-top)
     );
   }
 
@@ -54,54 +58,128 @@ export const dashboardNavbarStyles = css`
     display: none;
   }
 
+  :host(${bottom}) .toolbar > ha-tab-group > ha-tab-group-tab {
+    position: relative;
+  }
+
+  :host(${bottom}) .toolbar > ha-tab-group > ha-tab-group-tab[active] {
+    border-block-end-color: transparent;
+  }
+
+  :host(${bottom}) .toolbar > ha-tab-group > ha-tab-group-tab[active]::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    border-block-start: 2px solid var(--wzc-navbar-indicator);
+    pointer-events: none;
+  }
+
   .toolbar > ${links} {
     flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
+    min-inline-size: 0;
+    block-size: 100%;
     display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: relative;
   }
 
   .toolbar > .main-title:has(~ ${links}) {
     flex: 0 1 auto;
   }
 
-  ${links} > a {
+  ${links} > div {
+    display: flex;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 36px;
+  }
+
+  ${links} a {
+    position: relative;
     flex: 0 0 auto;
-    min-width: 44px;
+    min-inline-size: 48px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    padding-inline: 10px;
+    gap: 3px;
+    padding-inline: 16px;
     box-sizing: border-box;
-    border-block-end: 2px solid transparent;
     color: inherit;
-    font-size: 0.875em;
+    font-size: var(--wzc-navbar-label-size);
+    font-weight: var(--wzc-navbar-label-weight);
+    line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
+    opacity: 0.8;
   }
 
-  :host(${stacked}) ${links} > a {
+  ${links} a > ha-icon {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+
+  :host(${stacked}) ${links} a {
     flex-direction: column;
+    font-size: var(--wzc-navbar-stacked-label-size);
   }
 
-  ${links} > a[aria-current="page"] {
-    border-block-end-color: currentColor;
+  ${links} a[aria-current="page"] {
+    opacity: 1;
   }
 
-  :host(${bottom}) ${links} > a[aria-current="page"] {
-    border-block-start: 2px solid currentColor;
-    border-block-end-color: transparent;
+  ${links} a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    border-block-start: 2px solid var(--wzc-navbar-indicator);
+    pointer-events: none;
   }
 
-  ${links} > a:focus-visible {
-    outline: 2px solid currentColor;
+  :host(${bottom}) ${links} a[aria-current="page"]::after {
+    inset-block: 0 auto;
+  }
+
+  ${links} button {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: 36px;
+    border: 0;
+    background: var(--wzc-navbar-background);
+    color: inherit;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  ${links} button:first-of-type {
+    inset-inline: 0 auto;
+  }
+
+  ${links} button[hidden] {
+    display: none;
+  }
+
+  ${links} button::before {
+    content: "";
+    inline-size: 9px;
+    block-size: 9px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    rotate: -45deg;
+  }
+
+  ${links}:dir(rtl) button::before,
+  ${links}:dir(ltr) button:first-of-type::before {
+    rotate: 135deg;
+  }
+
+  ${links}:dir(rtl) button:first-of-type::before {
+    rotate: -45deg;
+  }
+
+  ${links} :is(a, button):focus-visible {
+    outline: 2px solid var(--wzc-navbar-indicator);
     outline-offset: -4px;
-  }
-
-  ${links} > a:active {
-    opacity: 0.7;
   }
 `;

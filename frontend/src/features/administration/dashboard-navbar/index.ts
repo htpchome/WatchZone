@@ -15,7 +15,7 @@ import {
 import { DASHBOARD_NAVBAR_PANEL_TAG } from "../../../core/constants";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import type { localizeAdditionalCatalog } from "../../../core/localization";
-import { buttonBaseStyles } from "../../../ui/controls/button.styles";
+import { administrationButtonStyles } from "../button.styles";
 import { navbarPanelStyles } from "./panel.styles";
 
 const newBar: Navbar = {
@@ -41,7 +41,7 @@ class DashboardNavbarPanel extends LitElement {
     _confirmDelete: { state: true },
   };
 
-  public static styles = [buttonBaseStyles, navbarPanelStyles];
+  public static styles = [administrationButtonStyles, navbarPanelStyles];
   public api?: HomeAssistantApi;
   public localize!: ReturnType<typeof localizeAdditionalCatalog>;
   private _catalog?: NavbarCatalog;
@@ -117,7 +117,7 @@ class DashboardNavbarPanel extends LitElement {
                   }
                   <div>
                     <button
-                      class="wzc-button"
+                      class="wzc-button primary"
                       @click=${() => this._open(newBar)}
                     >
                       ${t("dashboard_navbar.add")}
@@ -354,7 +354,7 @@ class DashboardNavbarPanel extends LitElement {
         </fieldset>
         <div class="actions">
           <button
-            class="wzc-button"
+            class="wzc-button primary"
             type="submit"
             ?disabled=${this._busy || !canSave}
           >
@@ -388,7 +388,7 @@ class DashboardNavbarPanel extends LitElement {
             ? html`<div class="actions">
                 <span>${t("dashboard_navbar.confirmDelete")}</span>
                 <button
-                  class="wzc-button"
+                  class="wzc-button danger"
                   type="button"
                   ?disabled=${this._busy}
                   @click=${() => this._save(null)}

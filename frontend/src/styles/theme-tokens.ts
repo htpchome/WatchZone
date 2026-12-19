@@ -38,7 +38,7 @@ export function nativeBadgeAppearance(
 }
 
 /** Home Assistant's native dashboard header and view geometry. */
-export const dashboardNavbarTokens = css`
+const dashboardGeometryTokens = css`
   :host {
     --wzc-ha-header-height: var(--header-height, 56px);
     --wzc-safe-area-inset-top: var(
@@ -52,13 +52,37 @@ export const dashboardNavbarTokens = css`
   }
 `;
 
+export const dashboardNavbarTokens = () => css`
+  ${dashboardGeometryTokens}
+  :host {
+    --wzc-navbar-safe-top: max(
+      var(--wzc-safe-area-inset-top),
+      env(safe-area-inset-top, 0px)
+    );
+    --wzc-navbar-safe-bottom: max(
+      var(--wzc-safe-area-inset-bottom),
+      env(safe-area-inset-bottom, 0px)
+    );
+    --wzc-navbar-view-top: var(--view-container-padding-top, 0px);
+    --wzc-navbar-view-bottom: var(--view-container-padding-bottom, 0px);
+    --wzc-navbar-indicator: var(
+      --app-header-selection-bar-color,
+      var(--primary-color, currentColor)
+    );
+    --wzc-navbar-background: var(--app-header-background-color, Canvas);
+    --wzc-navbar-label-size: var(--ha-font-size-m, 14px);
+    --wzc-navbar-stacked-label-size: var(--ha-font-size-s, 12px);
+    --wzc-navbar-label-weight: var(--ha-font-weight-medium, 500);
+  }
+`;
+
 /**
  * The only Home Assistant theme boundary in CameraOptics.
  *
  * Components consume semantic --wzc-* tokens exclusively. Keeping HA token
  * aliases here makes theme changes and future design-system migrations local.
  */
-export const themeTokens = css`
+export const themeTokens = /* @__PURE__ */ css`
   :host,
   ha-card {
     --wzc-card-native-background: var(
@@ -80,7 +104,7 @@ export const themeTokens = css`
       var(--wzc-shadow-medium)
     );
   }
-  ${dashboardNavbarTokens}
+  ${dashboardGeometryTokens}
   :host {
     --wzc-color-primary: var(--primary-color, CanvasText);
     --wzc-color-primary-dark: var(

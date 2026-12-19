@@ -260,7 +260,7 @@ export class CameraGroupsPanel extends LitElement {
               </div>
               <button
                 type="button"
-                class="wzc-button"
+                class="wzc-button danger"
                 ?disabled=${this._pending}
                 @click=${() => void this._remove()}
               >
@@ -399,7 +399,7 @@ export class CameraGroupsPanel extends LitElement {
               <div class="actions">
                 <button
                   type="button"
-                  class="wzc-button"
+                  class="wzc-button primary"
                   ?disabled=${!this._canSave}
                   @click=${() => void this._save()}
                 >

@@ -50,7 +50,8 @@ for required in \
   brand/icon.png \
   brand/icon@2x.png \
   frontend/camera-optics.js \
-  frontend/administration.js; do
+  frontend/administration.js \
+  frontend/dashboard-navbar.js; do
   if ! unzip -Z1 "$ARCHIVE_PATH" | grep -Fx "$required" >/dev/null; then
     echo "Release archive is missing $required" >&2
     exit 1

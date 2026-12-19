@@ -1,4 +1,3 @@
-import { CLIENT_PROFILE } from "./core/client-profile";
 import { APP_NAME, APP_VERSION } from "./core/constants";
 import { startDashboardSwipe } from "./features/swipe-navigation";
 
@@ -11,10 +10,3 @@ console.info(
 );
 
 startDashboardSwipe();
-
-const device = CLIENT_PROFILE.deviceClass;
-if (device !== "desktop") {
-  void import("./features/dashboard-navbar")
-    .then(({ startDashboardNavbar }) => startDashboardNavbar(device))
-    .catch(console.warn);
-}

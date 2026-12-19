@@ -1,7 +1,7 @@
-"""Store dashboard bars and resolve one bar for a dashboard view and device."""
+"""Store dashboard bars and resolve the layout for a dashboard and device."""
 
 from typing import Literal, TypedDict, cast
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 from homeassistant.auth.models import User
@@ -186,18 +186,17 @@ async def async_save(
     return updated
 
 
-async def async_resolve(
+async def async_layouts(
     hass: HomeAssistant,
     entry: ConfigEntry,
     user: User,
     dashboard_path: str,
-    view_path: str,
     device: Device,
-) -> dict[str, object] | None:
+) -> list[dict[str, object]]:
     available = dashboards(hass)
     dashboard = available.get(dashboard_path)
     if dashboard is None or (dashboard.require_admin and not user.is_admin):
-        return None
+        return []
     config = settings(entry)
     candidates = [
         bar
@@ -209,63 +208,50 @@ async def async_resolve(
         )
     ]
     if not candidates:
-        return None
+        return []
     views = await async_views(hass, dashboard)
     if settings(entry)["revision"] != config["revision"] or (
         dashboards(hass).get(dashboard_path) != dashboard
     ):
-        return None
+        return []
     visible = [view for view in views or () if view.visible_to(user.id)]
-    prefix = f"/{quote(dashboard_path, safe='')}"
-    current = (
-        next(
-            (
-                view
-                for view in visible
-                if view.path == f"{prefix}/{quote(view_path, safe='')}"
-                or str(view.index) == view_path
-            ),
-            None,
-        )
-        if view_path
-        else next((view for view in visible if not view.subview), None)
-    )
-    matched = [
-        bar
-        for bar in candidates
-        if bar["all_dashboards"]
-        or any(
-            a["dashboard"] == dashboard_path
-            and (a["view"] is None or (current is not None and current.id == a["view"]))
-            for a in bar["assignments"]
-        )
+    default_view = next((view for view in visible if not view.subview), None)
+    automatic = [
+        ViewLink(title=v.title, path=v.path, icon=v.icon, show_title=v.show_title)
+        for v in visible
+        if not v.subview
     ]
-    if len(matched) != 1:
-        return None
-
-    bar = matched[0]
-    automatic = (
-        [
-            ViewLink(title=v.title, path=v.path, icon=v.icon, show_title=v.show_title)
-            for v in visible
-            if not v.subview
+    layouts: list[dict[str, object]] = []
+    for bar in candidates:
+        assigned = [
+            a["view"] for a in bar["assignments"] if a["dashboard"] == dashboard_path
         ]
-        if bar["automatic"]
-        else []
-    )
-    custom = await _visible_links(hass, user, bar["links"], dashboard_path, views)
+        paths: set[str] | None = None
+        if not bar["all_dashboards"] and None not in assigned:
+            paths = set()
+            for view in visible:
+                if view.id in assigned:
+                    paths.add(unquote(view.path.rsplit("/", 1)[-1]))
+                    paths.add(str(view.index))
+                    if view == default_view:
+                        paths.add("")
+            if not paths:
+                continue
+        custom = await _visible_links(hass, user, bar["links"], dashboard_path, views)
+        layouts.append(
+            {
+                "views": sorted(paths) if paths is not None else None,
+                "position": bar["position"],
+                "appearance": bar["appearance"],
+                "automatic": bar["automatic"],
+                "automatic_links": automatic if bar["automatic"] else [],
+                "custom_links": custom,
+                "catalog_available": views is not None,
+            }
+        )
     if settings(entry)["revision"] != config["revision"]:
-        return None
-    custom_paths = {link["path"] for link in custom}
-    automatic = [link for link in automatic if link["path"] not in custom_paths]
-    return {
-        "position": bar["position"],
-        "appearance": bar["appearance"],
-        "automatic": bar["automatic"],
-        "automatic_links": automatic,
-        "custom_links": custom,
-        "catalog_available": views is not None,
-    }
+        return []
+    return layouts
 
 
 async def _visible_links(

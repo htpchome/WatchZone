@@ -21,7 +21,7 @@ from ..features.dashboard_navbar import (
     NavbarConflict,
     StaleNavbars,
     async_catalog,
-    async_resolve,
+    async_layouts,
     async_save,
 )
 from . import runtime_from_hass
@@ -120,27 +120,25 @@ async def ws_save(
 
 @websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/dashboard_navbar/resolve",
+        vol.Required("type"): f"{DOMAIN}/dashboard_navbar/layouts",
         vol.Required("dashboard"): _PATH,
-        vol.Required("view"): vol.All(str, vol.Length(max=200)),
         vol.Required("device"): _DEVICE,
     }
 )
 @async_response
-async def ws_resolve(
+async def ws_layouts(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    result = await async_resolve(
+    result = await async_layouts(
         hass,
         _entry(hass),
         connection.user,
         msg["dashboard"],
-        msg["view"],
         cast(Device, msg["device"]),
     )
     connection.send_result(msg["id"], result)
 
 
 def async_register(hass: HomeAssistant) -> None:
-    for command in (ws_catalog, ws_save, ws_resolve):
+    for command in (ws_catalog, ws_save, ws_layouts):
         async_register_command(hass, command)

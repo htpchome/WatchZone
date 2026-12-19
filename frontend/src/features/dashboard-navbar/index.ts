@@ -1,7 +1,5 @@
-import { html, nothing, render } from "lit";
-
 import {
-  resolveNavbar,
+  fetchNavbarLayouts,
   type NavbarDevice,
   type NavbarLink,
   type ResolvedNavbar,
@@ -10,6 +8,7 @@ import {
   dashboardHost,
   navigateToDashboardView,
 } from "../../core/home-assistant-dashboard";
+import type { HomeAssistantMessage } from "../../core/home-assistant";
 import { dashboardNavbarTokens } from "../../styles/theme-tokens";
 import {
   dashboardNavbarStyles,
@@ -18,6 +17,7 @@ import {
 } from "./dashboard-navbar.styles";
 
 const linksAttribute = `${navbarAttribute}-links`;
+const pendingAttribute = `${navbarAttribute}-pending`;
 const stackedAttribute = `${navbarAttribute}-stacked`;
 
 type DashboardLink = NavbarLink & { readonly show_title: boolean };
@@ -51,19 +51,63 @@ function linksFromNativeTabs(tabs: Element | null): DashboardLink[] {
 // handlers, menu positioning, edit controls and navigation keep their owners.
 class DashboardHeader {
   private readonly _stylesheet = document.createElement("style");
-  private readonly _links = document.createElement("div");
+  private readonly _links = document.createElement("nav");
+  private readonly _strip = document.createElement("div");
+  private readonly _previous: HTMLButtonElement;
+  private readonly _next: HTMLButtonElement;
+  private readonly _resize = new ResizeObserver(() => this._updateOverflow());
   private _root?: HTMLElement;
   private _toolbar?: HTMLElement;
   private _config?: ResolvedNavbar;
-  private _location = "";
+  private _renderedLinks = "";
 
-  public constructor() {
+  public constructor(
+    private readonly _localize: (key: "previous" | "next") => string,
+  ) {
     this._stylesheet.textContent =
-      dashboardNavbarTokens.cssText + dashboardNavbarStyles.cssText;
+      dashboardNavbarTokens().cssText + dashboardNavbarStyles.cssText;
     this._links.className = navbarLinksClass;
+    this._previous = this._scrollButton(-1);
+    this._next = this._scrollButton(1);
+    this._links.append(this._strip, this._previous, this._next);
+    this._strip.addEventListener("scroll", () => this._updateOverflow(), {
+      passive: true,
+    });
   }
 
-  public apply(root?: HTMLElement | null, config?: ResolvedNavbar): void {
+  private _scrollButton(direction: -1 | 1): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.hidden = true;
+    button.addEventListener("click", () => {
+      const distance = Math.max(
+        this._strip.clientWidth - button.offsetWidth,
+        48,
+      );
+      this._strip.scrollLeft += (this._isRtl() ? -1 : 1) * direction * distance;
+    });
+    return button;
+  }
+
+  private _isRtl(): boolean {
+    return getComputedStyle(this._strip).direction === "rtl";
+  }
+
+  private _updateOverflow(): void {
+    const offset = Math.max(
+      0,
+      this._strip.scrollLeft * (this._isRtl() ? -1 : 1),
+    );
+    this._previous.hidden = offset < 1;
+    this._next.hidden =
+      this._strip.scrollWidth - this._strip.clientWidth - offset < 1;
+  }
+
+  public apply(
+    root?: HTMLElement | null,
+    config?: ResolvedNavbar,
+    pending = false,
+  ): void {
     const shadow = root?.shadowRoot;
     const toolbar = shadow?.querySelector<HTMLElement>(".header .toolbar");
     const actions = toolbar?.querySelector(":scope > .action-items");
@@ -72,7 +116,7 @@ class DashboardHeader {
       !shadow ||
       !toolbar ||
       !actions ||
-      !config ||
+      (!config && !pending) ||
       root.hasAttribute("embedded") ||
       toolbar.closest(".edit-mode") ||
       !shadow.querySelector("hui-view-container")
@@ -80,23 +124,23 @@ class DashboardHeader {
       this.clear();
       return;
     }
-    const locationKey = location.pathname + location.search + location.hash;
-    if (
-      this._root === root &&
-      this._toolbar === toolbar &&
-      this._config === config &&
-      this._location === locationKey
-    )
-      return;
-
     if (this._root !== root || this._toolbar !== toolbar) this.clear();
     this._root = root;
     this._toolbar = toolbar;
-    this._config = config;
-    this._location = locationKey;
     if (!this._stylesheet.isConnected) shadow.append(this._stylesheet);
+    root.toggleAttribute(pendingAttribute, pending);
+    if (!config) return;
+    const locationKey = location.pathname + location.search + location.hash;
     root.setAttribute(navbarAttribute, config.position);
 
+    if (
+      toolbar.querySelector('ha-icon-button-arrow-prev[slot="navigationIcon"]')
+    ) {
+      root.removeAttribute(linksAttribute);
+      root.removeAttribute(stackedAttribute);
+      this._detachLinks();
+      return;
+    }
     const nativeTabs = toolbar.querySelector(":scope > ha-tab-group");
     const available = config.catalog_available
       ? config.automatic_links
@@ -123,49 +167,86 @@ class DashboardHeader {
       config.appearance === "stacked" && links.length > 0,
     );
     if (!links.length) {
-      this._links.remove();
+      this._detachLinks();
       return;
     }
 
-    if (this._links.parentNode !== toolbar) actions.before(this._links);
-    render(
-      links.map((link) => {
-        const target = new URL(link.path, location.origin);
-        const active =
-          target.pathname === location.pathname &&
-          (!target.search || target.search === location.search) &&
-          (!target.hash || target.hash === location.hash);
-        const icon = link.icon || "mdi:link-variant";
-        const useIcon = Boolean(link.icon) || config.appearance !== "default";
-        const useTitle =
-          config.appearance !== "icon" &&
-          (config.appearance === "stacked" || !link.icon || link.show_title);
-        return html`
-          <a
-            href=${link.path}
-            title=${link.title}
-            aria-label=${link.title}
-            aria-current=${active ? "page" : nothing}
-            @click=${(event: MouseEvent) => {
-              if (
-                event.button ||
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              if (link.path !== locationKey) navigateToDashboardView(link.path);
-            }}
-          >
-            ${useIcon ? html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>` : nothing}
-            ${useTitle ? html`<span>${link.title}</span>` : nothing}
-          </a>
-        `;
-      }),
-      this._links,
+    const selected = nativeTabs?.querySelector<HTMLElement>(
+      "ha-tab-group-tab[active]",
+    )?.dataset.path;
+    const activePath =
+      selected === undefined
+        ? location.pathname
+        : `/${location.pathname.split("/")[1]}/${encodeURIComponent(selected)}`;
+    if (this._links.parentNode !== toolbar) {
+      this._previous.setAttribute("aria-label", this._localize("previous"));
+      this._next.setAttribute("aria-label", this._localize("next"));
+      actions.before(this._links);
+      this._resize.observe(this._strip);
+    }
+    const renderKey = JSON.stringify([locationKey, activePath, links]);
+    if (this._config === config && this._renderedLinks === renderKey) return;
+    this._config = config;
+    this._renderedLinks = renderKey;
+    this._strip.replaceChildren(
+      ...links.map((link) => this._createLink(link, config, activePath)),
     );
+    this._updateOverflow();
+  }
+
+  private _createLink(
+    link: DashboardLink,
+    config: ResolvedNavbar,
+    activePath: string,
+  ): HTMLAnchorElement {
+    const anchor = document.createElement("a");
+    anchor.href = link.path;
+    anchor.title = link.title;
+    anchor.setAttribute("aria-label", link.title);
+    if (
+      (anchor.pathname === location.pathname ||
+        anchor.pathname === activePath) &&
+      (!anchor.search || anchor.search === location.search) &&
+      (!anchor.hash || anchor.hash === location.hash)
+    ) {
+      anchor.setAttribute("aria-current", "page");
+    }
+    if (link.icon) {
+      const icon = document.createElement("ha-icon") as HTMLElement & {
+        icon: string;
+      };
+      icon.icon = link.icon;
+      icon.setAttribute("aria-hidden", "true");
+      anchor.append(icon);
+    }
+    if (
+      !link.icon ||
+      config.appearance === "stacked" ||
+      (config.appearance === "default" && link.show_title)
+    ) {
+      const label = document.createElement("span");
+      label.textContent = link.title;
+      anchor.append(label);
+    }
+    anchor.addEventListener("click", (event) => {
+      if (
+        event.button ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      event.preventDefault();
+      if (anchor.href !== location.href) navigateToDashboardView(link.path);
+    });
+    return anchor;
+  }
+
+  private _detachLinks(): void {
+    this._resize.disconnect();
+    this._links.remove();
+    this._renderedLinks = "";
   }
 
   public clear(): void {
@@ -173,10 +254,11 @@ class DashboardHeader {
       navbarAttribute,
       linksAttribute,
       stackedAttribute,
+      pendingAttribute,
     ]) {
       this._root?.removeAttribute(attribute);
     }
-    this._links.remove();
+    this._detachLinks();
     this._stylesheet.remove();
     this._root = undefined;
     this._toolbar = undefined;
@@ -184,32 +266,86 @@ class DashboardHeader {
   }
 }
 
+interface BootstrapConnection {
+  sendMessagePromise<T>(message: HomeAssistantMessage): Promise<T>;
+}
+
+function dashboardRoot(host: NonNullable<ReturnType<typeof dashboardHost>>) {
+  const shell = host.shadowRoot?.querySelector(
+    "home-assistant-main",
+  )?.shadowRoot;
+  const resolver = shell?.querySelector("partial-panel-resolver");
+  const panel = (resolver ?? shell)?.querySelector("ha-panel-lovelace");
+  const dashboard = panel?.shadowRoot ?? shell;
+  const root = dashboard?.querySelector<HTMLElement>("hui-root");
+  return { shell, resolver, panel, dashboard, root };
+}
+
+function dashboardRoute(): { dashboard: string; view: string } | undefined {
+  const [, dashboard, view = "", extra] = location.pathname.split("/");
+  if (!dashboard || (extra !== undefined && extra !== "")) return undefined;
+  try {
+    return {
+      dashboard: decodeURIComponent(dashboard),
+      view: decodeURIComponent(view),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export function startDashboardNavbar(device: NavbarDevice): void {
-  const host = dashboardHost();
-  if (!host) return;
-
-  const header = new DashboardHeader();
   const observers = new Map<Node, MutationObserver>();
-  let connection = host.hass?.connection;
-  let route = "";
-  let revision = 0;
-  let config: ResolvedNavbar | undefined;
+  const layouts = new Map<string, readonly ResolvedNavbar[]>();
+  const loading = new Set<string>();
+  let host = dashboardHost();
+  let dashboardShown = Boolean(
+    host &&
+    dashboardRoot(host).root?.shadowRoot?.querySelector("hui-view-container"),
+  );
+  let bootstrap: BootstrapConnection | undefined;
+  let pathname = location.pathname;
+  let viewRoot: HTMLElement | null | undefined;
+  let committed = dashboardShown;
+  let selection: ResolvedNavbar | undefined;
+  let firstPaint = 0;
+  let startupTimeout = 0;
+  const header = new DashboardHeader((key) => {
+    const hass = host?.hass as
+      { localize?: (key: string) => string } | undefined;
+    return (
+      hass?.localize?.(`ui.common.${key}`) ||
+      (key === "previous" ? "Previous" : "Next")
+    );
+  });
 
-  const sync = (refresh = false): void => {
-    const shell = host.shadowRoot?.querySelector(
-      "home-assistant-main",
-    )?.shadowRoot;
-    const resolver = shell?.querySelector("partial-panel-resolver");
-    const panel = (resolver ?? shell)?.querySelector("ha-panel-lovelace");
-    const dashboard = panel?.shadowRoot ?? shell;
-    const root = dashboard?.querySelector<HTMLElement>("hui-root");
+  const load = (dashboard: string): void => {
+    const hass = host?.hass;
+    const send =
+      bootstrap?.sendMessagePromise.bind(bootstrap) ?? hass?.callWS.bind(hass);
+    if (!send || layouts.has(dashboard) || loading.has(dashboard)) return;
+    loading.add(dashboard);
+    void fetchNavbarLayouts(send, dashboard, device)
+      .then((result) => layouts.set(dashboard, result))
+      .catch(() => layouts.set(dashboard, []))
+      .finally(() => {
+        loading.delete(dashboard);
+        sync();
+      });
+  };
+
+  const sync = (): void => {
+    host ??= dashboardHost();
+    const route = dashboardRoute();
+    const tree = host ? dashboardRoot(host) : undefined;
+    const root = tree?.root;
     const nodes = new Set<Node>();
     for (const node of [
-      host.shadowRoot,
-      shell,
-      resolver,
-      panel,
-      dashboard,
+      host ? host.shadowRoot : document.documentElement,
+      tree?.shell,
+      tree?.resolver,
+      tree?.panel,
+      tree?.dashboard,
       root?.shadowRoot,
     ]) {
       if (node) nodes.add(node);
@@ -221,52 +357,76 @@ export function startDashboardNavbar(device: NavbarDevice): void {
     }
     for (const node of nodes) {
       if (observers.has(node)) continue;
-      const observer = new MutationObserver(() => sync());
+      const observer = new MutationObserver(sync);
       observer.observe(node, { childList: true, subtree: true });
       observers.set(node, observer);
     }
 
-    const nextRoute = root ? location.pathname : "";
-    const hass = host.hass;
-    if (route !== nextRoute || connection !== hass?.connection || refresh) {
-      if (route !== nextRoute || connection !== hass?.connection)
-        config = undefined;
-      route = nextRoute;
-      connection = hass?.connection;
-      const token = ++revision;
-      const [, dashboardPath, view = "", extra] = route.split("/");
-      if (hass && dashboardPath && !extra) {
-        void Promise.resolve()
-          .then(() =>
-            resolveNavbar(
-              hass,
-              decodeURIComponent(dashboardPath),
-              decodeURIComponent(view),
-              device,
-            ),
-          )
-          .then((result) => {
-            if (token !== revision) return;
-            config = result ?? undefined;
-            sync();
-          })
-          .catch(() => {
-            if (token !== revision) return;
-            config = undefined;
-            sync();
-          });
-      }
+    if (pathname !== location.pathname || root !== viewRoot) {
+      const sameLocation = pathname === location.pathname;
+      const firstRoot = !viewRoot && sameLocation;
+      pathname = location.pathname;
+      viewRoot = root;
+      committed = firstRoot && dashboardShown;
+      selection = undefined;
+      window.clearTimeout(startupTimeout);
+      startupTimeout = 0;
+      cancelAnimationFrame(firstPaint);
+      firstPaint = 0;
     }
-    header.apply(root, config);
+    if (route) load(route.dashboard);
+    const view = root?.shadowRoot?.querySelector("hui-view-container");
+    if (!view || !route) {
+      header.clear();
+      return;
+    }
+    if (committed) {
+      header.apply(root, selection);
+      return;
+    }
+
+    const available = layouts.get(route.dashboard);
+    selection = available?.find(
+      ({ views }) => views === null || views.includes(route.view),
+    );
+    const pending =
+      !dashboardShown &&
+      available === undefined &&
+      loading.has(route.dashboard);
+    header.apply(root, selection, pending);
+    if (pending) {
+      // Hold only the first, still-unpainted dashboard, with a bounded wait.
+      // A late reply must never move a navbar on a dashboard already on screen.
+      startupTimeout ||= window.setTimeout(() => {
+        committed = dashboardShown = true;
+        header.apply(root);
+      }, 500);
+      return;
+    }
+    window.clearTimeout(startupTimeout);
+    startupTimeout = 0;
+    firstPaint ||= requestAnimationFrame(() => {
+      firstPaint = 0;
+      committed = dashboardShown = true;
+    });
   };
 
-  window.addEventListener("location-changed", () => sync());
-  window.addEventListener("popstate", () => sync());
-  window.addEventListener("pageshow", () => sync(true));
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) sync(true);
-  });
-  void customElements.whenDefined("ha-panel-lovelace").then(() => sync());
-  void customElements.whenDefined("hui-root").then(() => sync());
+  const connection = (
+    window as Window & {
+      hassConnection?: Promise<{ conn: BootstrapConnection }>;
+    }
+  ).hassConnection;
+  void connection
+    ?.then(({ conn }) => {
+      bootstrap = conn;
+      sync();
+    })
+    .catch(() => undefined);
+
+  window.addEventListener("location-changed", sync);
+  window.addEventListener("popstate", sync);
+  void customElements.whenDefined("home-assistant-main").then(sync);
+  void customElements.whenDefined("ha-panel-lovelace").then(sync);
+  void customElements.whenDefined("hui-root").then(sync);
   sync();
 }

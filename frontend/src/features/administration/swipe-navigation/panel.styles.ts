@@ -56,11 +56,6 @@ export const panelStyles = css`
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 3px;
   }
-  .wzc-button {
-    min-height: 40px;
-    padding: 8px 18px;
-    border-radius: 20px;
-  }
   [role="alert"] {
     color: var(--wzc-color-error);
   }

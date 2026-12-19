@@ -190,3 +190,45 @@ for (const width of [390, 1100]) {
     expect(snapshot.backend_log.records[0]?.code).toBe("live_playing");
   });
 }
+
+test("uses the same action-button dimensions across administration tabs", async ({
+  page,
+}) => {
+  await openAdministration(page, 390, [], [], {
+    dashboards: [
+      {
+        dashboard_path: "security",
+        title: "Security",
+        enabled: false,
+        require_admin: false,
+        available: true,
+        view_ids: [],
+        views: [],
+      },
+    ],
+    missing_dashboards: {},
+  });
+
+  const checkAction = async (name: string) => {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeVisible();
+    await expect(button).toHaveCSS("min-block-size", "40px");
+    await expect(button).toHaveCSS("border-radius", "20px");
+    await expect(button).toHaveCSS("padding-inline-start", "18px");
+  };
+
+  await checkAction("Save");
+  await page.getByRole("tab", { name: "Camera Groups", exact: true }).click();
+  await checkAction("Add camera group");
+  await page
+    .getByRole("tab", { name: "Swipe Navigation", exact: true })
+    .click();
+  await page.getByText("Security", { exact: true }).click();
+  await checkAction("Save");
+  await page
+    .getByRole("tab", { name: "Dashboard Navbars", exact: true })
+    .click();
+  await checkAction("Add Navbar");
+  await page.getByRole("tab", { name: "Diagnostics", exact: true }).click();
+  await checkAction("Refresh");
+});

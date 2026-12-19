@@ -111,22 +111,17 @@ async def test_dashboard_navbar_commands(
                 },
             )
         )["error"]["code"] == "invalid_navbar"
-        result = await request(
-            viewer, "resolve", dashboard="cameras", view="0", device="phone"
-        )
-        assert result["result"]["position"] == "bottom"
-        assert [link["title"] for link in result["result"]["automatic_links"]] == [
-            "Front"
-        ]
-        assert [link["title"] for link in result["result"]["custom_links"]] == [
-            "Detail"
-        ]
-        for view, device in [("front", "tablet"), ("detail", "phone")]:
-            assert (
-                await request(
-                    viewer, "resolve", dashboard="cameras", view=view, device=device
-                )
-            )["result"] is None
+        config.async_load.reset_mock()
+        result = await request(viewer, "layouts", dashboard="cameras", device="phone")
+        assert config.async_load.await_count == 1
+        [layout] = result["result"]
+        assert layout["views"] == ["", "0", "front"]
+        assert layout["position"] == "bottom"
+        assert [link["title"] for link in layout["automatic_links"]] == ["Front"]
+        assert [link["title"] for link in layout["custom_links"]] == ["Detail"]
+        assert (await request(viewer, "layouts", dashboard="cameras", device="tablet"))[
+            "result"
+        ] == []
         assert (
             await request(
                 manager,
