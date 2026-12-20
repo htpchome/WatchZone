@@ -153,9 +153,22 @@ for (const width of [390, 1000]) {
     ).toHaveText("Camera Preview");
     const dayBar = summary.getByRole("group", { name: "Activity calendar" });
     const dayControls = summary.locator(".day-controls");
+    const title = summary.getByRole("heading", { name: "Summary Page" });
+    const back = summary.getByRole("button", { name: "Camera Preview" });
+    const titleBox = (await title.boundingBox())!;
+    const backBox = (await back.boundingBox())!;
+    expect(titleBox.y).toBeGreaterThan(backBox.y + backBox.height);
+    expect(titleBox.x).toBeCloseTo(backBox.x, 0);
     const filterTrigger = dayBar.getByRole("button", { name: /filter/i });
     const barBox = (await dayBar.boundingBox())!;
     const dayBox = (await dayControls.boundingBox())!;
+    if (width === 390)
+      expect(titleBox.y + titleBox.height).toBeLessThan(dayBox.y);
+    else
+      expect(titleBox.y + titleBox.height / 2).toBeCloseTo(
+        dayBox.y + dayBox.height / 2,
+        0,
+      );
     const filterBox = (await filterTrigger.boundingBox())!;
     const gap = filterBox.x - dayBox.x - dayBox.width;
     const shiftToFit = Math.max(

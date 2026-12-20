@@ -476,21 +476,6 @@ export class CardEditor extends LitElement {
             : null
         }
         ${
-          !minimal
-            ? staticHtml`<${accordionItemTag}
-          heading=${this._t("editor.mobile_and_touch")}
-          item-key="mobile-and-touch"
-          .icon=${"tune"}
-        >
-          ${this._renderSettingsSection("mobile-and-touch", (settings) =>
-            settings.renderMobileAndTouchSettings({
-              ...commonSettings,
-            }),
-          )}
-        </${accordionItemTag}>`
-            : nothing
-        }
-        ${
           minimal
             ? staticHtml`<${accordionItemTag}
           heading=${this._t("editor.interactions")}
@@ -525,9 +510,6 @@ export class CardEditor extends LitElement {
           ${this._renderSettingsSection("live-media-player", (settings) =>
             settings.renderLiveMediaPlayerSettings({
               ...commonSettings,
-              onActivityHighlightModeChange:
-                this._handleActivityHighlightModeChange,
-              onAlertTakeoverModeChange: this._handleAlertTakeoverModeChange,
               onOverlayButtonsPositionChange:
                 this._handleOverlayButtonsPositionChange,
               onPtzOverlayControlChange: this._handlePtzOverlayControlChange,
@@ -536,39 +518,6 @@ export class CardEditor extends LitElement {
             }),
           )}
         </${accordionItemTag}>`
-        }
-        ${
-          this._config?.stage_type === "full"
-            ? staticHtml`<${accordionItemTag}
-          heading=${this._t("editor.preview_page")}
-          item-key="preview-page"
-          .icon=${"camera"}
-        >
-          ${this._renderSettingsSection("preview-page", (settings) =>
-            settings.renderPreviewPageSettings({
-              config: this._config,
-              hass: this._hass,
-              groups: this._previewGroups?.groups ?? [],
-              groupsLoading: !this._previewGroups
-                ? !this._previewGroupsLoadFailed
-                : this._previewGroups.loading,
-              groupsFailed:
-                this._previewGroupsLoadFailed ||
-                (this._previewGroups?.failed ?? false),
-              onRetryGroups: () => {
-                if (this._previewGroups) this._previewGroups.retry();
-                else {
-                  this._previewGroupsLoadFailed = false;
-                  this._syncPreviewGroups();
-                  this.requestUpdate();
-                }
-              },
-              localize: this._localization.localize,
-              onPreviewChange: this._handlePreviewPageChange,
-            }),
-          )}
-        </${accordionItemTag}>`
-            : null
         }
         ${
           minimal
@@ -597,11 +546,62 @@ export class CardEditor extends LitElement {
           ${this._renderSettingsSection("reviews", (settings) =>
             settings.renderReviewSettings({
               ...commonSettings,
+              onActivityHighlightModeChange:
+                this._handleActivityHighlightModeChange,
+              onAlertTakeoverModeChange: this._handleAlertTakeoverModeChange,
               onClassificationChange: this._handleReviewClassificationChange,
               onEventHistoryDaysChange: this._handleEventHistoryDaysChange,
             }),
           )}
         </${accordionItemTag}>`
+        }
+        ${
+          this._config?.stage_type === "full"
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.preview_page")}
+          item-key="preview-page"
+          .icon=${"viewGrid"}
+        >
+          ${this._renderSettingsSection("preview-page", (settings) =>
+            settings.renderPreviewPageSettings({
+              config: this._config,
+              hass: this._hass,
+              groups: this._previewGroups?.groups ?? [],
+              groupsLoading: !this._previewGroups
+                ? !this._previewGroupsLoadFailed
+                : this._previewGroups.loading,
+              groupsFailed:
+                this._previewGroupsLoadFailed ||
+                (this._previewGroups?.failed ?? false),
+              onRetryGroups: () => {
+                if (this._previewGroups) this._previewGroups.retry();
+                else {
+                  this._previewGroupsLoadFailed = false;
+                  this._syncPreviewGroups();
+                  this.requestUpdate();
+                }
+              },
+              localize: this._localization.localize,
+              onPreviewChange: this._handlePreviewPageChange,
+            }),
+          )}
+        </${accordionItemTag}>`
+            : null
+        }
+        ${
+          !minimal
+            ? staticHtml`<${accordionItemTag}
+          heading=${this._t("editor.mobile_and_touch")}
+          item-key="mobile-and-touch"
+          .icon=${"tune"}
+        >
+          ${this._renderSettingsSection("mobile-and-touch", (settings) =>
+            settings.renderMobileAndTouchSettings({
+              ...commonSettings,
+            }),
+          )}
+        </${accordionItemTag}>`
+            : nothing
         }
         ${
           minimal

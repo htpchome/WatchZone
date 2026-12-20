@@ -103,12 +103,6 @@ interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
   readonly onOverlayButtonsPositionChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
-  readonly onActivityHighlightModeChange: (
-    event: CustomEvent<SegmentedControlValueDetail>,
-  ) => void;
-  readonly onAlertTakeoverModeChange: (
-    event: CustomEvent<SegmentedControlValueDetail>,
-  ) => void;
   readonly onPtzOverlayControlChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -127,6 +121,13 @@ interface RecordedMediaPlayerSettingsOptions extends CommonSectionOptions {
 }
 
 interface ReviewSettingsOptions extends CommonSectionOptions {
+  readonly onActivityHighlightModeChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
+  readonly onAlertTakeoverModeChange: (
+    event: CustomEvent<SegmentedControlValueDetail>,
+  ) => void;
+
   readonly onClassificationChange: (
     key: "review_display" | "alert_detection_thumbnail_outline",
     value: string,
@@ -253,20 +254,19 @@ interface PreviewPageSettingsOptions {
   ) => void;
 }
 
-function renderPreviewBooleanOption(
+function renderPreviewMetadataOption(
   options: PreviewPageSettingsOptions,
-  key: "show_meta" | "start_alert_takeover_on",
   label: string,
   value: boolean,
 ) {
   return html`<div class="boolean-row">
     <ha-switch
       class="boolean-option row-boolean-option"
-      data-setting=${`preview-${key.replaceAll("_", "-")}`}
+      data-setting="preview-show-meta"
       aria-label=${label}
       .checked=${value}
       @change=${booleanControlValueChanged}
-      @value-changed=${(event: ValueChangedEvent) => options.onPreviewChange(key, event.detail.value)}
+      @value-changed=${(event: ValueChangedEvent) => options.onPreviewChange("show_meta", event.detail.value)}
       ><span class="boolean-label segmented-setting-label"
         >${label}</span
       ></ha-switch
@@ -343,27 +343,8 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       cameraLiveOptions(localize),
       localize("editor.preview_live_help"),
     )}
-    ${renderSegmentedSetting(
-      "preview-highlight",
-      localize("editor.alert_detection_highlight"),
-      localize,
-      preview?.highlight ?? "both",
-      (event) => onPreviewChange("highlight", event.detail.value),
-      undefined,
-      localize("editor.preview_highlight_help"),
-    )}
-    ${renderSegmentedSetting(
-      "preview-takeover",
-      localize("editor.alert_detection_takeover"),
-      localize,
-      preview?.takeover ?? "both",
-      (event) => onPreviewChange("takeover", event.detail.value),
-      takeoverOptions(localize),
-      localize("editor.preview_takeover_help"),
-    )}
-    ${renderPreviewBooleanOption(options, "start_alert_takeover_on", localize("editor.start_alert_takeover_on"), preview?.start_alert_takeover_on === true)}
     <div class="segmented-setting">
-      ${renderPreviewBooleanOption(options, "show_meta", localize("editor.preview_show_meta"), preview?.show_meta !== false)}
+      ${renderPreviewMetadataOption(options, localize("editor.preview_show_meta"), preview?.show_meta !== false)}
       <span class="segmented-setting-description"
         >${localize("editor.preview_meta_help")}</span
       >
@@ -456,7 +437,7 @@ export function renderMinimalCameraSettings(
         config?.alert_detection_highlight ?? "both",
         options.onActivityHighlightModeChange,
         undefined,
-        localize("editor.preview_highlight_help"),
+        localize("editor.alert_detection_outline_description"),
       )}
       ${renderSegmentedSetting(
         "minimal-camera-snapshot-interval",
@@ -561,28 +542,6 @@ export function renderLiveMediaPlayerSettings(
         { label: localize("editor.position_left"), value: "left" },
         { label: localize("editor.position_right"), value: "right" },
       ],
-    )}
-    ${renderSegmentedSetting(
-      "alert-detection-highlight",
-      localize("editor.alert_detection_highlight"),
-      localize,
-      config?.alert_detection_highlight ?? "both",
-      options.onActivityHighlightModeChange,
-    )}
-    ${renderSegmentedSetting(
-      "alert-detection-takeover",
-      localize("editor.alert_detection_takeover"),
-      localize,
-      config?.alert_detection_takeover ?? "both",
-      options.onAlertTakeoverModeChange,
-      takeoverOptions(localize),
-      localize("editor.alert_detection_takeover_description"),
-    )}
-    ${renderBooleanOption(
-      options,
-      "start_alert_takeover_on",
-      localize("editor.start_alert_takeover_on"),
-      config?.start_alert_takeover_on === true,
     )}
     <div class="segmented-setting">
       <span class="segmented-setting-label" id="ptz-overlay-control-label">
@@ -813,6 +772,30 @@ export function renderCameraOnlySettings(
 export function renderReviewSettings(options: ReviewSettingsOptions) {
   const { config, localize } = options;
   return html`
+    ${renderSegmentedSetting(
+      "alert-detection-highlight",
+      localize("editor.alert_detection_highlight"),
+      localize,
+      config?.alert_detection_highlight ?? "both",
+      options.onActivityHighlightModeChange,
+      undefined,
+      localize("editor.alert_detection_outline_description"),
+    )}
+    ${renderSegmentedSetting(
+      "alert-detection-takeover",
+      localize("editor.alert_detection_takeover"),
+      localize,
+      config?.alert_detection_takeover ?? "both",
+      options.onAlertTakeoverModeChange,
+      takeoverOptions(localize),
+      localize("editor.alert_detection_takeover_description"),
+    )}
+    ${renderBooleanOption(
+      options,
+      "start_alert_takeover_on",
+      localize("editor.start_alert_takeover_on"),
+      config?.start_alert_takeover_on === true,
+    )}
     <div class="review-settings-list">
       <wzc-number-stepper
         .label=${localize("editor.event_history_days")}

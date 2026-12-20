@@ -542,6 +542,9 @@ function hydrateModule(
       config: {
         cameras: config.cameras,
         preview_page: config.preview_page,
+        alert_detection_highlight: config.alert_detection_highlight,
+        alert_detection_takeover: config.alert_detection_takeover,
+        start_alert_takeover_on: config.start_alert_takeover_on,
         mobile_data_saving: config.mobile_data_saving,
         preview_camera_rounded_corners: config.preview_camera_rounded_corners,
         preview_camera_shadows: config.preview_camera_shadows,

@@ -77,7 +77,7 @@
   "camera.slideshow_disable_remaining": "Stop slideshow, {seconds} seconds remaining",
   "camera.slideshow_hold": "Hold",
   "camera.slideshow_seconds": "{seconds}s",
-  "editor.slide_advance_time": "Slide Advance Time",
+  "editor.slide_advance_time": "Slideshow Advance Time",
   "editor.slide_advance_seconds": "{seconds}s",
   "editor.additional_camera": "Second Lens",
   "editor.second_camera": "Second Lens",

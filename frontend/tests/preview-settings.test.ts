@@ -99,33 +99,21 @@ describe("Preview settings presentation", () => {
     );
     expect(changed).not.toHaveBeenCalled();
   });
-  it("separates three takeover classifications from the default-off start switch", () => {
-    const { container, changed } = setup();
-    const takeover = container.querySelector(
-      '[data-setting="preview-takeover"]',
-    ) as HTMLElement & {
-      options: { value: string; label: string }[];
-      value: string;
-    };
-    expect(takeover.options).toEqual([
-      { label: "Alerts", value: "alerts" },
-      { label: "Detections", value: "detections" },
-      { label: "Both", value: "both" },
-    ]);
-    expect(takeover.value).toBe("both");
-    const start = container.querySelector(
-      '[data-setting="preview-start-alert-takeover-on"]',
-    ) as HTMLElement & { checked: boolean };
-    expect(start.checked).toBe(false);
-    start.checked = true;
-    start.dispatchEvent(new Event("change"));
-    expect(changed).toHaveBeenCalledWith("start_alert_takeover_on", true);
+  it("keeps shared activity controls out of Preview", () => {
+    const { container } = setup();
+    for (const setting of [
+      "preview-highlight",
+      "preview-takeover",
+      "preview-start-alert-takeover-on",
+    ]) {
+      expect(container.querySelector(`[data-setting="${setting}"]`)).toBeNull();
+    }
   });
 
   it("uses one shared heading and one short explanation for each Preview option", () => {
     const { container } = setup();
     const sections = [...container.querySelectorAll(".segmented-setting")];
-    expect(sections).toHaveLength(6);
+    expect(sections).toHaveLength(4);
     expect(
       sections.map((section) =>
         section.querySelector(".segmented-setting-label")!.textContent?.trim(),
@@ -133,8 +121,6 @@ describe("Preview settings presentation", () => {
     ).toEqual([
       "Camera Groups",
       "Camera Live",
-      "Alert and Detection Highlight",
-      "Alert and Detection Takeover",
       "Show Meta Information",
       "Snapshot Update Frequency",
     ]);

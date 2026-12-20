@@ -25,7 +25,6 @@ import {
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
   type CameraConfig,
-  type PreviewPageConfig,
 } from "../../../core/config";
 import type {
   HomeAssistant,
@@ -44,13 +43,15 @@ import type { StageLiveActivityContext } from "../../live-activity-context";
 import "../../activity/activity-takeover-toggle";
 import "./preview-tile";
 import { cameraPreviewStyles } from "./preview.styles";
-import { cameraGroupLabel as groupLabel } from "../../../ui/camera-group-label";
+import { cameraGroupLabel } from "../../../ui/camera-group-label";
+import type { CameraGroup } from "../../../api/camera-groups";
 import { PreviewGroupsController } from "./preview-groups.controller";
 import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
 import { ToastManager } from "../../../ui/toast/manager";
 import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
 import "../../../ui/segmented-control";
 import type { SegmentedControlValueDetail } from "../../../ui/segmented-control";
+import type { CameraPreviewConfig } from "./index";
 
 const tileTag = unsafeStatic(PREVIEW_TILE_TAG);
 const takeoverTag = unsafeStatic(ACTIVITY_TAKEOVER_TOGGLE_TAG);
@@ -62,8 +63,7 @@ const toastTag = unsafeStatic(TOAST_REGION_TAG);
 /** Preview owns the camera collection; Stage owns page navigation and geometry. */
 export class CameraPreviewModule extends LitElement {
   static properties = {
-    cameras: { attribute: false },
-    settings: { attribute: false },
+    config: { attribute: false },
     hass: { attribute: false },
     api: { attribute: false },
     navigation: { attribute: false },
@@ -71,15 +71,20 @@ export class CameraPreviewModule extends LitElement {
     selection: { attribute: false },
     placeableId: { attribute: false },
     localize: { attribute: false },
-    mobileDataSaving: { attribute: false },
-    roundedCorners: { attribute: false },
-    shadows: { attribute: false },
     horizontalLights: { attribute: false },
     _groupMenuOpen: { state: true },
     _refreshRevision: { state: true },
   };
-  public cameras: readonly CameraConfig[] = [];
-  public settings: PreviewPageConfig = DEFAULT_PREVIEW_PAGE_CONFIG;
+  public config: CameraPreviewConfig = {
+    cameras: [],
+    preview_page: DEFAULT_PREVIEW_PAGE_CONFIG,
+    alert_detection_highlight: "both",
+    alert_detection_takeover: "both",
+    start_alert_takeover_on: false,
+    mobile_data_saving: false,
+    preview_camera_rounded_corners: true,
+    preview_camera_shadows: true,
+  };
   public hass?: HomeAssistant;
   public api?: HomeAssistantApi;
   public navigation?: StageNavigationContext;
@@ -87,9 +92,6 @@ export class CameraPreviewModule extends LitElement {
   public selection?: CameraSelectionContext;
   public placeableId = "";
   public localize: LocalizeFunction = englishLocalize;
-  public mobileDataSaving = false;
-  public roundedCorners = true;
-  public shadows = true;
   public horizontalLights = false;
   private readonly _grid = new PreviewGridController(this);
   private _groupMenuOpen = false;
@@ -124,10 +126,10 @@ export class CameraPreviewModule extends LitElement {
     this,
     () => ({
       api: this.api,
-      entityIds: this.cameras.map((camera) => camera.entity_id),
+      entityIds: this.config.cameras.map((camera) => camera.entity_id),
       highlightMode: "both",
-      takeoverMode: this.settings.takeover,
-      startTakeoverEnabled: this.settings.start_alert_takeover_on,
+      takeoverMode: this.config.alert_detection_takeover,
+      startTakeoverEnabled: this.config.start_alert_takeover_on,
       onTakeover: (entityId) => this.navigation?.openCamera(entityId, true),
       onTakeoverEnd: () => true,
     }),
@@ -143,17 +145,20 @@ export class CameraPreviewModule extends LitElement {
   }
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("settings")) this._startSnapshotTimer();
+    const previous = changed.get("config") as CameraPreviewConfig | undefined;
+    const settings = this.config.preview_page;
+    if (changed.has("config") && previous?.preview_page !== settings)
+      this._startSnapshotTimer();
     this._groups.configure(
-      this.settings.camera_groups?.length === 0 ? undefined : this.api,
-      this.cameras.map(({ entity_id }) => entity_id),
-      this.settings.camera_groups,
+      settings.camera_groups?.length === 0 ? undefined : this.api,
+      this.config.cameras.map(({ entity_id }) => entity_id),
+      settings.camera_groups,
     );
     if (!this._groups.groups.length) this._groupMenuOpen = false;
     getMediaSessionManager().setCameraRetentionPreference(
       this,
-      this.cameras.map((camera) => camera.entity_id),
-      this.mobileDataSaving ? "reduced_bandwidth" : "automatic",
+      this.config.cameras.map((camera) => camera.entity_id),
+      this.config.mobile_data_saving ? "reduced_bandwidth" : "automatic",
     );
   }
 
@@ -161,7 +166,22 @@ export class CameraPreviewModule extends LitElement {
     const hidden = document.visibilityState !== "visible";
     const columns = this._grid.columns;
     const { toggle, maxColumns } = this._grid.profile;
-    const cameras = this._groups.filter(this.cameras);
+    const {
+      preview_page: settings,
+      preview_camera_rounded_corners: roundedCorners,
+      preview_camera_shadows: shadows,
+    } = this.config;
+    const cameras = this._groups.filter(this.config.cameras);
+    const groups = this._groups.groups;
+    const selected = this._groups.selected;
+    const allCameras = this.localize("camera_groups.all");
+    const groupLabel = (group: CameraGroup) =>
+      cameraGroupLabel(
+        group,
+        groups,
+        this.localize("camera_groups.custom_source", { app: APP_NAME }),
+        this.localize("camera_groups.provider_source"),
+      );
     return staticHtml`<section
       class="viewport"
       aria-label=${this.localize("preview.title")}
@@ -169,7 +189,7 @@ export class CameraPreviewModule extends LitElement {
       <header class="toolbar">
         <div class="toolbar-leading">
         ${
-          this._groups.groups.length
+          groups.length
             ? html`
                 <ha-button
                   with-caret
@@ -189,7 +209,7 @@ export class CameraPreviewModule extends LitElement {
                     if (this._groupMenuOpen) void this._groups.refresh();
                   }}
                 >
-                  ${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME }), this.localize("camera_groups.provider_source")) : this.localize("camera_groups.all")}
+                  ${selected ? groupLabel(selected) : allCameras}
                 </ha-button>
               `
             : html`<h2>${this.localize("preview.title")}</h2>`
@@ -253,7 +273,7 @@ export class CameraPreviewModule extends LitElement {
       </header>
       <div
         style=${styleMap({ "--wzc-preview-columns": String(columns) })}
-        class=${`tiles${columns > 1 ? " grid" : ""}${this.roundedCorners ? "" : " square"}${this.shadows ? "" : " no-shadows"}`}
+        class=${`tiles${columns > 1 ? " grid" : ""}${roundedCorners ? "" : " square"}${shadows ? "" : " no-shadows"}`}
         @${previewSelectionEvent}=${this._selectCamera}
       >
         ${repeat(
@@ -265,20 +285,20 @@ export class CameraPreviewModule extends LitElement {
               camera.entity_id,
             );
             const live =
-              this.settings.live === "always" ||
+              settings.live === "always" ||
               this._activity.hasActivity(
                 camera.entity_id,
-                this.settings.live === "both" ? undefined : this.settings.live,
+                settings.live === "both" ? undefined : settings.live,
               );
             const highlight =
               classification &&
               activityClassificationModeIncludes(
-                this.settings.highlight,
+                this.config.alert_detection_highlight,
                 classification,
               )
                 ? classification
                 : undefined;
-            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${this.settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize} .horizontalLights=${this.horizontalLights}></${tileTag}>`;
+            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize} .horizontalLights=${this.horizontalLights}></${tileTag}>`;
           },
         )}
         ${cameras.length === 0 ? html`<div class="empty">${this.localize("preview.empty")}</div>` : nothing}
@@ -293,15 +313,10 @@ export class CameraPreviewModule extends LitElement {
             this._groupMenuOpen = false;
         }}>
           <${segmentedTag} class="group-options" mode="radio" .label=${this.localize("camera_groups.select")} .value=${this._groups.selectedId} .options=${[
-            { value: "", label: this.localize("camera_groups.all") },
-            ...this._groups.groups.map((group) => ({
+            { value: "", label: allCameras },
+            ...groups.map((group) => ({
               value: group.id,
-              label: groupLabel(
-                group,
-                this._groups.groups,
-                this.localize("camera_groups.custom_source", { app: APP_NAME }),
-                this.localize("camera_groups.provider_source"),
-              ),
+              label: groupLabel(group),
             })),
           ]} @${groupSelectionEvent}=${(
             event: CustomEvent<SegmentedControlValueDetail>,
@@ -336,11 +351,11 @@ export class CameraPreviewModule extends LitElement {
       {
         items: navigationSelectionItems(
           navigationPresentations(
-            this.cameras.map((camera) => ({
+            this.config.cameras.map((camera) => ({
               entityId: camera.entity_id,
               label: this._label(camera),
             })),
-            cameraPresentationItems(this.cameras).flatMap((item) =>
+            cameraPresentationItems(this.config.cameras).flatMap((item) =>
               item.cameras.length === 2
                 ? [
                     {
@@ -356,7 +371,7 @@ export class CameraPreviewModule extends LitElement {
           ),
           (entityId) => this._activity.classifications.get(entityId),
         ),
-        takeoverAvailable: this.settings.takeover !== "off",
+        takeoverAvailable: this.config.alert_detection_takeover !== "off",
         takeoverEnabled: this._activity.takeoverEnabled,
       },
       (entityId) => this.navigation?.openCamera(entityId, true),
@@ -432,7 +447,7 @@ export class CameraPreviewModule extends LitElement {
     if (this.isConnected && document.visibilityState === "visible")
       this._snapshotTimer = setInterval(() => {
         this._refreshRevision++;
-      }, this.settings.snapshot_interval * 1000);
+      }, this.config.preview_page.snapshot_interval * 1000);
   }
   static styles = cameraPreviewStyles;
 }

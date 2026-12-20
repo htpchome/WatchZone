@@ -255,6 +255,9 @@ describe("layout composition", () => {
   it("adds camera preview after the unchanged Full Stage landing pages", () => {
     const config = normalizeCardConfig({
       cameras: [{ entity_id: "camera.front" }, { entity_id: "camera.side" }],
+      alert_detection_highlight: "detections",
+      alert_detection_takeover: "alerts",
+      start_alert_takeover_on: true,
     });
     const set = createBuiltInStageSet(config);
     expect(set.flow).toEqual({
@@ -279,6 +282,9 @@ describe("layout composition", () => {
       expect(module.config).toEqual({
         cameras: config.cameras,
         preview_page: config.preview_page,
+        alert_detection_highlight: "detections",
+        alert_detection_takeover: "alerts",
+        start_alert_takeover_on: true,
         mobile_data_saving: false,
         preview_camera_rounded_corners: true,
         preview_camera_shadows: true,

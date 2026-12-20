@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Preview editor saves an independent policy and restores defaults without replacing preview", async ({
+test("editor saves shared activity and Preview-only settings without replacing the preview", async ({
   page,
 }) => {
   const settingsRequests: string[] = [];
@@ -11,6 +11,8 @@ test("Preview editor saves an independent policy and restores defaults without r
   await page.goto("/");
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
   await page.evaluate(async () => {
+    const constantsPath = "/src/core/constants.ts";
+    const { EDITOR_PREVIEW_DRAFT_EVENT } = await import(constantsPath);
     interface Editor extends HTMLElement {
       setConfig(config: unknown): void;
       updateComplete: Promise<boolean>;
@@ -23,8 +25,14 @@ test("Preview editor saves an independent policy and restores defaults without r
       changes: 0,
       writes: [] as unknown[],
       preview: document.querySelector("camera-optics-card"),
+      draft: null as Record<string, unknown> | null,
     };
     Object.assign(window, { previewEditorCapture: capture });
+    window.addEventListener(EDITOR_PREVIEW_DRAFT_EVENT, (event: Event) => {
+      capture.draft = (
+        event as CustomEvent<{ config: typeof capture.draft }>
+      ).detail.config;
+    });
     document.addEventListener("context-request", (event) => {
       const request = event as Event & {
         context?: string;
@@ -86,12 +94,35 @@ test("Preview editor saves an independent policy and restores defaults without r
     "true",
   );
   await expect(
-    section.locator('[data-setting="preview-highlight"] button'),
-  ).toHaveText(["Off", "Alerts Only", "Detections Only", "Both"]);
-  const takeover = section.locator('[data-setting="preview-takeover"]');
-  const start = section.locator(
-    '[data-setting="preview-start-alert-takeover-on"]',
+    section.locator(
+      '[data-setting="preview-highlight"], [data-setting="preview-takeover"], [data-setting="preview-start-alert-takeover-on"]',
+    ),
+  ).toHaveCount(0);
+  await live.locator('button[data-value="both"]').click();
+  const snapshot = section.locator(
+    '[data-setting="preview-snapshot-interval"]',
   );
+  await snapshot.locator('button[data-value="30"]').click();
+  const meta = section.locator('[data-setting="preview-show-meta"]');
+  await meta.evaluate((element) => {
+    (element as HTMLElement & { checked: boolean }).checked = false;
+    element.dispatchEvent(new Event("change"));
+  });
+
+  const reviews = editor.locator('wzc-accordion-item[item-key="reviews"]');
+  await reviews.locator("summary").click();
+  const outline = reviews.locator('[data-setting="alert-detection-highlight"]');
+  await expect(outline).toHaveJSProperty(
+    "label",
+    "Alert and Detection Camera Outline",
+  );
+  await expect(outline.locator("button")).toHaveText([
+    "Off",
+    "Alerts Only",
+    "Detections Only",
+    "Both",
+  ]);
+  const takeover = reviews.locator('[data-setting="alert-detection-takeover"]');
   await expect(takeover.locator("button")).toHaveText([
     "Alerts",
     "Detections",
@@ -101,31 +132,14 @@ test("Preview editor saves an independent policy and restores defaults without r
     "aria-checked",
     "true",
   );
+  const start = reviews.locator('[data-config-key="start_alert_takeover_on"]');
   await expect(start).toHaveJSProperty("checked", false);
+  await outline.locator('button[data-value="alerts"]').click();
+  await takeover.locator('button[data-value="detections"]').click();
   await start.evaluate((element) => {
     (element as HTMLElement & { checked: boolean }).checked = true;
     element.dispatchEvent(new Event("change"));
   });
-  await live.locator('button[data-value="both"]').click();
-  await section
-    .locator('[data-setting="preview-highlight"] button[data-value="alerts"]')
-    .click();
-  await section
-    .locator(
-      '[data-setting="preview-takeover"] button[data-value="detections"]',
-    )
-    .click();
-  await section
-    .locator(
-      '[data-setting="preview-snapshot-interval"] button[data-value="30"]',
-    )
-    .click();
-  await section
-    .locator('[data-setting="preview-show-meta"]')
-    .evaluate((element) => {
-      (element as HTMLElement & { checked: boolean }).checked = false;
-      element.dispatchEvent(new Event("change"));
-    });
 
   await expect
     .poll(() =>
@@ -148,6 +162,22 @@ test("Preview editor saves an independent policy and restores defaults without r
       }),
     )
     .toEqual({ changes: 0, writes: 7, samePreview: true });
+  const previewDraft = await page.evaluate(() => {
+    const capture = (
+      window as unknown as {
+        previewEditorCapture: { draft: Record<string, unknown> | null };
+      }
+    ).previewEditorCapture;
+    return capture.draft;
+  });
+  expect(previewDraft).toMatchObject({
+    alert_detection_highlight: "alerts",
+    alert_detection_takeover: "detections",
+    start_alert_takeover_on: true,
+    preview_page: { live: "both", show_meta: false, snapshot_interval: 30 },
+  });
+  for (const key of ["highlight", "takeover", "start_alert_takeover_on"])
+    expect(previewDraft?.preview_page).not.toHaveProperty(key);
   await page
     .locator("#preview-policy-dialog button[slot=primaryAction]")
     .click();
@@ -158,11 +188,13 @@ test("Preview editor saves an independent policy and restores defaults without r
         (element as HTMLElement & { _cardConfig: Record<string, unknown> })
           ._cardConfig,
     );
+  expect(saved).toMatchObject({
+    alert_detection_highlight: "alerts",
+    alert_detection_takeover: "detections",
+    start_alert_takeover_on: true,
+  });
   expect(saved.preview_page).toEqual({
     live: "both",
-    highlight: "alerts",
-    takeover: "detections",
-    start_alert_takeover_on: true,
     show_meta: false,
     snapshot_interval: 30,
   });
@@ -196,23 +228,24 @@ test("Preview editor saves an independent policy and restores defaults without r
     section.locator('[data-setting="preview-show-meta"]'),
   ).toHaveJSProperty("checked", false);
   await live.locator('button[data-value="alert"]').click();
-  await section
-    .locator('[data-setting="preview-highlight"] button[data-value="both"]')
-    .click();
-  await section
-    .locator('[data-setting="preview-takeover"] button[data-value="both"]')
-    .click();
-  await section
-    .locator(
-      '[data-setting="preview-snapshot-interval"] button[data-value="10"]',
-    )
-    .click();
-  await section
-    .locator('[data-setting="preview-show-meta"]')
-    .evaluate((element) => {
-      (element as HTMLElement & { checked: boolean }).checked = true;
-      element.dispatchEvent(new Event("change"));
-    });
+  await snapshot.locator('button[data-value="10"]').click();
+  await meta.evaluate((element) => {
+    (element as HTMLElement & { checked: boolean }).checked = true;
+    element.dispatchEvent(new Event("change"));
+  });
+
+  await reviews.locator("summary").click();
+  await expect(outline.locator('[data-value="alerts"]')).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(takeover.locator('[data-value="detections"]')).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(start).toHaveJSProperty("checked", true);
+  await outline.locator('button[data-value="both"]').click();
+  await takeover.locator('button[data-value="both"]').click();
   await start.evaluate((element) => {
     (element as HTMLElement & { checked: boolean }).checked = false;
     element.dispatchEvent(new Event("change"));
@@ -220,13 +253,19 @@ test("Preview editor saves an independent policy and restores defaults without r
   await page
     .locator("#preview-policy-dialog button[slot=primaryAction]")
     .click();
-  expect(
-    await page
-      .locator("#preview-policy-dialog")
-      .evaluate(
-        (element) =>
-          (element as HTMLElement & { _cardConfig: Record<string, unknown> })
-            ._cardConfig.preview_page,
-      ),
-  ).toBeUndefined();
+  const reset = await page
+    .locator("#preview-policy-dialog")
+    .evaluate(
+      (element) =>
+        (element as HTMLElement & { _cardConfig: Record<string, unknown> })
+          ._cardConfig,
+    );
+  for (const key of [
+    "preview_page",
+    "alert_detection_highlight",
+    "alert_detection_takeover",
+    "start_alert_takeover_on",
+  ]) {
+    expect(reset).not.toHaveProperty(key);
+  }
 });

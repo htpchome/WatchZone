@@ -82,9 +82,6 @@ describe("CameraOptics card configuration", () => {
       preview_page: {
         camera_groups: null,
         live: "alert",
-        highlight: "both",
-        takeover: "both",
-        start_alert_takeover_on: false,
         show_meta: true,
         snapshot_interval: 10,
       },

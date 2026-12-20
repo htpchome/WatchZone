@@ -294,13 +294,6 @@ export class CameraSummary extends LitElement {
           >
           ${t("preview.title")}
         </ha-button>
-        <h2>
-          <ha-icon
-            icon="mdi:timeline-clock-outline"
-            aria-hidden="true"
-          ></ha-icon
-          >${t("summary.title")}
-        </h2>
       </header>
       <wzc-day-stepper
         role="group"
@@ -312,6 +305,13 @@ export class CameraSummary extends LitElement {
         .locale=${this.api?.locale}
         .localize=${t}
       >
+        <h2 slot="leading">
+          <ha-icon
+            icon="mdi:timeline-clock-outline"
+            aria-hidden="true"
+          ></ha-icon
+          >${t("summary.title")}
+        </h2>
         <wzc-activity-filter
           .filterContext=${this._filters}
           .filterScopeId=${CAMERA_SUMMARY_TAG}

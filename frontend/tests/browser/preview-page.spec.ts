@@ -321,7 +321,8 @@ test("Preview live policies handle overlapping activity independently from highl
         ).previewFixture;
         fixture.config = {
           ...fixture.config,
-          preview_page: { live, highlight },
+          alert_detection_highlight: highlight,
+          preview_page: { live },
         };
         (
           element as HTMLElement & { setConfig(config: unknown): void }
@@ -394,7 +395,7 @@ test("Preview live policies handle overlapping activity independently from highl
     .toBe(true);
 });
 
-test("Preview is reachable from the switcher and takeover can be paused", async ({
+test("Preview and focused Camera share outline and takeover settings", async ({
   page,
 }) => {
   await installPreview(page, 1100);
@@ -430,30 +431,50 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
     ).previewFixture;
     fixture.config = {
       ...fixture.config,
-      preview_page: { takeover: "alerts", start_alert_takeover_on: true },
+      alert_detection_highlight: "alerts",
+      alert_detection_takeover: "detections",
+      start_alert_takeover_on: true,
     };
     (element as HTMLElement & { setConfig(config: unknown): void }).setConfig(
       fixture.config,
     );
   });
+  const notify = (
+    entity: number,
+    id: string,
+    phase = "new",
+    classification: "alert" | "detection" = "detection",
+  ) =>
+    page.evaluate(
+      ({ entity, id, phase, classification }) => {
+        (
+          window as unknown as {
+            previewFixture: {
+              activity: Map<string, (notification: unknown) => void>;
+            };
+          }
+        ).previewFixture.activity.get(`camera.preview_${entity}:reviews`)?.({
+          cameraName: `preview_${entity}`,
+          classification,
+          id,
+          phase,
+          topic: "reviews",
+        });
+      },
+      { entity, id, phase, classification },
+    );
+  const previewToggle = preview.locator("wzc-activity-takeover-toggle button");
+  await expect(previewToggle).toHaveAttribute("aria-pressed", "true");
+  await notify(3, "outline-only", "new", "alert");
+  await expect(
+    preview.locator('[data-entity-id="camera.preview_3"] .tile'),
+  ).toHaveClass(/\balert\b/);
+  await expect(preview).toBeVisible();
   await preview
     .getByRole("button", { name: "Turn alert takeover off", exact: true })
     .click();
-  await page.evaluate(() => {
-    (
-      window as unknown as {
-        previewFixture: {
-          activity: Map<string, (notification: unknown) => void>;
-        };
-      }
-    ).previewFixture.activity.get("camera.preview_3:reviews")?.({
-      cameraName: "preview_3",
-      classification: "alert",
-      id: "takeover-review",
-      phase: "new",
-      topic: "reviews",
-    });
-  });
+  await expect(previewToggle).toHaveAttribute("aria-pressed", "false");
+  await notify(3, "takeover-review");
   await expect(preview).toBeVisible();
   await page.evaluate(() => {
     const state = window as unknown as {
@@ -480,25 +501,12 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
       .locator("wzc-camera-navigation")
       .locator('button[data-value="camera.preview_3"]'),
   ).toHaveAttribute("aria-selected", "true");
-  const notify = (entity: number, id: string, phase = "new") =>
-    page.evaluate(
-      ({ entity, id, phase }) => {
-        (
-          window as unknown as {
-            previewFixture: {
-              activity: Map<string, (notification: unknown) => void>;
-            };
-          }
-        ).previewFixture.activity.get(`camera.preview_${entity}:reviews`)?.({
-          cameraName: `preview_${entity}`,
-          classification: "alert",
-          id,
-          phase,
-          topic: "reviews",
-        });
-      },
-      { entity, id, phase },
-    );
+  const cameraToggle = page.locator(
+    "wzc-toolbar wzc-activity-takeover-toggle button",
+  );
+  await expect(cameraToggle).toHaveAttribute("aria-pressed", "true");
+  const carousel = camera.locator(".camera-carousel");
+  await expect(carousel).toHaveClass(/\bactivity-alert\b/);
   await notify(4, "queued-review");
   await notify(3, "takeover-review", "end");
   await expect(
@@ -506,8 +514,10 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
       .locator("wzc-camera-navigation")
       .locator('button[data-value="camera.preview_4"]'),
   ).toHaveAttribute("aria-selected", "true");
+  await expect(carousel).not.toHaveClass(/\bactivity-(alert|detection)\b/);
   await notify(4, "queued-review", "end");
   await expect(preview).toBeVisible();
+  await expect(previewToggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
   // Reviews legitimately subscribes while its camera page is displayed. The
   // original shared callbacks must survive, with no extra callbacks left in All.
@@ -550,6 +560,10 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
       .locator("wzc-camera-navigation")
       .locator('button[data-value="camera.preview_4"]'),
   ).toHaveAttribute("aria-selected", "true");
+  await expect(cameraToggle).toHaveAttribute("aria-pressed", "true");
+  await cameraToggle.click();
+  await expect(preview).toBeVisible();
+  await expect(previewToggle).toHaveAttribute("aria-pressed", "false");
 });
 
 for (const mode of ["auto", "fill_container", "fit_viewport"] as const) {

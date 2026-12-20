@@ -105,7 +105,10 @@ async function setBooleanSelector(
         ? "live-media-player"
         : key === "mobile_data_saving"
           ? "mobile-and-touch"
-          : key === "view_timelapse_on_thumbnail_hover"
+          : [
+                "view_timelapse_on_thumbnail_hover",
+                "start_alert_takeover_on",
+              ].includes(key)
             ? "reviews"
             : key.startsWith("display_")
               ? "display"
@@ -197,13 +200,16 @@ describe("camera-optics-card-editor", () => {
       "Camera Settings",
       "General Settings",
       "Stage Management",
-      "Mobile and Touch",
       "Live Media Player",
-      "Preview Page",
       "Recorded Media Player",
-      "Reviews",
+      "Reviews, Alerts, and Detections",
+      "Preview Page",
+      "Mobile and Touch",
       "Layout Settings",
     ]);
+    expect(items.find((item) => item.itemKey === "preview-page")?.icon).toBe(
+      "viewGrid",
+    );
     expect(items.find((item) => item.itemKey === "layout")?.icon).toBe(
       "rulerSquare",
     );
@@ -223,10 +229,16 @@ describe("camera-optics-card-editor", () => {
       "Use Theme for Video Background",
     );
     expect(videoBackground?.checked).toBe(false);
-    expect(liveMedia.childElementCount).toBe(8);
+    expect(liveMedia.childElementCount).toBe(5);
     expect(
       liveMedia.querySelector('[data-setting="alert-detection-highlight"]'),
-    ).not.toBeNull();
+    ).toBeNull();
+    expect(
+      liveMedia.querySelector('[data-setting="alert-detection-takeover"]'),
+    ).toBeNull();
+    expect(
+      liveMedia.querySelector('[data-config-key="start_alert_takeover_on"]'),
+    ).toBeNull();
     const ptzControl = liveMedia.querySelector<SegmentedControl>(
       '[data-setting="ptz-overlay-control"]',
     );
@@ -434,6 +446,11 @@ describe("camera-optics-card-editor", () => {
       "minimal-camera-configuration",
     );
     expect(minimalConfiguration?.heading).toBe("Minimal Camera Configuration");
+    expect(
+      minimalConfiguration.querySelector<SegmentedControl>(
+        '[data-setting="alert-detection-highlight"]',
+      )?.label,
+    ).toBe("Alert and Detection Camera Outline");
     expect(
       minimalConfiguration?.querySelector<TestBooleanSelector>(
         '[data-config-key="minimal_camera_show_snapshot_button"]',
@@ -1504,11 +1521,12 @@ describe("camera-optics-card-editor", () => {
     editor.addEventListener("config-changed", changed);
     document.body.append(editor);
     await editor.updateComplete;
-    await openEditorSection(editor, "live-media-player");
+    await openEditorSection(editor, "reviews");
 
     const selector = editor.shadowRoot?.querySelector<SegmentedControl>(
       '[data-setting="alert-detection-highlight"]',
     );
+    expect(selector?.label).toBe("Alert and Detection Camera Outline");
     expect(selector?.value).toBe("both");
     selector?.shadowRoot
       ?.querySelector<HTMLButtonElement>('[data-value="off"]')
@@ -1598,7 +1616,7 @@ describe("camera-optics-card-editor", () => {
     editor.addEventListener("config-changed", changed);
     document.body.append(editor);
     await editor.updateComplete;
-    await openEditorSection(editor, "live-media-player");
+    await openEditorSection(editor, "reviews");
 
     const takeover = editor.shadowRoot?.querySelector<SegmentedControl>(
       '[data-setting="alert-detection-takeover"]',
@@ -1679,6 +1697,7 @@ describe("camera-optics-card-editor", () => {
     await advanceTime?.updateComplete;
 
     expect(transition?.value).toBe("fade");
+    expect(advanceTime?.label).toBe("Slideshow Advance Time");
     expect(advanceTime?.value).toBe("20");
     expect(changed.mock.calls.at(-1)?.[0].detail.config).toEqual({
       type: CARD_TYPE,

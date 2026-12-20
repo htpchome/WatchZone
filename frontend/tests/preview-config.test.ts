@@ -8,12 +8,23 @@ import { toYamlCardConfig } from "../src/core/yaml-config";
 import { activeDeviceAppearanceConfig } from "../src/features/card-layout";
 
 describe("Preview Page configuration", () => {
-  it("normalizes defaults and keeps Preview policy independent of the main camera", () => {
-    const config = normalizeCardConfig({
+  it("leaves Preview overrides absent when the shared camera activity policy is set", () => {
+    const shared = {
+      type: CARD_TYPE,
       alert_detection_highlight: "off",
-      alert_detection_takeover: "both",
+      alert_detection_takeover: "alerts",
+      start_alert_takeover_on: true,
+    };
+    const config = normalizeCardConfig({
+      ...shared,
+      preview_page: {},
     });
     expect(config.preview_page).toEqual(DEFAULT_PREVIEW_PAGE_CONFIG);
+    expect(config.preview_page).not.toHaveProperty("highlight");
+    expect(config.preview_page).not.toHaveProperty("takeover");
+    expect(config.preview_page).not.toHaveProperty("start_alert_takeover_on");
+    expect(toYamlCardConfig(config)).toEqual(shared);
+    expect(normalizeCardConfig(config)).toEqual(config);
     expect(toYamlCardConfig(normalizeCardConfig({}))).toEqual({
       type: CARD_TYPE,
     });
@@ -41,52 +52,57 @@ describe("Preview Page configuration", () => {
     ).toThrow("Preview requires the default Full Stage landing page");
   });
 
-  it("round-trips every live, highlight and takeover mode", () => {
+  it("round-trips Preview live modes with the shared camera activity policy", () => {
     for (const live of ["detection", "alert", "both", "always"]) {
-      for (const highlight of ["off", "alerts", "detections", "both"]) {
-        for (const takeover of ["alerts", "detections", "both"]) {
+      for (const alert_detection_highlight of [
+        "off",
+        "alerts",
+        "detections",
+        "both",
+      ]) {
+        for (const alert_detection_takeover of [
+          "alerts",
+          "detections",
+          "both",
+        ]) {
           for (const start_alert_takeover_on of [false, true]) {
             const config = normalizeCardConfig({
-              preview_page: {
-                live,
-                highlight,
-                takeover,
-                start_alert_takeover_on,
-              },
-            });
-            expect(
-              normalizeCardConfig(toYamlCardConfig(config)).preview_page,
-            ).toEqual({
-              ...DEFAULT_PREVIEW_PAGE_CONFIG,
-              live,
-              highlight,
-              takeover,
+              preview_page: { live },
+              alert_detection_highlight,
+              alert_detection_takeover,
               start_alert_takeover_on,
             });
+            expect(config.preview_page).toEqual({
+              ...DEFAULT_PREVIEW_PAGE_CONFIG,
+              live,
+            });
+            expect(normalizeCardConfig(toYamlCardConfig(config))).toEqual(
+              config,
+            );
           }
         }
       }
     }
   });
 
-  it("migrates legacy takeover modes without changing whether Preview starts enabled", () => {
-    for (const takeover of ["off", "alerts", "detections", "both"]) {
-      const config = normalizeCardConfig({ preview_page: { takeover } });
-      expect(config.preview_page).toMatchObject({
-        takeover: takeover === "off" ? "both" : takeover,
-        start_alert_takeover_on: takeover !== "off",
-      });
-      expect(
-        normalizeCardConfig(toYamlCardConfig(config)).preview_page,
-      ).toEqual(config.preview_page);
-    }
-    const stopped = normalizeCardConfig({
-      preview_page: { takeover: "alerts", start_alert_takeover_on: false },
+  it("discards retired Preview activity fields and saves only the shared policy", () => {
+    const input = {
+      type: CARD_TYPE,
+      alert_detection_highlight: "alerts",
+      alert_detection_takeover: "detections",
+      start_alert_takeover_on: true,
+    };
+    const config = normalizeCardConfig({
+      ...input,
+      preview_page: {
+        highlight: "both",
+        takeover: "off",
+        start_alert_takeover_on: false,
+      },
     });
-    expect(toYamlCardConfig(stopped).preview_page).toEqual({
-      takeover: "alerts",
-      start_alert_takeover_on: false,
-    });
+    expect(config.preview_page).toEqual(DEFAULT_PREVIEW_PAGE_CONFIG);
+    expect(toYamlCardConfig(config)).toEqual(input);
+    expect(normalizeCardConfig(toYamlCardConfig(config))).toEqual(config);
   });
 
   it("keeps explicit false metadata and each snapshot frequency through Save/reopen", () => {
@@ -229,10 +245,7 @@ describe("Preview Page configuration", () => {
     "alert",
     { live: "motion" },
     { live: "alerts" },
-    { highlight: "alert" },
-    { takeover: "detection" },
     { show_meta: "false" },
-    { start_alert_takeover_on: "false" },
     { include_groups: "true" },
     { camera_groups: false },
     { camera_groups: "custom:front" },

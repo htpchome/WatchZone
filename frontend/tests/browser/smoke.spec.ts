@@ -13467,11 +13467,11 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "Camera Settings",
     "General Settings",
     "Stage Management",
-    "Mobile and Touch",
     "Live Media Player",
-    "Preview Page",
     "Recorded Media Player",
-    "Reviews",
+    "Reviews, Alerts, and Detections",
+    "Preview Page",
+    "Mobile and Touch",
     "Layout Settings",
   ]);
   await expect(items.locator("details[open]")).toHaveCount(0);
@@ -13530,11 +13530,6 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(
     reviewDisplay.getByRole("radio", { name: "Both" }),
   ).toHaveAttribute("aria-checked", "true");
-  await expect(
-    reviews.locator(
-      ".segmented-setting + .segmented-setting wzc-segmented-control",
-    ),
-  ).toHaveAttribute("data-setting", "alert-detection-thumbnail-outline");
   const thumbnailOutline = reviews.locator(
     '[data-setting="alert-detection-thumbnail-outline"]',
   );
@@ -13601,7 +13596,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).toBeLessThanOrEqual(48);
   await liveMedia.locator("summary").click();
   const selectionBars = liveMedia.locator("wzc-segmented-control");
-  await expect(selectionBars).toHaveCount(6);
+  await expect(selectionBars).toHaveCount(4);
   await expect(selectionBars.first()).toHaveAttribute(
     "data-setting",
     "live-overlay-buttons-position",
@@ -13616,12 +13611,12 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(
     overlayButtonsPosition.getByRole("radio", { name: "Right" }),
   ).toHaveAttribute("aria-checked", "true");
-  const activityHighlight = liveMedia.locator(
-    '[data-setting="alert-detection-highlight"]',
-  );
   await expect(
-    activityHighlight.locator('[data-value="both"]'),
-  ).toHaveAttribute("aria-checked", "true");
+    liveMedia.locator('[data-setting="alert-detection-highlight"]'),
+  ).toHaveCount(0);
+  await expect(
+    liveMedia.locator('[data-setting="slide-advance-time"]'),
+  ).toHaveJSProperty("label", "Slideshow Advance Time");
   const ptzBar = liveMedia.locator('[data-setting="ptz-overlay-control"]');
   const transitionBar = liveMedia.locator('[data-setting="slide-transition"]');
   const ptzSelection = ptzBar.locator('[data-value="overlay"]');

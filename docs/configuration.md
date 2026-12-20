@@ -32,7 +32,9 @@ and go2rtc stream.
 | `event_history_days` | `5` | Activity history window for Reviews and Events, from 1 to 15 days. |
 | `review_display` | `both` | Which Reviews appear. Use `alerts`, `detections`, or `both`. |
 | `recorded_media_player_type` | `draggable` | Use `draggable`, `bottom_drawer`, or `video_overlay`. Phones use the bottom drawer. |
-| `start_alert_takeover_on` | `false` | Whether live activity takeover starts enabled. |
+| `alert_detection_highlight` | `both` | Camera outlines in Live Camera and Preview. Use `off`, `alerts`, `detections`, or `both`. |
+| `alert_detection_takeover` | `both` | Which activity can take over in Live Camera and Preview. Use `alerts`, `detections`, or `both`. |
+| `start_alert_takeover_on` | `false` | Whether takeover starts enabled for Live Camera and Preview. |
 
 ## Per-camera settings
 

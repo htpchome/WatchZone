@@ -7,12 +7,18 @@ import {
 import {
   normalizeCardConfig,
   type CameraConfig,
+  type CardConfig,
   type PreviewPageConfig,
 } from "../../../core/config";
 import type { ModuleDefinition } from "../../placeable";
 import type { CameraPreviewModule } from "./preview";
 
-export interface CameraPreviewConfig {
+export interface CameraPreviewConfig extends Pick<
+  CardConfig,
+  | "alert_detection_highlight"
+  | "alert_detection_takeover"
+  | "start_alert_takeover_on"
+> {
   readonly cameras: readonly CameraConfig[];
   readonly preview_page: PreviewPageConfig;
   readonly mobile_data_saving: boolean;
@@ -35,6 +41,9 @@ export const moduleDefinition: ModuleDefinition<
     return {
       cameras: config.cameras,
       preview_page: config.preview_page,
+      alert_detection_highlight: config.alert_detection_highlight,
+      alert_detection_takeover: config.alert_detection_takeover,
+      start_alert_takeover_on: config.start_alert_takeover_on,
       mobile_data_saving: config.mobile_data_saving === true,
       preview_camera_rounded_corners: config.preview_camera_rounded_corners,
       preview_camera_shadows: config.preview_camera_shadows,
@@ -54,11 +63,7 @@ export const moduleDefinition: ModuleDefinition<
     preview.api = context.api;
     preview.hass = context.hass;
     if (context.localize) preview.localize = context.localize;
-    preview.cameras = config.cameras;
-    preview.settings = config.preview_page;
-    preview.mobileDataSaving = config.mobile_data_saving;
-    preview.roundedCorners = config.preview_camera_rounded_corners;
-    preview.shadows = config.preview_camera_shadows;
+    preview.config = config;
     preview.selection = context.cameraSelection;
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;

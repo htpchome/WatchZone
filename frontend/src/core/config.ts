@@ -93,9 +93,6 @@ export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
 export interface PreviewPageConfig {
   readonly camera_groups: readonly string[] | null;
   readonly live: CameraLiveMode;
-  readonly highlight: ActivityHighlightMode;
-  readonly takeover: AlertTakeoverMode;
-  readonly start_alert_takeover_on: boolean;
   readonly show_meta: boolean;
   readonly snapshot_interval: CameraSnapshotInterval;
 }
@@ -103,9 +100,6 @@ export interface PreviewPageConfig {
 export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
   camera_groups: null,
   live: "alert",
-  highlight: "both",
-  takeover: "both",
-  start_alert_takeover_on: false,
   show_meta: true,
   snapshot_interval: 10,
 };
@@ -886,8 +880,6 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
   const source = value as Record<string, unknown>;
   const choices = {
     live: ["detection", "alert", "both", "always"],
-    highlight: ACTIVITY_CLASSIFICATION_MODES,
-    takeover: ACTIVITY_CLASSIFICATION_MODES,
     snapshot_interval: [5, 10, 30, 60],
   };
   for (const [key, allowed] of Object.entries(choices)) {
@@ -898,11 +890,7 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
       throw new Error(`${APP_NAME} preview_page.${key} is invalid.`);
     }
   }
-  for (const key of [
-    "show_meta",
-    "include_groups",
-    "start_alert_takeover_on",
-  ] as const) {
+  for (const key of ["show_meta", "include_groups"] as const) {
     if (source[key] !== undefined && typeof source[key] !== "boolean") {
       throw new Error(`${APP_NAME} preview_page.${key} must be a boolean.`);
     }
@@ -933,15 +921,6 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
           ? null
           : [...new Set(selected as string[])],
     live: (source.live ?? "alert") as CameraLiveMode,
-    highlight: (source.highlight ?? "both") as ActivityHighlightMode,
-    takeover: (source.takeover === "off"
-      ? "both"
-      : (source.takeover ?? "both")) as AlertTakeoverMode,
-    // Legacy modes included their initial enabled state; current configs
-    // carry an explicit boolean, validated above.
-    start_alert_takeover_on: (source.takeover !== "off" &&
-      (source.start_alert_takeover_on ??
-        source.takeover !== undefined)) as boolean,
     show_meta: source.show_meta !== false,
     snapshot_interval: (source.snapshot_interval ??
       10) as CameraSnapshotInterval,

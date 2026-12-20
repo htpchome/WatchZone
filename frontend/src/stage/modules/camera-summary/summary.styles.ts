@@ -51,7 +51,7 @@ export const summaryStyles = css`
     display: flex;
   }
 
-  .header h2 {
+  h2 {
     display: flex;
     align-items: center;
     gap: 0.35rem;
