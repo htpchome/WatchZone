@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import { booleanControlStyles } from "./boolean-control.styles";
 import {
   CAMERA_ELEMENTS_TAG,
   CAMERA_ELEMENTS_EDITOR_TAG,
@@ -71,7 +72,7 @@ export class HomeAssistantElementsEditor extends LitElement {
     _native: { state: true },
     _error: { state: true },
   };
-  static styles = elementsEditorStyles;
+  static styles = [booleanControlStyles, elementsEditorStyles];
   value?: unknown;
   hass?: HomeAssistant;
   entityId = "";
@@ -267,6 +268,7 @@ export class HomeAssistantElementsEditor extends LitElement {
                       ? html`
                           <label class="switch-row"
                             ><ha-switch
+                              class="boolean-option"
                               aria-label=${this.localize("elements.show_name")}
                               .checked=${selected.show_name ?? selected.name !== null}
                               @change=${(event: Event) => this._update(selected.id, { ...selected, show_name: (event.target as HTMLInputElement).checked })}
@@ -287,6 +289,7 @@ export class HomeAssistantElementsEditor extends LitElement {
                           }}></${segmentedTag}>`}
                           <label class="switch-row"
                             ><ha-switch
+                              class="boolean-option"
                               aria-label=${this.localize("elements.badge_theme")}
                               .checked=${selected.badge_theme === true}
                               @change=${(event: Event) => this._update(selected.id, { ...selected, badge_theme: (event.target as HTMLInputElement).checked })}

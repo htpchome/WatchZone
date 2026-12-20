@@ -1,7 +1,5 @@
 import { css } from "lit";
 
-import { responsiveWidths } from "../styles/responsive-widths";
-
 export const heightModeInfoStyles = css`
   details {
     margin-block: 0.6rem;
@@ -38,10 +36,6 @@ export const heightModeSelectorStyles = css`
     display: block;
   }
 
-  :host {
-    container-type: inline-size;
-  }
-
   .height-mode-setting {
     display: grid;
     gap: 0.35rem;
@@ -60,29 +54,35 @@ export const heightModeSelectorStyles = css`
   .appearance-grid {
     display: grid;
     margin-block-start: 0.6rem;
-    border-block-start: 1px solid var(--wzc-accordion-border-color);
   }
 
   .appearance-header,
   .appearance-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, 5.5rem);
+    grid-template-columns: minmax(0, 1fr) repeat(2, clamp(5.5rem, 18%, 7rem));
+    column-gap: 0.5rem;
     align-items: center;
     box-sizing: border-box;
   }
 
   .appearance-header {
-    min-block-size: 2rem;
+    position: relative;
+    min-block-size: 2.25rem;
     color: var(--wzc-color-text-2);
     text-align: center;
   }
 
   .device-heading {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.3rem;
+    min-inline-size: 0;
+  }
+
+  .device-heading-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .device-info {
@@ -112,7 +112,8 @@ export const heightModeSelectorStyles = css`
     inset-block-start: calc(100% + 0.25rem);
     inset-inline-end: 0;
     display: none;
-    inline-size: 14rem;
+    box-sizing: border-box;
+    inline-size: min(14rem, 100%);
     padding: 0.5rem 0.6rem;
     color: var(--wzc-popover-color, var(--wzc-color-text-1));
     background: var(--wzc-popover-background);
@@ -129,7 +130,6 @@ export const heightModeSelectorStyles = css`
   }
 
   .appearance-row {
-    min-block-size: 2.75rem;
     border-block-start: 1px solid var(--wzc-accordion-border-color);
   }
 
@@ -157,16 +157,5 @@ export const heightModeSelectorStyles = css`
 
   .not-applicable {
     color: var(--wzc-color-text-3);
-  }
-
-  @container (max-width: ${responsiveWidths.compact}) {
-    .appearance-header,
-    .appearance-row {
-      grid-template-columns: minmax(0, 1fr) repeat(2, 4.5rem);
-    }
-
-    .device-heading {
-      gap: 0.2rem;
-    }
   }
 `;

@@ -790,7 +790,11 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
           options.onClassificationChange("review_display", event.detail.value),
         takeoverOptions(localize, true),
       )}
-      ${renderSegmentedSetting(
+    </div>
+    ${renderEditorSettingsGroup(
+      "alert-detection-outlines-heading",
+      localize("editor.alert_detection_outlines_heading"),
+      html`${renderSegmentedSetting(
         "alert-detection-thumbnail-outline",
         localize("editor.alert_detection_thumbnail_outline"),
         localize,
@@ -801,57 +805,65 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
             event.detail.value,
           ),
       )}
-    </div>
-    ${renderSegmentedSetting(
-      "alert-detection-highlight",
-      localize("editor.alert_detection_highlight"),
-      localize,
-      config?.alert_detection_highlight ?? "both",
-      options.onActivityHighlightModeChange,
-      undefined,
-      localize("editor.alert_detection_outline_description"),
+      ${renderSegmentedSetting(
+        "alert-detection-highlight",
+        localize("editor.alert_detection_highlight"),
+        localize,
+        config?.alert_detection_highlight ?? "both",
+        options.onActivityHighlightModeChange,
+        undefined,
+        localize("editor.alert_detection_outline_description"),
+      )}`,
     )}
-    ${renderSegmentedSetting(
-      "alert-detection-takeover",
+    ${renderEditorSettingsGroup(
+      "alert-detection-takeover-heading",
       localize("editor.alert_detection_takeover"),
-      localize,
-      config?.alert_detection_takeover ?? "both",
-      options.onAlertTakeoverModeChange,
-      takeoverOptions(localize),
-      localize("editor.alert_detection_takeover_description"),
+      html`${renderSegmentedSetting(
+        "alert-detection-takeover",
+        localize("editor.alert_detection_takeover"),
+        localize,
+        config?.alert_detection_takeover ?? "both",
+        options.onAlertTakeoverModeChange,
+        takeoverOptions(localize),
+        localize("editor.alert_detection_takeover_description"),
+      )}
+      ${renderBooleanOption(
+        options,
+        "start_alert_takeover_on",
+        localize("editor.start_alert_takeover_on"),
+        config?.start_alert_takeover_on === true,
+      )}`,
     )}
-    ${renderBooleanOption(
-      options,
-      "start_alert_takeover_on",
-      localize("editor.start_alert_takeover_on"),
-      config?.start_alert_takeover_on === true,
+    ${renderEditorSettingsGroup(
+      "review-display-options-heading",
+      localize("editor.review_display_options_heading"),
+      html`<div class="review-settings-list">
+        ${renderBooleanOption(
+          options,
+          "view_timelapse_on_thumbnail_hover",
+          localize("editor.view_timelapse_on_thumbnail_hover"),
+          config?.view_timelapse_on_thumbnail_hover !== false,
+        )}
+        ${renderBooleanOption(
+          options,
+          "display_object_badges",
+          localize("editor.display_object_badges"),
+          config?.display_object_badges !== false,
+        )}
+        ${renderBooleanOption(
+          options,
+          "display_event_type_badges",
+          localize("editor.display_event_type_badges"),
+          config?.display_event_type_badges !== false,
+        )}
+        ${renderBooleanOption(
+          options,
+          "display_zone",
+          localize("editor.display_zone"),
+          config?.display_zone !== false,
+        )}
+      </div>`,
     )}
-    <div class="review-settings-list">
-      ${renderBooleanOption(
-        options,
-        "view_timelapse_on_thumbnail_hover",
-        localize("editor.view_timelapse_on_thumbnail_hover"),
-        config?.view_timelapse_on_thumbnail_hover !== false,
-      )}
-      ${renderBooleanOption(
-        options,
-        "display_object_badges",
-        localize("editor.display_object_badges"),
-        config?.display_object_badges !== false,
-      )}
-      ${renderBooleanOption(
-        options,
-        "display_event_type_badges",
-        localize("editor.display_event_type_badges"),
-        config?.display_event_type_badges !== false,
-      )}
-      ${renderBooleanOption(
-        options,
-        "display_zone",
-        localize("editor.display_zone"),
-        config?.display_zone !== false,
-      )}
-    </div>
   `;
 }
 

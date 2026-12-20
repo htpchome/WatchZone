@@ -13513,25 +13513,63 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(
     topReviewSettings.locator(":scope > :nth-child(2) wzc-segmented-control"),
   ).toHaveAttribute("data-setting", "review-display");
+  const outlinesHeading = "Alert and Detection Highlight Outlines";
+  const outlines = reviews.getByRole("region", { name: outlinesHeading });
   await expect(
-    topReviewSettings.locator(":scope > :nth-child(3) wzc-segmented-control"),
-  ).toHaveAttribute("data-setting", "alert-detection-thumbnail-outline");
-  const reviewRows = reviews.locator(".review-settings-list > .boolean-row");
-  await expect(reviewRows).toHaveCount(4);
-  await expect(
-    reviews.locator('[data-config-key="display_object_badges"]'),
-  ).toHaveCount(1);
-  await expect(
-    reviews.locator('[data-config-key="display_event_type_badges"]'),
-  ).toHaveCount(1);
-  await expect(reviews.locator('[data-config-key="display_zone"]')).toHaveCount(
-    1,
+    outlines.getByRole("heading", { name: outlinesHeading }),
+  ).toBeVisible();
+  const outlineControls = outlines.locator("wzc-segmented-control");
+  await expect(outlineControls).toHaveCount(2);
+  await expect(outlineControls.nth(0)).toHaveAttribute(
+    "data-setting",
+    "alert-detection-thumbnail-outline",
   );
+  await expect(outlineControls.nth(1)).toHaveAttribute(
+    "data-setting",
+    "alert-detection-highlight",
+  );
+  const takeoverHeading = "Alert and Detection Takeover";
+  const takeover = reviews.getByRole("region", { name: takeoverHeading });
+  await expect(
+    takeover.getByRole("heading", { name: takeoverHeading }),
+  ).toBeVisible();
+  await expect(
+    takeover.getByRole("radiogroup", { name: takeoverHeading }),
+  ).toBeVisible();
+  await expect(
+    takeover.locator('[data-config-key="start_alert_takeover_on"]'),
+  ).toBeVisible();
+  const display = reviews.getByRole("region", { name: "Display Options" });
+  await expect(
+    display.getByRole("heading", { name: "Display Options" }),
+  ).toBeVisible();
+  await expect(reviews.locator(".editor-settings-group-heading")).toHaveText([
+    outlinesHeading,
+    takeoverHeading,
+    "Display Options",
+  ]);
+  const reviewRows = display.locator(".review-settings-list > .boolean-row");
+  await expect(reviewRows).toHaveCount(4);
+  expect(
+    await display
+      .locator("[data-config-key]")
+      .evaluateAll((controls) =>
+        controls.map((control) => control.getAttribute("data-config-key")),
+      ),
+  ).toEqual([
+    "view_timelapse_on_thumbnail_hover",
+    "display_object_badges",
+    "display_event_type_badges",
+    "display_zone",
+  ]);
   const reviewDivider = reviewRows.nth(1);
   await expect(reviewDivider).toHaveCSS("border-top-style", "solid");
   const reviewDividerColor = await reviewDivider.evaluate(
     (element) => getComputedStyle(element).borderTopColor,
   );
+  const reviewSwitchHeight = await reviewDivider
+    .locator("ha-switch")
+    .evaluate((element) => getComputedStyle(element).minBlockSize);
   const reviewDisplay = reviews.getByRole("radiogroup", {
     name: "What to display as a Review?",
   });
@@ -13602,11 +13640,41 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "border-top-color",
     reviewDividerColor,
   );
-  expect(
-    await appearanceRow
-      .first()
-      .evaluate((element) => element.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(48);
+  const appearance = layout.locator("wzc-editor-height-selector");
+  await expect(appearance.locator(".device-boolean-option").first()).toHaveCSS(
+    "min-block-size",
+    reviewSwitchHeight,
+  );
+  const columns = await appearance.evaluate((element) => {
+    const root = element.shadowRoot!;
+    const heading = [...root.querySelectorAll(".device-heading")];
+    const switches = [
+      ...root.querySelectorAll(
+        'ha-switch[data-config-key^="rounded_outer_corners"]',
+      ),
+    ];
+    const center = (node: Element) => {
+      const { left, width } = node.getBoundingClientRect();
+      return left + width / 2;
+    };
+    return {
+      centerOffsets: heading.map((node, index) =>
+        Math.abs(center(node) - center(switches[index]!)),
+      ),
+      headingGap:
+        heading[1]!.getBoundingClientRect().left -
+        heading[0]!.getBoundingClientRect().right,
+      sharedHeight: Number.parseFloat(
+        getComputedStyle(switches[0]!).minBlockSize,
+      ),
+      rootFontSize: Number.parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      ),
+    };
+  });
+  expect(columns.sharedHeight / columns.rootFontSize).toBeCloseTo(3.0625, 2);
+  expect(Math.max(...columns.centerOffsets)).toBeLessThan(1);
+  expect(columns.headingGap).toBeGreaterThanOrEqual(6);
   await liveMedia.locator("summary").click();
   const selectionBars = liveMedia.locator("wzc-segmented-control");
   await expect(selectionBars).toHaveCount(4);

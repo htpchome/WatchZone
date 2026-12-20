@@ -54,7 +54,6 @@ export const cardEditorStyles = css`
     align-items: center;
     gap: 0.75rem;
     box-sizing: border-box;
-    min-block-size: 2.75rem;
     margin-block-start: 0.5rem;
   }
 
@@ -86,7 +85,6 @@ export const cardEditorStyles = css`
     padding-block: 0.4rem;
   }
 
-  .review-settings-list,
   .divided-settings-list {
     border-block: 1px solid var(--wzc-accordion-border-color);
   }
@@ -111,14 +109,9 @@ export const cardEditorStyles = css`
 
   .divided-settings-list {
     margin-block-start: 1rem;
-    --wzc-editor-switch-row-height: 2.75rem;
   }
   .divided-settings-list .boolean-row {
     margin: 0;
-  }
-  .divided-settings-list .boolean-option,
-  .divided-settings-list .boolean-option::part(base) {
-    min-block-size: var(--wzc-editor-switch-row-height);
   }
   .minimal-camera-selectors {
     display: grid;
@@ -636,9 +629,6 @@ export const cardEditorStyles = css`
 
   .camera-options-fields {
     gap: 0.75rem;
-  }
-  .camera-option {
-    min-block-size: var(--wzc-editor-switch-row-height, 2.75rem);
   }
   .camera-option-copy {
     display: grid;

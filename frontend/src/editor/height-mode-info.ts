@@ -123,7 +123,7 @@ export class HeightModeSelector extends LitElement {
         >
           ${renderIcon("informationOutline")}
         </span>
-        <span>${label}</span>
+        <span class="device-heading-label">${label}</span>
         <span class="device-tooltip" role="tooltip">${description}</span>
       </span>
     `;
