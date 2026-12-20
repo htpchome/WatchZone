@@ -343,10 +343,14 @@ describe("camera-optics-card-editor", () => {
         'input[data-stage-profile="default"]',
       ) ?? []),
     ];
-    expect(fullLayoutInputs).toHaveLength(1);
+    expect(fullLayoutInputs).toHaveLength(2);
     expect(fullLayoutInputs[0]).toMatchObject({
       checked: true,
       value: "default-stage",
+    });
+    expect(fullLayoutInputs[1]).toMatchObject({
+      checked: false,
+      value: "default-landscape-stage",
     });
     const mobileLayoutInputs = [
       ...(stageItem?.querySelectorAll<HTMLInputElement>(
@@ -382,6 +386,34 @@ describe("camera-optics-card-editor", () => {
     expect(cameraOnlyInputs).toHaveLength(0);
     expect(stageItem?.textContent).not.toContain("Stage Layout");
     expect(stageItem?.textContent).not.toContain("Mobile Stage Layout");
+  });
+
+  it("selects Landscape for the standard Full Stage while preserving the phone lineup", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    editor.setConfig({ type: CARD_TYPE });
+    document.body.append(editor);
+    await editor.updateComplete;
+
+    const stageItem = await openEditorSection(editor, "stage-management");
+    stageItem
+      .querySelector<HTMLInputElement>(
+        'input[value="default-landscape-stage"]',
+      )!
+      .click();
+    await editor.updateComplete;
+    stageItem
+      .querySelector<HTMLInputElement>('input[value="default-stage"]')!
+      .click();
+    await editor.updateComplete;
+
+    expect(changed.mock.lastCall?.[0].detail.config.stage_flow).toEqual({
+      default: ["default-landscape-stage", "default-preview-stage"],
+      phone: ["default-mobile-stage", "default-preview-stage"],
+    });
   });
 
   it("presents the minimal camera editor flow without stage lineups or unrelated settings", async () => {

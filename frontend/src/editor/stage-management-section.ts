@@ -3,6 +3,7 @@ import { html } from "lit";
 import type { CardConfig } from "../core/config";
 import type { LocalizeFunction } from "../core/localization";
 import {
+  DEFAULT_LANDSCAPE_STAGE_ID,
   type AvailableStageType,
   type ConfiguredStageFlow,
 } from "../core/stage";
@@ -67,7 +68,9 @@ function renderStageLayoutOptions(
               >${
                 stage.name === "Default"
                   ? options.localize("editor.default_stage_layout")
-                  : stage.name
+                  : stage.id === DEFAULT_LANDSCAPE_STAGE_ID
+                    ? options.localize("editor.landscape_stage_layout")
+                    : stage.name
               }</span
             >
           </label>`,

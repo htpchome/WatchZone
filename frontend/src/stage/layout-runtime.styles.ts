@@ -1,5 +1,17 @@
 import { css } from "lit";
 
+export const boundedActivityStyles = css`
+  contain: size;
+  min-block-size: 0;
+  overflow: hidden;
+  --wzc-stage-flex-track-min: 0px;
+  --wzc-stage-flex-stack-min: 0px;
+  --wzc-stage-flex-content-min: 0px;
+  --wzc-activity-list-min-block-size: 0px;
+  --wzc-recording-list-min-block-size: 0px;
+  --wzc-export-list-min-block-size: 0px;
+`;
+
 export const stageRuntimeStyles = css`
   .stage-grid,
   .stage-placement,
@@ -13,28 +25,28 @@ export const stageRuntimeStyles = css`
     min-inline-size: 0;
   }
 
-  .stage-grid {
+  .stage-grid,
+  .stage-container {
     display: grid;
-    grid-template-columns: repeat(
-      var(--wzc-stage-grid-columns),
-      minmax(0, 1fr)
-    );
-    grid-template-rows: var(--wzc-stage-grid-rows);
     align-content: start;
     align-items: stretch;
     gap: var(--wzc-stage-module-gap);
   }
 
+  .stage-grid {
+    grid-template-columns: repeat(
+      var(--wzc-stage-grid-columns),
+      minmax(0, 1fr)
+    );
+    grid-template-rows: var(--wzc-stage-grid-rows);
+  }
+
   .stage-container {
-    display: grid;
     grid-template-columns: repeat(
       var(--wzc-stage-container-columns),
       minmax(0, 1fr)
     );
     grid-template-rows: var(--wzc-stage-container-rows);
-    align-content: start;
-    align-items: stretch;
-    gap: var(--wzc-stage-module-gap);
   }
 
   .stage-container[data-layout-node$="activity-surface"] {
@@ -44,15 +56,7 @@ export const stageRuntimeStyles = css`
 
   [data-stage-presentation="wide-short"]
     > [data-layout-node$="activity-surface"] {
-    contain: size;
-    min-block-size: 0;
-    overflow: hidden;
-    --wzc-stage-flex-track-min: 0px;
-    --wzc-stage-flex-stack-min: 0px;
-    --wzc-stage-flex-content-min: 0px;
-    --wzc-activity-list-min-block-size: 0px;
-    --wzc-recording-list-min-block-size: 0px;
-    --wzc-export-list-min-block-size: 0px;
+    ${boundedActivityStyles}
   }
 
   .stage-flex-module {

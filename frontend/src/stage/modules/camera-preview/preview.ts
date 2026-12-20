@@ -1,7 +1,6 @@
 import { activityClassificationModeIncludes } from "../../activity/classification";
 import {
   cameraLabel,
-  navigationPresentations,
   navigationSelectionItems,
 } from "../../../core/camera-navigation";
 import { cameraPresentationItems } from "../../../core/camera-groups";
@@ -101,20 +100,6 @@ export class CameraPreviewModule extends LitElement {
       key: "groups-load",
     });
   });
-  private readonly _groupInteraction = new PopoverInteractionController(
-    this,
-    () => this._groupMenuOpen,
-    (open) => {
-      this._groupMenuOpen = open;
-    },
-    ".group-trigger",
-  );
-  private readonly _groupPopover = new AnchoredPopoverController(
-    this,
-    () => this._groupMenuOpen,
-    ".group-trigger",
-    ".popover",
-  );
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
   private readonly _observed = new Set<Element>();
@@ -135,7 +120,22 @@ export class CameraPreviewModule extends LitElement {
     }),
     () => this.liveActivity,
     "preview",
+    () => !!this.config.embedded,
   );
+
+  public constructor() {
+    super();
+    const isGroupMenuOpen = () => this._groupMenuOpen;
+    new PopoverInteractionController(
+      this,
+      isGroupMenuOpen,
+      (open) => {
+        this._groupMenuOpen = open;
+      },
+      ".group-trigger",
+    );
+    new AnchoredPopoverController(this, isGroupMenuOpen, ".group-trigger");
+  }
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -150,7 +150,7 @@ export class CameraPreviewModule extends LitElement {
     if (changed.has("config") && previous?.preview_page !== settings)
       this._startSnapshotTimer();
     this._groups.configure(
-      settings.camera_groups?.length === 0 ? undefined : this.api,
+      this.config.embedded ? undefined : this.api,
       this.config.cameras.map(({ entity_id }) => entity_id),
       settings.camera_groups,
     );
@@ -164,16 +164,18 @@ export class CameraPreviewModule extends LitElement {
 
   protected render() {
     const hidden = document.visibilityState !== "visible";
-    const columns = this._grid.columns;
     const { toggle, maxColumns } = this._grid.profile;
     const {
+      embedded,
       preview_page: settings,
       preview_camera_rounded_corners: roundedCorners,
       preview_camera_shadows: shadows,
     } = this.config;
+    const columns = embedded ? Math.min(4, maxColumns) : this._grid.columns;
     const cameras = this._groups.filter(this.config.cameras);
     const groups = this._groups.groups;
     const selected = this._groups.selected;
+    const title = this.localize("preview.title");
     const allCameras = this.localize("camera_groups.all");
     const groupLabel = (group: CameraGroup) =>
       cameraGroupLabel(
@@ -184,74 +186,80 @@ export class CameraPreviewModule extends LitElement {
       );
     return staticHtml`<section
       class="viewport"
-      aria-label=${this.localize("preview.title")}
+      aria-label=${title}
     >
-      <header class="toolbar">
-        <div class="toolbar-leading">
-        ${
-          groups.length
-            ? html`
-                <ha-button
-                  with-caret
-                  appearance="accent"
-                  variant="brand"
-                  size="s"
-                  class="group-trigger"
-                  aria-haspopup="dialog"
-                  aria-expanded=${String(this._groupMenuOpen)}
-                  aria-controls="preview-group-picker"
-                  ${ref((trigger) => {
-                    if (trigger instanceof HTMLElement)
-                      void syncHomeAssistantButtonPopup(trigger);
-                  })}
-                  @click=${() => {
-                    this._groupMenuOpen = !this._groupMenuOpen;
-                    if (this._groupMenuOpen) void this._groups.refresh();
-                  }}
-                >
-                  ${selected ? groupLabel(selected) : allCameras}
-                </ha-button>
-              `
-            : html`<h2>${this.localize("preview.title")}</h2>`
-        }
-        ${
-          this.navigation?.openSummary && cameras.length
-            ? html`<ha-button
-                appearance="accent"
-                variant="brand"
-                size="s"
-                @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
-                >${this.localize("summary.title")}</ha-button
-              >`
-            : nothing
-        }
-        </div>
+      ${
+        embedded
+          ? nothing
+          : staticHtml`
+              <header class="toolbar">
+                <div class="toolbar-leading">
+                  ${
+                    groups.length
+                      ? html`
+                          <ha-button
+                            with-caret
+                            appearance="accent"
+                            variant="brand"
+                            size="s"
+                            class="group-trigger"
+                            aria-haspopup="dialog"
+                            aria-expanded=${String(this._groupMenuOpen)}
+                            aria-controls="preview-group-picker"
+                            ${ref((trigger) => {
+                              if (trigger instanceof HTMLElement)
+                                void syncHomeAssistantButtonPopup(trigger);
+                            })}
+                            @click=${() => {
+                              this._groupMenuOpen = !this._groupMenuOpen;
+                              if (this._groupMenuOpen)
+                                void this._groups.refresh();
+                            }}
+                          >
+                            ${selected ? groupLabel(selected) : allCameras}
+                          </ha-button>
+                        `
+                      : html`<h2>${title}</h2>`
+                  }
+                  ${
+                    this.navigation?.openSummary && cameras.length
+                      ? html`<ha-button
+                          appearance="accent"
+                          variant="brand"
+                          size="s"
+                          @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
+                          >${this.localize("summary.title")}</ha-button
+                        >`
+                      : nothing
+                  }
+                </div>
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
-        ${
-          toggle
-            ? this._columnButton(
-                this.localize(columns > 1 ? "preview.list" : "preview.grid"),
-                columns > 1 ? "viewList" : "viewGrid",
-                columns > 1 ? 1 : 2,
-                false,
-                columns > 1,
-              )
-            : [
-                this._columnButton(
-                  this.localize("preview.fewer_columns"),
-                  "viewGridMinus",
-                  columns - 1,
-                  columns <= 1,
-                ),
-                this._columnButton(
-                  this.localize("preview.more_columns"),
-                  "viewGridPlus",
-                  columns + 1,
-                  columns >= maxColumns,
-                ),
-              ]
-        }
-      </header>
+                ${
+                  toggle
+                    ? this._columnButton(
+                        this.localize(
+                          columns > 1 ? "preview.list" : "preview.grid",
+                        ),
+                        columns > 1 ? "viewList" : "viewGrid",
+                        columns > 1 ? 1 : 2,
+                        columns > 1,
+                      )
+                    : [
+                        this._columnButton(
+                          this.localize("preview.fewer_columns"),
+                          "viewGridMinus",
+                          columns - 1,
+                        ),
+                        this._columnButton(
+                          this.localize("preview.more_columns"),
+                          "viewGridPlus",
+                          columns + 1,
+                        ),
+                      ]
+                }
+              </header>
+            `
+      }
       <div
         style=${styleMap({ "--wzc-preview-columns": String(columns) })}
         class=${`tiles${roundedCorners ? "" : " square"}${shadows ? "" : " no-shadows"}`}
@@ -265,12 +273,14 @@ export class CameraPreviewModule extends LitElement {
             const classification = this._activity.classifications.get(
               camera.entity_id,
             );
+            // A retained video element can only be attached to one surface.
             const live =
-              settings.live === "always" ||
-              this._activity.hasActivity(
-                camera.entity_id,
-                settings.live === "both" ? undefined : settings.live,
-              );
+              !embedded &&
+              (settings.live === "always" ||
+                this._activity.hasActivity(
+                  camera.entity_id,
+                  settings.live === "both" ? undefined : settings.live,
+                ));
             const highlight =
               classification &&
               activityClassificationModeIncludes(
@@ -287,13 +297,13 @@ export class CameraPreviewModule extends LitElement {
       ${
         this._groupMenuOpen
           ? staticHtml`
-        <div id="preview-group-picker" class="popover" popover="auto" role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
+        <div id="preview-group-picker" class="popover" popover role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
           event: Event,
         ) => {
           if ((event as ToggleEvent).newState === "closed")
             this._groupMenuOpen = false;
         }}>
-          <${segmentedTag} class="group-options" mode="radio" .label=${this.localize("camera_groups.select")} .value=${this._groups.selectedId} .options=${[
+          <${segmentedTag} class="group-options" .label=${this.localize("camera_groups.select")} .value=${this._groups.selectedId} .options=${[
             { value: "", label: allCameras },
             ...groups.map((group) => ({
               value: group.id,
@@ -320,7 +330,6 @@ export class CameraPreviewModule extends LitElement {
     label: string,
     icon: Parameters<typeof renderIcon>[0],
     columns: number,
-    disabled: boolean,
     pressed?: boolean,
   ) {
     return html`<button
@@ -329,7 +338,7 @@ export class CameraPreviewModule extends LitElement {
       aria-label=${label}
       title=${label}
       aria-pressed=${pressed === undefined ? nothing : String(pressed)}
-      ?disabled=${disabled}
+      ?disabled=${columns < 1 || columns > this._grid.profile.maxColumns}
       @click=${() => this._grid.setColumns(columns)}
     >
       ${renderIcon(icon)}
@@ -351,24 +360,17 @@ export class CameraPreviewModule extends LitElement {
       this,
       {
         items: navigationSelectionItems(
-          navigationPresentations(
-            this.config.cameras.map((camera) => ({
-              entityId: camera.entity_id,
-              label: this._label(camera),
-            })),
-            cameraPresentationItems(this.config.cameras).flatMap((item) =>
-              item.cameras.length === 2
-                ? [
-                    {
-                      id: item.id,
-                      label: item.label || this._label(item.cameras[0]),
-                      layout: item.layout!,
-                      mainEntityId: item.cameras[0].entity_id,
-                      secondaryEntityId: item.cameras[1].entity_id,
-                    },
-                  ]
-                : [],
-            ),
+          cameraPresentationItems(this.config.cameras).map(
+            ({ id, label, cameras: [primary, secondary] }) => ({
+              id,
+              label: label || this._label(primary),
+              cameras: secondary
+                ? ([
+                    this._navigationCamera(primary),
+                    this._navigationCamera(secondary),
+                  ] as const)
+                : ([this._navigationCamera(primary)] as const),
+            }),
           ),
           (entityId) => this._activity.classifications.get(entityId),
         ),
@@ -380,36 +382,31 @@ export class CameraPreviewModule extends LitElement {
     );
     const root = this.renderRoot.querySelector<HTMLElement>(".tiles");
     if (!root) return;
-    this._observer ??= new IntersectionObserver(
-      (entries) => {
-        let changed = false;
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.entityId;
-          if (!id) continue;
-          const visible =
-            entry.isIntersecting &&
-            entry.intersectionRect.width > 0 &&
-            entry.intersectionRect.height > 0;
-          if (this._visible.has(id) === visible) continue;
-          if (visible) this._visible.add(id);
-          else this._visible.delete(id);
-          changed = true;
-        }
-        if (changed) this.requestUpdate();
-      },
-      // The viewport root also clips through the collection and card's
-      // ancestors. A collection-root observer considers an offscreen collection
-      // fully visible, which would keep snapshots and live leases running.
-      { root: null, threshold: 0 },
-    );
-    const current = new Set(root.children);
+    // The default viewport root also clips through the collection and card's
+    // ancestors, so offscreen collections release their snapshot and live work.
+    this._observer ??= new IntersectionObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.entityId;
+        if (!id) continue;
+        const visible =
+          entry.isIntersecting &&
+          entry.intersectionRect.width > 0 &&
+          entry.intersectionRect.height > 0;
+        if (this._visible.has(id) === visible) continue;
+        if (visible) this._visible.add(id);
+        else this._visible.delete(id);
+        changed = true;
+      }
+      if (changed) this.requestUpdate();
+    });
     for (const child of this._observed) {
-      if (current.has(child)) continue;
+      if (child.parentElement === root) continue;
       this._observer.unobserve(child);
       this._observed.delete(child);
       this._visible.delete((child as HTMLElement).dataset.entityId ?? "");
     }
-    for (const child of current) {
+    for (const child of root.children) {
       if (!this._observed.has(child)) {
         this._observer.observe(child);
         this._observed.add(child);
@@ -423,7 +420,7 @@ export class CameraPreviewModule extends LitElement {
     this._observer = undefined;
     this._observed.clear();
     this._visible.clear();
-    if (this._snapshotTimer !== undefined) clearInterval(this._snapshotTimer);
+    clearInterval(this._snapshotTimer);
     this._snapshotTimer = undefined;
     this._publishedSelection?.clear(this._publishedId, this);
     this._publishedSelection = undefined;
@@ -435,6 +432,10 @@ export class CameraPreviewModule extends LitElement {
     return cameraLabel(this.hass, camera.entity_id, camera.title);
   }
 
+  private _navigationCamera(camera: CameraConfig) {
+    return { entityId: camera.entity_id, label: this._label(camera) };
+  }
+
   private readonly _selectCamera = (event: CustomEvent<string>): void => {
     this.navigation?.openCamera(event.detail);
   };
@@ -443,7 +444,7 @@ export class CameraPreviewModule extends LitElement {
     this._refreshRevision++;
   };
   private _startSnapshotTimer(): void {
-    if (this._snapshotTimer !== undefined) clearInterval(this._snapshotTimer);
+    clearInterval(this._snapshotTimer);
     this._snapshotTimer = undefined;
     if (this.isConnected && document.visibilityState === "visible")
       this._snapshotTimer = setInterval(() => {

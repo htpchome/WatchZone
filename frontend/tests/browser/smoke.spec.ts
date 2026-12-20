@@ -13551,9 +13551,18 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(stageTypeInputs).toHaveCount(3);
   await expect(stageTypeInputs.nth(0)).toBeEnabled();
   await expect(stageTypeInputs.nth(2)).toBeChecked();
+  const standardLayouts = stageManagement.locator(
+    'input[data-stage-profile="default"]',
+  );
+  await expect(standardLayouts).toHaveCount(2);
   await expect(
-    stageManagement.locator('input[data-stage-profile="default"]'),
+    standardLayouts.and(
+      stageManagement.locator('input[value="default-stage"]'),
+    ),
   ).toBeChecked();
+  await expect(
+    stageManagement.getByLabel("Landscape", { exact: true }),
+  ).not.toBeChecked();
   await expect(stageManagement).toContainText("Default");
   await generalSettings.locator("summary").click();
   await liveMedia.locator("summary").click();

@@ -1,0 +1,645 @@
+{
+  "id": "default-landscape-stage",
+  "name": "Landscape",
+  "profiles": ["standard"],
+  "revision": 0,
+  "schemaVersion": 4,
+  "stageType": "full",
+  "variants": {
+    "default": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 8,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "children": [
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 1,
+                    "row": 1,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {},
+                    "id": "default-camera-module",
+                    "kind": "module",
+                    "moduleType": "camera",
+                    "slots": {
+                      "overlay": [
+                        {
+                          "componentType": "slideshow",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-slideshow-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "camera_switcher",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-camera-switcher-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module",
+                            "presentation": "overlay"
+                          },
+                          "id": "default-camera-alerts-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        }
+                      ],
+                      "controls": [
+                        {
+                          "componentType": "ptz",
+                          "config": {},
+                          "controlRegion": "trailing",
+                          "id": "default-ptz-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 1,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-camera-navigation-module",
+                    "kind": "module",
+                    "moduleType": "camera-navigation"
+                  }
+                }
+              ],
+              "columns": 1,
+              "id": "default-camera-surface",
+              "kind": "container",
+              "rows": ["content", "content"]
+            }
+          },
+          {
+            "grid": {
+              "column": 9,
+              "columnSpan": 4,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "children": [
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 12,
+                    "row": 1,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {},
+                    "id": "default-activity-toolbar-module",
+                    "kind": "module",
+                    "moduleType": "toolbar",
+                    "slots": {
+                      "leading": [
+                        {
+                          "componentType": "activity_stack_navigation",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-stack-navigation-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "center": [
+                        {
+                          "componentType": "two_way_talk",
+                          "config": {
+                            "presentation": "standard"
+                          },
+                          "id": "default-talk-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "trailing": [
+                        {
+                          "componentType": "light_control",
+                          "config": {
+                            "presentation": "standard"
+                          },
+                          "id": "default-light-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "ptz_panel_toggle",
+                          "config": {
+                            "targetPresentationId": "default-ptz-panel-module"
+                          },
+                          "id": "default-ptz-panel-toggle-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_slideshow",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-slideshow-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-alerts-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_filter",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-filter-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_calendar",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-calendar-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 12,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "children": [
+                      {
+                        "config": {
+                          "roundedCorners": true,
+                          "targetModuleId": "default-camera-module"
+                        },
+                        "id": "default-reviews-module",
+                        "kind": "module",
+                        "moduleType": "reviews"
+                      },
+                      {
+                        "children": [
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-hourly-module",
+                            "kind": "module",
+                            "moduleType": "recording-hourly"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-timeline-module",
+                            "kind": "module",
+                            "moduleType": "recording-timeline"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-details-module",
+                            "kind": "module",
+                            "moduleType": "recording-details"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-events-module",
+                            "kind": "module",
+                            "moduleType": "recording-events"
+                          }
+                        ],
+                        "id": "default-recordings-module",
+                        "kind": "stack",
+                        "navigation": {
+                          "icon": "movie",
+                          "labelKey": "navigation.recordings"
+                        },
+                        "presentation": "tabs"
+                      },
+                      {
+                        "config": {
+                          "targetModuleId": "default-camera-module"
+                        },
+                        "id": "default-exports-module",
+                        "kind": "module",
+                        "moduleType": "exports"
+                      }
+                    ],
+                    "id": "default-activity-stack",
+                    "kind": "stack"
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 12,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-ptz-panel-module",
+                    "kind": "module",
+                    "moduleType": "ptz-panel",
+                    "slots": {
+                      "content": [
+                        {
+                          "componentType": "ptz",
+                          "config": {
+                            "presentation": "panel"
+                          },
+                          "id": "default-ptz-panel-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "columns": 12,
+              "id": "landscape-activity-surface",
+              "kind": "container",
+              "rows": ["content", "fraction"]
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 2,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {
+                "presentation": "embedded"
+              },
+              "id": "landscape-preview-module",
+              "kind": "module",
+              "moduleType": "camera_preview"
+            }
+          }
+        ],
+        "columns": 12,
+        "id": "landscape-layout-root",
+        "kind": "container",
+        "rows": ["content", "fraction"]
+      }
+    },
+    "phone": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 4,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "children": [
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 1,
+                    "row": 1,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {},
+                    "id": "default-camera-module",
+                    "kind": "module",
+                    "moduleType": "camera",
+                    "slots": {
+                      "overlay": [
+                        {
+                          "componentType": "slideshow",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-slideshow-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "camera_switcher",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-camera-switcher-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module",
+                            "presentation": "overlay"
+                          },
+                          "id": "default-camera-alerts-component",
+                          "kind": "component",
+                          "overlayRegion": "top"
+                        }
+                      ],
+                      "controls": [
+                        {
+                          "componentType": "light_control",
+                          "config": {
+                            "presentation": "overlay"
+                          },
+                          "controlRegion": "leading",
+                          "id": "default-light-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "ptz",
+                          "config": {},
+                          "controlRegion": "trailing",
+                          "id": "default-ptz-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 1,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-camera-navigation-module",
+                    "kind": "module",
+                    "moduleType": "camera-navigation"
+                  }
+                }
+              ],
+              "columns": 1,
+              "id": "default-camera-surface",
+              "kind": "container",
+              "rows": ["content", "content"]
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 4,
+              "row": 2,
+              "rowSpan": 1
+            },
+            "node": {
+              "children": [
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 4,
+                    "row": 1,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {},
+                    "id": "default-activity-toolbar-module",
+                    "kind": "module",
+                    "moduleType": "toolbar",
+                    "slots": {
+                      "leading": [
+                        {
+                          "componentType": "activity_stack_navigation",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-stack-navigation-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "trailing": [
+                        {
+                          "componentType": "ptz_panel_toggle",
+                          "config": {
+                            "targetPresentationId": "default-ptz-panel-module"
+                          },
+                          "id": "default-ptz-panel-toggle-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_slideshow",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-slideshow-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_alerts",
+                          "config": {
+                            "targetModuleId": "default-camera-module"
+                          },
+                          "id": "default-activity-alerts-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_filter",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-filter-component",
+                          "kind": "component"
+                        },
+                        {
+                          "componentType": "activity_calendar",
+                          "config": {
+                            "targetStackId": "default-activity-stack"
+                          },
+                          "id": "default-activity-calendar-component",
+                          "kind": "component"
+                        }
+                      ],
+                      "center": [
+                        {
+                          "componentType": "two_way_talk",
+                          "config": {
+                            "presentation": "standard"
+                          },
+                          "id": "default-talk-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 4,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "children": [
+                      {
+                        "config": {
+                          "roundedCorners": true,
+                          "targetModuleId": "default-camera-module"
+                        },
+                        "id": "default-reviews-module",
+                        "kind": "module",
+                        "moduleType": "reviews"
+                      },
+                      {
+                        "children": [
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-hourly-module",
+                            "kind": "module",
+                            "moduleType": "recording-hourly"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-timeline-module",
+                            "kind": "module",
+                            "moduleType": "recording-timeline"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-details-module",
+                            "kind": "module",
+                            "moduleType": "recording-details"
+                          },
+                          {
+                            "config": {
+                              "targetModuleId": "default-camera-module"
+                            },
+                            "id": "default-recording-events-module",
+                            "kind": "module",
+                            "moduleType": "recording-events"
+                          }
+                        ],
+                        "id": "default-recordings-module",
+                        "kind": "stack",
+                        "navigation": {
+                          "icon": "movie",
+                          "labelKey": "navigation.recordings"
+                        },
+                        "presentation": "tabs"
+                      },
+                      {
+                        "config": {
+                          "targetModuleId": "default-camera-module"
+                        },
+                        "id": "default-exports-module",
+                        "kind": "module",
+                        "moduleType": "exports"
+                      }
+                    ],
+                    "id": "default-activity-stack",
+                    "kind": "stack"
+                  }
+                },
+                {
+                  "grid": {
+                    "column": 1,
+                    "columnSpan": 4,
+                    "row": 2,
+                    "rowSpan": 1
+                  },
+                  "node": {
+                    "config": {
+                      "targetModuleId": "default-camera-module"
+                    },
+                    "id": "default-ptz-panel-module",
+                    "kind": "module",
+                    "moduleType": "ptz-panel",
+                    "slots": {
+                      "content": [
+                        {
+                          "componentType": "ptz",
+                          "config": {
+                            "presentation": "panel"
+                          },
+                          "id": "default-ptz-panel-component",
+                          "kind": "component"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "columns": 4,
+              "id": "landscape-activity-surface",
+              "kind": "container",
+              "rows": ["content", "fraction"]
+            }
+          },
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 4,
+              "row": 3,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {
+                "presentation": "embedded"
+              },
+              "id": "landscape-preview-module",
+              "kind": "module",
+              "moduleType": "camera_preview"
+            }
+          }
+        ],
+        "columns": 4,
+        "id": "landscape-layout-root",
+        "kind": "container",
+        "rows": ["content", "fraction", "fraction"]
+      }
+    }
+  }
+}

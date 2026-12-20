@@ -14,6 +14,7 @@ import {
 import { normalizePlainText, sanitizePlainTextInput } from "./plain-text";
 import {
   DEFAULT_FULL_STAGE_ID,
+  DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
   DEFAULT_PREVIEW_STAGE_ID,
   defaultStageFlow,
@@ -822,18 +823,19 @@ function normalizeStageFlowEntries(
       `${APP_NAME} ${profile} stage flow contains duplicate IDs.`,
     );
   }
-  const defaultId =
-    profile === "phone" ? DEFAULT_MOBILE_FULL_STAGE_ID : DEFAULT_FULL_STAGE_ID;
-  if (ids.includes(defaultId)) {
+  const hasFullStage =
+    profile === "phone"
+      ? ids.includes(DEFAULT_MOBILE_FULL_STAGE_ID)
+      : ids.includes(DEFAULT_FULL_STAGE_ID) ||
+        ids.includes(DEFAULT_LANDSCAPE_STAGE_ID);
+  if (hasFullStage) {
     return [
       ...ids.filter((id) => id !== DEFAULT_PREVIEW_STAGE_ID),
       DEFAULT_PREVIEW_STAGE_ID,
     ];
   }
   if (ids.includes(DEFAULT_PREVIEW_STAGE_ID)) {
-    throw new Error(
-      `${APP_NAME} Preview requires the default Full Stage landing page.`,
-    );
+    throw new Error(`${APP_NAME} Preview requires a Full Stage layout.`);
   }
   return ids;
 }

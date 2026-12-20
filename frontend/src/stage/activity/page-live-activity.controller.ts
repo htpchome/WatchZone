@@ -32,6 +32,7 @@ const EMPTY_POLICY: ActivityPolicy = {
 /** The card owns subscriptions and FIFO takeover state; pages own presentation only. */
 export class SharedLiveActivitySession {
   private _binding?: PageBinding;
+  private readonly _observers = new Set<() => void>();
   private _policy: ActivityPolicy = EMPTY_POLICY;
   private _continuation?: ActivityPolicy;
   private _returnToPreview = false;
@@ -43,7 +44,10 @@ export class SharedLiveActivitySession {
     const host: ReactiveControllerHost = {
       addController: () => undefined,
       removeController: () => undefined,
-      requestUpdate: () => this._binding?.changed(),
+      requestUpdate: () => {
+        this._binding?.changed();
+        for (const observer of this._observers) observer();
+      },
       updateComplete: Promise.resolve(true),
     };
     this._controller = new LiveActivityHighlightController(host, () =>
@@ -77,6 +81,10 @@ export class SharedLiveActivitySession {
     if (this._binding?.owner !== owner) return;
     this._policy = policyFrom(this._binding.context());
     this._binding = undefined;
+  }
+  public observe(changed: () => void): () => void {
+    this._observers.add(changed);
+    return () => this._observers.delete(changed);
   }
   public update(): void {
     if (this._binding) {
@@ -144,12 +152,14 @@ export class SharedLiveActivitySession {
 export class PageLiveActivityController implements ReactiveController {
   private _connected = false;
   private _session?: SharedLiveActivitySession;
+  private _unobserve?: () => void;
   private _contextOwner?: StageLiveActivityContext;
   public constructor(
     private readonly _host: ReactiveControllerHost,
     private readonly _context: () => LiveActivityHighlightContext,
     private readonly _shared: () => StageLiveActivityContext | undefined,
     private readonly _page: ActivityPage,
+    private readonly _observeOnly?: () => boolean,
   ) {
     _host.addController(this);
   }
@@ -181,10 +191,10 @@ export class PageLiveActivityController implements ReactiveController {
     );
   }
   public toggleTakeover(): void {
-    this._session?.controller.toggleTakeover();
+    if (!this._unobserve) this._session?.controller.toggleTakeover();
   }
   public userSelected(entityId: string): void {
-    this._session?.userSelected(entityId);
+    if (!this._unobserve) this._session?.userSelected(entityId);
   }
   public hostConnected(): void {
     this._connected = true;
@@ -193,29 +203,43 @@ export class PageLiveActivityController implements ReactiveController {
   public hostUpdate(): void {
     if (!this._connected) return;
     this._bind();
-    this._session?.update();
+    if (!this._unobserve) this._session?.update();
   }
   public hostDisconnected(): void {
     this._connected = false;
-    this._session?.detach(this);
+    this._unbind();
     this._session = undefined;
     this._contextOwner = undefined;
   }
 
   private _bind(): void {
     const context = this._shared();
-    if (context === this._contextOwner) return;
-    this._session?.detach(this);
+    const observeOnly = !!context && this._observeOnly?.() === true;
+    if (context === this._contextOwner && observeOnly === !!this._unobserve)
+      return;
+    this._unbind();
     this._contextOwner = context;
     this._session = context?.session(
       (navigation) => new SharedLiveActivitySession(navigation),
     );
+    if (observeOnly) {
+      this._unobserve = this._session?.observe(() =>
+        this._host.requestUpdate(),
+      );
+      return;
+    }
     this._session?.attach({
       owner: this,
       page: this._page,
       context: this._context,
       changed: () => this._host.requestUpdate(),
     });
+  }
+
+  private _unbind(): void {
+    if (this._unobserve) this._unobserve();
+    else this._session?.detach(this);
+    this._unobserve = undefined;
   }
 }
 

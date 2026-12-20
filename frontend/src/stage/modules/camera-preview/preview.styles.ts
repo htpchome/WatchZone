@@ -5,22 +5,21 @@ import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-butto
 export const cameraPreviewStyles = css`
   ${toolbarIconButtonStyles}
   ${anchoredPopoverSurfaceStyles}
+  :host, .viewport {
+    block-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
   :host {
     position: relative;
     box-sizing: border-box;
     display: block;
-    block-size: 100%;
-    min-block-size: 0;
-    min-inline-size: 0;
     font-family: var(--wzc-font-family);
     color: var(--wzc-color-text-1);
   }
   .viewport {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    block-size: 100%;
-    min-block-size: 0;
-    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
     container-type: inline-size;
   }
   .toolbar {
@@ -70,6 +69,7 @@ export const cameraPreviewStyles = css`
     text-align: start;
   }
   .tiles {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(
       var(--wzc-preview-columns, 3),

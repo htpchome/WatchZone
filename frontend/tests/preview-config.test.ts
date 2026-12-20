@@ -49,7 +49,7 @@ describe("Preview Page configuration", () => {
           phone: ["default-mobile-stage"],
         },
       }),
-    ).toThrow("Preview requires the default Full Stage landing page");
+    ).toThrow("Preview requires a Full Stage layout");
   });
 
   it("round-trips Preview live modes with the shared camera activity policy", () => {

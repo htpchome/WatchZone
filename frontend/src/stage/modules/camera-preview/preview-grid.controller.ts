@@ -17,16 +17,10 @@ export function previewGridProfile(width: number) {
       maxColumns: 3,
       toggle: false,
     } as const;
-  if (width < RESPONSIVE_WIDTHS.extraWide)
-    return {
-      key: "wide",
-      defaultColumns: 3,
-      maxColumns: 5,
-      toggle: false,
-    } as const;
+  const extraWide = width >= RESPONSIVE_WIDTHS.extraWide;
   return {
-    key: "extraWide",
-    defaultColumns: 4,
+    key: extraWide ? "extraWide" : "wide",
+    defaultColumns: extraWide ? 4 : 3,
     maxColumns: 5,
     toggle: false,
   } as const;

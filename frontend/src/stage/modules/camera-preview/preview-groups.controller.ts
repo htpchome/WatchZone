@@ -10,9 +10,8 @@ export class PreviewGroupsController implements ReactiveController {
   private _api?: HomeAssistantApi;
   private _entityIds: readonly string[] = [];
   private _allowedIds: readonly string[] | null = null;
-  private _key = "";
+  private _key?: string;
   private _generation = 0;
-  private _configured = false;
   private _connected = false;
 
   public constructor(
@@ -29,7 +28,7 @@ export class PreviewGroupsController implements ReactiveController {
   public hostDisconnected(): void {
     this._connected = false;
     this._generation++;
-    this._configured = false;
+    this._key = undefined;
   }
 
   public configure(
@@ -37,30 +36,17 @@ export class PreviewGroupsController implements ReactiveController {
     entityIds: readonly string[],
     allowedIds: readonly string[] | null = null,
   ): void {
+    if (!this._connected) return;
     const key = JSON.stringify([entityIds, allowedIds]);
-    if (
-      this._api?.identity === api?.identity &&
-      this._key === key &&
-      this._configured
-    )
-      return;
+    const sameApi = this._api?.identity === api?.identity;
+    if (sameApi && this._key === key) return;
     this._generation++;
-    this._configured = false;
-    if (this._api?.identity !== api?.identity) {
-      this.groups = [];
-      this.selectedId = "";
-    }
+    if (!sameApi) this.groups = [];
     this._api = api;
     this._entityIds = entityIds;
     this._allowedIds = allowedIds;
-    this._setGroups(this.groups);
     this._key = key;
-    if (!this._connected || !api || allowedIds?.length === 0) {
-      this.groups = [];
-      this.selectedId = "";
-      return;
-    }
-    this._configured = true;
+    this._setGroups(this.groups);
     void this.refresh();
   }
 

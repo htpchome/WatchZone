@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { CameraGroup } from "../../src/api/camera-groups";
 import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { MediaSessionRequest } from "../../src/core/media-session-manager";
+import type { ConfiguredStageFlow } from "../../src/core/stage";
 
 export async function installPreview(
   page: Page,
@@ -17,6 +18,7 @@ export async function installPreview(
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
     cameraGroups?: readonly string[] | null;
+    stageFlow?: ConfiguredStageFlow;
   } = {},
 ) {
   await page.addInitScript(() => {
@@ -300,6 +302,7 @@ export async function installPreview(
         card_height_mode: "fit_viewport",
         card_height_mode_phone: "fit_viewport",
         cameras,
+        ...(options.stageFlow ? { stage_flow: options.stageFlow } : {}),
         ...(options.cameraGroups !== undefined
           ? { preview_page: { camera_groups: options.cameraGroups } }
           : options.includeGroups === false
@@ -309,6 +312,7 @@ export async function installPreview(
       card.setConfig(fixture.config);
     }, options);
   await expect(page.locator("wzc-camera")).toBeVisible();
+  if (options.stageFlow) return;
   await page
     .locator("wzc-camera-navigation")
     .getByRole("tab", { name: "All", exact: true })

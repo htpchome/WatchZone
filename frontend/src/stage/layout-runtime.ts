@@ -392,15 +392,22 @@ export class LayoutRuntime implements ReactiveController {
   }
 
   #findPage(moduleType: string) {
-    for (const stageId of this.#flow?.[this.#flowName] ?? []) {
+    const flow = this.#flow?.[this.#flowName] ?? [];
+    for (const stageId of [this.#activeStageId(), ...flow]) {
+      if (!stageId) continue;
       const design = this.#catalog?.get(stageId);
       const variant =
         design?.variants[this.#variantName] ??
         design?.variants.default ??
         design?.variants.phone;
-      const module = stageNodes(variant?.root.children ?? [])
-        .filter((node) => node.kind === "module")
-        .find((node) => node.moduleType === moduleType);
+      const module = stageNodes(variant?.root.children ?? []).find(
+        (node): node is StageModuleNode =>
+          node.kind === "module" &&
+          node.moduleType === moduleType &&
+          (moduleType !== CAMERA_PREVIEW_MODULE_TYPE ||
+            (node.config as { presentation?: string } | undefined)
+              ?.presentation !== "embedded"),
+      );
       if (module) return { stageId, module };
     }
     return undefined;

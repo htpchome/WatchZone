@@ -19,14 +19,13 @@ export interface CameraPreviewConfig extends Pick<
   | "alert_detection_takeover"
   | "start_alert_takeover_on"
 > {
+  readonly embedded?: boolean;
   readonly cameras: readonly CameraConfig[];
   readonly preview_page: PreviewPageConfig;
-  readonly mobile_data_saving: boolean;
+  readonly mobile_data_saving?: boolean;
   readonly preview_camera_rounded_corners: boolean;
   readonly preview_camera_shadows: boolean;
 }
-
-let definitionPromise: Promise<void> | undefined;
 
 export const moduleDefinition: ModuleDefinition<
   CameraPreviewConfig,
@@ -37,16 +36,27 @@ export const moduleDefinition: ModuleDefinition<
   validateConfig(value) {
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Camera Preview configuration must be an object.");
-    const config = normalizeCardConfig({ ...value, type: CARD_TYPE });
+    const {
+      cameras,
+      preview_page,
+      alert_detection_highlight,
+      alert_detection_takeover,
+      start_alert_takeover_on,
+      mobile_data_saving,
+      preview_camera_rounded_corners,
+      preview_camera_shadows,
+    } = normalizeCardConfig({ ...value, type: CARD_TYPE });
     return {
-      cameras: config.cameras,
-      preview_page: config.preview_page,
-      alert_detection_highlight: config.alert_detection_highlight,
-      alert_detection_takeover: config.alert_detection_takeover,
-      start_alert_takeover_on: config.start_alert_takeover_on,
-      mobile_data_saving: config.mobile_data_saving === true,
-      preview_camera_rounded_corners: config.preview_camera_rounded_corners,
-      preview_camera_shadows: config.preview_camera_shadows,
+      embedded:
+        (value as { presentation?: unknown }).presentation === "embedded",
+      cameras,
+      preview_page,
+      alert_detection_highlight,
+      alert_detection_takeover,
+      start_alert_takeover_on,
+      mobile_data_saving,
+      preview_camera_rounded_corners,
+      preview_camera_shadows,
     };
   },
   getEntityIds: ({ cameras }) =>
@@ -55,8 +65,9 @@ export const moduleDefinition: ModuleDefinition<
       ...elementEntityIds(camera.home_assistant_elements),
       ...camera.lights.map((light) => light.entity_id),
     ]),
-  define: () =>
-    (definitionPromise ??= import("./preview").then(() => undefined)),
+  async define() {
+    await import("./preview");
+  },
   createElement: () => document.createElement(CAMERA_PREVIEW_TAG),
   updateElement(element, config, context) {
     const preview = element as CameraPreviewModule;
@@ -64,7 +75,7 @@ export const moduleDefinition: ModuleDefinition<
     preview.hass = context.hass;
     if (context.localize) preview.localize = context.localize;
     preview.config = config;
-    preview.selection = context.cameraSelection;
+    preview.selection = config.embedded ? undefined : context.cameraSelection;
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;
     preview.placeableId = context.placeableId;

@@ -3,6 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import type { CardConfig } from "../../core/config";
 import { stageExteriorStyles } from "../layout-exterior.styles";
 import type { LayoutRuntime } from "../layout-runtime";
+import { stageRuntimeStyles } from "../layout-runtime.styles";
 import { CLIENT_PROFILE, type ClientProfile } from "../../core/client-profile";
 import { cameraPresentationItems } from "../../core/camera-groups";
 import {
@@ -55,6 +56,8 @@ import {
 import summaryStageJson from "./default-summary.json";
 import previewStageJson from "./default-preview.json";
 import defaultStageJson from "./default.json";
+import landscapeStageJson from "./default-landscape.json";
+import { landscapeStageStyles } from "./default-landscape.styles";
 import defaultMobileStageJson from "./default_mobile.json";
 import standardCameraStageJson from "./standard_camera.json";
 import minimalCameraStageJson from "./minimal_camera.json";
@@ -75,7 +78,12 @@ export function renderStageExterior(
   immersive: boolean,
 ) {
   const root = runtime.activeRoot;
-  if (!root) return;
+  if (!root)
+    return {
+      before: html`<style>
+        ${stageRuntimeStyles.cssText}
+      </style>`,
+    };
   const render = (surface: StageExteriorSurface) => {
     const children = root.children.filter((child) => child.surface === surface);
     return children.length
@@ -94,10 +102,13 @@ export function renderStageExterior(
   };
   const header = render("card-header");
   const footer = render("card-footer");
-  if (header === nothing && footer === nothing) return;
+  const landscape =
+    root.id === namespacedId(landscapeStageJson.variants.default.root.id);
   return {
     before: html`<style>
-        ${stageExteriorStyles.cssText}</style
+        ${stageRuntimeStyles.cssText}
+        ${header !== nothing || footer !== nothing ? stageExteriorStyles.cssText : ""}
+        ${landscape ? landscapeStageStyles.cssText : ""}</style
       >${immersive ? nothing : header}`,
     after: immersive ? nothing : footer,
     dialogHeader: immersive ? header : nothing,
@@ -108,6 +119,7 @@ export function renderStageExterior(
 const SUMMARY_STAGE_ID = summaryStageJson.id;
 const sourceTemplates = [
   validateStageDesign(defaultStageJson),
+  validateStageDesign(landscapeStageJson),
   validateStageDesign(defaultMobileStageJson),
   validateStageDesign(previewStageJson),
   validateStageDesign(standardCameraStageJson),
@@ -537,9 +549,16 @@ function hydrateModule(
     };
   }
   if (node.moduleType === CAMERA_PREVIEW_MODULE_TYPE) {
+    if (
+      !config.cameras.length &&
+      (node.config as { presentation?: string } | undefined)?.presentation ===
+        "embedded"
+    )
+      return undefined;
     return {
       ...node,
       config: {
+        ...(node.config as object),
         cameras: config.cameras,
         preview_page: config.preview_page,
         alert_detection_highlight: config.alert_detection_highlight,

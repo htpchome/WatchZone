@@ -50,7 +50,6 @@ import type {
 import { CardHostAppearanceController } from "../styles/card-host-appearance.controller";
 import { themeTokens } from "../styles/theme-tokens";
 import { ThemeProfileController } from "../core/theme-profile";
-import { stageRuntimeStyles } from "../stage/layout-runtime.styles";
 import { ToastManager } from "../ui/toast/manager";
 import { LayoutRuntime } from "../stage/layout-runtime";
 import { cardStyles } from "./camera-optics-card.styles";
@@ -696,7 +695,7 @@ export class DashboardCard extends LitElement {
     );
   }
 
-  static styles = [themeTokens, stageRuntimeStyles, cardStyles];
+  static styles = [themeTokens, cardStyles];
 }
 
 if (!customElements.get(CARD_TAG)) {
