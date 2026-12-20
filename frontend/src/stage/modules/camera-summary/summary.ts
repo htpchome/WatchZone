@@ -9,8 +9,7 @@ import {
 } from "../../../core/constants";
 import { cameraLabel } from "../../../core/camera-navigation";
 import {
-  homeAssistantDateTimeFormat,
-  homeAssistantHour12,
+  homeAssistantTimeFormatter,
   homeAssistantDateKey,
   resolvedHomeAssistantTimeZone,
 } from "../../../core/date-time";
@@ -36,6 +35,8 @@ import {
 } from "../../activity/activity-filter";
 import {
   ActivityFilterContext,
+  activityFilterSelectionChanged,
+  activityReviewFacet,
   hasActivityFilters,
   reviewMatchesActivityFilters,
 } from "../../activity/activity-filter-context";
@@ -49,6 +50,7 @@ import { summaryStyles } from "./summary.styles";
 import {
   DEFAULT_ZOOM,
   MAX_ZOOM,
+  isPersonLabel,
   ticksForWindow,
   timelineMarkers,
   timelinePosition,
@@ -131,12 +133,7 @@ export class CameraSummary extends LitElement {
     this._unsubscribeFilter = this._filters.subscribe(
       CAMERA_SUMMARY_TAG,
       (state) => {
-        if (
-          state.classification !== previous.classification ||
-          state.labels !== previous.labels ||
-          state.zones !== previous.zones ||
-          state.reviewStatus !== previous.reviewStatus
-        )
+        if (activityFilterSelectionChanged(previous, state))
           this._cluster = undefined;
         previous = state;
         this.requestUpdate();
@@ -166,19 +163,8 @@ export class CameraSummary extends LitElement {
 
   protected override willUpdate(): void {
     const locale = this.api?.locale;
-    const options = {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: homeAssistantHour12(locale),
-    } as const;
-    const language =
-      locale?.time_format === "system" ? undefined : locale?.language;
-    this._clock = homeAssistantDateTimeFormat(locale, options, language);
-    this._detailClock = homeAssistantDateTimeFormat(
-      locale,
-      { ...options, second: "2-digit" },
-      language,
-    );
+    this._clock = homeAssistantTimeFormatter(locale);
+    this._detailClock = homeAssistantTimeFormatter(locale, true);
     if (!this._date)
       this._date = homeAssistantDateKey(Date.now() / 1000, locale);
     const timezone = resolvedHomeAssistantTimeZone(locale);
@@ -240,12 +226,8 @@ export class CameraSummary extends LitElement {
       items
         .filter(({ entityId }) => !this._hiddenCameras.has(entityId))
         .map((entry) => ({
+          ...activityReviewFacet(entry),
           id: this._key(entry),
-          classification: entry.classification,
-          labels: [...entry.labels, ...entry.sub_labels],
-          relatedEventIds: entry.related_event_ids,
-          reviewed: entry.reviewed,
-          zones: entry.zones,
         })),
     );
   }
@@ -261,25 +243,20 @@ export class CameraSummary extends LitElement {
     );
     return html`<section aria-label=${t("summary.title")}>
       <header class="header">
-        <h2>${t("summary.title")}</h2>
-        <div class="header-controls">
-          <wzc-activity-filter
-            .filterContext=${this._filters}
-            .filterScopeId=${CAMERA_SUMMARY_TAG}
-            .onOpen=${this._browseFacets}
-            .locale=${this.api?.locale}
-            .localize=${t}
-            .cameraOptions=${this._cameraIds.map((entityId) => ({ entityId, label: this._name(entityId) }))}
-            .hiddenCameras=${this._hiddenCameras}
-          ></wzc-activity-filter>
-          <button
-            class="control back"
-            type="button"
-            @click=${() => this.navigation?.openPreview()}
-          >
-            ${renderIcon("arrowLeft")} ${t("preview.title")}
-          </button>
-        </div>
+        <button
+          class="wzc-outlined-button"
+          type="button"
+          @click=${() => this.navigation?.openPreview()}
+        >
+          ${renderIcon("arrowLeft")} ${t("preview.title")}
+        </button>
+        <h2>
+          <ha-icon
+            icon="mdi:timeline-clock-outline"
+            aria-hidden="true"
+          ></ha-icon
+          >${t("summary.title")}
+        </h2>
       </header>
       <div class="day-bar" role="group" aria-label=${t("calendar.title")}>
         <wzc-day-stepper
@@ -289,13 +266,22 @@ export class CameraSummary extends LitElement {
           .localize=${t}
         ></wzc-day-stepper>
         <button
-          class="control"
+          class="wzc-outlined-button"
           type="button"
           ?disabled=${date === today}
           @click=${() => this._selectDate(today)}
         >
           ${t("picker.today")}
         </button>
+        <wzc-activity-filter
+          .filterContext=${this._filters}
+          .filterScopeId=${CAMERA_SUMMARY_TAG}
+          .onOpen=${this._browseFacets}
+          .locale=${this.api?.locale}
+          .localize=${t}
+          .cameraOptions=${this._cameraIds.map((entityId) => ({ entityId, label: this._name(entityId) }))}
+          .hiddenCameras=${this._hiddenCameras}
+        ></wzc-activity-filter>
       </div>
       ${this._renderTimeline(items)}
       <div class="list-header">
@@ -307,7 +293,7 @@ export class CameraSummary extends LitElement {
           ? html`<div class="status" role="status">
               ${t("events.load_failed")}
               <button
-                class="control"
+                class="wzc-outlined-button"
                 type="button"
                 @click=${() => this._activity.retry(this._hiddenCameras)}
               >
@@ -337,7 +323,7 @@ export class CameraSummary extends LitElement {
       ${
         items.length > this._rowLimit || hasMore
           ? html`<button
-              class="control more"
+              class="wzc-outlined-button more"
               type="button"
               ?disabled=${loading}
               @click=${this._loadMore}
@@ -354,7 +340,7 @@ export class CameraSummary extends LitElement {
     const window = this._window ?? timelineWindow(day, this._zoom, day.start);
     const t = this.localize;
     const selected = items.find((entry) => this._selected === this._key(entry));
-    const markers = timelineMarkers(items, window, this._width);
+    const { markers, lanes } = timelineMarkers(items, window, this._width);
     const position = (time: number) =>
       `${timelinePosition(time, window, this._width)}px`;
     const cluster = this._cluster?.filter((entry) => items.includes(entry));
@@ -376,7 +362,7 @@ export class CameraSummary extends LitElement {
         </div>
         <div class="tools">
           <button
-            class="control day-arrow"
+            class="wzc-outlined-button day-arrow"
             type="button"
             aria-label=${t("navigation.previous")}
             title=${t("navigation.previous")}
@@ -386,7 +372,7 @@ export class CameraSummary extends LitElement {
             ${renderIcon("chevronLeft")}
           </button>
           <button
-            class="control day-arrow"
+            class="wzc-outlined-button day-arrow"
             type="button"
             aria-label=${t("navigation.next")}
             title=${t("navigation.next")}
@@ -396,7 +382,7 @@ export class CameraSummary extends LitElement {
             ${renderIcon("chevronRight")}
           </button>
           <button
-            class="control day-arrow"
+            class="wzc-outlined-button day-arrow"
             type="button"
             aria-label=${t("ptz.zoom_out")}
             title=${t("ptz.zoom_out")}
@@ -406,7 +392,7 @@ export class CameraSummary extends LitElement {
             ${renderIcon("minus")}
           </button>
           <button
-            class="control day-arrow"
+            class="wzc-outlined-button day-arrow"
             type="button"
             aria-label=${t("ptz.zoom_in")}
             title=${t("ptz.zoom_in")}
@@ -466,56 +452,56 @@ export class CameraSummary extends LitElement {
               ></span>`
             : nothing
         }
-        ${repeat(
-          markers,
-          ({ entries }) => this._key(entries[0]),
-          ({ entries, position: left, lane }) => {
-            const [entry] = entries;
-            const grouped = entries.length > 1;
-            const classification = entries.every(
-              (item) => item.classification === entry.classification,
-            )
-              ? entry.classification
-              : nothing;
-            const cameraIds = [
-              ...new Set(entries.map(({ entityId }) => entityId)),
-            ];
-            const description = grouped
-              ? t("summary.events_near", {
-                  count: entries.length,
-                  time: this._time(entry.start_time),
-                })
-              : [
-                  this._name(entry.entityId),
-                  this._time(entry.start_time, true),
-                  ...this._labels(entry),
-                ].join(", ");
-            const expanded = grouped && cluster?.[0] === entry;
-            const active =
-              expanded ||
-              entries.some((item) => this._selected === this._key(item));
-            return html`<button
-              class="bubble"
-              type="button"
-              data-classification=${classification}
-              style=${styleMap({ left: `${left}px`, top: `${lane * 40 + 10}px` })}
-              title=${description}
-              aria-label=${description}
-              aria-pressed=${grouped ? nothing : String(active)}
-              aria-expanded=${grouped ? String(expanded) : nothing}
-              data-active=${active ? "" : nothing}
-              @click=${() =>
-                grouped
-                  ? (this._cluster = expanded ? undefined : entries)
-                  : this._selectEntry(entry)}
-            >
-              ${grouped ? this._count(entries.length) : renderIcon(this._markerIcon(entry))}
-              <span class="bubble-dots" aria-hidden="true">
-                ${cameraIds.slice(0, 3).map((entityId) => this._cameraDot(entityId))}
-              </span>
-            </button>`;
-          },
-        )}
+        <div
+          class="marker-scroll"
+          style=${styleMap({ "--wzc-summary-lanes": String(lanes) })}
+        >
+          ${repeat(
+            markers,
+            ({ entries }) => this._key(entries[0]),
+            ({ entries, position: left, lane }) => {
+              const [entry] = entries;
+              const grouped = entries.length > 1;
+              const cameraIds = [
+                ...new Set(entries.map(({ entityId }) => entityId)),
+              ];
+              const description = grouped
+                ? t("summary.events_near", {
+                    count: entries.length,
+                    time: this._time(entry.start_time),
+                  })
+                : [
+                    this._name(entry.entityId),
+                    this._time(entry.start_time, true),
+                    ...this._labels(entry),
+                  ].join(", ");
+              const expanded = grouped && cluster?.[0] === entry;
+              const active =
+                expanded ||
+                entries.some((item) => this._selected === this._key(item));
+              return html`<button
+                class="bubble"
+                type="button"
+                data-classification=${entry.classification}
+                style=${styleMap({ left: `${left}px`, "--wzc-summary-lane": String(lane) })}
+                title=${description}
+                aria-label=${description}
+                aria-pressed=${grouped ? nothing : String(active)}
+                aria-expanded=${grouped ? String(expanded) : nothing}
+                data-active=${active ? "" : nothing}
+                @click=${() =>
+                  grouped
+                    ? (this._cluster = expanded ? undefined : entries)
+                    : this._selectEntry(entry)}
+              >
+                ${grouped ? this._count(entries.length) : renderIcon(this._markerIcon(entry))}
+                <span class="bubble-dots" aria-hidden="true">
+                  ${cameraIds.slice(0, 3).map((entityId) => this._cameraDot(entityId))}
+                </span>
+              </button>`;
+            },
+          )}
+        </div>
       </div>
       ${
         cluster?.length
@@ -527,7 +513,7 @@ export class CameraSummary extends LitElement {
                 ${cluster.map(
                   (entry) =>
                     html`<button
-                      class="control"
+                      class="wzc-outlined-button"
                       type="button"
                       @click=${() => this._selectEntry(entry)}
                     >
@@ -550,7 +536,7 @@ export class CameraSummary extends LitElement {
 
   private _markerIcon(entry: SummaryActivity) {
     if (entry.classification === "alert") return "shieldAlert";
-    if (entry.labels.includes("person")) return "account";
+    if (entry.labels.some(isPersonLabel)) return "account";
     if (entry.labels.includes("car")) return "car";
     return "recordCircleOutline";
   }

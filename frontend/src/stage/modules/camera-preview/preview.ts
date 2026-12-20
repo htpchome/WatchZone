@@ -165,12 +165,13 @@ export class CameraPreviewModule extends LitElement {
       aria-label=${this.localize("preview.title")}
     >
       <header class="toolbar">
-        <h2>${
+        <div class="toolbar-leading">
+        ${
           this._groups.groups.length
             ? html`
                 <button
                   type="button"
-                  class="group-trigger"
+                  class="wzc-outlined-button group-trigger"
                   aria-haspopup="dialog"
                   aria-expanded=${String(this._groupMenuOpen)}
                   aria-controls="preview-group-picker"
@@ -184,12 +185,12 @@ export class CameraPreviewModule extends LitElement {
                   >${renderIcon("chevronDown")}
                 </button>
               `
-            : this.localize("preview.title")
-        }</h2>
+            : html`<h2>${this.localize("preview.title")}</h2>`
+        }
         ${
           this.navigation?.openSummary && cameras.length
             ? html`<button
-                class="summary-link"
+                class="wzc-outlined-button"
                 type="button"
                 @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
               >
@@ -197,6 +198,7 @@ export class CameraPreviewModule extends LitElement {
               </button>`
             : nothing
         }
+        </div>
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
         ${
           toggle

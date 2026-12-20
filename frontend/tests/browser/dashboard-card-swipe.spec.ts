@@ -413,9 +413,10 @@ test("touch can navigate from a Review tile without opening playback", async ({
   await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
   await expect(page.locator("wzc-camera-preview")).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-tile-activated");
+  await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
   await page
-    .locator("wzc-camera-navigation")
-    .getByRole("tab", { name: /Front porch/ })
+    .locator("wzc-camera-preview")
+    .getByRole("button", { name: "Front porch", exact: true })
     .tap();
   await tile.tap();
   await expect(page.locator("body")).toHaveAttribute(
@@ -453,9 +454,7 @@ for (const phonePlatform of ["Android", "iOS"] as const) {
     await expect(page).toHaveURL(/\/dashboard-swipe\/0$/u);
     const preview = stage.locator("wzc-camera-preview");
     await expect(preview).toBeVisible();
-    await expect(
-      stage.locator("wzc-camera-navigation").getByRole("tab", { name: "All" }),
-    ).toHaveAttribute("aria-selected", "true");
+    await expect(stage.locator("wzc-camera-navigation")).toHaveCount(0);
     await swipe(page, browserName, preview.locator(".toolbar"), "previous");
     await expect(page).toHaveURL(/\/dashboard-swipe\/previous$/u);
   });

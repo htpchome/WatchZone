@@ -1,3 +1,4 @@
+import { activityReviewFacet } from "../../activity/activity-filter-context";
 import { activityClassificationModeIncludes } from "../../activity/classification";
 import { LitElement, type PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -204,14 +205,7 @@ export class ReviewsModule extends LitElement {
       this._publishedFilter = this.activityFilter;
       this.activityFilter.publishReviews(
         entityId,
-        this._reviewIndex().map((review) => ({
-          classification: review.classification,
-          id: review.id,
-          labels: [...review.labels, ...review.sub_labels],
-          relatedEventIds: review.related_event_ids,
-          reviewed: review.reviewed,
-          zones: review.zones,
-        })),
+        this._reviewIndex().map(activityReviewFacet),
       );
     }
     this._publishAvailableDates();

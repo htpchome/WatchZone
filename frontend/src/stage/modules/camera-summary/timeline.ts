@@ -80,35 +80,45 @@ interface Marker {
   readonly entries: SummaryActivity[];
   readonly position: number;
   readonly lane: number;
+  readonly standalone: boolean;
 }
 
-/** Keep marker targets separated at every scale, with two lanes and counts for collisions. */
+export const isPersonLabel = (label: string): boolean =>
+  /^person(?:$|[-_ ])/iu.test(label);
+
+/** Keep alerts, people and custom tags individually selectable at every scale. */
 export function timelineMarkers(
   entries: readonly SummaryActivity[],
   window: TimelineWindow,
   width: number,
-): readonly Marker[] {
+) {
   const markers: Marker[] = [];
-  const tails: [Marker | undefined, Marker | undefined] = [
-    undefined,
-    undefined,
-  ];
+  const tails: Marker[] = [];
   for (const entry of [...entries].reverse()) {
     if (entry.start_time < window.start || entry.start_time > window.end)
       continue;
     const position = timelinePosition(entry.start_time, window, width);
-    const free = tails.findIndex(
-      (marker) => !marker || position - marker.position >= PIN_SPACING,
+    const standalone =
+      entry.classification === "alert" ||
+      entry.sub_labels.length > 0 ||
+      entry.labels.some(isPersonLabel);
+    const available = tails.findIndex(
+      (marker) => position - marker.position >= PIN_SPACING,
     );
-    if (free < 0) {
-      const nearest =
-        tails[0]!.position >= tails[1]!.position ? tails[0]! : tails[1]!;
-      nearest.entries.push(entry);
-    } else {
-      const marker = { entries: [entry], position, lane: free };
-      tails[free] = marker;
-      markers.push(marker);
+    const lane = available < 0 ? tails.length : available;
+    if (!standalone && lane >= 2) {
+      const cluster = tails.find(
+        (marker) =>
+          !marker.standalone && position - marker.position < PIN_SPACING,
+      );
+      if (cluster) {
+        cluster.entries.push(entry);
+        continue;
+      }
     }
+    const marker = { entries: [entry], position, lane, standalone };
+    tails[lane] = marker;
+    markers.push(marker);
   }
-  return markers;
+  return { markers, lanes: Math.max(2, tails.length) };
 }

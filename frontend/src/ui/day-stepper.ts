@@ -12,7 +12,7 @@ export interface DayStepperChangeDetail {
   readonly value: string;
 }
 
-/** Steps through civil dates and offers up to 30 days on either side for direct selection. */
+/** Steps through civil dates and offers a one-week window for direct selection. */
 export class DayStepper extends LitElement {
   static properties = {
     value: { type: String },
@@ -29,11 +29,11 @@ export class DayStepper extends LitElement {
 
   protected render() {
     if (!this.value) return;
-    const options: string[] = [];
-    for (let offset = 30; offset >= -30; offset--) {
-      const date = adjacentDate(this.value, offset);
-      if (!this.max || date <= this.max) options.push(date);
-    }
+    const future = adjacentDate(this.value, 3);
+    const end = this.max && future > this.max ? this.max : future;
+    const options = Array.from({ length: 7 }, (_, index) =>
+      adjacentDate(end, -index),
+    );
     const t = this.localize;
     return html`<div class="stepper">
       <button

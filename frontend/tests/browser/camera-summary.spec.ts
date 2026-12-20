@@ -61,6 +61,9 @@ for (const width of [390, 1000]) {
       .click();
     await preview.getByRole("radio", { name: "Outside", exact: true }).click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
+    await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
+    const leading = preview.locator(".toolbar-leading");
+    await expect(leading.locator("button.wzc-outlined-button")).toHaveCount(2);
 
     await page.evaluate(() => {
       const fixture = (
@@ -94,9 +97,9 @@ for (const width of [390, 1000]) {
               id: `dense-${index}`,
               start_time: start + index * 6,
               end_time: start + index * 6 + 4,
-              classification: index % 2 ? "alert" : "detection",
-              labels: ["car"],
-              sub_labels: [],
+              classification: index === 60 ? "alert" : "detection",
+              labels: index === 58 ? ["person-verified"] : ["car"],
+              sub_labels: index === 59 ? ["resident"] : [],
               reviewed: false,
               zones: [],
             })),
@@ -133,6 +136,15 @@ for (const width of [390, 1000]) {
     const summary = page.getByRole("region", { name: "Summary Page" });
     const timeline = summary.getByRole("region", { name: "Timeline" });
     const rows = summary.getByRole("listitem");
+    await expect(
+      summary.locator('h2 ha-icon[icon="mdi:timeline-clock-outline"]'),
+    ).toHaveCount(1);
+    await expect(summary.locator(".header > button").first()).toHaveText(
+      "Camera Preview",
+    );
+    await expect(summary.locator(".day-bar wzc-activity-filter")).toHaveCount(
+      1,
+    );
     await expect(rows).toHaveCount(2);
     await expect(timeline.locator(".bubble")).toHaveCount(2);
     await expect(
@@ -233,6 +245,7 @@ for (const width of [390, 1000]) {
 
     const calendar = summary.getByRole("group", { name: "Activity calendar" });
     await expect(calendar.getByRole("button", { name: "Next" })).toBeDisabled();
+    await expect(calendar.locator("option")).toHaveCount(7);
     await calendar.getByRole("button", { name: "Prev", exact: true }).click();
     await expect(summary.getByText("No activity for this day.")).toBeVisible();
     await calendar.getByRole("combobox").selectOption("2026-12-17");
@@ -240,7 +253,21 @@ for (const width of [390, 1000]) {
       summary.getByRole("heading", { name: "Events (122)" }),
     ).toBeVisible();
     await expect(timeline.locator(".tick").first()).toBeInViewport();
-    await expect(timeline.locator(".bubble").last()).toBeInViewport();
+    await expect(
+      timeline.locator('.bubble[data-classification="alert"][aria-pressed]'),
+    ).toHaveCount(2);
+    await expect(
+      timeline.locator('.bubble[data-classification="alert"][aria-expanded]'),
+    ).toHaveCount(0);
+    await expect(
+      plot.getByRole("button", { name: /Person-verified/ }),
+    ).toHaveCount(2);
+    await expect(plot.getByRole("button", { name: /Resident/ })).toHaveCount(2);
+    await expect(
+      timeline
+        .locator('.bubble[aria-expanded][data-classification="detection"]')
+        .first(),
+    ).toBeVisible();
     await timeline
       .getByRole("button", { name: /events near/ })
       .first()

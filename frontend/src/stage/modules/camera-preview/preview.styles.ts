@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
+import { outlinedButtonStyles } from "../../../ui/controls/outlined-button.styles";
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const cameraPreviewStyles = css`
   ${toolbarIconButtonStyles}
+  ${outlinedButtonStyles}
   ${anchoredPopoverSurfaceStyles}
   :host {
     position: relative;
@@ -33,56 +35,39 @@ export const cameraPreviewStyles = css`
     gap: 0.5rem;
     padding-block-end: var(--wzc-stage-activity-gap);
   }
-  h2 {
+  .toolbar-leading {
+    display: flex;
+    align-items: center;
     flex: 1;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     min-inline-size: 0;
+  }
+
+  h2 {
     margin: 0;
     font-size: var(--wzc-font-size-body, 0.875rem);
     font-weight: 600;
   }
+
   .group-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-block-size: var(--wzc-stage-stack-button-size);
+    min-inline-size: 0;
     max-inline-size: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--wzc-color-primary);
-    font: inherit;
-    cursor: pointer;
-    touch-action: manipulation;
   }
-  .summary-link {
-    border: 0;
-    padding: 0.25rem;
-    min-block-size: var(--wzc-stage-stack-button-size);
-    background: transparent;
-    color: var(--wzc-color-primary);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .summary-link:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 2px;
-  }
+
   .group-trigger span {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .group-trigger svg {
     inline-size: 1rem;
     block-size: 1rem;
     flex: none;
   }
-  .group-trigger:focus-visible {
-    outline: 2px solid var(--wzc-color-primary);
-    outline-offset: 2px;
-  }
+
   .group-popover .group-options::part(container) {
     flex-direction: column;
     align-items: stretch;

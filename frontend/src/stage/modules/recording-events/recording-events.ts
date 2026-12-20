@@ -1,3 +1,4 @@
+import { activityReviewFacet } from "../../activity/activity-filter-context";
 import { html, LitElement, type PropertyValues } from "lit";
 
 import { listEvents, type EventItem } from "../../../api/events";
@@ -220,14 +221,7 @@ export class RecordingEventsModule extends LitElement {
               homeAssistantDateKey(review.start_time, this.api?.locale) ===
               this._selectedDate(),
           )
-          .map((review) => ({
-            classification: review.classification,
-            id: review.id,
-            labels: [...review.labels, ...review.sub_labels],
-            relatedEventIds: review.related_event_ids,
-            reviewed: review.reviewed,
-            zones: review.zones,
-          })),
+          .map(activityReviewFacet),
       );
     }
     super.update(changed);

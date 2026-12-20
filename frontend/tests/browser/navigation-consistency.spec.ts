@@ -7,6 +7,12 @@ for (const phone of [false, true]) {
     page,
   }) => {
     await installPreview(page, phone ? 390 : 1100, phone);
+    const tile = page
+      .locator("wzc-camera-preview")
+      .getByRole("button", { name: "Camera 3", exact: true });
+    await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
+    await tile.click();
+    await expect(page.locator("wzc-camera")).toBeVisible();
     const original = page.locator("wzc-camera-navigation").first();
     const previewNames = await original
       .locator(".measurement-item")
@@ -16,11 +22,6 @@ for (const phone of [false, true]) {
       "Group A/B",
       ...Array.from({ length: 6 }, (_, i) => `Camera ${i + 3}`),
     ]);
-    await original.getByRole("tab", { name: "Camera 3", exact: true }).click();
-    await expect(page.locator("wzc-camera")).toBeVisible();
-    await expect(original.locator(".measurement-item")).toHaveText(
-      previewNames,
-    );
     await original.evaluate((element) => {
       const source = element as CameraNavigationModule;
       for (let index = 0; index < 4; index++) {
@@ -64,9 +65,8 @@ for (const phone of [false, true]) {
       );
     await original.getByRole("tab", { name: "All", exact: true }).click();
     await expect(page.locator("wzc-camera-preview")).toBeVisible();
-    await expect(original.locator(".measurement-item")).toHaveText(
-      previewNames,
-    );
+    await expect(original).toHaveCount(0);
+    await tile.click();
     await original.getByRole("tab", { name: "Group A/B", exact: true }).click();
     await expect(page.locator("wzc-camera")).toBeVisible();
     await expect(
@@ -129,6 +129,13 @@ test("removed-camera names remain identical across Preview and Full Stage", asyn
     card.hass = fixture.hass;
     card.setConfig(fixture.config);
   });
+  const preview = page.locator("wzc-camera-preview");
+  const tile = preview.getByRole("button", {
+    name: "Porch Doorbell Fluent",
+    exact: true,
+  });
+  await expect(tile).toBeVisible();
+  await preview.getByRole("button", { name: "Camera 3", exact: true }).click();
   const navigation = page.locator("wzc-camera-navigation");
   const name = navigation.locator(
     '.measurement-item[data-value="camera.preview_8"]',
@@ -155,5 +162,5 @@ test("removed-camera names remain identical across Preview and Full Stage", asyn
   await expect(name).toHaveText("Porch Doorbell Fluent");
   await navigation.getByRole("tab", { name: "All", exact: true }).click();
   await expect(page.locator("wzc-camera-preview")).toBeVisible();
-  await expect(name).toHaveText("Porch Doorbell Fluent");
+  await expect(tile).toBeVisible();
 });

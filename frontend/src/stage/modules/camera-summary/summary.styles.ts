@@ -1,7 +1,9 @@
 import { css } from "lit";
+import { outlinedButtonStyles } from "../../../ui/controls/outlined-button.styles";
 import { responsiveWidths } from "../../../styles/responsive-widths";
 
 export const summaryStyles = css`
+  ${outlinedButtonStyles}
   :host {
     display: block;
     block-size: 100%;
@@ -29,16 +31,22 @@ export const summaryStyles = css`
   .header,
   .day-bar,
   .list-header,
-  .timeline-header,
-  .header-controls {
+  .timeline-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
   }
 
-  .header-controls {
-    justify-content: end;
+  .header {
+    justify-content: start;
+    flex-wrap: wrap;
+  }
+
+  .header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
   }
 
   .day-bar {
@@ -73,19 +81,6 @@ export const summaryStyles = css`
   button:disabled {
     cursor: default;
     opacity: 0.5;
-  }
-
-  .control {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-block-size: 2.75rem;
-    padding-inline: 0.75rem;
-    border: 1px solid var(--wzc-color-border-control);
-    border-radius: var(--wzc-radius-button);
-    background: var(--wzc-color-surface);
-    color: var(--wzc-color-primary);
   }
 
   .day-arrow {
@@ -157,14 +152,26 @@ export const summaryStyles = css`
   }
 
   .plot {
+    --wzc-summary-lane-size: max(40px, calc(2.25rem + 4px));
     position: relative;
     direction: ltr;
-    block-size: 7.35rem;
+    padding-block-end: 1.65rem;
     margin-inline: 0.3rem;
     font-variant-numeric: tabular-nums;
     touch-action: pan-y pinch-zoom;
     user-select: none;
     cursor: grab;
+  }
+
+  .marker-scroll {
+    position: relative;
+    block-size: calc(
+      10px + var(--wzc-summary-lanes) * var(--wzc-summary-lane-size)
+    );
+    max-block-size: calc(6px + 4 * var(--wzc-summary-lane-size));
+    overflow-y: auto;
+    overflow-x: hidden;
+    touch-action: pan-y pinch-zoom;
   }
 
   .plot:active {
@@ -173,7 +180,7 @@ export const summaryStyles = css`
 
   .ruler {
     position: absolute;
-    inset: 5.7rem 0 auto;
+    inset: auto 0 1.65rem;
     border-block-start: 1px solid var(--wzc-color-border-control);
   }
 
@@ -225,12 +232,12 @@ export const summaryStyles = css`
     --wzc-summary-severity-color: var(--wzc-activity-alert-color);
   }
 
-  .bubble[data-classification="detection"] {
-    --wzc-summary-severity-color: var(--wzc-activity-detection-color);
-  }
-
   .bubble {
+    --wzc-summary-severity-color: var(--wzc-activity-detection-color);
     position: absolute;
+    inset-block-start: calc(
+      10px + var(--wzc-summary-lane) * var(--wzc-summary-lane-size)
+    );
     display: grid;
     place-items: center;
     inline-size: 2.5rem;
@@ -238,12 +245,11 @@ export const summaryStyles = css`
     box-sizing: border-box;
     translate: -50% 0;
     padding: 0;
-    border: 1px solid
-      var(--wzc-summary-severity-color, var(--wzc-color-border-control));
+    border: 1px solid var(--wzc-summary-severity-color);
     border-radius: var(--wzc-radius-pill);
     background: color-mix(
       in srgb,
-      var(--wzc-summary-severity-color, var(--wzc-color-border-control)) 20%,
+      var(--wzc-summary-severity-color) 20%,
       var(--wzc-color-surface)
     );
     color: var(--wzc-color-text-1);
@@ -252,7 +258,7 @@ export const summaryStyles = css`
   }
 
   .bubble:hover {
-    background: var(--wzc-color-surface);
+    border-color: var(--wzc-color-primary);
   }
 
   .bubble-dots {

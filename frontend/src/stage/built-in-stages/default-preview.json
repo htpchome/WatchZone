@@ -17,22 +17,6 @@
               "rowSpan": 1
             },
             "node": {
-              "config": {
-                "targetModuleId": "default-preview-module"
-              },
-              "id": "default-preview-navigation",
-              "kind": "module",
-              "moduleType": "camera-navigation"
-            }
-          },
-          {
-            "grid": {
-              "column": 1,
-              "columnSpan": 12,
-              "row": 2,
-              "rowSpan": 1
-            },
-            "node": {
               "config": {},
               "id": "default-preview-module",
               "kind": "module",
@@ -41,7 +25,7 @@
           }
         ],
         "columns": 12,
-        "rows": ["content", "fraction"],
+        "rows": ["fraction"],
         "id": "default-preview-root",
         "kind": "container"
       }
@@ -57,22 +41,6 @@
               "rowSpan": 1
             },
             "node": {
-              "config": {
-                "targetModuleId": "default-preview-module"
-              },
-              "id": "default-preview-navigation",
-              "kind": "module",
-              "moduleType": "camera-navigation"
-            }
-          },
-          {
-            "grid": {
-              "column": 1,
-              "columnSpan": 12,
-              "row": 2,
-              "rowSpan": 1
-            },
-            "node": {
               "config": {},
               "id": "default-preview-module",
               "kind": "module",
@@ -81,7 +49,7 @@
           }
         ],
         "columns": 12,
-        "rows": ["content", "fraction"],
+        "rows": ["fraction"],
         "id": "default-preview-root",
         "kind": "container"
       }

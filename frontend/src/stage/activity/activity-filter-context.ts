@@ -1,3 +1,5 @@
+import type { ReviewIndexItem } from "../../api/reviews";
+
 export type ActivityClassificationFilter = "all" | "alert" | "detection";
 export type ActivityReviewStatusFilter = "all" | "reviewed" | "unreviewed";
 
@@ -200,5 +202,30 @@ export function includesActivityValues(
 ): boolean {
   return (
     selected.length === 0 || selected.some((item) => candidates.includes(item))
+  );
+}
+
+export function activityReviewFacet(
+  review: ReviewIndexItem,
+): ActivityReviewFacet {
+  return {
+    classification: review.classification,
+    id: review.id,
+    labels: [...review.labels, ...review.sub_labels],
+    relatedEventIds: review.related_event_ids,
+    reviewed: review.reviewed,
+    zones: review.zones,
+  };
+}
+
+export function activityFilterSelectionChanged(
+  previous: ActivityFilterState,
+  next: ActivityFilterState,
+): boolean {
+  return (
+    previous.classification !== next.classification ||
+    previous.labels !== next.labels ||
+    previous.reviewStatus !== next.reviewStatus ||
+    previous.zones !== next.zones
   );
 }

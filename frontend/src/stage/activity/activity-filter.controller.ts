@@ -5,6 +5,7 @@ import type { HomeAssistantLocale } from "../../core/home-assistant";
 import type { CameraSelectionContext } from "../camera-selection-context";
 import type { MediaDateContext } from "../media-date-context";
 import {
+  activityFilterSelectionChanged,
   includesActivityValues,
   reviewMatchesActivityFilters,
   type ActivityFilterContext,
@@ -189,7 +190,7 @@ export class ActivityFilterController implements ReactiveController {
         const previous = this.state;
         this.state = state;
         if (
-          filterSelectionChanged(previous, state) ||
+          activityFilterSelectionChanged(previous, state) ||
           (this._kind === "events" && previous.reviews !== state.reviews)
         ) {
           this._host.requestUpdate();
@@ -219,16 +220,4 @@ export class ActivityFilterController implements ReactiveController {
       });
     }
   }
-}
-
-function filterSelectionChanged(
-  previous: ActivityFilterState,
-  next: ActivityFilterState,
-): boolean {
-  return (
-    previous.classification !== next.classification ||
-    previous.labels !== next.labels ||
-    previous.reviewStatus !== next.reviewStatus ||
-    previous.zones !== next.zones
-  );
 }

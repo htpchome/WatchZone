@@ -1,3 +1,4 @@
+import { activityReviewFacet } from "../../activity/activity-filter-context";
 import { html, LitElement } from "lit";
 import type { ReviewItem } from "../../../api/reviews";
 import { RECORDING_DETAILS_TAG } from "../../../core/constants";
@@ -88,14 +89,7 @@ export class RecordingDetailsModule extends LitElement {
     if (!entityId) return;
     this.activityFilter?.publishReviews(
       entityId,
-      reviews.map((review) => ({
-        classification: review.classification,
-        id: review.id,
-        labels: [...review.labels, ...review.sub_labels],
-        relatedEventIds: review.related_event_ids,
-        reviewed: review.reviewed,
-        zones: review.zones,
-      })),
+      reviews.map(activityReviewFacet),
       true,
     );
   };

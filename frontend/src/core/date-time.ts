@@ -72,17 +72,23 @@ export function formatHomeAssistantTime(
   date: Date,
   locale: HomeAssistantLocale | undefined,
 ): string {
-  const language =
-    locale?.time_format === "system" ? undefined : locale?.language;
+  return homeAssistantTimeFormatter(locale).format(date);
+}
+
+export function homeAssistantTimeFormatter(
+  locale: HomeAssistantLocale | undefined,
+  seconds = false,
+): Intl.DateTimeFormat {
   return homeAssistantDateTimeFormat(
     locale,
     {
       hour: "numeric",
       hour12: homeAssistantHour12(locale),
       minute: "2-digit",
+      second: seconds ? "2-digit" : undefined,
     },
-    language,
-  ).format(date);
+    locale?.time_format === "system" ? undefined : locale?.language,
+  );
 }
 
 export function formatHomeAssistantDate(

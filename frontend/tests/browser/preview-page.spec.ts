@@ -508,11 +508,7 @@ test("Preview is reachable from the switcher and takeover can be paused", async 
   ).toHaveAttribute("aria-selected", "true");
   await notify(4, "queued-review", "end");
   await expect(preview).toBeVisible();
-  await expect(
-    page
-      .locator("wzc-camera-navigation")
-      .getByRole("tab", { name: "All", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
   // Reviews legitimately subscribes while its camera page is displayed. The
   // original shared callbacks must survive, with no extra callbacks left in All.
   expect(

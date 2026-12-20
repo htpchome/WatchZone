@@ -274,10 +274,7 @@ describe("layout composition", () => {
     )!;
     expect(preview.profiles).toEqual(["standard", "mobile"]);
     for (const variant of Object.values(preview.variants)) {
-      expect(collectModuleTypes(variant!.root)).toEqual([
-        "camera-navigation",
-        "camera_preview",
-      ]);
+      expect(collectModuleTypes(variant!.root)).toEqual(["camera_preview"]);
       const module = findModule(variant!.root, "camera_preview");
       expect(module.config).toEqual({
         cameras: config.cameras,
@@ -286,9 +283,6 @@ describe("layout composition", () => {
         preview_camera_rounded_corners: true,
         preview_camera_shadows: true,
       });
-      expect(
-        findModule(variant!.root, "camera-navigation").config,
-      ).toMatchObject({ targetModuleId: module.id });
     }
   });
 
