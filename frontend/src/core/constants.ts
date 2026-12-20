@@ -196,6 +196,7 @@ export const CAMERA_NATIVE_FULLSCREEN_CHANGE_EVENT = `${CAMERA_TAG}-native-fulls
 export const CAMERA_OVERLAY_VISIBILITY_EVENT = `${CAMERA_TAG}-overlay-visibility`;
 export const CAMERA_STAGE_SIZE_CHANGE_EVENT = `${CAMERA_TAG}-stage-size-change`;
 export const CAMERA_LIVE_PRESENTATION_TAG = `${CAMERA_TAG}-live`;
+export const LIVE_STREAM_PICKER_TAG = `${CAMERA_TAG}-stream-picker`;
 export const CAMERA_CONTROLS_TAG = `${CAMERA_TAG}-controls`;
 export const CAMERA_SUSPEND_DIALOG_TAG = `${CAMERA_TAG}-suspend-dialog`;
 export const NUMBER_STEPPER_TAG = `${APP_ID}-number-stepper`;

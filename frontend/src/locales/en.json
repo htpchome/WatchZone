@@ -333,6 +333,8 @@
   "camera.live_view_zoom": "Camera live view, zoom {percent} percent",
   "camera.live": "Live camera",
   "camera.live_source": "Live source: {source}",
+  "camera.main_stream": "Main stream",
+  "camera.live_stream_unavailable": "Unable to load the live stream.",
   "camera.connecting_label": "Connecting to camera",
   "camera.connecting": "Connecting…",
   "camera.snapshot_downloaded": "Snapshot downloaded.",

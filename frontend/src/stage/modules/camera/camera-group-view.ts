@@ -134,6 +134,7 @@ export class CameraGroupView extends LitElement {
     onVisibilityChange: (visible) => this._emitOverlayVisibility(visible),
   });
   private readonly _feedActionsMotion = new VisibilityMotion();
+  private readonly _holdStreamPickerOverlay = () => this._overlay.hold();
   private _snapshotPending = false;
   private _touchSurfaceActivation = false;
   private _suspendDialogActive = false;
@@ -616,7 +617,7 @@ export class CameraGroupView extends LitElement {
         const position = index === 0 ? "A" : "B";
         const target = index === 0 ? "main" : "secondary";
         return html`<div class="feed-action-set" data-feed-index=${index}>
-          ${this._combined ? this._sources[index]!.render(this._views[index]?.sourceStatus, visible, this.localize) : null}
+          ${this._combined ? this._sources[index]!.render(this._views[index]?.sourceStatus, visible, this.localize, this._views[index]?.liveStreamSelection, this._holdStreamPickerOverlay) : null}
           <button
             class=${
               this._audioFocus === index

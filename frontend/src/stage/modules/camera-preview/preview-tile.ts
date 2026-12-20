@@ -70,6 +70,7 @@ export class PreviewTile extends LitElement {
   private readonly _sourceOverlay = new MediaOverlayVisibilityController(this);
   private readonly _runtime = new CameraRuntimeController(this);
   private readonly _session = new CameraLiveSessionController(this, {
+    holdOverlay: () => this._sourceOverlay.hold(),
     getInitialMuted: () => true,
     onActiveVideoChanged: (video) => {
       if (video) setMediaElementMuted(video, true);
@@ -111,6 +112,8 @@ export class PreviewTile extends LitElement {
   }
 
   protected render() {
+    const live = this.visible && this.live;
+    const failed = this._session.failed;
     return html`<article
       class=${`tile ${this.classification ?? ""}${this.showMeta ? " has-meta" : ""}`}
       @pointerenter=${this._sourceOverlay.handlePointerEnter}
@@ -121,19 +124,20 @@ export class PreviewTile extends LitElement {
     >
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
-          .active=${this.visible && this.live} .available=${this.visible && this.live && this._runtime.snapshot?.available !== false && !this._session.failed}
+          .active=${live} .available=${live && this._runtime.snapshot?.available !== false && !failed}
           .missing=${this._runtime.snapshot?.missing === true}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
-          .idleSourceLabel=${!this.live || this._session.failed ? this.localize("preview.snapshot") : undefined}
+          .idleSourceLabel=${!this.live || failed ? this.localize("preview.snapshot") : undefined}
           .lowLatencyHls=${this._session.effectiveLowLatencyHls}
           .posterUrl=${this._snapshot.poster} .muted=${true} .localize=${this.localize}
-          .failed=${this._session.failed} .suspended=${this._runtime.snapshot?.suspended === true}
+          .failed=${failed} .suspended=${this._runtime.snapshot?.suspended === true}
           .fallbackVideo=${this._session.fallbackVideo} .webRtcMedia=${this._session.webRtcVideo}
           .webRtcStream=${this._session.webRtcStream} .selected=${this._session.selected}
           .transport=${this._session.transport} .sessionRevision=${this._session.revision}
-          @camera-webrtc-decoded=${(event: CustomEvent<HTMLVideoElement>) => this._session.handleWebRtcDecoded(event.detail)}
-          @camera-webrtc-presented=${() => this._session.handleWebRtcPresented()}
+          .streamSelection=${this._session.streamSelection}
+          @camera-webrtc-decoded=${this._session.onWebRtcDecoded}
+          @camera-webrtc-presented=${this._session.handleWebRtcPresented}
         ></${presentationTag}>`}
         <button
           type="button"
@@ -142,7 +146,7 @@ export class PreviewTile extends LitElement {
           @click=${this._open}
         ></button>
         ${this._elements.render()}
-        ${!this._runtime.snapshot?.missing && (this._session.failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(this._session.failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
+        ${!this._runtime.snapshot?.missing && (failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
       </div>
       ${
         this.showMeta

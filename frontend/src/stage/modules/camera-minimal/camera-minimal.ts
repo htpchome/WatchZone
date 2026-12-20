@@ -48,6 +48,7 @@ import {
   downloadSnapshot,
 } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "../../camera-presentation/live/source-label";
+import { renderLiveStreamPicker } from "../../../ui/live-stream-picker";
 import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
@@ -122,6 +123,7 @@ export class CameraMinimalModule extends LitElement {
     { revealOnPointerDown: false },
   );
   private _menuTouch = false;
+  private readonly _holdStreamPickerOverlay = () => this._menuVisibility.hold();
   private get _controlsExpanded(): boolean {
     return this.positioningPreview || this._menuVisibility.visible;
   }
@@ -326,7 +328,9 @@ export class CameraMinimalModule extends LitElement {
                 this._session.transport,
                 this._session.effectiveLowLatencyHls,
               )
-            : undefined,
+            : !suspended && this.showSourceLabel && this._session.failed
+              ? this.localize("editor.frigate_stream")
+              : undefined,
     };
     const videoAspectRatio =
       this._activeVideo?.videoWidth && this._activeVideo.videoHeight
@@ -721,6 +725,10 @@ export class CameraMinimalModule extends LitElement {
     readonly pictureInPicture: boolean;
     readonly source?: string;
   }) {
+    const streamSelection =
+      this._controlsExpanded && !this.positioningPreview
+        ? this._session.streamSelection
+        : undefined;
     if (
       !controls.snapshot &&
       !controls.fullscreen &&
@@ -837,11 +845,20 @@ export class CameraMinimalModule extends LitElement {
           controls.source
             ? html`<wzc-badge
                 class="source-control source-indicator"
-                role="status"
+                role=${streamSelection ? nothing : "status"}
                 shape="pill"
                 size="small"
                 variant="neutral"
-                >${controls.source}</wzc-badge
+                >${
+                  streamSelection
+                    ? renderLiveStreamPicker(
+                        controls.source,
+                        streamSelection,
+                        this.localize,
+                        this._holdStreamPickerOverlay,
+                      )
+                    : controls.source
+                }</wzc-badge
               >`
             : nothing
         }

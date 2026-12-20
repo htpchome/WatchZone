@@ -276,6 +276,7 @@ export class CameraView extends LitElement {
                 .suspended=${suspended}
                 .transport=${this._session.transport}
                 .sourceStatusEnabled=${this.sourceStatusEnabled}
+                .streamSelection=${this.liveStreamSelection}
                 .webRtcMedia=${this._session.webRtcVideo}
                 .webRtcStream=${this._session.webRtcStream}
                 .zoomKey=${this.entityId}
@@ -285,8 +286,8 @@ export class CameraView extends LitElement {
                 @${recordingToggleEvent}=${this._handleRecordingToggle}
                 @camera-suspend-toggle=${this._handleSuspendToggle}
                 @camera-toast-request=${this._handleToastRequest}
-                @camera-webrtc-decoded=${this._handleWebRtcDecoded}
-                @camera-webrtc-presented=${this._handleWebRtcPresented}
+                @camera-webrtc-decoded=${this._session.onWebRtcDecoded}
+                @camera-webrtc-presented=${this._session.handleWebRtcPresented}
               ></${presentationTag}>
         ${this._recording.element}
       ${this._recording.renderLoading()}
@@ -483,6 +484,10 @@ export class CameraView extends LitElement {
 
   public get sourceStatus() {
     return this._presentation?.sourceStatus;
+  }
+
+  public get liveStreamSelection() {
+    return this.positioningPreview ? undefined : this._session.streamSelection;
   }
   public get recordingSupported(): boolean {
     return this._runtime.snapshot?.recording_supported === true;
@@ -683,16 +688,6 @@ export class CameraView extends LitElement {
     this._toasts.show(event.detail.severity, event.detail.message, {
       key: event.detail.key,
     });
-  };
-
-  private readonly _handleWebRtcDecoded = (
-    event: CustomEvent<HTMLVideoElement>,
-  ): void => {
-    this._session.handleWebRtcDecoded(event.detail);
-  };
-
-  private readonly _handleWebRtcPresented = (): void => {
-    this._session.handleWebRtcPresented();
   };
 
   /** Returns the rendered media stage rather than the carousel-slide host. */

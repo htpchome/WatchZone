@@ -213,6 +213,13 @@ test("Preview promotes only alerting visible tiles and preserves live sessions o
     expect(await video.getAttribute("controls")).toBeNull();
   }
   const before = await createdFor();
+  await target.hover();
+  await target.getByRole("button", { name: /Live source: HLS/ }).click();
+  const streamPicker = target.getByRole("group", { name: "Live stream" });
+  await expect(streamPicker.getByRole("button")).toHaveText(["Main stream"]);
+  await streamPicker.getByRole("button", { name: "Main stream" }).click();
+  await expect(preview).toBeVisible();
+  expect(await createdFor()).toBe(before);
   await target.getByRole("button", { name: "Camera 3", exact: true }).click();
   await expect(preview).toHaveCount(0);
   await expect(page.locator("wzc-camera")).toBeVisible();

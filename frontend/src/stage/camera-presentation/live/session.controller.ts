@@ -6,7 +6,11 @@ import type {
   FrigateFallbackTransport,
   LiveConnectionType,
 } from "../../../core/config";
-import type { FrigateGo2RtcLiveSourceDescriptor } from "../../../api/live-source";
+import {
+  listLiveSources,
+  type FrigateGo2RtcLiveSourceDescriptor,
+} from "../../../api/live-source";
+import type { LiveStreamSelection } from "../../../ui/live-stream-picker";
 import {
   type MediaConnectionOptions,
   type MediaSessionLease,
@@ -21,6 +25,7 @@ const ACTIVE_MEDIA_HIDDEN_RETENTION_MS = 120_000;
 export type PresentedSource = "fallback" | "webrtc";
 
 interface SessionCallbacks {
+  holdOverlay?: () => () => void;
   getInitialMuted(): boolean;
   onActiveVideoChanged(video: HTMLVideoElement | undefined): void;
 }
@@ -39,6 +44,10 @@ export class CameraLiveSessionController implements ReactiveController {
   private _frigateSourcePending = false;
   private _frigateFallback: FrigateFallbackTransport = "mse";
   private _frigateStream?: string;
+  private _configuredStream?: string;
+  private _streamOverride?: string | null;
+  private _streamScope = {};
+  private _streamSelectionRequest?: object;
   private _foregroundWebRtcFrameRequest?: number;
   private _hiddenAt?: number;
   private _sourceGeneration = 0;
@@ -72,6 +81,35 @@ export class CameraLiveSessionController implements ReactiveController {
 
   public get fallbackVideo(): HTMLVideoElement | undefined {
     return this._fallbackSnapshot.video;
+  }
+
+  public get streamSelection(): LiveStreamSelection | undefined {
+    const { _api: api, _entityId: entityId, _connection: connection } = this;
+    if (!api || !entityId || !this._available) return undefined;
+    const scope = this._streamScope;
+    return {
+      scope,
+      selected: this._frigateStream ?? "",
+      holdOverlay: this._callbacks.holdOverlay,
+      load: () => listLiveSources(api, connection, entityId),
+      select: async (key) => {
+        if (scope !== this._streamScope) return;
+        const request = {};
+        this._streamSelectionRequest = request;
+        if (key === (this._frigateStream ?? "")) return;
+        if (connection === "frigate_go2rtc")
+          await this._resolver.resolveFrigate(api, entityId, key || undefined);
+        if (
+          this._streamSelectionRequest !== request ||
+          scope !== this._streamScope ||
+          !this._connected ||
+          !this._available
+        )
+          return;
+        this._streamOverride = key || null;
+        this._host.requestUpdate();
+      },
+    };
   }
 
   public get failed(): boolean {
@@ -170,20 +208,34 @@ export class CameraLiveSessionController implements ReactiveController {
     frigateFallback: FrigateFallbackTransport = "mse",
     retainWhenInactive = true,
     discardSessionsOnRelease = false,
-    frigateStream?: string,
+    configuredStream?: string,
   ): void {
     const becameAvailable = !this._available && available;
     const providerChanged = this._connection !== connection;
+    const cameraChanged = this._entityId !== entityId;
+    const authChanged = this._api?.identity !== api?.identity;
+    if (
+      cameraChanged ||
+      providerChanged ||
+      authChanged ||
+      this._configuredStream !== configuredStream
+    ) {
+      this._configuredStream = configuredStream;
+      this._streamOverride = undefined;
+      this._streamScope = {};
+    }
+    const frigateStream =
+      this._streamOverride === undefined
+        ? configuredStream
+        : (this._streamOverride ?? undefined);
+    const streamChanged = this._frigateStream !== frigateStream;
     const frigateFallbackChanged =
       this._connection === "frigate_go2rtc" &&
       this._effectiveFrigateFallback() !==
         this._resolver.frigateTransportPolicy(frigateFallback).fallback;
-    const identityChanged =
-      this._entityId !== entityId ||
-      providerChanged ||
-      this._frigateStream !== frigateStream;
+    const identityChanged = cameraChanged || providerChanged || streamChanged;
     const changed =
-      this._api?.identity !== api?.identity ||
+      authChanged ||
       identityChanged ||
       this._lowLatencyHls !== lowLatencyHls ||
       frigateFallbackChanged;
@@ -210,6 +262,7 @@ export class CameraLiveSessionController implements ReactiveController {
       if (
         discardSessionsOnRelease ||
         providerChanged ||
+        (!cameraChanged && streamChanged) ||
         (!available && !retainWhenInactive)
       )
         this._discardAll();
@@ -220,6 +273,10 @@ export class CameraLiveSessionController implements ReactiveController {
     }
     this._sync();
   }
+
+  public readonly onWebRtcDecoded = (
+    event: CustomEvent<HTMLVideoElement>,
+  ): void => this.handleWebRtcDecoded(event.detail);
 
   public handleWebRtcDecoded(video: HTMLVideoElement): void {
     if (
@@ -292,7 +349,7 @@ export class CameraLiveSessionController implements ReactiveController {
     this._foregroundWebRtcFrameRequest = undefined;
   }
 
-  public handleWebRtcPresented(): void {
+  public readonly handleWebRtcPresented = (): void => {
     if (this._selected !== "webrtc") return;
     if (
       !this._fallbackLease &&
@@ -302,7 +359,7 @@ export class CameraLiveSessionController implements ReactiveController {
       return;
     this._releaseFallback(true);
     this._host.requestUpdate();
-  }
+  };
 
   private _sync(): void {
     if (!this._connected || !this._api || !this._entityId || !this._available) {

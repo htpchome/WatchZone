@@ -49,6 +49,7 @@ import type { PresentedSource } from "./session.controller";
 import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
+import type { LiveStreamSelection } from "../../../ui/live-stream-picker";
 import {
   renderCameraMissingPresentation,
   renderCameraSuspendedPresentation,
@@ -110,6 +111,7 @@ export class CameraLivePresentation extends LitElement {
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
     sourceStatusEnabled: { attribute: false, type: Boolean },
+    streamSelection: { attribute: false },
     failed: { attribute: false, type: Boolean },
     missing: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
@@ -209,6 +211,7 @@ export class CameraLivePresentation extends LitElement {
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
   public sourceStatusEnabled = true;
+  public streamSelection?: LiveStreamSelection;
   public failed = false;
   public missing = false;
   public fallbackVideo?: HTMLVideoElement;
@@ -354,18 +357,20 @@ export class CameraLivePresentation extends LitElement {
     const resolved = !this.suspended && this.selected && this.transport;
     const idle =
       !this.suspended && !this.available && Boolean(this.idleSourceLabel);
-    if (!connecting && !resolved && !idle) return undefined;
+    const canSwitch = !this.suspended && this.failed && this.streamSelection;
+    if (!connecting && !resolved && !idle && !canSwitch) return undefined;
     return {
       label:
         mediaTransportLabel(this.transport, this.lowLatencyHls) ??
         this.idleSourceLabel ??
-        "HLS",
+        (canSwitch ? this.localize("editor.frigate_stream") : "HLS"),
       connecting,
       idle,
     };
   }
   protected render() {
     const sourceVisible =
+      (this.failed && Boolean(this.streamSelection)) ||
       this.externalOverlayVisible ||
       this._overlay.sourceVisible ||
       this._overlay.visible;
@@ -412,7 +417,7 @@ export class CameraLivePresentation extends LitElement {
           }
         </div>
         ${this._elements.render()}
-        ${this.sourceStatusEnabled ? this._sourceStatus.render(this.sourceStatus, sourceVisible, this.localize) : nothing}
+        ${this.sourceStatusEnabled ? this._sourceStatus.render(this.sourceStatus, sourceVisible, this.localize, this.streamSelection, this.holdOverlay) : nothing}
         ${
           this.controlsEnabled &&
           (this.selected || this.suspended || this.cameraSession)

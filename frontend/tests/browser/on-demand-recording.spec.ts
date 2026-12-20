@@ -907,6 +907,15 @@ for (const layout of ["side_by_side", "stacked"] as const) {
       await expect(
         group.locator('[data-control="suspend"], [data-control="recording"]'),
       ).toHaveCount(0);
+      if (width === 1024) {
+        for (const set of await sets.all()) {
+          await set.getByRole("button", { name: /Live source: HLS/ }).click();
+          const picker = set.getByRole("group", { name: "Live stream" });
+          await expect(picker.getByRole("button")).toHaveText(["Main stream"]);
+          await page.keyboard.press("Escape");
+          await expect(picker).toHaveCount(0);
+        }
+      }
       await sets.nth(1).locator(".solo-target").click();
       await expect(group.locator(".feed:not(.hidden)")).toHaveCount(1);
       await expect(

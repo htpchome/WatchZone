@@ -32,9 +32,12 @@ async function paintedPixel(page: Page, target: Locator) {
 
 async function standaloneTile(page: Page) {
   await page.goto("/");
-  await page.evaluate(async () => {
-    const path = "/src/stage/modules/camera-preview/preview-tile.ts";
-    await import(path);
+  await page.addScriptTag({
+    type: "module",
+    content: 'import "/src/stage/modules/camera-preview/preview-tile.ts";',
+  });
+  await page.waitForFunction(() => customElements.get("wzc-preview-tile"));
+  await page.evaluate(() => {
     const tile = document.createElement("wzc-preview-tile") as HTMLElement & {
       camera: unknown;
       hass: unknown;

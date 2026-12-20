@@ -25,6 +25,11 @@ use the default feed. To use a lower-bandwidth feed for live viewing, select
 its name from **Live stream**. The choices come from the camera's Frigate
 configuration. Set up a named stream in Frigate before selecting it here.
 
+While viewing a camera, click or tap its live source label (such as **WebRTC**
+or **MSE**) to switch between **Main stream** and any available substreams.
+Cameras with a single stream show only **Main stream**. The choice applies to
+the current camera view. The editor controls the saved default.
+
 The selected feed applies to live video. Reviews, recordings, snapshots, PTZ,
 and talk continue to use the configured camera. Set the live connection for
 a [second lens](second-lens.md) separately.

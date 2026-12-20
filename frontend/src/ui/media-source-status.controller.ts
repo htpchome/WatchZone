@@ -10,6 +10,10 @@ import type { LocalizeFunction } from "../core/localization";
 import "./badge";
 import type { Badge } from "./badge";
 import {
+  renderLiveStreamPicker,
+  type LiveStreamSelection,
+} from "./live-stream-picker";
+import {
   OwnedMotion,
   reducedMotionRequested,
   VisibilityMotion,
@@ -39,15 +43,19 @@ export class MediaSourceStatusController implements ReactiveController {
     status: MediaSourceStatus | undefined,
     visible: boolean,
     localize: LocalizeFunction,
+    selection?: LiveStreamSelection,
+    holdOverlay?: () => () => void,
   ) {
     if (!status) return nothing;
     visible ||= status.connecting;
+    const picker = visible && !status.connecting && selection;
     return staticHtml`<${badgeTag}
       class=${visible ? "source-indicator visible" : "source-indicator"}
-      role="status" shape="pill" size="small" variant="neutral" aria-live="polite"
+      role=${picker ? nothing : "status"} shape="pill" size="small" variant="neutral"
+      aria-live=${picker ? nothing : "polite"}
       aria-hidden=${visible ? "false" : "true"}
-      aria-label=${status.connecting ? localize("camera.connecting_label") : status.idle ? status.label : localize("camera.live_source", { source: status.label })}
-    >${status.connecting ? html`<span class="connection-spinner" aria-hidden="true"></span><span>${localize("camera.connecting")}</span>` : status.label}</${badgeTag}>`;
+      aria-label=${picker ? nothing : status.connecting ? localize("camera.connecting_label") : status.idle ? status.label : localize("camera.live_source", { source: status.label })}
+    >${picker ? renderLiveStreamPicker(status.label, picker, localize, holdOverlay) : status.connecting ? html`<span class="connection-spinner" aria-hidden="true"></span><span>${localize("camera.connecting")}</span>` : status.label}</${badgeTag}>`;
   }
 
   public hostUpdated(): void {
