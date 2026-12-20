@@ -282,8 +282,18 @@ export class CameraSummary extends LitElement {
       this._hiddenCameras,
     );
     return html`<section aria-label=${t("summary.title")}>
-      <header class="header">
+      <wzc-day-stepper
+        role="group"
+        aria-label=${t("calendar.title")}
+        toolbar
+        .value=${date}
+        .max=${this._today}
+        .atToday=${this._center === Infinity}
+        .locale=${this.api?.locale}
+        .localize=${t}
+      >
         <ha-button
+          slot="header-action"
           type="button"
           appearance="accent"
           variant="brand"
@@ -295,23 +305,12 @@ export class CameraSummary extends LitElement {
           >
           ${t("preview.title")}
         </ha-button>
-      </header>
-      <wzc-day-stepper
-        role="group"
-        aria-label=${t("calendar.title")}
-        toolbar
-        .value=${date}
-        .max=${this._today}
-        .atToday=${this._center === Infinity}
-        .locale=${this.api?.locale}
-        .localize=${t}
-      >
         <h2 slot="leading">
           <ha-icon
             icon="mdi:timeline-clock-outline"
             aria-hidden="true"
-          ></ha-icon
-          >${t("summary.title")}
+          ></ha-icon>
+          ${t("summary.title")}
         </h2>
         <wzc-activity-filter
           .filterContext=${this._filters}
@@ -335,45 +334,15 @@ export class CameraSummary extends LitElement {
         }
       </div>
       <wzc-camera-summary-event-list
-        .label=${t("navigation.events")}
-        .topLabel=${t("common.top")}
-      >
-        ${
-          failed
-            ? html`<div class="status" role="status">
-                ${t("events.load_failed")}
-                ${renderOutlinedButton(t("common.retry"), () => this._activity.retry(this._hiddenCameras))}
-              </div>`
-            : nothing
-        }
-        ${
-          items.length
-            ? html`<div class="events" role="list">
-                ${repeat(items.slice(0, this._rowLimit), this._key, (entry) => this._renderRow(entry))}
-              </div>`
-            : !loading && !failed
-              ? html`<p class="status">
-                  ${t(
-                    this._hiddenCameras.size ||
-                      hasActivityFilters(
-                        this._filters.stateFor(CAMERA_SUMMARY_TAG),
-                      )
-                      ? "summary.no_matches"
-                      : "summary.empty",
-                  )}
-                </p>`
-              : nothing
-        }
-        ${
-          items.length > this._rowLimit || hasMore
-            ? renderOutlinedButton(
-                t("recording_history.load_more"),
-                this._loadMore,
-                { className: "more", disabled: loading },
-              )
-            : nothing
-        }
-      </wzc-camera-summary-event-list>
+        .localize=${t}
+        .rows=${items.length ? html`${repeat(items.slice(0, this._rowLimit), this._key, (entry) => this._renderRow(entry))}` : undefined}
+        .filtered=${this._hiddenCameras.size > 0 || hasActivityFilters(this._filters.stateFor(CAMERA_SUMMARY_TAG))}
+        .failed=${failed}
+        .loading=${loading}
+        .hasMore=${hasMore || items.length > this._rowLimit}
+        .onRetry=${() => this._activity.retry(this._hiddenCameras)}
+        .onLoadMore=${this._loadMore}
+      ></wzc-camera-summary-event-list>
     </section>`;
   }
 

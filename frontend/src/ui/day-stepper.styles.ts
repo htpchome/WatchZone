@@ -16,22 +16,44 @@ export const dayStepperStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.85rem 0.5rem;
+  }
+
+  .toolbar-header {
+    display: contents;
+  }
+
+  ::slotted([slot="header-action"]) {
+    grid-area: 1 / 1;
+    justify-self: start;
   }
 
   ::slotted([slot="leading"]) {
-    grid-column: 1;
+    grid-area: 2 / 1;
     min-inline-size: 0;
   }
 
   @container (max-width: ${responsiveWidths.narrow}) {
-    ::slotted([slot="leading"]) {
-      grid-column: 1 / -1;
+    .toolbar-header {
+      display: flex;
+      grid-area: 1 / 1 / 2 / -1;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .toolbar-header slot {
+      display: block;
+    }
+
+    .toolbar-header slot[name="leading"] {
+      margin-inline-start: auto;
+      text-align: end;
     }
   }
 
   .day-controls {
-    grid-column: 2;
+    grid-area: 2 / 2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -48,6 +70,7 @@ export const dayStepperStyles = css`
   }
 
   .trailing {
+    grid-area: 2 / 3;
     justify-self: start;
   }
 

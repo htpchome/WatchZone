@@ -7,14 +7,19 @@ export const summaryEventStyles = css`
   ${outlinedButtonStyles}
 
   :host {
-    display: grid;
+    display: block;
     position: relative;
+    container-type: inline-size;
+    border: 1px solid transparent;
+    border-radius: var(--wzc-radius-large);
+  }
+
+  .event-row {
+    display: grid;
     grid-template-columns: auto minmax(8rem, 1fr) minmax(0, 2fr) auto 9ch;
     align-items: center;
     gap: 0.55rem;
     padding: 0.55rem;
-    border: 1px solid transparent;
-    border-radius: var(--wzc-radius-large);
     text-align: start;
   }
 
@@ -82,8 +87,8 @@ export const summaryEventStyles = css`
     min-inline-size: 0;
   }
 
-  @container camera-summary (max-width: ${responsiveWidths.medium}) {
-    :host {
+  @container (max-width: ${responsiveWidths.medium}) {
+    .event-row {
       grid-template-columns: auto minmax(0, 1fr) auto;
     }
 
@@ -103,9 +108,28 @@ export const summaryEventStyles = css`
       grid-row: 1;
     }
   }
+  @container (max-width: ${responsiveWidths.narrow}) {
+    .event-row {
+      row-gap: 0.25rem;
+      padding-block: 0.35rem;
+    }
+
+    .detail {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      column-gap: 0.45rem;
+    }
+
+    .detail,
+    .duration {
+      align-self: baseline;
+    }
+  }
 `;
 
 export const summaryEventListStyles = css`
+  ${outlinedButtonStyles}
   :host {
     position: relative;
     display: grid;
@@ -124,7 +148,24 @@ export const summaryEventListStyles = css`
     gap: 0.85rem;
   }
 
-  slot {
-    display: contents;
+  .events {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .events .event + .event {
+    border-block-start: 1px solid var(--wzc-color-border);
+  }
+
+  .status {
+    margin: 0;
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+  }
+
+  .more {
+    justify-self: center;
   }
 `;

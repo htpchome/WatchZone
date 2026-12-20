@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type TemplateResult } from "lit";
 
 import { CAMERA_SUMMARY_TAG } from "../../../core/constants";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
@@ -64,7 +64,7 @@ class SummaryEvent extends LitElement {
       ),
       variant: classification,
     });
-    return html`
+    return html`<div class="event-row">
       ${
         this.onSelect
           ? html`<button
@@ -106,7 +106,7 @@ class SummaryEvent extends LitElement {
               )
         }</span
       >
-    `;
+    </div>`;
   }
 }
 
@@ -114,33 +114,75 @@ customElements.define(CAMERA_SUMMARY_EVENT_TAG, SummaryEvent);
 
 export class SummaryEventList extends LitElement {
   public static properties = {
-    label: { attribute: false },
-    topLabel: { attribute: false },
+    localize: { attribute: false },
+    rows: { attribute: false },
+    filtered: { attribute: false },
+    failed: { attribute: false },
+    loading: { attribute: false },
+    hasMore: { attribute: false },
   };
   public static styles = summaryEventListStyles;
 
-  public label = "";
-  public topLabel = "";
+  public localize: LocalizeFunction = englishLocalize;
+  public rows?: TemplateResult;
+  public filtered = false;
+  public failed = false;
+  public loading = false;
+  public hasMore = false;
+  public onRetry!: () => void;
+  public onLoadMore!: () => void;
+
   private readonly _scroll = new ScrollTopVisibilityController(this, () =>
     this.renderRoot.querySelector(".event-scroll"),
   );
 
   public reveal(): void {
-    this._scroll.reveal(this.querySelector("[data-selected]"));
+    void this.updateComplete.then(() =>
+      this._scroll.reveal(this.renderRoot.querySelector("[data-selected]")),
+    );
   }
 
   protected override render() {
+    const t = this.localize;
     return html`<div
         class="event-scroll"
         tabindex="0"
         role="region"
-        aria-label=${this.label}
+        aria-label=${t("navigation.events")}
         @scroll=${() => this._scroll.schedule()}
       >
-        <slot></slot>
+        ${
+          this.failed
+            ? html`<div class="status" role="status">
+                ${t("events.load_failed")}
+                ${renderOutlinedButton(t("common.retry"), this.onRetry)}
+              </div>`
+            : nothing
+        }
+        ${
+          this.rows
+            ? html`<div class="events" role="list">${this.rows}</div>`
+            : !this.loading && !this.failed
+              ? html`<p class="status">
+                  ${t(this.filtered ? "summary.no_matches" : "summary.empty")}
+                </p>`
+              : nothing
+        }
+        ${
+          this.hasMore
+            ? renderOutlinedButton(
+                t("recording_history.load_more"),
+                this.onLoadMore,
+                {
+                  className: "more",
+                  disabled: this.loading,
+                },
+              )
+            : nothing
+        }
       </div>
       <wzc-scroll-top
-        .label=${this.topLabel}
+        .label=${t("common.top")}
         ?hidden=${!this._scroll.visible}
         @click=${() => this._scroll.scrollToTop()}
       ></wzc-scroll-top>`;

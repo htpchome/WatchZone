@@ -65,7 +65,10 @@ export class DayStepper extends LitElement {
       </button>
     </div>`;
     return this.toolbar
-      ? html`<slot name="leading"></slot>
+      ? html`<div class="toolbar-header">
+            <slot name="header-action"></slot>
+            <slot name="leading"></slot>
+          </div>
           <div class="day-controls">
             ${stepper}
             ${this.max ? renderOutlinedButton(t("picker.today"), () => this._select(this.max, true), { disabled: this.atToday }) : nothing}

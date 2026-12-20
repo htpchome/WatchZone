@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { responsiveWidths } from "../../../styles/responsive-widths";
 import { timelineTimeMarkerStyles } from "../../../ui/timeline/time-markers.styles";
 import { outlinedButtonStyles } from "../../../ui/controls/outlined-button.styles";
 
@@ -19,7 +20,7 @@ export const summaryStyles = css`
     display: grid;
     gap: 0.85rem;
     box-sizing: border-box;
-    grid-template-rows: auto auto minmax(0, auto) auto minmax(2.75rem, 1fr);
+    grid-template-rows: auto minmax(0, auto) auto minmax(2.75rem, 1fr);
     block-size: 100%;
     max-block-size: var(--wzc-summary-max-block-size, 36rem);
     min-block-size: 0;
@@ -27,7 +28,6 @@ export const summaryStyles = css`
     padding: 0.65rem;
   }
 
-  .header,
   .list-header,
   .timeline-header {
     display: flex;
@@ -36,12 +36,7 @@ export const summaryStyles = css`
     gap: 0.5rem;
   }
 
-  .header {
-    justify-content: start;
-    flex-wrap: wrap;
-  }
-
-  .header [slot="start"] {
+  ha-button [slot="start"] {
     display: flex;
   }
 
@@ -49,10 +44,6 @@ export const summaryStyles = css`
     display: flex;
     align-items: center;
     gap: 0.35rem;
-  }
-
-  wzc-activity-filter {
-    margin-inline-start: 0;
   }
 
   h2,
@@ -262,17 +253,6 @@ export const summaryStyles = css`
     margin-inline-start: -0.15rem;
   }
 
-  .events {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .events .event + .event {
-    border-block-start: 1px solid var(--wzc-color-border);
-  }
-
   .bubble[data-active] {
     border-color: var(--wzc-color-primary);
     box-shadow: inset 0 0 0 1px var(--wzc-color-primary);
@@ -287,13 +267,38 @@ export const summaryStyles = css`
   }
 
   .time,
-  .status,
   .list-header span {
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
   }
 
-  .more {
-    justify-self: center;
+  @container camera-summary (max-width: ${responsiveWidths.narrow}) {
+    section {
+      gap: 0.5rem;
+      grid-template-rows: auto minmax(0, auto) auto minmax(8rem, 1fr);
+    }
+
+    .timeline {
+      overflow: auto;
+    }
+
+    .timeline-header,
+    .plot,
+    .selection,
+    .camera-key {
+      flex: none;
+    }
+
+    .camera-key {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+    }
+
+    .camera-filter {
+      flex: none;
+      white-space: nowrap;
+    }
   }
 `;

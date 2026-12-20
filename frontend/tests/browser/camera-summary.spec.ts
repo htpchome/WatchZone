@@ -185,7 +185,9 @@ for (const width of [390, 1000]) {
       summary.locator('h2 ha-icon[icon="mdi:timeline-clock-outline"]'),
     ).toHaveCount(1);
     await expect(
-      summary.locator('.header > ha-button[size="s"][appearance="accent"]'),
+      summary.locator(
+        'ha-button[slot="header-action"][size="s"][appearance="accent"]',
+      ),
     ).toHaveText("Camera Preview");
     const dayBar = summary.getByRole("group", { name: "Activity calendar" });
     const dayControls = summary.locator(".day-controls");
@@ -193,18 +195,28 @@ for (const width of [390, 1000]) {
     const back = summary.getByRole("button", { name: "Camera Preview" });
     const titleBox = (await title.boundingBox())!;
     const backBox = (await back.boundingBox())!;
-    expect(titleBox.y).toBeGreaterThan(backBox.y + backBox.height);
-    expect(titleBox.x).toBeCloseTo(backBox.x, 0);
     const filterTrigger = dayBar.getByRole("button", { name: /filter/i });
     const barBox = (await dayBar.boundingBox())!;
     const dayBox = (await dayControls.boundingBox())!;
-    if (width === 390)
+    if (width === 390) {
+      const headerBox = (await dayBar.boundingBox())!;
+      expect(titleBox.x + titleBox.width).toBeCloseTo(
+        headerBox.x + headerBox.width,
+        0,
+      );
+      expect(titleBox.y + titleBox.height / 2).toBeCloseTo(
+        backBox.y + backBox.height / 2,
+        0,
+      );
       expect(titleBox.y + titleBox.height).toBeLessThan(dayBox.y);
-    else
+    } else {
+      expect(titleBox.y).toBeGreaterThan(backBox.y + backBox.height);
+      expect(titleBox.x).toBeCloseTo(backBox.x, 0);
       expect(titleBox.y + titleBox.height / 2).toBeCloseTo(
         dayBox.y + dayBox.height / 2,
         0,
       );
+    }
     const filterBox = (await filterTrigger.boundingBox())!;
     const gap = filterBox.x - dayBox.x - dayBox.width;
     const shiftToFit = Math.max(
@@ -531,4 +543,95 @@ test("Today stays centered as time advances just after midnight", async ({
   await expect(
     timeline.getByRole("button", { name: "Next", exact: true }),
   ).toBeDisabled();
+});
+
+test("compact Summary fits the camera filters and reserves a usable Events viewport", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T01:25:00Z"));
+  await installPreview(page, 390, true, 720, { timezone: "America/Chicago" });
+  await page.evaluate(() => {
+    const fixture = (
+      window as unknown as {
+        previewFixture: {
+          hass: { callWS(message: Record<string, unknown>): Promise<unknown> };
+        };
+      }
+    ).previewFixture;
+    const callWS = fixture.hass.callWS;
+    fixture.hass.callWS = async (message) => {
+      if (
+        message.type !== "camera_optics/reviews/list" ||
+        message.summary_only !== true
+      )
+        return callWS(message);
+      const start = Date.parse("2026-12-20T01:20:00Z") / 1000;
+      return {
+        items: Array.from(
+          { length: message.entity_id === "camera.preview_1" ? 12 : 0 },
+          (_, index) => ({
+            id: `compact-${index}`,
+            start_time: start - index * 120,
+            end_time: start - index * 120 + 24,
+            classification: "detection",
+            labels: ["car"],
+            sub_labels: [],
+            zones: [],
+          }),
+        ),
+      };
+    };
+  });
+
+  await page.getByRole("button", { name: "Summary Page", exact: true }).click();
+  const summary = page.getByRole("region", { name: "Summary Page" });
+  const filters = summary.getByRole("group", { name: "Cameras" });
+  const cameraButtons = filters.getByRole("button");
+  await expect(cameraButtons).toHaveCount(8);
+  const sameLine = await cameraButtons.evaluateAll((buttons) =>
+    buttons.every(
+      (button) =>
+        button.getBoundingClientRect().top ===
+        buttons[0].getBoundingClientRect().top,
+    ),
+  );
+  expect(sameLine).toBe(true);
+  expect(
+    await filters.evaluate(
+      (element) => element.scrollWidth > element.clientWidth,
+    ),
+  ).toBe(true);
+  await cameraButtons.last().focus();
+  expect(
+    await filters.evaluate((element) => element.scrollLeft),
+  ).toBeGreaterThan(0);
+  await page.keyboard.press("Space");
+  await expect(cameraButtons.last()).toHaveAttribute("aria-pressed", "false");
+
+  const events = summary.getByRole("region", { name: "Events", exact: true });
+  const first = summary.getByRole("listitem").first();
+  await expect(first).toBeInViewport();
+  for (const row of [summary.locator(".selected-detail"), first]) {
+    const [name, time, duration] = await Promise.all(
+      [".detail strong", ".detail .time", ".duration"].map((selector) =>
+        row.locator(selector).boundingBox(),
+      ),
+    );
+    expect(time!.x).toBeGreaterThan(name!.x + name!.width);
+    expect(time!.y + time!.height).toBeCloseTo(
+      duration!.y + duration!.height,
+      0,
+    );
+  }
+  const allocation = await events.evaluate((element) => ({
+    visible: element.clientHeight,
+    scrollable: element.scrollHeight,
+  }));
+  expect(allocation.visible).toBeGreaterThanOrEqual(100);
+  expect(allocation.scrollable).toBeGreaterThan(allocation.visible);
+  await events.hover();
+  await page.mouse.wheel(0, 100);
+  await expect
+    .poll(() => events.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 });
