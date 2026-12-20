@@ -17,6 +17,7 @@ import {
   type TimelineMotionSample,
   type TimelineSpan,
 } from "./geometry";
+import { renderTimelineTicks, renderTimelineTimeMarkers } from "./time-markers";
 import { timelineStyles } from "./timeline.styles";
 
 export type { TimelineMotionSample, TimelineSpan } from "./geometry";
@@ -202,14 +203,11 @@ export class TimelineControl extends LitElement {
             style=${`top: ${timelineY(span.endTime, geometry)}px; height: ${((span.endTime - span.startTime) / geometry.duration) * geometry.height}px`}
           ></span>`,
       )}
-      ${ticks.map(
-        (timestamp) =>
-          html`<span
-            class="tick"
-            aria-hidden="true"
-            style=${`top: ${timelineY(timestamp, geometry)}px`}
-            >${this.formatTime(timestamp)}</span
-          >`,
+      ${renderTimelineTicks(
+        ticks,
+        (timestamp) => this.formatTime(timestamp),
+        (timestamp) => `${timelineY(timestamp, geometry)}px`,
+        "top",
       )}
       ${repeat(
         [...markerRows.values()],
@@ -242,19 +240,15 @@ export class TimelineControl extends LitElement {
             ></span>`,
         )}
       </div>
-      ${
+      ${renderTimelineTimeMarkers(
+        timeLabel,
         this.liveAvailable
-          ? html`<span
-              class="live-boundary"
-              aria-hidden="true"
-              style=${`top: ${timelineY(geometry.endTime, geometry)}px`}
-              >${this.liveLabel}</span
-            >`
-          : nothing
-      }
-      <div class="playhead" aria-hidden="true">
-        <span class="time">${timeLabel}</span>
-      </div>
+          ? {
+              position: `${timelineY(geometry.endTime, geometry)}px`,
+              label: this.liveLabel,
+            }
+          : undefined,
+      )}
     </div>`;
   }
 

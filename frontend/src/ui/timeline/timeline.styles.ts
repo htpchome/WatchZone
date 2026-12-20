@@ -1,6 +1,8 @@
 import { css } from "lit";
+import { timelineTimeMarkerStyles } from "./time-markers.styles";
 
 export const timelineStyles = css`
+  ${timelineTimeMarkerStyles}
   :host {
     display: block;
     block-size: 100%;
@@ -47,28 +49,6 @@ export const timelineStyles = css`
     inline-size: 0.25rem;
     background: var(--wzc-color-primary);
     min-block-size: 1px;
-  }
-
-  .tick {
-    position: absolute;
-    inset-inline-start: 0;
-    inline-size: 4.4rem;
-    transform: translateY(-50%);
-    color: var(--wzc-color-text-2);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-    text-align: end;
-    overflow-wrap: anywhere;
-  }
-
-  .tick::after {
-    content: "";
-    position: absolute;
-    inset-inline-start: 4.55rem;
-    inset-block-start: 50%;
-    inline-size: 0.65rem;
-    border-block-start: 1px solid var(--wzc-color-text-3);
   }
 
   .motion-area {
@@ -137,56 +117,5 @@ export const timelineStyles = css`
 
   .marker.alert .marker-icon svg {
     color: var(--wzc-badge-alert-color);
-  }
-
-  .live-boundary {
-    position: absolute;
-    inset-inline: 5.35rem 0.5rem;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    block-size: 3.5rem;
-    border: 1px solid var(--wzc-color-primary);
-    border-radius: var(--wzc-radius-medium);
-    background: color-mix(
-      in srgb,
-      var(--wzc-color-primary) 20%,
-      var(--wzc-color-surface)
-    );
-    color: var(--wzc-color-text-1);
-    font-size: var(--wzc-font-size-medium);
-    font-weight: var(--wzc-font-weight-semibold);
-    text-align: center;
-    transform: translateY(-100%);
-  }
-
-  .playhead {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline: 4.75rem 0.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    transform: translateY(-50%);
-    color: var(--wzc-color-primary);
-    pointer-events: none;
-  }
-
-  .playhead::before {
-    content: "";
-    flex: 1;
-    border-block-start: 2px solid currentColor;
-  }
-
-  .time {
-    padding: 0.2rem 0.4rem;
-    max-inline-size: 65%;
-    border-radius: 0.3rem;
-    background: var(--wzc-color-primary);
-    color: var(--wzc-color-text-reversed);
-    font-size: 0.9rem;
-    font-weight: var(--wzc-font-weight-semibold);
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
   }
 `;

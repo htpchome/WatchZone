@@ -1,20 +1,8 @@
+import { clamp } from "../../../ui/timeline/geometry";
 import type { SummaryActivity } from "./activity.controller";
 
 const HOUR = 3600;
 const ZOOM_WINDOWS = [24 * HOUR, 6 * HOUR, 3 * HOUR, HOUR, 1800, 900] as const;
-const TICK_INTERVALS = [
-  60,
-  120,
-  300,
-  600,
-  900,
-  1800,
-  HOUR,
-  2 * HOUR,
-  3 * HOUR,
-  6 * HOUR,
-  12 * HOUR,
-];
 const PIN_SPACING = 48;
 const PIN_GUTTER = 36;
 export const DEFAULT_ZOOM = 3;
@@ -30,34 +18,21 @@ export function timelineWindow(
   zoom: number,
   anchor: number,
   anchorFraction = 0.5,
+  now?: number,
 ): TimelineWindow {
+  const dayLength = day.end - day.start;
   const length =
     zoom === 0
-      ? day.end - day.start
-      : Math.min(day.end - day.start, ZOOM_WINDOWS[zoom]);
-  const start = Math.max(
-    day.start,
-    Math.min(day.end - length, anchor - length * anchorFraction),
+      ? Math.max(dayLength, 2 * ((now ?? day.start) - day.start))
+      : Math.min(dayLength, ZOOM_WINDOWS[zoom]);
+  const latest = now === undefined ? day.end - length : now - length / 2;
+  // Today always has space to the right of Now, even just after midnight.
+  const start = clamp(
+    anchor - length * anchorFraction,
+    Math.min(day.start, latest),
+    latest,
   );
   return { start, end: start + length };
-}
-
-export function ticksForWindow(
-  window: TimelineWindow,
-  width: number,
-  dayStart: number,
-): readonly number[] {
-  const span = window.end - window.start;
-  const minimum = span / Math.max(2, timelineTrackWidth(width) / 66);
-  const interval =
-    TICK_INTERVALS.find((candidate) => candidate >= minimum) ??
-    TICK_INTERVALS.at(-1)!;
-  const first =
-    dayStart + Math.ceil((window.start - dayStart) / interval) * interval;
-  return Array.from(
-    { length: Math.max(0, Math.floor((window.end - first) / interval) + 1) },
-    (_, index) => first + index * interval,
-  );
 }
 
 export function timelinePosition(
@@ -91,12 +66,13 @@ export function timelineMarkers(
   entries: readonly SummaryActivity[],
   window: TimelineWindow,
   width: number,
+  now = window.end,
 ) {
   const markers: Marker[] = [];
   const tails: Marker[] = [];
+  const end = Math.min(now, window.end);
   for (const entry of [...entries].reverse()) {
-    if (entry.start_time < window.start || entry.start_time > window.end)
-      continue;
+    if (entry.start_time < window.start || entry.start_time > end) continue;
     const position = timelinePosition(entry.start_time, window, width);
     const standalone =
       entry.classification === "alert" ||

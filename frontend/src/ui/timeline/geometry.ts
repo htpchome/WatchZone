@@ -75,9 +75,8 @@ export function visibleTimelineBounds(
   };
 }
 
-const TICK_STEPS = [
-  1, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600,
-];
+const MINUTE_TICK_STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200];
+const TICK_STEPS = [1, 5, 10, 30, ...MINUTE_TICK_STEPS, 21600];
 
 export function timelineTicks(
   geometry: TimelineGeometry,
@@ -87,10 +86,47 @@ export function timelineTicks(
   const step =
     TICK_STEPS.find((value) => value >= geometry.duration / divisions) ??
     Math.ceil(geometry.duration / (divisions * 3600)) * 3600;
+  return timelineTickValues(
+    bounds.startTime,
+    bounds.endTime,
+    step,
+    0,
+    divisions + 4,
+  );
+}
+
+const HORIZONTAL_TICK_STEPS = [...MINUTE_TICK_STEPS, 10800, 21600, 43200];
+
+/** Place time ticks on a civil-day grid and bound them to the visible rail. */
+export function horizontalTimelineTicks(
+  window: { readonly start: number; readonly end: number },
+  divisions: number,
+  dayStart: number,
+  cutoff: number,
+): readonly number[] {
+  const minimum = (window.end - window.start) / divisions;
+  const step =
+    HORIZONTAL_TICK_STEPS.find((candidate) => candidate >= minimum) ??
+    HORIZONTAL_TICK_STEPS.at(-1)!;
+  return timelineTickValues(
+    Math.max(dayStart, window.start),
+    Math.min(cutoff, window.end),
+    step,
+    dayStart,
+  );
+}
+
+function timelineTickValues(
+  start: number,
+  end: number,
+  step: number,
+  origin = 0,
+  limit = Infinity,
+): readonly number[] {
   const ticks: number[] = [];
   for (
-    let timestamp = Math.ceil(bounds.startTime / step) * step;
-    timestamp <= bounds.endTime && ticks.length < divisions + 4;
+    let timestamp = origin + Math.ceil((start - origin) / step) * step;
+    timestamp <= end && ticks.length < limit;
     timestamp += step
   )
     ticks.push(timestamp);

@@ -28,6 +28,7 @@
   "recovery.supported_settings_format": "Supported settings format",
   "camera.all": "All",
   "summary.title": "Summary Page",
+  "summary.now": "Now",
   "summary.empty": "No activity for this day.",
   "summary.no_matches": "No events match these filters.",
   "summary.events_near": "{count} events near {time}",

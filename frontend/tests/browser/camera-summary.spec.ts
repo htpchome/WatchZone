@@ -41,7 +41,7 @@ for (const width of [390, 1000]) {
     page,
     browserName,
   }) => {
-    await page.clock.setFixedTime(new Date("2026-12-20T02:00:00Z"));
+    await page.clock.setFixedTime(new Date("2026-12-20T01:25:00Z"));
     await installPreview(page, width, width === 390, 900, {
       timezone: "America/Chicago",
       groups: [
@@ -142,9 +142,23 @@ for (const width of [390, 1000]) {
     await expect(summary.locator(".header > button").first()).toHaveText(
       "Camera Preview",
     );
-    await expect(summary.locator(".day-bar wzc-activity-filter")).toHaveCount(
-      1,
+    const dayBar = summary.getByRole("group", { name: "Activity calendar" });
+    const dayControls = summary.locator(".day-controls");
+    const filterTrigger = dayBar.getByRole("button", { name: /filter/i });
+    const barBox = (await dayBar.boundingBox())!;
+    const dayBox = (await dayControls.boundingBox())!;
+    const filterBox = (await filterTrigger.boundingBox())!;
+    const gap = filterBox.x - dayBox.x - dayBox.width;
+    const shiftToFit = Math.max(
+      0,
+      (dayBox.width + 2 * (gap + filterBox.width) - barBox.width) / 2,
     );
+    expect(dayBox.x + dayBox.width / 2 + shiftToFit).toBeCloseTo(
+      barBox.x + barBox.width / 2,
+      0,
+    );
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(10);
     await expect(rows).toHaveCount(2);
     await expect(timeline.locator(".bubble")).toHaveCount(2);
     await expect(
@@ -162,6 +176,24 @@ for (const width of [390, 1000]) {
     await expect(timeline.locator(".tick").first()).toBeInViewport();
     const range = timeline.locator(".timeline-header .time");
     const initialRange = await range.textContent();
+    const nowLine = timeline.locator(".now-line");
+    await expect(nowLine).toHaveText("Now");
+    await expect(timeline.locator(".playhead-label")).toHaveText(
+      /Today · 7:20:00/,
+    );
+    const atCenter = async () =>
+      nowLine.evaluate((line) => {
+        const plot = line.parentElement!.getBoundingClientRect();
+        return (
+          Math.abs(
+            line.getBoundingClientRect().left - (plot.left + plot.width / 2),
+          ) < 1
+        );
+      });
+    expect(await atCenter()).toBe(true);
+    await expect(
+      timeline.getByRole("button", { name: "Next", exact: true }),
+    ).toBeDisabled();
     await timeline.getByRole("button", { name: "Zoom in" }).click();
     await expect(range).not.toHaveText(initialRange!);
     await expect(
@@ -237,17 +269,31 @@ for (const width of [390, 1000]) {
     await page.mouse.move(start.x + distance, start.y, { steps: 6 });
     await page.mouse.up();
     await expect(range).not.toHaveText(beforeDrag!);
+    await expect(
+      timeline.getByRole("button", { name: "Next", exact: true }),
+    ).toBeEnabled();
     if (browserName === "chromium" && width === 390) {
       const afterMouse = await range.textContent();
-      await touchDrag(page, start.x + distance, start.y, -distance, 0);
+      await touchDrag(page, start.x + distance, start.y, -distance - 20, 0);
       await expect(range).not.toHaveText(afterMouse!);
     }
 
+    if (
+      !(await timeline
+        .getByRole("button", { name: "Next", exact: true })
+        .isDisabled())
+    )
+      await summary.getByRole("button", { name: "Today", exact: true }).click();
+    expect(await atCenter()).toBe(true);
+    await expect(
+      timeline.getByRole("button", { name: "Next", exact: true }),
+    ).toBeDisabled();
     const calendar = summary.getByRole("group", { name: "Activity calendar" });
     await expect(calendar.getByRole("button", { name: "Next" })).toBeDisabled();
     await expect(calendar.locator("option")).toHaveCount(7);
     await calendar.getByRole("button", { name: "Prev", exact: true }).click();
     await expect(summary.getByText("No activity for this day.")).toBeVisible();
+    await expect(nowLine).toHaveCount(0);
     await calendar.getByRole("combobox").selectOption("2026-12-17");
     await expect(
       summary.getByRole("heading", { name: "Events (122)" }),
@@ -275,29 +321,32 @@ for (const width of [390, 1000]) {
     await timeline.locator(".cluster-events button").first().click();
     await expect(timeline.locator(".selected-detail")).toBeVisible();
     await expect(timeline.locator(".playhead")).toBeVisible();
-    const viewHeight = await summary.evaluate((view) => view.clientHeight);
-    expect(viewHeight).toBeLessThanOrEqual(900);
-    expect(await summary.evaluate((view) => view.scrollHeight)).toBeGreaterThan(
-      viewHeight,
+    const events = summary.getByRole("region", { name: "Events", exact: true });
+    const header = summary.getByRole("heading", { name: "Events (122)" });
+    const beforeScroll = await header.boundingBox();
+    expect(
+      await summary.evaluate((view) => view.clientHeight),
+    ).toBeLessThanOrEqual(900);
+    expect(await events.evaluate((list) => list.scrollHeight)).toBeGreaterThan(
+      await events.evaluate((list) => list.clientHeight),
     );
     if (browserName === "chromium" && width === 390) {
-      const bounds = (await plot.boundingBox())!;
-      const before = await range.textContent();
+      const bounds = (await events.boundingBox())!;
       await touchDrag(
         page,
         Math.round(bounds.x + bounds.width / 2),
-        Math.round(bounds.y + bounds.height - 6),
+        Math.round(bounds.y + bounds.height * 0.75),
         0,
-        -100,
+        -Math.min(100, Math.round(bounds.height / 2)),
       );
       await expect
-        .poll(() => summary.evaluate((view) => view.scrollTop))
+        .poll(() => events.evaluate((list) => list.scrollTop))
         .toBeGreaterThan(0);
-      await expect(range).toHaveText(before!);
     }
     await rows.last().scrollIntoViewIfNeeded();
     await expect(rows.last()).toBeInViewport();
-    expect(await summary.evaluate((view) => view.scrollTop)).toBeGreaterThan(0);
+    expect(await events.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+    expect((await header.boundingBox())!.y).toBeCloseTo(beforeScroll!.y, 0);
     await summary.getByRole("button", { name: "Today", exact: true }).click();
     await expect(rows).toHaveCount(2);
     const requests = await page.evaluate(
@@ -322,3 +371,31 @@ for (const width of [390, 1000]) {
     await expect(summary).toHaveCount(0);
   });
 }
+
+test("Today stays centered as time advances just after midnight", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-20T06:01:00Z") });
+  await installPreview(page, 390, true, 900, { timezone: "America/Chicago" });
+  await page
+    .locator("wzc-camera-preview")
+    .getByRole("button", { name: "Summary Page" })
+    .click();
+  const timeline = page.getByRole("region", { name: "Timeline" });
+  const now = timeline.locator(".now-line");
+  const label = timeline.locator(".playhead-label");
+  await expect(label).toHaveText(/Today · 12:01:/);
+  await page.clock.fastForward(60_000);
+  await expect(label).toHaveText(/Today · 12:02:/);
+  expect(
+    await now.evaluate((line) => {
+      const plot = line.parentElement!.getBoundingClientRect();
+      return Math.abs(
+        line.getBoundingClientRect().left - (plot.left + plot.width / 2),
+      );
+    }),
+  ).toBeLessThan(1);
+  await expect(
+    timeline.getByRole("button", { name: "Next", exact: true }),
+  ).toBeDisabled();
+});

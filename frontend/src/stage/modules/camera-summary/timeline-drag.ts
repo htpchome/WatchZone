@@ -42,7 +42,7 @@ export class TimelineDrag {
     return pointer.center - dx * pointer.secondsPerPixel;
   }
 
-  public end(event?: PointerEvent): void {
+  public readonly end = (event?: PointerEvent): void => {
     const pointer = this._pointer;
     if (!pointer || (event && event.pointerId !== pointer.id)) return;
     if (event?.type === "lostpointercapture" && event.target !== pointer.target)
@@ -50,10 +50,10 @@ export class TimelineDrag {
     this._pointer = undefined;
     if (pointer.target.hasPointerCapture(pointer.id))
       pointer.target.releasePointerCapture(pointer.id);
-  }
+  };
 
-  public leave(event: PointerEvent): void {
+  public readonly leave = (event: PointerEvent): void => {
     if (!this._pointer?.target.hasPointerCapture(event.pointerId))
       this.end(event);
-  }
+  };
 }

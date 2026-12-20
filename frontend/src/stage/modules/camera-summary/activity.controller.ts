@@ -79,11 +79,7 @@ export class SummaryActivityController implements ReactiveController {
     this._enqueue(cameras);
   }
 
-  public get loading(): boolean {
-    return this._day?.cameras.some(({ pending }) => pending) ?? false;
-  }
-
-  public status(hidden: ReadonlySet<string>) {
+  public status(hidden?: ReadonlySet<string>) {
     const cameras = this._visibleCameras(hidden);
     return {
       loading: cameras.some(({ pending }) => pending),
@@ -102,10 +98,11 @@ export class SummaryActivityController implements ReactiveController {
     this._enqueue(this._visibleCameras(hidden).filter(({ failed }) => failed));
   }
 
-  private _visibleCameras(hidden: ReadonlySet<string>): CameraWindow[] {
-    return (
-      this._day?.cameras.filter(({ entityId }) => !hidden.has(entityId)) ?? []
-    );
+  private _visibleCameras(hidden?: ReadonlySet<string>): CameraWindow[] {
+    const cameras = this._day?.cameras ?? [];
+    return hidden?.size
+      ? cameras.filter(({ entityId }) => !hidden.has(entityId))
+      : cameras;
   }
 
   private _enqueue(windows: readonly CameraWindow[]): void {

@@ -1,10 +1,11 @@
-import { html, LitElement } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { adjacentDate } from "../core/civil-day";
 import { DAY_STEPPER_CHANGE_EVENT, DAY_STEPPER_TAG } from "../core/constants";
 import { formatHomeAssistantDateKey } from "../core/date-time";
 import type { HomeAssistantLocale } from "../core/home-assistant";
 import { englishLocalize, type LocalizeFunction } from "../core/localization";
+import { renderOutlinedButton } from "./controls/outlined-button";
 import { dayStepperStyles } from "./day-stepper.styles";
 import { renderIcon } from "./icons";
 
@@ -17,6 +18,8 @@ export class DayStepper extends LitElement {
   static properties = {
     value: { type: String },
     max: { type: String },
+    toolbar: { type: Boolean, reflect: true },
+    atToday: { attribute: false },
     locale: { attribute: false },
     localize: { attribute: false },
   };
@@ -24,6 +27,8 @@ export class DayStepper extends LitElement {
 
   public value = "";
   public max = "";
+  public toolbar = false;
+  public atToday = false;
   public locale?: HomeAssistantLocale;
   public localize: LocalizeFunction = englishLocalize;
 
@@ -35,7 +40,7 @@ export class DayStepper extends LitElement {
       adjacentDate(end, -index),
     );
     const t = this.localize;
-    return html`<div class="stepper">
+    const stepper = html`<div class="stepper">
       <button
         type="button"
         aria-label=${t("navigation.previous")}
@@ -59,10 +64,21 @@ export class DayStepper extends LitElement {
         ${renderIcon("chevronRight")}
       </button>
     </div>`;
+    return this.toolbar
+      ? html`<div class="day-controls">
+            ${stepper}
+            ${this.max ? renderOutlinedButton(t("picker.today"), () => this._select(this.max, true), { disabled: this.atToday }) : nothing}
+          </div>
+          <div class="trailing"><slot></slot></div>`
+      : stepper;
   }
 
-  private _select(value: string): void {
-    if (!value || value === this.value || (this.max && value > this.max))
+  private _select(value: string, repeat = false): void {
+    if (
+      !value ||
+      (!repeat && value === this.value) ||
+      (this.max && value > this.max)
+    )
       return;
     this.value = value;
     this.dispatchEvent(

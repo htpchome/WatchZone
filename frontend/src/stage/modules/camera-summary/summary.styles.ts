@@ -1,9 +1,11 @@
 import { css } from "lit";
+import { timelineTimeMarkerStyles } from "../../../ui/timeline/time-markers.styles";
 import { outlinedButtonStyles } from "../../../ui/controls/outlined-button.styles";
 import { responsiveWidths } from "../../../styles/responsive-widths";
 
 export const summaryStyles = css`
   ${outlinedButtonStyles}
+  ${timelineTimeMarkerStyles}
   :host {
     display: block;
     block-size: 100%;
@@ -14,22 +16,24 @@ export const summaryStyles = css`
     container-type: inline-size;
   }
 
-  section {
+  section,
+  .event-scroll {
     display: grid;
+    overscroll-behavior: contain;
+    gap: 0.85rem;
+  }
+
+  section {
     box-sizing: border-box;
-    align-content: start;
+    grid-template-rows: auto auto minmax(0, auto) auto minmax(2.75rem, 1fr);
     block-size: 100%;
     max-block-size: var(--wzc-summary-max-block-size, 36rem);
     min-block-size: 0;
     overflow: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    gap: 0.85rem;
     padding: 0.65rem;
   }
 
   .header,
-  .day-bar,
   .list-header,
   .timeline-header {
     display: flex;
@@ -49,9 +53,13 @@ export const summaryStyles = css`
     gap: 0.35rem;
   }
 
-  .day-bar {
-    flex-wrap: wrap;
-    justify-content: center;
+  wzc-activity-filter {
+    margin-inline-start: 0;
+  }
+
+  .event-scroll {
+    align-content: start;
+    overflow-y: auto;
   }
 
   h2,
@@ -92,6 +100,13 @@ export const summaryStyles = css`
     inline-size: 1rem;
     block-size: 1rem;
     flex: none;
+  }
+
+  .timeline,
+  .plot {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
   }
 
   .timeline {
@@ -155,7 +170,8 @@ export const summaryStyles = css`
     --wzc-summary-lane-size: max(40px, calc(2.25rem + 4px));
     position: relative;
     direction: ltr;
-    padding-block-end: 1.65rem;
+    padding-block: 1.5rem 1.65rem;
+    min-block-size: calc(10px + var(--wzc-summary-lane-size));
     margin-inline: 0.3rem;
     font-variant-numeric: tabular-nums;
     touch-action: pan-y pinch-zoom;
@@ -178,35 +194,6 @@ export const summaryStyles = css`
     cursor: grabbing;
   }
 
-  .ruler {
-    position: absolute;
-    inset: auto 0 1.65rem;
-    border-block-start: 1px solid var(--wzc-color-border-control);
-  }
-
-  .tick,
-  .playhead {
-    position: absolute;
-    inset-block: 0 1.65rem;
-    border-inline-start: 1px solid var(--wzc-color-border);
-    pointer-events: none;
-  }
-
-  .tick span {
-    position: absolute;
-    inset-block-start: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    padding-block-start: 0.25rem;
-    color: var(--wzc-color-text-2);
-    font-size: var(--wzc-font-size-small);
-    white-space: nowrap;
-  }
-
-  .playhead {
-    border-inline-start: 2px solid var(--wzc-color-primary);
-  }
-
   .selection {
     background: var(--wzc-color-surface);
     border-block-start: 1px solid var(--wzc-color-border);
@@ -215,17 +202,17 @@ export const summaryStyles = css`
     padding: 0.35rem 0.55rem;
   }
 
+  .cluster-events,
+  .selection h3 {
+    padding: 0.35rem;
+  }
+
   .cluster-events {
     display: flex;
     gap: 0.35rem;
     flex-wrap: wrap;
     max-block-size: 12rem;
     overflow: auto;
-    padding: 0.35rem;
-  }
-
-  .selection h3 {
-    padding: 0.35rem;
   }
 
   .bubble[data-classification="alert"] {
@@ -279,7 +266,6 @@ export const summaryStyles = css`
 
   .events {
     display: grid;
-    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;

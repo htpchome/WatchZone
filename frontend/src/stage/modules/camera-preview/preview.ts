@@ -1,3 +1,4 @@
+import { renderOutlinedButton } from "../../../ui/controls/outlined-button";
 import { activityClassificationModeIncludes } from "../../activity/classification";
 import {
   cameraLabel,
@@ -189,13 +190,11 @@ export class CameraPreviewModule extends LitElement {
         }
         ${
           this.navigation?.openSummary && cameras.length
-            ? html`<button
-                class="wzc-outlined-button"
-                type="button"
-                @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
-              >
-                ${this.localize("summary.title")}
-              </button>`
+            ? renderOutlinedButton(this.localize("summary.title"), () =>
+                this.navigation?.openSummary?.(
+                  cameras.map(({ entity_id }) => entity_id),
+                ),
+              )
             : nothing
         }
         </div>

@@ -32,8 +32,9 @@ import { activityMediaTitle } from "../../core/activity-media";
 import type { BadgeVariant } from "../badge";
 import {
   activityBadgePresentations,
+  capitalizeActivityLabels,
   capitalizeBadgeText,
-  type ActivityBadgePresentation,
+  renderActivityBadge,
 } from "./badge-presentations";
 import "../badge";
 import "./media-day-header";
@@ -869,9 +870,7 @@ export class ActivityList extends LitElement {
     if (!cameraLabel && objectLabels.length === 0 && !typeBadge) return null;
     const badges = activityBadgePresentations(
       cameraLabel,
-      objectLabels.map((label) =>
-        capitalizeBadgeText(label, this.locale?.language),
-      ),
+      capitalizeActivityLabels(objectLabels, this.locale?.language),
       typeBadge
         ? {
             label: capitalizeBadgeText(typeBadge.label, this.locale?.language),
@@ -880,7 +879,7 @@ export class ActivityList extends LitElement {
         : undefined,
     );
     return html`<div class="badges">
-      ${badges.map((badge, index) => this._renderBadge(badge, index))}
+      ${badges.map(renderActivityBadge)}
       <wzc-badge
         class="badge-summary"
         hidden
@@ -889,24 +888,6 @@ export class ActivityList extends LitElement {
         variant="neutral"
       ></wzc-badge>
     </div>`;
-  }
-
-  private _renderBadge(badge: ActivityBadgePresentation, index: number) {
-    return badge.variant
-      ? html`<wzc-badge
-          data-badge-index=${index}
-          shape="pill"
-          size="small"
-          variant=${badge.variant}
-          >${badge.label}</wzc-badge
-        >`
-      : html`<wzc-badge
-          color=${badge.color ?? "neutral"}
-          data-badge-index=${index}
-          shape="pill"
-          size="small"
-          >${badge.label}</wzc-badge
-        >`;
   }
 
   private _scheduleBadgeLayout(): void {
