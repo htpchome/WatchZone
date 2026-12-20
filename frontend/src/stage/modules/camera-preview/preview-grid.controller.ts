@@ -16,7 +16,7 @@ export function previewGridProfile(width: number) {
   return {
     key: extraWide ? "extraWide" : "wide",
     defaultColumns: extraWide ? 4 : 3,
-    maxColumns: 5,
+    maxColumns: 8,
     toggle: false,
   } as const;
 }

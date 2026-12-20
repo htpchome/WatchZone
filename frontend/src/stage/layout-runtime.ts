@@ -319,10 +319,6 @@ export class LayoutRuntime implements ReactiveController {
     return id ? this.#catalog?.get(id) : undefined;
   }
 
-  #activeStageId(): string | undefined {
-    return this.#activeStageIds[this.#flowName];
-  }
-
   #syncActiveVariant(): void {
     const preview = this.#findPage(CAMERA_PREVIEW_MODULE_TYPE);
     this.#stageNavigation = {

@@ -195,3 +195,8 @@ export interface RecordedMediaCameraAnchor extends HTMLElement {
     readonly resized: boolean;
   }): void;
 }
+
+/** Card-owned column boundary for a drawer beside the Activity panel. */
+export interface RecordedMediaDrawerAnchor extends HTMLElement {
+  getRecordedMediaDrawerAnchor?(): HTMLElement | null;
+}

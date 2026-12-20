@@ -569,6 +569,12 @@ export class DashboardCard extends LitElement {
     return rect;
   }
 
+  public getRecordedMediaDrawerAnchor(): HTMLElement | null {
+    return this.renderRoot.querySelector(
+      `[data-layout-node$="landscape-layout-root"][data-stage-variant="default"] ${CAMERA_TAG}`,
+    );
+  }
+
   private _syncLayout(config: CardConfig): void {
     if (!stageCatalog) {
       this._layoutLoad ??= import("../stage/built-in-stages/catalog")

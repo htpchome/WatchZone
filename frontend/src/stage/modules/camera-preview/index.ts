@@ -61,6 +61,7 @@ export const moduleDefinition: ModuleDefinition<
     preview.selection = context.cameraSelection;
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;
+    preview.snapshotOnly = context.preview === true;
     preview.placeableId = context.placeableId;
     preview.horizontalLights = context.stagePresentation === "wide-short";
   },

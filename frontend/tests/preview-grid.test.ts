@@ -15,10 +15,10 @@ describe("Preview container column policy", () => {
     [768, 2, 3, false],
     [769, 2, 3, false],
     [1023, 2, 3, false],
-    [1024, 3, 5, false],
-    [1279, 3, 5, false],
-    [1280, 4, 5, false],
-    [1920, 4, 5, false],
+    [1024, 3, 8, false],
+    [1279, 3, 8, false],
+    [1280, 4, 8, false],
+    [1920, 4, 8, false],
   ] as const)(
     "uses the requested limits at %ipx",
     (width, defaultColumns, maxColumns, toggle) => {
@@ -54,7 +54,7 @@ describe("Preview container column policy", () => {
     grid.hostConnected();
     expect(grid.columns).toBe(3);
     grid.setColumns(99);
-    expect(grid.columns).toBe(5);
+    expect(grid.columns).toBe(8);
     const measure = (width: number) =>
       resize?.(
         [{ contentRect: { width } } as ResizeObserverEntry],
@@ -75,7 +75,7 @@ describe("Preview container column policy", () => {
     measure(481);
     expect(grid.columns).toBe(3);
     measure(1024);
-    expect(grid.columns).toBe(5);
+    expect(grid.columns).toBe(8);
     grid.hostDisconnected();
     expect(disconnect).toHaveBeenCalledOnce();
   });

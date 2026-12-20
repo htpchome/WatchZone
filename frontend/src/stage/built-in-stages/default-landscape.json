@@ -12,7 +12,7 @@
           {
             "grid": {
               "column": 1,
-              "columnSpan": 8,
+              "columnSpan": 1,
               "row": 1,
               "rowSpan": 1
             },
@@ -98,8 +98,8 @@
           },
           {
             "grid": {
-              "column": 9,
-              "columnSpan": 4,
+              "column": 2,
+              "columnSpan": 1,
               "row": 1,
               "rowSpan": 1
             },
@@ -303,7 +303,7 @@
           {
             "grid": {
               "column": 1,
-              "columnSpan": 12,
+              "columnSpan": 2,
               "row": 2,
               "rowSpan": 1
             },
@@ -318,7 +318,7 @@
             }
           }
         ],
-        "columns": 12,
+        "columns": 2,
         "id": "landscape-layout-root",
         "kind": "container",
         "rows": ["content", "fraction"]

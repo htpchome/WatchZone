@@ -5,6 +5,12 @@ import { boundedActivityStyles } from "../layout-runtime.styles";
 export const landscapeStageStyles = css`
   /* Reserve a complete preview row, including its metadata and padding. */
   .stage-grid[data-layout-node$="landscape-layout-root"][data-stage-variant="default"] {
+    --wzc-landscape-camera-preferred-inline-size: calc(
+      (200cqi - var(--wzc-stage-module-gap)) / 3
+    );
+    grid-template-columns:
+      var(--wzc-landscape-camera-preferred-inline-size)
+      minmax(0, 1fr);
     --wzc-landscape-preview-columns: 4;
     --wzc-landscape-preview-row-size: calc(
       (
@@ -71,6 +77,21 @@ export const landscapeStageStyles = css`
     ) {
     --wzc-landscape-preview-columns: 5;
   }
+  .stage-grid[data-layout-node$="landscape-layout-root"]:has(
+      [data-preview-columns="6"]
+    ) {
+    --wzc-landscape-preview-columns: 6;
+  }
+  .stage-grid[data-layout-node$="landscape-layout-root"]:has(
+      [data-preview-columns="7"]
+    ) {
+    --wzc-landscape-preview-columns: 7;
+  }
+  .stage-grid[data-layout-node$="landscape-layout-root"]:has(
+      [data-preview-columns="8"]
+    ) {
+    --wzc-landscape-preview-columns: 8;
+  }
 
   /* Fit this composition to HA's measured allocation before sizing its rows. */
   :host(.height-mode-fit-viewport)
@@ -122,6 +143,16 @@ export const landscapeStageStyles = css`
         ) -
         2 * var(--wzc-stage-module-gap)
     );
+    /* Let Activity absorb width that the camera cannot use at its aspect ratio. */
+    grid-template-columns:
+      min(
+        var(--wzc-landscape-camera-preferred-inline-size),
+        calc(
+          var(--wzc-landscape-camera-max-block-size) *
+            (var(--wzc-camera-stage-aspect-ratio))
+        )
+      )
+      minmax(0, 1fr);
   }
 
   [data-layout-node$="landscape-layout-root"][data-stage-variant="default"]

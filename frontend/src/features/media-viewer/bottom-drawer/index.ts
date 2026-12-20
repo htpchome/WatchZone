@@ -14,6 +14,7 @@ import {
 } from "../../../core/localization";
 import type {
   RecordedMediaDimensions,
+  RecordedMediaDrawerAnchor,
   RecordedMediaInitialGeometry,
   RecordedMediaRequest,
 } from "../../../core/recorded-media";
@@ -81,6 +82,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
   private readonly _content = new RecordedMediaDialogContent(this);
   private _dragFrame?: number;
   private _expanded = false;
+  private _cameraAnchor?: HTMLElement;
+  private _cameraAnchorResize?: ResizeObserver;
   private _gesture?: DrawerGesture;
   private _mediaResizeBoundary?: number;
   private _mediaResizeChromeHeight?: number;
@@ -381,23 +384,42 @@ export class RecordedMediaBottomDrawer extends LitElement {
     const viewportHeight = viewport?.height ?? window.innerHeight;
     this._phoneLandscape =
       CLIENT_PROFILE.isPhone && viewportWidth > viewportHeight;
-    const cardRect = this._layer.ownerCard?.getBoundingClientRect();
+    const card = this._layer.ownerCard as RecordedMediaDrawerAnchor | undefined;
+    const camera = CLIENT_PROFILE.isPhone
+      ? undefined
+      : (card?.getRecordedMediaDrawerAnchor?.() ?? undefined);
+    if (camera !== this._cameraAnchor) {
+      this._cameraAnchorResize?.disconnect();
+      this._cameraAnchor = camera;
+      if (camera && typeof ResizeObserver !== "undefined") {
+        this._cameraAnchorResize ??= new ResizeObserver(this._syncGeometry);
+        this._cameraAnchorResize.observe(camera);
+      }
+    }
+    const cameraRect = camera?.getBoundingClientRect();
+    const anchorRect = cameraRect?.width ? cameraRect : undefined;
+    const cardRect = card?.getBoundingClientRect();
     if (CLIENT_PROFILE.isPhone && viewportWidth <= viewportHeight)
       this._portraitWidth = viewportWidth;
     const desiredWidth = CLIENT_PROFILE.isPhone
       ? (this._portraitWidth ?? Math.min(viewportWidth, viewportHeight))
-      : this._expanded
-        ? RESPONSIVE_WIDTHS.extraWide
-        : Math.max(cardRect?.width ?? viewportWidth, RESPONSIVE_WIDTHS.medium);
+      : (anchorRect?.width ??
+        (this._expanded
+          ? RESPONSIVE_WIDTHS.extraWide
+          : Math.max(
+              cardRect?.width ?? viewportWidth,
+              RESPONSIVE_WIDTHS.medium,
+            )));
     const width = Math.min(desiredWidth, viewportWidth);
-    const desiredLeft = cardRect
-      ? cardRect.left + (cardRect.width - width) / 2
-      : viewportLeft;
+    const desiredLeft =
+      anchorRect?.left ??
+      (cardRect ? cardRect.left + (cardRect.width - width) / 2 : viewportLeft);
     const left = Math.min(
       Math.max(viewportLeft, desiredLeft),
       viewportLeft + viewportWidth - width,
     );
     dialog.style.inlineSize = `${width}px`;
+    dialog.style.minInlineSize = anchorRect ? "0" : "";
     dialog.style.left = `${left}px`;
     dialog.style.setProperty(
       "--wzc-recorded-media-drawer-viewport-height",
@@ -430,6 +452,8 @@ export class RecordedMediaBottomDrawer extends LitElement {
 
   private _dismiss(): void {
     this._layer.deactivate();
+    this._cameraAnchorResize?.disconnect();
+    this._cameraAnchor = undefined;
     const dialog = this._dialog();
     const presentation = this._presentation;
     this._presentation = undefined;
@@ -523,7 +547,7 @@ export class RecordedMediaBottomDrawer extends LitElement {
 
   private readonly _toggleExpandedWidth = (event: MouseEvent): void => {
     event.preventDefault();
-    if (CLIENT_PROFILE.isPhone) return;
+    if (CLIENT_PROFILE.isPhone || this._cameraAnchor) return;
     this._expanded = !this._expanded;
     this._syncGeometry();
   };

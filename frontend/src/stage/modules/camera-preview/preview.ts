@@ -6,7 +6,6 @@ import {
 import { cameraPresentationItems } from "../../../core/camera-groups";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import { renderIcon } from "../../../ui/icons";
 import { syncHomeAssistantButtonPopup } from "../../../ui/controls/ha-button-popup";
@@ -71,6 +70,7 @@ export class CameraPreviewModule extends LitElement {
     placeableId: { attribute: false },
     localize: { attribute: false },
     horizontalLights: { attribute: false },
+    snapshotOnly: { attribute: false },
     _groupMenuOpen: { state: true },
     _refreshRevision: { state: true },
   };
@@ -92,6 +92,7 @@ export class CameraPreviewModule extends LitElement {
   public placeableId = "";
   public localize: LocalizeFunction = englishLocalize;
   public horizontalLights = false;
+  public snapshotOnly = false;
   private readonly _grid = new PreviewGridController(this);
   private _groupMenuOpen = false;
   private readonly _toasts = new ToastManager(this);
@@ -218,10 +219,6 @@ export class CameraPreviewModule extends LitElement {
                             aria-haspopup="dialog"
                             aria-expanded=${this._groupMenuOpen}
                             aria-controls="preview-group-picker"
-                            ${ref((trigger) => {
-                              if (trigger instanceof HTMLElement)
-                                void syncHomeAssistantButtonPopup(trigger);
-                            })}
                             @click=${() => {
                               this._groupMenuOpen = !this._groupMenuOpen;
                               if (this._groupMenuOpen)
@@ -285,6 +282,7 @@ export class CameraPreviewModule extends LitElement {
             );
             // A retained video element can only be attached to one surface.
             const live =
+              !this.snapshotOnly &&
               (!embedded ||
                 (!!this._focusedEntityIds?.length &&
                   !this._focusedEntityIds.includes(camera.entity_id))) &&
@@ -359,6 +357,9 @@ export class CameraPreviewModule extends LitElement {
 
   protected updated(): void {
     if (!this.isConnected) return;
+    const trigger =
+      this.renderRoot.querySelector<HTMLElement>(".group-trigger");
+    if (trigger) void syncHomeAssistantButtonPopup(trigger);
     if (this.config.targetModuleId) {
       this.dataset.previewColumns = String(this._grid.columns);
       this.toggleAttribute(

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { RecordedMediaRequest } from "../../src/core/recorded-media";
 import { installPreview } from "./preview-fixture";
 
 for (const view of ["sections", "panel"] as const) {
@@ -131,6 +132,30 @@ for (const view of ["sections", "panel"] as const) {
         .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
         .toBe(960);
 
+      const activity = card.locator('[data-layout-node$="activity-surface"]');
+      const cameraAspectError = async () => {
+        const frame = (await camera.boundingBox())!;
+        return Math.abs(frame.width - (frame.height * 16) / 9);
+      };
+      await expect.poll(cameraAspectError).toBeLessThanOrEqual(1);
+      const fittedWidth = (await camera.boundingBox())!.width;
+      const activityWidth = (await activity.boundingBox())!.width;
+      await page.setViewportSize({ width: 2230, height: 960 });
+      await expect
+        .poll(async () => (await activity.boundingBox())!.width)
+        .toBeGreaterThan(activityWidth + 180);
+      await expect
+        .poll(async () => (await camera.boundingBox())!.width)
+        .toBeLessThanOrEqual(fittedWidth + 1);
+      await expect.poll(cameraAspectError).toBeLessThanOrEqual(1);
+      await expect
+        .poll(() =>
+          preview.evaluate(
+            (element) => element.scrollHeight - element.clientHeight,
+          ),
+        )
+        .toBe(0);
+
       await card.evaluate((element) => {
         const { config } = (
           window as unknown as {
@@ -217,6 +242,27 @@ test("Landscape Full Stage places Activity beside the camera and camera previews
     "data-preview-columns",
     "4",
   );
+  const moreColumns = preview.getByRole("button", { name: "More columns" });
+  const fewerColumns = preview.getByRole("button", { name: "Fewer columns" });
+  for (let columns = 4; columns < 8; columns++) await moreColumns.click();
+  await expect(moreColumns).toBeDisabled();
+  await expect
+    .poll(() =>
+      stage.evaluate((element) =>
+        getComputedStyle(element)
+          .getPropertyValue("--wzc-landscape-preview-columns")
+          .trim(),
+      ),
+    )
+    .toBe("8");
+  await expect
+    .poll(() =>
+      preview
+        .locator(".tiles")
+        .evaluate((element) => element.scrollHeight - element.clientHeight),
+    )
+    .toBe(0);
+  for (let columns = 8; columns > 4; columns--) await fewerColumns.click();
 
   const cameraBounds = (await camera.boundingBox())!;
   const navigationBounds = (await navigation.boundingBox())!;
@@ -415,4 +461,94 @@ test("Landscape tiles show activity without taking the focused camera's live ses
   await expect(
     page.locator(".swiper-slide-active .fallback-host video"),
   ).toBeAttached();
+});
+
+test("The card editor uses snapshots for embedded and standalone Preview cameras", async ({
+  page,
+}) => {
+  await installPreview(page, 1440, false, 1080, {
+    stageFlow: {
+      default: ["default-landscape-stage", "default-preview-stage"],
+      phone: ["default-mobile-stage", "default-preview-stage"],
+    },
+  });
+  const card = page.locator("camera-optics-card");
+  await card.evaluate((element) => {
+    const previewCard = element as HTMLElement & {
+      preview: boolean;
+      setConfig(config: unknown): void;
+    };
+    const { config } = (
+      window as unknown as {
+        previewFixture: { config: Record<string, unknown> };
+      }
+    ).previewFixture;
+    previewCard.preview = true;
+    previewCard.setConfig({ ...config, preview_page: { live: "always" } });
+  });
+
+  const tile = card.locator(
+    'wzc-camera-preview [data-entity-id="camera.preview_3"]',
+  );
+  await expect(tile).toHaveJSProperty("live", false);
+  await expect(tile.locator("img.poster")).toBeVisible();
+  await card.getByRole("tab", { name: "All", exact: true }).click();
+  await expect(
+    card.locator('[data-stage-design="wzc:default-preview-stage"]'),
+  ).toBeVisible();
+  await expect(tile).toHaveJSProperty("live", false);
+  await expect(tile.locator("img.poster")).toBeVisible();
+});
+
+test("Landscape recorded media drawer follows the camera column width", async ({
+  page,
+}) => {
+  await installPreview(page, 1440, false, 1080, {
+    stageFlow: {
+      default: ["default-landscape-stage"],
+      phone: ["default-mobile-stage"],
+    },
+  });
+  const camera = page.locator("wzc-camera");
+  const activity = page.locator('[data-layout-node$="activity-surface"]');
+  await expect(camera).toBeVisible();
+  await activity.evaluate((element) => {
+    element.dispatchEvent(
+      new CustomEvent("wzc-recorded-media-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id: "landscape-review",
+          kind: "snapshot",
+          presentation: "review",
+          preferredTransport: "file",
+          sources: [],
+          posterUrl: "/preview-still.svg",
+          playerOverride: "bottom_drawer",
+          title: "Landscape review",
+        } satisfies RecordedMediaRequest,
+      }),
+    );
+  });
+  const drawer = page.locator("wzc-recorded-media-bottom-drawer dialog");
+  await expect(drawer).toBeVisible();
+  const matchCameraWidth = async () => {
+    await expect
+      .poll(async () => {
+        const frame = (await camera.boundingBox())!;
+        const dialog = (await drawer.boundingBox())!;
+        return Math.max(
+          Math.abs(frame.x - dialog.x),
+          Math.abs(frame.width - dialog.width),
+        );
+      })
+      .toBeLessThanOrEqual(1);
+    const dialog = (await drawer.boundingBox())!;
+    expect(dialog.x + dialog.width).toBeLessThan(
+      (await activity.boundingBox())!.x,
+    );
+  };
+  await matchCameraWidth();
+  await page.setViewportSize({ width: 1200, height: 1080 });
+  await matchCameraWidth();
 });
