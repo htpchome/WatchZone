@@ -282,10 +282,18 @@ export class CameraSummary extends LitElement {
     );
     return html`<section aria-label=${t("summary.title")}>
       <header class="header">
-        ${renderOutlinedButton(
-          html`${renderIcon("arrowLeft")} ${t("preview.title")}`,
-          () => this.navigation?.openPreview(),
-        )}
+        <ha-button
+          type="button"
+          appearance="accent"
+          variant="brand"
+          size="s"
+          @click=${() => this.navigation?.openPreview()}
+        >
+          <span slot="start" aria-hidden="true"
+            >${renderIcon("arrowLeft")}</span
+          >
+          ${t("preview.title")}
+        </ha-button>
         <h2>
           <ha-icon
             icon="mdi:timeline-clock-outline"

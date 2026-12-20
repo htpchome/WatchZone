@@ -1,11 +1,9 @@
 import { css } from "lit";
 import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
-import { outlinedButtonStyles } from "../../../ui/controls/outlined-button.styles";
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const cameraPreviewStyles = css`
   ${toolbarIconButtonStyles}
-  ${outlinedButtonStyles}
   ${anchoredPopoverSurfaceStyles}
   :host {
     position: relative;
@@ -55,17 +53,8 @@ export const cameraPreviewStyles = css`
     max-inline-size: 100%;
   }
 
-  .group-trigger span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .group-trigger::part(label) {
     white-space: nowrap;
-  }
-
-  .group-trigger svg {
-    inline-size: 1rem;
-    block-size: 1rem;
-    flex: none;
   }
 
   .group-popover .group-options::part(container) {

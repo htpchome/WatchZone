@@ -44,9 +44,13 @@ for (const phone of [false, true])
     const preview = page.locator("wzc-camera-preview");
     const first = preview.locator('[data-entity-id="camera.preview_1"]');
     await first.evaluate((tile) => tile.setAttribute("data-preserved", "yes"));
-    await preview
-      .getByRole("button", { name: "All cameras", exact: true })
-      .click();
+    const trigger = preview.getByRole("button", {
+      name: "All cameras",
+      exact: true,
+    });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
     const picker = preview.getByRole("dialog", { name: "Choose camera group" });
     await expect(picker).toBeVisible();
     await picker
@@ -54,9 +58,8 @@ for (const phone of [false, true])
       .focus();
     await page.keyboard.press("Escape");
     await expect(picker).toHaveCount(0);
-    await expect(
-      preview.getByRole("button", { name: "All cameras", exact: true }),
-    ).toBeFocused();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await preview
       .getByRole("button", { name: "All cameras", exact: true })
       .click();

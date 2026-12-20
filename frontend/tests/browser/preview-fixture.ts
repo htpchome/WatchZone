@@ -19,6 +19,38 @@ export async function installPreview(
     cameraGroups?: readonly string[] | null;
   } = {},
 ) {
+  await page.addInitScript(() => {
+    if (customElements.get("ha-button")) return;
+    customElements.define(
+      "ha-button",
+      class extends HTMLElement {
+        private readonly _button: HTMLButtonElement;
+
+        constructor() {
+          super();
+          const root = this.attachShadow({
+            mode: "open",
+            delegatesFocus: true,
+          });
+          root.innerHTML = `
+          <style>
+            :host { display: inline-flex; min-inline-size: 0; }
+            button { display: flex; align-items: center; font: inherit; }
+            :host([size="s"]) button { min-block-size: 32px; padding-inline: 12px; }
+          </style>
+          <button type="button" part="base">
+            <slot name="start"></slot><span part="label"><slot></slot></span><slot name="end"></slot>
+          </button>
+        `;
+          this._button = root.querySelector("button")!;
+        }
+
+        override focus(options?: FocusOptions) {
+          this._button.focus(options);
+        }
+      },
+    );
+  });
   await page.setViewportSize({ width, height });
   if (phone)
     await page.addInitScript(() => {

@@ -1,4 +1,3 @@
-import { renderOutlinedButton } from "../../../ui/controls/outlined-button";
 import { activityClassificationModeIncludes } from "../../activity/classification";
 import {
   cameraLabel,
@@ -8,9 +7,11 @@ import {
 import { cameraPresentationItems } from "../../../core/camera-groups";
 import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { renderIcon } from "../../../ui/icons";
+import { syncHomeAssistantButtonPopup } from "../../../ui/controls/ha-button-popup";
 import {
   CAMERA_PREVIEW_TAG,
   APP_NAME,
@@ -170,31 +171,38 @@ export class CameraPreviewModule extends LitElement {
         ${
           this._groups.groups.length
             ? html`
-                <button
-                  type="button"
-                  class="wzc-outlined-button group-trigger"
+                <ha-button
+                  with-caret
+                  appearance="accent"
+                  variant="brand"
+                  size="s"
+                  class="group-trigger"
                   aria-haspopup="dialog"
                   aria-expanded=${String(this._groupMenuOpen)}
                   aria-controls="preview-group-picker"
+                  ${ref((trigger) => {
+                    if (trigger instanceof HTMLElement)
+                      void syncHomeAssistantButtonPopup(trigger);
+                  })}
                   @click=${() => {
                     this._groupMenuOpen = !this._groupMenuOpen;
                     if (this._groupMenuOpen) void this._groups.refresh();
                   }}
                 >
-                  <span
-                    >${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME }), this.localize("camera_groups.provider_source")) : this.localize("camera_groups.all")}</span
-                  >${renderIcon("chevronDown")}
-                </button>
+                  ${this._groups.selected ? groupLabel(this._groups.selected, this._groups.groups, this.localize("camera_groups.custom_source", { app: APP_NAME }), this.localize("camera_groups.provider_source")) : this.localize("camera_groups.all")}
+                </ha-button>
               `
             : html`<h2>${this.localize("preview.title")}</h2>`
         }
         ${
           this.navigation?.openSummary && cameras.length
-            ? renderOutlinedButton(this.localize("summary.title"), () =>
-                this.navigation?.openSummary?.(
-                  cameras.map(({ entity_id }) => entity_id),
-                ),
-              )
+            ? html`<ha-button
+                appearance="accent"
+                variant="brand"
+                size="s"
+                @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
+                >${this.localize("summary.title")}</ha-button
+              >`
             : nothing
         }
         </div>
@@ -301,7 +309,7 @@ export class CameraPreviewModule extends LitElement {
             this._groups.select(event.detail.value);
             this._groupMenuOpen = false;
             this.renderRoot
-              .querySelector<HTMLButtonElement>(".group-trigger")
+              .querySelector<HTMLElement>(".group-trigger")
               ?.focus();
           }}></${segmentedTag}>
         </div>

@@ -74,7 +74,9 @@ for (const width of [390, 1000]) {
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
     const leading = preview.locator(".toolbar-leading");
-    await expect(leading.locator("button.wzc-outlined-button")).toHaveCount(2);
+    await expect(
+      leading.locator('ha-button[size="s"][appearance="accent"]'),
+    ).toHaveCount(2);
 
     await page.evaluate(() => {
       const fixture = (
@@ -89,9 +91,6 @@ for (const width of [390, 1000]) {
         }
       ).previewFixture;
       const original = fixture.hass.callWS;
-      const card = document.querySelector(
-        "camera-optics-card",
-      ) as HTMLElement & { hass: typeof fixture.hass };
       fixture.summaryCalls = [];
       fixture.hass.callWS = async (message) => {
         if (
@@ -137,7 +136,6 @@ for (const width of [390, 1000]) {
           ],
         };
       };
-      card.style.setProperty("--primary-color", "rgb(12, 105, 87)");
     });
 
     await expect(page.locator("wzc-camera-summary")).toHaveCount(0);
@@ -150,9 +148,9 @@ for (const width of [390, 1000]) {
     await expect(
       summary.locator('h2 ha-icon[icon="mdi:timeline-clock-outline"]'),
     ).toHaveCount(1);
-    await expect(summary.locator(".header > button").first()).toHaveText(
-      "Camera Preview",
-    );
+    await expect(
+      summary.locator('.header > ha-button[size="s"][appearance="accent"]'),
+    ).toHaveText("Camera Preview");
     const dayBar = summary.getByRole("group", { name: "Activity calendar" });
     const dayControls = summary.locator(".day-controls");
     const filterTrigger = dayBar.getByRole("button", { name: /filter/i });
@@ -207,9 +205,6 @@ for (const width of [390, 1000]) {
     await timeline.getByRole("button", { name: "Zoom out" }).click();
     await expect(rows.first()).toContainText("7:20");
     await expect(summary.locator("img, video")).toHaveCount(0);
-    await expect(
-      summary.getByRole("button", { name: "Camera Preview" }),
-    ).toHaveCSS("color", "rgb(12, 105, 87)");
     await timeline
       .locator(".plot")
       .getByRole("button", { name: /Camera 1/ })
