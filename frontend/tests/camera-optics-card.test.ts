@@ -145,6 +145,10 @@ describe("camera-optics-card", () => {
     const element = document.createElement(
       "camera-optics-card",
     ) as DashboardCard;
+    element.setConfig({
+      type: "custom:camera-optics-card",
+      card_height_mode: "auto",
+    });
     document.body.append(element);
     await element.updateComplete;
 

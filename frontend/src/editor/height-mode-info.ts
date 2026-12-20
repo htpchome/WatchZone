@@ -1,7 +1,10 @@
 import { html, LitElement } from "lit";
 
 import type { CardConfig, CardHeightMode } from "../core/config";
-import { EDITOR_HEIGHT_SELECTOR_TAG } from "../core/constants";
+import {
+  DEFAULT_CARD_HEIGHT_MODE,
+  EDITOR_HEIGHT_SELECTOR_TAG,
+} from "../core/constants";
 import type { HomeAssistant } from "../core/home-assistant";
 import { LocalizationController } from "../core/localization";
 import { renderIcon } from "../ui/icons";
@@ -61,8 +64,8 @@ export class HeightModeSelector extends LitElement {
 
   protected render() {
     return html`
-      ${this._renderSelector("card_height_mode", this.config?.card_height_mode ?? "auto")}
-      ${this._renderSelector("card_height_mode_phone", this.config?.card_height_mode_phone ?? "auto")}
+      ${this._renderSelector("card_height_mode", this.config?.card_height_mode ?? DEFAULT_CARD_HEIGHT_MODE)}
+      ${this._renderSelector("card_height_mode_phone", this.config?.card_height_mode_phone ?? DEFAULT_CARD_HEIGHT_MODE)}
       <details>
         <summary>
           ${this._localization.localize("editor.card_height_details")}

@@ -2142,7 +2142,10 @@ describe("camera-optics-card-editor", () => {
       ...(root?.querySelectorAll<SegmentedControl>(".height-mode-control") ??
         []),
     ];
-    expect(heightControls.map(({ value }) => value)).toEqual(["auto", "auto"]);
+    expect(heightControls.map(({ value }) => value)).toEqual([
+      "fit_viewport",
+      "fit_viewport",
+    ]);
     expect(
       heightControls.map(({ options }) =>
         options.map(({ label, value }) => ({ label, value })),

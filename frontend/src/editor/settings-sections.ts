@@ -772,30 +772,6 @@ export function renderCameraOnlySettings(
 export function renderReviewSettings(options: ReviewSettingsOptions) {
   const { config, localize } = options;
   return html`
-    ${renderSegmentedSetting(
-      "alert-detection-highlight",
-      localize("editor.alert_detection_highlight"),
-      localize,
-      config?.alert_detection_highlight ?? "both",
-      options.onActivityHighlightModeChange,
-      undefined,
-      localize("editor.alert_detection_outline_description"),
-    )}
-    ${renderSegmentedSetting(
-      "alert-detection-takeover",
-      localize("editor.alert_detection_takeover"),
-      localize,
-      config?.alert_detection_takeover ?? "both",
-      options.onAlertTakeoverModeChange,
-      takeoverOptions(localize),
-      localize("editor.alert_detection_takeover_description"),
-    )}
-    ${renderBooleanOption(
-      options,
-      "start_alert_takeover_on",
-      localize("editor.start_alert_takeover_on"),
-      config?.start_alert_takeover_on === true,
-    )}
     <div class="review-settings-list">
       <wzc-number-stepper
         .label=${localize("editor.event_history_days")}
@@ -825,6 +801,32 @@ export function renderReviewSettings(options: ReviewSettingsOptions) {
             event.detail.value,
           ),
       )}
+    </div>
+    ${renderSegmentedSetting(
+      "alert-detection-highlight",
+      localize("editor.alert_detection_highlight"),
+      localize,
+      config?.alert_detection_highlight ?? "both",
+      options.onActivityHighlightModeChange,
+      undefined,
+      localize("editor.alert_detection_outline_description"),
+    )}
+    ${renderSegmentedSetting(
+      "alert-detection-takeover",
+      localize("editor.alert_detection_takeover"),
+      localize,
+      config?.alert_detection_takeover ?? "both",
+      options.onAlertTakeoverModeChange,
+      takeoverOptions(localize),
+      localize("editor.alert_detection_takeover_description"),
+    )}
+    ${renderBooleanOption(
+      options,
+      "start_alert_takeover_on",
+      localize("editor.start_alert_takeover_on"),
+      config?.start_alert_takeover_on === true,
+    )}
+    <div class="review-settings-list">
       ${renderBooleanOption(
         options,
         "view_timelapse_on_thumbnail_hover",

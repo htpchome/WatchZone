@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { CameraPreviewModule } from "../../src/stage/modules/camera-preview/preview";
 import { installPreview } from "./preview-fixture";
 
 async function updateLight(page: Page, state: "on" | "off", brightness = 128) {
@@ -131,11 +132,14 @@ test("Preview's final metadata launcher remains reachable and service errors res
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await preview.evaluate((element) => {
-    const module = element as HTMLElement & { cameras: { lights: unknown }[] };
-    module.cameras = module.cameras.map((camera) => ({
-      ...camera,
-      lights: [{ entity_id: "light.porch" }],
-    }));
+    const module = element as CameraPreviewModule;
+    module.config = {
+      ...module.config,
+      cameras: module.config.cameras.map((camera) => ({
+        ...camera,
+        lights: [{ entity_id: "light.porch" }],
+      })),
+    };
   });
   const last = preview.locator('[data-entity-id="camera.preview_8"]');
   await last.scrollIntoViewIfNeeded();

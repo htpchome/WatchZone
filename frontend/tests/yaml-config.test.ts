@@ -201,19 +201,17 @@ describe("CameraOptics YAML configuration manager", () => {
   });
 
   it("persists only non-default device height modes", () => {
-    expect(
-      toYamlCardConfig(
-        normalizeCardConfig({
-          card_height_mode: "fit_viewport",
-          card_height_mode_phone: "fill_container",
-          type: CARD_TYPE,
-        }),
-      ),
-    ).toEqual({
-      card_height_mode: "fit_viewport",
-      card_height_mode_phone: "fill_container",
-      type: CARD_TYPE,
-    });
+    const defaults = { type: CARD_TYPE };
+    expect(toYamlCardConfig(normalizeCardConfig(defaults))).toEqual(defaults);
+
+    const overrides = {
+      ...defaults,
+      card_height_mode: "auto",
+      card_height_mode_phone: "auto",
+    };
+    const yaml = toYamlCardConfig(normalizeCardConfig(overrides));
+    expect(yaml).toEqual(overrides);
+    expect(normalizeCardConfig(yaml)).toMatchObject(overrides);
   });
 
   it("persists only non-default physical-phone appearance", () => {

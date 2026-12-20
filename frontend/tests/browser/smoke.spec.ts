@@ -3922,6 +3922,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     let firstReviewReviewed = false;
     card.setConfig({
       type: "custom:camera-optics-card",
+      card_height_mode: "auto",
       event_history_days: 7,
       cameras: [
         { entity_id: "camera.front", title: "Front" },
@@ -6664,6 +6665,7 @@ test("switches activity and recordings through the shared media calendar", async
     card.style.setProperty("--wzc-popover-radius", "18px");
     card.setConfig({
       type: "custom:camera-optics-card",
+      card_height_mode: "auto",
       event_history_days: 5,
       cameras: [{ entity_id: "camera.front", title: "Front" }],
     });
@@ -7913,6 +7915,7 @@ test("shows and filters mixed-camera persistent exports", async ({ page }) => {
     };
     card.setConfig({
       type: "custom:camera-optics-card",
+      card_height_mode: "auto",
       cameras: [
         { entity_id: "camera.front", title: "Front Door" },
         { entity_id: "camera.driveway", title: "Driveway" },
@@ -11743,7 +11746,6 @@ test("applies viewport and parent height modes without shrinking the Full Stage 
     wrapper.append(element);
     (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
       type: "custom:camera-optics-card",
-      card_height_mode: "fit_viewport",
       cameras: [{ entity_id: "camera.front" }],
     });
   });
@@ -12340,7 +12342,6 @@ test("uses mobile viewport sizing without edge-to-edge on Companion tablets", as
 
       card.setConfig({
         card_height_mode: "auto",
-        card_height_mode_phone: "fit_viewport",
         edge_to_edge_phone: true,
         type: "custom:camera-optics-card",
       });
@@ -12651,6 +12652,7 @@ test("mirrors Android Companion landscape safe areas", async ({ page }) => {
     host.style.setProperty("--safe-area-inset-left", "0px");
     host.style.setProperty("--safe-area-inset-right", "24px");
     host.setConfig({
+      card_height_mode_phone: "auto",
       cameras: [{ entity_id: "camera.front" }],
       type: "custom:camera-optics-card",
     });
@@ -13504,6 +13506,16 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await reviews.locator("summary").click();
   const reviewHistory = reviews.locator("wzc-number-stepper");
   await expect(reviewHistory).toHaveCount(1);
+  const topReviewSettings = reviews.locator(".review-settings-list").first();
+  await expect(
+    topReviewSettings.locator(":scope > :nth-child(1)"),
+  ).toHaveJSProperty("localName", "wzc-number-stepper");
+  await expect(
+    topReviewSettings.locator(":scope > :nth-child(2) wzc-segmented-control"),
+  ).toHaveAttribute("data-setting", "review-display");
+  await expect(
+    topReviewSettings.locator(":scope > :nth-child(3) wzc-segmented-control"),
+  ).toHaveAttribute("data-setting", "alert-detection-thumbnail-outline");
   const reviewRows = reviews.locator(".review-settings-list > .boolean-row");
   await expect(reviewRows).toHaveCount(4);
   await expect(
@@ -13515,10 +13527,11 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(reviews.locator('[data-config-key="display_zone"]')).toHaveCount(
     1,
   );
-  await expect(reviewRows.first()).toHaveCSS("border-top-style", "solid");
-  const reviewDividerColor = await reviewRows
-    .first()
-    .evaluate((element) => getComputedStyle(element).borderTopColor);
+  const reviewDivider = reviewRows.nth(1);
+  await expect(reviewDivider).toHaveCSS("border-top-style", "solid");
+  const reviewDividerColor = await reviewDivider.evaluate(
+    (element) => getComputedStyle(element).borderTopColor,
+  );
   const reviewDisplay = reviews.getByRole("radiogroup", {
     name: "What to display as a Review?",
   });
@@ -14909,7 +14922,7 @@ test("editor camera drag handles reorder the configured cameras", async ({
         { entity_id: "camera.third" },
       ],
     });
-    document.body.append(editor);
+    document.body.replaceChildren(editor);
     await editor.updateComplete;
   });
 

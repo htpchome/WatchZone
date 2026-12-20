@@ -170,7 +170,8 @@ export class DashboardCard extends LitElement {
     this._cardHostAppearance.configure(
       activeDeviceAppearanceConfig(next, CLIENT_PROFILE.isPhone),
     );
-    this._cardLayout.configure(next);
+    if (this.isConnected && !this._cardPickerPreview)
+      this._cardLayout.configure(next);
     if (cardConfigSignature(next) === cardConfigSignature(this._config)) {
       return;
     }

@@ -1,6 +1,7 @@
 import {
   APP_NAME,
   CARD_TYPE,
+  DEFAULT_CARD_HEIGHT_MODE,
   DEFAULT_CARD_TITLE,
   MAX_CARD_TITLE_LENGTH,
   MAX_CAMERA_TITLE_LENGTH,
@@ -303,7 +304,8 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     title,
   };
   for (const key of ["card_height_mode", "card_height_mode_phone"] as const) {
-    const mode = source[key] === undefined ? "auto" : source[key];
+    const mode =
+      source[key] === undefined ? DEFAULT_CARD_HEIGHT_MODE : source[key];
     if (mode !== "auto" && mode !== "fit_viewport" && mode !== "fill_container")
       throw new Error(
         `${APP_NAME} ${key} must be auto, fit_viewport, or fill_container.`,

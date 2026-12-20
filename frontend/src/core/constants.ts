@@ -20,6 +20,7 @@ export const EDITOR_TAG = `${CARD_TAG}-editor`;
 export const EDITOR_GENERAL_INFO_TAG = `${APP_ID}-editor-general-info`;
 export const EDITOR_HEIGHT_SELECTOR_TAG = `${APP_ID}-editor-height-selector`;
 
+export const DEFAULT_CARD_HEIGHT_MODE = "fit_viewport";
 export const DEFAULT_CARD_TITLE = APP_NAME;
 export const EDITOR_DIRTY_STATE_KEY = `${CARD_TAG}-editor`;
 export const EDITOR_PREVIEW_DRAFT_EVENT = `${CARD_TAG}-preview-draft`;

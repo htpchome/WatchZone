@@ -29,6 +29,8 @@ and go2rtc stream.
 | --- | --- | --- |
 | `title` | `CameraOptics` | Dashboard card title. |
 | `stage_type` | `full` | Use `full`, `camera_only`, or `minimal_camera_only`. |
+| `card_height_mode` | `fit_viewport` | Full Stage height on standard layouts. Use `fit_viewport`, `auto`, or `fill_container`. |
+| `card_height_mode_phone` | `fit_viewport` | Full Stage height on phones and on tablets running Home Assistant Companion. Accepts the same modes as `card_height_mode`. |
 | `event_history_days` | `5` | Activity history window for Reviews and Events, from 1 to 15 days. |
 | `review_display` | `both` | Which Reviews appear. Use `alerts`, `detections`, or `both`. |
 | `recorded_media_player_type` | `draggable` | Use `draggable`, `bottom_drawer`, or `video_overlay`. Phones use the bottom drawer. |

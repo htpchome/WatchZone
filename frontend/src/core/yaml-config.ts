@@ -7,6 +7,7 @@ import {
 } from "./config";
 import {
   CARD_TYPE,
+  DEFAULT_CARD_HEIGHT_MODE,
   DEFAULT_CARD_TITLE,
   DEFAULT_EVENT_HISTORY_DAYS,
   DEFAULT_SLIDE_ADVANCE_SECONDS,
@@ -23,8 +24,8 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
   const yaml: Record<string, unknown> = { ...config, type: CARD_TYPE };
   for (const [key, value] of Object.entries({
     title: DEFAULT_CARD_TITLE,
-    card_height_mode: "auto",
-    card_height_mode_phone: "auto",
+    card_height_mode: DEFAULT_CARD_HEIGHT_MODE,
+    card_height_mode_phone: DEFAULT_CARD_HEIGHT_MODE,
     event_history_days: DEFAULT_EVENT_HISTORY_DAYS,
     review_display: "both",
     alert_detection_highlight: "both",
