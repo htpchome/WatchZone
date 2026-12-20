@@ -18,6 +18,7 @@ import {
   SLIDESHOW_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
+  CAMERA_SUMMARY_MODULE_TYPE,
   CAMERA_MINIMAL_MODULE_TYPE,
   RECORDING_EVENTS_MODULE_TYPE,
   EXPORTS_MODULE_TYPE,
@@ -51,6 +52,7 @@ import {
   type StageVariant,
   type StageVariantName,
 } from "../layout";
+import summaryStageJson from "./default-summary.json";
 import previewStageJson from "./default-preview.json";
 import defaultStageJson from "./default.json";
 import defaultMobileStageJson from "./default_mobile.json";
@@ -103,12 +105,14 @@ export function renderStageExterior(
   };
 }
 
+const SUMMARY_STAGE_ID = summaryStageJson.id;
 const sourceTemplates = [
   validateStageDesign(defaultStageJson),
   validateStageDesign(defaultMobileStageJson),
   validateStageDesign(previewStageJson),
   validateStageDesign(standardCameraStageJson),
   validateStageDesign(minimalCameraStageJson),
+  validateStageDesign(summaryStageJson),
 ] as const;
 const namespacedTemplates = sourceTemplates.map(namespaceTemplate);
 
@@ -122,6 +126,7 @@ export function builtInStageOptions(
     .filter(
       (template) =>
         template.id !== DEFAULT_PREVIEW_STAGE_ID &&
+        template.id !== SUMMARY_STAGE_ID &&
         template.stageType === stageType &&
         template.profiles.includes(stageProfile),
     )
@@ -136,11 +141,16 @@ export function createBuiltInStageSet(
   const designs = namespacedTemplates
     .filter((template) => template.stageType === config.stage_type)
     .map((template) => hydrateTemplate(template, config, client));
+  const runtimeFlow = (ids: readonly string[]) =>
+    (ids.includes(DEFAULT_PREVIEW_STAGE_ID)
+      ? [...ids, SUMMARY_STAGE_ID]
+      : ids
+    ).map(namespacedId);
   return {
     designs,
     flow: {
-      default: config.stage_flow.default.map(namespacedId),
-      phone: config.stage_flow.phone.map(namespacedId),
+      default: runtimeFlow(config.stage_flow.default),
+      phone: runtimeFlow(config.stage_flow.phone),
     },
   };
 }
@@ -152,7 +162,23 @@ export function applyBuiltInStageSet(
   dashboardCard?: HTMLElement,
 ): void {
   const { designs, flow } = createBuiltInStageSet(config);
-  runtime.setStageSet(designs, flow, overlaySide);
+  let summaryCameraIds: readonly string[] | undefined;
+  const summaryId = namespacedId(SUMMARY_STAGE_ID);
+  runtime.setStageSet(
+    designs,
+    flow,
+    overlaySide,
+    config.stage_type === "full"
+      ? () => ({
+          summaryCameraIds,
+          openSummary: (cameraIds) => {
+            summaryCameraIds = cameraIds;
+            runtime.stageNavigation?.openPreview();
+            return runtime.showStage(summaryId);
+          },
+        })
+      : undefined,
+  );
   if (runtime.stageNavigation?.previewAvailable)
     dashboardCard?.dispatchEvent(
       new Event(STAGE_NAVIGATION_READY_EVENT, {
@@ -497,6 +523,17 @@ function hydrateModule(
             }
           : component,
       ),
+    };
+  }
+  if (node.moduleType === CAMERA_SUMMARY_MODULE_TYPE) {
+    return {
+      ...node,
+      config: {
+        cameras: config.cameras.map(({ entity_id, title }) => ({
+          entityId: entity_id,
+          title,
+        })),
+      },
     };
   }
   if (node.moduleType === CAMERA_PREVIEW_MODULE_TYPE) {

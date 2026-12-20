@@ -73,9 +73,8 @@ export interface RecentReviewState {
   readonly id: string;
 }
 
-export interface ReviewIndexItem {
+export interface ReviewIndexItem extends RecentReviewState {
   readonly classification: ReviewClassification;
-  readonly id: string;
   readonly labels: readonly string[];
   readonly related_event_ids: readonly string[];
   readonly reviewed: boolean;
@@ -226,6 +225,29 @@ export async function listReviewIndex(
     (left, right) =>
       right.start_time - left.start_time || left.id.localeCompare(right.id),
   );
+}
+
+/** Browse grouped reviews without any media descriptors or enrichment. */
+export async function listReviewDaySummaries(
+  api: HomeAssistantApi,
+  entityId: string,
+  date: string,
+  timezone: string,
+  limit: number,
+  before?: number,
+): Promise<readonly ReviewIndexItem[]> {
+  const response = await api.callWS<{
+    readonly items: readonly ReviewIndexItem[];
+  }>({
+    type: "camera_optics/reviews/list",
+    entity_id: entityId,
+    selected_date: date,
+    timezone,
+    limit,
+    ...(before === undefined ? {} : { before }),
+    summary_only: true,
+  });
+  return response.items;
 }
 
 /** Retrieve a small authoritative review window for push-state reconciliation. */

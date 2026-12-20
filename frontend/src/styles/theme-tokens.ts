@@ -9,33 +9,19 @@ export const HA_DIALOG_SCRIM_BACKGROUND_PROPERTY = "--mdc-dialog-scrim-color";
 export const HA_DIALOG_SCRIM_BACKDROP_FILTER_PROPERTY =
   "--ha-dialog-scrim-backdrop-filter";
 
-/** Public HA badge hooks; native shadow contents remain Home Assistant-owned. */
-export function nativeBadgeAppearance(
-  size: "small" | "medium" | "large" = "medium",
-  theme = false,
-  fontSize = "1em",
-): Record<string, string> {
-  const scale = size === "small" ? 0.5 : size === "large" ? 1 : 0.75;
-  return {
-    "font-size": scale === 1 ? fontSize : `calc(${fontSize} * ${scale})`,
-    ...(theme
-      ? {}
-      : {
-          color: "var(--wzc-media-overlay-color)",
-          "--label-badge-background-color":
-            "var(--wzc-media-overlay-background)",
-          "--label-badge-text-color": "var(--wzc-media-overlay-color)",
-          "--ha-label-badge-label-color": "var(--wzc-media-overlay-color)",
-          "--ha-label-badge-color": "var(--wzc-media-overlay-border-color)",
-          ...Object.fromEntries(
-            ["red", "blue", "green", "yellow", "grey"].map((color) => [
-              `--label-badge-${color}`,
-              "var(--wzc-media-overlay-border-color)",
-            ]),
-          ),
-        }),
-  };
-}
+/** Public HA badge color hooks. */
+export const nativeBadgeColorKeys = [
+  "color",
+  "--label-badge-text-color",
+  "--ha-label-badge-label-color",
+] as const;
+export const nativeBadgeBackgroundKey = "--label-badge-background-color";
+export const nativeBadgeBorderKeys = [
+  "--ha-label-badge-color",
+  ...["red", "blue", "green", "yellow", "grey"].map(
+    (color) => `--label-badge-${color}`,
+  ),
+] as const;
 
 /** Home Assistant's native dashboard header and view geometry. */
 const dashboardGeometryTokens = css`

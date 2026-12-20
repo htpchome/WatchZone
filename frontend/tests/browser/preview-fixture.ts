@@ -11,6 +11,7 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    timezone?: string;
     missingFirst?: boolean;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
@@ -173,7 +174,7 @@ export async function installPreview(
           },
         });
       const hass = {
-        locale: { language: "en" },
+        locale: { language: "en", time_zone: options.timezone },
         states: {
           ...Object.fromEntries(
             cameras.map(({ entity_id, title }) => [

@@ -186,6 +186,17 @@ export class CameraPreviewModule extends LitElement {
               `
             : this.localize("preview.title")
         }</h2>
+        ${
+          this.navigation?.openSummary && cameras.length
+            ? html`<button
+                class="summary-link"
+                type="button"
+                @click=${() => this.navigation?.openSummary?.(cameras.map(({ entity_id }) => entity_id))}
+              >
+                ${this.localize("summary.title")}
+              </button>`
+            : nothing
+        }
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
         ${
           toggle

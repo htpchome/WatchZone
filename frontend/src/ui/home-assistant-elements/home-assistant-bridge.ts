@@ -1,5 +1,5 @@
 import type { HomeAssistant } from "../../core/home-assistant";
-import { nativeBadgeAppearance } from "../../styles/theme-tokens";
+import { nativeBadgeAppearance } from "./badge-appearance";
 import { nativeElementConfig, type PictureElement } from "./model";
 import type { LocalizeFunction, TranslationKey } from "../../core/localization";
 

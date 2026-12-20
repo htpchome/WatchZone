@@ -258,8 +258,16 @@ describe("layout composition", () => {
     });
     const set = createBuiltInStageSet(config);
     expect(set.flow).toEqual({
-      default: ["wzc:default-stage", "wzc:default-preview-stage"],
-      phone: ["wzc:default-mobile-stage", "wzc:default-preview-stage"],
+      default: [
+        "wzc:default-stage",
+        "wzc:default-preview-stage",
+        "wzc:default-summary-stage",
+      ],
+      phone: [
+        "wzc:default-mobile-stage",
+        "wzc:default-preview-stage",
+        "wzc:default-summary-stage",
+      ],
     });
     const preview = set.designs.find(
       ({ id }) => id === "wzc:default-preview-stage",

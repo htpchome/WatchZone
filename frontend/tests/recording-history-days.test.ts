@@ -1,3 +1,4 @@
+import { homeAssistantDayStart } from "../src/core/civil-day";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecordingHour, RecordingWindow } from "../src/api/recordings";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
@@ -8,10 +9,7 @@ import type { RecordingHistory } from "../src/features/media-viewer/recording-hi
 import type { TimelineControl } from "../src/ui/timeline";
 import type { RecordingStagePlayback } from "../src/core/recording-history";
 import "../src/features/media-viewer/recording-history";
-import {
-  RecordingAvailabilityWindow,
-  recordingDayStart,
-} from "../src/features/media-viewer/recording-history/availability";
+import { RecordingAvailabilityWindow } from "../src/features/media-viewer/recording-history/availability";
 
 const locale = { language: "en", time_zone: "America/Chicago" };
 const seconds = (value: string) => Date.parse(value) / 1000;
@@ -72,9 +70,10 @@ describe("recording history civil days and bounded adjacent availability", () =>
   ] as const)(
     "uses the actual %s midnight and its DST day length",
     (date, next, start, hours) => {
-      expect(recordingDayStart(date, locale)).toBe(seconds(start));
+      expect(homeAssistantDayStart(date, locale)).toBe(seconds(start));
       expect(
-        recordingDayStart(next, locale) - recordingDayStart(date, locale),
+        homeAssistantDayStart(next, locale) -
+          homeAssistantDayStart(date, locale),
       ).toBe(hours * 3600);
     },
   );

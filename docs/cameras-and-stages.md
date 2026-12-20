@@ -26,3 +26,15 @@ groups under **Settings → Devices & services → CameraOptics → Configure �
 Camera Groups**. In the card editor, choose which groups this card offers under
 **Preview Page → Camera Groups**. A group filters cameras already configured
 on the card.
+
+### Use the Summary Page
+
+Select **Summary Page** at the top of Preview to see grouped Frigate activity
+for the cameras currently shown there. The page starts on today in your
+Home Assistant time zone. Use the day arrows to browse earlier days or
+**Today** to jump back.
+
+Each review gets one timeline bubble and one row, even if it contains several
+detections. Select a bubble or row to highlight the corresponding entry. The
+page loads event times and labels without requesting thumbnails or playback.
+Use **Camera Preview** to return to the grid.

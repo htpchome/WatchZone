@@ -1,4 +1,4 @@
-import { nativeBadgeAppearance } from "../../styles/theme-tokens";
+import { nativeBadgeAppearance } from "./badge-appearance";
 
 /** Validated HA picture elements are content inside one camera surface, not Stage nodes. */
 export const ELEMENT_TYPES = [

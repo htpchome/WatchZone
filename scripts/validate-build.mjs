@@ -70,6 +70,9 @@ const camera = manifest["src/stage/modules/camera/index.ts"];
 const cameraPreview = manifest["src/stage/modules/camera-preview/index.ts"];
 const cameraPreviewImplementation =
   manifest["src/stage/modules/camera-preview/preview.ts"];
+const cameraSummary = manifest["src/stage/modules/camera-summary/index.ts"];
+const cameraSummaryImplementation =
+  manifest["src/stage/modules/camera-summary/summary.ts"];
 const provider = manifest["src/providers/home-assistant/live/index.ts"];
 const webRtcAdapter = manifest["src/providers/home-assistant/live/webrtc.ts"];
 const hlsAdapter = manifest["src/providers/home-assistant/live/hls.ts"];
@@ -115,6 +118,8 @@ for (const [name, asset] of Object.entries({
   camera,
   cameraPreview,
   cameraPreviewImplementation,
+  cameraSummary,
+  cameraSummaryImplementation,
   provider,
   webRtcAdapter,
   hlsAdapter,
@@ -190,6 +195,8 @@ for (const [name, asset] of Object.entries({
   camera,
   cameraPreview,
   cameraPreviewImplementation,
+  cameraSummary,
+  cameraSummaryImplementation,
   provider,
   webRtcAdapter,
   hlsAdapter,
@@ -231,6 +238,12 @@ const previewGzipBytes = await ownedGzipBytes([
 if (previewGzipBytes > 8 * 1024) {
   throw new Error(
     `Lazy Preview exceeds its 8 KiB owned-code budget: ${previewGzipBytes}`,
+  );
+}
+const summaryGzipBytes = await ownedGzipBytes([cameraSummary, cameraSummaryImplementation]);
+if (summaryGzipBytes > 8 * 1024) {
+  throw new Error(
+    `Lazy Summary exceeds its 8 KiB owned-code budget: ${summaryGzipBytes}`,
   );
 }
 const eagerGzipBudgetKiB = 50;

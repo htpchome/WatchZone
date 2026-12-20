@@ -96,6 +96,10 @@ export class LayoutRuntime implements ReactiveController {
   #flow?: StageFlow;
   #flowName: StageVariantName = "default";
   #layoutProfile?: StageLayoutProfile;
+  #summaryNavigation?: () => Pick<
+    StageNavigationContext,
+    "openSummary" | "summaryCameraIds"
+  >;
   #stageNavigation!: StageNavigationContext;
   readonly #records = new Map<string, PlaceableRecord>();
   readonly #activeStackModules = new Map<string, string>();
@@ -171,12 +175,17 @@ export class LayoutRuntime implements ReactiveController {
     designs: readonly unknown[],
     flow: unknown,
     overlayButtonsPosition: LiveOverlayButtonsPosition = "right",
+    summaryNavigation?: () => Pick<
+      StageNavigationContext,
+      "openSummary" | "summaryCameraIds"
+    >,
   ): void {
     try {
       const catalog = validateStageCatalog(designs);
       const validatedFlow = validateStageFlow(flow, catalog);
       this.#catalog = catalog;
       this.#flow = validatedFlow;
+      this.#summaryNavigation = summaryNavigation;
       this.#overlayButtonsPosition = overlayButtonsPosition;
       this.#liveActivity.retain(
         new Set(
@@ -310,6 +319,7 @@ export class LayoutRuntime implements ReactiveController {
       previewAvailable: !!preview,
       previewActive: preview?.stageId === this.#activeStageId(),
       openPreview: () => this.#openPreview(),
+      ...this.#summaryNavigation?.(),
       openCamera: (entityId, presentation) =>
         this.#openCamera(entityId, false, presentation),
     };

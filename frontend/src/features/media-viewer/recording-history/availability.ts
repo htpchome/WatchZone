@@ -1,29 +1,11 @@
+import { homeAssistantDayStart } from "../../../core/civil-day";
 import { listRecordings, type RecordingHour } from "../../../api/recordings";
 import {
   homeAssistantDateKey,
   resolvedHomeAssistantTimeZone,
 } from "../../../core/date-time";
-import type {
-  HomeAssistantApi,
-  HomeAssistantLocale,
-} from "../../../core/home-assistant";
+import type { HomeAssistantApi } from "../../../core/home-assistant";
 import type { RecordingHistorySnapshot } from "../../../core/recording-history";
-
-/** Civil midnight is found in the configured zone, including 23/25-hour days. */
-export function recordingDayStart(
-  date: string,
-  locale?: HomeAssistantLocale,
-): number {
-  const anchor = Date.parse(`${date}T00:00:00Z`) / 1000;
-  let low = anchor - 36 * 3600;
-  let high = anchor + 36 * 3600;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (homeAssistantDateKey(middle, locale) < date) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
 
 /** At most three retained days of availability, with two bounded adjacent queries. */
 export class RecordingAvailabilityWindow {
@@ -128,7 +110,7 @@ export class RecordingAvailabilityWindow {
     const key = `${this._scope}:${first}`;
     if (key !== this._boundsKey) {
       this._boundsKey = key;
-      this._retentionStart = recordingDayStart(first, locale);
+      this._retentionStart = homeAssistantDayStart(first, locale);
     }
     return { start: this._retentionStart, end: now, liveAvailable: true };
   }

@@ -1,0 +1,58 @@
+{
+  "id": "default-summary-stage",
+  "name": "Summary",
+  "profiles": ["standard", "mobile"],
+  "revision": 0,
+  "schemaVersion": 4,
+  "stageType": "full",
+  "variants": {
+    "default": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "default-summary-module",
+              "kind": "module",
+              "moduleType": "camera_summary"
+            }
+          }
+        ],
+        "columns": 12,
+        "rows": ["content"],
+        "id": "default-summary-root",
+        "kind": "container"
+      }
+    },
+    "phone": {
+      "root": {
+        "children": [
+          {
+            "grid": {
+              "column": 1,
+              "columnSpan": 12,
+              "row": 1,
+              "rowSpan": 1
+            },
+            "node": {
+              "config": {},
+              "id": "default-summary-module",
+              "kind": "module",
+              "moduleType": "camera_summary"
+            }
+          }
+        ],
+        "columns": 12,
+        "rows": ["content"],
+        "id": "default-summary-root",
+        "kind": "container"
+      }
+    }
+  }
+}

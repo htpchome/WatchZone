@@ -3,6 +3,7 @@ import {
   CAMERA_SWITCHER_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
+  CAMERA_SUMMARY_MODULE_TYPE,
   CAMERA_MINIMAL_MODULE_TYPE,
   REVIEWS_MODULE_TYPE,
   LATEST_RIBBON_MODULE_TYPE,
@@ -93,6 +94,10 @@ function stackConfig(config: unknown): {
 }
 
 const moduleLoaders = {
+  [CAMERA_SUMMARY_MODULE_TYPE]: {
+    load: () => import("./modules/camera-summary").then(getModuleDefinition),
+    placeholder: "activity",
+  },
   [CAMERA_PREVIEW_MODULE_TYPE]: {
     load: () =>
       import("./modules/camera-preview/index").then(getModuleDefinition),

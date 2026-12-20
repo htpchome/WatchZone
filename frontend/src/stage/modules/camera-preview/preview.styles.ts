@@ -54,6 +54,20 @@ export const cameraPreviewStyles = css`
     cursor: pointer;
     touch-action: manipulation;
   }
+  .summary-link {
+    border: 0;
+    padding: 0.25rem;
+    min-block-size: var(--wzc-stage-stack-button-size);
+    background: transparent;
+    color: var(--wzc-color-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .summary-link:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
+  }
   .group-trigger span {
     min-inline-size: 0;
     overflow: hidden;
