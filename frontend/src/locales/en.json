@@ -29,6 +29,7 @@
   "camera.all": "All",
   "summary.title": "Summary Page",
   "summary.empty": "No activity for this day.",
+  "summary.events_near": "{count} events near {time}",
   "preview.title": "Camera Preview",
   "preview.grid": "Grid view",
   "preview.list": "List view",

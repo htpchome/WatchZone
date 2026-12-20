@@ -32,6 +32,7 @@ import { activityMediaTitle } from "../../core/activity-media";
 import type { BadgeVariant } from "../badge";
 import {
   activityBadgePresentations,
+  capitalizeBadgeText,
   type ActivityBadgePresentation,
 } from "./badge-presentations";
 import "../badge";
@@ -1525,14 +1526,6 @@ function snapshotCropStyle([x, y, width, height]: readonly [
     right: "auto",
     bottom: "auto",
   };
-}
-
-function capitalizeBadgeText(value: string, locale?: string): string {
-  const characters = Array.from(value.trim());
-  const first = characters.shift();
-  return first
-    ? `${first.toLocaleUpperCase(locale)}${characters.join("")}`
-    : "";
 }
 
 function formatDuration(

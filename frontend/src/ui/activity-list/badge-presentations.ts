@@ -42,3 +42,11 @@ function reservedColor(variant: BadgeVariant): BadgeColor {
   if (variant === "accent") return "blue";
   return "neutral";
 }
+
+export function capitalizeBadgeText(value: string, locale?: string): string {
+  const characters = Array.from(value.trim());
+  const first = characters.shift();
+  return first
+    ? `${first.toLocaleUpperCase(locale)}${characters.join("")}`
+    : "";
+}

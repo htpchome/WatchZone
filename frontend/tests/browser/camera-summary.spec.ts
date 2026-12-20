@@ -51,6 +51,21 @@ for (const width of [390, 1000]) {
         )
           return original(message);
         fixture.summaryCalls.push(message);
+        if (message.selected_date === "2026-12-17") {
+          const start = Date.parse("2026-12-18T01:05:00Z") / 1000;
+          return {
+            items: Array.from({ length: 61 }, (_, index) => ({
+              id: `dense-${index}`,
+              start_time: start + index * 6,
+              end_time: start + index * 6 + 4,
+              classification: index % 2 ? "alert" : "detection",
+              labels: ["car"],
+              sub_labels: [],
+              reviewed: false,
+              zones: [],
+            })),
+          };
+        }
         if (message.selected_date !== "2026-12-19") return { items: [] };
         const front = message.entity_id === "camera.preview_1";
         const start =
@@ -83,12 +98,28 @@ for (const width of [390, 1000]) {
     const timeline = summary.getByRole("region", { name: "Timeline" });
     const rows = summary.getByRole("listitem");
     await expect(rows).toHaveCount(2);
-    await expect(timeline.getByRole("button")).toHaveCount(2);
+    await expect(timeline.locator(".bubble")).toHaveCount(2);
     await expect(
       timeline.getByRole("button", { name: /Camera 1/ }),
     ).toBeInViewport();
-    await expect(rows.first()).toContainText("person");
-    await expect(rows.first()).toContainText("car");
+    await expect(
+      rows.first().locator("wzc-badge", { hasText: "Person" }),
+    ).toBeVisible();
+    await expect(
+      rows.first().locator("wzc-badge", { hasText: "Car" }),
+    ).toBeVisible();
+    await expect(rows.first().locator('wzc-badge[variant="alert"]')).toHaveText(
+      "Alert",
+    );
+    await expect(timeline.locator(".tick").first()).toBeInViewport();
+    const range = timeline.locator(".timeline-header .time");
+    const initialRange = await range.textContent();
+    await timeline.getByRole("button", { name: "Zoom in" }).click();
+    await expect(range).not.toHaveText(initialRange!);
+    await expect(
+      timeline.getByRole("button", { name: /Camera 1/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await timeline.getByRole("button", { name: "Zoom out" }).click();
     await expect(rows.first()).toContainText("7:20");
     await expect(summary.locator("img, video")).toHaveCount(0);
     await expect(
@@ -103,9 +134,23 @@ for (const width of [390, 1000]) {
     await expect(
       timeline.getByRole("button", { name: /Camera 3/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(summary.getByRole("button", { name: "Next" })).toBeDisabled();
-    await summary.getByRole("button", { name: "Prev", exact: true }).click();
+    const calendar = summary.getByRole("group", { name: "Activity calendar" });
+    await expect(calendar.getByRole("button", { name: "Next" })).toBeDisabled();
+    await calendar.getByRole("button", { name: "Prev", exact: true }).click();
     await expect(summary.getByText("No activity for this day.")).toBeVisible();
+    await calendar.getByRole("button", { name: "Prev", exact: true }).click();
+    await expect(
+      summary.getByRole("heading", { name: "Events (122)" }),
+    ).toBeVisible();
+    await expect(timeline.locator(".tick").first()).toBeInViewport();
+    await expect(timeline.locator(".bubble").last()).toBeInViewport();
+    await timeline
+      .getByRole("button", { name: /events near/ })
+      .first()
+      .click();
+    await timeline.locator(".cluster-events button").first().click();
+    await expect(timeline.locator(".selected-detail")).toBeVisible();
+    await expect(timeline.locator(".playhead")).toBeVisible();
     await summary.getByRole("button", { name: "Today", exact: true }).click();
     await expect(rows).toHaveCount(2);
     const requests = await page.evaluate(
