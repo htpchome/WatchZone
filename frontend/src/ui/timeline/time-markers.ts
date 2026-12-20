@@ -38,9 +38,9 @@ interface Boundary {
 export function renderTimelineTimeMarkers(
   label: string,
   boundary?: Boundary,
-  left?: string,
+  orientation: "horizontal" | "vertical" = "vertical",
 ) {
-  if (left === undefined)
+  if (orientation === "vertical")
     return html`
       ${
         boundary
@@ -67,19 +67,13 @@ export function renderTimelineTimeMarkers(
         : nothing
     }
     ${
-      boundary?.position === left
+      boundary?.position === "50%"
         ? nothing
         : html`<span
             class="horizontal-time-line playhead"
-            style=${styleMap({ left })}
             aria-hidden="true"
           ></span>`
     }
-    <span
-      class="playhead-label"
-      dir="auto"
-      style=${styleMap({ left: `clamp(5rem, ${left}, calc(100% - 5rem))` })}
-      >${label}</span
-    >
+    <span class="playhead-label" dir="auto">${label}</span>
   `;
 }

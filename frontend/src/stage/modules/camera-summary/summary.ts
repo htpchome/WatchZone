@@ -376,12 +376,9 @@ export class CameraSummary extends LitElement {
     const position = (time: number) =>
       `${timelinePosition(time, window, this._width)}px`;
     const cluster = this._cluster?.filter((entry) => items.includes(entry));
-    const selectedTime = selected?.start_time ?? Infinity;
-    const focus =
-      selectedTime >= window.start && selectedTime <= end
-        ? selectedTime
-        : undefined;
-    const markedTime = focus ?? midpoint(window);
+    const center = midpoint(window);
+    const atLiveEdge =
+      now !== undefined && (!ready || this._center === Infinity);
     return html`<div
       class="timeline"
       role="region"
@@ -398,8 +395,8 @@ export class CameraSummary extends LitElement {
         <div class="tools">
           ${this._timelineButton("chevronLeft", "navigation.previous", !ready || window.start <= day.start, () => this._pan(-1))}
           ${this._timelineButton("chevronRight", "navigation.next", !ready || (now === undefined ? window.end >= day.end : this._center === Infinity), () => this._pan(1))}
-          ${this._timelineButton("minus", "ptz.zoom_out", !ready || this._zoom === 0, () => this._changeZoom(-1, focus))}
-          ${this._timelineButton("plus", "ptz.zoom_in", !ready || this._zoom === MAX_ZOOM, () => this._changeZoom(1, focus))}
+          ${this._timelineButton("minus", "ptz.zoom_out", !ready || this._zoom === 0, () => this._changeZoom(-1))}
+          ${this._timelineButton("plus", "ptz.zoom_in", !ready || this._zoom === MAX_ZOOM, () => this._changeZoom(1))}
         </div>
       </div>
       ${
@@ -447,11 +444,14 @@ export class CameraSummary extends LitElement {
           "left",
         )}
         ${renderTimelineTimeMarkers(
-          `${now !== undefined ? `${t("picker.today")} · ` : ""}${this._time(markedTime, true)}`,
+          `${now !== undefined ? `${t("picker.today")} · ` : ""}${this._time(center, true)}`,
           now !== undefined && now <= window.end
-            ? { position: position(now), label: t("summary.now") }
+            ? {
+                position: atLiveEdge ? "50%" : position(now),
+                label: t("summary.now"),
+              }
             : undefined,
-          position(markedTime),
+          "horizontal",
         )}
         <div class="marker-scroll" style=${`--wzc-summary-lanes:${lanes}`}>
           ${repeat(
@@ -597,24 +597,9 @@ export class CameraSummary extends LitElement {
     });
   }
 
-  private _changeZoom(direction: number, selection?: number): void {
-    const window = this._window;
+  private _changeZoom(direction: number): void {
+    this._centerTimeline(midpoint(this._window));
     this._zoom += direction;
-    if (this._center !== Infinity) {
-      const anchor = selection ?? midpoint(window);
-      this._centerTimeline(
-        midpoint(
-          timelineWindow(
-            this._bounds!,
-            this._zoom,
-            anchor,
-            (anchor - window.start) / (window.end - window.start),
-            this._now,
-          ),
-        ),
-      );
-    }
-    this._cluster = undefined;
   }
 
   private readonly _startDrag = (event: PointerEvent): void => {

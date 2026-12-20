@@ -1,5 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
+
+async function offsetFromPlotCenter(marker: Locator): Promise<number> {
+  return marker.evaluate((element) => {
+    const plot = element.parentElement!.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    const x =
+      bounds.left +
+      (element.classList.contains("playhead-label") ? bounds.width / 2 : 0);
+    return Math.abs(x - plot.left - plot.width / 2);
+  });
+}
 
 async function touchDrag(
   page: Page,
@@ -178,19 +189,13 @@ for (const width of [390, 1000]) {
     const initialRange = await range.textContent();
     const nowLine = timeline.locator(".now-line");
     await expect(nowLine).toHaveText("Now");
-    await expect(timeline.locator(".playhead-label")).toHaveText(
-      /Today · 7:20:00/,
-    );
-    const atCenter = async () =>
-      nowLine.evaluate((line) => {
-        const plot = line.parentElement!.getBoundingClientRect();
-        return (
-          Math.abs(
-            line.getBoundingClientRect().left - (plot.left + plot.width / 2),
-          ) < 1
-        );
-      });
-    expect(await atCenter()).toBe(true);
+    const cursor = timeline.locator(".playhead-label");
+    const cursorLine = timeline.locator(".playhead");
+    const liveTime = /Today · 7:25:00/;
+    await expect(cursor).toHaveText(liveTime);
+    expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
+    expect(await offsetFromPlotCenter(nowLine)).toBeLessThan(1);
+    await expect(cursorLine).toHaveCount(0);
     await expect(
       timeline.getByRole("button", { name: "Next", exact: true }),
     ).toBeDisabled();
@@ -214,6 +219,8 @@ for (const width of [390, 1000]) {
       "true",
     );
     await rows.last().getByRole("button").click();
+    await expect(cursor).toHaveText(liveTime);
+    expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
     await expect(
       timeline.locator(".plot").getByRole("button", { name: /Camera 3/ }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -267,6 +274,13 @@ for (const width of [390, 1000]) {
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(start.x + distance, start.y, { steps: 6 });
+    await expect(cursor).not.toHaveText(liveTime);
+    expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
+    expect(await offsetFromPlotCenter(cursorLine)).toBeLessThan(1);
+    await expect(rows.last().getByRole("button")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await page.mouse.up();
     await expect(range).not.toHaveText(beforeDrag!);
     await expect(
@@ -284,7 +298,10 @@ for (const width of [390, 1000]) {
         .isDisabled())
     )
       await summary.getByRole("button", { name: "Today", exact: true }).click();
-    expect(await atCenter()).toBe(true);
+    await expect(cursor).toHaveText(liveTime);
+    expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
+    expect(await offsetFromPlotCenter(nowLine)).toBeLessThan(1);
+    await expect(cursorLine).toHaveCount(0);
     await expect(
       timeline.getByRole("button", { name: "Next", exact: true }),
     ).toBeDisabled();

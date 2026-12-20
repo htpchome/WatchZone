@@ -54,6 +54,7 @@ export const timelineTimeMarkerStyles = css`
   }
 
   .horizontal-time-line.playhead {
+    left: 50%;
     border-inline-start: 2px solid var(--wzc-color-primary);
   }
 
@@ -80,6 +81,7 @@ export const timelineTimeMarkerStyles = css`
 
   .playhead-label {
     inset-block-start: 0;
+    left: 50%;
     transform: translateX(-50%);
     background: var(--wzc-media-overlay-surface);
     color: var(--wzc-media-overlay-color);
