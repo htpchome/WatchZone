@@ -13534,7 +13534,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "Live Media Player",
     "Recorded Media Player",
     "Reviews, Alerts, and Detections",
-    "Preview Page",
+    "Preview Page and Preview Cameras",
     "Mobile and Touch",
     "Layout Settings",
   ]);

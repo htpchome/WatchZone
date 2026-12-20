@@ -102,7 +102,11 @@ export function navigationPresentations<T extends NavigationCamera>(
 }
 
 export function navigationSelectionItems<T extends NavigationCamera>(
-  items: readonly NavigationPresentation<T>[],
+  items: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly cameras: readonly T[];
+  }[],
   classification: (entityId: string) => "alert" | "detection" | undefined,
 ) {
   return items.map((item) => {

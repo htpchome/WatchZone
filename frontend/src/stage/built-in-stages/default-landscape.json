@@ -309,7 +309,8 @@
             },
             "node": {
               "config": {
-                "presentation": "embedded"
+                "presentation": "embedded",
+                "targetModuleId": "default-camera-module"
               },
               "id": "landscape-preview-module",
               "kind": "module",
@@ -627,7 +628,8 @@
             },
             "node": {
               "config": {
-                "presentation": "embedded"
+                "presentation": "embedded",
+                "targetModuleId": "default-camera-module"
               },
               "id": "landscape-preview-module",
               "kind": "module",

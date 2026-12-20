@@ -46,7 +46,8 @@ function renderStageLayoutOptions(
   heading: string,
   stageType: AvailableStageType,
 ) {
-  const selected = options.config?.stage_flow[profile] ?? [];
+  const selected = options.config?.stage_flow[profile][0];
+  const name = `stage-layout-${profile}`;
   return html`<fieldset class="stage-layout-setting">
     <legend>${heading}</legend>
     <div class="stage-layout-options">
@@ -54,14 +55,15 @@ function renderStageLayoutOptions(
         (stage) =>
           html`<label
             class=${`stage-layout-option${
-              selected.includes(stage.id) ? " selected" : ""
+              selected === stage.id ? " selected" : ""
             }`}
           >
             <input
-              type="checkbox"
+              type="radio"
+              name=${name}
               data-stage-profile=${profile}
               value=${stage.id}
-              .checked=${selected.includes(stage.id)}
+              .checked=${selected === stage.id}
               @change=${options.onStageLayoutChange}
             />
             <span
@@ -76,7 +78,7 @@ function renderStageLayoutOptions(
           </label>`,
       )}
       <label class="stage-layout-option disabled">
-        <input type="checkbox" disabled />
+        <input type="radio" name=${name} disabled />
         <span>${options.localize("editor.future_stage_layout")}</span>
       </label>
     </div>

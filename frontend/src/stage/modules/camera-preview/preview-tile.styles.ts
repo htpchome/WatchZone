@@ -39,6 +39,13 @@ export const previewTileStyles = css`
   .tile.detection::after {
     border-color: var(--wzc-camera-detection-outline-color);
   }
+  .presentation,
+  .open-camera {
+    position: absolute;
+    inset: 0;
+    block-size: 100%;
+    inline-size: 100%;
+  }
   .presentation {
     --wzc-camera-overlay-grid-rows: 0 minmax(0, 1fr) 0;
     --wzc-camera-overlay-grid-columns: 0 minmax(0, 1fr) 0;
@@ -48,17 +55,9 @@ export const previewTileStyles = css`
     --wzc-live-source-block-alignment: start;
     --wzc-live-source-inline-alignment: end;
     --wzc-live-source-margin: 0.5rem;
-    position: absolute;
-    inset: 0;
-    block-size: 100%;
-    inline-size: 100%;
     pointer-events: none;
   }
   .open-camera {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
     background: transparent;
     border: 0;
     cursor: pointer;
@@ -69,13 +68,16 @@ export const previewTileStyles = css`
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: -3px;
   }
-  .metadata {
-    box-sizing: border-box;
+  .metadata,
+  .lights {
     display: flex;
     align-items: center;
+    block-size: var(--wzc-preview-metadata-block-size);
+  }
+  .metadata {
+    box-sizing: border-box;
     gap: 0.5rem;
-    min-block-size: 36px;
-    block-size: 36px;
+    min-block-size: var(--wzc-preview-metadata-block-size);
     padding-inline: 0.75rem 0.25rem;
   }
   .name {
@@ -89,11 +91,8 @@ export const previewTileStyles = css`
     color: var(--wzc-color-text-1);
   }
   .lights {
-    display: flex;
-    align-items: center;
     flex: 0 0 auto;
     min-inline-size: 0;
-    block-size: 36px;
     overflow: visible;
     position: relative;
     z-index: 4;

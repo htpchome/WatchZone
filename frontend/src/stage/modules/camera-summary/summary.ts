@@ -298,12 +298,12 @@ export class CameraSummary extends LitElement {
           appearance="accent"
           variant="brand"
           size="s"
-          @click=${() => this.navigation?.openPreview()}
+          @click=${() => this.navigation?.returnFromSummary?.()}
         >
           <span slot="start" aria-hidden="true"
             >${renderIcon("arrowLeft")}</span
           >
-          ${t("preview.title")}
+          ${t(this.navigation?.summaryBackLabel ?? "preview.title")}
         </ha-button>
         <h2 slot="leading">
           <ha-icon

@@ -3,6 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import type { CardConfig } from "../../core/config";
 import { stageExteriorStyles } from "../layout-exterior.styles";
 import type { LayoutRuntime } from "../layout-runtime";
+import type { StageNavigationContext } from "../stage-navigation-context";
 import { stageRuntimeStyles } from "../layout-runtime.styles";
 import { CLIENT_PROFILE, type ClientProfile } from "../../core/client-profile";
 import { cameraPresentationItems } from "../../core/camera-groups";
@@ -175,6 +176,8 @@ export function applyBuiltInStageSet(
 ): void {
   const { designs, flow } = createBuiltInStageSet(config);
   let summaryCameraIds: readonly string[] | undefined;
+  let summaryBackLabel: StageNavigationContext["summaryBackLabel"];
+  let summaryOrigin: string | undefined;
   const summaryId = namespacedId(SUMMARY_STAGE_ID);
   runtime.setStageSet(
     designs,
@@ -183,9 +186,16 @@ export function applyBuiltInStageSet(
     config.stage_type === "full"
       ? () => ({
           summaryCameraIds,
+          summaryBackLabel,
+          returnFromSummary: () =>
+            (!!summaryOrigin && runtime.showStage(summaryOrigin)) ||
+            runtime.stageNavigation?.openPreview() === true,
           openSummary: (cameraIds) => {
             summaryCameraIds = cameraIds;
-            runtime.stageNavigation?.openPreview();
+            summaryBackLabel = runtime.stageNavigation?.previewActive
+              ? "preview.title"
+              : "summary.back_to_camera";
+            summaryOrigin = runtime.activeStageId;
             return runtime.showStage(summaryId);
           },
         })
@@ -652,6 +662,7 @@ function hydrateModule(
 function namespaceModuleConfig(node: StageModuleNode): unknown {
   if (
     node.moduleType !== CAMERA_NAVIGATION_MODULE_TYPE &&
+    node.moduleType !== CAMERA_PREVIEW_MODULE_TYPE &&
     node.moduleType !== RECORDING_EVENTS_MODULE_TYPE &&
     node.moduleType !== REVIEWS_MODULE_TYPE &&
     node.moduleType !== LATEST_RIBBON_MODULE_TYPE &&

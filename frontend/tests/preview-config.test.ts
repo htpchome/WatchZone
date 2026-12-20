@@ -52,6 +52,26 @@ describe("Preview Page configuration", () => {
     ).toThrow("Preview requires a Full Stage layout");
   });
 
+  it("keeps the first legacy landing layout per profile and preserves Preview", () => {
+    const config = normalizeCardConfig({
+      stage_flow: {
+        default: [
+          "default-preview-stage",
+          "default-landscape-stage",
+          "default-stage",
+        ],
+        phone: ["default-stage", "default-preview-stage"],
+      },
+    });
+    expect(config.stage_flow).toEqual({
+      default: ["default-landscape-stage", "default-preview-stage"],
+      phone: ["default-mobile-stage", "default-preview-stage"],
+    });
+    expect(normalizeCardConfig(toYamlCardConfig(config)).stage_flow).toEqual(
+      config.stage_flow,
+    );
+  });
+
   it("round-trips Preview live modes with the shared camera activity policy", () => {
     for (const live of ["detection", "alert", "both", "always"]) {
       for (const alert_detection_highlight of [

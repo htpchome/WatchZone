@@ -2,7 +2,6 @@ import { elementEntityIds } from "../../../ui/home-assistant-elements";
 import {
   CAMERA_PREVIEW_MODULE_TYPE,
   CAMERA_PREVIEW_TAG,
-  CARD_TYPE,
 } from "../../../core/constants";
 import {
   normalizeCardConfig,
@@ -19,7 +18,7 @@ export interface CameraPreviewConfig extends Pick<
   | "alert_detection_takeover"
   | "start_alert_takeover_on"
 > {
-  readonly embedded?: boolean;
+  readonly targetModuleId?: string;
   readonly cameras: readonly CameraConfig[];
   readonly preview_page: PreviewPageConfig;
   readonly mobile_data_saving?: boolean;
@@ -36,28 +35,12 @@ export const moduleDefinition: ModuleDefinition<
   validateConfig(value) {
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Camera Preview configuration must be an object.");
-    const {
-      cameras,
-      preview_page,
-      alert_detection_highlight,
-      alert_detection_takeover,
-      start_alert_takeover_on,
-      mobile_data_saving,
-      preview_camera_rounded_corners,
-      preview_camera_shadows,
-    } = normalizeCardConfig({ ...value, type: CARD_TYPE });
-    return {
-      embedded:
-        (value as { presentation?: unknown }).presentation === "embedded",
-      cameras,
-      preview_page,
-      alert_detection_highlight,
-      alert_detection_takeover,
-      start_alert_takeover_on,
-      mobile_data_saving,
-      preview_camera_rounded_corners,
-      preview_camera_shadows,
-    };
+    const config = normalizeCardConfig(value);
+    const { targetModuleId } = value as { targetModuleId?: unknown };
+    return Object.assign(config, {
+      targetModuleId:
+        typeof targetModuleId === "string" ? targetModuleId : undefined,
+    });
   },
   getEntityIds: ({ cameras }) =>
     cameras.flatMap((camera) => [
@@ -75,7 +58,7 @@ export const moduleDefinition: ModuleDefinition<
     preview.hass = context.hass;
     if (context.localize) preview.localize = context.localize;
     preview.config = config;
-    preview.selection = config.embedded ? undefined : context.cameraSelection;
+    preview.selection = context.cameraSelection;
     preview.navigation = context.stageNavigation;
     preview.liveActivity = context.liveActivity;
     preview.placeableId = context.placeableId;

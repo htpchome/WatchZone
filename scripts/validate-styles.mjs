@@ -52,7 +52,7 @@ for (const path of await collectTypeScript(sourceRoot)) {
     path === themeBoundary || path === homeAssistantCardHostAppearance;
 
   const normalizedQueries = source.replace(
-    /\$\{responsiveWidths\.(compact|narrow|medium|wide)\}/g,
+    /\$\{responsiveWidths\.(compact|narrow|medium|wide|extraWide)\}/g,
     "RESPONSIVE_WIDTH",
   );
   for (const match of normalizedQueries.matchAll(

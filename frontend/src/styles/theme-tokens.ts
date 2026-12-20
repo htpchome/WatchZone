@@ -344,6 +344,8 @@ export const themeTokens = /* @__PURE__ */ css`
     --wzc-live-radius: var(--wzc-radius-card);
     --wzc-live-shadow: var(--wzc-shadow-medium);
     --wzc-preview-max-block-size: 36rem;
+    --wzc-preview-grid-padding: 2px;
+    --wzc-preview-metadata-block-size: 36px;
     --wzc-stage-resize-handle-opacity: 60%;
     --wzc-stage-resize-handle-active-opacity: 100%;
     --wzc-stage-resize-handle-block-size: 2.75rem;

@@ -8,7 +8,6 @@ import { html, LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
-import { styleMap } from "lit/directives/style-map.js";
 import { renderIcon } from "../../../ui/icons";
 import { syncHomeAssistantButtonPopup } from "../../../ui/controls/ha-button-popup";
 import {
@@ -40,6 +39,7 @@ import type { StageNavigationContext } from "../../stage-navigation-context";
 import { PageLiveActivityController } from "../../activity/page-live-activity.controller";
 import type { StageLiveActivityContext } from "../../live-activity-context";
 import "../../activity/activity-takeover-toggle";
+import type { PreviewTile } from "./preview-tile";
 import "./preview-tile";
 import { cameraPreviewStyles } from "./preview.styles";
 import { cameraGroupLabel } from "../../../ui/camera-group-label";
@@ -102,11 +102,12 @@ export class CameraPreviewModule extends LitElement {
   });
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
-  private readonly _observed = new Set<Element>();
-  private readonly _visible = new Set<string>();
+  private readonly _observed = new Map<PreviewTile, boolean>();
   private _snapshotTimer?: ReturnType<typeof setInterval>;
   private _publishedSelection?: CameraSelectionContext;
   private _publishedId = "";
+  private _unsubscribeFocus?: () => void;
+  private _focusedEntityIds?: readonly string[];
   private readonly _activity = new PageLiveActivityController(
     this,
     () => ({
@@ -120,7 +121,7 @@ export class CameraPreviewModule extends LitElement {
     }),
     () => this.liveActivity,
     "preview",
-    () => !!this.config.embedded,
+    () => !!this.config.targetModuleId,
   );
 
   public constructor() {
@@ -146,32 +147,47 @@ export class CameraPreviewModule extends LitElement {
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     const previous = changed.get("config") as CameraPreviewConfig | undefined;
-    const settings = this.config.preview_page;
+    const {
+      targetModuleId: target,
+      preview_page: settings,
+      cameras,
+    } = this.config;
+    const entityIds = cameras.map(({ entity_id }) => entity_id);
     if (changed.has("config") && previous?.preview_page !== settings)
       this._startSnapshotTimer();
-    this._groups.configure(
-      this.config.embedded ? undefined : this.api,
-      this.config.cameras.map(({ entity_id }) => entity_id),
-      settings.camera_groups,
-    );
+    if (
+      !this._unsubscribeFocus ||
+      changed.has("selection") ||
+      (previous && previous.targetModuleId !== target)
+    ) {
+      this._unsubscribeFocus?.();
+      this._focusedEntityIds = undefined;
+      this._unsubscribeFocus = target
+        ? this.selection?.subscribe(target, ({ activeEntityIds }) => {
+            if (this._focusedEntityIds === activeEntityIds) return;
+            this._focusedEntityIds = activeEntityIds;
+            this.requestUpdate();
+          })
+        : undefined;
+    }
+    this._groups.configure(this.api, entityIds, settings.camera_groups);
     if (!this._groups.groups.length) this._groupMenuOpen = false;
     getMediaSessionManager().setCameraRetentionPreference(
       this,
-      this.config.cameras.map((camera) => camera.entity_id),
+      entityIds,
       this.config.mobile_data_saving ? "reduced_bandwidth" : "automatic",
     );
   }
 
   protected render() {
-    const hidden = document.visibilityState !== "visible";
-    const { toggle, maxColumns } = this._grid.profile;
+    const { toggle } = this._grid.profile;
     const {
-      embedded,
+      targetModuleId: embedded,
       preview_page: settings,
       preview_camera_rounded_corners: roundedCorners,
       preview_camera_shadows: shadows,
     } = this.config;
-    const columns = embedded ? Math.min(4, maxColumns) : this._grid.columns;
+    const columns = this._grid.columns;
     const cameras = this._groups.filter(this.config.cameras);
     const groups = this._groups.groups;
     const selected = this._groups.selected;
@@ -188,10 +204,6 @@ export class CameraPreviewModule extends LitElement {
       class="viewport"
       aria-label=${title}
     >
-      ${
-        embedded
-          ? nothing
-          : staticHtml`
               <header class="toolbar">
                 <div class="toolbar-leading">
                   ${
@@ -204,7 +216,7 @@ export class CameraPreviewModule extends LitElement {
                             size="s"
                             class="group-trigger"
                             aria-haspopup="dialog"
-                            aria-expanded=${String(this._groupMenuOpen)}
+                            aria-expanded=${this._groupMenuOpen}
                             aria-controls="preview-group-picker"
                             ${ref((trigger) => {
                               if (trigger instanceof HTMLElement)
@@ -233,7 +245,7 @@ export class CameraPreviewModule extends LitElement {
                       : nothing
                   }
                 </div>
-        ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
+        ${embedded ? nothing : staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
                 ${
                   toggle
                     ? this._columnButton(
@@ -258,10 +270,8 @@ export class CameraPreviewModule extends LitElement {
                       ]
                 }
               </header>
-            `
-      }
       <div
-        style=${styleMap({ "--wzc-preview-columns": String(columns) })}
+        style=${`--wzc-preview-columns:${columns}`}
         class=${`tiles${roundedCorners ? "" : " square"}${shadows ? "" : " no-shadows"}`}
         @${previewSelectionEvent}=${this._selectCamera}
       >
@@ -275,7 +285,9 @@ export class CameraPreviewModule extends LitElement {
             );
             // A retained video element can only be attached to one surface.
             const live =
-              !embedded &&
+              (!embedded ||
+                (!!this._focusedEntityIds?.length &&
+                  !this._focusedEntityIds.includes(camera.entity_id))) &&
               (settings.live === "always" ||
                 this._activity.hasActivity(
                   camera.entity_id,
@@ -289,7 +301,7 @@ export class CameraPreviewModule extends LitElement {
               )
                 ? classification
                 : undefined;
-            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .visible=${!hidden && this._visible.has(camera.entity_id)} .showMeta=${settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize} .horizontalLights=${this.horizontalLights}></${tileTag}>`;
+            return staticHtml`<${tileTag} data-entity-id=${camera.entity_id} .api=${this.api} .hass=${this.hass} .camera=${camera} .label=${label} .live=${live} .showMeta=${settings.show_meta} .classification=${highlight} .refreshRevision=${this._refreshRevision} .localize=${this.localize} .horizontalLights=${this.horizontalLights}></${tileTag}>`;
           },
         )}
         ${cameras.length === 0 ? html`<div class="empty">${this.localize("preview.empty")}</div>` : nothing}
@@ -337,7 +349,7 @@ export class CameraPreviewModule extends LitElement {
       type="button"
       aria-label=${label}
       title=${label}
-      aria-pressed=${pressed === undefined ? nothing : String(pressed)}
+      aria-pressed=${pressed ?? nothing}
       ?disabled=${columns < 1 || columns > this._grid.profile.maxColumns}
       @click=${() => this._grid.setColumns(columns)}
     >
@@ -347,29 +359,35 @@ export class CameraPreviewModule extends LitElement {
 
   protected updated(): void {
     if (!this.isConnected) return;
+    if (this.config.targetModuleId) {
+      this.dataset.previewColumns = String(this._grid.columns);
+      this.toggleAttribute(
+        "data-preview-meta",
+        this.config.preview_page.show_meta,
+      );
+    }
+    const selection = this.config.targetModuleId ? undefined : this.selection;
     if (
-      this._publishedSelection !== this.selection ||
+      this._publishedSelection !== selection ||
       this._publishedId !== this.placeableId
     ) {
       this._publishedSelection?.clear(this._publishedId, this);
-      this._publishedSelection = this.selection;
+      this._publishedSelection = selection;
       this._publishedId = this.placeableId;
     }
-    this.selection?.publish(
+    selection?.publish(
       this.placeableId,
       this,
       {
         items: navigationSelectionItems(
           cameraPresentationItems(this.config.cameras).map(
-            ({ id, label, cameras: [primary, secondary] }) => ({
+            ({ id, label, cameras }) => ({
               id,
-              label: label || this._label(primary),
-              cameras: secondary
-                ? ([
-                    this._navigationCamera(primary),
-                    this._navigationCamera(secondary),
-                  ] as const)
-                : ([this._navigationCamera(primary)] as const),
+              label: label || this._label(cameras[0]),
+              cameras: cameras.map((camera) => ({
+                entityId: camera.entity_id,
+                label: this._label(camera),
+              })),
             }),
           ),
           (entityId) => this._activity.classifications.get(entityId),
@@ -385,31 +403,28 @@ export class CameraPreviewModule extends LitElement {
     // The default viewport root also clips through the collection and card's
     // ancestors, so offscreen collections release their snapshot and live work.
     this._observer ??= new IntersectionObserver((entries) => {
-      let changed = false;
+      const foreground = document.visibilityState === "visible";
       for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset.entityId;
-        if (!id) continue;
+        const tile = entry.target as PreviewTile;
+        if (!this._observed.has(tile)) continue;
         const visible =
           entry.isIntersecting &&
           entry.intersectionRect.width > 0 &&
           entry.intersectionRect.height > 0;
-        if (this._visible.has(id) === visible) continue;
-        if (visible) this._visible.add(id);
-        else this._visible.delete(id);
-        changed = true;
+        this._observed.set(tile, visible);
+        tile.visible = foreground && visible;
       }
-      if (changed) this.requestUpdate();
     });
-    for (const child of this._observed) {
-      if (child.parentElement === root) continue;
-      this._observer.unobserve(child);
-      this._observed.delete(child);
-      this._visible.delete((child as HTMLElement).dataset.entityId ?? "");
+    for (const tile of this._observed.keys()) {
+      if (tile.parentElement === root) continue;
+      this._observer.unobserve(tile);
+      this._observed.delete(tile);
     }
-    for (const child of root.children) {
-      if (!this._observed.has(child)) {
-        this._observer.observe(child);
-        this._observed.add(child);
+    for (const tile of root.querySelectorAll(PREVIEW_TILE_TAG)) {
+      if (!this._observed.has(tile)) {
+        tile.visible = false;
+        this._observer.observe(tile);
+        this._observed.set(tile, false);
       }
     }
   }
@@ -418,12 +433,15 @@ export class CameraPreviewModule extends LitElement {
     document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._observer?.disconnect();
     this._observer = undefined;
+    for (const tile of this._observed.keys()) tile.visible = false;
     this._observed.clear();
-    this._visible.clear();
     clearInterval(this._snapshotTimer);
     this._snapshotTimer = undefined;
     this._publishedSelection?.clear(this._publishedId, this);
     this._publishedSelection = undefined;
+    this._unsubscribeFocus?.();
+    this._unsubscribeFocus = undefined;
+    this._focusedEntityIds = undefined;
     getMediaSessionManager().clearCameraActivity(this);
     super.disconnectedCallback();
   }
@@ -432,15 +450,14 @@ export class CameraPreviewModule extends LitElement {
     return cameraLabel(this.hass, camera.entity_id, camera.title);
   }
 
-  private _navigationCamera(camera: CameraConfig) {
-    return { entityId: camera.entity_id, label: this._label(camera) };
-  }
-
   private readonly _selectCamera = (event: CustomEvent<string>): void => {
     this.navigation?.openCamera(event.detail);
   };
   private readonly _visibilityChanged = (): void => {
     this._startSnapshotTimer();
+    const foreground = document.visibilityState === "visible";
+    for (const [tile, visible] of this._observed)
+      tile.visible = foreground && visible;
     this._refreshRevision++;
   };
   private _startSnapshotTimer(): void {

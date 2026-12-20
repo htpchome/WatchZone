@@ -79,23 +79,22 @@ export class PreviewTile extends LitElement {
 
   protected willUpdate(): void {
     if (!this.isConnected) return;
-    this._sourceOverlay.setActive(this.visible);
-    const camera = this.camera;
-    const source = cameraImageUrl(this.hass, camera?.entity_id);
-    this._runtime.configure(
-      this.visible ? this.api : undefined,
-      camera?.entity_id,
-    );
+    const { camera, hass, api, visible, live } = this;
+    const entityId = camera?.entity_id;
+    this._sourceOverlay.setActive(visible);
+    this._runtime.configure(visible ? api : undefined, entityId);
     const runtime = this._runtime.snapshot;
     this._session.configure(
-      this.api,
-      camera?.entity_id,
-      this.visible &&
-        this.live &&
-        Boolean(this.hass?.states[camera?.entity_id ?? ""]) &&
-        runtime !== undefined &&
-        runtime.available &&
+      api,
+      entityId,
+      Boolean(
+        visible &&
+        live &&
+        entityId &&
+        hass?.states[entityId] &&
+        runtime?.available &&
         !runtime.suspended,
+      ),
       camera?.connection,
       camera?.low_latency_hls,
       camera?.frigate_fallback,
@@ -104,16 +103,17 @@ export class PreviewTile extends LitElement {
       camera?.frigate_stream,
     );
     this._snapshot.configure(
-      camera?.entity_id,
-      source,
-      this.visible,
-      !this.live || !this._session.selected ? this.refreshRevision : 0,
+      entityId,
+      cameraImageUrl(hass, entityId),
+      visible,
+      !live || !this._session.selected ? this.refreshRevision : 0,
     );
   }
 
   protected render() {
     const live = this.visible && this.live;
     const failed = this._session.failed;
+    const runtime = this._runtime.snapshot;
     return html`<article
       class=${`tile ${this.classification ?? ""}${this.showMeta ? " has-meta" : ""}`}
       @pointerenter=${this._sourceOverlay.handlePointerEnter}
@@ -124,14 +124,14 @@ export class PreviewTile extends LitElement {
     >
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
-          .active=${live} .available=${live && this._runtime.snapshot?.available !== false && !failed}
-          .missing=${this._runtime.snapshot?.missing === true}
+          .active=${live} .available=${live && runtime?.available !== false && !failed}
+          .missing=${runtime?.missing === true}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
           .idleSourceLabel=${!this.live || failed ? this.localize("preview.snapshot") : undefined}
           .lowLatencyHls=${this._session.effectiveLowLatencyHls}
           .posterUrl=${this._snapshot.poster} .muted=${true} .localize=${this.localize}
-          .failed=${failed} .suspended=${this._runtime.snapshot?.suspended === true}
+          .failed=${failed} .suspended=${runtime?.suspended === true}
           .fallbackVideo=${this._session.fallbackVideo} .webRtcMedia=${this._session.webRtcVideo}
           .webRtcStream=${this._session.webRtcStream} .selected=${this._session.selected}
           .transport=${this._session.transport} .sessionRevision=${this._session.revision}
@@ -146,7 +146,7 @@ export class PreviewTile extends LitElement {
           @click=${this._open}
         ></button>
         ${this._elements.render()}
-        ${!this._runtime.snapshot?.missing && (failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
+        ${!runtime?.missing && (failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
       </div>
       ${
         this.showMeta

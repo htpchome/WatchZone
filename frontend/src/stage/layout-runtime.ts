@@ -98,7 +98,10 @@ export class LayoutRuntime implements ReactiveController {
   #layoutProfile?: StageLayoutProfile;
   #summaryNavigation?: () => Pick<
     StageNavigationContext,
-    "openSummary" | "summaryCameraIds"
+    | "openSummary"
+    | "returnFromSummary"
+    | "summaryCameraIds"
+    | "summaryBackLabel"
   >;
   #stageNavigation!: StageNavigationContext;
   readonly #records = new Map<string, PlaceableRecord>();
@@ -177,7 +180,10 @@ export class LayoutRuntime implements ReactiveController {
     overlayButtonsPosition: LiveOverlayButtonsPosition = "right",
     summaryNavigation?: () => Pick<
       StageNavigationContext,
-      "openSummary" | "summaryCameraIds"
+      | "openSummary"
+      | "returnFromSummary"
+      | "summaryCameraIds"
+      | "summaryBackLabel"
     >,
   ): void {
     try {
@@ -299,13 +305,17 @@ export class LayoutRuntime implements ReactiveController {
     return this.#flow && this.#stageNavigation;
   }
 
+  public get activeStageId(): string | undefined {
+    return this.#activeStageIds[this.#flowName];
+  }
+
   #activeVariant() {
     if (!this.#layoutProfile) return undefined;
     return this.#activeDesign()?.variants[this.#variantName];
   }
 
   #activeDesign() {
-    const id = this.#activeStageId();
+    const id = this.activeStageId;
     return id ? this.#catalog?.get(id) : undefined;
   }
 
@@ -317,8 +327,9 @@ export class LayoutRuntime implements ReactiveController {
     const preview = this.#findPage(CAMERA_PREVIEW_MODULE_TYPE);
     this.#stageNavigation = {
       previewAvailable: !!preview,
-      previewActive: preview?.stageId === this.#activeStageId(),
+      previewActive: preview?.stageId === this.activeStageId,
       openPreview: () => this.#openPreview(),
+      returnFromSummary: () => this.#openPreview(),
       ...this.#summaryNavigation?.(),
       openCamera: (entityId, presentation) =>
         this.#openCamera(entityId, false, presentation),
@@ -393,7 +404,7 @@ export class LayoutRuntime implements ReactiveController {
 
   #findPage(moduleType: string) {
     const flow = this.#flow?.[this.#flowName] ?? [];
-    for (const stageId of [this.#activeStageId(), ...flow]) {
+    for (const stageId of [this.activeStageId, ...flow]) {
       if (!stageId) continue;
       const design = this.#catalog?.get(stageId);
       const variant =
@@ -481,7 +492,7 @@ export class LayoutRuntime implements ReactiveController {
     return html`<div
       class=${root ? "stage-grid" : "stage-placement stage-container"}
       data-layout-node=${node.id}
-      data-stage-design=${root ? this.#activeStageId() : nothing}
+      data-stage-design=${root ? this.activeStageId : nothing}
       data-stage-presentation=${root ? this.#layoutProfile?.presentation : nothing}
       data-stage-variant=${root ? this.#variantName : nothing}
       style=${`${placementStyle};--wzc-stage-${kind}-columns:${node.columns};--wzc-stage-${kind}-rows:${gridRows(node)}`}

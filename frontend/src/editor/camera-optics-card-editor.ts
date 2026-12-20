@@ -56,7 +56,7 @@ import { LocalizationController } from "../core/localization";
 import { sanitizePlainTextInput } from "../core/plain-text";
 import { ThemeProfileController } from "../core/theme-profile";
 import { toYamlCardConfig, type YamlCardConfig } from "../core/yaml-config";
-import { DEFAULT_PREVIEW_STAGE_ID, defaultStageFlow } from "../core/stage";
+import { defaultStageFlow } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
 import { renderIcon } from "../ui/icons";
@@ -2180,21 +2180,12 @@ export class CardEditor extends LitElement {
     if (!this._config) return;
     const input = event.currentTarget as HTMLInputElement;
     const profile = input.dataset.stageProfile;
-    if (profile !== "default" && profile !== "phone") return;
-    const current = this._config.stage_flow[profile];
-    const next = input.checked
-      ? current.includes(input.value)
-        ? current
-        : [...current, input.value]
-      : current.filter((id) => id !== input.value);
-    if (!next.some((id) => id !== DEFAULT_PREVIEW_STAGE_ID)) {
-      input.checked = true;
+    if (!input.checked || (profile !== "default" && profile !== "phone"))
       return;
-    }
     this._applyDraft(
       normalizeCardConfig({
         ...this._config,
-        stage_flow: { ...this._config.stage_flow, [profile]: next },
+        stage_flow: { ...this._config.stage_flow, [profile]: [input.value] },
       }),
       true,
     );

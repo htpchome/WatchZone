@@ -3,20 +3,15 @@ import { RESPONSIVE_WIDTHS } from "../../../core/responsive-widths";
 
 /** Preview density follows its actual container, independently of client identity. */
 export function previewGridProfile(width: number) {
-  if (width <= RESPONSIVE_WIDTHS.compact)
+  if (width < RESPONSIVE_WIDTHS.wide) {
+    const compact = width <= RESPONSIVE_WIDTHS.compact;
     return {
-      key: "compact",
+      key: compact ? "compact" : "medium",
       defaultColumns: 2,
-      maxColumns: 2,
-      toggle: true,
+      maxColumns: compact ? 2 : 3,
+      toggle: compact,
     } as const;
-  if (width < RESPONSIVE_WIDTHS.wide)
-    return {
-      key: "medium",
-      defaultColumns: 2,
-      maxColumns: 3,
-      toggle: false,
-    } as const;
+  }
   const extraWide = width >= RESPONSIVE_WIDTHS.extraWide;
   return {
     key: extraWide ? "extraWide" : "wide",

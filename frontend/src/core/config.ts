@@ -823,21 +823,19 @@ function normalizeStageFlowEntries(
       `${APP_NAME} ${profile} stage flow contains duplicate IDs.`,
     );
   }
-  const hasFullStage =
-    profile === "phone"
-      ? ids.includes(DEFAULT_MOBILE_FULL_STAGE_ID)
-      : ids.includes(DEFAULT_FULL_STAGE_ID) ||
-        ids.includes(DEFAULT_LANDSCAPE_STAGE_ID);
-  if (hasFullStage) {
-    return [
-      ...ids.filter((id) => id !== DEFAULT_PREVIEW_STAGE_ID),
-      DEFAULT_PREVIEW_STAGE_ID,
-    ];
-  }
-  if (ids.includes(DEFAULT_PREVIEW_STAGE_ID)) {
+  const selected = ids.find((id) => id !== DEFAULT_PREVIEW_STAGE_ID);
+  if (!selected) {
     throw new Error(`${APP_NAME} Preview requires a Full Stage layout.`);
   }
-  return ids;
+  const hasPreview =
+    profile === "phone"
+      ? selected === DEFAULT_MOBILE_FULL_STAGE_ID
+      : selected === DEFAULT_FULL_STAGE_ID ||
+        selected === DEFAULT_LANDSCAPE_STAGE_ID;
+  if (hasPreview) return [selected, DEFAULT_PREVIEW_STAGE_ID];
+  if (ids.includes(DEFAULT_PREVIEW_STAGE_ID))
+    throw new Error(`${APP_NAME} Preview requires a Full Stage layout.`);
+  return [selected];
 }
 
 type CameraAppearanceKey = "camera_rounded_corners" | "camera_shadows";
