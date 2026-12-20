@@ -2759,6 +2759,52 @@ test("keeps activity loading out of an active camera transition", async ({
   await expect(carousel).not.toHaveClass(/camera-carousel-transitioning/);
 });
 
+test("slides from the initial position on the first camera switch", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  const card = page.locator("camera-optics-card");
+  await card.evaluate((element) => {
+    (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
+      type: "custom:camera-optics-card",
+      slide_transition: "slide",
+      cameras: [
+        { entity_id: "camera.front", title: "Front" },
+        { entity_id: "camera.hall", title: "Hall" },
+        { entity_id: "camera.back", title: "Back" },
+      ],
+    });
+  });
+  const carousel = card.locator("wzc-camera .camera-carousel");
+  await expect(carousel).toHaveClass(/swiper-initialized/);
+  const next = card.locator(
+    'wzc-camera-navigation button[data-value="camera.hall"]',
+  );
+  const wrapper = await carousel.locator(".swiper-wrapper").elementHandle();
+  const offsets = await next.evaluate((button, wrapper) => {
+    const translate = (value: string) =>
+      value === "none" ? 0 : new DOMMatrixReadOnly(value).m41;
+    const from = translate(getComputedStyle(wrapper).transform);
+    (button as HTMLButtonElement).click();
+    const animation = wrapper.getAnimations()[0];
+    const duration = animation?.effect?.getComputedTiming().endTime;
+    if (typeof duration !== "number")
+      throw new Error("Expected a timed slide animation");
+    animation.pause();
+    animation.currentTime = duration / 2;
+    const middle = translate(getComputedStyle(wrapper).transform);
+    animation.finish();
+    return { from, middle, to: translate(getComputedStyle(wrapper).transform) };
+  }, wrapper);
+  expect(offsets.from).toBe(0);
+  expect(offsets.middle).toBeLessThan(offsets.from);
+  expect(offsets.middle).toBeGreaterThan(offsets.to);
+  await expect(next).toHaveAttribute("aria-selected", "true");
+  await expect(carousel).not.toHaveClass(/camera-carousel-transitioning/);
+});
+
 test("applies configured camera carousel transitions to swipe and arrow navigation", async ({
   page,
 }) => {

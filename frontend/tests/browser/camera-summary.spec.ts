@@ -161,7 +161,7 @@ for (const width of [390, 1000]) {
             {
               id: front ? "front-review" : "other-review",
               start_time: start,
-              end_time: start + 45,
+              end_time: start + (front ? 45 : 127),
               classification: front ? "alert" : "detection",
               labels: front ? ["person", "car"] : ["animal"],
               sub_labels: [],
@@ -262,6 +262,15 @@ for (const width of [390, 1000]) {
       "aria-pressed",
       "true",
     );
+    const rowPlay = rows.getByRole("button", { name: "Play recorded video" });
+    const detailPlay = timeline
+      .locator(".selected-detail")
+      .getByRole("button", { name: "Play recorded video" });
+    const firstPlay = (await rowPlay.first().boundingBox())!;
+    const secondPlay = (await rowPlay.last().boundingBox())!;
+    const selectedPlay = (await detailPlay.boundingBox())!;
+    expect(secondPlay.x).toBeCloseTo(firstPlay.x, 0);
+    expect(selectedPlay.x).toBeCloseTo(firstPlay.x, 0);
     await rows
       .first()
       .getByRole("button", { name: "Play recorded video" })
@@ -450,6 +459,10 @@ for (const width of [390, 1000]) {
     expect(await events.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
     await summary.getByRole("button", { name: "Top", exact: true }).click();
     await expect.poll(() => events.evaluate((list) => list.scrollTop)).toBe(0);
+    expect((await header.boundingBox())!.y).toBeCloseTo(beforeScroll!.y, 0);
+    const sectionOffset = await summary.evaluate(
+      (section) => section.scrollTop,
+    );
     await events.evaluate((list) => {
       list.scrollTop = list.scrollHeight;
     });
@@ -464,7 +477,9 @@ for (const width of [390, 1000]) {
     await expect
       .poll(() => events.evaluate((list) => list.scrollTop))
       .toBeLessThan(bottom);
-    expect((await header.boundingBox())!.y).toBeCloseTo(beforeScroll!.y, 0);
+    expect(await summary.evaluate((section) => section.scrollTop)).toBe(
+      sectionOffset,
+    );
     await summary.getByRole("button", { name: "Today", exact: true }).click();
     await expect(rows).toHaveCount(2);
     const requests = await page.evaluate(

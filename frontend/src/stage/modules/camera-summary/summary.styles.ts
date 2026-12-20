@@ -12,7 +12,7 @@ export const summaryStyles = css`
     min-inline-size: 0;
     color: var(--wzc-color-text-1);
     font-family: var(--wzc-font-family);
-    container-type: inline-size;
+    container: camera-summary / inline-size;
   }
 
   section {
@@ -192,12 +192,17 @@ export const summaryStyles = css`
     border-block-start: 1px solid var(--wzc-color-border);
     border-end-start-radius: inherit;
     border-end-end-radius: inherit;
-    padding: 0.35rem 0.55rem;
+    padding-block: 0.35rem;
+  }
+
+  .selection:has(.selected-detail) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
   }
 
   .cluster-events,
   .selection h3 {
-    padding: 0.35rem;
+    padding: 0.35rem 0.9rem;
   }
 
   .cluster-events {

@@ -833,6 +833,18 @@ export const activityListStyles = css`
     z-index: 2;
   }
 
+  .reviews .actions .wzc-activity-action {
+    --wzc-event-action-size: var(--wzc-recorded-media-footer-action-size);
+  }
+
+  .reviews .actions ha-icon {
+    --mdc-icon-size: var(--wzc-recorded-media-footer-action-icon-size);
+  }
+
+  .reviews .tile:has(.review-footer .review-info) .actions {
+    margin-block-end: 1.5rem;
+  }
+
   .review-info {
     align-items: center;
     appearance: none;
@@ -904,6 +916,15 @@ export const activityListStyles = css`
           16cqi,
           var(--wzc-event-metadata-column-size)
         )
+        minmax(0, 1fr) auto;
+    }
+  }
+
+  @container activity-list (width > ${responsiveWidths.compact}) and (max-width: ${responsiveWidths.narrow}) {
+    .reviews.standard .tile {
+      grid-template-columns:
+        var(--wzc-event-thumbnail-inline-size)
+        minmax(0, var(--wzc-event-metadata-safety-inline-size))
         minmax(0, 1fr) auto;
     }
   }

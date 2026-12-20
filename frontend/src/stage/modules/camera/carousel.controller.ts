@@ -447,12 +447,8 @@ export class CameraCarouselController implements ReactiveController {
         animateElement(
           wrapper,
           {
-            transform: [
-              fromTransform && fromTransform !== "none"
-                ? fromTransform
-                : targetTransform,
-              targetTransform,
-            ],
+            // Swiper can leave the initial, unshifted wrapper at "none".
+            transform: [fromTransform ?? targetTransform, targetTransform],
           },
           {
             duration: motionDurations.carousel,

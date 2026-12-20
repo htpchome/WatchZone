@@ -183,6 +183,7 @@ test("a newly pushed in-progress Review remains visible at the top", async ({
 for (const scenario of [
   { width: 1100, presentation: "standard", border: 0 },
   { width: 600, presentation: "standard", border: 1 },
+  { width: 481, presentation: "standard", border: 1 },
   { width: 350, presentation: "standard", border: 1 },
   { width: 390, presentation: "standard", border: 1 },
   { width: 319, presentation: "standard", border: 1 },
@@ -316,6 +317,25 @@ for (const scenario of [
     expect(content.actionsDisplay === "none").toBe(
       dense || scenario.presentation === "compact" || scenario.width <= 480,
     );
+    if (content.actionsDisplay !== "none") {
+      const actions = tile.locator(".actions .wzc-activity-action");
+      await expect(actions).toHaveCount(3);
+      const infoHitTop = await tile.locator(".review-info").evaluate((info) => {
+        const box = info.getBoundingClientRect();
+        const hitSize = parseFloat(
+          getComputedStyle(info, "::before").minBlockSize,
+        );
+        return box.top + (box.height - hitSize) / 2;
+      });
+      for (const action of await actions.all()) {
+        const bounds = (await action.boundingBox())!;
+        expect(bounds.width).toBeCloseTo(44, 0);
+        expect(bounds.height).toBeCloseTo(44, 0);
+        expect(bounds.y).toBeGreaterThanOrEqual(box.y);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(box.x + box.width);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(infoHitTop);
+      }
+    }
     for (const selector of [
       ".review-state",
       ".review-info",

@@ -9,7 +9,7 @@ export const summaryEventStyles = css`
   :host {
     display: grid;
     position: relative;
-    grid-template-columns: auto minmax(8rem, 1fr) minmax(0, 2fr) auto auto;
+    grid-template-columns: auto minmax(8rem, 1fr) minmax(0, 2fr) auto 9ch;
     align-items: center;
     gap: 0.55rem;
     padding: 0.55rem;
@@ -47,7 +47,9 @@ export const summaryEventStyles = css`
   }
 
   .duration {
-    white-space: nowrap;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   .event-select {
@@ -80,7 +82,7 @@ export const summaryEventStyles = css`
     min-inline-size: 0;
   }
 
-  @container (max-width: ${responsiveWidths.medium}) {
+  @container camera-summary (max-width: ${responsiveWidths.medium}) {
     :host {
       grid-template-columns: auto minmax(0, 1fr) auto;
     }
@@ -116,6 +118,8 @@ export const summaryEventListStyles = css`
     align-content: start;
     min-block-size: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-inline: 1px;
     overscroll-behavior: contain;
     gap: 0.85rem;
   }
