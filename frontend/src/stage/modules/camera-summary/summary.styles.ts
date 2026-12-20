@@ -4,6 +4,8 @@ import { responsiveWidths } from "../../../styles/responsive-widths";
 export const summaryStyles = css`
   :host {
     display: block;
+    block-size: 100%;
+    min-block-size: 0;
     min-inline-size: 0;
     color: var(--wzc-color-text-1);
     font-family: var(--wzc-font-family);
@@ -12,6 +14,14 @@ export const summaryStyles = css`
 
   section {
     display: grid;
+    box-sizing: border-box;
+    align-content: start;
+    block-size: 100%;
+    max-block-size: var(--wzc-summary-max-block-size, 36rem);
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
     gap: 0.85rem;
     padding: 0.65rem;
   }
@@ -19,11 +29,16 @@ export const summaryStyles = css`
   .header,
   .day-bar,
   .list-header,
-  .timeline-header {
+  .timeline-header,
+  .header-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+  }
+
+  .header-controls {
+    justify-content: end;
   }
 
   .day-bar {
@@ -114,16 +129,31 @@ export const summaryStyles = css`
   .camera-key {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 0.75rem;
+    gap: 0.35rem;
     padding: 0 0.75rem 0.55rem;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
   }
 
-  .camera-key > span {
+  .camera-filter {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.35rem;
+    min-block-size: 2rem;
+    padding-inline: 0.6rem;
+    border: 1px solid var(--wzc-color-border-control);
+    border-radius: var(--wzc-radius-pill);
+    background: var(--wzc-color-surface);
+    color: var(--wzc-color-text-1);
+  }
+
+  .camera-filter[aria-pressed="false"] {
+    color: var(--wzc-color-text-2);
+    background: transparent;
+  }
+
+  .camera-filter[aria-pressed="false"] .camera-dot {
+    opacity: 0.42;
   }
 
   .plot {
@@ -132,6 +162,13 @@ export const summaryStyles = css`
     block-size: 7.35rem;
     margin-inline: 0.3rem;
     font-variant-numeric: tabular-nums;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .plot:active {
+    cursor: grabbing;
   }
 
   .ruler {
@@ -184,20 +221,12 @@ export const summaryStyles = css`
     padding: 0.35rem;
   }
 
-  [data-color="blue"] {
-    --wzc-summary-camera-color: var(--wzc-badge-blue-background);
+  .bubble[data-classification="alert"] {
+    --wzc-summary-severity-color: var(--wzc-activity-alert-color);
   }
-  [data-color="orange"] {
-    --wzc-summary-camera-color: var(--wzc-badge-orange-background);
-  }
-  [data-color="green"] {
-    --wzc-summary-camera-color: var(--wzc-badge-green-background);
-  }
-  [data-color="purple"] {
-    --wzc-summary-camera-color: var(--wzc-badge-purple-background);
-  }
-  [data-color="emerald"] {
-    --wzc-summary-camera-color: var(--wzc-badge-emerald-background);
+
+  .bubble[data-classification="detection"] {
+    --wzc-summary-severity-color: var(--wzc-activity-detection-color);
   }
 
   .bubble {
@@ -210,11 +239,11 @@ export const summaryStyles = css`
     translate: -50% 0;
     padding: 0;
     border: 1px solid
-      var(--wzc-summary-camera-color, var(--wzc-color-border-control));
+      var(--wzc-summary-severity-color, var(--wzc-color-border-control));
     border-radius: var(--wzc-radius-pill);
     background: color-mix(
       in srgb,
-      var(--wzc-summary-camera-color, var(--wzc-color-primary)) 16%,
+      var(--wzc-summary-severity-color, var(--wzc-color-border-control)) 20%,
       var(--wzc-color-surface)
     );
     color: var(--wzc-color-text-1);
@@ -224,6 +253,22 @@ export const summaryStyles = css`
 
   .bubble:hover {
     background: var(--wzc-color-surface);
+  }
+
+  .bubble-dots {
+    position: absolute;
+    inset-block-start: -0.2rem;
+    inset-inline-end: -0.15rem;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .bubble-dots .camera-dot {
+    border: 1px solid var(--wzc-color-surface);
+  }
+
+  .bubble-dots .camera-dot + .camera-dot {
+    margin-inline-start: -0.15rem;
   }
 
   .events {
@@ -272,6 +317,7 @@ export const summaryStyles = css`
     inline-size: 0.65rem;
     block-size: 0.65rem;
     border-radius: 50%;
+    flex: none;
     background: var(--wzc-summary-camera-color);
   }
 

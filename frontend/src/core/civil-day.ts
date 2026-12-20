@@ -16,3 +16,10 @@ export function homeAssistantDayStart(
   }
   return low;
 }
+
+/** Step a civil date without depending on the browser time zone or day length. */
+export function adjacentDate(date: string, offset: number): string {
+  const day = new Date(`${date}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
+}

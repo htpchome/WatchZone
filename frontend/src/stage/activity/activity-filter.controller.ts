@@ -4,9 +4,11 @@ import { homeAssistantDateKey } from "../../core/date-time";
 import type { HomeAssistantLocale } from "../../core/home-assistant";
 import type { CameraSelectionContext } from "../camera-selection-context";
 import type { MediaDateContext } from "../media-date-context";
-import type {
-  ActivityFilterContext,
-  ActivityFilterState,
+import {
+  includesActivityValues,
+  reviewMatchesActivityFilters,
+  type ActivityFilterContext,
+  type ActivityFilterState,
 } from "./activity-filter-context";
 
 interface ReviewCandidate {
@@ -93,12 +95,7 @@ export class ActivityFilterController implements ReactiveController {
   public includesReview(review: ReviewCandidate): boolean {
     return (
       this._includesDate(review.startTime) &&
-      (this.state.classification === "all" ||
-        review.classification === this.state.classification) &&
-      (this.state.reviewStatus === "all" ||
-        review.reviewed === (this.state.reviewStatus === "reviewed")) &&
-      includesAny(review.labels, this.state.labels) &&
-      includesAny(review.zones, this.state.zones)
+      reviewMatchesActivityFilters(review, this.state)
     );
   }
 
@@ -120,8 +117,8 @@ export class ActivityFilterController implements ReactiveController {
       this._includesDate(event.startTime) &&
       classificationMatches &&
       reviewedMatches &&
-      includesAny(event.labels, this.state.labels) &&
-      includesAny(event.zones, this.state.zones)
+      includesActivityValues(event.labels, this.state.labels) &&
+      includesActivityValues(event.zones, this.state.zones)
     );
   }
 
@@ -233,14 +230,5 @@ function filterSelectionChanged(
     previous.labels !== next.labels ||
     previous.reviewStatus !== next.reviewStatus ||
     previous.zones !== next.zones
-  );
-}
-
-function includesAny(
-  candidates: readonly string[],
-  selected: readonly string[],
-): boolean {
-  return (
-    selected.length === 0 || selected.some((item) => candidates.includes(item))
   );
 }

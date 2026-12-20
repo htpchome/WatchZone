@@ -25,12 +25,6 @@ export interface TimelineWindow {
   readonly end: number;
 }
 
-export function adjacentDate(date: string, offset: number): string {
-  const day = new Date(`${date}T12:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + offset);
-  return day.toISOString().slice(0, 10);
-}
-
 export function timelineWindow(
   day: TimelineWindow,
   zoom: number,
@@ -54,7 +48,7 @@ export function ticksForWindow(
   dayStart: number,
 ): readonly number[] {
   const span = window.end - window.start;
-  const minimum = span / Math.max(2, (width - 2 * PIN_GUTTER) / 66);
+  const minimum = span / Math.max(2, timelineTrackWidth(width) / 66);
   const interval =
     TICK_INTERVALS.find((candidate) => candidate >= minimum) ??
     TICK_INTERVALS.at(-1)!;
@@ -74,8 +68,12 @@ export function timelinePosition(
   return (
     PIN_GUTTER +
     ((timestamp - window.start) / (window.end - window.start)) *
-      Math.max(0, width - 2 * PIN_GUTTER)
+      timelineTrackWidth(width)
   );
+}
+
+export function timelineTrackWidth(width: number): number {
+  return Math.max(1, width - 2 * PIN_GUTTER);
 }
 
 interface Marker {

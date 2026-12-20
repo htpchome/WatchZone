@@ -1,12 +1,14 @@
-import { homeAssistantDayStart } from "../../../core/civil-day";
+import { adjacentDate, homeAssistantDayStart } from "../../../core/civil-day";
 import { html, LitElement, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { CAMERA_SUMMARY_TAG } from "../../../core/constants";
+import {
+  CAMERA_SUMMARY_TAG,
+  DAY_STEPPER_CHANGE_EVENT,
+} from "../../../core/constants";
 import { cameraLabel } from "../../../core/camera-navigation";
 import {
-  formatHomeAssistantDateKey,
   homeAssistantDateTimeFormat,
   homeAssistantHour12,
   homeAssistantDateKey,
@@ -21,12 +23,22 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import "../../../ui/badge";
+import type { DayStepperChangeDetail } from "../../../ui/day-stepper";
 import {
   activityBadgePresentations,
   capitalizeBadgeText,
 } from "../../../ui/activity-list/badge-presentations";
 import { renderIcon } from "../../../ui/icons";
 import { formatRecordingDuration } from "../../../ui/recording-duration";
+import {
+  ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
+  type ActivityFilterCamerasChangeDetail,
+} from "../../activity/activity-filter";
+import {
+  ActivityFilterContext,
+  hasActivityFilters,
+  reviewMatchesActivityFilters,
+} from "../../activity/activity-filter-context";
 import type { StageNavigationContext } from "../../stage-navigation-context";
 import {
   SummaryActivityController,
@@ -35,7 +47,6 @@ import {
 import type { SummaryCamera } from "./index";
 import { summaryStyles } from "./summary.styles";
 import {
-  adjacentDate,
   DEFAULT_ZOOM,
   MAX_ZOOM,
   ticksForWindow,
@@ -44,9 +55,24 @@ import {
   timelineWindow,
   type TimelineWindow,
 } from "./timeline";
+import { TimelineDrag } from "./timeline-drag";
 
 const ROWS_PER_PAGE = 50;
-const CAMERA_COLORS = ["blue", "orange", "green", "purple", "emerald"] as const;
+const CAMERA_COLORS = [
+  "blue",
+  "orange",
+  "green",
+  "purple",
+  "pink",
+  "cyan",
+  "yellow",
+  "red",
+  "indigo",
+  "emerald",
+  "amber",
+  "rose",
+  "neutral",
+] as const;
 
 export class CameraSummary extends LitElement {
   public static properties = {
@@ -62,6 +88,7 @@ export class CameraSummary extends LitElement {
     _width: { state: true },
     _zoom: { state: true },
     _cluster: { state: true },
+    _hiddenCameras: { state: true },
   };
   public static styles = summaryStyles;
 
@@ -78,6 +105,14 @@ export class CameraSummary extends LitElement {
   private _width = 360;
   private _zoom = DEFAULT_ZOOM;
   private _cluster?: readonly SummaryActivity[];
+  private _hiddenCameras = new Set<string>();
+  private _cameraIds: readonly string[] = [];
+  private readonly _drag = new TimelineDrag();
+  private readonly _filters = new ActivityFilterContext();
+  private _unsubscribeFilter?: () => void;
+  private _facetDate?: string;
+  private _publishedItems?: readonly SummaryActivity[];
+  private _publishedHidden?: ReadonlySet<string>;
   private _clock?: Intl.DateTimeFormat;
   private _detailClock?: Intl.DateTimeFormat;
   private readonly _activity = new SummaryActivityController(this);
@@ -87,11 +122,39 @@ export class CameraSummary extends LitElement {
 
   public override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener(DAY_STEPPER_CHANGE_EVENT, this._changeDay);
+    this.addEventListener(
+      ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
+      this._changeCameras,
+    );
+    let previous = this._filters.stateFor(CAMERA_SUMMARY_TAG);
+    this._unsubscribeFilter = this._filters.subscribe(
+      CAMERA_SUMMARY_TAG,
+      (state) => {
+        if (
+          state.classification !== previous.classification ||
+          state.labels !== previous.labels ||
+          state.zones !== previous.zones ||
+          state.reviewStatus !== previous.reviewStatus
+        )
+          this._cluster = undefined;
+        previous = state;
+        this.requestUpdate();
+      },
+    );
     const plot = this.renderRoot.querySelector(".plot");
     if (plot) this._size.observe(plot);
   }
 
   public override disconnectedCallback(): void {
+    this.removeEventListener(DAY_STEPPER_CHANGE_EVENT, this._changeDay);
+    this.removeEventListener(
+      ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
+      this._changeCameras,
+    );
+    this._unsubscribeFilter?.();
+    this._unsubscribeFilter = undefined;
+    this._drag.end();
     this._size.disconnect();
     super.disconnectedCallback();
   }
@@ -121,6 +184,7 @@ export class CameraSummary extends LitElement {
     const timezone = resolvedHomeAssistantTimeZone(locale);
     const key = `${this._date}:${timezone}`;
     if (this._bounds?.key !== key) {
+      this._drag.end();
       this._window = undefined;
       this._zoom = DEFAULT_ZOOM;
       this._cluster = undefined;
@@ -132,13 +196,14 @@ export class CameraSummary extends LitElement {
       };
     }
     const scope = this.navigation?.summaryCameraIds;
-    const cameraIds = this.cameras
+    this._cameraIds = this.cameras
       .filter(({ entityId }) => !scope || scope.includes(entityId))
       .map(({ entityId }) => entityId);
-    this._activity.configure(this.api, cameraIds, this._date, timezone);
+    this._activity.configure(this.api, this._cameraIds, this._date, timezone);
+    this._publishFacets();
     if (!this._window && !this._activity.loading) {
       const now = Date.now() / 1000;
-      const latest = this._activity.items[0];
+      const latest = this._visibleItems()[0];
       const anchor =
         latest?.start_time ??
         (now < this._bounds.end ? now : this._bounds.start);
@@ -147,44 +212,82 @@ export class CameraSummary extends LitElement {
     }
   }
 
+  protected override updated(): void {
+    const { loading, failed, hasMore } = this._activity.status(
+      this._hiddenCameras,
+    );
+    if (
+      hasMore &&
+      !loading &&
+      !failed &&
+      (this._facetDate === this._date ||
+        hasActivityFilters(this._filters.stateFor(CAMERA_SUMMARY_TAG)))
+    )
+      this._activity.loadMore(this._hiddenCameras);
+  }
+
+  private _publishFacets(): void {
+    const items = this._activity.items;
+    if (
+      items === this._publishedItems &&
+      this._hiddenCameras === this._publishedHidden
+    )
+      return;
+    this._publishedItems = items;
+    this._publishedHidden = this._hiddenCameras;
+    this._filters.publishReviews(
+      CAMERA_SUMMARY_TAG,
+      items
+        .filter(({ entityId }) => !this._hiddenCameras.has(entityId))
+        .map((entry) => ({
+          id: this._key(entry),
+          classification: entry.classification,
+          labels: [...entry.labels, ...entry.sub_labels],
+          relatedEventIds: entry.related_event_ids,
+          reviewed: entry.reviewed,
+          zones: entry.zones,
+        })),
+    );
+  }
+
   protected override render() {
     const date = this._date;
     if (!date) return nothing;
     const today = homeAssistantDateKey(Date.now() / 1000, this.api?.locale);
     const t = this.localize;
-    const items = this._activity.items;
+    const items = this._visibleItems();
+    const { loading, failed, hasMore } = this._activity.status(
+      this._hiddenCameras,
+    );
     return html`<section aria-label=${t("summary.title")}>
       <header class="header">
         <h2>${t("summary.title")}</h2>
-        <button
-          class="control back"
-          type="button"
-          @click=${() => this.navigation?.openPreview()}
-        >
-          ${renderIcon("arrowLeft")} ${t("preview.title")}
-        </button>
+        <div class="header-controls">
+          <wzc-activity-filter
+            .filterContext=${this._filters}
+            .filterScopeId=${CAMERA_SUMMARY_TAG}
+            .onOpen=${this._browseFacets}
+            .locale=${this.api?.locale}
+            .localize=${t}
+            .cameraOptions=${this._cameraIds.map((entityId) => ({ entityId, label: this._name(entityId) }))}
+            .hiddenCameras=${this._hiddenCameras}
+          ></wzc-activity-filter>
+          <button
+            class="control back"
+            type="button"
+            @click=${() => this.navigation?.openPreview()}
+          >
+            ${renderIcon("arrowLeft")} ${t("preview.title")}
+          </button>
+        </div>
       </header>
       <div class="day-bar" role="group" aria-label=${t("calendar.title")}>
-        <button
-          class="control day-arrow"
-          type="button"
-          aria-label=${t("navigation.previous")}
-          @click=${() => this._selectDate(adjacentDate(date, -1))}
-        >
-          ${renderIcon("chevronLeft")}
-        </button>
-        <span aria-live="polite"
-          >${formatHomeAssistantDateKey(date, this.api?.locale)}</span
-        >
-        <button
-          class="control day-arrow"
-          type="button"
-          ?disabled=${date >= today}
-          aria-label=${t("navigation.next")}
-          @click=${() => this._selectDate(adjacentDate(date, 1))}
-        >
-          ${renderIcon("chevronRight")}
-        </button>
+        <wzc-day-stepper
+          .value=${date}
+          .max=${today}
+          .locale=${this.api?.locale}
+          .localize=${t}
+        ></wzc-day-stepper>
         <button
           class="control"
           type="button"
@@ -194,19 +297,19 @@ export class CameraSummary extends LitElement {
           ${t("picker.today")}
         </button>
       </div>
-      ${this._renderTimeline()}
+      ${this._renderTimeline(items)}
       <div class="list-header">
-        <h3>${`${t("navigation.events")} (${items.length})`}</h3>
-        ${this._activity.loading ? html`<span role="status">${t("events.loading")}</span>` : nothing}
+        <h3>${`${t("navigation.events")} (${this._count(items.length)})`}</h3>
+        ${loading ? html`<span role="status">${t("events.loading")}</span>` : nothing}
       </div>
       ${
-        this._activity.failed
+        failed
           ? html`<div class="status" role="status">
               ${t("events.load_failed")}
               <button
                 class="control"
                 type="button"
-                @click=${() => this._activity.retry()}
+                @click=${() => this._activity.retry(this._hiddenCameras)}
               >
                 ${t("common.retry")}
               </button>
@@ -218,16 +321,25 @@ export class CameraSummary extends LitElement {
           ? html`<ul class="events">
               ${repeat(items.slice(0, this._rowLimit), this._key, (entry) => this._renderRow(entry))}
             </ul>`
-          : !this._activity.loading && !this._activity.failed
-            ? html`<p class="status">${t("summary.empty")}</p>`
+          : !loading && !failed
+            ? html`<p class="status">
+                ${t(
+                  this._hiddenCameras.size ||
+                    hasActivityFilters(
+                      this._filters.stateFor(CAMERA_SUMMARY_TAG),
+                    )
+                    ? "summary.no_matches"
+                    : "summary.empty",
+                )}
+              </p>`
             : nothing
       }
       ${
-        items.length > this._rowLimit || this._activity.hasMore
+        items.length > this._rowLimit || hasMore
           ? html`<button
               class="control more"
               type="button"
-              ?disabled=${this._activity.loading}
+              ?disabled=${loading}
               @click=${this._loadMore}
             >
               ${t("recording_history.load_more")}
@@ -237,17 +349,15 @@ export class CameraSummary extends LitElement {
     </section>`;
   }
 
-  private _renderTimeline() {
+  private _renderTimeline(items: readonly SummaryActivity[]) {
     const day = this._bounds!;
     const window = this._window ?? timelineWindow(day, this._zoom, day.start);
     const t = this.localize;
-    const items = this._activity.items;
     const selected = items.find((entry) => this._selected === this._key(entry));
-    const activeCameras = new Set(items.map(({ entityId }) => entityId));
     const markers = timelineMarkers(items, window, this._width);
     const position = (time: number) =>
       `${timelinePosition(time, window, this._width)}px`;
-    const cluster = this._cluster;
+    const cluster = this._cluster?.filter((entry) => items.includes(entry));
     const visibleSelection =
       selected &&
       selected.start_time >= window.start &&
@@ -308,25 +418,38 @@ export class CameraSummary extends LitElement {
         </div>
       </div>
       ${
-        activeCameras.size
+        this._cameraIds.length
           ? html`<div
               class="camera-key"
               role="group"
               aria-label=${t("exports.filter_cameras")}
             >
-              ${this.cameras
-                .filter(({ entityId }) => activeCameras.has(entityId))
-                .map(
-                  ({ entityId }) =>
-                    html` <span data-color=${this._color(entityId)}
-                      ><span class="camera-dot" aria-hidden="true"></span
-                      >${this._name(entityId)}</span
-                    >`,
-                )}
+              ${repeat(
+                this._cameraIds,
+                (entityId) => entityId,
+                (entityId) =>
+                  html` <button
+                    class="camera-filter"
+                    type="button"
+                    aria-pressed=${String(!this._hiddenCameras.has(entityId))}
+                    @click=${() => this._toggleCamera(entityId)}
+                  >
+                    ${this._cameraDot(entityId)}${this._name(entityId)}
+                  </button>`,
+              )}
             </div>`
           : nothing
       }
-      <div class="plot">
+      <div
+        class="plot"
+        data-dashboard-swipe-horizontal
+        @pointerdown=${this._startDrag}
+        @pointermove=${this._moveDrag}
+        @pointerup=${this._endDrag}
+        @pointercancel=${this._endDrag}
+        @lostpointercapture=${this._endDrag}
+        @pointerleave=${this._leaveDrag}
+      >
         <div class="ruler" aria-hidden="true"></div>
         ${ticksForWindow(window, this._width, day.start).map(
           (time) =>
@@ -349,6 +472,14 @@ export class CameraSummary extends LitElement {
           ({ entries, position: left, lane }) => {
             const [entry] = entries;
             const grouped = entries.length > 1;
+            const classification = entries.every(
+              (item) => item.classification === entry.classification,
+            )
+              ? entry.classification
+              : nothing;
+            const cameraIds = [
+              ...new Set(entries.map(({ entityId }) => entityId)),
+            ];
             const description = grouped
               ? t("summary.events_near", {
                   count: entries.length,
@@ -366,7 +497,7 @@ export class CameraSummary extends LitElement {
             return html`<button
               class="bubble"
               type="button"
-              data-color=${grouped ? nothing : this._color(entry.entityId)}
+              data-classification=${classification}
               style=${styleMap({ left: `${left}px`, top: `${lane * 40 + 10}px` })}
               title=${description}
               aria-label=${description}
@@ -379,12 +510,15 @@ export class CameraSummary extends LitElement {
                   : this._selectEntry(entry)}
             >
               ${grouped ? this._count(entries.length) : renderIcon(this._markerIcon(entry))}
+              <span class="bubble-dots" aria-hidden="true">
+                ${cameraIds.slice(0, 3).map((entityId) => this._cameraDot(entityId))}
+              </span>
             </button>`;
           },
         )}
       </div>
       ${
-        cluster
+        cluster?.length
           ? html`<div class="selection">
               <h3>
                 ${t("summary.events_near", { count: cluster.length, time: this._time(cluster[0].start_time) })}
@@ -397,18 +531,15 @@ export class CameraSummary extends LitElement {
                       type="button"
                       @click=${() => this._selectEntry(entry)}
                     >
-                      ${this._name(entry.entityId)} ·
-                      ${this._time(entry.start_time, true)}
+                      ${this._cameraDot(entry.entityId)}${this._name(entry.entityId)}
+                      · ${this._time(entry.start_time, true)}
                     </button>`,
                 )}
               </div>
             </div>`
           : selected
             ? html`<div class="selection" aria-live="polite">
-                <div
-                  class="event selected-detail"
-                  data-color=${this._color(selected.entityId)}
-                >
+                <div class="event selected-detail">
                   ${this._eventContent(selected)}
                 </div>
               </div>`
@@ -430,7 +561,6 @@ export class CameraSummary extends LitElement {
       <button
         class="event"
         type="button"
-        data-color=${this._color(entry.entityId)}
         aria-pressed=${String(this._selected === key)}
         @click=${() => this._selectEntry(entry)}
       >
@@ -447,7 +577,7 @@ export class CameraSummary extends LitElement {
       label: classification,
       variant: entry.classification,
     });
-    return html` <span class="camera-dot" aria-hidden="true"></span>
+    return html` ${this._cameraDot(entry.entityId)}
       <span class="detail">
         <strong>${this._name(entry.entityId)}</strong>
         <span class="time">
@@ -494,15 +624,47 @@ export class CameraSummary extends LitElement {
     this._cluster = undefined;
   }
 
+  private readonly _startDrag = (event: PointerEvent): void => {
+    if (this._window && this._zoom > 0) this._drag.start(event, this._window);
+  };
+
+  private readonly _moveDrag = (event: PointerEvent): void => {
+    const center = this._drag.move(event);
+    if (center !== undefined) this._centerTimeline(center);
+  };
+
+  private readonly _endDrag = (event: PointerEvent): void =>
+    this._drag.end(event);
+  private readonly _leaveDrag = (event: PointerEvent): void =>
+    this._drag.leave(event);
+
   private _pan(direction: number): void {
     const { start, end } = this._window!;
-    this._window = timelineWindow(
-      this._bounds!,
-      this._zoom,
-      (start + end) / 2 + direction * (end - start) * 0.75,
-    );
+    this._centerTimeline((start + end) / 2 + direction * (end - start) * 0.75);
+  }
+
+  private _centerTimeline(center: number): void {
+    this._window = timelineWindow(this._bounds!, this._zoom, center);
     this._cluster = undefined;
   }
+
+  private readonly _changeDay = (event: Event): void =>
+    this._selectDate(
+      (event as CustomEvent<DayStepperChangeDetail>).detail.value,
+    );
+
+  private readonly _changeCameras = (event: Event): void => {
+    const { entityId, showAll } = (
+      event as CustomEvent<ActivityFilterCamerasChangeDetail>
+    ).detail;
+    if (entityId) this._toggleCamera(entityId);
+    else this._hiddenCameras = new Set(showAll ? [] : this._cameraIds);
+  };
+
+  private readonly _browseFacets = (): void => {
+    this._facetDate = this._date;
+    this.requestUpdate();
+  };
 
   private _selectDate(date: string): void {
     this._date = date;
@@ -510,9 +672,35 @@ export class CameraSummary extends LitElement {
     this._rowLimit = ROWS_PER_PAGE;
   }
 
+  private _visibleItems(): readonly SummaryActivity[] {
+    const filters = this._filters.stateFor(CAMERA_SUMMARY_TAG);
+    const filtering = hasActivityFilters(filters);
+    return this._activity.items.filter(
+      (entry) =>
+        !this._hiddenCameras.has(entry.entityId) &&
+        (!filtering ||
+          reviewMatchesActivityFilters(
+            { ...entry, labels: [...entry.labels, ...entry.sub_labels] },
+            filters,
+          )),
+    );
+  }
+
+  private _toggleCamera(entityId: string): void {
+    const hidden = new Set(this._hiddenCameras);
+    if (!hidden.delete(entityId)) hidden.add(entityId);
+    this._hiddenCameras = hidden;
+    this._cluster = undefined;
+    if (
+      !this._visibleItems().some((entry) => this._key(entry) === this._selected)
+    )
+      this._selected = undefined;
+    this._rowLimit = ROWS_PER_PAGE;
+  }
+
   private readonly _loadMore = (): void => {
-    if (this._activity.items.length <= this._rowLimit)
-      this._activity.loadMore();
+    if (this._visibleItems().length <= this._rowLimit)
+      this._activity.loadMore(this._hiddenCameras);
     this._rowLimit += ROWS_PER_PAGE;
   };
 
@@ -545,13 +733,20 @@ export class CameraSummary extends LitElement {
     return cameraLabel(this.hass, entityId, camera?.title);
   }
 
-  private _color(entityId: string): string {
-    return CAMERA_COLORS[
-      Math.max(
-        0,
-        this.cameras.findIndex((camera) => camera.entityId === entityId),
-      ) % CAMERA_COLORS.length
-    ];
+  private _cameraDot(entityId: string) {
+    const index = Math.max(
+      0,
+      this.cameras.findIndex((camera) => camera.entityId === entityId),
+    );
+    const palette = CAMERA_COLORS[index];
+    const color = palette
+      ? `var(--wzc-badge-${palette}-background)`
+      : `oklch(64% 0.16 ${(index * 137.508) % 360})`;
+    return html`<span
+      class="camera-dot"
+      style=${styleMap({ "--wzc-summary-camera-color": color })}
+      aria-hidden="true"
+    ></span>`;
   }
 
   private _time(seconds: number, exact = false): string {

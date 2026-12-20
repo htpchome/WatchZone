@@ -19,14 +19,22 @@ import {
 } from "../../ui/bottom-sheet";
 import { PopoverInteractionController } from "../../ui/popover/interaction.controller";
 import type { CameraSelectionContext } from "../camera-selection-context";
-import type {
-  ActivityClassificationFilter,
-  ActivityFilterContext,
-  ActivityFilterState,
-  ActivityReviewStatusFilter,
+import {
+  hasActivityFilters,
+  type ActivityClassificationFilter,
+  type ActivityFilterContext,
+  type ActivityFilterState,
+  type ActivityReviewStatusFilter,
 } from "./activity-filter-context";
 import { activityFilterStyles } from "./activity-filter.styles";
 import { AnchoredPopoverController } from "../../ui/popover/anchored-popover.controller";
+
+export const ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT = `${ACTIVITY_FILTER_TAG}-cameras-change`;
+
+export interface ActivityFilterCamerasChangeDetail {
+  readonly entityId?: string;
+  readonly showAll?: boolean;
+}
 
 const EMPTY_STATE: ActivityFilterState = {
   classification: "all",
@@ -47,6 +55,9 @@ export class ActivityFilter extends LitElement {
     localize: { attribute: false },
     presentation: { attribute: false },
     targetModuleId: { attribute: false },
+    filterScopeId: { attribute: false },
+    cameraOptions: { attribute: false },
+    hiddenCameras: { attribute: false },
     _open: { state: true },
     _state: { state: true },
   };
@@ -58,6 +69,13 @@ export class ActivityFilter extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public presentation: "popover" | "card-modal" = "popover";
   public targetModuleId = "";
+  public filterScopeId?: string;
+  public cameraOptions: readonly {
+    readonly entityId: string;
+    readonly label: string;
+  }[] = [];
+  public hiddenCameras?: ReadonlySet<string>;
+  public onOpen?: () => void;
 
   private _activeEntityId?: string;
   private get _sheet(): boolean {
@@ -79,6 +97,7 @@ export class ActivityFilter extends LitElement {
   private _subscribedContext?: ActivityFilterContext;
   private _subscribedSelection?: CameraSelectionContext;
   private _subscribedTarget = "";
+  private _subscribedScope?: string;
   private _unsubscribeFilter?: () => void;
   private _unsubscribeSelection?: () => void;
   private readonly _popover = new AnchoredPopoverController(
@@ -117,6 +136,7 @@ export class ActivityFilter extends LitElement {
     this._subscribedSelection = undefined;
     this._subscribedContext = undefined;
     this._subscribedTarget = "";
+    this._subscribedScope = undefined;
     this._open = false;
     this._bottomSheet.disconnect();
     super.disconnectedCallback();
@@ -136,7 +156,7 @@ export class ActivityFilter extends LitElement {
   }
 
   protected render() {
-    const selected = hasFilters(this._state);
+    const selected = this._hasFilters();
     return html`
       <button
         class=${`filter-trigger wzc-toolbar-icon-button${selected ? " selected" : ""}`}
@@ -159,13 +179,19 @@ export class ActivityFilter extends LitElement {
     const labels = sortedValues(
       this._state.reviews
         .flatMap(({ labels }) => labels)
-        .concat(this._state.events.flatMap(({ labels }) => labels)),
+        .concat(
+          this._state.events.flatMap(({ labels }) => labels),
+          this._state.labels,
+        ),
       this.locale,
     );
     const zones = sortedValues(
       this._state.reviews
         .flatMap(({ zones }) => zones)
-        .concat(this._state.events.flatMap(({ zones }) => zones)),
+        .concat(
+          this._state.events.flatMap(({ zones }) => zones),
+          this._state.zones,
+        ),
       this.locale,
     );
     const title = this.localize("filter.title");
@@ -187,6 +213,34 @@ export class ActivityFilter extends LitElement {
             : nothing
         }
       </div>
+      ${
+        this.cameraOptions.length
+          ? html`<fieldset>
+              <legend>${this.localize("exports.filter_cameras")}</legend>
+              <div class="options">
+                <label class="chip">
+                  <input
+                    type="checkbox"
+                    .checked=${!this.hiddenCameras?.size}
+                    @change=${() => this._changeCameras({ showAll: !!this.hiddenCameras?.size })}
+                  />
+                  <span>${this.localize("filter.all")}</span>
+                </label>
+                ${this.cameraOptions.map(
+                  ({ entityId, label }) =>
+                    html`<label class="chip">
+                      <input
+                        type="checkbox"
+                        .checked=${!this.hiddenCameras?.has(entityId)}
+                        @change=${() => this._changeCameras({ entityId })}
+                      />
+                      <span>${label}</span>
+                    </label>`,
+                )}
+              </div>
+            </fieldset>`
+          : nothing
+      }
       ${this._renderRadioGroup(
         "classification",
         this.localize("filter.activity_type"),
@@ -237,7 +291,7 @@ export class ActivityFilter extends LitElement {
         <button
           class="reset"
           type="button"
-          ?disabled=${!hasFilters(this._state)}
+          ?disabled=${!this._hasFilters()}
           @click=${this._reset}
         >
           ${this.localize("filter.reset")}
@@ -326,12 +380,29 @@ export class ActivityFilter extends LitElement {
 
   private readonly _toggle = (): void => {
     if (this._open) this._requestClose(false);
-    else this._open = true;
+    else {
+      this._open = true;
+      this.onOpen?.();
+    }
   };
 
   private readonly _reset = (): void => {
     this._withEntity((context, id) => context.resetFilters(id));
+    if (this.hiddenCameras?.size) this._changeCameras({ showAll: true });
   };
+
+  private _hasFilters(): boolean {
+    return hasActivityFilters(this._state) || !!this.hiddenCameras?.size;
+  }
+
+  private _changeCameras(detail: ActivityFilterCamerasChangeDetail): void {
+    this.dispatchEvent(
+      new CustomEvent<ActivityFilterCamerasChangeDetail>(
+        ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
+        { bubbles: true, composed: true, detail },
+      ),
+    );
+  }
 
   private _withEntity(
     action: (context: ActivityFilterContext, entityId: string) => void,
@@ -345,6 +416,7 @@ export class ActivityFilter extends LitElement {
     if (
       selection === this._subscribedSelection &&
       this.targetModuleId === this._subscribedTarget &&
+      this.filterScopeId === this._subscribedScope &&
       this.filterContext === this._subscribedContext
     ) {
       return;
@@ -353,10 +425,13 @@ export class ActivityFilter extends LitElement {
     this._unsubscribeSelection?.();
     this._subscribedSelection = selection;
     this._subscribedTarget = this.targetModuleId;
+    this._subscribedScope = this.filterScopeId;
     this._subscribedContext = this.filterContext;
     this._activeEntityId = undefined;
     this._state = EMPTY_STATE;
-    if (selection && this.targetModuleId) {
+    if (this.filterScopeId) {
+      this._cameraChanged(this.filterScopeId);
+    } else if (selection && this.targetModuleId) {
       this._unsubscribeSelection = selection.subscribe(
         this.targetModuleId,
         ({ activeEntityId, settled }) => {
@@ -421,15 +496,6 @@ export class ActivityFilter extends LitElement {
     bottomSheetStyles,
     cardModalStyles,
   ];
-}
-
-function hasFilters(state: ActivityFilterState): boolean {
-  return (
-    state.classification !== "all" ||
-    state.labels.length > 0 ||
-    state.reviewStatus !== "all" ||
-    state.zones.length > 0
-  );
 }
 
 function sortedValues(

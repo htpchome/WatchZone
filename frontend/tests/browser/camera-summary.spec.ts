@@ -1,9 +1,45 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
+
+async function touchDrag(
+  page: Page,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let step = 1; step <= 6; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          {
+            x: Math.round(x + (dx * step) / 6),
+            y: Math.round(y + (dy * step) / 6),
+          },
+        ],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } finally {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await cdp.detach();
+  }
+}
 
 for (const width of [390, 1000]) {
   test(`Summary groups one review per bubble and row at ${width}px`, async ({
     page,
+    browserName,
   }) => {
     await page.clock.setFixedTime(new Date("2026-12-20T02:00:00Z"));
     await installPreview(page, width, width === 390, 900, {
@@ -81,8 +117,8 @@ for (const width of [390, 1000]) {
               labels: front ? ["person", "car"] : ["animal"],
               sub_labels: [],
               related_event_ids: ["event-1", "event-2"],
-              reviewed: false,
-              zones: [],
+              reviewed: front,
+              zones: front ? ["Porch"] : ["Yard"],
             },
           ],
         };
@@ -100,7 +136,7 @@ for (const width of [390, 1000]) {
     await expect(rows).toHaveCount(2);
     await expect(timeline.locator(".bubble")).toHaveCount(2);
     await expect(
-      timeline.getByRole("button", { name: /Camera 1/ }),
+      timeline.locator(".plot").getByRole("button", { name: /Camera 1/ }),
     ).toBeInViewport();
     await expect(
       rows.first().locator("wzc-badge", { hasText: "Person" }),
@@ -117,7 +153,7 @@ for (const width of [390, 1000]) {
     await timeline.getByRole("button", { name: "Zoom in" }).click();
     await expect(range).not.toHaveText(initialRange!);
     await expect(
-      timeline.getByRole("button", { name: /Camera 1/ }),
+      timeline.locator(".plot").getByRole("button", { name: /Camera 1/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await timeline.getByRole("button", { name: "Zoom out" }).click();
     await expect(rows.first()).toContainText("7:20");
@@ -125,20 +161,81 @@ for (const width of [390, 1000]) {
     await expect(
       summary.getByRole("button", { name: "Camera Preview" }),
     ).toHaveCSS("color", "rgb(12, 105, 87)");
-    await timeline.getByRole("button", { name: /Camera 1/ }).click();
+    await timeline
+      .locator(".plot")
+      .getByRole("button", { name: /Camera 1/ })
+      .click();
     await expect(rows.first().getByRole("button")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await rows.last().getByRole("button").click();
     await expect(
-      timeline.getByRole("button", { name: /Camera 3/ }),
+      timeline.locator(".plot").getByRole("button", { name: /Camera 3/ }),
     ).toHaveAttribute("aria-pressed", "true");
+    const cameraButtons = timeline.getByRole("group", { name: "Cameras" });
+    const cameraOne = cameraButtons.getByRole("button", {
+      name: "Camera 1",
+      exact: true,
+    });
+    await expect(
+      timeline.locator('.bubble[data-classification="alert"] .camera-dot'),
+    ).toHaveCSS(
+      "background-color",
+      await cameraOne
+        .locator(".camera-dot")
+        .evaluate((dot) => getComputedStyle(dot).backgroundColor),
+    );
+
+    await cameraOne.click();
+    await expect(rows).toHaveCount(1);
+    await expect(cameraOne).toHaveAttribute("aria-pressed", "false");
+    await summary
+      .getByRole("button", { name: "Open activity filters" })
+      .click();
+    const filter = page.getByRole("dialog", { name: "Activity filters" });
+    const cameraOption = filter.getByRole("checkbox", {
+      name: "Camera 1",
+      exact: true,
+    });
+    await expect(cameraOption).not.toBeChecked();
+    await filter.getByText("Camera 1", { exact: true }).click();
+    await expect(cameraOne).toHaveAttribute("aria-pressed", "true");
+    await filter.getByText("Alerts", { exact: true }).click();
+    await filter.getByText("Porch", { exact: true }).click();
+    await filter.getByText("person", { exact: true }).click();
+    await filter.getByText("Reviewed", { exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Camera 1");
+    await filter.getByRole("button", { name: "Reset", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(filter).not.toBeVisible();
+    await expect(rows).toHaveCount(2);
+
+    const plot = timeline.locator(".plot");
+    const plotBox = (await plot.boundingBox())!;
+    const beforeDrag = await range.textContent();
+    const start = {
+      x: Math.round(plotBox.x + plotBox.width * 0.4),
+      y: Math.round(plotBox.y + 95),
+    };
+    const distance = Math.round(plotBox.width * 0.35);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + distance, start.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(range).not.toHaveText(beforeDrag!);
+    if (browserName === "chromium" && width === 390) {
+      const afterMouse = await range.textContent();
+      await touchDrag(page, start.x + distance, start.y, -distance, 0);
+      await expect(range).not.toHaveText(afterMouse!);
+    }
+
     const calendar = summary.getByRole("group", { name: "Activity calendar" });
     await expect(calendar.getByRole("button", { name: "Next" })).toBeDisabled();
     await calendar.getByRole("button", { name: "Prev", exact: true }).click();
     await expect(summary.getByText("No activity for this day.")).toBeVisible();
-    await calendar.getByRole("button", { name: "Prev", exact: true }).click();
+    await calendar.getByRole("combobox").selectOption("2026-12-17");
     await expect(
       summary.getByRole("heading", { name: "Events (122)" }),
     ).toBeVisible();
@@ -151,6 +248,29 @@ for (const width of [390, 1000]) {
     await timeline.locator(".cluster-events button").first().click();
     await expect(timeline.locator(".selected-detail")).toBeVisible();
     await expect(timeline.locator(".playhead")).toBeVisible();
+    const viewHeight = await summary.evaluate((view) => view.clientHeight);
+    expect(viewHeight).toBeLessThanOrEqual(900);
+    expect(await summary.evaluate((view) => view.scrollHeight)).toBeGreaterThan(
+      viewHeight,
+    );
+    if (browserName === "chromium" && width === 390) {
+      const bounds = (await plot.boundingBox())!;
+      const before = await range.textContent();
+      await touchDrag(
+        page,
+        Math.round(bounds.x + bounds.width / 2),
+        Math.round(bounds.y + bounds.height - 6),
+        0,
+        -100,
+      );
+      await expect
+        .poll(() => summary.evaluate((view) => view.scrollTop))
+        .toBeGreaterThan(0);
+      await expect(range).toHaveText(before!);
+    }
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.last()).toBeInViewport();
+    expect(await summary.evaluate((view) => view.scrollTop)).toBeGreaterThan(0);
     await summary.getByRole("button", { name: "Today", exact: true }).click();
     await expect(rows).toHaveCount(2);
     const requests = await page.evaluate(

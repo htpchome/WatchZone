@@ -83,24 +83,29 @@ export class SummaryActivityController implements ReactiveController {
     return this._day?.cameras.some(({ pending }) => pending) ?? false;
   }
 
-  public get failed(): boolean {
-    return this._day?.cameras.some(({ failed }) => failed) ?? false;
+  public status(hidden: ReadonlySet<string>) {
+    const cameras = this._visibleCameras(hidden);
+    return {
+      loading: cameras.some(({ pending }) => pending),
+      failed: cameras.some(({ failed }) => failed),
+      hasMore: cameras.some(({ before }) => before !== undefined),
+    };
   }
 
-  public get hasMore(): boolean {
-    return (
-      this._day?.cameras.some(({ before }) => before !== undefined) ?? false
-    );
-  }
-
-  public loadMore(): void {
+  public loadMore(hidden: ReadonlySet<string>): void {
     this._enqueue(
-      this._day?.cameras.filter(({ before }) => before !== undefined) ?? [],
+      this._visibleCameras(hidden).filter(({ before }) => before !== undefined),
     );
   }
 
-  public retry(): void {
-    this._enqueue(this._day?.cameras.filter(({ failed }) => failed) ?? []);
+  public retry(hidden: ReadonlySet<string>): void {
+    this._enqueue(this._visibleCameras(hidden).filter(({ failed }) => failed));
+  }
+
+  private _visibleCameras(hidden: ReadonlySet<string>): CameraWindow[] {
+    return (
+      this._day?.cameras.filter(({ entityId }) => !hidden.has(entityId)) ?? []
+    );
   }
 
   private _enqueue(windows: readonly CameraWindow[]): void {

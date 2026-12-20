@@ -167,3 +167,38 @@ function sameState(
     (key) => previous[key] === next[key],
   );
 }
+
+export function hasActivityFilters(state: ActivityFilterState): boolean {
+  return (
+    state.classification !== "all" ||
+    state.reviewStatus !== "all" ||
+    state.labels.length > 0 ||
+    state.zones.length > 0
+  );
+}
+
+export function reviewMatchesActivityFilters(
+  review: Pick<
+    ActivityReviewFacet,
+    "classification" | "labels" | "reviewed" | "zones"
+  >,
+  state: ActivityFilterState,
+): boolean {
+  return (
+    (state.classification === "all" ||
+      review.classification === state.classification) &&
+    (state.reviewStatus === "all" ||
+      review.reviewed === (state.reviewStatus === "reviewed")) &&
+    includesActivityValues(review.labels, state.labels) &&
+    includesActivityValues(review.zones, state.zones)
+  );
+}
+
+export function includesActivityValues(
+  candidates: readonly string[],
+  selected: readonly string[],
+): boolean {
+  return (
+    selected.length === 0 || selected.some((item) => candidates.includes(item))
+  );
+}

@@ -51,6 +51,7 @@ const GESTURE_CONTROL = [
   "[role=slider]",
   "[role=scrollbar]",
   "[draggable=true]",
+  "[data-dashboard-swipe-horizontal]",
   "video",
   "iframe",
   "ha-control-slider",
