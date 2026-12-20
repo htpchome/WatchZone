@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 import { installPreview } from "./preview-fixture";
 
 async function offsetFromPlotCenter(marker: Locator): Promise<number> {
@@ -52,6 +53,14 @@ for (const width of [390, 1000]) {
     page,
     browserName,
   }) => {
+    await page.route("**/summary-review.mp4", (route) =>
+      route.fulfill({
+        path: fileURLToPath(
+          new URL("./fixtures/recording.mp4", import.meta.url),
+        ),
+        contentType: "video/mp4",
+      }),
+    );
     await page.clock.setFixedTime(new Date("2026-12-20T01:25:00Z"));
     await installPreview(page, width, width === 390, 900, {
       timezone: "America/Chicago",
@@ -93,6 +102,32 @@ for (const width of [390, 1000]) {
       const original = fixture.hass.callWS;
       fixture.summaryCalls = [];
       fixture.hass.callWS = async (message) => {
+        if (message.type === "camera_optics/reviews/get") {
+          const start = Date.parse("2026-12-20T01:20:00Z") / 1000;
+          return {
+            item: {
+              id: message.review_id,
+              camera: message.entity_id,
+              classification: "alert",
+              start_time: start,
+              end_time: start + 45,
+              media_start_time: start - 5,
+              media_end_time: start + 50,
+              labels: ["person"],
+              sub_labels: [],
+              zones: [],
+              score: null,
+              preferred_transport: "file",
+              playback_sources: [
+                {
+                  url: "/summary-review.mp4",
+                  content_type: "video/mp4",
+                  transport: "file",
+                },
+              ],
+            },
+          };
+        }
         if (
           message.type !== "camera_optics/reviews/list" ||
           message.summary_only !== true ||
@@ -109,7 +144,8 @@ for (const width of [390, 1000]) {
               end_time: start + index * 6 + 4,
               classification: index === 60 ? "alert" : "detection",
               labels: index === 58 ? ["person-verified"] : ["car"],
-              sub_labels: index === 59 ? ["resident"] : [],
+              sub_labels:
+                index === 59 ? ["resident"] : index === 4 ? ["delivery"] : [],
               reviewed: false,
               zones: [],
             })),
@@ -222,11 +258,43 @@ for (const width of [390, 1000]) {
       .locator(".plot")
       .getByRole("button", { name: /Camera 1/ })
       .click();
-    await expect(rows.first().getByRole("button")).toHaveAttribute(
+    await expect(rows.first().locator(".event-select")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await rows.last().getByRole("button").click();
+    await rows
+      .first()
+      .getByRole("button", { name: "Play recorded video" })
+      .click();
+    const drawer = page.locator("wzc-recorded-media-bottom-drawer dialog");
+    await expect(drawer).toBeVisible();
+    const viewer = page.locator("wzc-recorded-video-viewer");
+    expect(
+      await viewer.evaluate(
+        (element) =>
+          (
+            element as HTMLElement & {
+              request: {
+                metadata: { duration: number };
+                sources: { url: string }[];
+              };
+            }
+          ).request,
+      ),
+    ).toMatchObject({
+      metadata: { duration: 55 },
+      sources: [{ url: "/summary-review.mp4" }],
+    });
+    await page.locator("wzc-recorded-media-bottom-drawer .close").click();
+    await expect(drawer).toHaveCount(0);
+    await timeline
+      .locator(".selected-detail")
+      .getByRole("button", { name: "Play recorded video" })
+      .click();
+    await expect(drawer).toBeVisible();
+    await page.locator("wzc-recorded-media-bottom-drawer .close").click();
+    await expect(drawer).toHaveCount(0);
+    await rows.last().locator(".event-select").click();
     await expect(cursor).toHaveText(liveTime);
     expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
     await expect(
@@ -285,7 +353,7 @@ for (const width of [390, 1000]) {
     await expect(cursor).not.toHaveText(liveTime);
     expect(await offsetFromPlotCenter(cursor)).toBeLessThan(1);
     expect(await offsetFromPlotCenter(cursorLine)).toBeLessThan(1);
-    await expect(rows.last().getByRole("button")).toHaveAttribute(
+    await expect(rows.last().locator(".event-select")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -339,6 +407,15 @@ for (const width of [390, 1000]) {
         .locator('.bubble[aria-expanded][data-classification="detection"]')
         .first(),
     ).toBeVisible();
+    await expect(rows).toHaveCount(50);
+    await timeline
+      .getByRole("button", { name: /Delivery/ })
+      .first()
+      .click();
+    await expect.poll(() => rows.count()).toBeGreaterThan(50);
+    await expect(
+      rows.locator(".event-select[aria-pressed=true]"),
+    ).toBeInViewport();
     await timeline
       .getByRole("button", { name: /events near/ })
       .first()
@@ -371,6 +448,22 @@ for (const width of [390, 1000]) {
     await rows.last().scrollIntoViewIfNeeded();
     await expect(rows.last()).toBeInViewport();
     expect(await events.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+    await summary.getByRole("button", { name: "Top", exact: true }).click();
+    await expect.poll(() => events.evaluate((list) => list.scrollTop)).toBe(0);
+    await events.evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+    });
+    const bottom = await events.evaluate((list) => list.scrollTop);
+    await timeline
+      .getByRole("button", { name: /Person-verified/ })
+      .last()
+      .click();
+    await expect(
+      rows.locator(".event-select[aria-pressed=true]"),
+    ).toBeInViewport();
+    await expect
+      .poll(() => events.evaluate((list) => list.scrollTop))
+      .toBeLessThan(bottom);
     expect((await header.boundingBox())!.y).toBeCloseTo(beforeScroll!.y, 0);
     await summary.getByRole("button", { name: "Today", exact: true }).click();
     await expect(rows).toHaveCount(2);

@@ -701,7 +701,13 @@ function hydrateCameraComponent(
   if (node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE) {
     return config.camera_switcher_overlay &&
       (config.stage_type === "full" || config.cameras.length > 1)
-      ? node
+      ? {
+          ...node,
+          config: {
+            ...(node.config as object),
+            style: config.camera_switcher_style,
+          },
+        }
       : undefined;
   }
   if (node.componentType === SLIDESHOW_COMPONENT_TYPE) {

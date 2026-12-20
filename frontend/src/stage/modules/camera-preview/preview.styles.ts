@@ -57,14 +57,14 @@ export const cameraPreviewStyles = css`
     white-space: nowrap;
   }
 
-  .group-popover .group-options::part(container) {
+  .group-options::part(container) {
     flex-direction: column;
     align-items: stretch;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
   }
-  .group-popover .group-options::part(option) {
+  .group-options::part(option) {
     flex: none;
     min-block-size: 2.75rem;
     text-align: start;

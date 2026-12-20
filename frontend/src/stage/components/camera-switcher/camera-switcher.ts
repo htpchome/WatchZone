@@ -32,6 +32,7 @@ export class CameraSwitcherComponent extends LitElement {
     cameraSession: { attribute: false },
     localize: { attribute: false },
     targetModuleId: { attribute: false },
+    compact: { type: Boolean, reflect: true },
   };
 
   private _activeCamera?: ActiveCameraSession;
@@ -51,6 +52,7 @@ export class CameraSwitcherComponent extends LitElement {
   public cameraSession?: CameraSessionContext;
   public localize: LocalizeFunction = englishLocalize;
   public targetModuleId = "";
+  public compact = false;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -118,8 +120,16 @@ export class CameraSwitcherComponent extends LitElement {
         title=${active?.label ?? nothing}
         @click=${this._toggle}
       >
-        <span>${active?.label ?? this.localize("camera.switcher")}</span>
-        ${renderIcon("chevronDown")}
+        ${
+          this.compact
+            ? html`<ha-icon icon="mdi:video" aria-hidden="true"></ha-icon>`
+            : html`
+                <span
+                  >${active?.label ?? this.localize("camera.switcher")}</span
+                >
+                ${renderIcon("chevronDown")}
+              `
+        }
       </button>
       ${
         this._open
@@ -165,6 +175,7 @@ export class CameraSwitcherComponent extends LitElement {
     const chevron =
       this.renderRoot.querySelector<SVGElement>(".trigger svg") ?? undefined;
     if (
+      !this.compact &&
       chevron &&
       this._renderedOpen !== undefined &&
       this._renderedOpen !== this._open

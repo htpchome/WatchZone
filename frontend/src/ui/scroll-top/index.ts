@@ -79,14 +79,31 @@ export class ScrollTopVisibilityController implements ReactiveController {
 
   /** Returns the owned viewport to its beginning through the shared Motion boundary. */
   public scrollToTop(scroller: HTMLElement | null = this._getScroller()): void {
+    this.scrollTo(0, scroller);
+  }
+
+  public reveal(item: HTMLElement | null): void {
+    const scroller = this._getScroller();
+    if (!item || !scroller) return;
+    const viewport = scroller.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    if (row.top < viewport.top || row.bottom > viewport.bottom)
+      this.scrollTo(scroller.scrollTop + row.top - viewport.top, scroller);
+  }
+
+  private scrollTo(top: number, scroller: HTMLElement | null): void {
     if (!scroller) return;
+    const target = Math.max(
+      0,
+      Math.min(top, scroller.scrollHeight - scroller.clientHeight),
+    );
     this._scrollMotion.cancel();
     if (reducedMotionRequested()) {
-      scroller.scrollTop = 0;
+      scroller.scrollTop = target;
       this.sync(scroller);
       return;
     }
-    this._scrollMotion.start(scroller.scrollTop, 0, {
+    this._scrollMotion.start(scroller.scrollTop, target, {
       duration: motionDurations.settle,
       ease: motionEasings.standard,
       onComplete: () => this.sync(scroller),

@@ -8,6 +8,7 @@ import type { CameraSwitcherComponent } from "./camera-switcher";
 
 export interface CameraSwitcherConfig {
   readonly targetModuleId: string;
+  readonly style: "full" | "icon";
 }
 
 let definitionPromise: Promise<void> | undefined;
@@ -29,16 +30,19 @@ export const componentDefinition: ComponentDefinition<
     switcher.cameraSession = context.cameraSession;
     switcher.localize = context.localize ?? englishLocalize;
     switcher.targetModuleId = config.targetModuleId;
+    switcher.compact = config.style === "icon";
   },
   validateConfig(value) {
     if (typeof value !== "object" || value === null) {
       throw new Error("Camera switcher configuration must be an object.");
     }
-    const targetModuleId = (value as Record<string, unknown>).targetModuleId;
+    const { targetModuleId, style = "full" } = value as Record<string, unknown>;
     if (typeof targetModuleId !== "string" || targetModuleId.length === 0) {
       throw new Error("Camera switcher requires a target camera module.");
     }
-    return { targetModuleId };
+    if (style !== "full" && style !== "icon")
+      throw new Error("Camera switcher style must be full or icon.");
+    return { targetModuleId, style };
   },
 };
 

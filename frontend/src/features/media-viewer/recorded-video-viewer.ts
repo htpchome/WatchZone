@@ -92,8 +92,10 @@ export class RecordedVideoViewer extends LitElement {
     if (changed.has("request")) this._activeRequest = this.request;
     if (changed.has("request") || changed.has("playerType")) {
       const nextTag = this.request
-        ? mediaViewerPresentation(this.request.presentation, this.playerType)
-            .tagName
+        ? mediaViewerPresentation(
+            this.request.presentation,
+            this._activePlayerType,
+          ).tagName
         : "";
       if (this._presentationTag !== nextTag) this._presentationTag = "";
     }
@@ -105,9 +107,13 @@ export class RecordedVideoViewer extends LitElement {
     this._syncLiveMute();
   }
 
+  private get _activePlayerType(): RecordedMediaPlayerType {
+    return this.request?.playerOverride ?? this.playerType;
+  }
+
   private async _loadPresentation(): Promise<void> {
     const request = this._activeRequest;
-    const playerType = this.playerType;
+    const playerType = this._activePlayerType;
     const generation = ++this._presentationGeneration;
     if (!request) {
       return;
@@ -121,7 +127,7 @@ export class RecordedVideoViewer extends LitElement {
     if (
       generation !== this._presentationGeneration ||
       request !== this.request ||
-      playerType !== this.playerType
+      playerType !== this._activePlayerType
     ) {
       return;
     }

@@ -54,8 +54,31 @@ const cameraSwitcherPrivateStyles = css`
     block-size: var(--wzc-picker-chevron-size);
   }
 
-  .switcher.open .trigger svg {
+  :host(:not([compact])) .switcher.open .trigger svg {
     transform: rotate(180deg);
+  }
+
+  :host([compact]) .trigger {
+    grid-template-columns: auto;
+    padding: 0;
+    place-content: center;
+  }
+
+  :host([compact]) ha-icon {
+    display: flex;
+    --mdc-icon-size: var(--wzc-control-icon-size);
+    inline-size: var(--wzc-control-icon-size);
+    block-size: var(--wzc-control-icon-size);
+  }
+
+  :host([compact]) .options {
+    inline-size: min(
+      max(8.5rem, var(--wzc-camera-switcher-inline-size)),
+      calc(100cqi - 1rem)
+    );
+    inset-inline: auto;
+    left: 50%;
+    translate: -50% 0;
   }
 
   .options {

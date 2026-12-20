@@ -510,6 +510,16 @@ export class CardEditor extends LitElement {
           ${this._renderSettingsSection("live-media-player", (settings) =>
             settings.renderLiveMediaPlayerSettings({
               ...commonSettings,
+              onSwitcherStyleChange: (value) => {
+                if (this._config)
+                  this._applyDraft(
+                    normalizeCardConfig({
+                      ...this._config,
+                      camera_switcher_style: value,
+                    }),
+                    true,
+                  );
+              },
               onOverlayButtonsPositionChange:
                 this._handleOverlayButtonsPositionChange,
               onPtzOverlayControlChange: this._handlePtzOverlayControlChange,

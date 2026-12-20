@@ -61,6 +61,7 @@ export interface RecordedMediaDayHistory {
 }
 
 export interface RecordedMediaRequest {
+  readonly playerOverride?: "bottom_drawer";
   readonly fallbackImageUrls?: readonly string[];
   readonly history?: RecordedMediaDayHistory;
   readonly initialTimestamp?: number;

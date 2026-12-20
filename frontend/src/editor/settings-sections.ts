@@ -100,6 +100,7 @@ interface MinimalCameraSettingsOptions extends CommonSectionOptions {
 type MobileAndTouchSettingsOptions = CommonSectionOptions;
 
 interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
+  readonly onSwitcherStyleChange: (value: "full" | "icon") => void;
   readonly onOverlayButtonsPositionChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
   ) => void;
@@ -607,6 +608,30 @@ export function renderLiveMediaPlayerSettings(
         config?.camera_switcher_overlay === true,
         localize("editor.camera_switcher_overlay_description"),
       )}
+      ${
+        config?.camera_switcher_overlay === true
+          ? renderSegmentedSetting(
+              "camera-switcher-style",
+              localize("editor.camera_switcher_style"),
+              localize,
+              config.camera_switcher_style,
+              ({ detail: { value } }) => {
+                if (value === "full" || value === "icon")
+                  options.onSwitcherStyleChange(value);
+              },
+              [
+                {
+                  label: localize("editor.camera_title"),
+                  value: "full",
+                },
+                {
+                  label: localize("editor.camera_switcher_icon"),
+                  value: "icon",
+                },
+              ],
+            )
+          : null
+      }
       ${renderVideoBackgroundOption(options)}
     </div>
   `;

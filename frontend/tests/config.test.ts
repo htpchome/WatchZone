@@ -56,6 +56,7 @@ describe("CameraOptics card configuration", () => {
       preview_camera_shadows: true,
       preview_camera_shadows_phone: true,
       camera_switcher_overlay: false,
+      camera_switcher_style: "full",
       card_height_mode: "fit_viewport",
       card_height_mode_phone: "fit_viewport",
       display_event_type_badges: true,

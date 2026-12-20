@@ -35,9 +35,11 @@ export const moduleDefinition: ModuleDefinition<
   },
   getEntityIds: ({ cameras }) => cameras.map(({ entityId }) => entityId),
   define: () =>
-    Promise.all([import("./summary"), import("../../../ui/day-stepper")]).then(
-      () => undefined,
-    ),
+    Promise.all([
+      import("./summary"),
+      import("./summary-event"),
+      import("../../../ui/day-stepper"),
+    ]).then(() => undefined),
   createElement: () => document.createElement(CAMERA_SUMMARY_TAG),
   updateElement(element, config, context) {
     const summary = element as CameraSummary;

@@ -548,7 +548,10 @@ describe("layout composition", () => {
       }),
       expect.objectContaining({
         componentType: "camera_switcher",
-        config: { targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID },
+        config: {
+          targetModuleId: DEFAULT_CAMERA_MODULE_NODE_ID,
+          style: "full",
+        },
         kind: "component",
         overlayRegion: "top",
       }),

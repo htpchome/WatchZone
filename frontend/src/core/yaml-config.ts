@@ -41,6 +41,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     latest_ribbon_data: "all_cameras",
     latest_ribbon_size: "medium",
     recorded_media_player_type: "draggable",
+    camera_switcher_style: "full",
     slide_transition: "slide",
     slide_advance_time: DEFAULT_SLIDE_ADVANCE_SECONDS,
     stage_type: "full",

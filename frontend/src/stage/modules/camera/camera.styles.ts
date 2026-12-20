@@ -86,17 +86,13 @@ const cameraPrivateStyles = css`
   }
 
   .overlay-top {
-    --wzc-camera-picker-track: max(
-      8.5rem,
-      var(--wzc-camera-switcher-inline-size)
-    );
     grid-column: 1 / -1;
     padding-inline: var(--wzc-camera-control-inline-inset);
     grid-row: 1;
     display: grid;
     grid-template-columns:
       minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
-      var(--wzc-control-dock-gap) minmax(0, var(--wzc-camera-picker-track))
+      var(--wzc-control-dock-gap) minmax(0, max-content)
       var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
       minmax(0, 1fr);
     align-items: center;
@@ -115,7 +111,7 @@ const cameraPrivateStyles = css`
         1fr
       )
       var(--wzc-slideshow-control-inline-size) var(--wzc-control-dock-gap)
-      minmax(0, var(--wzc-camera-picker-track)) var(--wzc-control-dock-gap)
+      minmax(0, max-content) var(--wzc-control-dock-gap)
       var(--wzc-camera-control-size) minmax(0, 1fr);
   }
 
@@ -163,7 +159,14 @@ const cameraPrivateStyles = css`
   }
   slot[name="overlay-top"]::slotted([data-component-type="camera_switcher"]) {
     grid-column: 4;
-    justify-self: stretch;
+    inline-size: max(8.5rem, var(--wzc-camera-switcher-inline-size));
+    max-inline-size: 100%;
+  }
+
+  slot[name="overlay-top"]::slotted(
+      [data-component-type="camera_switcher"][compact]
+    ) {
+    inline-size: var(--wzc-control-size);
   }
 
   slot[name="overlay-top"]::slotted([data-component-type="slideshow"]) {

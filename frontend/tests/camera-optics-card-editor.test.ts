@@ -271,7 +271,7 @@ describe("camera-optics-card-editor", () => {
     await recordedMediaType?.updateComplete;
     expect(recordedMediaType?.value).toBe("draggable");
     expect(recordedMedia.textContent).toContain(
-      "Mobile Phones will Always use the Bottom Drawer.",
+      "Mobile phones and the Summary Page always use the Bottom Drawer.",
     );
     expect(
       recordedMediaType?.shadowRoot?.querySelector(

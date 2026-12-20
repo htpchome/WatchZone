@@ -9010,39 +9010,55 @@ test("restores camera navigation after an inner-dashboard detach", async ({
   ).toHaveAttribute("aria-selected", "true");
 });
 
-test("keeps the camera switcher overlay in tandem with camera navigation", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await waitForCameraOpticsDefinition(page);
-  const card = page.locator("camera-optics-card");
-  await card.evaluate((element) => {
-    (
-      element as HTMLElement & {
-        setConfig(config: unknown): void;
-      }
-    ).setConfig({
-      type: "custom:camera-optics-card",
-      camera_switcher_overlay: true,
-      cameras: [
-        { entity_id: "camera.front", title: "Front Door" },
-        { entity_id: "camera.back", title: "Back Yard" },
-      ],
-    });
+for (const style of ["full", "icon"]) {
+  test(`keeps the camera switcher overlay in tandem with camera navigation, style=${style}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForCameraOpticsDefinition(page);
+    const card = page.locator("camera-optics-card");
+    await card.evaluate((element, style) => {
+      (
+        element as HTMLElement & {
+          setConfig(config: unknown): void;
+        }
+      ).setConfig({
+        type: "custom:camera-optics-card",
+        camera_switcher_overlay: true,
+        camera_switcher_style: style,
+        cameras: [
+          { entity_id: "camera.front", title: "Front Door" },
+          { entity_id: "camera.back", title: "Back Yard" },
+        ],
+      });
+    }, style);
+
+    const switcher = card.locator("wzc-camera-switcher");
+    const navigation = card.locator("wzc-camera-navigation");
+    const trigger = switcher.locator("button.trigger");
+    await expect(trigger).toHaveAttribute("title", "Front Door");
+    if (style === "icon") {
+      await expect(trigger.locator('ha-icon[icon="mdi:video"]')).toBeAttached();
+      const slideshow = card.locator("wzc-slideshow button");
+      await expect(slideshow).toBeAttached();
+      const bounds = (await slideshow.boundingBox())!;
+      await expect
+        .poll(async () => (await trigger.boundingBox())!.width)
+        .toBeCloseTo(bounds.width);
+      expect((await trigger.boundingBox())!.height).toBeCloseTo(bounds.height);
+    } else await expect(trigger).toContainText("Front Door");
+    await card.locator("wzc-camera-live .viewport").first().hover();
+    await switcher.locator("button.trigger").click();
+    await switcher
+      .locator('button.option[data-entity-id="camera.back"]')
+      .click();
+
+    await expect(
+      navigation.locator('button[data-value="camera.back"]'),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(trigger).toHaveAttribute("title", "Back Yard");
   });
-
-  const switcher = card.locator("wzc-camera-switcher");
-  const navigation = card.locator("wzc-camera-navigation");
-  await expect(switcher.locator("button.trigger")).toContainText("Front Door");
-  await card.locator("wzc-camera-live .viewport").first().hover();
-  await switcher.locator("button.trigger").click();
-  await switcher.locator('button.option[data-entity-id="camera.back"]').click();
-
-  await expect(
-    navigation.locator('button[data-value="camera.back"]'),
-  ).toHaveAttribute("aria-selected", "true");
-  await expect(switcher.locator("button.trigger")).toContainText("Back Yard");
-});
+}
 
 test("keeps the HA pre-editor wrapper stable with bounded navigation observation", async ({
   page,

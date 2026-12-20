@@ -152,6 +152,7 @@ export interface CardConfig {
   readonly card_height_mode: CardHeightMode;
   readonly card_height_mode_phone: CardHeightMode;
   readonly camera_switcher_overlay: boolean;
+  readonly camera_switcher_style: "full" | "icon";
   readonly camera_only_carousel: CameraOnlyCarousel;
   readonly latest_ribbon_position: LatestRibbonPosition;
   readonly latest_ribbon_data: LatestRibbonData;
@@ -379,6 +380,7 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     ["latest_ribbon_position", "none", ["none", "above", "below"]],
     ["latest_ribbon_data", "all_cameras", ["active_camera", "all_cameras"]],
     ["latest_ribbon_size", "medium", ["small", "medium", "large"]],
+    ["camera_switcher_style", "full", ["full", "icon"]],
     ["live_media_player_overlay_buttons_position", "right", ["left", "right"]],
     ["ptz_overlay_control", "overlay", ["none", "overlay", "side_drawer"]],
     [

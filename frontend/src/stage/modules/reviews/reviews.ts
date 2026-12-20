@@ -14,6 +14,7 @@ import {
   ActivityFilterController,
   type ActivityFilterContext,
 } from "../../activity";
+import { reviewMediaItem } from "../../activity/review-media";
 import { activeCameraReviews } from "../../activity/active-camera-reviews";
 import type { CameraSelectionContext } from "../../camera-selection-context";
 import type { MediaDateContext } from "../../media-date-context";
@@ -390,40 +391,28 @@ export class ReviewsModule extends LitElement {
             analysisTitle: review.analysis_title,
           }
         : {}),
-      cameraLabel:
+      ...reviewMediaItem(
+        review,
         this._activity.activeEntityIds.length > 1
           ? review.camera
           : (this._activity.activeCameraLabel ?? review.camera),
+      ),
       cameraBadgeLabel:
         this._activity.activeEntityIds.length > 1
           ? (this._activity.cameraLabelFor(review.id) ?? review.camera)
           : undefined,
-      classification: review.classification,
       clipUrl: review.clip_url,
-      downloadUrl: review.download_url ?? review.clip_url,
-      downloadFilename: `${review.camera}-${Math.floor(review.start_time)}.mp4`,
-      endTime: review.end_time,
       exportable: true,
       exportPending: this._exports.isPending(review.id),
       ...this._exports.feedback(review.id),
       hoverPreviewUrl: this.hoverPreviewEnabled ? review.preview_url : null,
-      id: review.id,
       sourceEntityId: this._activity.entityIdFor(review.id),
       inProgress:
         review.end_time === null || review.playback_sources.length === 0,
-      mediaEndTime: review.media_end_time,
-      mediaStartTime: review.media_start_time,
-      objectLabels: [...review.labels, ...review.sub_labels],
-      playbackSources: review.playback_sources,
       playable: true,
-      preferredTransport: review.preferred_transport,
       reviewed: review.reviewed,
-      ...(review.score !== null ? { score: review.score } : {}),
       reviewStatePending: this._pendingReviewIds.has(review.id),
       revision: review.revision,
-      snapshotUrl: review.snapshot_url,
-      startTime: review.start_time,
-      thumbnailUrl: review.thumbnail_url,
       thumbnailOutline: activityClassificationModeIncludes(
         this.activityThumbnailOutlineMode,
         review.classification,
@@ -439,7 +428,6 @@ export class ReviewsModule extends LitElement {
         ),
         variant: review.classification === "alert" ? "alert" : "detection",
       },
-      zones: review.zones,
     };
   }
 

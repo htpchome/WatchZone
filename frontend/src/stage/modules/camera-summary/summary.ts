@@ -5,6 +5,7 @@ import {
   CAMERA_SUMMARY_TAG,
   DAY_STEPPER_CHANGE_EVENT,
 } from "../../../core/constants";
+import { openRecordedMedia } from "../../../core/recorded-media";
 import { cameraLabel } from "../../../core/camera-navigation";
 import {
   homeAssistantTimeFormatter,
@@ -21,11 +22,7 @@ import {
 } from "../../../core/localization";
 import "../../../ui/badge";
 import type { DayStepperChangeDetail } from "../../../ui/day-stepper";
-import {
-  activityBadgePresentations,
-  capitalizeActivityLabels,
-  renderActivityBadge,
-} from "../../../ui/activity-list/badge-presentations";
+import { capitalizeActivityLabels } from "../../../ui/activity-list/badge-presentations";
 import { renderOutlinedButton } from "../../../ui/controls/outlined-button";
 import { renderIcon } from "../../../ui/icons";
 import {
@@ -33,7 +30,7 @@ import {
   renderTimelineTimeMarkers,
 } from "../../../ui/timeline/time-markers";
 import { horizontalTimelineTicks } from "../../../ui/timeline/geometry";
-import { formatRecordingDuration } from "../../../ui/recording-duration";
+import type { SummaryEventList } from "./summary-event";
 import {
   ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
   type ActivityFilterCamerasChangeDetail,
@@ -123,6 +120,8 @@ export class CameraSummary extends LitElement {
   private _facetDate?: string;
   private _publishedItems?: readonly SummaryActivity[];
   private _publishedHidden?: ReadonlySet<string>;
+  private _playback?: { readonly key: string };
+  private _playbackFailed = false;
   private _clocks!: [Intl.DateTimeFormat, Intl.DateTimeFormat];
   private readonly _activity = new SummaryActivityController(this);
   private readonly _size = new ResizeObserver(([entry]) => {
@@ -153,6 +152,8 @@ export class CameraSummary extends LitElement {
   }
 
   public override disconnectedCallback(): void {
+    this._playback = undefined;
+    this._playbackFailed = false;
     this.removeEventListener(DAY_STEPPER_CHANGE_EVENT, this._changeDay);
     this.removeEventListener(
       ACTIVITY_FILTER_CAMERAS_CHANGE_EVENT,
@@ -325,13 +326,17 @@ export class CameraSummary extends LitElement {
       ${this._renderTimeline(items)}
       <div class="list-header">
         <h3>${`${t("navigation.events")} (${this._count(items.length)})`}</h3>
-        ${loading ? html`<span role="status">${t("events.loading")}</span>` : nothing}
+        ${
+          loading || this._playbackFailed
+            ? html`<span role="status"
+                >${t(this._playbackFailed ? "media_player.load_failed" : "events.loading")}</span
+              >`
+            : nothing
+        }
       </div>
-      <div
-        class="event-scroll"
-        tabindex="0"
-        role="region"
-        aria-label=${t("navigation.events")}
+      <wzc-camera-summary-event-list
+        .label=${t("navigation.events")}
+        .topLabel=${t("common.top")}
       >
         ${
           failed
@@ -343,9 +348,9 @@ export class CameraSummary extends LitElement {
         }
         ${
           items.length
-            ? html`<ul class="events">
+            ? html`<div class="events" role="list">
                 ${repeat(items.slice(0, this._rowLimit), this._key, (entry) => this._renderRow(entry))}
-              </ul>`
+              </div>`
             : !loading && !failed
               ? html`<p class="status">
                   ${t(
@@ -368,7 +373,7 @@ export class CameraSummary extends LitElement {
               )
             : nothing
         }
-      </div>
+      </wzc-camera-summary-event-list>
     </section>`;
   }
 
@@ -498,7 +503,7 @@ export class CameraSummary extends LitElement {
                 @click=${() =>
                   grouped
                     ? (this._cluster = expanded ? undefined : entries)
-                    : this._selectEntry(entry)}
+                    : this._selectEntry(entry, true)}
               >
                 ${grouped ? this._count(entries.length) : renderIcon(this._markerIcon(entry))}
                 <span class="bubble-dots" aria-hidden="true">
@@ -525,13 +530,11 @@ export class CameraSummary extends LitElement {
                           renderOutlinedButton(
                             html`${this._cameraDot(entry.entityId)}${this._name(entry.entityId)}
                             · ${this._time(entry.start_time, true)}`,
-                            () => this._selectEntry(entry),
+                            () => this._selectEntry(entry, true),
                           ),
                         )}
                       </div>`
-                  : html`<div class="event selected-detail">
-                      ${this._eventContent(selected!)}
-                    </div>`
+                  : this._renderRow(selected!, true)
               }
             </div>`
           : nothing
@@ -546,50 +549,54 @@ export class CameraSummary extends LitElement {
     return "recordCircleOutline";
   }
 
-  private _renderRow(entry: SummaryActivity) {
-    const key = this._key(entry);
-    return html`<li>
-      <button
-        class="event"
-        type="button"
-        aria-pressed=${String(this._selected === key)}
-        @click=${() => this._selectEntry(entry)}
-      >
-        ${this._eventContent(entry)}
-      </button>
-    </li>`;
+  private _renderRow(entry: SummaryActivity, detail = false) {
+    return html`<wzc-camera-summary-event
+      role=${detail ? nothing : "listitem"}
+      class=${detail ? "selected-detail" : "event"}
+      ?data-selected=${!detail && this._selected === this._key(entry)}
+      .entry=${entry}
+      .locale=${this.api?.locale}
+      .name=${this._name(entry.entityId)}
+      .cameraColor=${this._cameraColor(entry.entityId)}
+      .start=${this._time(entry.start_time, true)}
+      .end=${entry.end_time === null ? undefined : this._time(entry.end_time, true)}
+      .labels=${this._labels(entry)}
+      .localize=${this.localize}
+      .onSelect=${detail ? undefined : () => this._selectEntry(entry)}
+      .onPlay=${() => void this._playReview(entry)}
+      .pending=${this._playback?.key === this._key(entry)}
+      .selected=${this._selected === this._key(entry)}
+    ></wzc-camera-summary-event>`;
   }
 
-  private _eventContent(entry: SummaryActivity) {
-    const classification = this.localize(
-      entry.classification === "alert" ? "reviews.alert" : "reviews.detection",
-    );
-    const badges = activityBadgePresentations(undefined, this._labels(entry), {
-      label: classification,
-      variant: entry.classification,
-    });
-    return html` ${this._cameraDot(entry.entityId)}
-      <span class="detail">
-        <strong>${this._name(entry.entityId)}</strong>
-        <span class="time">
-          ${this._time(entry.start_time, true)}
-          ${entry.end_time === null ? nothing : html`– ${this._time(entry.end_time, true)}`}
-        </span>
-      </span>
-      <span class="labels">
-        ${badges.map((badge) => renderActivityBadge(badge))}
-      </span>
-      <span class="duration"
-        >${
-          entry.end_time === null
-            ? this.localize("reviews.progress")
-            : formatRecordingDuration(
-                entry.end_time - entry.start_time,
-                this.api?.locale,
-                this.localize,
-              )
-        }</span
-      >`;
+  private async _playReview(entry: SummaryActivity): Promise<void> {
+    const api = this.api;
+    if (!api) return;
+    const pending = { key: this._key(entry) };
+    this._playback = pending;
+    this._playbackFailed = false;
+    this.requestUpdate();
+    const request = await import("../../activity/review-media")
+      .then(({ loadReviewRecording }) =>
+        loadReviewRecording(
+          api,
+          entry.entityId,
+          entry.id,
+          this._name(entry.entityId),
+        ),
+      )
+      .catch(() => undefined);
+    if (this._playback !== pending) return;
+    this._playback = undefined;
+    if (this.api?.identity === api.identity) {
+      if (request)
+        openRecordedMedia(this, {
+          ...request,
+          playerOverride: "bottom_drawer",
+        });
+      else this._playbackFailed = true;
+    }
+    this.requestUpdate();
   }
 
   private _timelineButton(
@@ -652,6 +659,8 @@ export class CameraSummary extends LitElement {
   private _selectDate(date: string): void {
     if (date === this._date) this._centerTimeline(Infinity);
     this._date = date;
+    this._playback = undefined;
+    this._playbackFailed = false;
     this._selected = undefined;
     this._rowLimit = ROWS_PER_PAGE;
   }
@@ -685,12 +694,24 @@ export class CameraSummary extends LitElement {
     this._rowLimit += ROWS_PER_PAGE;
   };
 
-  private _selectEntry(entry: SummaryActivity): void {
-    this._selected = this._key(entry);
+  private _selectEntry(entry: SummaryActivity, reveal = false): void {
+    const key = this._key(entry);
+    this._selected = key;
     this._cluster = undefined;
     const window = this._window;
     if (entry.start_time < window.start || entry.start_time > window.end)
       this._centerTimeline(entry.start_time);
+    if (!reveal) return;
+    this._rowLimit = Math.max(
+      this._rowLimit,
+      this._visibleItems().findIndex((item) => this._key(item) === key) + 1,
+    );
+    void this.updateComplete.then(() => {
+      if (this.isConnected && this._selected === key)
+        this.renderRoot
+          .querySelector<SummaryEventList>("wzc-camera-summary-event-list")
+          ?.reveal();
+    });
   }
 
   private _count(value: number): string {
@@ -707,18 +728,21 @@ export class CameraSummary extends LitElement {
     return cameraLabel(this.hass, entityId, camera?.title);
   }
 
-  private _cameraDot(entityId: string) {
+  private _cameraColor(entityId: string): string {
     const index = Math.max(
       0,
       this.cameras.findIndex((camera) => camera.entityId === entityId),
     );
     const palette = CAMERA_COLORS[index];
-    const color = palette
+    return palette
       ? `var(--wzc-badge-${palette}-background)`
       : `oklch(64% 0.16 ${(index * 137.508) % 360})`;
+  }
+
+  private _cameraDot(entityId: string) {
     return html`<span
       class="camera-dot"
-      style=${`--wzc-summary-camera-color:${color}`}
+      style=${`--wzc-summary-camera-color:${this._cameraColor(entityId)}`}
       aria-hidden="true"
     ></span>`;
   }

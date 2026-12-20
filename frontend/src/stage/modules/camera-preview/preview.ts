@@ -113,7 +113,7 @@ export class CameraPreviewModule extends LitElement {
     this,
     () => this._groupMenuOpen,
     ".group-trigger",
-    ".group-popover",
+    ".popover",
   );
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
@@ -229,51 +229,32 @@ export class CameraPreviewModule extends LitElement {
         ${staticHtml`<${takeoverTag} .cameraSelection=${this.selection} .targetModuleId=${this.placeableId} .localize=${this.localize}></${takeoverTag}>`}
         ${
           toggle
-            ? html`
-                <button
-                  class="wzc-toolbar-icon-button"
-                  type="button"
-                  aria-label=${this.localize(columns > 1 ? "preview.list" : "preview.grid")}
-                  title=${this.localize(columns > 1 ? "preview.list" : "preview.grid")}
-                  aria-pressed=${String(columns > 1)}
-                  @click=${() => {
-                    this._grid.setColumns(columns > 1 ? 1 : 2);
-                  }}
-                >
-                  ${renderIcon(columns > 1 ? "viewList" : "viewGrid")}
-                </button>
-              `
-            : html`
-                <button
-                  class="wzc-toolbar-icon-button"
-                  type="button"
-                  aria-label=${this.localize("preview.fewer_columns")}
-                  title=${this.localize("preview.fewer_columns")}
-                  ?disabled=${columns <= 1}
-                  @click=${() => {
-                    this._grid.setColumns(columns - 1);
-                  }}
-                >
-                  ${renderIcon("viewGridMinus")}
-                </button>
-                <button
-                  class="wzc-toolbar-icon-button"
-                  type="button"
-                  aria-label=${this.localize("preview.more_columns")}
-                  title=${this.localize("preview.more_columns")}
-                  ?disabled=${columns >= maxColumns}
-                  @click=${() => {
-                    this._grid.setColumns(columns + 1);
-                  }}
-                >
-                  ${renderIcon("viewGridPlus")}
-                </button>
-              `
+            ? this._columnButton(
+                this.localize(columns > 1 ? "preview.list" : "preview.grid"),
+                columns > 1 ? "viewList" : "viewGrid",
+                columns > 1 ? 1 : 2,
+                false,
+                columns > 1,
+              )
+            : [
+                this._columnButton(
+                  this.localize("preview.fewer_columns"),
+                  "viewGridMinus",
+                  columns - 1,
+                  columns <= 1,
+                ),
+                this._columnButton(
+                  this.localize("preview.more_columns"),
+                  "viewGridPlus",
+                  columns + 1,
+                  columns >= maxColumns,
+                ),
+              ]
         }
       </header>
       <div
         style=${styleMap({ "--wzc-preview-columns": String(columns) })}
-        class=${`tiles${columns > 1 ? " grid" : ""}${roundedCorners ? "" : " square"}${shadows ? "" : " no-shadows"}`}
+        class=${`tiles${roundedCorners ? "" : " square"}${shadows ? "" : " no-shadows"}`}
         @${previewSelectionEvent}=${this._selectCamera}
       >
         ${repeat(
@@ -306,7 +287,7 @@ export class CameraPreviewModule extends LitElement {
       ${
         this._groupMenuOpen
           ? staticHtml`
-        <div id="preview-group-picker" class="popover group-popover" popover="auto" role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
+        <div id="preview-group-picker" class="popover" popover="auto" role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
           event: Event,
         ) => {
           if ((event as ToggleEvent).newState === "closed")
@@ -333,6 +314,26 @@ export class CameraPreviewModule extends LitElement {
       }
       <${toastTag} .notices=${this._toasts.notices}></${toastTag}>
     </section>`;
+  }
+
+  private _columnButton(
+    label: string,
+    icon: Parameters<typeof renderIcon>[0],
+    columns: number,
+    disabled: boolean,
+    pressed?: boolean,
+  ) {
+    return html`<button
+      class="wzc-toolbar-icon-button"
+      type="button"
+      aria-label=${label}
+      title=${label}
+      aria-pressed=${pressed === undefined ? nothing : String(pressed)}
+      ?disabled=${disabled}
+      @click=${() => this._grid.setColumns(columns)}
+    >
+      ${renderIcon(icon)}
+    </button>`;
   }
 
   protected updated(): void {
