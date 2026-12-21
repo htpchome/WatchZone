@@ -6,8 +6,7 @@ export const cameraSwitcherBarStyles = css`
     position: relative;
     z-index: 6;
     box-sizing: border-box;
-    block-size: var(--wzc-camera-navigation-block-size);
-    min-block-size: var(--wzc-camera-navigation-block-size);
+    block-size: var(--wzc-camera-switcher-bar-block-size);
     min-inline-size: 0;
     pointer-events: auto;
   }
@@ -18,7 +17,7 @@ export const cameraSwitcherBarStyles = css`
     align-items: center;
     box-sizing: border-box;
     block-size: 100%;
-    padding-inline: var(--wzc-camera-navigation-padding);
+    padding: var(--wzc-camera-switcher-bar-padding);
     background: var(--wzc-camera-navigation-background);
     color: var(--wzc-camera-navigation-color);
   }

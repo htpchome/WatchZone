@@ -120,10 +120,11 @@ const cameraSwitcherPrivateStyles = css`
     --wzc-media-overlay-background: var(--wzc-popover-background);
     --wzc-media-overlay-border-color: var(--wzc-color-border);
     --wzc-media-overlay-color: var(--wzc-camera-navigation-color);
-    --wzc-media-overlay-hover-background: var(
-      --wzc-neutral-control-hover-background
+    --wzc-media-overlay-hover-background: color-mix(
+      in srgb,
+      var(--wzc-color-primary) var(--wzc-media-overlay-hover-opacity),
+      var(--wzc-popover-background)
     );
-    --wzc-media-overlay-radius: var(--wzc-radius-large);
     --wzc-media-overlay-shadow: var(--wzc-popover-shadow);
   }
 
@@ -137,6 +138,7 @@ const cameraSwitcherPrivateStyles = css`
       var(--wzc-picker-chevron-size) minmax(0, 1fr)
       var(--wzc-picker-chevron-size);
     box-shadow: var(--wzc-selection-bar-shadow);
+    border-radius: var(--wzc-radius-large);
   }
 
   :host([bar]) .trigger span {
@@ -149,6 +151,21 @@ const cameraSwitcherPrivateStyles = css`
 
   :host([bar]) .options {
     max-block-size: min(18rem, 50svh);
+    --wzc-media-overlay-background: color-mix(
+      in srgb,
+      var(--wzc-popover-background) 86%,
+      transparent
+    );
+  }
+
+  :host([bar]) .option:is(.selected, :focus-visible) {
+    color: var(--wzc-selection-bar-active-color);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :host([bar]) .option:hover {
+      color: var(--wzc-selection-bar-active-color);
+    }
   }
 `;
 

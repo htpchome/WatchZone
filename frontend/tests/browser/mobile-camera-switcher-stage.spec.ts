@@ -50,14 +50,19 @@ test("mobile switcher stays above the same live Camera across Companion rotation
   const checkGeometry = async () => {
     await expect
       .poll(async () => {
-        const [barBox, cameraBox, pickerBox] = await Promise.all([
+        const [barBox, cameraBox, pickerBox, gridBox] = await Promise.all([
           bar.boundingBox(),
           camera.boundingBox(),
           picker.boundingBox(),
+          grid.boundingBox(),
         ]);
-        if (!barBox || !cameraBox || !pickerBox) return false;
+        if (!barBox || !cameraBox || !pickerBox || !gridBox) return false;
         return (
+          barBox.y - gridBox.y >= 4 &&
+          pickerBox.y - barBox.y >= 4 &&
+          barBox.y + barBox.height - pickerBox.y - pickerBox.height >= 4 &&
           barBox.y + barBox.height <= cameraBox.y + 1 &&
+          cameraBox.y + cameraBox.height <= gridBox.y + gridBox.height + 1 &&
           Math.abs(barBox.width - cameraBox.width) <= 1 &&
           Math.abs(cameraBox.width / cameraBox.height - 16 / 9) <= 0.03 &&
           Math.abs(
@@ -84,6 +89,56 @@ test("mobile switcher stays above the same live Camera across Companion rotation
     "data-stage-design",
     "wzc:default-preview-stage",
   );
+});
+
+test("mobile picker uses a translucent theme surface and centers the two video controls", async ({
+  page,
+}) => {
+  await installPreview(page, 390, true, 844, { stageFlow });
+  const card = page.locator("camera-optics-card");
+  const bar = card.locator("wzc-camera-switcher-bar");
+  const picker = bar.getByRole("button", { name: "Select camera" });
+  const camera = card.locator("wzc-camera");
+  await picker.click();
+  await bar.getByRole("option", { name: "Camera 3", exact: true }).click();
+  await picker.click();
+  const menu = bar.getByRole("listbox");
+  await expect(menu).toBeVisible();
+  for (const theme of [
+    { background: "#f0f0f0", text: "#181818", channel: 240 },
+    { background: "#202020", text: "#f3f3f3", channel: 32 },
+  ]) {
+    await card.evaluate((element, { background, text }) => {
+      element.style.setProperty("--primary-background-color", background);
+      element.style.setProperty("--ha-color-text-primary", text);
+    }, theme);
+    const [red, , , alpha] = await menu.evaluate((element) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return Array.from(context.getImageData(0, 0, 1, 1).data);
+    });
+    expect(Math.abs(red! - theme.channel)).toBeLessThan(3);
+    expect(alpha).toBeGreaterThan(190);
+    expect(alpha).toBeLessThan(255);
+  }
+  await picker.click();
+  await camera.hover();
+  const slideshow = camera.getByRole("button", { name: "Start slideshow" });
+  const alerts = camera.getByRole("button", { name: "Turn alert takeover on" });
+  await expect(slideshow).toBeVisible();
+  await expect(alerts).toBeVisible();
+  const [slideBox, alertBox, cameraBox] = await Promise.all([
+    slideshow.boundingBox(),
+    alerts.boundingBox(),
+    camera.boundingBox(),
+  ]);
+  expect(alertBox!.x - slideBox!.x - slideBox!.width).toBeCloseTo(8, 0);
+  expect(
+    (slideBox!.x + alertBox!.x + alertBox!.width) / 2 -
+      cameraBox!.x -
+      cameraBox!.width / 2,
+  ).toBeCloseTo(0, 0);
 });
 
 for (const variant of ["default", "phone"] as const) {

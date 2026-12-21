@@ -148,14 +148,8 @@ const cameraPrivateStyles = css`
       var(--wzc-slideshow-control-inline-size) + var(--wzc-control-dock-gap)
     );
   }
-  .overlay-top.without-switcher .recording-indicator {
-    grid-column: 4;
-  }
   .overlay-top.without-slideshow .recording-indicator {
     margin-inline-end: 0;
-  }
-  .overlay-top.without-switcher.without-slideshow .recording-indicator {
-    grid-column: 2;
   }
   slot[name="overlay-top"]::slotted([data-component-type="camera_switcher"]) {
     grid-column: 4;
@@ -179,24 +173,29 @@ const cameraPrivateStyles = css`
     justify-self: start;
   }
 
-  .overlay-top.without-switcher {
-    grid-template-columns:
-      minmax(0, 1fr) var(--wzc-slideshow-control-inline-size)
-      var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
-      var(--wzc-control-dock-gap) var(--wzc-slideshow-control-inline-size)
-      minmax(0, 1fr);
+  .overlay-top.without-switcher:not(.covered) {
+    display: flex;
+    justify-content: center;
+    gap: var(--wzc-control-dock-gap);
+  }
+
+  .overlay-top.without-switcher .recording-indicator {
+    margin-inline-end: 0;
   }
 
   .overlay-top.without-switcher
     slot::slotted([data-component-type="slideshow"]) {
-    --wzc-slideshow-justify-items: center;
-    grid-column: 4;
+    inline-size: var(--wzc-camera-control-size);
   }
 
   .overlay-top.without-switcher.without-slideshow
-    slot::slotted([data-component-type="activity_alerts"]) {
-    grid-column: 4;
-    justify-self: center;
+    slot::slotted([data-component-type="slideshow"]) {
+    display: none;
+  }
+
+  .overlay-top.without-switcher.slideshow-running
+    slot::slotted([data-component-type="slideshow"]) {
+    inline-size: var(--wzc-slideshow-control-inline-size);
   }
 
   .overlay-left,

@@ -34,11 +34,35 @@ export const stageRuntimeStyles = css`
   }
 
   .stage-grid {
+    --wzc-camera-switcher-bar-padding: 0.35rem;
+    --wzc-camera-switcher-bar-top-gap: 0.35rem;
+    --wzc-camera-switcher-bar-block-size: calc(
+      var(--wzc-camera-navigation-item-size) + 2 *
+        var(--wzc-camera-switcher-bar-padding)
+    );
     grid-template-columns: repeat(
       var(--wzc-stage-grid-columns),
       minmax(0, 1fr)
     );
     grid-template-rows: var(--wzc-stage-grid-rows);
+  }
+
+  .stage-grid:has(
+    > .stage-container > [data-module-type="camera-switcher-bar"]
+  ) {
+    --wzc-stage-camera-bar-block-size: calc(
+      var(--wzc-camera-switcher-bar-block-size) +
+        var(--wzc-camera-switcher-bar-top-gap)
+    );
+  }
+
+  [data-module-type="camera-switcher-bar"] {
+    margin-block-start: var(--wzc-camera-switcher-bar-top-gap);
+    min-block-size: var(--wzc-camera-switcher-bar-block-size);
+  }
+
+  [data-module-type="camera-switcher-bar"] .camera-navigation-skeleton {
+    block-size: var(--wzc-camera-switcher-bar-block-size);
   }
 
   .stage-container {
@@ -140,8 +164,11 @@ export const stageRuntimeStyles = css`
       45cqb
     );
     --wzc-stage-camera-room: calc(
-      100cqb - var(--wzc-camera-navigation-block-size) - 2 *
-        var(--wzc-stage-module-gap)
+      100cqb - var(
+          --wzc-stage-camera-bar-block-size,
+          var(--wzc-camera-navigation-block-size)
+        ) -
+        2 * var(--wzc-stage-module-gap)
     );
     --wzc-camera-stage-max-block-size: max(
       0px,

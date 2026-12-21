@@ -259,9 +259,10 @@ export const cardStyles = css`
       min(
         calc(
           (
-              100cqb - var(--wzc-camera-navigation-block-size) - var(
-                  --wzc-stage-module-gap
-                )
+              100cqb - var(
+                  --wzc-stage-camera-bar-block-size,
+                  var(--wzc-camera-navigation-block-size)
+                ) - var(--wzc-stage-module-gap)
             ) *
             var(--wzc-camera-stage-aspect-ratio)
         ),

@@ -115,10 +115,13 @@ for (const scenario of [
       const stage = (await card
         .locator("wzc-camera .camera-carousel")
         .boundingBox())!;
-      expect(slideshowBox!.x + slideshowBox!.width / 2).toBeCloseTo(
-        stage.x + stage.width / 2,
+      expect(overlayBox!.x - slideshowBox!.x - slideshowBox!.width).toBeCloseTo(
+        8,
         0,
       );
+      expect(
+        (slideshowBox!.x + overlayBox!.x + overlayBox!.width) / 2,
+      ).toBeCloseTo(stage.x + stage.width / 2, 0);
     }
     expect(errors).toEqual([]);
   });
