@@ -860,6 +860,17 @@ describe("camera media zoom", () => {
     surface.dispatchEvent(macNativeGesture);
     expect(macNativeGesture.defaultPrevented).toBe(false);
     expect(controller.scale).toBe(1.25);
+
+    for (const expectedScale of [1, 1]) {
+      const zoomOut = new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: 100,
+      });
+      surface.dispatchEvent(zoomOut);
+      expect(zoomOut.defaultPrevented).toBe(true);
+      expect(controller.scale).toBe(expectedScale);
+    }
   });
 
   it("clamps pinch zoom to 3x and drag pan to the media bounds", () => {

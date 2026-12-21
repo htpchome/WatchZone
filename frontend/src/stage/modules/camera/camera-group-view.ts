@@ -210,6 +210,7 @@ export class CameraGroupView extends LitElement {
               .connect=${this.active && shown}
               .controlsEnabled=${false}
               .sourceStatusEnabled=${!combined && this.showSourceBadge}
+              .stillBackdrop=${combined}
               .publishSession=${false}
               .resizeEnabled=${false}
               .hass=${this.hass} .homeAssistantElements=${shown ? camera.homeAssistantElements : undefined}

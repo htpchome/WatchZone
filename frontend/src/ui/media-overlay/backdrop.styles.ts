@@ -16,4 +16,10 @@ export const mediaBackdropStyles = css`
     display: var(--wzc-live-backdrop-display, block);
     visibility: hidden;
   }
+
+  .media-backdrop[data-still] {
+    /* Upscaling the tiny still softens it without a live filter layer. */
+    filter: none;
+    opacity: 0.68;
+  }
 `;

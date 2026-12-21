@@ -74,6 +74,7 @@ export class CameraView extends LitElement {
     active: { attribute: false, type: Boolean },
     connect: { attribute: false, type: Boolean },
     positioningPreview: { attribute: false, type: Boolean },
+    stillBackdrop: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
     sourceStatusEnabled: { attribute: false, type: Boolean },
     discardSessionsOnDisconnect: { attribute: false, type: Boolean },
@@ -150,6 +151,7 @@ export class CameraView extends LitElement {
   public active = false;
   public connect = false;
   public positioningPreview = false;
+  public stillBackdrop = false;
   public controlsEnabled = true;
   public sourceStatusEnabled = true;
   public discardSessionsOnDisconnect = false;
@@ -253,6 +255,7 @@ export class CameraView extends LitElement {
                 .controlsEnabled=${this.controlsEnabled}
                 .positioningPreview=${this.positioningPreview}
                 .blurredBackdrop=${!this.positioningPreview}
+                .stillBackdrop=${this.stillBackdrop}
                 .failed=${this._session.failed}
                 .missing=${runtime?.missing === true}
                 .fallbackVideo=${this._session.fallbackVideo}

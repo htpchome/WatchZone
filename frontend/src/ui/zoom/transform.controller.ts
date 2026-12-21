@@ -350,18 +350,18 @@ export class ZoomTransformController implements ReactiveController {
   };
 
   public readonly handleWheel = (event: WheelEvent): void => {
-    if (event.ctrlKey || event.metaKey) return;
+    if (!event.deltaY || event.ctrlKey || event.metaKey) return;
     const discreteWheel =
       event.deltaMode !== WHEEL_DELTA_PIXEL ||
       (Math.abs(event.deltaY) >= DISCRETE_PIXEL_WHEEL_DELTA &&
         Math.abs(event.deltaX) < Math.abs(event.deltaY) / 2);
     if (!discreteWheel) return;
+    event.preventDefault();
 
     const nextScale = this._clampScale(
       this._scale + (event.deltaY < 0 ? WHEEL_ZOOM_STEP : -WHEEL_ZOOM_STEP),
     );
     if (nextScale === this._scale) return;
-    event.preventDefault();
     this._setScaleAt(nextScale, event.clientX, event.clientY);
     this._animateNextTransform = true;
     this._renderPresentation();

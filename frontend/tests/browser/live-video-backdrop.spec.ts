@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
 import { installRecordings } from "./recording-history-fixture";
 
@@ -10,9 +10,7 @@ const stageFlow = {
 const snapshot =
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="#367a9b"/></svg>';
 
-test("4:3 live video updates its blurred fill independently of pan and stage resize", async ({
-  page,
-}) => {
+async function trackBackdropDraws(page: Page) {
   await page.addInitScript(() => {
     const drawing = CanvasRenderingContext2D.prototype;
     drawing.drawImage = new Proxy(drawing.drawImage, {
@@ -26,6 +24,12 @@ test("4:3 live video updates its blurred fill independently of pan and stage res
       },
     });
   });
+}
+
+test("4:3 live video updates its blurred fill independently of pan and stage resize", async ({
+  page,
+}) => {
+  await trackBackdropDraws(page);
   let releaseLive!: () => void;
   const liveReady = new Promise<void>((resolve) => {
     releaseLive = resolve;
@@ -169,6 +173,117 @@ test("native 16:9 live video leaves the backdrop idle", async ({ page }) => {
   const backdrop = player.locator(".media-backdrop");
   await expect(backdrop).toBeHidden();
   await expect(backdrop).toHaveAttribute("width", "1");
+});
+
+test("combined A/B holds still backdrops and keeps B visible through full zoom", async ({
+  page,
+}) => {
+  await trackBackdropDraws(page);
+  await installPreview(page, 1100, false, 900, {
+    realMedia: true,
+    liveMediaFixture: "live-presentation-4x3.mp4",
+    stageFlow,
+  });
+  const group = page.locator(".swiper-slide-active wzc-camera-group-view");
+  const feeds = group.locator(".feed");
+  const [a, b] = [feeds.nth(0), feeds.nth(1)];
+  const bViewport = b.locator("wzc-camera-live .viewport");
+  const bVideo = bViewport.locator(".fallback-host:not(.candidate) video");
+  const bBackdrop = bViewport.locator(".media-backdrop");
+  const bForeground = bViewport.locator(".media-surface");
+  for (const layout of ["side_by_side", "stacked"]) {
+    await group.evaluate((element, layout) => {
+      (element as HTMLElement & { layout: string }).layout = layout;
+    }, layout);
+    await expect(bBackdrop).toBeVisible();
+    await expect(bBackdrop).toHaveAttribute("data-media", "video");
+    await expect(bBackdrop).toHaveCSS("filter", "none");
+    const drawCount = await bBackdrop.getAttribute("data-draws");
+    const firstFrameTime = await bVideo.evaluate(
+      (element) => (element as HTMLVideoElement).currentTime,
+    );
+    await bViewport.press("Enter");
+    for (let step = 0; step < 4; ++step) await bViewport.press("+");
+    await expect(bForeground).toHaveAttribute("style", /scale\(3\)/);
+    await expect(a.locator(".media-surface")).toHaveAttribute(
+      "style",
+      /scale\(1\)/,
+    );
+    await expect
+      .poll(() =>
+        bVideo.evaluate((element) => (element as HTMLVideoElement).currentTime),
+      )
+      .not.toBe(firstFrameTime);
+    await expect(bBackdrop).toHaveAttribute("data-draws", drawCount!);
+
+    const screenshot = await bViewport.screenshot();
+    const colors = await page.evaluate(async (picture) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const middle = context.getImageData(
+        Math.floor(image.width / 4),
+        Math.floor(image.height / 4),
+        Math.floor(image.width / 2),
+        Math.floor(image.height / 2),
+      ).data;
+      const sampledColors = new Set<number>();
+      for (let offset = 0; offset < middle.length; offset += 64) {
+        sampledColors.add(
+          middle[offset] * 65536 +
+            middle[offset + 1] * 256 +
+            middle[offset + 2],
+        );
+      }
+      return sampledColors.size;
+    }, screenshot.toString("base64"));
+    expect(colors).toBeGreaterThan(10);
+    await bViewport.press("0");
+  }
+
+  await bViewport.hover();
+  await group
+    .locator(".feed-action-set[data-feed-index='1'] .solo-target")
+    .click();
+  await expect(bBackdrop).not.toHaveAttribute("data-still");
+  await expect(bBackdrop).toBeVisible();
+  const soloDrawCount = Number(await bBackdrop.getAttribute("data-draws"));
+  await expect
+    .poll(async () => Number(await bBackdrop.getAttribute("data-draws")))
+    .toBeGreaterThan(soloDrawCount);
+});
+
+test("discrete wheel zoom stays on the video after reaching 1x", async ({
+  page,
+}) => {
+  await installPreview(page, 1100, false, 900, { realMedia: true, stageFlow });
+  await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
+  const player = page.locator(activeLive);
+  const viewport = player.locator(".viewport");
+  const foreground = player.locator(".media-surface");
+  await page.evaluate(() => {
+    document.body.style.minHeight = "200vh";
+  });
+  await viewport.hover({ position: { x: 150, y: 150 } });
+  const initialScroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, -100);
+  await expect(foreground).toHaveAttribute("style", /scale\(1\.25\)/);
+  await page.mouse.wheel(0, 100);
+  await expect(foreground).toHaveAttribute("style", /scale\(1\)/);
+  await page.mouse.wheel(0, 100);
+  await page.mouse.move(5, 150);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBe(initialScroll);
+  await page.mouse.wheel(0, 100);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(initialScroll);
 });
 
 test("recorded video and its snapshot share the backdrop in the review drawer", async ({

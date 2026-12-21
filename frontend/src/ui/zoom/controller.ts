@@ -221,8 +221,10 @@ export class ZoomController implements ReactiveController {
     else this._singleActivation("pointer");
   };
 
-  public readonly handleWheel = (event: WheelEvent): void =>
-    this._zoom.handleWheel(event);
+  public readonly handleWheel = (event: WheelEvent): void => {
+    if (!mediaInteractionOriginatesFromControl(event))
+      this._zoom.handleWheel(event);
+  };
 
   public readonly handleKeyDown = (event: KeyboardEvent): void =>
     this._zoom.handleKeyDown(event);

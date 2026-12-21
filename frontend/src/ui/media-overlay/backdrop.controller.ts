@@ -1,6 +1,7 @@
 import { html } from "lit";
 
 const FRAME_SIZE = 96;
+const STILL_FRAME_SIZE = 24;
 const SAMPLE_INTERVAL_MS = 1000 / 12;
 const VIDEO_EVENTS = [
   "loadeddata",
@@ -29,6 +30,7 @@ export class MediaBackdropController implements EventListenerObject {
   private _source?: BackdropSource;
   private _imageUrl?: string;
   private _active = false;
+  private _still = false;
   private _observer?: IntersectionObserver;
   private _visible = false;
   private _frame?: number;
@@ -38,6 +40,7 @@ export class MediaBackdropController implements EventListenerObject {
     root?: ParentNode,
     source?: BackdropSource,
     active = true,
+    still = false,
   ): void {
     const canvas = source
       ? (root?.querySelector<HTMLCanvasElement>(".media-backdrop") ?? undefined)
@@ -48,7 +51,7 @@ export class MediaBackdropController implements EventListenerObject {
       canvas === this._canvas &&
       source === this._source &&
       imageUrl === this._imageUrl;
-    if (sameSource && active === this._active) return;
+    if (sameSource && active === this._active && still === this._still) return;
     this._stopFrame();
     this._observer?.disconnect();
     this._observer = undefined;
@@ -56,7 +59,7 @@ export class MediaBackdropController implements EventListenerObject {
     for (const event of this._video ? VIDEO_EVENTS : IMAGE_EVENTS)
       this._source?.removeEventListener(event, this);
     this._canvas?.ownerDocument.removeEventListener("visibilitychange", this);
-    if (!sameSource) {
+    if (!sameSource || still !== this._still) {
       if (this._canvas) this._canvas.hidden = true;
       if (canvas) canvas.hidden = true;
       this._lastSample = -Infinity;
@@ -65,6 +68,8 @@ export class MediaBackdropController implements EventListenerObject {
     this._source = source;
     this._imageUrl = imageUrl;
     this._active = active;
+    this._still = still;
+    canvas?.toggleAttribute("data-still", still);
     if (
       !canvas ||
       !source ||
@@ -120,15 +125,15 @@ export class MediaBackdropController implements EventListenerObject {
     }
     const width = video?.videoWidth ?? image?.naturalWidth ?? 0;
     const height = video?.videoHeight ?? image?.naturalHeight ?? 0;
-    if (!width || !height || width * 9 === height * 16) {
+    if (!width || !height || (!this._still && width * 9 === height * 16)) {
       canvas.hidden = true;
       this._stopFrame();
       return;
     }
-    if (sample || canvas.hidden) {
+    if (canvas.hidden || (sample && !this._still)) {
       this._paint(canvas, source, width, height);
     }
-    if (!video || video.paused || video.ended) this._stopFrame();
+    if (this._still || !video || video.paused || video.ended) this._stopFrame();
     else if (this._frame === undefined) {
       this._frame = video.requestVideoFrameCallback?.(() => {
         this._frame = undefined;
@@ -146,7 +151,8 @@ export class MediaBackdropController implements EventListenerObject {
     const now = performance.now();
     if (now - this._lastSample < SAMPLE_INTERVAL_MS) return;
     this._lastSample = now;
-    const scale = FRAME_SIZE / Math.max(sourceWidth, sourceHeight);
+    const frameSize = this._still ? STILL_FRAME_SIZE : FRAME_SIZE;
+    const scale = frameSize / Math.max(sourceWidth, sourceHeight);
     const width = Math.max(1, Math.round(sourceWidth * scale));
     const height = Math.max(1, Math.round(sourceHeight * scale));
     if (canvas.width !== width || canvas.height !== height) {

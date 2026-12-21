@@ -112,6 +112,7 @@ export class CameraLivePresentation extends LitElement {
     controlsEnabled: { attribute: false, type: Boolean },
     positioningPreview: { attribute: false, type: Boolean },
     blurredBackdrop: { attribute: false, type: Boolean },
+    stillBackdrop: { attribute: false, type: Boolean },
     displayZoomEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
@@ -214,6 +215,7 @@ export class CameraLivePresentation extends LitElement {
   public controlsEnabled = true;
   public positioningPreview = false;
   public blurredBackdrop = false;
+  public stillBackdrop = false;
   public displayZoomEnabled = true;
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
@@ -518,6 +520,7 @@ export class CameraLivePresentation extends LitElement {
         this.renderRoot.querySelector<HTMLImageElement>(".poster") ??
         undefined,
       this.active && !this.suspended,
+      this.stillBackdrop,
     );
     if (changed.has("selected") && this.selected === "webrtc") {
       this.dispatchEvent(
