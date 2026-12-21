@@ -7,6 +7,7 @@ import {
   DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID,
   DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
+  MOBILE_CAMERA_SWITCHER_STAGE_ID,
   type AvailableStageType,
   type ConfiguredStageFlow,
 } from "../core/stage";
@@ -99,7 +100,9 @@ function renderStageLayoutOptions(
                   ? options.localize("editor.landscape_stage_layout")
                   : stage.id === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID
                     ? options.localize("editor.landscape_extended_stage_layout")
-                    : stage.name
+                    : stage.id === MOBILE_CAMERA_SWITCHER_STAGE_ID
+                      ? options.localize("editor.camera_switcher_stage_layout")
+                      : stage.name
             }</span
           >
           ${

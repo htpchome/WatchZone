@@ -104,4 +104,42 @@ describe("camera switcher component", () => {
     await element.updateComplete;
     expect(element.shadowRoot?.querySelector(".switcher")).toBeNull();
   });
+
+  it("keeps the bar picker usable before a live camera session starts", async () => {
+    const selection = new CameraSelectionContext();
+    const openPreview = vi.fn(() => true);
+    const element = document.createElement("wzc-camera-switcher");
+    element.bar = true;
+    element.cameraSelection = selection;
+    element.stageNavigation = {
+      previewAvailable: true,
+      previewActive: false,
+      openPreview,
+      openCamera: vi.fn(() => true),
+    };
+    element.targetModuleId = "camera-module";
+    selection.publish(
+      "camera-module",
+      {},
+      {
+        activeEntityId: "camera.front",
+        items: [{ entityId: "camera.front", label: "Front" }],
+      },
+      vi.fn(),
+    );
+    document.body.append(element);
+
+    await element.updateComplete;
+    const trigger =
+      element.shadowRoot?.querySelector<HTMLButtonElement>("button.trigger");
+    expect(trigger?.textContent).toContain("Front");
+    trigger?.click();
+    await element.updateComplete;
+
+    const preview =
+      element.shadowRoot?.querySelector<HTMLButtonElement>("button.option");
+    expect(preview?.textContent).toBe("All");
+    preview?.click();
+    expect(openPreview).toHaveBeenCalledOnce();
+  });
 });

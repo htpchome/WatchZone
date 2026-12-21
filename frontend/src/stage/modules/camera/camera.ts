@@ -121,6 +121,8 @@ export class CameraModule extends LitElement {
     },
     roundedCorners: { attribute: false, type: Boolean },
     shadowStyle: { attribute: false },
+    showSourceBadge: { attribute: false, type: Boolean },
+    _nativeFullscreenActive: { state: true },
     stageConstrained: {
       attribute: "stage-constrained",
       reflect: true,
@@ -133,7 +135,10 @@ export class CameraModule extends LitElement {
   };
 
   private _activeIndex = 0;
+  private _nativeFullscreenActive = false;
   private _recordingState = "";
+  private _sourceContext?: CameraSessionContext;
+  private _sourceModuleId?: string;
   private readonly _recordingOverlay = new OverlayInteractionController(this);
   private _hasTopSwitcher = false;
   private _hasTopSlideshow = false;
@@ -192,6 +197,7 @@ export class CameraModule extends LitElement {
   public preview = false;
   public positioningPreview = false;
   public overlayButtonsPosition: "left" | "right" = "right";
+  public showSourceBadge = true;
   public roundedCorners = true;
   public shadowStyle: CameraShadowStyle = "medium";
   public stageConstrained = false;
@@ -316,6 +322,8 @@ export class CameraModule extends LitElement {
     );
     getMediaSessionManager().clearCameraActivity(this);
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
+    this._nativeFullscreenActive = false;
+    this._clearSource();
     super.disconnectedCallback();
   }
 
@@ -399,6 +407,7 @@ export class CameraModule extends LitElement {
                     .mode=${this._groupMode(item)}
                     .presentationId=${item.id}
                     .preview=${this.preview}
+                    .showSourceBadge=${this.showSourceBadge || this._nativeFullscreenActive}
                     .stageHeightRatio=${this.stageConstrained ? DEFAULT_CAMERA_STAGE_HEIGHT_RATIO : this._stageSize.heightRatio}
                     .stageResized=${!this.stageConstrained && this._stageSize.resized}
                     @camera-group-cycle=${this._handleGroupCycle}
@@ -409,6 +418,7 @@ export class CameraModule extends LitElement {
               .active=${index === this._activeIndex}
               .connect=${!this.positioningPreview && index === this._activeIndex}
               .positioningPreview=${this.positioningPreview}
+              .sourceStatusEnabled=${this.showSourceBadge || this._nativeFullscreenActive}
               .hass=${this.hass}
                     .api=${this.api}
               .cameraSession=${this.cameraSession}
@@ -542,6 +552,7 @@ export class CameraModule extends LitElement {
       this._activeIndex,
       this.transition,
     );
+    this._publishSource();
   }
 
   private _select(index: number, settled = true): void {
@@ -592,6 +603,7 @@ export class CameraModule extends LitElement {
   }
   private readonly _handleViewSessionChanged = (): void => {
     const view = this._activeControlView;
+    this._publishSource();
     const state = view?.recordingActive
       ? [
           this._activeIndex,
@@ -604,6 +616,30 @@ export class CameraModule extends LitElement {
     this._recordingState = state;
     if (!this._stageSize.transient) this.requestUpdate();
   };
+
+  private _publishSource(): void {
+    if (
+      this._sourceContext !== this.cameraSession ||
+      this._sourceModuleId !== this.selectionId
+    ) {
+      this._clearSource();
+      this._sourceContext = this.cameraSession;
+      this._sourceModuleId = this.selectionId;
+    }
+    if (this.selectionId)
+      this.cameraSession?.publishSource(
+        this.selectionId,
+        this,
+        this._activeControlView?.liveSource,
+      );
+  }
+
+  private _clearSource(): void {
+    if (this._sourceModuleId)
+      this._sourceContext?.publishSource(this._sourceModuleId, this, undefined);
+    this._sourceContext = undefined;
+    this._sourceModuleId = undefined;
+  }
   private readonly _openRecordingDialog = (): void => {
     this._activeControlView?.openRecordingDialog();
   };
@@ -917,6 +953,7 @@ export class CameraModule extends LitElement {
   private readonly _handleNativeFullscreenChange = (
     event: CustomEvent<CameraNativeFullscreenChangeDetail>,
   ): void => {
+    this._nativeFullscreenActive = event.detail.active;
     this._carousel.setNativeFullscreenActive(event.detail.active);
   };
 

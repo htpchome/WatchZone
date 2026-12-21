@@ -16,6 +16,8 @@ import {
   REVIEWS_MODULE_TYPE,
   LATEST_RIBBON_MODULE_TYPE,
   CAMERA_NAVIGATION_MODULE_TYPE,
+  CAMERA_SWITCHER_BAR_MODULE_TYPE,
+  CAMERA_SOURCE_COMPONENT_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
   SLIDESHOW_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
@@ -60,6 +62,7 @@ import defaultStageJson from "./default.json";
 import landscapeStageJson from "./default-landscape.json";
 import landscapeExtendedStageJson from "./default-landscape-extended.json";
 import defaultMobileStageJson from "./default_mobile.json";
+import mobileSwitcherStageJson from "./default_mobile_switcher.json";
 import standardCameraStageJson from "./standard_camera.json";
 import minimalCameraStageJson from "./minimal_camera.json";
 
@@ -126,6 +129,7 @@ const sourceTemplates = [
   validateStageDesign(landscapeStageJson),
   validateStageDesign(landscapeExtendedStageJson),
   validateStageDesign(defaultMobileStageJson),
+  validateStageDesign(mobileSwitcherStageJson),
   validateStageDesign(previewStageJson),
   validateStageDesign(standardCameraStageJson),
   validateStageDesign(minimalCameraStageJson),
@@ -305,7 +309,9 @@ function hydrateTemplate(
     ...template,
     variants: mapVariants(template, (variant, name) => {
       const layout =
-        template.id === namespacedId(defaultMobileStageJson.id) &&
+        template.stageType === "full" &&
+        template.profiles.length === 1 &&
+        template.profiles.includes("mobile") &&
         name === "default" &&
         !(client.isPhone && client.isCompanionApp)
           ? mobileTalkInToolbar(variant)
@@ -462,7 +468,10 @@ function hydrateModule(
       ),
     };
   }
-  if (node.moduleType === CAMERA_NAVIGATION_MODULE_TYPE) {
+  if (
+    node.moduleType === CAMERA_NAVIGATION_MODULE_TYPE ||
+    node.moduleType === CAMERA_SWITCHER_BAR_MODULE_TYPE
+  ) {
     if (config.cameras.length === 0) return undefined;
     const moduleConfig =
       typeof node.config === "object" && node.config !== null
@@ -621,6 +630,7 @@ function hydrateModule(
   return {
     ...node,
     config: {
+      ...(node.config as object),
       cameras: config.cameras.map((camera) => ({
         connection: camera.connection,
         entityId: camera.entity_id,
@@ -694,6 +704,7 @@ function namespaceComponentConfig(node: StageComponentNode): unknown {
   const source = node.config as Record<string, unknown>;
   if (
     node.componentType === CAMERA_SWITCHER_COMPONENT_TYPE ||
+    node.componentType === CAMERA_SOURCE_COMPONENT_TYPE ||
     node.componentType === SLIDESHOW_COMPONENT_TYPE ||
     node.componentType === ACTIVITY_SLIDESHOW_COMPONENT_TYPE ||
     node.componentType === ACTIVITY_ALERTS_COMPONENT_TYPE

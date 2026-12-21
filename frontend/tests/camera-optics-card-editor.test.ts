@@ -361,10 +361,14 @@ describe("camera-optics-card-editor", () => {
         'input[data-stage-profile="phone"]',
       ) ?? []),
     ];
-    expect(mobileLayoutInputs).toHaveLength(1);
+    expect(mobileLayoutInputs).toHaveLength(2);
     expect(mobileLayoutInputs[0]).toMatchObject({
       checked: true,
       value: "default-mobile-stage",
+    });
+    expect(mobileLayoutInputs[1]).toMatchObject({
+      checked: false,
+      value: "default-mobile-switcher-stage",
     });
 
     fullLayoutInputs[0]!.click();
@@ -389,6 +393,28 @@ describe("camera-optics-card-editor", () => {
     expect(cameraOnlyInputs).toHaveLength(0);
     expect(stageItem?.textContent).not.toContain("Stage Layout");
     expect(stageItem?.textContent).not.toContain("Mobile Stage Layout");
+  });
+
+  it("selects the mobile switcher independently and includes Camera Preview", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    editor.setConfig({ type: CARD_TYPE });
+    document.body.append(editor);
+    await editor.updateComplete;
+    const section = await openEditorSection(editor, "stage-management");
+    section
+      .querySelector<HTMLInputElement>(
+        'input[value="default-mobile-switcher-stage"]',
+      )!
+      .click();
+    await editor.updateComplete;
+    expect(changed.mock.lastCall?.[0].detail.config.stage_flow).toEqual({
+      default: ["default-stage", "default-preview-stage"],
+      phone: ["default-mobile-switcher-stage", "default-preview-stage"],
+    });
   });
 
   it.each(["default-landscape-stage", "default-landscape-extended-stage"])(

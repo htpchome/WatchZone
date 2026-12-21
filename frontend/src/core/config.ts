@@ -17,6 +17,7 @@ import {
   DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID,
   DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
+  MOBILE_CAMERA_SWITCHER_STAGE_ID,
   DEFAULT_PREVIEW_STAGE_ID,
   defaultStageFlow,
   type AvailableStageType,
@@ -830,7 +831,8 @@ function normalizeStageFlowEntries(
   }
   const hasPreview =
     profile === "phone"
-      ? selected === DEFAULT_MOBILE_FULL_STAGE_ID
+      ? selected === DEFAULT_MOBILE_FULL_STAGE_ID ||
+        selected === MOBILE_CAMERA_SWITCHER_STAGE_ID
       : selected === DEFAULT_FULL_STAGE_ID ||
         selected === DEFAULT_LANDSCAPE_STAGE_ID ||
         selected === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID;

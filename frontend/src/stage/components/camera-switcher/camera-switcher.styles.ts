@@ -115,6 +115,41 @@ const cameraSwitcherPrivateStyles = css`
   .option.selected {
     background: var(--wzc-media-overlay-hover-background);
   }
+
+  :host([bar]) {
+    --wzc-media-overlay-background: var(--wzc-popover-background);
+    --wzc-media-overlay-border-color: var(--wzc-color-border);
+    --wzc-media-overlay-color: var(--wzc-camera-navigation-color);
+    --wzc-media-overlay-hover-background: var(
+      --wzc-neutral-control-hover-background
+    );
+    --wzc-media-overlay-radius: var(--wzc-radius-large);
+    --wzc-media-overlay-shadow: var(--wzc-popover-shadow);
+  }
+
+  :host([bar]) button {
+    block-size: var(--wzc-camera-navigation-item-size);
+    min-block-size: var(--wzc-camera-navigation-item-size);
+  }
+
+  :host([bar]) .trigger {
+    grid-template-columns:
+      var(--wzc-picker-chevron-size) minmax(0, 1fr)
+      var(--wzc-picker-chevron-size);
+    box-shadow: var(--wzc-selection-bar-shadow);
+  }
+
+  :host([bar]) .trigger span {
+    grid-column: 2;
+  }
+
+  :host([bar]) .trigger:disabled {
+    cursor: default;
+  }
+
+  :host([bar]) .options {
+    max-block-size: min(18rem, 50svh);
+  }
 `;
 
 export const cameraSwitcherStyles = [

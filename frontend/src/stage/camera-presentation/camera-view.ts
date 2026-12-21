@@ -16,7 +16,10 @@ import {
 } from "../../core/constants";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { ActiveCameraSession } from "../../core/camera-session";
-import type { CameraSessionContext } from "../camera-session-context";
+import type {
+  CameraLiveSource,
+  CameraSessionContext,
+} from "../camera-session-context";
 import type {
   FrigateFallbackTransport,
   LiveConnectionType,
@@ -484,6 +487,12 @@ export class CameraView extends LitElement {
 
   public get sourceStatus() {
     return this._presentation?.sourceStatus;
+  }
+
+  public get liveSource(): CameraLiveSource | undefined {
+    const status = this.sourceStatus;
+    if (!status || this._recording.active) return undefined;
+    return { status, selection: this.liveStreamSelection };
   }
 
   public get liveStreamSelection() {

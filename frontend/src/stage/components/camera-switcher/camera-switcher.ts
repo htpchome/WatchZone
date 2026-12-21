@@ -24,7 +24,7 @@ import {
 
 const MENU_ID = "camera-switcher-options";
 
-/** Optional top-rail selector for the camera module's active camera. */
+/** Shared selector for a camera overlay or a standalone navigation bar. */
 export class CameraSwitcherComponent extends LitElement {
   public static properties = {
     cameraSelection: { attribute: false },
@@ -33,6 +33,7 @@ export class CameraSwitcherComponent extends LitElement {
     localize: { attribute: false },
     targetModuleId: { attribute: false },
     compact: { type: Boolean, reflect: true },
+    bar: { type: Boolean, reflect: true },
   };
 
   private _activeCamera?: ActiveCameraSession;
@@ -53,6 +54,7 @@ export class CameraSwitcherComponent extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public targetModuleId = "";
   public compact = false;
+  public bar = false;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -79,15 +81,14 @@ export class CameraSwitcherComponent extends LitElement {
     ) {
       this._bindContexts();
     }
-    this._overlay.configure(this._activeCamera);
+    this._overlay.configure(this.bar ? undefined : this._activeCamera);
   }
 
   protected render() {
-    if (
-      (this._selectionState.items.length <= 1 &&
-        !this.stageNavigation?.previewAvailable) ||
-      !this._activeCamera
-    ) {
+    const hasOptions =
+      this._selectionState.items.length > 1 ||
+      Boolean(this.stageNavigation?.previewAvailable);
+    if (!this.bar && (!hasOptions || !this._activeCamera)) {
       return nothing;
     }
     const active = this._selectionState.items.find(
@@ -96,7 +97,8 @@ export class CameraSwitcherComponent extends LitElement {
         (this._selectionState.activeSelectionId ??
           this._selectionState.activeEntityId),
     );
-    const visible = this._activeCamera.overlayVisible || this._open;
+    const visible =
+      this.bar || this._activeCamera?.overlayVisible || this._open;
     return html`<div
       class=${["switcher", visible ? "visible" : "", this._open ? "open" : ""]
         .filter(Boolean)
@@ -118,6 +120,7 @@ export class CameraSwitcherComponent extends LitElement {
         aria-haspopup="listbox"
         aria-label=${this.localize("camera.select")}
         title=${active?.label ?? nothing}
+        ?disabled=${!hasOptions}
         @click=${this._toggle}
       >
         ${
@@ -228,7 +231,9 @@ export class CameraSwitcherComponent extends LitElement {
   private _openMenu(): void {
     if (this._open) return;
     this._open = true;
-    this._releaseOpenHold = this._activeCamera?.holdOverlay();
+    this._releaseOpenHold = this.bar
+      ? undefined
+      : this._activeCamera?.holdOverlay();
     this._overlay.reveal();
     window.addEventListener("pointerdown", this._handleOutsidePointerDown);
     this.requestUpdate();

@@ -106,6 +106,7 @@ export class CameraGroupView extends LitElement {
     mode: { attribute: false },
     presentationId: { attribute: false },
     preview: { attribute: false, type: Boolean },
+    showSourceBadge: { attribute: false, type: Boolean },
     stageHeightRatio: { attribute: false, type: Number },
     stageResized: { attribute: false, type: Boolean },
   };
@@ -161,6 +162,7 @@ export class CameraGroupView extends LitElement {
   public mode: CameraGroupMode = "combined";
   public presentationId?: string;
   public preview = false;
+  public showSourceBadge = true;
   public stageHeightRatio = DEFAULT_CAMERA_STAGE_HEIGHT_RATIO;
   public stageResized = false;
 
@@ -207,7 +209,7 @@ export class CameraGroupView extends LitElement {
               .active=${this.active && this._audioFocus === index}
               .connect=${this.active && shown}
               .controlsEnabled=${false}
-              .sourceStatusEnabled=${!combined}
+              .sourceStatusEnabled=${!combined && this.showSourceBadge}
               .publishSession=${false}
               .resizeEnabled=${false}
               .hass=${this.hass} .homeAssistantElements=${shown ? camera.homeAssistantElements : undefined}
@@ -426,6 +428,12 @@ export class CameraGroupView extends LitElement {
     return [
       this.mode === "secondary" ? this._secondaryView : this._mainView,
     ].filter((view): view is CameraView => Boolean(view));
+  }
+
+  public get liveSource() {
+    if (this._combined || this._recording.active) return undefined;
+    return (this.mode === "secondary" ? this._secondaryView : this._mainView)
+      ?.liveSource;
   }
 
   private _publishSession(): void {

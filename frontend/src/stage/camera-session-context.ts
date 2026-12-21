@@ -1,5 +1,7 @@
 import type { ActiveCameraSession } from "../core/camera-session";
 import type { PTZ_TAG } from "../core/constants";
+import type { LiveStreamSelection } from "../ui/live-stream-picker";
+import type { MediaSourceStatus } from "../ui/media-source-status.controller";
 import type { CameraPlaybackContext } from "./camera-playback-context";
 
 export type ActiveCameraSessionListener = (
@@ -15,11 +17,21 @@ export interface CameraOverlayAction {
   readonly activate: (opener?: HTMLElement) => void;
 }
 
+export interface CameraLiveSource {
+  readonly status: MediaSourceStatus;
+  readonly selection?: LiveStreamSelection;
+}
+
 /** Card-scoped interaction contract shared by camera-capability modules. */
 export class CameraSessionContext {
   private readonly _listeners = new Set<ActiveCameraSessionListener>();
   private readonly _overlayActions = new Map<object, CameraOverlayAction>();
   private readonly _overlayActionListeners = new Set<() => void>();
+  private readonly _sources = new Map<
+    string,
+    { readonly owner: object; readonly source: CameraLiveSource }
+  >();
+  private readonly _sourceListeners = new Set<(moduleId: string) => void>();
   private _owner?: object;
   private _session?: ActiveCameraSession;
   public recordingPlayback?: CameraPlaybackContext;
@@ -80,5 +92,33 @@ export class CameraSessionContext {
     this._listeners.add(listener);
     listener(this._session);
     return () => this._listeners.delete(listener);
+  }
+
+  public publishSource(
+    moduleId: string,
+    owner: object,
+    source: CameraLiveSource | undefined,
+  ): void {
+    const previous = this._sources.get(moduleId);
+    if (source) {
+      this._sources.set(moduleId, { owner, source });
+    } else if (previous?.owner === owner) {
+      this._sources.delete(moduleId);
+    } else {
+      return;
+    }
+    for (const listener of this._sourceListeners) listener(moduleId);
+  }
+
+  public subscribeSource(
+    moduleId: string,
+    listener: (source: CameraLiveSource | undefined) => void,
+  ): () => void {
+    const update = (changedId: string) => {
+      if (changedId === moduleId) listener(this._sources.get(moduleId)?.source);
+    };
+    this._sourceListeners.add(update);
+    update(moduleId);
+    return () => this._sourceListeners.delete(update);
   }
 }

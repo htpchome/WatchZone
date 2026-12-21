@@ -35,6 +35,7 @@ import {
   type StageCatalog,
   type StageComponentNode,
   type StageContainerNode,
+  type StageDesignDocument,
   type StageFlow,
   type StageLayoutProfile,
   type StageModuleNode,
@@ -316,7 +317,13 @@ export class LayoutRuntime implements ReactiveController {
 
   #activeVariant() {
     if (!this.#layoutProfile) return undefined;
-    return this.#activeDesign()?.variants[this.#variantName];
+    const design = this.#activeDesign();
+    return design?.variants[this.#resolveVariantName(design)];
+  }
+
+  #resolveVariantName(design?: StageDesignDocument): StageVariantName {
+    if (design?.variants[this.#variantName]) return this.#variantName;
+    return design?.variants.default ? "default" : "phone";
   }
 
   #activeDesign() {
@@ -408,10 +415,7 @@ export class LayoutRuntime implements ReactiveController {
     for (const stageId of [this.activeStageId, ...flow]) {
       if (!stageId) continue;
       const design = this.#catalog?.get(stageId);
-      const variant =
-        design?.variants[this.#variantName] ??
-        design?.variants.default ??
-        design?.variants.phone;
+      const variant = design?.variants[this.#resolveVariantName(design)];
       const module = stageNodes(variant?.root.children ?? []).find(
         (node): node is StageModuleNode =>
           node.kind === "module" &&
@@ -505,7 +509,9 @@ export class LayoutRuntime implements ReactiveController {
       }
       data-stage-design=${root ? this.activeStageId : nothing}
       data-stage-presentation=${root ? this.#layoutProfile?.presentation : nothing}
-      data-stage-variant=${root ? this.#variantName : nothing}
+      data-stage-variant=${
+        root ? this.#resolveVariantName(this.#activeDesign()) : nothing
+      }
       style=${`${placementStyle};--wzc-stage-${kind}-columns:${node.columns};--wzc-stage-${kind}-rows:${gridRows(node)}`}
     >
       ${repeat(

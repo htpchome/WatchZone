@@ -1,6 +1,8 @@
 import {
   CAMERA_NAVIGATION_MODULE_TYPE,
+  CAMERA_SWITCHER_BAR_MODULE_TYPE,
   CAMERA_SWITCHER_COMPONENT_TYPE,
+  CAMERA_SOURCE_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
   CAMERA_SUMMARY_MODULE_TYPE,
@@ -111,6 +113,11 @@ const moduleLoaders = {
     load: () => import("./modules/camera-navigation").then(getModuleDefinition),
     placeholder: "camera-navigation",
   },
+  [CAMERA_SWITCHER_BAR_MODULE_TYPE]: {
+    load: () =>
+      import("./modules/camera-switcher-bar").then(getModuleDefinition),
+    placeholder: "camera-navigation",
+  },
   [REVIEWS_MODULE_TYPE]: {
     load: () => import("./modules/reviews").then(getModuleDefinition),
     navigation: { icon: "reviews", labelKey: "navigation.reviews" },
@@ -218,6 +225,10 @@ const componentLoaders = {
     load: () =>
       import("./components/camera-switcher").then(getComponentDefinition),
     placeholder: "control",
+  },
+  [CAMERA_SOURCE_COMPONENT_TYPE]: {
+    load: () =>
+      import("./components/camera-source").then(getComponentDefinition),
   },
   [TALK_COMPONENT_TYPE]: {
     load: () =>

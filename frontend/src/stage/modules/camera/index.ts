@@ -31,6 +31,7 @@ export interface CameraModuleConfig {
   readonly roundedCorners: boolean;
   readonly overlayButtonsPosition: LiveOverlayButtonsPosition;
   readonly shadowStyle: CameraShadowStyle;
+  readonly showSourceBadge: boolean;
   readonly slideAdvanceSeconds: SlideAdvanceSeconds;
   readonly transition: SlideTransition;
   readonly startAlertTakeoverOn: boolean;
@@ -124,6 +125,7 @@ function updateCameraElement(
   camera.roundedCorners = companionLandscape || config.roundedCorners;
   camera.overlayButtonsPosition = config.overlayButtonsPosition;
   camera.shadowStyle = companionLandscape ? "medium" : config.shadowStyle;
+  camera.showSourceBadge = config.showSourceBadge;
   camera.slideAdvanceSeconds = config.slideAdvanceSeconds;
   camera.transition = config.transition;
   camera.startAlertTakeoverOn = config.startAlertTakeoverOn;
@@ -158,6 +160,12 @@ function validateCameraConfig(value: unknown): CameraModuleConfig {
   }
   if (typeof source.roundedCorners !== "boolean") {
     throw new Error("Camera module roundedCorners must be a boolean.");
+  }
+  if (
+    source.showSourceBadge !== undefined &&
+    typeof source.showSourceBadge !== "boolean"
+  ) {
+    throw new Error("Camera module showSourceBadge must be a boolean.");
   }
   if (
     source.shadowStyle !== "medium" &&
@@ -210,6 +218,7 @@ function validateCameraConfig(value: unknown): CameraModuleConfig {
     overlayButtonsPosition:
       source.overlayButtonsPosition === "left" ? "left" : "right",
     shadowStyle: source.shadowStyle,
+    showSourceBadge: source.showSourceBadge !== false,
     slideAdvanceSeconds: source.slideAdvanceSeconds,
     transition: source.transition,
     startAlertTakeoverOn: source.startAlertTakeoverOn,
