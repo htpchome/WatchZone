@@ -333,6 +333,12 @@ export const cardEditorStyles = css`
     object-fit: contain;
   }
 
+  .stage-layout-setting[data-stage-profile="phone"] .stage-layout-thumbnail {
+    inline-size: auto;
+    block-size: 12rem;
+    justify-self: center;
+  }
+
   .stage-layout-option.selected {
     background: var(--wzc-color-fill-primary);
     border-color: var(--wzc-color-primary);

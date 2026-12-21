@@ -65,7 +65,10 @@ function renderStageLayoutOptions(
 ) {
   const selected = options.config?.stage_flow[profile][0];
   const name = `stage-layout-${profile}`;
-  return html`<fieldset class="stage-layout-setting">
+  return html`<fieldset
+    class="stage-layout-setting"
+    data-stage-profile=${profile}
+  >
     <legend>${heading}</legend>
     <div class="stage-layout-options">
       ${builtInStageOptions(stageType, profile).map((stage) => {

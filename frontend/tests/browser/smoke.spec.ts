@@ -13573,6 +13573,17 @@ test("editor uses exclusive accordions and shared draft status", async ({
       ),
     )
     .toBe(true);
+  const mobileLayout = stageManagement.locator(
+    '.stage-layout-setting[data-stage-profile="phone"] .stage-layout-thumbnail',
+  );
+  const mobileThumbnail = await mobileLayout.evaluate((image) => {
+    const { width, height } = image.getBoundingClientRect();
+    return { width, height, aspectRatio: width / height };
+  });
+  const standardThumbnail = (await layoutThumbnails.first().boundingBox())!;
+  expect(mobileThumbnail.aspectRatio).toBeCloseTo(128 / 223.75, 2);
+  expect(mobileThumbnail.width).toBeLessThan(standardThumbnail.width);
+  expect(mobileThumbnail.height).toBeGreaterThan(standardThumbnail.height);
   await generalSettings.locator("summary").click();
   await liveMedia.locator("summary").click();
   const videoBackground = liveMedia.locator(
