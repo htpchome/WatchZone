@@ -13591,13 +13591,11 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(
     stageManagement.getByLabel("Top Bar", { exact: true }),
   ).toBeEnabled();
-  const switcherAspectRatio = await stageManagement
+  const switcherThumbnail = (await stageManagement
     .locator('label:has(input[value="default-mobile-switcher-stage"]) img')
-    .evaluate((image) => {
-      const { width, height } = image.getBoundingClientRect();
-      return width / height;
-    });
-  expect(switcherAspectRatio).toBeCloseTo(128 / 146.49, 2);
+    .boundingBox())!;
+  expect(switcherThumbnail.width).toBeCloseTo(mobileThumbnail.width, 2);
+  expect(switcherThumbnail.height).toBeCloseTo(mobileThumbnail.height, 2);
   await generalSettings.locator("summary").click();
   await liveMedia.locator("summary").click();
   const videoBackground = liveMedia.locator(
