@@ -132,23 +132,35 @@ export const landscapeStageStyles = css`
       )
     )
     .stage-grid[data-layout-node$="landscape-layout-root"][data-stage-variant="default"] {
-    --wzc-stage-flex-track-min: min(
+    --wzc-landscape-preview-reserved-size: min(
       var(--wzc-landscape-preview-row-size),
       45cqb
     );
-    --wzc-landscape-camera-max-block-size: max(
+    /* A manual pull can use tile space while keeping the Preview controls visible. */
+    --wzc-stage-flex-track-min: min(
+      var(--wzc-landscape-preview-reserved-size),
+      var(--wzc-stage-stack-button-size) + var(--wzc-stage-activity-gap) + 2 *
+        var(--wzc-preview-grid-padding)
+    );
+    --wzc-landscape-camera-room: calc(
+      100cqb - var(--wzc-camera-navigation-block-size) - 2 *
+        var(--wzc-stage-module-gap)
+    );
+    --wzc-camera-stage-max-block-size: max(
       0px,
-      100cqb - var(--wzc-stage-flex-track-min) - var(
-          --wzc-camera-navigation-block-size
-        ) -
-        2 * var(--wzc-stage-module-gap)
+      var(--wzc-landscape-camera-room) - var(--wzc-stage-flex-track-min)
     );
     /* Let Activity absorb width that the camera cannot use at its aspect ratio. */
     grid-template-columns:
       min(
         var(--wzc-landscape-camera-preferred-inline-size),
         calc(
-          var(--wzc-landscape-camera-max-block-size) *
+          max(
+              0px,
+              var(--wzc-landscape-camera-room) - var(
+                  --wzc-landscape-preview-reserved-size
+                )
+            ) *
             (var(--wzc-camera-stage-aspect-ratio))
         )
       )
@@ -160,7 +172,7 @@ export const landscapeStageStyles = css`
   [data-layout-node$="landscape-layout-root"][data-stage-variant="default"]
     [data-module-type="camera"]
     > * {
-    max-block-size: var(--wzc-landscape-camera-max-block-size, none);
+    max-block-size: var(--wzc-camera-stage-max-block-size, none);
   }
 
   [data-stage-variant="default"]

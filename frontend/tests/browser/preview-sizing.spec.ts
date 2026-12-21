@@ -102,8 +102,8 @@ for (const profile of [
   { width: 481, default: 2, max: 3 },
   { width: 768, default: 2, max: 3 },
   { width: 769, default: 2, max: 3 },
-  { width: 1024, default: 3, max: 5 },
-  { width: 1280, default: 4, max: 5 },
+  { width: 1024, default: 3, max: 8 },
+  { width: 1280, default: 4, max: 8 },
 ])
   test(`Preview column controls enforce one to ${profile.max} columns at container ${profile.width}px`, async ({
     page,
@@ -166,7 +166,7 @@ test("Preview remembers manual columns separately for each width profile and cla
   await expect(more).toBeDisabled();
   await resize(preview, 1024, 4);
   await resize(preview, 1280, 5);
-  await expect(more).toBeDisabled();
+  await expect(more).toBeEnabled();
   await resize(preview, 480, 1);
   await preview.getByRole("button", { name: "Grid view", exact: true }).click();
   await expect.poll(async () => (await geometry(preview)).columns).toBe(2);

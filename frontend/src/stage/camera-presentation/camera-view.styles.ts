@@ -33,6 +33,10 @@ export const cameraViewStyles = css`
     box-shadow: none;
   }
 
+  .camera:not(:is(:fullscreen, :-webkit-full-screen)) {
+    max-block-size: var(--wzc-camera-stage-max-block-size, none);
+  }
+
   .camera.stage-resized {
     block-size: auto;
   }

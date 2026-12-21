@@ -2,6 +2,65 @@ import { expect, test } from "@playwright/test";
 import type { RecordedMediaRequest } from "../../src/core/recorded-media";
 import { installPreview } from "./preview-fixture";
 
+test("Landscape camera pull-down keeps the handle at the camera edge", async ({
+  page,
+}) => {
+  await installPreview(page, 1500, false, 800, {
+    stageFlow: {
+      default: ["default-landscape-stage"],
+      phone: ["default-mobile-stage"],
+    },
+  });
+  const camera = page.locator("wzc-camera");
+  const preview = page.locator("wzc-camera-preview");
+  await expect(
+    preview.getByRole("button", { name: "Summary Page" }),
+  ).toBeVisible();
+  for (const name of ["Camera 3", "Group A/B"]) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    const handle = camera.locator(
+      ".swiper-slide-active .stage-resize-handle:visible",
+    );
+    await expect(handle).toBeVisible();
+    const frame = (await camera.boundingBox())!;
+    const grip = (await handle.boundingBox())!;
+    const x = grip.x + grip.width / 2;
+    await page.mouse.move(x, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 795, { steps: 8 });
+    await expect
+      .poll(async () => (await camera.boundingBox())!.height)
+      .toBeGreaterThan(frame.height + 40);
+    await expect
+      .poll(async () => {
+        const currentFrame = (await camera.boundingBox())!;
+        const currentGrip = (await handle.boundingBox())!;
+        return Math.abs(
+          currentGrip.y +
+            currentGrip.height -
+            currentFrame.y -
+            currentFrame.height,
+        );
+      })
+      .toBeLessThanOrEqual(1);
+    await page.mouse.up();
+    await expect(
+      preview.getByRole("button", { name: "Summary Page" }),
+    ).toBeInViewport();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+      .toBe(800);
+    await expect(handle).toHaveAttribute(
+      "aria-valuenow",
+      (await handle.getAttribute("aria-valuemax"))!,
+    );
+    await handle.press("Home");
+    await expect
+      .poll(async () => (await camera.boundingBox())!.height)
+      .toBeCloseTo(frame.height, 0);
+  }
+});
+
 for (const view of ["sections", "panel"] as const) {
   test(`Landscape fits the available height in ${view}`, async ({ page }) => {
     const { width, height } =

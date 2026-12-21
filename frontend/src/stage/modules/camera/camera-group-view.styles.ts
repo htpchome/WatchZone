@@ -37,6 +37,10 @@ export const cameraGroupViewStyles = css`
     background: transparent;
   }
 
+  .group:not(:is(:fullscreen, :-webkit-full-screen)) {
+    max-block-size: var(--wzc-camera-stage-max-block-size, none);
+  }
+
   .feeds {
     grid-column: 1 / -1;
     grid-row: 1 / -1;

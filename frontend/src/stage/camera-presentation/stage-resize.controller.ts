@@ -107,7 +107,15 @@ export class CameraStageResizeController extends MediaStageResizeController {
     onSizeChange?: (size: CameraStageSize) => void,
   ) {
     super(host, {
-      maximumHeightRatio: () => MAX_HEIGHT_RATIO,
+      maximumHeightRatio: ({ stage }) => {
+        if (!stage) return MAX_HEIGHT_RATIO;
+        const limit = Number.parseFloat(getComputedStyle(stage).maxBlockSize);
+        if (!Number.isFinite(limit)) return MAX_HEIGHT_RATIO;
+        const width = stage.getBoundingClientRect().width;
+        return width > 0
+          ? Math.min(MAX_HEIGHT_RATIO, limit / width)
+          : MAX_HEIGHT_RATIO;
+      },
       onInteraction,
       onMediaPresentationScaleChange,
       onSizeChange,

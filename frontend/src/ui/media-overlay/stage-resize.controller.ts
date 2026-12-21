@@ -348,7 +348,12 @@ export class MediaStageResizeController implements ReactiveController {
     );
     handle.setAttribute(
       "aria-valuemax",
-      String(Math.round(this._maximumHeightRatio() * 100)),
+      String(
+        Math.round(
+          (this._dragStart?.maximumHeightRatio ?? this._maximumHeightRatio()) *
+            100,
+        ),
+      ),
     );
     handle.setAttribute("aria-valuenow", String(percentage));
     handle.setAttribute("aria-valuetext", `${percentage}% of stage width`);
