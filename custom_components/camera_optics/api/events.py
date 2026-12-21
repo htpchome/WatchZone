@@ -23,6 +23,7 @@ from ..const import DOMAIN
 from ..providers.events import EventQuery
 from . import record_api_success, runtime_from_hass, send_api_error
 from .activity_dates import activity_day_bounds
+from .recorded_media import sign_activity_media_images
 
 
 @websocket_command(
@@ -60,7 +61,16 @@ async def ws_events_get(
         )
         return
     record_api_success(hass, msg)
-    connection.send_result(msg["id"], {"item": asdict(item) if item else None})
+    connection.send_result(
+        msg["id"],
+        {
+            "item": sign_activity_media_images(
+                hass, asdict(item), connection.refresh_token_id
+            )
+            if item
+            else None
+        },
+    )
 
 
 @websocket_command(
@@ -122,7 +132,17 @@ async def ws_events_list(
         )
         return
     record_api_success(hass, msg)
-    connection.send_result(msg["id"], {"items": [asdict(item) for item in items]})
+    connection.send_result(
+        msg["id"],
+        {
+            "items": [
+                sign_activity_media_images(
+                    hass, asdict(item), connection.refresh_token_id
+                )
+                for item in items
+            ]
+        },
+    )
 
 
 @callback

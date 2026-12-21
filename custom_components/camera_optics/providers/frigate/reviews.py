@@ -18,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
+from ..media import activity_media_path
 from ..reviews import (
     ReviewItem,
     ReviewQuery,
@@ -137,7 +138,12 @@ class FrigateReviewsProvider:
         except (ClientError, TimeoutError, ValueError) as err:
             raise HomeAssistantError("Unable to enrich camera review") from err
         item = _normalize_review(
-            dict(review_payload), source, time(), related_events, config
+            dict(review_payload),
+            source,
+            time(),
+            related_events,
+            config,
+            entity_id=entity_id,
         )
         if item is None:
             raise HomeAssistantError("Frigate returned invalid review data")
@@ -211,6 +217,7 @@ class FrigateReviewsProvider:
                     query.before,
                     related_events,
                     config,
+                    entity_id=entity_id,
                 )
             )
             is not None
@@ -410,6 +417,8 @@ def _normalize_review(
     now: float,
     related_events: Mapping[str, Mapping[str, Any]] | None = None,
     config: Mapping[str, Any] | None = None,
+    *,
+    entity_id: str,
 ) -> ReviewItem | None:
     review_id = _text(raw.get("id"))
     camera = _text(raw.get("camera"))
@@ -461,6 +470,8 @@ def _normalize_review(
     pre_capture, post_capture = _capture_window(config or {}, camera, classification)
     media_start = max(0, start_time - pre_capture)
     media_end = (end_time + post_capture) if end_time is not None else now
+    if media_end <= media_start:
+        media_end = media_start + 1
     material = {
         "analysis_description": analysis_description,
         "analysis_concerns": analysis_concerns,
@@ -483,9 +494,6 @@ def _normalize_review(
     }
     revision = _revision(material)
     media_revision = revision if end_time is not None else "active"
-    encoded_instance = quote(source.frigate_instance_id, safe="")
-    encoded_review = quote(review_id, safe="")
-    encoded_camera = quote(camera, safe="")
     snapshot_event_ids = tuple(
         event_id
         for event_id in event_ids
@@ -493,9 +501,8 @@ def _normalize_review(
     )
 
     def snapshot_url(event_id: str) -> str:
-        return (
-            f"/api/frigate/{encoded_instance}/notifications/"
-            f"{quote(event_id, safe='')}/snapshot.jpg?v={media_revision}"
+        return activity_media_path(
+            entity_id, event_id, "event-snapshot.jpg", media_revision
         )
 
     ribbon_snapshot = None
@@ -504,7 +511,9 @@ def _normalize_review(
         for event_id in snapshot_event_ids:
             box = _box(_mapping(events[event_id].get("data")).get("box"))
             if box is not None and (crop := _square_snapshot_crop(box, dimensions)):
-                ribbon_snapshot = f"{snapshot_url(event_id)}&bbox=1&crop=0"
+                ribbon_snapshot = activity_media_path(
+                    entity_id, event_id, "event-annotated.jpg", media_revision
+                )
                 ribbon_crop = crop
                 break
 
@@ -529,13 +538,9 @@ def _normalize_review(
         analysis_score=analysis_score,
         score=score,
         analysis_concerns=analysis_concerns,
-        preview_url=(
-            f"/api/frigate/{encoded_instance}/notifications/{encoded_review}/"
-            "review_preview.gif"
-        ),
-        thumbnail_url=(
-            f"/api/frigate/{encoded_instance}/notifications/{encoded_review}/"
-            f"{encoded_camera}/review_thumbnail.webp?v={media_revision}"
+        preview_url=activity_media_path(entity_id, review_id, "review-preview.gif"),
+        thumbnail_url=activity_media_path(
+            entity_id, review_id, "review-thumbnail.webp", media_revision
         ),
         snapshot_url=snapshot_url(snapshot_event_ids[0])
         if snapshot_event_ids

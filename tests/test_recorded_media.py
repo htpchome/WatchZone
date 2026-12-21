@@ -7,6 +7,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
@@ -21,6 +22,9 @@ from custom_components.camera_optics.api.recorded_media import (
     add_remote_playback_source,
     recorded_media_path,
 )
+from custom_components.camera_optics.providers.frigate.activity_media import (
+    FrigateActivityMediaProvider,
+)
 from custom_components.camera_optics.providers.frigate.recorded_media import (
     FrigateRecordedMediaProvider,
 )
@@ -30,6 +34,44 @@ def _media_request(hass: HomeAssistant) -> web.Request:
     app = web.Application()
     app[KEY_HASS] = hass
     return make_mocked_request("GET", "/recorded-media", app=app)
+
+
+async def test_activity_media_checks_native_item_camera(monkeypatch) -> None:
+    """A Home Assistant camera's media path cannot fetch another camera's item."""
+    module = "custom_components.camera_optics.providers.frigate.activity_media"
+    source = SimpleNamespace(
+        base_url="https://frigate.local",
+        camera_name="front",
+        config_entry=SimpleNamespace(entry_id="frigate"),
+        client=SimpleNamespace(
+            get_auth_headers=AsyncMock(return_value={"Authorization": "Bearer test"}),
+            validate_ssl=True,
+        ),
+    )
+    monkeypatch.setattr(
+        f"{module}.async_resolve_source", AsyncMock(return_value=source)
+    )
+    lookup = AsyncMock(side_effect=[{"camera": "back"}, {"camera": "front"}])
+    monkeypatch.setattr(f"{module}.async_request_json", lookup)
+    provider = FrigateActivityMediaProvider()
+    hass = SimpleNamespace()
+
+    with pytest.raises(HomeAssistantError, match="does not belong"):
+        await provider.async_resolve_activity_media(
+            hass, "camera.front", "event-1", "event-snapshot.jpg"
+        )
+    snapshot = await provider.async_resolve_activity_media(
+        hass, "camera.front", "event-2", "event-annotated.jpg"
+    )
+    clip = await provider.async_resolve_activity_media(
+        hass, "camera.front", "event-2", "master.m3u8"
+    )
+    assert (
+        snapshot.url
+        == "https://frigate.local/api/events/event-2/snapshot.jpg?bbox=1&crop=0"
+    )
+    assert clip.url == "https://frigate.local/vod/event/event-2/master.m3u8"
+    assert lookup.await_count == 2
 
 
 def test_remote_playback_source_is_explicit_and_frontend_signable() -> None:
@@ -143,9 +185,7 @@ async def test_manifest_fetch_rejects_declared_and_chunked_oversize_responses(
     """A provider cannot bypass the manifest ceiling by omitting its size."""
     url = "https://provider.test/oversize.m3u8"
     payload = b"x" * (_MAX_MEDIA_TEXT_BYTES + 1)
-    headers = (
-        {"Content-Length": str(len(payload))} if declared_length else None
-    )
+    headers = {"Content-Length": str(len(payload))} if declared_length else None
     aioclient_mock.get(url, content=payload, headers=headers)
 
     with pytest.raises(web.HTTPBadGateway):

@@ -24,6 +24,7 @@ from ..features.activity_updates import ActivityUpdatesUnsupported
 from ..providers.activity_updates import ActivityUpdateNotification
 from ..providers.live import ProviderPreparationError
 from . import runtime_from_hass, send_api_error
+from .recorded_media import sign_activity_media_images
 
 
 @websocket_command(
@@ -68,7 +69,9 @@ async def ws_activity_subscribe(
         if notification.phase is not None:
             payload["phase"] = notification.phase
         if notification.review is not None:
-            payload["review"] = asdict(notification.review)
+            payload["review"] = sign_activity_media_images(
+                hass, asdict(notification.review), connection.refresh_token_id
+            )
         connection.send_message(event_message(msg["id"], payload))
 
     pending: dict[str, ActivityUpdateNotification] = {}

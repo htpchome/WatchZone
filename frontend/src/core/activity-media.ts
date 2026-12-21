@@ -1,3 +1,4 @@
+import { INTEGRATION_ID } from "./constants";
 import {
   formatHomeAssistantEventDate,
   formatHomeAssistantTime,
@@ -67,7 +68,7 @@ export function activityRecordedMediaRequest(
     ? {
         download: {
           filename: `${item.cameraLabel}-${Math.floor(item.startTime)}.jpg`,
-          path: item.snapshotUrl,
+          path: unsignedActivityDownloadPath(item.snapshotUrl),
         },
         id: `${item.id}:snapshot`,
         kind: "snapshot" as const,
@@ -181,6 +182,15 @@ export function activityPreviewMediaRequest(
     ],
     title: activityMediaTitle(item, api?.locale),
   };
+}
+
+function unsignedActivityDownloadPath(url: string): string {
+  if (!url.startsWith(`/api/${INTEGRATION_ID}/activity-media/`)) return url;
+  const [path, query] = url.split("?", 2);
+  const params = new URLSearchParams(query);
+  params.delete("authSig");
+  const unsignedQuery = params.toString();
+  return unsignedQuery ? `${path}?${unsignedQuery}` : path;
 }
 
 function capitalize(value: string, locale?: string): string {

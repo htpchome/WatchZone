@@ -32,6 +32,7 @@ async def proxy_media_resource(
     content_type: str,
     filename: str,
     verify_ssl: bool | None = None,
+    private_cache: bool = False,
 ) -> web.StreamResponse:
     """Stream one authenticated upstream resource with byte-range support."""
     upstream = None
@@ -48,21 +49,26 @@ async def proxy_media_resource(
         upstream.raise_for_status()
     except (ClientError, TimeoutError) as err:
         status = upstream.status if upstream is not None else None
+        if upstream is not None:
+            upstream.release()
+        if private_cache and status in (404, 410):
+            raise web.HTTPNotFound() from err
         _LOGGER.warning(
             "Provider media request failed%s for %s: %s",
             f" with HTTP {status}" if status is not None else "",
             URL(url).path,
             err,
         )
-        if upstream is not None:
-            upstream.release()
         raise web.HTTPBadGateway() from err
 
     response_headers = {
         key: value
         for key, value in upstream.headers.items()
         if key.lower() in _FORWARDED_HEADERS
+        and not (private_cache and key.lower() == "cache-control")
     }
+    if private_cache:
+        response_headers["Cache-Control"] = "private, max-age=60"
     if request.query.get("download") == "true":
         response_headers["Content-Disposition"] = content_disposition_header(
             "attachment", filename=filename

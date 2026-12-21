@@ -38,7 +38,11 @@ from .providers.live_connection import (
     LiveSourceProvider,
     TalkCapabilityProvider,
 )
-from .providers.media import RecordedMediaProvider, RecordedMediaResource
+from .providers.media import (
+    ActivityMediaProvider,
+    RecordedMediaProvider,
+    RecordedMediaResource,
+)
 from .providers.ptz import PtzProvider
 from .providers.recordings import (
     RecordingMotionSample,
@@ -53,6 +57,7 @@ from .providers.system_info import SystemInfoProvider
 __all__ = [
     "EXTENSION_API_VERSION",
     "ActivityUpdatesProvider",
+    "ActivityMediaProvider",
     "CameraRuntimeProvider",
     "CameraRecordingProvider",
     "CameraRecordingState",
@@ -124,6 +129,7 @@ class ProviderExtension:
     recorded_media: RecordedMediaProvider | None = None
     reviews: ReviewsProvider | None = None
     system_info: SystemInfoProvider | None = None
+    activity_media: ActivityMediaProvider | None = None
 
 
 class ProviderRegistry:
@@ -270,6 +276,11 @@ class ProviderRegistry:
         """Resolve one platform's receiver-safe recorded-media capability."""
         extension = self._platforms.get(platform)
         return extension.recorded_media if extension else None
+
+    def activity_media(self, platform: str) -> ActivityMediaProvider | None:
+        """Resolve one platform's optional activity-media capability."""
+        extension = self._platforms.get(platform)
+        return extension.activity_media if extension else None
 
     def reviews(self, platform: str) -> ReviewsProvider | None:
         """Resolve one platform's optional review capability."""

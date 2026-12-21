@@ -23,7 +23,7 @@ from ..const import DOMAIN
 from ..providers.reviews import ReviewItem, ReviewQuery
 from . import record_api_success, runtime_from_hass, send_api_error
 from .activity_dates import activity_day_bounds
-from .recorded_media import add_remote_playback_source
+from .recorded_media import add_remote_playback_source, sign_activity_media_images
 
 
 @websocket_command(
@@ -114,7 +114,12 @@ async def ws_reviews_get(
         {
             "item": (
                 add_remote_playback_source(
-                    asdict(item), entity_id, item.media_start_time, item.media_end_time
+                    sign_activity_media_images(
+                        hass, asdict(item), connection.refresh_token_id
+                    ),
+                    entity_id,
+                    item.media_start_time,
+                    item.media_end_time,
                 )
                 if item
                 else None
@@ -205,7 +210,9 @@ async def ws_reviews_list(
                     _review_summary(item)
                     if msg["summary_only"]
                     else add_remote_playback_source(
-                        asdict(item),
+                        sign_activity_media_images(
+                            hass, asdict(item), connection.refresh_token_id
+                        ),
                         entity_id,
                         item.media_start_time,
                         item.media_end_time,

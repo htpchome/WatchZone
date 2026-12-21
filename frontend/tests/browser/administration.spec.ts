@@ -11,6 +11,11 @@ test("isolated panel saves settings and bounds camera selection", async ({
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
   await openAdministration(page);
+  await expect(
+    page.getByText("Preloading is not recommended for battery-only cameras", {
+      exact: false,
+    }),
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () => customElements.get("camera-optics-card") === undefined,

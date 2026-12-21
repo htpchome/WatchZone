@@ -32,7 +32,7 @@
   "administration.saved": "Settings saved.",
   "administration.unavailable": "Integration settings are unavailable. Open this panel from the integration’s Configure button.",
   "administration.retry": "Retry",
-  "administration.preloadHelp": "Keep up to {limit} Home Assistant cameras ready for faster HLS startup. Selected cameras use server resources even when no card is open. This reuses Home Assistant’s camera streams; it does not transcode video.",
+  "administration.preloadHelp": "Keep up to {limit} Home Assistant cameras ready for faster HLS startup. Selected cameras use server resources even when no card is open. This reuses Home Assistant’s camera streams; it does not transcode video. Preloading is not recommended for battery-only cameras because it can drain their batteries faster.",
   "administration.search": "Find cameras",
   "administration.selected": "{count} of {limit} selected",
   "administration.entityUnavailable": "Entity unavailable",

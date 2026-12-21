@@ -43,6 +43,7 @@ def test_recording_segments_are_grouped_into_hour_ranges() -> None:
                 "end_time": start + 75,
             }
         ],
+        entity_id="camera.front",
     )
 
     assert len(hours) == 2
@@ -62,7 +63,7 @@ def test_recording_segments_are_grouped_into_hour_ranges() -> None:
     assert hours[1].markers[0].classification == "detection"
     assert hours[1].markers[0].start_time == start + 45
     assert hours[1].markers[0].end_time == start + 75
-    assert "/notifications/review-1/front/review_thumbnail.webp" in (
+    assert "/activity-media/camera.front/review-1/review-thumbnail.webp" in (
         hours[1].markers[0].thumbnail_url
     )
     assert hours[1].preferred_transport == "hls"
@@ -114,6 +115,7 @@ def test_recording_segments_are_clipped_across_clock_hour_boundaries() -> None:
         source,
         [{"start_time": hour + 3590, "end_time": hour + 3610}],
         RecordingQuery(selected_date="2026-11-09", timezone="UTC"),
+        entity_id="camera.front",
     )
 
     assert len(hours) == 2
@@ -139,6 +141,7 @@ def test_recording_tail_after_midnight_does_not_create_an_adjacent_day_row() -> 
         source,
         [{"start_time": day_end - 19, "end_time": day_end + 6}],
         RecordingQuery(selected_date="2026-11-09", timezone="UTC"),
+        entity_id="camera.front",
     )
 
     assert len(hours) == 1

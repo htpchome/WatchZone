@@ -31,3 +31,15 @@ class RecordedMediaService:
 
     async def async_close(self) -> None:
         """Release service resources."""
+
+    async def async_resolve_activity(
+        self, entity_id: str, item_id: str, asset: str
+    ) -> RecordedMediaResource:
+        """Resolve an activity asset through the camera's provider."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.activity_media(entry.platform) if entry else None
+        if provider is None:
+            raise HomeAssistantError("Activity media is unavailable for this camera")
+        return await provider.async_resolve_activity_media(
+            self._hass, entity_id, item_id, asset
+        )

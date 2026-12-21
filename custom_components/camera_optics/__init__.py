@@ -70,6 +70,7 @@ from .features.reviews import ReviewsService
 from .features.system_info import SystemInfoService
 from .providers.frigate import camera as frigate_camera
 from .providers.frigate import live as frigate_live
+from .providers.frigate.activity_media import activity_media as frigate_activity_media
 from .providers.frigate.activity_updates import (
     activity_updates as frigate_activity_updates,
 )
@@ -386,6 +387,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             ptz=frigate_ptz,
             recordings=frigate_recordings,
             recorded_media=frigate_recorded_media,
+            activity_media=frigate_activity_media,
             events=frigate_events,
             exports=frigate_exports,
             export_jobs=frigate_export_jobs,

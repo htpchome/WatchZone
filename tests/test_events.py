@@ -87,6 +87,7 @@ def test_event_revision_changes_with_mutable_media_and_end_time() -> None:
             "has_clip": False,
         },
         "frigate_workshop",
+        "camera.front",
     )
     complete = _normalize_event(
         {
@@ -102,6 +103,7 @@ def test_event_revision_changes_with_mutable_media_and_end_time() -> None:
             "zones": ["driveway", "front_yard", "driveway", ""],
         },
         "frigate_workshop",
+        "camera.front",
     )
 
     assert pending is not None
@@ -113,7 +115,7 @@ def test_event_revision_changes_with_mutable_media_and_end_time() -> None:
     assert complete.zones == ("driveway", "front_yard")
     assert complete.thumbnail_url is not None
     assert complete.thumbnail_url.startswith(
-        "/api/frigate/frigate_workshop/notifications/1700000000.1-abc/"
+        "/api/camera_optics/activity-media/camera.front/1700000000.1-abc/"
     )
     assert f"v={complete.revision}" in complete.thumbnail_url
     assert complete.preferred_transport == "hls"
@@ -129,7 +131,7 @@ def test_event_revision_changes_with_mutable_media_and_end_time() -> None:
 
 def test_invalid_event_is_not_exposed() -> None:
     """Provider payloads without stable presentation identity are discarded."""
-    assert _normalize_event({"id": "incomplete"}, "frigate") is None
+    assert _normalize_event({"id": "incomplete"}, "frigate", "camera.front") is None
 
 
 @pytest.mark.parametrize(

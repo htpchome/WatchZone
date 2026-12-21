@@ -22,6 +22,28 @@ from custom_components.camera_optics.providers.reviews import (
 )
 
 
+def test_review_with_zero_capture_padding_and_duration_has_playable_range() -> None:
+    item = _normalize_review(
+        {
+            "id": "review-1",
+            "camera": "front",
+            "severity": "alert",
+            "start_time": 100,
+            "end_time": 100,
+        },
+        _source(),
+        110,
+        config={"record": {"alerts": {"pre_capture": 0, "post_capture": 0}}},
+        entity_id="camera.front",
+    )
+
+    assert item is not None
+    assert item.end_time == item.start_time == 100
+    assert item.media_start_time == 100
+    assert item.media_end_time == 101
+    assert "/vod/front/start/100.0/end/101.0/" in item.playback_sources[0].url
+
+
 def _source() -> FrigateSource:
     return cast(
         FrigateSource,
@@ -87,6 +109,7 @@ def test_review_normalization_preserves_classification_and_media() -> None:
                 }
             },
         },
+        entity_id="camera.front",
     )
 
     assert item is not None
@@ -112,19 +135,24 @@ def test_review_normalization_preserves_classification_and_media() -> None:
     assert item.media_end_time == 1_700_000_029.2
     assert item.thumbnail_url is not None
     assert item.thumbnail_url.startswith(
-        "/api/frigate/frigate_workshop/notifications/1700000000.1-abc/"
-        "front/review_thumbnail.webp"
+        "/api/camera_optics/activity-media/camera.front/1700000000.1-abc/"
+        "review-thumbnail.webp"
     )
     assert item.preview_url == (
-        "/api/frigate/frigate_workshop/notifications/1700000000.1-abc/"
-        "review_preview.gif"
+        "/api/camera_optics/activity-media/camera.front/1700000000.1-abc/"
+        "review-preview.gif"
     )
     assert item.clip_url is not None
     assert "/recording/front/start/1699999993.1/end/1700000029.2" in item.clip_url
     assert item.download_url == f"{item.clip_url}?download=true"
     assert item.snapshot_url is not None
-    assert "/notifications/event-bird/snapshot.jpg" in item.snapshot_url
-    assert item.annotated_snapshot_url == f"{item.snapshot_url}&bbox=1&crop=0"
+    assert (
+        "/activity-media/camera.front/event-bird/event-snapshot.jpg"
+        in item.snapshot_url
+    )
+    assert item.annotated_snapshot_url == item.snapshot_url.replace(
+        "event-snapshot.jpg", "event-annotated.jpg"
+    )
     assert item.annotated_snapshot_crop == pytest.approx((0, 0.3, 0.16875, 0.3))
     assert item.preferred_transport == "hls"
     assert [source.transport for source in item.playback_sources] == [
@@ -153,6 +181,7 @@ def test_review_normalization_omits_incomplete_analysis() -> None:
         },
         _source(),
         110,
+        entity_id="camera.front",
     )
 
     assert item is not None
@@ -176,6 +205,7 @@ def test_review_snapshot_without_object_coordinates_keeps_regular_thumbnail() ->
         _source(),
         110,
         {"no-snapshot": {"has_snapshot": False}},
+        entity_id="camera.front",
     )
 
     assert item is not None
@@ -204,6 +234,7 @@ def test_review_summary_excludes_media_and_analysis_payloads() -> None:
         },
         _source(),
         115,
+        entity_id="camera.front",
     )
 
     assert item is not None
@@ -240,15 +271,15 @@ def test_active_review_keeps_stable_thumbnail_identity() -> None:
         }
     }
 
-    first = _normalize_review(payload, _source(), 110, events)
-    later = _normalize_review(payload, _source(), 125, events)
+    first = _normalize_review(payload, _source(), 110, events, entity_id="camera.front")
+    later = _normalize_review(payload, _source(), 125, events, entity_id="camera.front")
 
     assert first is not None
     assert later is not None
     assert first.revision == later.revision
     assert first.thumbnail_url == later.thumbnail_url
     assert first.thumbnail_url is not None
-    assert first.thumbnail_url.endswith("review_thumbnail.webp?v=active")
+    assert first.thumbnail_url.endswith("review-thumbnail.webp?v=active")
     assert first.snapshot_url == later.snapshot_url
     assert first.media_end_time != later.media_end_time
 
@@ -257,6 +288,7 @@ def test_active_review_keeps_stable_thumbnail_identity() -> None:
         _source(),
         125,
         events,
+        entity_id="camera.front",
     )
     assert complete is not None
     assert complete.thumbnail_url != first.thumbnail_url

@@ -31,7 +31,7 @@ from ..providers.recordings import (
 )
 from . import record_api_success, runtime_from_hass, send_api_error
 from .media_proxy import proxy_media_resource
-from .recorded_media import add_remote_playback_source
+from .recorded_media import add_remote_playback_source, sign_activity_media_images
 
 
 class RecordingPreviewView(HomeAssistantView):
@@ -113,6 +113,8 @@ async def ws_recordings_list(
         return
     payload = asdict(window)
     for item, hour in zip(payload["hours"], window.hours, strict=True):
+        for marker in item["markers"]:
+            sign_activity_media_images(hass, marker, connection.refresh_token_id)
         add_remote_playback_source(item, entity_id, hour.start_time, hour.end_time)
     record_api_success(hass, msg)
     connection.send_result(msg["id"], payload)

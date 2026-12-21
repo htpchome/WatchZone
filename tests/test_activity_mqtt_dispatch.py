@@ -40,6 +40,7 @@ from custom_components.camera_optics.providers.frigate.source import (
 @pytest.mark.parametrize("phase", ["new", "update", "end"])
 async def test_mqtt_review_delivery_stays_on_home_assistant_loop(
     hass: HomeAssistant,
+    hass_access_token: str,
     mqtt_mock: object,
     label: str,
     runtime_failure: bool,
@@ -69,6 +70,9 @@ async def test_mqtt_review_delivery_stays_on_home_assistant_loop(
     )
     service = ActivityUpdatesService(hass, registry)
     connection = Mock()
+    token = hass.auth.async_validate_access_token(hass_access_token)
+    assert token is not None
+    connection.refresh_token_id = token.id
     connection.subscriptions = {}
     connection.user.permissions.check_entity.return_value = True
     order: list[str] = []
@@ -145,6 +149,7 @@ async def test_mqtt_review_delivery_stays_on_home_assistant_loop(
         assert notification["classification"] == "alert"
         assert notification["review"]["end_time"] == (110 if phase == "end" else None)
         assert notification["review"]["labels"] == (label,)
+        assert "authSig=" in notification["review"]["thumbnail_url"]
         if runtime_failure:
             assert order == ["review", "review"]
             assert recording.async_get_recording_state.await_count == 2

@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
-from ..media import RecordedMediaResource
+from ..media import RecordedMediaResource, activity_media_path
 from ..recordings import (
     RecordingAvailabilitySpan,
     RecordingHour,
@@ -56,7 +56,9 @@ class FrigateRecordingsProvider:
         days = _recording_days(summary, query.timezone)
         return RecordingWindow(
             days=days,
-            hours=_recording_hours(source, segments, query, reviews),
+            hours=_recording_hours(
+                source, segments, query, reviews, entity_id=entity_id
+            ),
         )
 
     async def async_resolve_segment(
@@ -76,8 +78,7 @@ class FrigateRecordingsProvider:
             f"start/{path_start}/end/{path_end}"
         )
         vod_base = (
-            f"/api/frigate/{instance}/vod/{camera}/"
-            f"start/{path_start}/end/{path_end}"
+            f"/api/frigate/{instance}/vod/{camera}/start/{path_start}/end/{path_end}"
         )
         return RecordingSegmentMedia(
             path=(f"{file_path}?download=true"),
@@ -211,6 +212,8 @@ def _recording_hours(
     payload: object,
     query: RecordingQuery,
     reviews: object = (),
+    *,
+    entity_id: str,
 ) -> tuple[RecordingHour, ...]:
     if not isinstance(payload, list):
         raise HomeAssistantError("Frigate returned invalid recording segment data")
@@ -239,7 +242,7 @@ def _recording_hours(
                 break
             hour = next_hour
     hours = [
-        _normalize_hour(source, hour, segments, available, reviews)
+        _normalize_hour(source, hour, segments, available, reviews, entity_id)
         for hour, segments in grouped.items()
     ]
     return tuple(sorted(hours, key=lambda item: item.start_time, reverse=True))
@@ -251,6 +254,7 @@ def _normalize_hour(
     segments: list[tuple[float, float]],
     available: list[tuple[float, float]],
     reviews: object,
+    entity_id: str,
 ) -> RecordingHour:
     hour_start = hour.timestamp()
     hour_end = (hour + timedelta(hours=1)).timestamp()
@@ -285,7 +289,7 @@ def _normalize_hour(
         hour_start - _SEGMENT_CONTEXT_SECONDS,
         hour_end + _SEGMENT_CONTEXT_SECONDS,
     )
-    markers = _recording_markers(source, reviews, hour_start, hour_end)
+    markers = _recording_markers(source, reviews, hour_start, hour_end, entity_id)
     material = {
         "camera": source.camera_name,
         "duration": round(duration, 3),
@@ -305,10 +309,7 @@ def _normalize_hour(
     file_url = (
         f"/api/frigate/{instance}/recording/{camera}/start/{path_start}/end/{path_end}"
     )
-    vod_base = (
-        f"/api/frigate/{instance}/vod/{camera}/"
-        f"start/{path_start}/end/{path_end}"
-    )
+    vod_base = f"/api/frigate/{instance}/vod/{camera}/start/{path_start}/end/{path_end}"
     return RecordingHour(
         id=f"{source.frigate_instance_id}:{source.camera_name}:{path_start}",
         camera=source.camera_name,
@@ -354,6 +355,7 @@ def _recording_markers(
     payload: object,
     hour_start: float,
     hour_end: float,
+    entity_id: str,
 ) -> tuple[RecordingMarker, ...]:
     if not isinstance(payload, (list, tuple)):
         return ()
@@ -384,18 +386,14 @@ def _recording_markers(
         revision = hashlib.sha256(
             json.dumps(material, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()[:16]
-        instance = quote(source.frigate_instance_id, safe="")
-        encoded_review = quote(review_id, safe="")
-        camera = quote(source.camera_name, safe="")
         markers.append(
             RecordingMarker(
                 id=f"{source.frigate_instance_id}:{review_id}",
                 classification=classification,
                 start_time=clipped_start,
                 end_time=clipped_end,
-                thumbnail_url=(
-                    f"/api/frigate/{instance}/notifications/{encoded_review}/"
-                    f"{camera}/review_thumbnail.webp?v={revision}"
+                thumbnail_url=activity_media_path(
+                    entity_id, review_id, "review-thumbnail.webp", revision
                 ),
             )
         )

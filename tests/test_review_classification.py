@@ -37,6 +37,7 @@ async def test_filtered_window_refills_external_provider_without_new_methods(
             2000,
             {},
             {},
+            entity_id="camera.front",
         )
         for index in range(40 if advancing else 150)
     ]

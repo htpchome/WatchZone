@@ -6,7 +6,6 @@ import json
 from collections.abc import Mapping, Sequence
 from time import time
 from typing import Any
-from urllib.parse import quote
 
 from homeassistant.components import mqtt
 from homeassistant.components.mqtt.models import ReceiveMessage
@@ -21,6 +20,7 @@ from ..activity_updates import (
     ActivityUpdatesProvider,
     ActivityUpdateUnsubscribe,
 )
+from ..media import activity_media_path
 from ..reviews import ReviewClassification, ReviewItem
 from .on_demand_recording import camera_recording, normalize_legacy_recording_labels
 from .source import FrigateActivityIdentity, async_resolve_activity_identity
@@ -40,7 +40,7 @@ class FrigateActivityUpdatesProvider:
 
         @ha_callback
         def receive(message: ReceiveMessage) -> None:
-            notification = _normalize_payload(message.payload, source, kind)
+            notification = _normalize_payload(message.payload, source, kind, entity_id)
             if notification is not None:
                 if notification.review and "on_demand" in notification.review.labels:
                     camera_recording.invalidate_status(hass, entity_id)
@@ -55,6 +55,7 @@ def _normalize_payload(
     value: object,
     source: FrigateActivityIdentity,
     kind: ActivityUpdateKind,
+    entity_id: str,
 ) -> ActivityUpdateNotification | None:
     payload = _parse_payload(value)
     if payload is None:
@@ -83,7 +84,7 @@ def _normalize_payload(
     else:
         phase = None
     review = (
-        _normalize_review(payload, source, classification, phase)
+        _normalize_review(payload, source, classification, phase, entity_id)
         if kind == "reviews"
         else None
     )
@@ -104,6 +105,7 @@ def _normalize_review(
     source: FrigateActivityIdentity,
     classification: ReviewClassification | None,
     phase: ActivityUpdatePhase | None,
+    entity_id: str,
 ) -> ReviewItem | None:
     after = payload.get("after")
     before = payload.get("before")
@@ -151,9 +153,6 @@ def _normalize_review(
             ",".join(analysis_concerns),
         )
     )
-    instance = quote(source.frigate_instance_id, safe="")
-    encoded_review = quote(review_id, safe="")
-    encoded_camera = quote(camera, safe="")
     return ReviewItem(
         analysis_description=analysis_description,
         analysis_concerns=analysis_concerns,
@@ -170,9 +169,7 @@ def _normalize_review(
         media_start_time=start_time,
         playback_sources=(),
         preferred_transport="file",
-        preview_url=(
-            f"/api/frigate/{instance}/notifications/{encoded_review}/review_preview.gif"
-        ),
+        preview_url=activity_media_path(entity_id, review_id, "review-preview.gif"),
         related_event_ids=tuple(
             f"{source.frigate_instance_id}:{event_id}" for event_id in event_ids
         ),
@@ -182,9 +179,8 @@ def _normalize_review(
         snapshot_url=None,
         start_time=start_time,
         sub_labels=sub_labels,
-        thumbnail_url=(
-            f"/api/frigate/{instance}/notifications/{encoded_review}/"
-            f"{encoded_camera}/review_thumbnail.webp?v={quote(revision, safe='')}"
+        thumbnail_url=activity_media_path(
+            entity_id, review_id, "review-thumbnail.webp", revision
         ),
         zones=zones,
     )

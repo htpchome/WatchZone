@@ -121,7 +121,10 @@ async def test_setup_registers_packaged_frontend(
     assert paths[3].url_path == "/camera_optics/frontend/administration.js"
     assert paths[3].path == str(administration_path)
     assert paths[3].cache_headers is False
-    assert register_view.call_count == 4
+    assert register_view.call_count == 5
+    assert "api:camera_optics:activity-media" in {
+        call.args[0].name for call in register_view.call_args_list
+    }
 
 
 async def test_entry_adds_and_removes_card_module(hass: HomeAssistant) -> None:

@@ -23,6 +23,9 @@ from pytest_homeassistant_custom_component.typing import (
 )
 
 from custom_components.camera_optics import async_setup
+from custom_components.camera_optics.api.recorded_media import (
+    sign_activity_media_images,
+)
 from custom_components.camera_optics.extensions import ProviderRegistry
 from custom_components.camera_optics.features.activity_updates import (
     ActivityUpdatesService,
@@ -594,6 +597,114 @@ async def test_recorded_media_route_authenticates_signed_range_requests(
     _method, _url, _data, upstream_headers = aioclient_mock.mock_calls[0]
     assert upstream_headers["Range"] == "bytes=0-5"
     assert upstream_headers["Authorization"] == "Bearer provider-secret"
+
+
+async def test_activity_thumbnail_requires_authentication_and_uses_provider(
+    hass: HomeAssistant,
+    hass_access_token: str,
+    hass_client_no_auth: ClientSessionGenerator,
+    aioclient_mock: AiohttpClientMocker,
+    tmp_path: Path,
+) -> None:
+    """A dashboard thumbnail is served independently of Frigate notifications."""
+    await _async_setup_api(hass, tmp_path)
+    path = (
+        "/api/camera_optics/activity-media/camera.front/"
+        "review-1/review-thumbnail.webp?v=active"
+    )
+    client = await hass_client_no_auth()
+    assert (await client.get(path)).status == 401
+    token = hass.auth.async_validate_access_token(hass_access_token)
+    assert token is not None
+    signed = sign_activity_media_images(hass, {"thumbnail_url": path}, token.id)
+    signed_path = signed["thumbnail_url"]
+    assert isinstance(signed_path, str)
+    assert sign_activity_media_images(hass, {"thumbnail_url": path}, token.id) == signed
+
+    resource = RecordedMediaResource(
+        url="https://provider.test/clips/review/thumb-front-review-1.webp",
+        headers={"Authorization": "Bearer provider-secret"},
+        content_type="image/webp",
+        filename="review-thumbnail.webp",
+        verify_ssl=True,
+    )
+    resolve = AsyncMock(return_value=resource)
+    runtime = SimpleNamespace(
+        recorded_media=SimpleNamespace(async_resolve_activity=resolve)
+    )
+    aioclient_mock.get(
+        resource.url, content=b"image", headers={"Cache-Control": "public"}
+    )
+    with patch(
+        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
+        return_value=runtime,
+    ):
+        user = MockUser().add_to_hass(hass)
+        user.mock_policy({})
+        forbidden_token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
+        forbidden_path = sign_activity_media_images(
+            hass, {"thumbnail_url": path}, forbidden_token.id
+        )["thumbnail_url"]
+        assert isinstance(forbidden_path, str)
+        assert (await client.get(forbidden_path)).status == 403
+        response = await client.get(signed_path)
+        assert await response.read() == b"image"
+    assert response.status == 200
+    assert response.headers["Cache-Control"].startswith("private")
+    resolve.assert_awaited_once_with(
+        "camera.front", "review-1", "review-thumbnail.webp"
+    )
+    assert aioclient_mock.mock_calls[0][3]["Authorization"] == "Bearer provider-secret"
+
+
+async def test_activity_event_hls_signs_its_child_requests(
+    hass: HomeAssistant,
+    hass_access_token: str,
+    hass_client_no_auth: ClientSessionGenerator,
+    aioclient_mock: AiohttpClientMocker,
+    tmp_path: Path,
+) -> None:
+    """The event manifest keeps segment requests inside the same camera route."""
+    await _async_setup_api(hass, tmp_path)
+    root = "/api/camera_optics/activity-media/camera.front/event-1"
+    token = hass.auth.async_validate_access_token(hass_access_token)
+    assert token is not None
+    manifest_path = async_sign_path(
+        hass, f"{root}/master.m3u8", timedelta(minutes=5), refresh_token_id=token.id
+    )
+    upstream = "https://provider.test/vod/event/event-1"
+    aioclient_mock.get(f"{upstream}/master.m3u8", text="#EXTM3U\nsegment.ts\n")
+    aioclient_mock.get(f"{upstream}/segment.ts", content=b"segment")
+
+    async def resolve(
+        _entity_id: str, _item_id: str, asset: str
+    ) -> RecordedMediaResource:
+        return RecordedMediaResource(
+            url=f"{upstream}/{asset}",
+            headers={},
+            content_type=(
+                "application/vnd.apple.mpegurl"
+                if asset == "master.m3u8"
+                else "video/mp2t"
+            ),
+            filename=asset,
+            verify_ssl=True,
+        )
+
+    client = await hass_client_no_auth()
+    with patch(
+        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
+        return_value=SimpleNamespace(
+            recorded_media=SimpleNamespace(async_resolve_activity=resolve)
+        ),
+    ):
+        manifest = await client.get(manifest_path)
+        assert manifest.status == 200
+        segment_path = (await manifest.text()).splitlines()[1]
+        assert segment_path.startswith(f"{root}/segment.ts?authSig=")
+        segment = await client.get(segment_path)
+        assert segment.status == 200
+        assert await segment.read() == b"segment"
 
 
 async def test_registered_media_routes_translate_invalid_and_provider_failures(

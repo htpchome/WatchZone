@@ -14,7 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL
 
 from ..events import EventItem, EventQuery, EventsProvider
-from ..media import PlaybackSource
+from ..media import PlaybackSource, activity_media_path
 from .on_demand_recording import normalize_legacy_recording_labels
 from .source import FrigateSource, async_resolve_source
 
@@ -48,7 +48,7 @@ class FrigateEventsProvider:
             raise HomeAssistantError("Frigate returned invalid event data")
         if _text(payload.get("camera")) != source.camera_name:
             raise HomeAssistantError("Event does not belong to this camera")
-        item = _normalize_event(payload, source.frigate_instance_id)
+        item = _normalize_event(payload, source.frigate_instance_id, entity_id)
         if item is None:
             raise HomeAssistantError("Frigate returned invalid event data")
         return item
@@ -81,7 +81,8 @@ class FrigateEventsProvider:
             item
             for raw in payload
             if isinstance(raw, dict)
-            and (item := _normalize_event(raw, source.frigate_instance_id)) is not None
+            and (item := _normalize_event(raw, source.frigate_instance_id, entity_id))
+            is not None
         ]
 
 
@@ -113,7 +114,9 @@ def _lookup_native_id(value: str, instance_id: str) -> str:
     raise HomeAssistantError("Event does not belong to this camera provider")
 
 
-def _normalize_event(raw: dict[str, Any], instance_id: str) -> EventItem | None:
+def _normalize_event(
+    raw: dict[str, Any], instance_id: str, entity_id: str
+) -> EventItem | None:
     event_id = _text(raw.get("id"))
     camera = _text(raw.get("camera"))
     label = _text(raw.get("label"))
@@ -145,13 +148,16 @@ def _normalize_event(raw: dict[str, Any], instance_id: str) -> EventItem | None:
     revision = hashlib.sha256(
         json.dumps(material, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()[:16]
-    base = (
-        f"/api/frigate/{quote(instance_id, safe='')}/notifications/"
-        f"{quote(event_id, safe='')}"
+    clip_url = (
+        activity_media_path(entity_id, event_id, "event.mp4", revision)
+        if has_clip
+        else None
     )
-    suffix = f"?v={revision}"
-    clip_url = f"{base}/clip.mp4{suffix}" if has_clip else None
-    hls_url = f"{base}/master.m3u8{suffix}" if has_clip else None
+    hls_url = (
+        activity_media_path(entity_id, event_id, "master.m3u8", revision)
+        if has_clip
+        else None
+    )
     return EventItem(
         id=f"{instance_id}:{event_id}",
         camera=camera,
@@ -162,8 +168,16 @@ def _normalize_event(raw: dict[str, Any], instance_id: str) -> EventItem | None:
         end_time=end_time,
         has_snapshot=has_snapshot,
         has_clip=has_clip,
-        thumbnail_url=f"{base}/thumbnail.jpg{suffix}" if has_snapshot else None,
-        snapshot_url=f"{base}/snapshot.jpg{suffix}" if has_snapshot else None,
+        thumbnail_url=activity_media_path(
+            entity_id, event_id, "event-thumbnail.jpg", revision
+        )
+        if has_snapshot
+        else None,
+        snapshot_url=activity_media_path(
+            entity_id, event_id, "event-snapshot.jpg", revision
+        )
+        if has_snapshot
+        else None,
         clip_url=clip_url,
         playback_sources=tuple(
             source
