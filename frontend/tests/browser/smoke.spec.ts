@@ -13568,7 +13568,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).not.toBeChecked();
   await expect(stageManagement).toContainText("Default");
   const layoutThumbnails = stageManagement.locator(".stage-layout-thumbnail");
-  await expect(layoutThumbnails).toHaveCount(4);
+  await expect(layoutThumbnails).toHaveCount(5);
   await expect
     .poll(() =>
       layoutThumbnails.evaluateAll((images) =>
@@ -13577,7 +13577,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
     )
     .toBe(true);
   const mobileLayout = stageManagement.locator(
-    '.stage-layout-setting[data-stage-profile="phone"] .stage-layout-thumbnail',
+    'label:has(input[value="default-mobile-stage"]) .stage-layout-thumbnail',
   );
   const mobileThumbnail = await mobileLayout.evaluate((image) => {
     const { width, height } = image.getBoundingClientRect();
@@ -13587,6 +13587,16 @@ test("editor uses exclusive accordions and shared draft status", async ({
   expect(mobileThumbnail.aspectRatio).toBeCloseTo(128 / 223.75, 2);
   expect(mobileThumbnail.width).toBeLessThan(standardThumbnail.width);
   expect(mobileThumbnail.height).toBeGreaterThan(standardThumbnail.height);
+  await expect(
+    stageManagement.getByLabel("Top Bar", { exact: true }),
+  ).toBeEnabled();
+  const switcherAspectRatio = await stageManagement
+    .locator('label:has(input[value="default-mobile-switcher-stage"]) img')
+    .evaluate((image) => {
+      const { width, height } = image.getBoundingClientRect();
+      return width / height;
+    });
+  expect(switcherAspectRatio).toBeCloseTo(128 / 146.49, 2);
   await generalSettings.locator("summary").click();
   await liveMedia.locator("summary").click();
   const videoBackground = liveMedia.locator(

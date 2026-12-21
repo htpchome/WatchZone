@@ -22,6 +22,10 @@ const stageThumbnails: Readonly<Record<string, string | undefined>> = {
     "./stage-thumbnails/mobile-1-128.svg?no-inline",
     import.meta.url,
   ).href,
+  [MOBILE_CAMERA_SWITCHER_STAGE_ID]: new URL(
+    "./stage-thumbnails/mobile-2-128.svg?no-inline",
+    import.meta.url,
+  ).href,
   [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: new URL(
     "./stage-thumbnails/wide-view-extended-128.svg?no-inline",
     import.meta.url,

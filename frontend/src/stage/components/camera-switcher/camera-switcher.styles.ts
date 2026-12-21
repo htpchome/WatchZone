@@ -134,6 +134,7 @@ const cameraSwitcherPrivateStyles = css`
   }
 
   :host([bar]) .trigger {
+    block-size: var(--wzc-camera-switcher-trigger-block-size);
     grid-template-columns:
       var(--wzc-picker-chevron-size) minmax(0, 1fr)
       var(--wzc-picker-chevron-size);

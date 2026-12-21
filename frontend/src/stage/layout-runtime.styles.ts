@@ -34,10 +34,11 @@ export const stageRuntimeStyles = css`
   }
 
   .stage-grid {
+    --wzc-camera-switcher-trigger-block-size: 2.5rem;
     --wzc-camera-switcher-bar-padding: 0.35rem;
     --wzc-camera-switcher-bar-top-gap: 0.35rem;
     --wzc-camera-switcher-bar-block-size: calc(
-      var(--wzc-camera-navigation-item-size) + 2 *
+      var(--wzc-camera-switcher-trigger-block-size) + 2 *
         var(--wzc-camera-switcher-bar-padding)
     );
     grid-template-columns: repeat(

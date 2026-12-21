@@ -40,6 +40,8 @@ export const cameraSwitcherBarStyles = css`
     display: flex;
     grid-area: 1 / 3;
     justify-content: flex-end;
+    box-sizing: border-box;
+    padding-inline-end: 0.375rem;
     min-inline-size: 0;
   }
 `;

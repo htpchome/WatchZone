@@ -50,27 +50,45 @@ test("mobile switcher stays above the same live Camera across Companion rotation
   const checkGeometry = async () => {
     await expect
       .poll(async () => {
-        const [barBox, cameraBox, pickerBox, gridBox] = await Promise.all([
-          bar.boundingBox(),
-          camera.boundingBox(),
-          picker.boundingBox(),
-          grid.boundingBox(),
-        ]);
-        if (!barBox || !cameraBox || !pickerBox || !gridBox) return false;
-        return (
-          barBox.y - gridBox.y >= 4 &&
-          pickerBox.y - barBox.y >= 4 &&
-          barBox.y + barBox.height - pickerBox.y - pickerBox.height >= 4 &&
-          barBox.y + barBox.height <= cameraBox.y + 1 &&
-          cameraBox.y + cameraBox.height <= gridBox.y + gridBox.height + 1 &&
-          Math.abs(barBox.width - cameraBox.width) <= 1 &&
-          Math.abs(cameraBox.width / cameraBox.height - 16 / 9) <= 0.03 &&
-          Math.abs(
-            barBox.x + barBox.width / 2 - pickerBox.x - pickerBox.width / 2,
-          ) <= 1
-        );
+        const [barBox, cameraBox, pickerBox, gridBox, sourceBox] =
+          await Promise.all([
+            bar.boundingBox(),
+            camera.boundingBox(),
+            picker.boundingBox(),
+            grid.boundingBox(),
+            source.boundingBox(),
+          ]);
+        if (!barBox || !cameraBox || !pickerBox || !gridBox || !sourceBox)
+          return undefined;
+        return {
+          pickerHeight: Math.round(pickerBox.height),
+          sourceInset:
+            barBox.x + barBox.width - sourceBox.x - sourceBox.width >= 10,
+          statusGap: barBox.y - gridBox.y >= 4,
+          padding:
+            pickerBox.y - barBox.y >= 4 &&
+            barBox.y + barBox.height - pickerBox.y - pickerBox.height >= 4,
+          fits:
+            barBox.y + barBox.height <= cameraBox.y + 1 &&
+            cameraBox.y + cameraBox.height <= gridBox.y + gridBox.height + 1,
+          aligned:
+            Math.abs(barBox.width - cameraBox.width) <= 1 &&
+            Math.abs(
+              barBox.x + barBox.width / 2 - pickerBox.x - pickerBox.width / 2,
+            ) <= 1,
+          aspectRatio:
+            Math.abs(cameraBox.width / cameraBox.height - 16 / 9) <= 0.03,
+        };
       })
-      .toBe(true);
+      .toEqual({
+        pickerHeight: 40,
+        sourceInset: true,
+        statusGap: true,
+        padding: true,
+        fits: true,
+        aligned: true,
+        aspectRatio: true,
+      });
   };
   await checkGeometry();
   for (const layout of [

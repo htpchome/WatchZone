@@ -1,6 +1,6 @@
 {
   "id": "default-mobile-switcher-stage",
-  "name": "Camera Switcher Bar",
+  "name": "Top Bar",
   "profiles": ["mobile"],
   "revision": 0,
   "schemaVersion": 4,
