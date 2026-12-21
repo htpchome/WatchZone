@@ -84,6 +84,10 @@ export const cardStyles = css`
     padding: var(--wzc-card-padding);
   }
 
+  :host(.no-outer-border) {
+    --wzc-card-border-width: 0px;
+  }
+
   ha-card.square-outer-corners {
     --wzc-card-radius: 0px;
     border-radius: 0 !important;

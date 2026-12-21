@@ -250,3 +250,44 @@ test("a native card border fits inside the allocated viewport and survives shado
   expect(after.width).toBeCloseTo(before.width, 1);
   expect(after.height).toBeCloseTo(before.height, 1);
 });
+
+for (const [device, platform, userAgent, mobile, borderWidth] of [
+  ["iPhone", "iOS", "Mozilla/5.0 (iPhone) Mobile Safari", true, "0px"],
+  [
+    "Android phone",
+    "Android",
+    "Mozilla/5.0 (Android) Mobile Chrome",
+    true,
+    "0px",
+  ],
+  ["iPad", "iOS", "Mozilla/5.0 (iPad) Mobile Safari", false, "3px"],
+] as const) {
+  test(`uses the correct outer card border on ${device} across rotation`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ platform, userAgent, mobile }) => {
+        Object.defineProperties(navigator, {
+          userAgent: { value: userAgent },
+          userAgentData: { value: { platform, mobile } },
+          maxTouchPoints: { value: 5 },
+        });
+      },
+      { platform, userAgent, mobile },
+    );
+    await installNativeCard(page);
+    const card = page.locator("camera-optics-card");
+    const frame = card.locator("ha-card").first();
+    await card.evaluate((element) => {
+      element.style.setProperty("--ha-card-border-width", "3px");
+    });
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(frame).toHaveCSS("border-top-width", borderWidth);
+      await expect(frame).toHaveCSS("border-right-width", borderWidth);
+    }
+  });
+}

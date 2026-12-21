@@ -191,6 +191,7 @@ export class DashboardCard extends LitElement {
   public connectedCallback(): void {
     this._cardPickerPreview = isHomeAssistantCardPickerPreview(this);
     this.classList.toggle("card-picker-preview-host", this._cardPickerPreview);
+    this.classList.toggle("no-outer-border", CLIENT_PROFILE.isPhone);
     super.connectedCallback();
     if (this._cardPickerPreview) {
       this._cardPickerPreviewLoad ??= loadCardPickerPreview();

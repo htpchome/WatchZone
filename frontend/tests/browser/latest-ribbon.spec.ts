@@ -109,9 +109,13 @@ for (const [position, phone] of [
         { enabled, phone, position },
       );
       const padding = enabled ? "22px" : "0px";
-      await expect(card.locator("ha-card")).toHaveCSS("padding-left", padding);
+      const frame = card.locator("ha-card");
+      const borderWidth = phone ? "0px" : "1px";
+      await expect(frame).toHaveCSS("padding-left", padding);
+      await expect(frame).toHaveCSS("border-left-width", borderWidth);
       await expect(exterior).toHaveCSS("padding-left", padding);
       await expect(exterior).toHaveCSS("padding-right", padding);
+      await expect(exterior).toHaveCSS("border-left-width", borderWidth);
       const [cameraBox, ribbonBox] = await Promise.all([
         stage.boundingBox(),
         ribbon.boundingBox(),
