@@ -1,10 +1,12 @@
 import { css } from "lit";
 
+import { mediaBackdropStyles } from "../../ui/media-overlay/backdrop.styles";
 import { mediaOverlayLayoutStyles } from "../../ui/media-overlay/layout.styles";
 import { cameraSuspendedPresentationStyles } from "./suspended-presentation.styles";
 
 export const cameraLiveViewStyles = css`
   ${mediaOverlayLayoutStyles}
+  ${mediaBackdropStyles}
   ${cameraSuspendedPresentationStyles}
 
   :host {
@@ -67,22 +69,6 @@ export const cameraLiveViewStyles = css`
        the shared display-zoom gesture. */
     touch-action: pan-y;
     user-select: none;
-  }
-
-  .video-backdrop {
-    position: absolute;
-    inset: -24px;
-    inline-size: calc(100% + 48px);
-    block-size: calc(100% + 48px);
-    display: var(--wzc-live-backdrop-display, block);
-    object-fit: cover;
-    filter: blur(12px) brightness(0.68);
-    pointer-events: none;
-  }
-
-  .video-backdrop[hidden] {
-    display: var(--wzc-live-backdrop-display, block);
-    visibility: hidden;
   }
 
   .media-surface.zoomable {

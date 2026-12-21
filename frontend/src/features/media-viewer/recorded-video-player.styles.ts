@@ -1,7 +1,9 @@
 import { css } from "lit";
+import { mediaBackdropStyles } from "../../ui/media-overlay/backdrop.styles";
 import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const recordedVideoPlayerStyles = css`
+  ${mediaBackdropStyles}
   :host {
     background: transparent;
     block-size: auto;
@@ -249,7 +251,6 @@ export const recordedVideoPlayerStyles = css`
   }
 
   .media-surface {
-    background: var(--wzc-recorded-media-background);
     block-size: 100%;
     grid-column: 1;
     grid-row: 1;
@@ -260,7 +261,6 @@ export const recordedVideoPlayerStyles = css`
 
   .media-host,
   video {
-    background: inherit;
     block-size: 100%;
     display: block;
     inset: 0;
@@ -271,7 +271,6 @@ export const recordedVideoPlayerStyles = css`
   }
 
   video {
-    background: inherit;
     block-size: 100%;
     inline-size: 100%;
     max-block-size: 100%;
@@ -281,7 +280,7 @@ export const recordedVideoPlayerStyles = css`
     will-change: transform;
   }
 
-  canvas {
+  .media-host canvas {
     position: absolute;
     inset: 0;
     inline-size: 100%;
@@ -306,7 +305,6 @@ export const recordedVideoPlayerStyles = css`
   .unavailable-placeholder {
     display: grid;
     place-items: center;
-    background: var(--wzc-recorded-media-background);
     color: var(--wzc-color-text-3);
   }
 

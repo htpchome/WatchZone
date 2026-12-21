@@ -519,7 +519,9 @@ test("first scrub loads its first source and camera changes through Details retu
     ),
   );
   await expect(page.locator("wzc-recording-stage")).toBeVisible();
-  await expect(page.locator("wzc-recording-stage canvas")).toBeVisible();
+  await expect(
+    page.locator("wzc-recording-stage .media-host > canvas"),
+  ).toBeVisible();
   await rail.evaluate((element) =>
     element.dispatchEvent(
       new CustomEvent("wzc-timeline-change", {

@@ -33,6 +33,7 @@ export async function installRecordings(
     backReviewCount?: number;
     reviewThumbnail?: string;
     reviewSnapshot?: string;
+    recordingFixture?: "live-presentation-4x3.mp4";
     eventCount?: number;
     eventThumbnail?: string | null;
     hourCount?: number;
@@ -43,6 +44,11 @@ export async function installRecordings(
     standalone?: "hourly" | "timeline" | "details" | "events";
   },
 ) {
+  const media = options.recordingFixture
+    ? readFileSync(
+        new URL(`./fixtures/${options.recordingFixture}`, import.meta.url),
+      )
+    : recording;
   await page.addInitScript(
     ({ phone, phonePlatform }) => {
       Date.now = () => Date.UTC(2026, 11, 5, 16);
@@ -62,20 +68,19 @@ export async function installRecordings(
   await page.route("**/history-recording.mp4*", (route) => {
     const headers = route.request().headers();
     const range = headers["range"]?.match(/^bytes=(\d+)-(\d*)$/);
-    if (!range)
-      return route.fulfill({ body: recording, contentType: "video/mp4" });
+    if (!range) return route.fulfill({ body: media, contentType: "video/mp4" });
     const start = Number(range[1]);
     const end = Math.min(
-      recording.length - 1,
-      range[2] ? Number(range[2]) : recording.length - 1,
+      media.length - 1,
+      range[2] ? Number(range[2]) : media.length - 1,
     );
     return route.fulfill({
       status: 206,
-      body: recording.subarray(start, end + 1),
+      body: media.subarray(start, end + 1),
       contentType: "video/mp4",
       headers: {
         "Accept-Ranges": "bytes",
-        "Content-Range": `bytes ${start}-${end}/${recording.length}`,
+        "Content-Range": `bytes ${start}-${end}/${media.length}`,
       },
     });
   });

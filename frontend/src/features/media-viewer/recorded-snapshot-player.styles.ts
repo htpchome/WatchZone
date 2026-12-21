@@ -1,6 +1,8 @@
 import { css } from "lit";
+import { mediaBackdropStyles } from "../../ui/media-overlay/backdrop.styles";
 
 export const recordedSnapshotPlayerStyles = css`
+  ${mediaBackdropStyles}
   :host {
     background: transparent;
     display: block;
@@ -37,7 +39,6 @@ export const recordedSnapshotPlayerStyles = css`
   }
 
   .media-surface {
-    background: var(--wzc-recorded-media-background);
     block-size: 100%;
     grid-column: 1;
     grid-row: 1;
@@ -48,7 +49,6 @@ export const recordedSnapshotPlayerStyles = css`
 
   .media-host,
   .snapshot {
-    background: inherit;
     block-size: 100%;
     display: block;
     inset: 0;
@@ -59,7 +59,6 @@ export const recordedSnapshotPlayerStyles = css`
   }
 
   .snapshot {
-    background: inherit;
     block-size: 100%;
     inline-size: 100%;
     max-block-size: 100%;

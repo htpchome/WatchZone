@@ -10,6 +10,10 @@ import {
   type LocalizeFunction,
 } from "../../core/localization";
 import type { RecordedMediaDimensions } from "../../core/recorded-media";
+import {
+  MediaBackdropController,
+  mediaBackdrop,
+} from "../../ui/media-overlay/backdrop.controller";
 import { ZoomController } from "../../ui/zoom";
 import { recordedSnapshotPlayerStyles } from "./recorded-snapshot-player.styles";
 
@@ -48,7 +52,18 @@ export class RecordedSnapshotPlayer extends LitElement {
     this._zoom.endStageResizeReturn();
   }
 
+  private readonly _backdrop = new MediaBackdropController();
   private readonly _zoom = new ZoomController(this);
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._backdrop.attach(this.renderRoot, this._image());
+  }
+
+  public disconnectedCallback(): void {
+    this._backdrop.attach();
+    super.disconnectedCallback();
+  }
 
   protected render() {
     return html`<div
@@ -58,6 +73,7 @@ export class RecordedSnapshotPlayer extends LitElement {
           percent: Math.round(this._zoom.scale * 100),
         })}
       >
+        ${mediaBackdrop}
         <div class="media-surface">
           <div class="media-host">
             <img
@@ -98,6 +114,7 @@ export class RecordedSnapshotPlayer extends LitElement {
 
   private _observeMediaPresentation(): void {
     this._zoom.attach(this._viewport(), this._image());
+    this._backdrop.attach(this.renderRoot, this._image());
   }
 
   private readonly _handleLoad = (): void => {

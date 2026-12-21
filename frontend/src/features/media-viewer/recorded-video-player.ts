@@ -59,6 +59,10 @@ import {
   BottomSheetController,
   renderBottomSheetHandle,
 } from "../../ui/bottom-sheet";
+import {
+  MediaBackdropController,
+  mediaBackdrop,
+} from "../../ui/media-overlay/backdrop.controller";
 import { ZoomController } from "../../ui/zoom";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import { MediaOverlayVisibilityController } from "../../ui/media-overlay/visibility.controller";
@@ -216,6 +220,7 @@ export class RecordedVideoPlayer extends LitElement {
     this._emitSegmentState();
   };
 
+  private readonly _backdrop = new MediaBackdropController();
   private _fullscreenActive = false;
   private _currentTime = 0;
   private _duration = 0;
@@ -346,6 +351,7 @@ export class RecordedVideoPlayer extends LitElement {
     this._loadingSpinnerMotion.cancel();
     this._loadingSpinnerElement = undefined;
     this._stopRateAcceleration();
+    this._backdrop.attach();
     this._playback.stop(this._video());
     super.disconnectedCallback();
   }
@@ -379,6 +385,7 @@ export class RecordedVideoPlayer extends LitElement {
           percent: Math.round(this._zoom.scale * 100),
         })}
       >
+        ${mediaBackdrop}
         <div class="media-surface">
         <div class="media-host">
           <video
@@ -731,13 +738,17 @@ export class RecordedVideoPlayer extends LitElement {
 
   private _observeMediaPresentation(): void {
     this._overlay.attach(this._playerFrame());
+    const source = this._playbackFailed
+      ? (this.renderRoot.querySelector<HTMLImageElement>(".fallback-image") ??
+        undefined)
+      : this._video();
     this._zoom.attach(
       this._viewport(),
       this._playbackFailed && this._loadedFallbackImage
-        ? (this.renderRoot.querySelector<HTMLImageElement>(".fallback-image") ??
-            undefined)
+        ? source
         : this._video(),
     );
+    this._backdrop.attach(this.renderRoot, source, !this.frameOverlay);
   }
 
   private readonly _handleVideoError = (): void => {

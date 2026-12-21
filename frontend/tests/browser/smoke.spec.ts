@@ -8934,21 +8934,22 @@ test("uses one dark loading presentation for recorded video", async ({
   await expect(loading).toBeVisible();
   await expect(loading).toContainText("Loading…");
   await expect(video).not.toHaveAttribute("poster", /.+/);
+  await expect(player.locator(".media-backdrop")).toBeHidden();
   const presentation = await loading.evaluate((element) => {
     const style = getComputedStyle(element);
-    const parentStyle = getComputedStyle(element.parentElement!);
+    const viewportStyle = getComputedStyle(element.closest(".viewport")!);
     return {
       alignItems: style.alignItems,
       background: style.backgroundColor,
       justifyContent: style.justifyContent,
-      parentBackground: parentStyle.backgroundColor,
+      viewportBackground: viewportStyle.backgroundColor,
     };
   });
   expect(presentation).toEqual({
     alignItems: "center",
     background: "rgb(36, 36, 36)",
     justifyContent: "center",
-    parentBackground: "rgb(36, 36, 36)",
+    viewportBackground: "rgb(36, 36, 36)",
   });
   const textBox = await loadingText.boundingBox();
   const spinnerBox = await spinner.boundingBox();

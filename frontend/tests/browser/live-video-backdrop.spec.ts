@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
+import { installRecordings } from "./recording-history-fixture";
 
 const activeLive = ".swiper-slide-active wzc-camera-live";
 const stageFlow = {
   default: ["default-stage"],
   phone: ["default-mobile-stage"],
 };
+const snapshot =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="#367a9b"/></svg>';
 
 test("4:3 live video updates its blurred fill independently of pan and stage resize", async ({
   page,
@@ -15,25 +18,46 @@ test("4:3 live video updates its blurred fill independently of pan and stage res
     drawing.drawImage = new Proxy(drawing.drawImage, {
       apply(target, context: CanvasRenderingContext2D, args) {
         const canvas = context.canvas;
-        if (canvas.classList.contains("video-backdrop")) {
+        if (canvas.classList.contains("media-backdrop")) {
           canvas.dataset.draws = String(Number(canvas.dataset.draws ?? 0) + 1);
+          canvas.dataset.media = (args[0] as HTMLElement).localName;
         }
         Reflect.apply(target, context, args);
       },
     });
   });
+  let releaseLive!: () => void;
+  const liveReady = new Promise<void>((resolve) => {
+    releaseLive = resolve;
+  });
   await installPreview(page, 1100, false, 900, {
     realMedia: true,
     liveMediaFixture: "live-presentation-4x3.mp4",
     stageFlow,
+    beforeConfigure: async (page) => {
+      await page.route("**/preview-still.svg*", (route) =>
+        route.fulfill({ contentType: "image/svg+xml", body: snapshot }),
+      );
+      await page.route("**/preview-live.mp4", async (route) => {
+        await liveReady;
+        await route.fallback();
+      });
+    },
   });
   await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
   const player = page.locator(activeLive);
   const viewport = player.locator(".viewport");
   const video = player.locator(".fallback-host:not(.candidate) video");
   const foreground = player.locator(".media-surface");
-  const backdrop = player.locator(".video-backdrop");
-  await expect(backdrop).toBeVisible();
+  const backdrop = player.locator(".media-backdrop");
+  try {
+    await expect(backdrop).toBeVisible();
+    await expect(backdrop).toHaveAttribute("data-media", "img");
+    await expect(backdrop).toHaveAttribute("data-draws", "1");
+  } finally {
+    releaseLive();
+  }
+  await expect(backdrop).toHaveAttribute("data-media", "video");
   await expect(backdrop).toHaveCSS("pointer-events", "none");
   await expect(video).toHaveCSS("object-fit", "contain");
   expect(
@@ -142,7 +166,41 @@ test("native 16:9 live video leaves the backdrop idle", async ({ page }) => {
         .evaluate((video) => (video as HTMLVideoElement).videoWidth),
     )
     .toBe(64);
-  const backdrop = player.locator(".video-backdrop");
+  const backdrop = player.locator(".media-backdrop");
   await expect(backdrop).toBeHidden();
   await expect(backdrop).toHaveAttribute("width", "1");
+});
+
+test("recorded video and its snapshot share the backdrop in the review drawer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.route("**/history-snapshot.svg*", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: snapshot }),
+  );
+  await installRecordings(page, {
+    dark: false,
+    playerType: "bottom_drawer",
+    recordingFixture: "live-presentation-4x3.mp4",
+    reviewSnapshot: "/history-snapshot.svg",
+  });
+  await page.getByRole("button", { name: "Reviews", exact: true }).click();
+  await page.locator("wzc-reviews .tile-player").first().click();
+  const drawer = page.locator("wzc-recorded-media-bottom-drawer");
+  const video = drawer.locator("wzc-recorded-video-player video");
+  const backdrop = drawer.locator("wzc-recorded-video-player .media-backdrop");
+  await expect(video).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(backdrop).toBeVisible();
+  await expect(backdrop).toHaveAttribute("height", "72");
+  await drawer.getByRole("button", { name: "View Snapshot" }).click();
+  const still = drawer.locator("wzc-recorded-snapshot-player");
+  await expect(still.locator(".media-backdrop")).toBeVisible();
+  await expect(still.locator(".media-backdrop")).toHaveAttribute(
+    "height",
+    "72",
+  );
+  await expect(still.locator("img")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
 });
