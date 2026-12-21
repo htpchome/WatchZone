@@ -76,7 +76,7 @@ export const cameraLiveViewStyles = css`
     block-size: calc(100% + 48px);
     display: var(--wzc-live-backdrop-display, block);
     object-fit: cover;
-    filter: blur(20px) brightness(0.68);
+    filter: blur(12px) brightness(0.68);
     pointer-events: none;
   }
 
