@@ -108,9 +108,9 @@ export const cardStyles = css`
     block-size: auto;
   }
 
-  :host(.landscape-editor-preview) ha-card {
+  :host(.wide-editor-preview) ha-card {
     min-inline-size: ${responsiveWidths.medium};
-    zoom: var(--wzc-landscape-editor-preview-scale, 1);
+    zoom: var(--wzc-wide-editor-preview-scale, 1);
   }
 
   :host(:is(.panel-view-natural-height, .height-mode-auto))
@@ -244,34 +244,35 @@ export const cardStyles = css`
     container-type: size;
   }
 
-  /* This built-in two-surface composition sizes the camera from the allocated
+  /* Size side-by-side camera tracks from the allocated
      height, bounded by the space needed for the activity surface. Container
      units read the fixed shell, never rendered media or list content. */
   :host(.companion-landscape-immersive)
-    .stage-grid[data-stage-design$=":default-mobile-stage"][data-stage-presentation="wide-short"] {
+    .shell[data-stage-camera-column]
+    > .stage-grid[data-stage-presentation="wide-short"]:not(
+      :has(> [data-module-type="camera_preview"])
+    ) {
     block-size: 100%;
     min-block-size: 0;
-    grid-template-columns:
-      minmax(
-        0,
-        min(
-          calc(
-            (
-                100cqb - var(--wzc-camera-navigation-block-size) - var(
-                    --wzc-stage-module-gap
-                  )
-              ) *
-              var(--wzc-camera-stage-aspect-ratio)
-          ),
-          calc(
-            100cqi - min(
-                50cqi,
-                var(--wzc-stage-landscape-activity-min-inline-size)
-              ) - var(--wzc-stage-module-gap)
-          )
+    --wzc-stage-camera-track: minmax(
+      0,
+      min(
+        calc(
+          (
+              100cqb - var(--wzc-camera-navigation-block-size) - var(
+                  --wzc-stage-module-gap
+                )
+            ) *
+            var(--wzc-camera-stage-aspect-ratio)
+        ),
+        calc(
+          100cqi - min(
+              50cqi,
+              var(--wzc-stage-landscape-activity-min-inline-size)
+            ) - var(--wzc-stage-module-gap)
         )
       )
-      minmax(0, 1fr);
+    );
   }
 
   .card-toast {

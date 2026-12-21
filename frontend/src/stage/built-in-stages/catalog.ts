@@ -58,7 +58,6 @@ import summaryStageJson from "./default-summary.json";
 import previewStageJson from "./default-preview.json";
 import defaultStageJson from "./default.json";
 import landscapeStageJson from "./default-landscape.json";
-import { landscapeStageStyles } from "./default-landscape.styles";
 import defaultMobileStageJson from "./default_mobile.json";
 import standardCameraStageJson from "./standard_camera.json";
 import minimalCameraStageJson from "./minimal_camera.json";
@@ -73,6 +72,12 @@ export interface BuiltInStageOption {
   readonly name: string;
   readonly stageType: AvailableStageType;
 }
+
+export {
+  applyPreferredBlockSize,
+  hasEmbeddedPreview,
+  sideBySideCameraColumn,
+} from "../layout-composition";
 
 export function renderStageExterior(
   runtime: LayoutRuntime,
@@ -103,13 +108,10 @@ export function renderStageExterior(
   };
   const header = render("card-header");
   const footer = render("card-footer");
-  const landscape =
-    root.id === namespacedId(landscapeStageJson.variants.default.root.id);
   return {
     before: html`<style>
         ${stageRuntimeStyles.cssText}
-        ${header !== nothing || footer !== nothing ? stageExteriorStyles.cssText : ""}
-        ${landscape ? landscapeStageStyles.cssText : ""}</style
+        ${header !== nothing || footer !== nothing ? stageExteriorStyles.cssText : ""}</style
       >${immersive ? nothing : header}`,
     after: immersive ? nothing : footer,
     dialogHeader: immersive ? header : nothing,

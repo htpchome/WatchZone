@@ -12,6 +12,7 @@ export const DASHBOARD_NAVBAR_PANEL_TAG = `${APP_ID}-dashboard-navbar-panel`;
 export const ADMINISTRATION_TAG = `${APP_ID}-administration`;
 
 export const CARD_TAG = `${CARD_ID}-card`;
+export const STAGE_PREFERRED_BLOCK_SIZE_EVENT = `${APP_ID}:stage-preferred-block-size`;
 export const STAGE_NAVIGATION_READY_EVENT = `${APP_ID}:stage-navigation-ready`;
 export const CARD_PRESENTATION_CHANGE_EVENT = `${CARD_TAG}-presentation-change`;
 export const CARD_TYPE = `custom:${CARD_TAG}`;

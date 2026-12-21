@@ -3,7 +3,6 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { CARD_PRESENTATION_CHANGE_EVENT } from "../../core/constants";
 import { CLIENT_PROFILE } from "../../core/client-profile";
 import { RESPONSIVE_WIDTHS } from "../../core/responsive-widths";
-import { DEFAULT_LANDSCAPE_STAGE_ID } from "../../core/stage";
 import {
   activeCardHeightMode,
   type CardConfig,
@@ -59,7 +58,7 @@ const STAGE_LAYOUT_CLIENT_MODE =
 export const USES_MOBILE_STAGE =
   STAGE_LAYOUT_CLIENT_MODE !== STAGE_LAYOUT_CONTAINER;
 const USE_MOBILE_HEIGHT_MODE = USES_MOBILE_STAGE;
-const LANDSCAPE_EDITOR_SCALE = "--wzc-landscape-editor-preview-scale";
+const WIDE_EDITOR_PREVIEW_SCALE = "--wzc-wide-editor-preview-scale";
 
 /** Owns card sizing and the feature-detected Home Assistant layout bridge. */
 export class CardLayoutController implements ReactiveController {
@@ -69,7 +68,7 @@ export class CardLayoutController implements ReactiveController {
       : undefined;
   private readonly _haLayout: HomeAssistantLayoutBridge;
   private _heightMode: CardHeightMode = "auto";
-  private _landscapeEditorPreview = false;
+  private _wideEditorPreview = false;
   private _committedCompanionPortrait?: boolean;
   private _immersiveEligible = false;
   private _companionPendingPortrait?: boolean;
@@ -89,6 +88,7 @@ export class CardLayoutController implements ReactiveController {
   public constructor(
     private readonly _host: CardLayoutHost,
     private readonly _setLayoutProfile: (profile: StageLayoutProfile) => void,
+    private readonly _hasWideEditorLayout: () => boolean,
   ) {
     this._haLayout = new HomeAssistantLayoutBridge(_host);
     this._viewportFit = new ViewportFitController(_host, this._scheduleMeasure);
@@ -96,21 +96,6 @@ export class CardLayoutController implements ReactiveController {
   }
 
   public configure(config: CardConfig): void {
-    this._landscapeEditorPreview =
-      this._host.preview === true &&
-      !USES_MOBILE_STAGE &&
-      config.stage_type === "full" &&
-      config.stage_flow.default[0] === DEFAULT_LANDSCAPE_STAGE_ID;
-    this._host.classList.toggle(
-      "landscape-editor-preview",
-      this._landscapeEditorPreview,
-    );
-    if (this._landscapeEditorPreview) {
-      this._resizeObserver?.observe(this._host);
-    } else {
-      this._resizeObserver?.unobserve(this._host);
-      this._host.style.removeProperty(LANDSCAPE_EDITOR_SCALE);
-    }
     const edgeToEdge = config.edge_to_edge_phone && CLIENT_PROFILE.isPhone;
     const mode = activeCardHeightMode(config, USE_MOBILE_HEIGHT_MODE);
     this._heightMode = mode;
@@ -165,6 +150,20 @@ export class CardLayoutController implements ReactiveController {
   }
 
   public hostUpdated(): void {
+    const widePreview =
+      this._host.preview === true &&
+      !USES_MOBILE_STAGE &&
+      this._hasWideEditorLayout();
+    if (widePreview !== this._wideEditorPreview) {
+      this._wideEditorPreview = widePreview;
+      this._host.classList.toggle("wide-editor-preview", widePreview);
+      if (widePreview) this._resizeObserver?.observe(this._host);
+      else {
+        this._resizeObserver?.unobserve(this._host);
+        this._host.style.removeProperty(WIDE_EDITOR_PREVIEW_SCALE);
+      }
+      this._scheduleMeasure();
+    }
     const stageDialog =
       this._host.renderRoot.querySelector<HTMLDialogElement>(
         ".companion-stage-dialog",
@@ -203,6 +202,9 @@ export class CardLayoutController implements ReactiveController {
     window.visualViewport?.removeEventListener("resize", this._scheduleMeasure);
     this._resizeObserver?.disconnect();
     this._sizeBoundary = undefined;
+    this._wideEditorPreview = false;
+    this._host.classList.remove("wide-editor-preview");
+    this._host.style.removeProperty(WIDE_EDITOR_PREVIEW_SCALE);
     this._stageDialog?.removeEventListener("cancel", this._preventDialogClose);
     if (this._stageDialog?.open) this._stageDialog.close();
     this._stageDialog = undefined;
@@ -248,13 +250,15 @@ export class CardLayoutController implements ReactiveController {
       const boundary = this._sizeBoundary;
       if (!boundary) return;
       let layoutWidth: number | undefined;
-      if (this._landscapeEditorPreview) {
+      if (this._wideEditorPreview) {
         const paneWidth = this._host.clientWidth;
         if (paneWidth <= 0) return;
         layoutWidth = Math.max(paneWidth, RESPONSIVE_WIDTHS.medium);
         const scale = String(paneWidth / layoutWidth);
-        if (this._host.style.getPropertyValue(LANDSCAPE_EDITOR_SCALE) !== scale)
-          this._host.style.setProperty(LANDSCAPE_EDITOR_SCALE, scale);
+        if (
+          this._host.style.getPropertyValue(WIDE_EDITOR_PREVIEW_SCALE) !== scale
+        )
+          this._host.style.setProperty(WIDE_EDITOR_PREVIEW_SCALE, scale);
       }
       const bounds = boundary.getBoundingClientRect();
       const viewportBlockSize =

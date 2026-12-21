@@ -18,6 +18,7 @@ import {
   SEGMENTED_CONTROL_TAG,
   SEGMENTED_CONTROL_VALUE_EVENT,
   TOAST_REGION_TAG,
+  STAGE_PREFERRED_BLOCK_SIZE_EVENT,
 } from "../../../core/constants";
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
@@ -103,6 +104,10 @@ export class CameraPreviewModule extends LitElement {
   });
   private _refreshRevision = 0;
   private _observer?: IntersectionObserver;
+  private _sizeObserver?: ResizeObserver;
+  private _sizeFrame?: number;
+  private _sizingElements?: readonly [HTMLElement, HTMLElement, HTMLElement?];
+  private _preferredBlockSize?: number;
   private readonly _observed = new Map<PreviewTile, boolean>();
   private _snapshotTimer?: ReturnType<typeof setInterval>;
   private _publishedSelection?: CameraSelectionContext;
@@ -400,6 +405,9 @@ export class CameraPreviewModule extends LitElement {
       () => this._activity.toggleTakeover(),
     );
     const root = this.renderRoot.querySelector<HTMLElement>(".tiles");
+    const toolbar = this.renderRoot.querySelector<HTMLElement>(".toolbar");
+    if (this.config.targetModuleId && root && toolbar)
+      this._observePreferredSize(toolbar, root);
     if (!root) return;
     // The default viewport root also clips through the collection and card's
     // ancestors, so offscreen collections release their snapshot and live work.
@@ -430,7 +438,59 @@ export class CameraPreviewModule extends LitElement {
     }
   }
 
+  private _observePreferredSize(
+    toolbar: HTMLElement,
+    tiles: HTMLElement,
+  ): void {
+    const tile = tiles.firstElementChild as HTMLElement | null;
+    const previous = this._sizingElements;
+    if (
+      previous?.[0] === toolbar &&
+      previous[1] === tiles &&
+      previous[2] === (tile ?? undefined)
+    )
+      return;
+    this._sizingElements = [toolbar, tiles, tile ?? undefined];
+    this._measurePreferredSize();
+    if (typeof ResizeObserver === "undefined") return;
+    this._sizeObserver ??= new ResizeObserver(() => {
+      if (this._sizeFrame !== undefined) return;
+      this._sizeFrame = requestAnimationFrame(() => {
+        this._sizeFrame = undefined;
+        this._measurePreferredSize();
+      });
+    });
+    this._sizeObserver.disconnect();
+    this._sizeObserver.observe(toolbar);
+    if (tile) this._sizeObserver.observe(tile);
+  }
+
+  private readonly _measurePreferredSize = (): void => {
+    if (!this._sizingElements) return;
+    const [toolbar, tiles, tile] = this._sizingElements;
+    const padding = getComputedStyle(tiles);
+    const blockSize =
+      toolbar.offsetHeight +
+      (tile?.offsetHeight ?? 0) +
+      (Number.parseFloat(padding.paddingBlockStart) || 0) +
+      (Number.parseFloat(padding.paddingBlockEnd) || 0);
+    if (this._preferredBlockSize === blockSize) return;
+    this._preferredBlockSize = blockSize;
+    this.dispatchEvent(
+      new CustomEvent(STAGE_PREFERRED_BLOCK_SIZE_EVENT, {
+        detail: blockSize,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
   public disconnectedCallback(): void {
+    this._sizeObserver?.disconnect();
+    if (this._sizeFrame !== undefined) cancelAnimationFrame(this._sizeFrame);
+    this._sizeFrame = undefined;
+    this._sizingElements = undefined;
+    this._preferredBlockSize = undefined;
     document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._observer?.disconnect();
     this._observer = undefined;

@@ -307,15 +307,6 @@ test("Landscape Full Stage places Activity beside the camera and camera previews
   await expect(moreColumns).toBeDisabled();
   await expect
     .poll(() =>
-      stage.evaluate((element) =>
-        getComputedStyle(element)
-          .getPropertyValue("--wzc-landscape-preview-columns")
-          .trim(),
-      ),
-    )
-    .toBe("8");
-  await expect
-    .poll(() =>
       preview
         .locator(".tiles")
         .evaluate((element) => element.scrollHeight - element.clientHeight),
@@ -626,4 +617,149 @@ test("Landscape recorded media drawer follows the camera column width", async ({
   await matchCameraWidth();
   await page.setViewportSize({ width: 1200, height: 1080 });
   await matchCameraWidth();
+});
+
+test("A Stage with independent IDs fits its modules and anchors playback to its camera column", async ({
+  page,
+}) => {
+  await installPreview(page, 1440, false, 980, {
+    stageFlow: {
+      default: ["default-landscape-stage"],
+      phone: ["default-mobile-stage"],
+    },
+    beforeConfigure: (page) =>
+      page.evaluate(async () => {
+        const runtimePath = "/src/stage/layout-runtime.ts";
+        const { LayoutRuntime } = await import(runtimePath);
+        const setStageSet = LayoutRuntime.prototype.setStageSet;
+        const originalId = "wzc:default-landscape-stage";
+        const newId = "test:custom-stage";
+        LayoutRuntime.prototype.setStageSet = function (
+          designs: readonly { id: string }[],
+          flow: { default: readonly string[]; phone: readonly string[] },
+          ...args: unknown[]
+        ) {
+          const updated = designs.map((design) => {
+            if (design.id !== originalId) return design;
+            const ids = new Map<string, string>([[originalId, newId]]);
+            JSON.stringify(design, (_key, value: unknown) => {
+              if (
+                value &&
+                typeof value === "object" &&
+                "kind" in value &&
+                "id" in value &&
+                typeof value.id === "string" &&
+                !ids.has(value.id)
+              )
+                ids.set(value.id, `test:node-${ids.size}`);
+              return value;
+            });
+            const copy = JSON.parse(
+              JSON.stringify(design, (_key, value: unknown) =>
+                typeof value === "string" ? (ids.get(value) ?? value) : value,
+              ),
+            ) as {
+              variants: {
+                default: {
+                  root: {
+                    columns: number;
+                    children: {
+                      grid: { column: number; columnSpan: number };
+                    }[];
+                  };
+                };
+              };
+            };
+            const root = copy.variants.default.root;
+            for (const { grid } of root.children)
+              grid.column = root.columns - grid.column - grid.columnSpan + 2;
+            return copy;
+          });
+          setStageSet.call(
+            this,
+            updated,
+            { ...flow, default: [newId] },
+            ...args,
+          );
+        };
+      }),
+  });
+  const card = page.locator("camera-optics-card");
+  const camera = card.locator("wzc-camera");
+  const activity = card.locator("[data-stage-activity]");
+  await expect(card.locator(".stage-grid")).toHaveAttribute(
+    "data-stage-design",
+    "test:custom-stage",
+  );
+  await card.getByRole("tab", { name: "Camera 3", exact: true }).click();
+  await page.setViewportSize({ width: 560, height: 850 });
+  await expect(card.locator(".stage-grid")).toHaveAttribute(
+    "data-stage-variant",
+    "phone",
+  );
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+    .toBe(850);
+  await expect
+    .poll(async () => {
+      const reviews = (await card
+        .locator("wzc-reviews wzc-activity-list .viewport")
+        .boundingBox())!;
+      const region = (await activity.boundingBox())!;
+      return reviews.y + reviews.height - region.y - region.height;
+    })
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 2230, height: 760 });
+  await expect(card.locator(".stage-grid")).toHaveAttribute(
+    "data-stage-variant",
+    "default",
+  );
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+    .toBe(760);
+  await expect
+    .poll(async () => {
+      const frame = (await camera.boundingBox())!;
+      return Math.abs(frame.width - (frame.height * 16) / 9);
+    })
+    .toBeLessThanOrEqual(1);
+  const activityBounds = (await activity.boundingBox())!;
+  expect((await camera.boundingBox())!.x).toBeGreaterThanOrEqual(
+    activityBounds.x + activityBounds.width,
+  );
+  await expect(
+    card
+      .locator("wzc-camera-preview")
+      .getByRole("button", { name: "Summary Page" }),
+  ).toBeInViewport();
+  await activity.evaluate((element) => {
+    element.dispatchEvent(
+      new CustomEvent("wzc-recorded-media-open", {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id: "custom-stage-review",
+          kind: "snapshot",
+          presentation: "review",
+          preferredTransport: "file",
+          sources: [],
+          posterUrl: "/preview-still.svg",
+          playerOverride: "bottom_drawer",
+          title: "Custom stage review",
+        } satisfies RecordedMediaRequest,
+      }),
+    );
+  });
+  const drawer = card.locator("wzc-recorded-media-bottom-drawer dialog");
+  await expect(drawer).toBeVisible();
+  await expect
+    .poll(async () => {
+      const frame = (await camera.boundingBox())!;
+      const dialog = (await drawer.boundingBox())!;
+      return Math.max(
+        Math.abs(frame.x - dialog.x),
+        Math.abs(frame.width - dialog.width),
+      );
+    })
+    .toBeLessThanOrEqual(1);
 });

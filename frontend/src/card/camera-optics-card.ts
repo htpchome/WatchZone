@@ -1,4 +1,4 @@
-import { LitElement } from "lit";
+import { LitElement, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
@@ -30,6 +30,7 @@ import {
   RECORDED_MEDIA_EXPORT_EVENT,
   RECORDED_MEDIA_NOTICE_EVENT,
   TOAST_REGION_TAG,
+  STAGE_PREFERRED_BLOCK_SIZE_EVENT,
 } from "../core/constants";
 import {
   createHomeAssistantApi,
@@ -66,6 +67,7 @@ import {
   type CardPickerStubConfig,
 } from "../features/card-picker-preview";
 
+const stagePreferredBlockSize = unsafeStatic(STAGE_PREFERRED_BLOCK_SIZE_EVENT);
 const toastRegionTag = unsafeStatic(TOAST_REGION_TAG);
 const recordedVideoViewerTag = unsafeStatic(RECORDED_VIDEO_VIEWER_TAG);
 const cardPickerPreviewTag = unsafeStatic(CARD_PICKER_PREVIEW_TAG);
@@ -125,8 +127,11 @@ export class DashboardCard extends LitElement {
     undefined,
     (message, key) => this._toasts.error(message, { key }),
   );
-  private readonly _cardLayout = new CardLayoutController(this, (profile) =>
-    this._layoutRuntime.setLayoutProfile(profile),
+  private readonly _cardLayout = new CardLayoutController(
+    this,
+    (profile) => this._layoutRuntime.setLayoutProfile(profile),
+    () =>
+      !!stageCatalog?.sideBySideCameraColumn(this._layoutRuntime.defaultRoot),
   );
   private readonly _cardHostAppearance = new CardHostAppearanceController(this);
 
@@ -319,6 +324,9 @@ export class DashboardCard extends LitElement {
   private _renderStageShell(config: CardConfig) {
     return staticHtml`<div
       class="shell"
+      data-stage-camera-column=${stageCatalog?.sideBySideCameraColumn(this._layoutRuntime.activeRoot) ?? nothing}
+      ?data-stage-embedded-preview=${stageCatalog?.hasEmbeddedPreview(this._layoutRuntime.activeRoot)}
+      @${stagePreferredBlockSize}=${stageCatalog?.applyPreferredBlockSize}
       role="region"
       aria-label=${config.title}
     >
@@ -571,7 +579,7 @@ export class DashboardCard extends LitElement {
 
   public getRecordedMediaDrawerAnchor(): HTMLElement | null {
     return this.renderRoot.querySelector(
-      `[data-layout-node$="landscape-layout-root"][data-stage-variant="default"] ${CAMERA_TAG}`,
+      `.shell[data-stage-camera-column] ${CAMERA_TAG}`,
     );
   }
 

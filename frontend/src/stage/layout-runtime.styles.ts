@@ -1,6 +1,6 @@
 import { css } from "lit";
 
-export const boundedActivityStyles = css`
+const boundedActivityStyles = css`
   contain: size;
   min-block-size: 0;
   overflow: hidden;
@@ -49,14 +49,121 @@ export const stageRuntimeStyles = css`
     grid-template-rows: var(--wzc-stage-container-rows);
   }
 
-  .stage-container[data-layout-node$="activity-surface"] {
+  .stage-container[data-stage-activity] {
     position: relative;
     gap: var(--wzc-stage-activity-gap);
   }
 
-  [data-stage-presentation="wide-short"]
-    > [data-layout-node$="activity-surface"] {
+  [data-stage-presentation="wide-short"] > [data-stage-activity],
+  .shell[data-stage-camera-column] > .stage-grid > [data-stage-activity],
+  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
+    .shell[data-stage-embedded-preview]
+    > .stage-grid
+    > [data-stage-activity] {
     ${boundedActivityStyles}
+  }
+
+  .shell[data-stage-camera-column] > .stage-grid > [data-stage-activity] {
+    --wzc-activity-list-max-block-size: none;
+    --wzc-recording-list-max-block-size: none;
+    --wzc-export-list-max-block-size: none;
+  }
+
+  .shell[data-stage-camera-column="start"] > .stage-grid {
+    grid-template-columns: var(--wzc-stage-camera-track, minmax(0, 1fr)) minmax(
+        0,
+        1fr
+      );
+  }
+
+  .shell[data-stage-camera-column="end"] > .stage-grid {
+    grid-template-columns: minmax(0, 1fr) var(
+        --wzc-stage-camera-track,
+        minmax(0, 1fr)
+      );
+  }
+
+  .shell[data-stage-camera-column]
+    > .stage-grid:has(> [data-module-type="camera_preview"]) {
+    --wzc-stage-camera-preferred-width: calc(
+      (200cqi - var(--wzc-stage-module-gap)) / 3
+    );
+    --wzc-stage-camera-track: var(--wzc-stage-camera-preferred-width);
+  }
+
+  :host(.height-mode-fit-viewport)
+    ha-card:has(.shell[data-stage-embedded-preview]) {
+    block-size: var(
+      --wzc-fit-viewport-block-size,
+      calc(100dvh - var(--wzc-ha-header-height))
+    );
+    min-block-size: 0;
+  }
+
+  :host(.height-mode-fill-container.panel-view-natural-height)
+    ha-card:has(.shell[data-stage-embedded-preview]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  :host(
+      :is(
+        .height-mode-fit-viewport,
+        .height-mode-fill-container.panel-view-natural-height
+      )
+    )
+    .shell[data-stage-embedded-preview] {
+    container-type: size;
+  }
+
+  :host(
+      :is(
+        .height-mode-fit-viewport,
+        .height-mode-fill-container.panel-view-natural-height
+      )
+    )
+    .shell[data-stage-embedded-preview]
+    > .stage-grid {
+    block-size: 100%;
+    min-block-size: 0;
+    --wzc-stage-flex-track-min: min(
+      45cqb,
+      var(--wzc-stage-stack-button-size) + var(--wzc-stage-activity-gap) + 2 *
+        var(--wzc-preview-grid-padding)
+    );
+  }
+
+  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
+    .shell[data-stage-camera-column]
+    > .stage-grid:has(> [data-module-type="camera_preview"]) {
+    --wzc-stage-row-reservation: min(
+      var(--wzc-stage-preferred-row-size, var(--wzc-stage-flex-track-min)),
+      45cqb
+    );
+    --wzc-stage-camera-room: calc(
+      100cqb - var(--wzc-camera-navigation-block-size) - 2 *
+        var(--wzc-stage-module-gap)
+    );
+    --wzc-camera-stage-max-block-size: max(
+      0px,
+      var(--wzc-stage-camera-room) - var(--wzc-stage-flex-track-min)
+    );
+    --wzc-stage-camera-track: min(
+      var(--wzc-stage-camera-preferred-width),
+      calc(
+        max(
+            0px,
+            var(--wzc-stage-camera-room) - var(--wzc-stage-row-reservation)
+          ) *
+          var(--wzc-camera-stage-aspect-ratio)
+      )
+    );
+  }
+
+  .shell[data-stage-camera-column]
+    > .stage-grid:has(> [data-module-type="camera_preview"])
+    :is([data-module-type="camera"], [data-module-type="camera"] > *) {
+    max-block-size: var(--wzc-camera-stage-max-block-size, none);
   }
 
   .stage-flex-module {

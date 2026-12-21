@@ -12,6 +12,7 @@ import {
   ACTIVITY_STACK_NAVIGATION_COMPONENT_TYPE,
   CAMERA_MODULE_TYPE,
   CAMERA_PREVIEW_MODULE_TYPE,
+  TOOLBAR_MODULE_TYPE,
 } from "../core/constants";
 import { StageLiveActivityRegistry } from "./live-activity-context";
 import type { LiveOverlayButtonsPosition } from "../core/config";
@@ -297,6 +298,10 @@ export class LayoutRuntime implements ReactiveController {
     return this.#renderContainer(root);
   }
 
+  public get defaultRoot(): StageContainerNode | undefined {
+    return this.#activeDesign()?.variants.default?.root;
+  }
+
   public get activeRoot(): StageContainerNode | undefined {
     return this.#activeVariant()?.root;
   }
@@ -488,6 +493,16 @@ export class LayoutRuntime implements ReactiveController {
     return html`<div
       class=${root ? "stage-grid" : "stage-placement stage-container"}
       data-layout-node=${node.id}
+      ?data-stage-activity=${
+        node.children.some(
+          ({ node: child }) =>
+            child.kind === "module" && child.moduleType === TOOLBAR_MODULE_TYPE,
+        ) &&
+        node.children.some(
+          ({ node: child }) =>
+            child.kind === "stack" && child.presentation !== "carousel",
+        )
+      }
       data-stage-design=${root ? this.activeStageId : nothing}
       data-stage-presentation=${root ? this.#layoutProfile?.presentation : nothing}
       data-stage-variant=${root ? this.#variantName : nothing}

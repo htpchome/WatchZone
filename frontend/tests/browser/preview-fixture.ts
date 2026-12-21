@@ -19,6 +19,7 @@ export async function installPreview(
     includeGroups?: boolean;
     cameraGroups?: readonly string[] | null;
     stageFlow?: ConfiguredStageFlow;
+    beforeConfigure?: (page: Page) => Promise<void>;
   } = {},
 ) {
   await page.addInitScript(() => {
@@ -102,6 +103,8 @@ export async function installPreview(
   }
   await page.goto("/");
   await page.waitForFunction(() => !!customElements.get("camera-optics-card"));
+  const { beforeConfigure, ...fixtureOptions } = options;
+  await beforeConfigure?.(page);
   await page
     .locator("camera-optics-card")
     .evaluate(async (element, options) => {
@@ -310,7 +313,7 @@ export async function installPreview(
             : {}),
       };
       card.setConfig(fixture.config);
-    }, options);
+    }, fixtureOptions);
   await expect(page.locator("wzc-camera")).toBeVisible();
   if (options.stageFlow) return;
   await page
