@@ -108,6 +108,11 @@ export const cardStyles = css`
     block-size: auto;
   }
 
+  :host(.landscape-editor-preview) ha-card {
+    min-inline-size: ${responsiveWidths.medium};
+    zoom: var(--wzc-landscape-editor-preview-scale, 1);
+  }
+
   :host(:is(.panel-view-natural-height, .height-mode-auto))
     :is(ha-card, .shell) {
     block-size: auto;

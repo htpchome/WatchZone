@@ -2,6 +2,8 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { CARD_PRESENTATION_CHANGE_EVENT } from "../../core/constants";
 import { CLIENT_PROFILE } from "../../core/client-profile";
+import { RESPONSIVE_WIDTHS } from "../../core/responsive-widths";
+import { DEFAULT_LANDSCAPE_STAGE_ID } from "../../core/stage";
 import {
   activeCardHeightMode,
   type CardConfig,
@@ -57,6 +59,7 @@ const STAGE_LAYOUT_CLIENT_MODE =
 export const USES_MOBILE_STAGE =
   STAGE_LAYOUT_CLIENT_MODE !== STAGE_LAYOUT_CONTAINER;
 const USE_MOBILE_HEIGHT_MODE = USES_MOBILE_STAGE;
+const LANDSCAPE_EDITOR_SCALE = "--wzc-landscape-editor-preview-scale";
 
 /** Owns card sizing and the feature-detected Home Assistant layout bridge. */
 export class CardLayoutController implements ReactiveController {
@@ -66,6 +69,7 @@ export class CardLayoutController implements ReactiveController {
       : undefined;
   private readonly _haLayout: HomeAssistantLayoutBridge;
   private _heightMode: CardHeightMode = "auto";
+  private _landscapeEditorPreview = false;
   private _committedCompanionPortrait?: boolean;
   private _immersiveEligible = false;
   private _companionPendingPortrait?: boolean;
@@ -92,6 +96,21 @@ export class CardLayoutController implements ReactiveController {
   }
 
   public configure(config: CardConfig): void {
+    this._landscapeEditorPreview =
+      this._host.preview === true &&
+      !USES_MOBILE_STAGE &&
+      config.stage_type === "full" &&
+      config.stage_flow.default[0] === DEFAULT_LANDSCAPE_STAGE_ID;
+    this._host.classList.toggle(
+      "landscape-editor-preview",
+      this._landscapeEditorPreview,
+    );
+    if (this._landscapeEditorPreview) {
+      this._resizeObserver?.observe(this._host);
+    } else {
+      this._resizeObserver?.unobserve(this._host);
+      this._host.style.removeProperty(LANDSCAPE_EDITOR_SCALE);
+    }
     const edgeToEdge = config.edge_to_edge_phone && CLIENT_PROFILE.isPhone;
     const mode = activeCardHeightMode(config, USE_MOBILE_HEIGHT_MODE);
     this._heightMode = mode;
@@ -169,7 +188,7 @@ export class CardLayoutController implements ReactiveController {
     const boundary =
       this._host.renderRoot.querySelector<HTMLElement>(".shell") ?? undefined;
     if (!boundary || boundary === this._sizeBoundary) return;
-    this._resizeObserver?.disconnect();
+    if (this._sizeBoundary) this._resizeObserver?.unobserve(this._sizeBoundary);
     this._sizeBoundary = boundary;
     this._resizeObserver?.observe(boundary);
     this._scheduleMeasure();
@@ -228,6 +247,15 @@ export class CardLayoutController implements ReactiveController {
       this._resizeFrame = undefined;
       const boundary = this._sizeBoundary;
       if (!boundary) return;
+      let layoutWidth: number | undefined;
+      if (this._landscapeEditorPreview) {
+        const paneWidth = this._host.clientWidth;
+        if (paneWidth <= 0) return;
+        layoutWidth = Math.max(paneWidth, RESPONSIVE_WIDTHS.medium);
+        const scale = String(paneWidth / layoutWidth);
+        if (this._host.style.getPropertyValue(LANDSCAPE_EDITOR_SCALE) !== scale)
+          this._host.style.setProperty(LANDSCAPE_EDITOR_SCALE, scale);
+      }
       const bounds = boundary.getBoundingClientRect();
       const viewportBlockSize =
         window.visualViewport?.height ?? window.innerHeight;
@@ -270,7 +298,7 @@ export class CardLayoutController implements ReactiveController {
       }
       this._setLayoutProfile(
         stageLayoutProfile(
-          bounds.width,
+          layoutWidth ?? bounds.width,
           availableBlockSize,
           STAGE_LAYOUT_CLIENT_MODE,
         ),

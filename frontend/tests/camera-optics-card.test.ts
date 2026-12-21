@@ -137,6 +137,8 @@ describe("camera-optics-card", () => {
 
         public disconnect = disconnect;
 
+        public unobserve = vi.fn();
+
         public observe(target: Element): void {
           observed.push(target);
         }

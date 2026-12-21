@@ -11,13 +11,15 @@ import {
 } from "../core/stage";
 import { builtInStageOptions } from "../stage/built-in-stages/catalog";
 
-const defaultThumbnail = new URL(
-  "./stage-thumbnails/default-128.svg?no-inline",
-  import.meta.url,
-).href;
 const stageThumbnails: Readonly<Record<string, string | undefined>> = {
-  [DEFAULT_FULL_STAGE_ID]: defaultThumbnail,
-  [DEFAULT_MOBILE_FULL_STAGE_ID]: defaultThumbnail,
+  [DEFAULT_FULL_STAGE_ID]: new URL(
+    "./stage-thumbnails/default-128.svg?no-inline",
+    import.meta.url,
+  ).href,
+  [DEFAULT_MOBILE_FULL_STAGE_ID]: new URL(
+    "./stage-thumbnails/mobile-1-128.svg?no-inline",
+    import.meta.url,
+  ).href,
   [DEFAULT_LANDSCAPE_STAGE_ID]: new URL(
     "./stage-thumbnails/wide-view-128.svg?no-inline",
     import.meta.url,

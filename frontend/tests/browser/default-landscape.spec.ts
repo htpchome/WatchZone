@@ -522,7 +522,7 @@ test("Landscape tiles show activity without taking the focused camera's live ses
   ).toBeAttached();
 });
 
-test("The card editor uses snapshots for embedded and standalone Preview cameras", async ({
+test("The card editor fits Landscape to its pane and uses Preview snapshots", async ({
   page,
 }) => {
   await installPreview(page, 1440, false, 1080, {
@@ -532,6 +532,13 @@ test("The card editor uses snapshots for embedded and standalone Preview cameras
     },
   });
   const card = page.locator("camera-optics-card");
+  const landscape = card.locator(
+    '[data-stage-design="wzc:default-landscape-stage"]',
+  );
+  await card.evaluate((element) => {
+    (element as HTMLElement).style.inlineSize = "500px";
+  });
+  await expect(landscape).toHaveAttribute("data-stage-variant", "phone");
   await card.evaluate((element) => {
     const previewCard = element as HTMLElement & {
       preview: boolean;
@@ -545,6 +552,15 @@ test("The card editor uses snapshots for embedded and standalone Preview cameras
     previewCard.preview = true;
     previewCard.setConfig({ ...config, preview_page: { live: "always" } });
   });
+  for (const width of [500, 570, 900]) {
+    await card.evaluate((element, width) => {
+      (element as HTMLElement).style.inlineSize = `${width}px`;
+    }, width);
+    await expect(landscape).toHaveAttribute("data-stage-variant", "default");
+    await expect
+      .poll(async () => (await card.locator("ha-card").boundingBox())!.width)
+      .toBeCloseTo(width, 0);
+  }
 
   const tile = card.locator(
     'wzc-camera-preview [data-entity-id="camera.preview_3"]',
