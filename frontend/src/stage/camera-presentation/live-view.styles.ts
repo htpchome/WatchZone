@@ -69,6 +69,22 @@ export const cameraLiveViewStyles = css`
     user-select: none;
   }
 
+  .video-backdrop {
+    position: absolute;
+    inset: -24px;
+    inline-size: calc(100% + 48px);
+    block-size: calc(100% + 48px);
+    display: var(--wzc-live-backdrop-display, block);
+    object-fit: cover;
+    filter: blur(20px) brightness(0.68);
+    pointer-events: none;
+  }
+
+  .video-backdrop[hidden] {
+    display: var(--wzc-live-backdrop-display, block);
+    visibility: hidden;
+  }
+
   .media-surface.zoomable {
     will-change: transform;
   }

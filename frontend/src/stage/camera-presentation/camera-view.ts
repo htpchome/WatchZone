@@ -252,6 +252,7 @@ export class CameraView extends LitElement {
                 .available=${this.connect && this.available}
                 .controlsEnabled=${this.controlsEnabled}
                 .positioningPreview=${this.positioningPreview}
+                .blurredBackdrop=${!this.positioningPreview}
                 .failed=${this._session.failed}
                 .missing=${runtime?.missing === true}
                 .fallbackVideo=${this._session.fallbackVideo}

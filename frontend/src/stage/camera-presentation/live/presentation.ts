@@ -46,6 +46,7 @@ import {
 import { ZoomController } from "../../../ui/zoom";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 import type { PresentedSource } from "./session.controller";
+import { LiveVideoBackdropController } from "./backdrop.controller";
 import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
@@ -107,6 +108,7 @@ export class CameraLivePresentation extends LitElement {
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
     positioningPreview: { attribute: false, type: Boolean },
+    blurredBackdrop: { attribute: false, type: Boolean },
     displayZoomEnabled: { attribute: false, type: Boolean },
     externalOverlayVisible: { attribute: false, type: Boolean },
     idleSourceLabel: { attribute: false },
@@ -150,6 +152,7 @@ export class CameraLivePresentation extends LitElement {
   private _presentedSourceIntroductionRevision = 0;
   private _reportedGestureLocked = false;
   private _webRtcAdvanceCleanup?: () => void;
+  private readonly _backdrop = new LiveVideoBackdropController();
   private readonly _sourceStatus = new MediaSourceStatusController(this);
   private readonly _deviceProfile = new DeviceProfileController(this);
   private readonly _overlay = new MediaOverlayVisibilityController(this, {
@@ -207,6 +210,7 @@ export class CameraLivePresentation extends LitElement {
   public available = false;
   public controlsEnabled = true;
   public positioningPreview = false;
+  public blurredBackdrop = false;
   public displayZoomEnabled = true;
   public externalOverlayVisible = false;
   public idleSourceLabel?: string;
@@ -317,11 +321,13 @@ export class CameraLivePresentation extends LitElement {
       this._cancelWebRtcAdvanceObserver();
       this._detachWebRtcVideo();
       this._setActiveVideo(undefined);
+      this._backdrop.attach(undefined, undefined, false);
     });
     super.disconnectedCallback();
   }
 
   private readonly _handleVisibilityChange = (): void => {
+    this._backdrop.refresh();
     if (document.visibilityState !== "visible" || !this._activeVideo) return;
     void playMediaElement(this._activeVideo).catch(() => undefined);
   };
@@ -399,6 +405,17 @@ export class CameraLivePresentation extends LitElement {
         @focusin=${this._handleFocusIn}
         @focusout=${this._handleFocusOut}
       >
+        ${
+          this.blurredBackdrop
+            ? html`<canvas
+                class="video-backdrop"
+                width="1"
+                height="1"
+                hidden
+                aria-hidden="true"
+              ></canvas>`
+            : nothing
+        }
         <div class=${this.displayZoomEnabled ? "media-surface zoomable" : "media-surface"}>
           ${
             this.suspended
@@ -502,6 +519,12 @@ export class CameraLivePresentation extends LitElement {
         : this.selected === "webrtc"
           ? webRtcVideo
           : undefined,
+    );
+    this._backdrop.attach(
+      this.renderRoot.querySelector<HTMLCanvasElement>(".video-backdrop") ??
+        undefined,
+      this._activeVideo,
+      this.active && !this.suspended,
     );
     if (changed.has("selected") && this.selected === "webrtc") {
       this.dispatchEvent(

@@ -22,6 +22,7 @@ export const cardStyles = css`
 
   :host([video-bg]) {
     --wzc-camera-stage: var(--wzc-media-placeholder-background);
+    --wzc-live-backdrop-display: none;
   }
 
   :host(.card-picker-preview-host) {

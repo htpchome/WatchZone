@@ -12,6 +12,7 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    liveMediaFixture?: "live-presentation-4x3.mp4";
     reviewCount?: number;
     timezone?: string;
     missingFirst?: boolean;
@@ -75,7 +76,10 @@ export async function installPreview(
   );
   if (options.realMedia) {
     const recording = readFileSync(
-      new URL("./fixtures/live-presentation.mp4", import.meta.url),
+      new URL(
+        `./fixtures/${options.liveMediaFixture ?? "live-presentation.mp4"}`,
+        import.meta.url,
+      ),
     );
     await page.route("**/preview-live.mp4", (route) => {
       const range = /^bytes=(\d+)-(\d*)$/.exec(
