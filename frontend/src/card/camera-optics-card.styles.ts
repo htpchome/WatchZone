@@ -62,6 +62,7 @@ export const cardStyles = css`
 
   ha-card {
     isolation: isolate;
+    cursor: auto;
     box-sizing: border-box;
     inline-size: 100%;
     block-size: 100%;

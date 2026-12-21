@@ -199,12 +199,18 @@ test("a mouse swipe on a Review opens All without playing the review", async ({
   page,
 }) => {
   await installSwipeCard(page, { companion: "desktop", mouseSwipe: true });
+  const card = page.locator("camera-optics-card");
+  await card.evaluate((element) => {
+    (element as HTMLElement).style.cursor = "grabbing";
+  });
+  await expect(card.locator("ha-card")).toHaveCSS("cursor", "auto");
   await page
     .getByRole("navigation", { name: "Activity modules" })
     .getByRole("button", { name: "Reviews", exact: true })
     .click();
   const tile = page.locator("wzc-reviews button.tile-player").first();
   await expect(tile).toBeVisible();
+  await expect(tile).toHaveCSS("cursor", "pointer");
   await mouseSwipeOn(page, tile, 1);
   await expect(page.locator("wzc-camera-preview")).toBeVisible();
   await expect(page.locator("wzc-recorded-video-viewer")).toHaveCount(0);
