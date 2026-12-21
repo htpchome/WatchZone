@@ -327,9 +327,9 @@ export const cardEditorStyles = css`
 
   .stage-layout-thumbnail {
     grid-column: 1 / -1;
-    inline-size: 9rem;
+    inline-size: 11.5rem;
     max-inline-size: 100%;
-    block-size: 5.25rem;
+    block-size: 9rem;
     object-fit: contain;
   }
 
