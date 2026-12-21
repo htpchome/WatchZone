@@ -303,12 +303,14 @@ export const cardEditorStyles = css`
 
   .stage-layout-options {
     display: flex;
+    align-items: flex-start;
     flex-wrap: wrap;
     gap: 0.4rem;
   }
 
   .stage-layout-option {
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 0.35rem;
     min-block-size: 2rem;
@@ -321,6 +323,14 @@ export const cardEditorStyles = css`
     font-weight: var(--wzc-font-weight-medium);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .stage-layout-thumbnail {
+    grid-column: 1 / -1;
+    inline-size: 6rem;
+    max-inline-size: 100%;
+    block-size: 3.5rem;
+    object-fit: contain;
   }
 
   .stage-layout-option.selected {

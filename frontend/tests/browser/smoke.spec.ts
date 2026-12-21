@@ -13564,6 +13564,15 @@ test("editor uses exclusive accordions and shared draft status", async ({
     stageManagement.getByLabel("Landscape", { exact: true }),
   ).not.toBeChecked();
   await expect(stageManagement).toContainText("Default");
+  const layoutThumbnails = stageManagement.locator(".stage-layout-thumbnail");
+  await expect(layoutThumbnails).toHaveCount(3);
+  await expect
+    .poll(() =>
+      layoutThumbnails.evaluateAll((images) =>
+        images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
   await generalSettings.locator("summary").click();
   await liveMedia.locator("summary").click();
   const videoBackground = liveMedia.locator(

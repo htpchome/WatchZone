@@ -8,6 +8,7 @@ const packageJson = JSON.parse(
 ) as { version: string };
 
 export default defineConfig(({ mode }) => ({
+  base: "./",
   plugins: [
     {
       name: "independent-administration-entry",
