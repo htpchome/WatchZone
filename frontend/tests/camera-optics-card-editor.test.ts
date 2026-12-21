@@ -343,7 +343,7 @@ describe("camera-optics-card-editor", () => {
         'input[data-stage-profile="default"]',
       ) ?? []),
     ];
-    expect(fullLayoutInputs).toHaveLength(2);
+    expect(fullLayoutInputs).toHaveLength(3);
     expect(fullLayoutInputs[0]).toMatchObject({
       checked: true,
       value: "default-stage",
@@ -351,6 +351,10 @@ describe("camera-optics-card-editor", () => {
     expect(fullLayoutInputs[1]).toMatchObject({
       checked: false,
       value: "default-landscape-stage",
+    });
+    expect(fullLayoutInputs[2]).toMatchObject({
+      checked: false,
+      value: "default-landscape-extended-stage",
     });
     const mobileLayoutInputs = [
       ...(stageItem?.querySelectorAll<HTMLInputElement>(
@@ -387,47 +391,50 @@ describe("camera-optics-card-editor", () => {
     expect(stageItem?.textContent).not.toContain("Mobile Stage Layout");
   });
 
-  it("selects Landscape for the standard Full Stage while preserving the phone lineup", async () => {
-    const editor = document.createElement(
-      "camera-optics-card-editor",
-    ) as CardEditor;
-    const changed = vi.fn();
-    editor.addEventListener("config-changed", changed);
-    editor.setConfig({ type: CARD_TYPE });
-    document.body.append(editor);
-    await editor.updateComplete;
+  it.each(["default-landscape-stage", "default-landscape-extended-stage"])(
+    "selects %s for the standard Full Stage while preserving the phone lineup",
+    async (layoutId) => {
+      const editor = document.createElement(
+        "camera-optics-card-editor",
+      ) as CardEditor;
+      const changed = vi.fn();
+      editor.addEventListener("config-changed", changed);
+      editor.setConfig({ type: CARD_TYPE });
+      document.body.append(editor);
+      await editor.updateComplete;
 
-    const stageItem = await openEditorSection(editor, "stage-management");
-    const standard = stageItem.querySelector<HTMLInputElement>(
-      'input[value="default-stage"]',
-    )!;
-    const landscape = stageItem.querySelector<HTMLInputElement>(
-      'input[value="default-landscape-stage"]',
-    )!;
-    const phone = stageItem.querySelector<HTMLInputElement>(
-      'input[value="default-mobile-stage"]',
-    )!;
-    expect(standard.type).toBe("radio");
-    expect(landscape.name).toBe(standard.name);
-    expect(phone.name).not.toBe(standard.name);
-    landscape.click();
-    await editor.updateComplete;
+      const stageItem = await openEditorSection(editor, "stage-management");
+      const standard = stageItem.querySelector<HTMLInputElement>(
+        'input[value="default-stage"]',
+      )!;
+      const landscape = stageItem.querySelector<HTMLInputElement>(
+        `input[value="${layoutId}"]`,
+      )!;
+      const phone = stageItem.querySelector<HTMLInputElement>(
+        'input[value="default-mobile-stage"]',
+      )!;
+      expect(standard.type).toBe("radio");
+      expect(landscape.name).toBe(standard.name);
+      expect(phone.name).not.toBe(standard.name);
+      landscape.click();
+      await editor.updateComplete;
 
-    expect(standard.checked).toBe(false);
-    expect(landscape.checked).toBe(true);
-    expect(phone.checked).toBe(true);
-    expect(changed.mock.lastCall?.[0].detail.config.stage_flow).toEqual({
-      default: ["default-landscape-stage", "default-preview-stage"],
-      phone: ["default-mobile-stage", "default-preview-stage"],
-    });
+      expect(standard.checked).toBe(false);
+      expect(landscape.checked).toBe(true);
+      expect(phone.checked).toBe(true);
+      expect(changed.mock.lastCall?.[0].detail.config.stage_flow).toEqual({
+        default: [layoutId, "default-preview-stage"],
+        phone: ["default-mobile-stage", "default-preview-stage"],
+      });
 
-    standard.click();
-    await editor.updateComplete;
-    expect(standard.checked).toBe(true);
-    expect(landscape.checked).toBe(false);
-    expect(phone.checked).toBe(true);
-    expect(changed).toHaveBeenCalledOnce();
-  });
+      standard.click();
+      await editor.updateComplete;
+      expect(standard.checked).toBe(true);
+      expect(landscape.checked).toBe(false);
+      expect(phone.checked).toBe(true);
+      expect(changed).toHaveBeenCalledOnce();
+    },
+  );
 
   it("presents the minimal camera editor flow without stage lineups or unrelated settings", async () => {
     const editor = document.createElement(

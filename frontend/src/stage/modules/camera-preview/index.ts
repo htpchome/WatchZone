@@ -19,6 +19,7 @@ export interface CameraPreviewConfig extends Pick<
   | "start_alert_takeover_on"
 > {
   readonly targetModuleId?: string;
+  readonly defaultColumns?: number;
   readonly cameras: readonly CameraConfig[];
   readonly preview_page: PreviewPageConfig;
   readonly mobile_data_saving?: boolean;
@@ -36,8 +37,22 @@ export const moduleDefinition: ModuleDefinition<
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Camera Preview configuration must be an object.");
     const config = normalizeCardConfig(value);
-    const { targetModuleId } = value as { targetModuleId?: unknown };
+    const { targetModuleId, defaultColumns } = value as {
+      targetModuleId?: unknown;
+      defaultColumns?: unknown;
+    };
+    if (
+      defaultColumns !== undefined &&
+      (typeof defaultColumns !== "number" ||
+        !Number.isInteger(defaultColumns) ||
+        defaultColumns < 1 ||
+        defaultColumns > 8)
+    )
+      throw new Error(
+        "Camera Preview default columns must be between 1 and 8.",
+      );
     return Object.assign(config, {
+      defaultColumns,
       targetModuleId:
         typeof targetModuleId === "string" ? targetModuleId : undefined,
     });

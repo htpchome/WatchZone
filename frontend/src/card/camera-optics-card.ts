@@ -325,7 +325,7 @@ export class DashboardCard extends LitElement {
     return staticHtml`<div
       class="shell"
       data-stage-camera-column=${stageCatalog?.sideBySideCameraColumn(this._layoutRuntime.activeRoot) ?? nothing}
-      ?data-stage-embedded-preview=${stageCatalog?.hasEmbeddedPreview(this._layoutRuntime.activeRoot)}
+      data-stage-embedded-preview=${stageCatalog?.embeddedPreviewPlacement(this._layoutRuntime.activeRoot) ?? nothing}
       @${stagePreferredBlockSize}=${stageCatalog?.applyPreferredBlockSize}
       role="region"
       aria-label=${config.title}

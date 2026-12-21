@@ -30,12 +30,19 @@ export class PreviewGridController implements ReactiveController {
 
   public constructor(
     private readonly _host: HTMLElement & ReactiveControllerHost,
+    private readonly _defaultColumns?: () => number | undefined,
   ) {
     _host.addController(this);
   }
 
   public get columns(): number {
-    return this._choices.get(this.profile.key) ?? this.profile.defaultColumns;
+    return (
+      this._choices.get(this.profile.key) ??
+      Math.min(
+        this._defaultColumns?.() ?? this.profile.defaultColumns,
+        this.profile.maxColumns,
+      )
+    );
   }
 
   public setColumns(columns: number): void {

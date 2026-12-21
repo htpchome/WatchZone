@@ -1024,15 +1024,24 @@ function stackNavigationNode(node: StageStackNode): StageComponentNode {
 
 /** Stack sizing cannot impose an activity minimum on independent modules. */
 function gridRows(node: StageContainerNode): string {
-  const minimum = stageNodes(node.children).some(
-    (child) => child.kind === "stack" && child.presentation !== "carousel",
-  )
-    ? "var(--wzc-stage-flex-track-min,0px)"
-    : "0px";
   return node.rows
-    .map((size) =>
-      size === "content" ? "max-content" : `minmax(${minimum},1fr)`,
-    )
+    .map((size, index) => {
+      if (size === "content") return "max-content";
+      const row = index + 1;
+      const containsStack = node.children.some(
+        (placement) =>
+          !placement.surface &&
+          row >= placement.grid.row &&
+          row < placement.grid.row + placement.grid.rowSpan &&
+          stageNodes([placement]).some(
+            (child) =>
+              child.kind === "stack" && child.presentation !== "carousel",
+          ),
+      );
+      return containsStack
+        ? "minmax(var(--wzc-stage-flex-track-min,0px),1fr)"
+        : "minmax(0px,1fr)";
+    })
     .join(" ");
 }
 

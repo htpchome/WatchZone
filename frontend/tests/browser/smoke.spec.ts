@@ -13554,7 +13554,10 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const standardLayouts = stageManagement.locator(
     'input[data-stage-profile="default"]',
   );
-  await expect(standardLayouts).toHaveCount(2);
+  await expect(standardLayouts).toHaveCount(3);
+  await expect(
+    stageManagement.getByLabel("Landscape Extended", { exact: true }),
+  ).toBeEnabled();
   await expect(
     standardLayouts.and(
       stageManagement.locator('input[value="default-stage"]'),
@@ -13565,7 +13568,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).not.toBeChecked();
   await expect(stageManagement).toContainText("Default");
   const layoutThumbnails = stageManagement.locator(".stage-layout-thumbnail");
-  await expect(layoutThumbnails).toHaveCount(3);
+  await expect(layoutThumbnails).toHaveCount(4);
   await expect
     .poll(() =>
       layoutThumbnails.evaluateAll((images) =>

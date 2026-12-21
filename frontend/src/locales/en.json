@@ -102,6 +102,7 @@
   "editor.mobile_stage_layout": "Mobile Stage Layout",
   "editor.default_stage_layout": "Default",
   "editor.landscape_stage_layout": "Landscape",
+  "editor.landscape_extended_stage_layout": "Landscape Extended",
   "editor.future_stage_layout": "Future",
   "editor.live_media_player": "Live Media Player",
   "editor.overlay_buttons_position": "Live Media Player Overlay Buttons Position",

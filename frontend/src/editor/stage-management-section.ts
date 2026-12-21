@@ -4,6 +4,7 @@ import type { CardConfig } from "../core/config";
 import type { LocalizeFunction } from "../core/localization";
 import {
   DEFAULT_FULL_STAGE_ID,
+  DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID,
   DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
   type AvailableStageType,
@@ -18,6 +19,10 @@ const stageThumbnails: Readonly<Record<string, string | undefined>> = {
   ).href,
   [DEFAULT_MOBILE_FULL_STAGE_ID]: new URL(
     "./stage-thumbnails/mobile-1-128.svg?no-inline",
+    import.meta.url,
+  ).href,
+  [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: new URL(
+    "./stage-thumbnails/wide-view-extended-128.svg?no-inline",
     import.meta.url,
   ).href,
   [DEFAULT_LANDSCAPE_STAGE_ID]: new URL(
@@ -92,7 +97,9 @@ function renderStageLayoutOptions(
                 ? options.localize("editor.default_stage_layout")
                 : stage.id === DEFAULT_LANDSCAPE_STAGE_ID
                   ? options.localize("editor.landscape_stage_layout")
-                  : stage.name
+                  : stage.id === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID
+                    ? options.localize("editor.landscape_extended_stage_layout")
+                    : stage.name
             }</span
           >
           ${

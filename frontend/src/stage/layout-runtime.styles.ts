@@ -58,8 +58,7 @@ export const stageRuntimeStyles = css`
   .shell[data-stage-camera-column] > .stage-grid > [data-stage-activity],
   :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
     .shell[data-stage-embedded-preview]
-    > .stage-grid
-    > [data-stage-activity] {
+    [data-stage-activity] {
     ${boundedActivityStyles}
   }
 
@@ -83,8 +82,8 @@ export const stageRuntimeStyles = css`
       );
   }
 
-  .shell[data-stage-camera-column]
-    > .stage-grid:has(> [data-module-type="camera_preview"]) {
+  .shell[data-stage-camera-column][data-stage-embedded-preview="row"]
+    > .stage-grid {
     --wzc-stage-camera-preferred-width: calc(
       (200cqi - var(--wzc-stage-module-gap)) / 3
     );
@@ -134,8 +133,8 @@ export const stageRuntimeStyles = css`
   }
 
   :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
-    .shell[data-stage-camera-column]
-    > .stage-grid:has(> [data-module-type="camera_preview"]) {
+    .shell[data-stage-camera-column][data-stage-embedded-preview="row"]
+    > .stage-grid {
     --wzc-stage-row-reservation: min(
       var(--wzc-stage-preferred-row-size, var(--wzc-stage-flex-track-min)),
       45cqb
@@ -160,10 +159,39 @@ export const stageRuntimeStyles = css`
     );
   }
 
-  .shell[data-stage-camera-column]
-    > .stage-grid:has(> [data-module-type="camera_preview"])
+  .shell[data-stage-camera-column][data-stage-embedded-preview="row"]
+    > .stage-grid
     :is([data-module-type="camera"], [data-module-type="camera"] > *) {
     max-block-size: var(--wzc-camera-stage-max-block-size, none);
+  }
+
+  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
+    .shell[data-stage-embedded-preview="column"]
+    .stage-container:has(> [data-module-type="camera"]):has(
+      > [data-stage-activity]
+    ) {
+    container-type: size;
+    min-block-size: 0;
+  }
+
+  :host(:is(.height-mode-fit-viewport, .height-mode-fill-container))
+    .shell[data-stage-embedded-preview="column"]
+    .stage-container:has(> [data-stage-activity])
+    > [data-module-type="camera"] {
+    /* Give Activity room within the column and fit the Camera frame above it. */
+    --wzc-camera-stage-max-block-size: max(
+      0px,
+      100cqb - var(--wzc-camera-navigation-block-size) - 2 *
+        var(--wzc-stage-module-gap) - min(
+          40cqb,
+          var(--wzc-stage-flex-stack-min-block-size)
+        )
+    );
+    max-inline-size: calc(
+      var(--wzc-camera-stage-max-block-size) *
+        var(--wzc-camera-stage-aspect-ratio)
+    );
+    justify-self: center;
   }
 
   .stage-flex-module {

@@ -94,7 +94,10 @@ export class CameraPreviewModule extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public horizontalLights = false;
   public snapshotOnly = false;
-  private readonly _grid = new PreviewGridController(this);
+  private readonly _grid = new PreviewGridController(
+    this,
+    () => this.config.defaultColumns,
+  );
   private _groupMenuOpen = false;
   private readonly _toasts = new ToastManager(this);
   private readonly _groups = new PreviewGroupsController(this, () => {

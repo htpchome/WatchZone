@@ -14,6 +14,7 @@ import {
 import { normalizePlainText, sanitizePlainTextInput } from "./plain-text";
 import {
   DEFAULT_FULL_STAGE_ID,
+  DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID,
   DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
   DEFAULT_PREVIEW_STAGE_ID,
@@ -831,7 +832,8 @@ function normalizeStageFlowEntries(
     profile === "phone"
       ? selected === DEFAULT_MOBILE_FULL_STAGE_ID
       : selected === DEFAULT_FULL_STAGE_ID ||
-        selected === DEFAULT_LANDSCAPE_STAGE_ID;
+        selected === DEFAULT_LANDSCAPE_STAGE_ID ||
+        selected === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID;
   if (hasPreview) return [selected, DEFAULT_PREVIEW_STAGE_ID];
   if (ids.includes(DEFAULT_PREVIEW_STAGE_ID))
     throw new Error(`${APP_NAME} Preview requires a Full Stage layout.`);

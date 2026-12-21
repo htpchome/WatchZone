@@ -12,6 +12,7 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    reviewCount?: number;
     timezone?: string;
     missingFirst?: boolean;
     validateResume?: boolean;
@@ -293,6 +294,38 @@ export async function installPreview(
           if (message.type.startsWith("camera_optics/camera_groups/"))
             return { revision: 1 };
           if (message.type.endsWith("/dates")) return { dates: [] };
+          if (
+            message.type === "camera_optics/reviews/list" &&
+            options.reviewCount
+          ) {
+            const now = Math.floor(Date.now() / 1000);
+            return {
+              items: Array.from(
+                { length: options.reviewCount },
+                (_, index) => ({
+                  id: `preview-review-${index}`,
+                  camera: "preview_1",
+                  classification: "detection",
+                  start_time: now - 60 - index * 30,
+                  end_time: now - 50 - index * 30,
+                  media_start_time: now - 60 - index * 30,
+                  media_end_time: now - 50 - index * 30,
+                  labels: ["person"],
+                  sub_labels: [],
+                  zones: [],
+                  related_event_ids: [],
+                  playback_sources: [],
+                  preferred_transport: "file",
+                  thumbnail_url: null,
+                  snapshot_url: null,
+                  preview_url: null,
+                  clip_url: null,
+                  reviewed: false,
+                  revision: "1",
+                }),
+              ),
+            };
+          }
           if (message.type.endsWith("/list")) return { items: [] };
           return undefined;
         },

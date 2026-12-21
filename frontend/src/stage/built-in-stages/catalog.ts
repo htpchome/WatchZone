@@ -58,6 +58,7 @@ import summaryStageJson from "./default-summary.json";
 import previewStageJson from "./default-preview.json";
 import defaultStageJson from "./default.json";
 import landscapeStageJson from "./default-landscape.json";
+import landscapeExtendedStageJson from "./default-landscape-extended.json";
 import defaultMobileStageJson from "./default_mobile.json";
 import standardCameraStageJson from "./standard_camera.json";
 import minimalCameraStageJson from "./minimal_camera.json";
@@ -75,7 +76,7 @@ export interface BuiltInStageOption {
 
 export {
   applyPreferredBlockSize,
-  hasEmbeddedPreview,
+  embeddedPreviewPlacement,
   sideBySideCameraColumn,
 } from "../layout-composition";
 
@@ -123,6 +124,7 @@ const SUMMARY_STAGE_ID = summaryStageJson.id;
 const sourceTemplates = [
   validateStageDesign(defaultStageJson),
   validateStageDesign(landscapeStageJson),
+  validateStageDesign(landscapeExtendedStageJson),
   validateStageDesign(defaultMobileStageJson),
   validateStageDesign(previewStageJson),
   validateStageDesign(standardCameraStageJson),
