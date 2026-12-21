@@ -52,7 +52,9 @@ export class RecordedSnapshotPlayer extends LitElement {
     this._zoom.endStageResizeReturn();
   }
 
-  private readonly _backdrop = new MediaBackdropController();
+  private readonly _backdrop = new MediaBackdropController(() =>
+    this.closest("dialog"),
+  );
   private readonly _zoom = new ZoomController(this);
 
   public connectedCallback(): void {

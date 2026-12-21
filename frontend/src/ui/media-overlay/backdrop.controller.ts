@@ -36,6 +36,11 @@ export class MediaBackdropController implements EventListenerObject {
   private _frame?: number;
   private _lastSample = -Infinity;
 
+  // Top-layer players can observe visibility within their own scrolling dialog.
+  public constructor(
+    private readonly _intersectionRoot?: () => Element | null,
+  ) {}
+
   public attach(
     root?: ParentNode,
     source?: BackdropSource,
@@ -81,11 +86,14 @@ export class MediaBackdropController implements EventListenerObject {
     for (const event of this._video ? VIDEO_EVENTS : IMAGE_EVENTS)
       source.addEventListener(event, this);
     canvas.ownerDocument.addEventListener("visibilitychange", this);
-    const observer = new IntersectionObserver(([entry]) => {
-      if (this._observer !== observer) return;
-      this._visible = Boolean(entry?.isIntersecting);
-      this.refresh();
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (this._observer !== observer) return;
+        this._visible = Boolean(entry?.isIntersecting);
+        this.refresh();
+      },
+      { root: this._intersectionRoot?.() },
+    );
     this._observer = observer;
     observer.observe(canvas);
   }
@@ -163,6 +171,12 @@ export class MediaBackdropController implements EventListenerObject {
     if (!drawing) return;
     try {
       drawing.drawImage(source, 0, 0, width, height);
+      if (this._still) {
+        drawing.save();
+        drawing.globalAlpha = 0.32;
+        drawing.fillRect(0, 0, width, height);
+        drawing.restore();
+      }
       canvas.hidden = false;
     } catch {
       // The foreground can still play when the browser cannot sample a frame.

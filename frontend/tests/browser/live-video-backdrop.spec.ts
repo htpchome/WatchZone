@@ -187,6 +187,8 @@ test("combined A/B holds still backdrops and keeps B visible through full zoom",
   const group = page.locator(".swiper-slide-active wzc-camera-group-view");
   const feeds = group.locator(".feed");
   const [a, b] = [feeds.nth(0), feeds.nth(1)];
+  const aViewport = a.locator("wzc-camera-live .viewport");
+  const aForeground = aViewport.locator(".media-surface");
   const bViewport = b.locator("wzc-camera-live .viewport");
   const bVideo = bViewport.locator(".fallback-host:not(.candidate) video");
   const bBackdrop = bViewport.locator(".media-backdrop");
@@ -198,6 +200,8 @@ test("combined A/B holds still backdrops and keeps B visible through full zoom",
     await expect(bBackdrop).toBeVisible();
     await expect(bBackdrop).toHaveAttribute("data-media", "video");
     await expect(bBackdrop).toHaveCSS("filter", "none");
+    await expect(bBackdrop).toHaveCSS("opacity", "1");
+    await expect(bForeground).toHaveCSS("will-change", "auto");
     const drawCount = await bBackdrop.getAttribute("data-draws");
     const firstFrameTime = await bVideo.evaluate(
       (element) => (element as HTMLVideoElement).currentTime,
@@ -205,10 +209,7 @@ test("combined A/B holds still backdrops and keeps B visible through full zoom",
     await bViewport.press("Enter");
     for (let step = 0; step < 4; ++step) await bViewport.press("+");
     await expect(bForeground).toHaveAttribute("style", /scale\(3\)/);
-    await expect(a.locator(".media-surface")).toHaveAttribute(
-      "style",
-      /scale\(1\)/,
-    );
+    await expect(aForeground).toHaveAttribute("style", /scale\(1\)/);
     await expect
       .poll(() =>
         bVideo.evaluate((element) => (element as HTMLVideoElement).currentTime),
@@ -216,6 +217,11 @@ test("combined A/B holds still backdrops and keeps B visible through full zoom",
       .not.toBe(firstFrameTime);
     await expect(bBackdrop).toHaveAttribute("data-draws", drawCount!);
 
+    await aViewport.press("Enter");
+    await expect(aForeground).toHaveAttribute("style", /scale\(2\)/);
+    await aViewport.press("0");
+    await expect(aForeground).toHaveAttribute("style", /scale\(1\)/);
+    await expect(bForeground).toHaveAttribute("style", /scale\(3\)/);
     const screenshot = await bViewport.screenshot();
     const colors = await page.evaluate(async (picture) => {
       const image = new Image();

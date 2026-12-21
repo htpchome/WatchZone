@@ -45,14 +45,6 @@ export const cameraLiveViewStyles = css`
     box-shadow: var(--wzc-live-shadow, none);
   }
 
-  .viewport:has(> .media-backdrop[data-still]) {
-    isolation: isolate;
-  }
-
-  .media-backdrop[data-still] {
-    z-index: -1;
-  }
-
   .viewport:fullscreen,
   .viewport:-webkit-full-screen {
     position: fixed;
@@ -81,6 +73,10 @@ export const cameraLiveViewStyles = css`
 
   .media-surface.zoomable {
     will-change: transform;
+  }
+
+  .media-backdrop[data-still] + .media-surface.zoomable {
+    will-change: auto;
   }
 
   .media-surface.pannable {

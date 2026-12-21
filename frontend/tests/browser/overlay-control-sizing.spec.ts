@@ -219,13 +219,16 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     const iconBoxes = await Promise.all([
       slideshow.locator("svg").boundingBox(),
       takeover.locator("svg").boundingBox(),
-      picker.locator("svg").boundingBox(),
       ptz.locator("svg").boundingBox(),
     ]);
     for (const box of iconBoxes) {
       expect(box!.width).toBeCloseTo(iconBoxes[0]!.width, 2);
       expect(box!.height).toBeCloseTo(iconBoxes[0]!.height, 2);
     }
+    const chevron = (await picker.locator("svg").boundingBox())!;
+    const chevronSize = Math.min(1.125 * 14, iconBoxes[0]!.width);
+    expect(chevron.width).toBeCloseTo(chevronSize, 2);
+    expect(chevron.height).toBeCloseTo(chevronSize, 2);
     const [pickerBox, slideshowBox] = await Promise.all([
       picker.boundingBox(),
       slideshow.boundingBox(),

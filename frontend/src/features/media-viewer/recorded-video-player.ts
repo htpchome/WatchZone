@@ -220,7 +220,9 @@ export class RecordedVideoPlayer extends LitElement {
     this._emitSegmentState();
   };
 
-  private readonly _backdrop = new MediaBackdropController();
+  private readonly _backdrop = new MediaBackdropController(() =>
+    this.closest("dialog"),
+  );
   private _fullscreenActive = false;
   private _currentTime = 0;
   private _duration = 0;

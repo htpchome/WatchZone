@@ -70,6 +70,10 @@ export const cameraGroupViewStyles = css`
     container-type: size;
   }
 
+  .feeds:is(.side-by-side, .stacked) .feed {
+    contain: paint;
+  }
+
   .feed::after {
     position: absolute;
     z-index: 6;

@@ -7,6 +7,10 @@ async function install(page: Page, width: number) {
   await page.waitForFunction(() => customElements.get("camera-optics-card"));
   await installElementsDialogFixture(page);
   await page.evaluate(async () => {
+    const path = "/src/editor/camera-optics-card-editor.ts";
+    await import(path);
+  });
+  await page.evaluate(() => {
     class TargetPicker extends HTMLElement {
       showDialog(params: { apply(target: string): void }) {
         const root = this.attachShadow({ mode: "open" });
@@ -96,8 +100,6 @@ async function install(page: Page, width: number) {
           document.createElement("hui-service-button-element"),
       }),
     });
-    const path = "/src/editor/camera-optics-card-editor.ts";
-    await import(path);
     const editor = document.createElement(
       "camera-optics-card-editor",
     ) as HTMLElement & { setConfig(config: unknown): void; hass: unknown };

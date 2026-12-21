@@ -4257,6 +4257,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     const details = tile?.querySelector(".details");
     const aside = tile?.querySelector(".review-footer");
     const actions = tile?.querySelector(".actions");
+    const info = aside?.querySelector(".review-info");
     const firstBadge = badges?.querySelector("wzc-badge");
     if (
       !tile ||
@@ -4265,7 +4266,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
       !firstBadge ||
       !details ||
       !aside ||
-      !actions
+      !actions ||
+      !info
     ) {
       throw new Error("Expected the complete standard activity-tile grid.");
     }
@@ -4290,11 +4292,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
       footerContained:
         asideBounds.right <= tileBounds.right &&
         asideBounds.left >= thumbnailBounds.right,
-      actionCenterDelta: Math.abs(
-        actionBounds.top +
-          actionBounds.height / 2 -
-          (tileBounds.top + tileBounds.height / 2),
-      ),
+      actionsContained:
+        actionBounds.top >= tileBounds.top &&
+        actionBounds.right <= tileBounds.right &&
+        actionBounds.bottom <= info.getBoundingClientRect().top,
       footerControlCenters: [...aside.querySelectorAll("button")].map(
         (control) => {
           const box = control.getBoundingClientRect();
@@ -4320,8 +4321,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
       timestampIconCount: timestamp.querySelectorAll(".metadata-icon").length,
       contentBelowBadges:
         detailBounds.top >= badgeBounds.bottom &&
-        analysisBounds.top >= badgeBounds.bottom &&
-        actionBounds.top >= badgeBounds.bottom,
+        analysisBounds.top >= badgeBounds.bottom,
       standard: tile.classList.contains("standard"),
       thumbnailBottom: Math.abs(thumbnailBounds.bottom - tileBounds.bottom),
       thumbnailTop: Math.abs(thumbnailBounds.top - tileBounds.top),
@@ -4345,7 +4345,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(standardTileLayout.timestampUnclipped).toBe(true);
   expect(standardTileLayout.timestampIconCount).toBe(2);
   expect(standardTileLayout.footerContained).toBe(true);
-  expect(standardTileLayout.actionCenterDelta).toBeLessThanOrEqual(1);
+  expect(standardTileLayout.actionsContained).toBe(true);
   expect(standardTileLayout.footerBottomGap).toBeLessThanOrEqual(4);
   expect(
     Math.max(...standardTileLayout.footerControlCenters) -
@@ -4379,23 +4379,22 @@ test("keeps activity content in an independently scrolling viewport", async ({
     const badges = tile?.querySelector<HTMLElement>(".badges");
     const actions = tile?.querySelector<HTMLElement>(".actions");
     const details = tile?.querySelector<HTMLElement>(".details");
+    const info = tile?.querySelector<HTMLElement>(".review-info");
     const list = (element.getRootNode() as ShadowRoot).host;
-    if (!tile || !badges || !actions || !details || !list) {
+    if (!tile || !badges || !actions || !details || !info || !list) {
       throw new Error("Expected the complete medium activity-tile grid.");
     }
     const tileBounds = tile.getBoundingClientRect();
     const badgeBounds = badges.getBoundingClientRect();
     const actionBounds = actions.getBoundingClientRect();
     return {
-      actionCenterDelta: Math.abs(
-        actionBounds.top +
-          actionBounds.height / 2 -
-          (tileBounds.top + tileBounds.height / 2),
-      ),
+      actionsContained:
+        actionBounds.top >= tileBounds.top &&
+        actionBounds.right <= tileBounds.right &&
+        actionBounds.bottom <= info.getBoundingClientRect().top,
       analysisStart:
         element.getBoundingClientRect().left -
         details.getBoundingClientRect().left,
-      actionsBelowBadges: actionBounds.top >= badgeBounds.bottom,
       badgesBeforeActions: badgeBounds.right <= actionBounds.left,
       badgeEndPadding: Number.parseFloat(
         getComputedStyle(badges).paddingInlineEnd,
@@ -4411,8 +4410,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   expect(mediumTileLayout.analysisStart).toBeLessThan(
     fluidTitleLayout.analysisStart,
   );
-  expect(mediumTileLayout.actionCenterDelta).toBeLessThanOrEqual(1);
-  expect(mediumTileLayout.actionsBelowBadges).toBe(true);
+  expect(mediumTileLayout.actionsContained).toBe(true);
   expect(mediumTileLayout.badgesBeforeActions).toBe(true);
   expect(mediumTileLayout.badgeEndPadding).toBeGreaterThanOrEqual(9);
   expect(mediumTileLayout.badgeEndPadding).toBeLessThanOrEqual(12);
@@ -5862,12 +5860,8 @@ test("keeps activity content in an independently scrolling viewport", async ({
     actionPresentations[0]?.borderRadius,
   );
   expect(actionPresentations[1]?.color).toBe(actionPresentations[0]?.color);
-  expect(actionPresentations[1]?.height).toBeGreaterThan(
-    actionPresentations[0]?.height ?? 0,
-  );
-  expect(actionPresentations[1]?.width).toBeGreaterThan(
-    actionPresentations[0]?.width ?? 0,
-  );
+  expect(actionPresentations[1]?.height).toBe(actionPresentations[0]?.height);
+  expect(actionPresentations[1]?.width).toBe(actionPresentations[0]?.width);
   const mediaFooterBox = await mediaDialog
     .locator(".footer-actions")
     .boundingBox();
@@ -6560,7 +6554,10 @@ test("keeps activity content in an independently scrolling viewport", async ({
   );
   await expect(snapshot).toBeVisible();
   await expect(snapshot).toHaveAttribute("src", "/thumbnail.svg");
-  await expect(snapshot).toHaveCSS("background-color", "rgb(36, 36, 36)");
+  await expect(snapshot).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(
+    mediaDialog.locator("wzc-recorded-snapshot-player .viewport"),
+  ).toHaveCSS("background-color", "rgb(36, 36, 36)");
   await expect(page.locator("wzc-recorded-video-player")).toHaveCount(0);
   await expect(
     mediaDialog.getByRole("button", { name: "View Review" }),

@@ -10,8 +10,12 @@ async function setup(
   await page.setViewportSize({ width, height: 950 });
   await page.goto("/");
   await page.waitForFunction(() => customElements.get("camera-optics-card"));
+  await page.evaluate(async () => {
+    const path = "/src/editor/camera-optics-card-editor.ts";
+    await import(path);
+  });
   await page.evaluate(
-    async ({ supported, stage, zoom }) => {
+    ({ supported, stage, zoom }) => {
       if (!customElements.get("ha-switch"))
         customElements.define(
           "ha-switch",
@@ -46,8 +50,6 @@ async function setup(
             }
           },
         );
-      const path = "/src/editor/camera-optics-card-editor.ts";
-      await import(path);
       const baseline = {
         type: "custom:camera-optics-card",
         stage_type: stage,
