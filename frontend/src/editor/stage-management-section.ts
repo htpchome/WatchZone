@@ -8,6 +8,7 @@ import {
   DEFAULT_LANDSCAPE_STAGE_ID,
   DEFAULT_MOBILE_FULL_STAGE_ID,
   MOBILE_CAMERA_SWITCHER_STAGE_ID,
+  isReversibleStageLayout,
   type AvailableStageType,
   type ConfiguredStageFlow,
 } from "../core/stage";
@@ -15,23 +16,23 @@ import { builtInStageOptions } from "../stage/built-in-stages/catalog";
 
 const stageThumbnails: Readonly<Record<string, string | undefined>> = {
   [DEFAULT_FULL_STAGE_ID]: new URL(
-    "./stage-thumbnails/default-128.svg?no-inline",
+    "./stage-thumbnails/default-106.svg?no-inline",
     import.meta.url,
   ).href,
   [DEFAULT_MOBILE_FULL_STAGE_ID]: new URL(
-    "./stage-thumbnails/mobile-1-128.svg?no-inline",
+    "./stage-thumbnails/mobile-1-106.svg?no-inline",
     import.meta.url,
   ).href,
   [MOBILE_CAMERA_SWITCHER_STAGE_ID]: new URL(
-    "./stage-thumbnails/mobile-2-128.svg?no-inline",
+    "./stage-thumbnails/mobile-2-106.svg?no-inline",
     import.meta.url,
   ).href,
   [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: new URL(
-    "./stage-thumbnails/wide-view-extended-128.svg?no-inline",
+    "./stage-thumbnails/wide-view-extended-106.svg?no-inline",
     import.meta.url,
   ).href,
   [DEFAULT_LANDSCAPE_STAGE_ID]: new URL(
-    "./stage-thumbnails/wide-view-128.svg?no-inline",
+    "./stage-thumbnails/wide-view-106.svg?no-inline",
     import.meta.url,
   ).href,
 };
@@ -40,6 +41,7 @@ interface StageManagementOptions {
   readonly config?: CardConfig;
   readonly localize: LocalizeFunction;
   readonly onStageLayoutChange: (event: Event) => void;
+  readonly onStageLayoutReverse: (event: Event) => void;
   readonly onStageTypeChange: (event: Event) => void;
 }
 
@@ -83,42 +85,65 @@ function renderStageLayoutOptions(
     <div class="stage-layout-options">
       ${builtInStageOptions(stageType, profile).map((stage) => {
         const thumbnail = stageThumbnails[stage.id];
-        return html`<label
+        const label =
+          stage.name === "Default"
+            ? options.localize("editor.default_stage_layout")
+            : stage.id === DEFAULT_LANDSCAPE_STAGE_ID
+              ? options.localize("editor.landscape_stage_layout")
+              : stage.id === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID
+                ? options.localize("editor.landscape_extended_stage_layout")
+                : stage.id === MOBILE_CAMERA_SWITCHER_STAGE_ID
+                  ? options.localize("editor.camera_switcher_stage_layout")
+                  : stage.name;
+        const reversible = isReversibleStageLayout(stage.id);
+        const reversed =
+          options.config?.reversed_stage_layouts?.includes(stage.id) ?? false;
+        return html`<div
           class=${`stage-layout-option${
             selected === stage.id ? " selected" : ""
           }`}
         >
-          <input
-            type="radio"
-            name=${name}
-            data-stage-profile=${profile}
-            value=${stage.id}
-            .checked=${selected === stage.id}
-            @change=${options.onStageLayoutChange}
-          />
-          <span
-            >${
-              stage.name === "Default"
-                ? options.localize("editor.default_stage_layout")
-                : stage.id === DEFAULT_LANDSCAPE_STAGE_ID
-                  ? options.localize("editor.landscape_stage_layout")
-                  : stage.id === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID
-                    ? options.localize("editor.landscape_extended_stage_layout")
-                    : stage.id === MOBILE_CAMERA_SWITCHER_STAGE_ID
-                      ? options.localize("editor.camera_switcher_stage_layout")
-                      : stage.name
-            }</span
-          >
+          <label class="stage-layout-choice">
+            <input
+              type="radio"
+              name=${name}
+              data-stage-profile=${profile}
+              value=${stage.id}
+              .checked=${selected === stage.id}
+              @change=${options.onStageLayoutChange}
+            />
+            <span>${label}</span>
+            ${
+              thumbnail
+                ? html`<img
+                    class="stage-layout-thumbnail"
+                    ?data-reversed=${reversed}
+                    src=${thumbnail}
+                    alt=""
+                  />`
+                : null
+            }
+          </label>
           ${
-            thumbnail
-              ? html`<img
-                  class="stage-layout-thumbnail"
-                  src=${thumbnail}
-                  alt=""
-                />`
+            reversible
+              ? html`<label class="stage-layout-reverse">
+                  <input
+                    type="checkbox"
+                    value=${stage.id}
+                    .checked=${reversed}
+                    aria-label=${options.localize(
+                      "editor.reverse_stage_layout",
+                      {
+                        layout: label,
+                      },
+                    )}
+                    @change=${options.onStageLayoutReverse}
+                  />
+                  <span>${options.localize("editor.reverse_layout")}</span>
+                </label>`
               : null
           }
-        </label>`;
+        </div>`;
       })}
       <label class="stage-layout-option disabled">
         <input type="radio" name=${name} disabled />

@@ -13617,25 +13617,44 @@ test("editor uses exclusive accordions and shared draft status", async ({
       ),
     )
     .toBe(true);
-  const mobileLayout = stageManagement.locator(
-    'label:has(input[value="default-mobile-stage"]) .stage-layout-thumbnail',
-  );
-  const mobileThumbnail = await mobileLayout.evaluate((image) => {
-    const { width, height } = image.getBoundingClientRect();
-    return { width, height, aspectRatio: width / height };
+  expect(
+    await layoutThumbnails.evaluateAll((images) =>
+      images.map((image) => {
+        const { naturalWidth, naturalHeight } = image as HTMLImageElement;
+        return [
+          naturalWidth,
+          naturalHeight,
+          image.getBoundingClientRect().height,
+        ];
+      }),
+    ),
+  ).toEqual([
+    [103, 106, 106],
+    [198, 106, 106],
+    [198, 106, 106],
+    [60, 106, 106],
+    [60, 106, 106],
+  ]);
+  const reverseLandscape = stageManagement.getByRole("checkbox", {
+    name: "Reverse Landscape",
+    exact: true,
   });
-  const standardThumbnail = (await layoutThumbnails.first().boundingBox())!;
-  expect(mobileThumbnail.aspectRatio).toBeCloseTo(128 / 223.75, 2);
-  expect(mobileThumbnail.width).toBeLessThan(standardThumbnail.width);
-  expect(mobileThumbnail.height).toBeGreaterThan(standardThumbnail.height);
+  const reverseExtended = stageManagement.getByRole("checkbox", {
+    name: "Reverse Landscape Extended",
+  });
+  await expect(stageManagement.getByRole("checkbox")).toHaveCount(2);
+  await reverseLandscape.check();
+  await expect(layoutThumbnails.nth(1)).toHaveCSS("scale", "-1 1");
+  await expect(reverseExtended).not.toBeChecked();
+  await reverseExtended.check();
+  await expect(layoutThumbnails.nth(2)).toHaveCSS("scale", "-1 1");
+  await expect(layoutThumbnails.nth(1)).toHaveCSS("scale", "-1 1");
+  await expect(standardLayouts.first()).toBeChecked();
+  await reverseLandscape.uncheck();
+  await reverseExtended.uncheck();
   await expect(
     stageManagement.getByLabel("Top Bar", { exact: true }),
   ).toBeEnabled();
-  const switcherThumbnail = (await stageManagement
-    .locator('label:has(input[value="default-mobile-switcher-stage"]) img')
-    .boundingBox())!;
-  expect(switcherThumbnail.width).toBeCloseTo(mobileThumbnail.width, 2);
-  expect(switcherThumbnail.height).toBeCloseTo(mobileThumbnail.height, 2);
   await generalSettings.locator("summary").click();
   const integrationSettings = generalSettings.getByRole("region", {
     name: "Integration settings",

@@ -2,6 +2,44 @@ import { expect, test } from "@playwright/test";
 import type { RecordedMediaRequest } from "../../src/core/recorded-media";
 import { installPreview } from "./preview-fixture";
 
+for (const id of [
+  "default-landscape-stage",
+  "default-landscape-extended-stage",
+]) {
+  test(`Reverse swaps the top-level columns of ${id}`, async ({ page }) => {
+    await installPreview(page, 1440, false, 1080, {
+      stageFlow: { default: [id], phone: ["default-mobile-stage"] },
+      reversedStageLayouts: [id],
+    });
+    const stage = page.locator(`[data-stage-design="wzc:${id}"]`);
+    const camera = stage.locator('[data-module-type="camera"]');
+    const activity = stage.locator('[data-layout-node$="activity-surface"]');
+    const preview = stage.locator('[data-module-type="camera_preview"]');
+    await expect(camera).toBeVisible();
+    await expect(activity).toBeVisible();
+    await expect(preview).toBeVisible();
+    const [cameraBox, activityBox, previewBox, stageBox] = await Promise.all(
+      [camera, activity, preview, stage].map((locator) =>
+        locator.boundingBox(),
+      ),
+    );
+    expect(cameraBox!.width / cameraBox!.height).toBeCloseTo(16 / 9, 2);
+    if (id === "default-landscape-stage") {
+      expect(activityBox!.x + activityBox!.width).toBeLessThanOrEqual(
+        cameraBox!.x,
+      );
+      expect(previewBox!.width).toBeCloseTo(stageBox!.width, 0);
+      expect(previewBox!.y).toBeGreaterThan(cameraBox!.y + cameraBox!.height);
+    } else {
+      expect(previewBox!.x + previewBox!.width).toBeLessThanOrEqual(
+        cameraBox!.x,
+      );
+      expect(activityBox!.x).toBeCloseTo(cameraBox!.x, 0);
+      expect(activityBox!.y).toBeGreaterThan(cameraBox!.y + cameraBox!.height);
+    }
+  });
+}
+
 test("Landscape camera pull-down keeps the handle at the camera edge", async ({
   page,
 }) => {

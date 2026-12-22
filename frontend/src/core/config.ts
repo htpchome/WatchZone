@@ -20,6 +20,7 @@ import {
   MOBILE_CAMERA_SWITCHER_STAGE_ID,
   DEFAULT_PREVIEW_STAGE_ID,
   defaultStageFlow,
+  isReversibleStageLayout,
   type AvailableStageType,
   type ConfiguredStageFlow,
 } from "./stage";
@@ -209,6 +210,7 @@ export interface CardConfig {
   readonly slide_advance_time: SlideAdvanceSeconds;
   readonly start_alert_takeover_on: boolean;
   readonly stage_flow: ConfiguredStageFlow;
+  readonly reversed_stage_layouts?: readonly string[];
   readonly stage_type: AvailableStageType;
   readonly tap_action: HomeAssistantActionConfig;
   readonly hold_action: HomeAssistantActionConfig;
@@ -307,6 +309,9 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     cameras,
     preview_page: normalizePreviewPageConfig(source.preview_page),
     stage_flow: stageFlow,
+    reversed_stage_layouts: normalizeReversedStageLayouts(
+      source.reversed_stage_layouts,
+    ),
     stage_type: stageType,
     tap_action: tapAction,
     hold_action: holdAction,
@@ -809,6 +814,18 @@ function normalizeStageFlow(
     default: normalizeStageFlowEntries(source.default, "default"),
     phone: normalizeStageFlowEntries(source.phone, "phone"),
   };
+}
+
+function normalizeReversedStageLayouts(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !Array.isArray(value) ||
+    !value.every((id) => typeof id === "string" && isReversibleStageLayout(id))
+  )
+    throw new Error(
+      `${APP_NAME} reversed_stage_layouts must contain Landscape stage IDs.`,
+    );
+  return value.length ? [...new Set<string>(value)].sort() : undefined;
 }
 
 function normalizeStageFlowEntries(

@@ -161,7 +161,16 @@ export function createBuiltInStageSet(
 ): BuiltInStageSet {
   const designs = namespacedTemplates
     .filter((template) => template.stageType === config.stage_type)
-    .map((template) => hydrateTemplate(template, config, client));
+    .map((template) =>
+      hydrateTemplate(
+        template,
+        config,
+        client,
+        config.reversed_stage_layouts?.some(
+          (id) => namespacedId(id) === template.id,
+        ) ?? false,
+      ),
+    );
   const runtimeFlow = (ids: readonly string[]) =>
     (ids.includes(DEFAULT_PREVIEW_STAGE_ID)
       ? [...ids, SUMMARY_STAGE_ID]
@@ -227,11 +236,7 @@ function namespaceTemplate(template: StageDesignDocument): StageDesignDocument {
         ...variant.root,
         children: variant.root.children
           .map(namespacePlacement)
-          .sort(
-            (left, right) =>
-              left.grid.row - right.grid.row ||
-              left.grid.column - right.grid.column,
-          ),
+          .sort(comparePlacementOrder),
         id: namespacedId(variant.root.id),
       },
     })),
@@ -304,6 +309,7 @@ function hydrateTemplate(
   template: StageDesignDocument,
   config: CardConfig,
   client: Pick<ClientProfile, "isPhone" | "isCompanionApp">,
+  reverse: boolean,
 ): StageDesignDocument {
   return {
     ...template,
@@ -323,7 +329,22 @@ function hydrateTemplate(
             config.cameras.length === 0
               ? layout.root.rows.slice(0, 2)
               : layout.root.rows,
-          children: layout.root.children.flatMap((placement) => {
+          children: (reverse && name === "default"
+            ? layout.root.children
+                .map((placement) => ({
+                  ...placement,
+                  grid: {
+                    ...placement.grid,
+                    column:
+                      layout.root.columns +
+                      2 -
+                      placement.grid.column -
+                      placement.grid.columnSpan,
+                  },
+                }))
+                .sort(comparePlacementOrder)
+            : layout.root.children
+          ).flatMap((placement) => {
             const node = hydratePlacementNode(placement.node, config);
             if (
               node?.kind === "module" &&
@@ -345,6 +366,13 @@ function hydrateTemplate(
       };
     }),
   };
+}
+
+function comparePlacementOrder(
+  left: StagePlacement,
+  right: StagePlacement,
+): number {
+  return left.grid.row - right.grid.row || left.grid.column - right.grid.column;
 }
 
 /** Only Companion phones retain Talk over the two-column mobile camera. */

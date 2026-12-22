@@ -11,6 +11,13 @@ export const DEFAULT_MINIMAL_CAMERA_STAGE_ID = "minimal-camera-stage";
 export type StageType = "camera_only" | "full" | "minimal_camera_only";
 export type AvailableStageType = StageType;
 
+export function isReversibleStageLayout(id: string): boolean {
+  return (
+    id === DEFAULT_LANDSCAPE_STAGE_ID ||
+    id === DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID
+  );
+}
+
 export interface ConfiguredStageFlow {
   readonly default: readonly string[];
   readonly phone: readonly string[];

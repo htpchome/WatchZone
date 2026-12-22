@@ -953,7 +953,7 @@ export class CameraModule extends LitElement {
       mode === "combined"
         ? item.cameras.map(({ entityId }) => entityId)
         : [this._selectedEntityId(item)];
-    return entityIds.every((entityId) => {
+    return entityIds.some((entityId) => {
       if (this.hass && !this.hass.states[entityId]) return false;
       const snapshot = this._slideshowRuntime.get(entityId)?.snapshot;
       // Wait for runtime state before visiting a camera whose suspension is unknown.

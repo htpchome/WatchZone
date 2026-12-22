@@ -103,6 +103,8 @@
   "editor.default_stage_layout": "Default",
   "editor.landscape_stage_layout": "Landscape",
   "editor.landscape_extended_stage_layout": "Landscape Extended",
+  "editor.reverse_layout": "Reverse",
+  "editor.reverse_stage_layout": "Reverse {layout}",
   "editor.camera_switcher_stage_layout": "Top Bar",
   "editor.future_stage_layout": "Future",
   "editor.live_media_player": "Live Media Player",

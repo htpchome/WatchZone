@@ -23,6 +23,7 @@ export async function installPreview(
     cameraGroups?: readonly string[] | null;
     previewSettings?: Partial<PreviewPageConfig>;
     stageFlow?: ConfiguredStageFlow;
+    reversedStageLayouts?: readonly string[];
     beforeConfigure?: (page: Page) => Promise<void>;
   } = {},
 ) {
@@ -345,6 +346,7 @@ export async function installPreview(
         card_height_mode_phone: "fit_viewport",
         cameras,
         ...(options.stageFlow ? { stage_flow: options.stageFlow } : {}),
+        reversed_stage_layouts: options.reversedStageLayouts,
         preview_page: {
           ...options.previewSettings,
           ...(options.cameraGroups !== undefined

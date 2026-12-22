@@ -56,7 +56,7 @@ import { LocalizationController } from "../core/localization";
 import { sanitizePlainTextInput } from "../core/plain-text";
 import { ThemeProfileController } from "../core/theme-profile";
 import { toYamlCardConfig, type YamlCardConfig } from "../core/yaml-config";
-import { defaultStageFlow } from "../core/stage";
+import { defaultStageFlow, isReversibleStageLayout } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
 import { renderIcon } from "../ui/icons";
@@ -440,6 +440,7 @@ export class CardEditor extends LitElement {
               config: this._config,
               localize: this._localization.localize,
               onStageLayoutChange: this._handleStageLayoutChange,
+              onStageLayoutReverse: this._handleStageLayoutReverse,
               onStageTypeChange: this._handleStageTypeChange,
             }),
           )}
@@ -2277,6 +2278,22 @@ export class CardEditor extends LitElement {
       normalizeCardConfig({
         ...this._config,
         stage_flow: { ...this._config.stage_flow, [profile]: [input.value] },
+      }),
+      true,
+    );
+  };
+
+  private readonly _handleStageLayoutReverse = (event: Event): void => {
+    if (!this._config) return;
+    const input = event.currentTarget as HTMLInputElement;
+    if (!isReversibleStageLayout(input.value)) return;
+    const layouts = new Set(this._config.reversed_stage_layouts);
+    if (input.checked) layouts.add(input.value);
+    else layouts.delete(input.value);
+    this._applyDraft(
+      normalizeCardConfig({
+        ...this._config,
+        reversed_stage_layouts: [...layouts],
       }),
       true,
     );

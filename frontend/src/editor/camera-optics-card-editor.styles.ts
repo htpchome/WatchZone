@@ -329,16 +329,33 @@ export const cardEditorStyles = css`
 
   .stage-layout-thumbnail {
     grid-column: 1 / -1;
-    inline-size: 11.5rem;
+    inline-size: auto;
     max-inline-size: 100%;
-    block-size: 9rem;
+    block-size: 106px;
     object-fit: contain;
+    justify-self: center;
   }
 
-  .stage-layout-setting[data-stage-profile="phone"] .stage-layout-thumbnail {
-    inline-size: auto;
-    block-size: 12rem;
-    justify-self: center;
+  .stage-layout-thumbnail[data-reversed] {
+    scale: -1 1;
+  }
+
+  .stage-layout-choice {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: inherit;
+    cursor: inherit;
+  }
+
+  .stage-layout-reverse {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-self: end;
+    gap: 0.35rem;
+    cursor: inherit;
   }
 
   .stage-layout-option.selected {
