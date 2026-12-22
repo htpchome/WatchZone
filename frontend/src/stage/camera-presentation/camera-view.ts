@@ -112,7 +112,7 @@ export class CameraView extends LitElement {
       } => ({
         fallback: this._session.fallbackVideo,
         selected: this._session.selected,
-        webRtc: this._presentation?.webRtcVideo,
+        webRtc: this._session.webRtcVideo,
       }),
       getAutoplayWarning: () => this.localize("camera.autoplay_blocked"),
       showWarning: (message, key) => this._toasts.warning(message, { key }),

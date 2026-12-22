@@ -53,7 +53,7 @@ import {
 import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
-import { canAttachLiveVideo } from "./session.controller";
+import { canAttachLiveVideo, WebRtcVideoAttachment } from "./video-attachment";
 import type { LiveStreamSelection } from "../../../ui/live-stream-picker";
 import {
   renderCameraMissingPresentation,
@@ -151,6 +151,7 @@ export class CameraLivePresentation extends LitElement {
 
   private _activeVideo?: HTMLVideoElement;
   private _attachedWebRtcVideo?: HTMLVideoElement;
+  private readonly _webRtcAttachment = new WebRtcVideoAttachment();
   private _disconnectGeneration = 0;
   private _posterDimensions?: MediaDimensions;
   private _posterFailed = false;
@@ -326,6 +327,7 @@ export class CameraLivePresentation extends LitElement {
       if (this.isConnected || generation !== this._disconnectGeneration) return;
       this._cancelWebRtcAdvanceObserver();
       this._detachWebRtcVideo();
+      this._webRtcAttachment.release();
       this._setActiveVideo(undefined);
       this._backdrop.attach();
     });
@@ -491,7 +493,6 @@ export class CameraLivePresentation extends LitElement {
       );
     }
     this._syncWebRtcVideo();
-    const webRtcVideo = this.webRtcVideo;
     const hlsHost =
       this.renderRoot.querySelector<HTMLElement>(".fallback-host");
     if (
@@ -514,7 +515,7 @@ export class CameraLivePresentation extends LitElement {
       this.selected === "fallback"
         ? this.fallbackVideo
         : this.selected === "webrtc"
-          ? webRtcVideo
+          ? this._attachedWebRtcVideo
           : undefined,
     );
     this._backdrop.attach(
@@ -628,14 +629,18 @@ export class CameraLivePresentation extends LitElement {
   }
 
   private _syncWebRtcVideo(): void {
-    const video = this.webRtcMedia;
+    const host = this.renderRoot.querySelector<HTMLElement>(".webrtc-host");
+    const video = this._webRtcAttachment.resolve(
+      this.webRtcMedia,
+      this.webRtcStream,
+      host,
+    );
     if (this._attachedWebRtcVideo !== video) {
       this._detachWebRtcVideo();
       this._attachedWebRtcVideo = video;
       video?.addEventListener("loadeddata", this._handleWebRtcMediaReady);
     }
-    const host = this.renderRoot.querySelector<HTMLElement>(".webrtc-host");
-    if (!video || !host || !canAttachLiveVideo(video, host)) return;
+    if (!video || !host) return;
     video.className =
       this.selected === "webrtc" ? "webrtc" : "webrtc candidate";
     video.autoplay = true;
@@ -647,14 +652,18 @@ export class CameraLivePresentation extends LitElement {
       this.selected === "webrtc" ? "false" : "true",
     );
     suppressNativePictureInPicture(video);
-    setMediaElementMuted(video, this.selected === "webrtc" ? this.muted : true);
+    const retainedPlayer = video === this.webRtcMedia;
+    setMediaElementMuted(
+      video,
+      !(retainedPlayer && this.selected === "webrtc") || this.muted,
+    );
     if (video.parentElement !== host) {
       host.append(video);
       if (this.webRtcStream) {
         this._emitMediaAttached(video);
       }
     }
-    if (this.webRtcStream && !this._webRtcAdvanceCleanup) {
+    if (retainedPlayer && this.webRtcStream && !this._webRtcAdvanceCleanup) {
       this._webRtcAdvanceCleanup = observeMediaElementAdvance(
         video,
         () => {
@@ -732,7 +741,10 @@ export class CameraLivePresentation extends LitElement {
     if (!host || !canAttachLiveVideo(video, host)) return;
     host.append(video);
     refreshNativePictureInPictureSuppression(video);
-    setMediaElementMuted(video, this.muted);
+    setMediaElementMuted(
+      video,
+      this.muted || (this.selected === "webrtc" && video !== this.webRtcMedia),
+    );
     void playMediaElement(video).catch(() => undefined);
     if (this.selected === "webrtc" && this.webRtcStream) {
       this._cancelWebRtcAdvanceObserver();

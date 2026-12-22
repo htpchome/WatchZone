@@ -95,6 +95,7 @@ describe("camera presentation retention", () => {
     removeTestMediaSessionManager();
     document.body.replaceChildren();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("keeps published live audio controls independent from visible recorded media controls", async () => {
@@ -562,7 +563,15 @@ describe("camera presentation retention", () => {
     "keeps shared WebRTC attached after previous consumer %s changes",
     async (change) => {
       vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-      const stream = { getTracks: () => [] } as unknown as MediaStream;
+      const track = {} as MediaStreamTrack;
+      class TestMediaStream {
+        public constructor(private readonly tracks: MediaStreamTrack[]) {}
+        public getVideoTracks(): MediaStreamTrack[] {
+          return this.tracks;
+        }
+      }
+      vi.stubGlobal("MediaStream", TestMediaStream);
+      const stream = new MediaStream([track]);
       const video = document.createElement("video");
       video.srcObject = stream;
       const factory = vi.fn<ConnectionFactory>(async () => ({
@@ -589,13 +598,22 @@ describe("camera presentation retention", () => {
       );
       const current = createLiveView(api);
       document.body.append(current);
-      await vi.waitFor(() =>
-        expect(
-          presentation(current)?.shadowRoot?.querySelector(
+      const mirror = await vi.waitFor(() => {
+        const attached =
+          presentation(current)?.shadowRoot?.querySelector<HTMLVideoElement>(
             ".webrtc-host video",
-          ),
-        ).toBe(video),
-      );
+          );
+        expect(attached).toBeDefined();
+        return attached!;
+      });
+      expect(mirror).not.toBe(video);
+      expect(mirror.muted).toBe(true);
+      expect((mirror.srcObject as MediaStream).getVideoTracks()).toEqual([
+        track,
+      ]);
+      expect(
+        presentation(first)?.shadowRoot?.querySelector(".webrtc-host video"),
+      ).toBe(video);
       if (change === "inactive") {
         first.active = false;
         first.connect = false;
@@ -605,9 +623,14 @@ describe("camera presentation retention", () => {
       await current.updateComplete;
       await presentation(current)?.updateComplete;
       expect(presentation(current)?.selected).toBe("webrtc");
-      expect(
-        presentation(current)?.shadowRoot?.querySelector(".webrtc-host video"),
-      ).toBe(video);
+      await vi.waitFor(() =>
+        expect(
+          presentation(current)?.shadowRoot?.querySelector(
+            ".webrtc-host video",
+          ),
+        ).toBe(video),
+      );
+      expect(mirror.srcObject).toBeNull();
       expect(video.isConnected).toBe(true);
       expect(factory).toHaveBeenCalledOnce();
     },

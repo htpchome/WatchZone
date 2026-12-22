@@ -42,10 +42,8 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { CameraAudioController } from "../../camera-presentation/live/audio.controller";
-import {
-  CameraLiveSessionController,
-  canAttachLiveVideo,
-} from "../../camera-presentation/live/session.controller";
+import { CameraLiveSessionController } from "../../camera-presentation/live/session.controller";
+import { canAttachLiveVideo } from "../../camera-presentation/live/video-attachment";
 import {
   captureVideoFrame,
   downloadSnapshot,

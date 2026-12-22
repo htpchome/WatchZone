@@ -15534,9 +15534,7 @@ test("round-trips boolean toggles through defaults before Save", async ({
   });
 });
 
-test("restores controls after pre-editor and retains a replaced live connection", async ({
-  page,
-}) => {
+async function installRetainedWebRtcFixture(page: Page): Promise<void> {
   await page.route("**/api/camera_proxy/**", (route) =>
     route.fulfill({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>',
@@ -15556,6 +15554,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
       __wzcTestConnectionCount: number;
       __wzcTestHlsConnectionCount: number;
       __wzcTestHass: unknown;
+      __wzcTestPaintFrame?: () => void;
       __wzcTestPipCount: number;
       __wzcTestRetainedVideo?: HTMLVideoElement;
       __wzcTestWebRtcPauseCount: number;
@@ -15601,6 +15600,10 @@ test("restores controls after pre-editor and retains a replaced live connection"
       public setLocalDescription(): Promise<void> {
         const canvas = document.createElement("canvas");
         const track = canvas.captureStream(1).getVideoTracks()[0];
+        let frame = 0;
+        testWindow.__wzcTestPaintFrame = () => {
+          canvas.getContext("2d")?.fillRect(frame++ % canvas.width, 0, 1, 8);
+        };
         window.setTimeout(() => {
           this.ontrack?.({ track } as RTCTrackEvent);
         });
@@ -15692,6 +15695,94 @@ test("restores controls after pre-editor and retains a replaced live connection"
     });
     first.hass = hass;
   });
+}
+
+test("shares one WebRTC connection across two visible camera cards", async ({
+  page,
+}) => {
+  await installRetainedWebRtcFixture(page);
+  const initialVideo = page.locator("wzc-camera video.webrtc");
+  await initialVideo.evaluate((element) => {
+    Object.defineProperties(element, {
+      currentTime: { configurable: true, value: 0.1 },
+      videoHeight: { configurable: true, value: 90 },
+      videoWidth: { configurable: true, value: 160 },
+    });
+    element.dispatchEvent(new Event("timeupdate"));
+  });
+  await expect(page.locator("wzc-camera .source-indicator")).toHaveText(
+    "WebRTC",
+  );
+  await page.evaluate(() => {
+    const sharedCard = document.createElement(
+      "camera-optics-card",
+    ) as HTMLElement & { hass: unknown; setConfig(config: unknown): void };
+    sharedCard.id = "shared-camera";
+    sharedCard.style.cssText = "position:fixed;top:0;right:0;width:400px";
+    sharedCard.setConfig({
+      type: "custom:camera-optics-card",
+      camera_entity: "camera.front",
+    });
+    sharedCard.hass = (
+      window as Window & { __wzcTestHass?: unknown }
+    ).__wzcTestHass;
+    document.querySelector("camera-optics-card")?.after(sharedCard);
+  });
+  const sharedCard = page.locator("#shared-camera");
+  const sharedVideo = sharedCard.locator(".webrtc-host video.webrtc");
+  await expect(sharedVideo).toBeAttached();
+  await expect(
+    page.locator(
+      "camera-optics-card:not(#shared-camera) .webrtc-host video.webrtc",
+    ),
+  ).toBeAttached();
+  expect(
+    await sharedVideo.evaluate((element) => {
+      const video = element as HTMLVideoElement;
+      const primary = document
+        .querySelector("camera-optics-card")
+        ?.shadowRoot?.querySelector("wzc-camera")
+        ?.shadowRoot?.querySelector("wzc-camera-view")
+        ?.shadowRoot?.querySelector("wzc-camera-live")
+        ?.shadowRoot?.querySelector<HTMLVideoElement>(
+          ".webrtc-host video.webrtc",
+        );
+      const primaryStream = primary?.srcObject as MediaStream | undefined;
+      const mirrorStream = video.srcObject as MediaStream;
+      return {
+        sharedTrack:
+          mirrorStream.getVideoTracks()[0] ===
+          primaryStream?.getVideoTracks()[0],
+        audioTracks: mirrorStream.getAudioTracks().length,
+        muted: video.muted,
+        connections: (window as Window & { __wzcTestConnectionCount?: number })
+          .__wzcTestConnectionCount,
+      };
+    }),
+  ).toEqual({ sharedTrack: true, audioTracks: 0, muted: true, connections: 1 });
+  await expect
+    .poll(() =>
+      sharedVideo.evaluate((element) => {
+        (
+          window as Window & { __wzcTestPaintFrame?: () => void }
+        ).__wzcTestPaintFrame?.();
+        return (element as HTMLVideoElement).videoWidth;
+      }),
+    )
+    .toBeGreaterThan(0);
+  await sharedVideo.evaluate((element) => {
+    document.querySelector("#shared-camera")?.remove();
+    return new Promise<void>((resolve) => queueMicrotask(resolve)).then(() => {
+      if ((element as HTMLVideoElement).srcObject)
+        throw new Error("Removed mirror is still attached to the stream");
+    });
+  });
+});
+
+test("restores controls after pre-editor and retains a replaced live connection", async ({
+  page,
+}) => {
+  await installRetainedWebRtcFixture(page);
 
   await expect
     .poll(() =>

@@ -18,21 +18,10 @@ import {
   type MediaTransport,
 } from "../../../core/media-session-manager";
 import { composedParentElement } from "../../../core/composed-tree";
-import { cardEditorDialog } from "../../../features/card-navigation";
 import { playMediaElement } from "../../../core/media-playback";
 import { LiveSourceResolver } from "../../../providers/live-source-resolver";
 
 const ACTIVE_MEDIA_HIDDEN_RETENTION_MS = 120_000;
-
-/** A single retained video belongs to the open card editor while it is there. */
-export function canAttachLiveVideo(
-  video: HTMLVideoElement,
-  host: HTMLElement,
-): boolean {
-  return (
-    !video.isConnected || !cardEditorDialog(video) || !!cardEditorDialog(host)
-  );
-}
 
 export type PresentedSource = "fallback" | "webrtc";
 
