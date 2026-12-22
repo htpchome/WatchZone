@@ -1,0 +1,10 @@
+{
+  "administration.title": "Integration settings",
+  "administration.editorHelp": "Home Assistant administrators can manage these shared settings in the {app} integration.",
+  "administration.editorOpen": "Open integration settings",
+  "administration.cameras": "Preloaded Cameras",
+  "administration.groups": "Camera Groups",
+  "administration.swipe": "Swipe Navigation",
+  "administration.navbar": "Dashboard Navbars",
+  "administration.diagnostics": "Diagnostics"
+}

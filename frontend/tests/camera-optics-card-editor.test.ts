@@ -1494,7 +1494,7 @@ describe("camera-optics-card-editor", () => {
     [undefined, "2027.1.0", "/profile/localization"],
     [undefined, "unknown", "/profile"],
   ])(
-    "shows system info and the profile link for Home Assistant %s (%s)",
+    "shows system info and settings links for Home Assistant %s (%s)",
     async (installedVersion, reportedVersion, profilePath) => {
       const editor = document.createElement(
         "camera-optics-card-editor",
@@ -1549,9 +1549,27 @@ describe("camera-optics-card-editor", () => {
       const info = editor.shadowRoot?.querySelector(EDITOR_GENERAL_INFO_TAG);
       expect(
         info?.shadowRoot
-          ?.querySelector(".timezone-copy a")
+          ?.querySelector(".timezone-summary a")
           ?.getAttribute("href"),
       ).toBe(`https://ha.example${profilePath}`);
+      const administration = info?.shadowRoot?.querySelector(
+        ".administration-summary",
+      );
+      expect(administration?.querySelector("a")?.getAttribute("href")).toBe(
+        "https://ha.example/camera_optics-settings",
+      );
+      expect(administration?.querySelector("a")?.target).toBe("_blank");
+      expect(
+        Array.from(administration?.querySelectorAll("li") ?? [], (item) =>
+          item.textContent?.trim(),
+        ),
+      ).toEqual([
+        "Preloaded Cameras",
+        "Camera Groups",
+        "Swipe Navigation",
+        "Dashboard Navbars",
+        "Diagnostics",
+      ]);
     },
   );
 

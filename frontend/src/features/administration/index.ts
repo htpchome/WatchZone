@@ -26,12 +26,14 @@ import { themeTokens } from "../../styles/theme-tokens";
 import { tabStyles } from "../../ui/tab.styles";
 import { administrationButtonStyles } from "./button.styles";
 import english from "../../locales/administration/en.json";
+import administrationOverview from "../../locales/integration-settings/en.json";
 import { AdministrationController } from "./administration.controller";
 import { administrationStyles } from "./administration.styles";
 
 const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
 const swipePanelTag = unsafeStatic(SWIPE_NAVIGATION_PANEL_TAG);
 const navbarPanelTag = unsafeStatic(DASHBOARD_NAVBAR_PANEL_TAG);
+const administrationEnglish = { ...english, ...administrationOverview };
 const sections = {
   cameras: "administration.cameras",
   groups: "administration.groups",
@@ -95,7 +97,7 @@ export class AdministrationPanel extends LitElement {
 
   protected render() {
     const t = localizeAdditionalCatalog(
-      english,
+      administrationEnglish,
       this.hass?.locale?.language ?? this.hass?.language,
     );
     const state = this._administration;
@@ -264,7 +266,7 @@ export class AdministrationPanel extends LitElement {
 
   private _renderGroups() {
     const t = localizeAdditionalCatalog(
-      english,
+      administrationEnglish,
       this.hass?.locale?.language ?? this.hass?.language,
     );
     if (this._groupsLoaded)
@@ -283,7 +285,7 @@ export class AdministrationPanel extends LitElement {
 
   private _renderCameras() {
     const t = localizeAdditionalCatalog(
-      english,
+      administrationEnglish,
       this.hass?.locale?.language ?? this.hass?.language,
     );
     const state = this._administration;
@@ -359,7 +361,7 @@ export class AdministrationPanel extends LitElement {
 
   private _renderDiagnostics() {
     const t = localizeAdditionalCatalog(
-      english,
+      administrationEnglish,
       this.hass?.locale?.language ?? this.hass?.language,
     );
     const state = this._administration;
@@ -434,7 +436,7 @@ export class AdministrationPanel extends LitElement {
     records: readonly import("../../api/administration").DiagnosticRecord[],
   ) {
     const t = localizeAdditionalCatalog(
-      english,
+      administrationEnglish,
       this.hass?.locale?.language ?? this.hass?.language,
     );
     const visible = records

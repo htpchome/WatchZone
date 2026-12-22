@@ -62,27 +62,46 @@ export const generalSettingsInfoStyles = css`
     font-weight: var(--wzc-font-weight-medium);
   }
 
-  .timezone-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 1rem;
+  .settings-summary {
     margin-block: 1rem;
     padding-block: 0.75rem;
     border-block: 1px solid var(--wzc-color-border);
   }
 
-  .timezone-copy {
+  .settings-summary + .settings-summary {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .timezone-summary {
+    display: grid;
+    margin-block-end: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .settings-copy {
     display: grid;
     gap: 0.25rem;
   }
 
-  .timezone-copy small {
+  .settings-copy small,
+  .administration-summary ul {
     color: var(--wzc-color-text-2);
   }
 
-  .timezone-copy a {
+  .settings-copy a {
     color: var(--wzc-color-primary);
+  }
+
+  .administration-summary ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 0.25rem 0.75rem;
+    margin-block: 0.25rem;
+    padding-inline-start: 1.25rem;
+    font-size: var(--wzc-font-size-small);
   }
 
   .timezone-value {

@@ -11,14 +11,21 @@ import {
   type HomeAssistant,
 } from "../core/home-assistant";
 import {
+  localizeAdditionalCatalog,
   LocalizationController,
-  type TranslationKey,
-  type TranslationParameters,
 } from "../core/localization";
+import generalInfoEnglish from "../locales/editor/general-info-en.json";
+import administrationOverview from "../locales/integration-settings/en.json";
 import { renderIcon } from "../ui/icons";
 import { generalSettingsInfoStyles } from "./general-settings-info.styles";
 import "./height-mode-info";
+import { ADMINISTRATION_PATH } from "./settings-sections";
 import { SystemInfoController } from "./system-info.controller";
+
+const generalSettingsEnglish = {
+  ...generalInfoEnglish,
+  ...administrationOverview,
+};
 
 function timeZoneProfilePath(version: string | undefined): string {
   const release = version?.match(/^(\d{4})\.(1[0-2]|[1-9])\.\d+/u);
@@ -56,23 +63,27 @@ export class GeneralSettingsInfo extends LitElement {
   }
 
   protected render() {
+    const t = localizeAdditionalCatalog(
+      generalSettingsEnglish,
+      this._hass?.locale?.language ?? this._hass?.language,
+    );
     const frigate = this._systemInfo.info?.providers?.find(
       ({ provider_id }) => provider_id === "frigate_go2rtc",
     );
     const pendingValue = this._systemInfo.pending
-      ? this._t("editor.system_info_loading")
-      : this._t("editor.system_info_unavailable");
+      ? t("editor.system_info_loading")
+      : t("editor.system_info_unavailable");
     const frigateVersion = frigate?.product_versions.length
       ? frigate.product_versions.join(", ")
       : pendingValue;
     const integrationStatus = frigate
       ? frigate.integration_installed
         ? frigate.integration_version
-          ? this._t("editor.integration_installed_version", {
+          ? t("editor.integration_installed_version", {
               version: frigate.integration_version,
             })
-          : this._t("editor.integration_installed")
-        : this._t("editor.integration_not_installed")
+          : t("editor.integration_installed")
+        : t("editor.integration_not_installed")
       : pendingValue;
     const locale = this._hass
       ? createHomeAssistantApi(this._hass).locale
@@ -83,41 +94,42 @@ export class GeneralSettingsInfo extends LitElement {
       this._systemInfo.info?.home_assistant_version;
     const profilePath = timeZoneProfilePath(homeAssistantVersion);
     const profileUrl = this._hass?.hassUrl(profilePath) ?? profilePath;
+    const administrationUrl =
+      this._hass?.hassUrl(ADMINISTRATION_PATH) ?? ADMINISTRATION_PATH;
     return html`
       <section
         class="system-summary"
-        aria-label=${this._t("editor.system_information")}
+        aria-label=${t("editor.system_information")}
       >
         <span class="system-summary-icon">${renderIcon("packageOutline")}</span>
         <div class="system-summary-content">
-          <strong>${APP_NAME} ${this._t("editor.card")}</strong>
+          <strong>${APP_NAME} ${t("editor.card")}</strong>
           <dl>
             <div>
-              <dt>${this._t("editor.card_version")}</dt>
+              <dt>${t("editor.card_version")}</dt>
               <dd>v${APP_VERSION}</dd>
             </div>
             <div>
-              <dt>${this._t("editor.home_assistant_version")}</dt>
+              <dt>${t("editor.home_assistant_version")}</dt>
               <dd>${homeAssistantVersion ?? pendingValue}</dd>
             </div>
             <div>
-              <dt>${this._t("editor.frigate_version")}</dt>
+              <dt>${t("editor.frigate_version")}</dt>
               <dd>${frigateVersion}</dd>
             </div>
             <div>
-              <dt>${this._t("editor.frigate_integration")}</dt>
+              <dt>${t("editor.frigate_integration")}</dt>
               <dd>${integrationStatus}</dd>
             </div>
           </dl>
         </div>
       </section>
-      <section class="timezone-summary">
-        <div class="timezone-copy">
-          <strong>${this._t("editor.timezone")}</strong>
+      <section class="settings-summary timezone-summary">
+        <div class="settings-copy">
+          <strong>${t("editor.timezone")}</strong>
           <small>
-            ${this._t("editor.timezone_description_before")}
-            <a href=${profileUrl}>${this._t("editor.home_assistant_profile")}</a
-            >.
+            ${t("editor.timezone_description_before")}
+            <a href=${profileUrl}>${t("editor.home_assistant_profile")}</a>.
           </small>
         </div>
         <span class="timezone-value">
@@ -125,11 +137,34 @@ export class GeneralSettingsInfo extends LitElement {
           <span>${timeZone}</span>
         </span>
       </section>
+      <section
+        class="settings-summary administration-summary"
+        aria-labelledby="integration-settings-heading"
+      >
+        <div class="settings-copy">
+          <strong id="integration-settings-heading"
+            >${t("administration.title")}</strong
+          >
+          <small
+            >${t("administration.editorHelp", {
+              app: APP_NAME,
+            })}</small
+          >
+          <ul>
+            <li>${t("administration.cameras")}</li>
+            <li>${t("administration.groups")}</li>
+            <li>${t("administration.swipe")}</li>
+            <li>${t("administration.navbar")}</li>
+            <li>${t("administration.diagnostics")}</li>
+          </ul>
+          <small>
+            <a href=${administrationUrl} target="_blank" rel="noopener"
+              >${t("administration.editorOpen")}</a
+            >
+          </small>
+        </div>
+      </section>
     `;
-  }
-
-  private _t(key: TranslationKey, variables?: TranslationParameters): string {
-    return this._localization.localize(key, variables);
   }
 }
 

@@ -30,6 +30,8 @@ import { renderEditorSettingsGroup } from "./settings-group";
 
 export { renderInteractionSettings } from "./interaction-settings-section";
 
+export const ADMINISTRATION_PATH = `/${INTEGRATION_ID}-settings`;
+
 export type BooleanConfigFlag =
   | "camera_bar_rounded_corners"
   | "camera_bar_rounded_corners_phone"
@@ -304,7 +306,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
       >
       <span class="segmented-setting-description"
         >${localize("editor.preview_groups_help")}
-        <a href=${`/${INTEGRATION_ID}-settings`} target="_blank" rel="noopener"
+        <a href=${ADMINISTRATION_PATH} target="_blank" rel="noopener"
           >${localize("editor.manage_groups")}</a
         ></span
       >

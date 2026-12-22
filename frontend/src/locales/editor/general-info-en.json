@@ -1,0 +1,16 @@
+{
+  "editor.system_information": "System information",
+  "editor.card": "Card",
+  "editor.card_version": "Card Version",
+  "editor.home_assistant_version": "Home Assistant Version",
+  "editor.frigate_version": "Frigate Version",
+  "editor.frigate_integration": "Frigate Integration",
+  "editor.system_info_loading": "Loading…",
+  "editor.system_info_unavailable": "Unavailable",
+  "editor.integration_installed": "Installed",
+  "editor.integration_installed_version": "Installed · v{version}",
+  "editor.integration_not_installed": "Not installed",
+  "editor.timezone": "Timezone",
+  "editor.timezone_description_before": "Uses the time zone in your",
+  "editor.home_assistant_profile": "Home Assistant profile"
+}

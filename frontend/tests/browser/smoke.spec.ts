@@ -13594,6 +13594,18 @@ test("editor uses exclusive accordions and shared draft status", async ({
   expect(switcherThumbnail.width).toBeCloseTo(mobileThumbnail.width, 2);
   expect(switcherThumbnail.height).toBeCloseTo(mobileThumbnail.height, 2);
   await generalSettings.locator("summary").click();
+  const integrationSettings = generalSettings.getByRole("region", {
+    name: "Integration settings",
+  });
+  await expect(integrationSettings.getByRole("listitem")).toHaveCount(5);
+  const integrationLink = integrationSettings.getByRole("link", {
+    name: "Open integration settings",
+  });
+  await expect(integrationLink).toBeVisible();
+  await expect(integrationLink).toHaveAttribute(
+    "href",
+    /\/camera_optics-settings$/,
+  );
   await liveMedia.locator("summary").click();
   const videoBackground = liveMedia.locator(
     '[data-config-key="use_theme_video_background"]',
