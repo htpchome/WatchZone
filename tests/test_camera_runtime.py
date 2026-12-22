@@ -6,8 +6,17 @@ from datetime import timedelta
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from homeassistant.core import Context, HomeAssistant, is_callback
+from homeassistant.core import (
+    Context,
+    HomeAssistant,
+    ServiceCall,
+    callback,
+    is_callback,
+)
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.camera_optics.extensions import (
     EXTENSION_API_VERSION,
@@ -23,6 +32,75 @@ from custom_components.camera_optics.providers.frigate.camera import (
     async_get_state,
     async_set_suspended,
 )
+from custom_components.camera_optics.providers.reolink import camera as reolink_camera
+
+
+async def test_reolink_privacy_tracks_the_device_switch(
+    hass: HomeAssistant,
+) -> None:
+    """Privacy mode remains controllable while Reolink's live entity is unavailable."""
+    config = MockConfigEntry(domain="reolink", data={})
+    config.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=config.entry_id, identifiers={("reolink", "device")}
+    )
+    registry = er.async_get(hass)
+    camera = registry.async_get_or_create(
+        "camera", "reolink", "device_0_main", config_entry=config, device_id=device.id
+    )
+    privacy = registry.async_get_or_create(
+        "switch",
+        "reolink",
+        "device_0_privacy_mode",
+        config_entry=config,
+        device_id=device.id,
+        translation_key="privacy_mode",
+        suggested_object_id="renamed_switch",
+    )
+    registry.async_get_or_create(
+        "switch",
+        "reolink",
+        "device_0_privacy_mask",
+        config_entry=config,
+        device_id=device.id,
+        translation_key="privacy_mask",
+    )
+    hass.states.async_set(camera.entity_id, "unavailable")
+    hass.states.async_set(privacy.entity_id, "on")
+    await hass.async_block_till_done()
+
+    providers = ProviderRegistry()
+    providers.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="reolink",
+            entity_platforms=frozenset({"reolink"}),
+            camera_runtime=reolink_camera,
+        )
+    )
+    runtime = CameraRuntimeService(hass, providers)
+    initial = await runtime.async_snapshot(camera.entity_id)
+    assert initial.supported and initial.suspended
+    snapshots: list[CameraRuntimeSnapshot] = []
+    stop = runtime.async_subscribe(camera.entity_id, snapshots.append, initial)
+    try:
+        hass.states.async_set(privacy.entity_id, "off")
+        await hass.async_block_till_done()
+        assert snapshots[-1].supported and not snapshots[-1].suspended
+        assert not snapshots[-1].available
+
+        @callback
+        def enable_privacy(call: ServiceCall) -> None:
+            assert call.data["entity_id"] == privacy.entity_id
+            hass.states.async_set(privacy.entity_id, "on")
+
+        hass.services.async_register("switch", "turn_on", enable_privacy)
+        snapshot = await runtime.async_set_suspended(camera.entity_id, True, None, None)
+        assert snapshot.supported and snapshot.suspended
+    finally:
+        stop()
+        await runtime.async_close()
 
 
 async def test_camera_readiness_waits_for_home_assistant_registration(

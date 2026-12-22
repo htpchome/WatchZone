@@ -423,10 +423,14 @@ export const cardEditorStyles = css`
     box-shadow: var(--wzc-sortable-shadow);
   }
 
-  .secondary-camera-copy {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  [data-missing-camera] {
+    --wzc-sortable-background: var(--wzc-color-fill-warning-quiet);
+  }
+
+  .camera-tile-copy .missing-camera-message {
+    color: var(--wzc-color-warning-text);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .secondary-camera-settings {
@@ -459,40 +463,13 @@ export const cardEditorStyles = css`
   }
 
   .tile-action:focus-visible,
-  .remove-light:focus-visible,
-  .add-camera:focus-visible {
+  .remove-light:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 2px;
   }
 
   .camera-list-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
-    margin-block-start: 0.5rem;
-  }
-
-  .camera-list-actions span {
-    color: var(--wzc-color-text-2);
-    font-size: var(--wzc-font-size-small);
-  }
-
-  .add-camera {
-    min-block-size: 2.5rem;
-    padding-inline: 0.75rem;
-    color: var(--wzc-color-primary);
-    background: transparent;
-    border: 0;
-    border-radius: var(--wzc-radius-medium);
-    font: inherit;
-    font-weight: var(--wzc-font-weight-medium);
-    cursor: pointer;
-  }
-
-  .add-camera:disabled {
-    color: var(--wzc-color-text-3);
-    cursor: not-allowed;
+    margin-block-start: 0.75rem;
   }
 
   .remove-additional-camera {
@@ -870,16 +847,14 @@ export const cardEditorStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .tile-action:hover,
-    .remove-light:hover,
-    .add-camera:hover:not(:disabled) {
+    .remove-light:hover {
       background: var(--wzc-color-fill-primary);
     }
   }
 
   @media (hover: none) {
     .tile-action:hover,
-    .remove-light:hover,
-    .add-camera:hover:not(:disabled) {
+    .remove-light:hover {
       background: transparent;
     }
   }

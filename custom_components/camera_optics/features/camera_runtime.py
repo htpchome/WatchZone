@@ -26,6 +26,7 @@ from ..providers.camera import (
     CameraRecordingState,
     CameraRuntimeProvider,
     CameraRuntimeState,
+    CameraRuntimeStateEntityProvider,
 )
 from .recording_schedules import RecordingSchedules
 
@@ -353,14 +354,14 @@ class CameraRuntimeService:
             changed.set()
 
         unsubscribe = async_track_state_change_event(
-            self._hass, [entity_id], state_changed
+            self._hass, self._runtime_entities(entity_id, provider), state_changed
         )
         loop = asyncio.get_running_loop()
         deadline = loop.time() + _STATE_CONFIRMATION_TIMEOUT
         try:
             while True:
                 state = await provider.async_get_state(self._hass, entity_id)
-                if state.suspended == suspended:
+                if state.supported and state.suspended == suspended:
                     return state
                 remaining = deadline - loop.time()
                 if remaining <= 0:
@@ -383,19 +384,14 @@ class CameraRuntimeService:
         initial: CameraRuntimeSnapshot | None = None,
     ) -> Callable[[], None]:
         """Notify one frontend subscriber when normalized state changes."""
-        if self._registry_unsub is None:
-            self._registry_unsub = self._hass.bus.async_listen(
-                er.EVENT_ENTITY_REGISTRY_UPDATED, self._handle_registry_change
-            )
         listeners = self._subscribers.setdefault(entity_id, set())
         listeners.add(listener)
+        self._sync_registry_listener()
         if initial is not None:
             self._last_snapshots[entity_id] = initial
         if entity_id not in self._subscriber_state_unsubs:
-            self._subscriber_state_unsubs[entity_id] = async_track_state_change_event(
-                self._hass,
-                [entity_id],
-                self._handle_subscriber_state_change,
+            self._subscriber_state_unsubs[entity_id] = self._watch_runtime_state(
+                entity_id, self._start_snapshot_notification
             )
         self._start_provider_monitor(entity_id)
 
@@ -408,9 +404,7 @@ class CameraRuntimeService:
             if current:
                 return
             self._subscribers.pop(entity_id, None)
-            if not self._subscribers and self._registry_unsub is not None:
-                self._registry_unsub()
-                self._registry_unsub = None
+            self._sync_registry_listener()
             self._subscriber_state_unsubs.pop(entity_id, lambda: None)()
             self._last_snapshots.pop(entity_id, None)
             monitor = self._monitor_tasks.pop(entity_id, None)
@@ -479,14 +473,53 @@ class CameraRuntimeService:
         self, event: Event[er.EventEntityRegistryUpdatedData]
     ) -> None:
         entity_id = event.data.get("entity_id")
-        if entity_id in self._subscribers:
-            self._start_snapshot_notification(entity_id)
+        for camera_id in self._subscribers.keys() | self._schedules.keys():
+            if camera_id != entity_id and not isinstance(
+                self._provider(camera_id), CameraRuntimeStateEntityProvider
+            ):
+                continue
+            if stop := self._subscriber_state_unsubs.pop(camera_id, None):
+                stop()
+                self._subscriber_state_unsubs[camera_id] = self._watch_runtime_state(
+                    camera_id, self._start_snapshot_notification
+                )
+                self._start_snapshot_notification(camera_id)
+            if stop := self._state_unsubs.pop(camera_id, None):
+                stop()
+                self._watch_entity(camera_id)
+                self._start_reconcile(camera_id)
 
     @callback
-    def _handle_subscriber_state_change(
-        self, event: Event[EventStateChangedData]
-    ) -> None:
-        self._start_snapshot_notification(event.data["entity_id"])
+    def _sync_registry_listener(self) -> None:
+        if self._subscribers or self._schedules:
+            if self._registry_unsub is None:
+                self._registry_unsub = self._hass.bus.async_listen(
+                    er.EVENT_ENTITY_REGISTRY_UPDATED, self._handle_registry_change
+                )
+        elif self._registry_unsub is not None:
+            self._registry_unsub()
+            self._registry_unsub = None
+
+    def _runtime_entities(
+        self, entity_id: str, provider: CameraRuntimeProvider | None
+    ) -> list[str]:
+        if isinstance(provider, CameraRuntimeStateEntityProvider):
+            if related := provider.async_runtime_state_entity(self._hass, entity_id):
+                return [entity_id, related]
+        return [entity_id]
+
+    def _watch_runtime_state(
+        self, entity_id: str, notify: Callable[[str], None]
+    ) -> Callable[[], None]:
+        @callback
+        def state_changed(_event: Event[EventStateChangedData]) -> None:
+            notify(entity_id)
+
+        return async_track_state_change_event(
+            self._hass,
+            self._runtime_entities(entity_id, self._provider(entity_id)),
+            state_changed,
+        )
 
     @callback
     def _start_provider_monitor(self, entity_id: str) -> None:
@@ -538,17 +571,10 @@ class CameraRuntimeService:
     def _watch_entity(self, entity_id: str) -> None:
         if entity_id in self._state_unsubs:
             return
-        self._state_unsubs[entity_id] = async_track_state_change_event(
-            self._hass,
-            [entity_id],
-            self._handle_scheduled_camera_state_change,
+        self._state_unsubs[entity_id] = self._watch_runtime_state(
+            entity_id, self._start_reconcile
         )
-
-    @callback
-    def _handle_scheduled_camera_state_change(
-        self, event: Event[EventStateChangedData]
-    ) -> None:
-        self._start_reconcile(event.data["entity_id"])
+        self._sync_registry_listener()
 
     @callback
     def _start_reconcile(self, entity_id: str) -> None:
@@ -633,6 +659,7 @@ class CameraRuntimeService:
         self._schedules.pop(entity_id, None)
         self._timers.pop(entity_id, lambda: None)()
         self._state_unsubs.pop(entity_id, lambda: None)()
+        self._sync_registry_listener()
 
     async def _save(self) -> None:
         await self._store.async_save(

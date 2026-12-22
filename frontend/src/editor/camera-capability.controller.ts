@@ -25,6 +25,11 @@ type FrigateDefaults = Pick<
   "connection" | "ptz_enabled" | "two_way_talk_enabled"
 >;
 
+export interface FrigateImportProgress {
+  readonly completed: number;
+  readonly total: number;
+}
+
 /** Owns cancellable capability probes for the camera currently edited. */
 export class CameraCapabilityController implements ReactiveController {
   public talk?: boolean;
@@ -35,8 +40,7 @@ export class CameraCapabilityController implements ReactiveController {
   public frigatePending = false;
   public frigateStreams: readonly LiveSourceOption[] = [];
   public frigateCameras?: readonly string[];
-  public catalogFailed = false;
-  public addingFrigateCameras = false;
+  public frigateImportProgress?: FrigateImportProgress;
   private _catalog?: Promise<readonly string[] | undefined>;
   private _catalogConnection?: HomeAssistantApi["identity"];
   private readonly _defaults = new Map<CameraLens, object>();
@@ -69,7 +73,6 @@ export class CameraCapabilityController implements ReactiveController {
     }
     this._catalogConnection = api.identity;
     this.frigateCameras = undefined;
-    this.catalogFailed = false;
     const request = Promise.resolve()
       .then(() =>
         api.callWS<{ entities: readonly { ei: string; pl: string }[] }>({
@@ -87,7 +90,6 @@ export class CameraCapabilityController implements ReactiveController {
       .then((cameras) => {
         if (this._catalog === request) {
           this.frigateCameras = cameras;
-          this.catalogFailed = cameras === undefined;
           this._host.requestUpdate();
         }
         return cameras;
@@ -139,8 +141,10 @@ export class CameraCapabilityController implements ReactiveController {
   ): Promise<readonly CameraConfig[]> {
     const api = this._api();
     const catalog = this._catalog;
-    if (!api || !entityIds.length || this.addingFrigateCameras) return [];
-    this.addingFrigateCameras = true;
+    if (!api || !entityIds.length || this.frigateImportProgress) return [];
+    const total = entityIds.length;
+    let completed = 0;
+    this.frigateImportProgress = { completed, total };
     this._host.requestUpdate();
     const cameras: CameraConfig[] = [];
     try {
@@ -148,10 +152,12 @@ export class CameraCapabilityController implements ReactiveController {
         if (this._catalog !== catalog || this._api()?.identity !== api.identity)
           return [];
         const batch = await Promise.all(
-          entityIds.slice(index, index + 3).map(async (entityId) => ({
-            ...createDefaultCameraConfig(entityId),
-            ...(await this._frigateDefaults(api, entityId)),
-          })),
+          entityIds.slice(index, index + 3).map(async (entityId) => {
+            const defaults = await this._frigateDefaults(api, entityId);
+            this.frigateImportProgress = { completed: ++completed, total };
+            this._host.requestUpdate();
+            return { ...createDefaultCameraConfig(entityId), ...defaults };
+          }),
         );
         cameras.push(...batch);
       }
@@ -159,7 +165,7 @@ export class CameraCapabilityController implements ReactiveController {
         ? cameras
         : [];
     } finally {
-      this.addingFrigateCameras = false;
+      this.frigateImportProgress = undefined;
       this._host.requestUpdate();
     }
   }

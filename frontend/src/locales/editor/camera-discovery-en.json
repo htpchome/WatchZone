@@ -1,8 +1,12 @@
 {
-  "editor.add_all_frigate_cameras": "Add all Frigate cameras",
-  "editor.add_frigate_cameras_up_to_limit": "Add Frigate cameras (up to {count})",
-  "editor.adding_frigate_cameras": "Adding Frigate cameras…",
-  "editor.frigate_camera_count": "Frigate cameras in Home Assistant: {count}",
-  "editor.frigate_camera_catalog_loading": "Finding Frigate cameras…",
-  "editor.frigate_camera_catalog_unavailable": "Frigate camera count unavailable"
+  "editor.frigate_cameras": "Frigate cameras",
+  "editor.frigate_camera_count": "{configured} of {total} configured on this card",
+  "editor.add_frigate_cameras": "Add Frigate cameras",
+  "editor.choose_frigate_cameras": "Choose Frigate cameras",
+  "editor.select_all_frigate_cameras": "Select all",
+  "editor.select_frigate_cameras_up_to": "Select up to {count}",
+  "editor.add_selected_frigate_cameras": "Add selected ({count})",
+  "editor.cancel_frigate_import": "Cancel",
+  "editor.frigate_import_progress": "Checking camera capabilities · {completed} of {total} complete",
+  "editor.camera_tile_unknown_entity": "Unknown entity · {entity}"
 }

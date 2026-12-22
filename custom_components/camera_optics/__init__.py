@@ -104,6 +104,7 @@ from .providers.home_assistant.ptz import ptz as home_assistant_ptz
 from .providers.home_assistant.talk import (
     talk_capability as home_assistant_talk_capability,
 )
+from .providers.reolink import camera as reolink_camera
 from .runtime import CameraOpticsRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -395,6 +396,14 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             camera_groups=frigate_camera_groups,
             reviews=frigate_reviews,
             system_info=frigate_system_info,
+        )
+    )
+    registry.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id=reolink_camera.PROVIDER,
+            entity_platforms=frozenset({reolink_camera.PROVIDER}),
+            camera_runtime=reolink_camera,
         )
     )
     domain_data[_DATA_BUILTIN_PROVIDERS] = True

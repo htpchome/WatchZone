@@ -14167,7 +14167,7 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
     .toBe("rgb(180, 181, 190)");
 
   await editor.locator("wzc-accordion-item").first().locator("summary").click();
-  await editor.locator("button.add-camera").click();
+  await editor.locator(".add-camera").click();
   const cameraDialog = editor.locator("dialog.camera-editor-dialog");
   await expect(cameraDialog).toHaveAttribute("open", "");
   await expect(cameraDialog).toHaveCSS(
@@ -14231,14 +14231,14 @@ test("keeps the editor shell uniform and nested tasks independently solid", asyn
   await expect
     .poll(() => scrim(outerSurface))
     .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
-  await editor.locator("button.add-camera").click();
+  await editor.locator(".add-camera").click();
   await expect(cameraDialog).toHaveAttribute("open", "");
   await page.keyboard.press("Escape");
   await expect(cameraDialog).not.toHaveAttribute("open", "");
   await expect
     .poll(() => scrim(outerSurface))
     .toEqual({ background: "rgba(1, 2, 3, 0.4)", filter: "blur(3px)" });
-  await editor.locator("button.add-camera").click();
+  await editor.locator(".add-camera").click();
   await expect(cameraDialog).toHaveAttribute("open", "");
   await editor.evaluate((element) => element.remove());
   await expect
@@ -14800,7 +14800,7 @@ test("camera editor configures lights and confirms accessible removal", async ({
   });
   await expect(editor.locator(".character-count")).toHaveText("24/24");
   await editor
-    .locator('ha-button[appearance="accent"][variant="brand"]')
+    .locator('.camera-editor-dialog footer ha-button[appearance="accent"]')
     .click();
   await expect(editor.locator(".camera-tile-copy span")).toHaveText(
     "Front Door 1234567890123",
@@ -14946,7 +14946,7 @@ test("camera editor configures and sanitizes an additional-camera group", async 
   });
   await additional.getByRole("radio", { name: "Stacked", exact: true }).check();
   await editor
-    .locator('ha-button[appearance="accent"][variant="brand"]')
+    .locator('.camera-editor-dialog footer ha-button[appearance="accent"]')
     .click();
 
   expect(

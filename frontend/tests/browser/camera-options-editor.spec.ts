@@ -17,6 +17,27 @@ async function setup(
   });
   await page.evaluate(
     ({ supported, stage, zoom, discoverFrigate }) => {
+      if (!customElements.get("ha-button"))
+        customElements.define(
+          "ha-button",
+          class extends HTMLElement {
+            private readonly _button: HTMLButtonElement;
+
+            constructor() {
+              super();
+              const root = this.attachShadow({
+                mode: "open",
+                delegatesFocus: true,
+              });
+              root.innerHTML = '<button type="button"><slot></slot></button>';
+              this._button = root.querySelector("button")!;
+            }
+
+            set disabled(value: boolean) {
+              this._button.disabled = value;
+            }
+          },
+        );
       if (!customElements.get("ha-switch"))
         customElements.define(
           "ha-switch",
@@ -68,6 +89,7 @@ async function setup(
         writes: [] as unknown[],
         changes: 0,
         requests: [] as string[],
+        thirdCameraGate: undefined as Promise<void> | undefined,
       };
       Object.assign(window, { cameraOptionsCapture: capture });
       document.addEventListener("context-request", (event) => {
@@ -87,7 +109,7 @@ async function setup(
       editor.style.cssText =
         "display:block;--primary-color:#009fcb;--primary-text-color:#222;--secondary-text-color:#555;--divider-color:#bbb;--primary-background-color:#fafafa;--secondary-background-color:#e8e8e8";
       editor.setConfig(baseline);
-      editor.hass = {
+      const hass = {
         states: {
           "camera.front": {
             entity_id: "camera.front",
@@ -143,7 +165,9 @@ async function setup(
                 : [],
             };
           }
-          if (message.type === "camera_optics/ptz/capability")
+          if (message.type === "camera_optics/ptz/capability") {
+            if (message.entity_id === "camera.third" && capture.thirdCameraGate)
+              await capture.thirdCameraGate;
             return {
               supported: supported && message.entity_id !== "camera.third",
               pan: supported,
@@ -152,6 +176,7 @@ async function setup(
               zoom,
               focus: false,
             };
+          }
           if (message.type === "camera_optics/talk/capability")
             return {
               supported: supported && message.entity_id !== "camera.third",
@@ -161,6 +186,22 @@ async function setup(
           return [];
         },
       };
+      editor.hass = hass;
+      Object.assign(window, {
+        restoreMissingFixtureCamera: () => {
+          editor.hass = {
+            ...hass,
+            states: {
+              ...hass.states,
+              "camera.previous": {
+                entity_id: "camera.previous",
+                state: "idle",
+                attributes: { friendly_name: "Restored" },
+              },
+            },
+          };
+        },
+      });
       editor.addEventListener("config-changed", () => capture.changes++);
       const dialog = Object.assign(
         document.createElement("hui-dialog-edit-card"),
@@ -194,21 +235,60 @@ async function setup(
   };
 }
 
-test("adding Frigate cameras uses the registry and batches supported defaults", async ({
+test("Frigate import selects unconfigured cameras and reports completed capability checks", async ({
   page,
 }) => {
   const { editor } = await setup(page, 1100, true, "full", false, true);
   await expect(
-    editor.getByText("Frigate cameras in Home Assistant: 3"),
+    editor.getByText("1 of 3 configured on this card"),
   ).toBeVisible();
-  const addAll = editor.getByRole("button", {
-    name: "Add all Frigate cameras",
+  await expect(
+    editor.getByRole("button", { name: "Add camera", exact: true }),
+  ).toBeEnabled();
+  await page.evaluate(() => {
+    const { cameraOptionsCapture } = window as unknown as {
+      cameraOptionsCapture: { thirdCameraGate?: Promise<void> };
+    };
+    cameraOptionsCapture.thirdCameraGate = new Promise<void>((resolve) => {
+      Object.assign(window, { finishThirdCameraCheck: resolve });
+    });
   });
-  await addAll.click();
+  const importCameras = editor.getByRole("button", {
+    name: "Add Frigate cameras",
+  });
+  await importCameras.click();
+  const picker = editor.getByRole("group", { name: "Choose Frigate cameras" });
+  await expect(picker.getByRole("checkbox")).toHaveCount(3);
+  await picker.getByRole("checkbox", { name: "Second", exact: false }).check();
+  await expect(
+    picker.getByRole("button", { name: "Add selected (1)" }),
+  ).toBeEnabled();
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  await expect(editor.locator(".camera-list-heading")).toContainText(
+    "1 of 12 configured",
+  );
+  await importCameras.click();
+  await picker.getByRole("checkbox", { name: "Select all" }).check();
+  await picker.getByRole("button", { name: "Add selected (2)" }).click();
+  await expect(editor.getByRole("progressbar")).toHaveJSProperty("value", 1);
+  await expect(
+    editor.getByText("Checking camera capabilities · 1 of 2 complete"),
+  ).toBeVisible();
+  await expect(editor.locator(".camera-list-heading")).toContainText(
+    "1 of 12 configured",
+  );
+  await page.evaluate(() =>
+    (
+      window as unknown as { finishThirdCameraCheck(): void }
+    ).finishThirdCameraCheck(),
+  );
   await expect(editor.locator(".camera-list-heading")).toContainText(
     "3 of 12 configured",
   );
-  await expect(addAll).toBeDisabled();
+  await expect(
+    editor.getByText("3 of 3 configured on this card"),
+  ).toBeVisible();
+  await expect(importCameras).toBeDisabled();
   await page
     .locator("#camera-options-host")
     .getByText("Save", { exact: true })
@@ -234,6 +314,40 @@ test("adding Frigate cameras uses the registry and batches supported defaults", 
     },
     { entity_id: "camera.third", connection: "frigate_go2rtc" },
   ]);
+});
+
+test("camera settings flags missing entities and keeps Frigate import hidden for Home Assistant cameras", async ({
+  page,
+}) => {
+  const { editor, dialog } = await setup(page, 390);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await editor.evaluate((element) => {
+    (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [
+        { entity_id: "camera.front" },
+        { entity_id: "camera.previous", title: "Previous" },
+      ],
+    });
+  });
+  const missingTile = editor.locator('[item-key="camera.previous"]');
+  const warning = missingTile.getByText("Unknown entity · camera.previous");
+  await expect(warning).toBeVisible();
+  await expect(
+    editor.locator("wzc-sortable-tile[data-missing-camera]"),
+  ).toHaveCount(1);
+  await page.evaluate(() =>
+    (
+      window as unknown as { restoreMissingFixtureCamera(): void }
+    ).restoreMissingFixtureCamera(),
+  );
+  await expect(warning).toHaveCount(0);
+  await expect(
+    editor.getByRole("button", { name: "Add camera", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    editor.getByRole("heading", { name: "Frigate cameras" }),
+  ).toHaveCount(0);
 });
 
 test("an individually added Frigate camera defaults to Frigate and accepts a source override", async ({

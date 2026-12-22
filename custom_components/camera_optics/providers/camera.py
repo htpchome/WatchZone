@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from homeassistant.core import Context, HomeAssistant
 
@@ -34,6 +34,16 @@ class CameraRuntimeProvider(Protocol):
         context: Context | None,
     ) -> None:
         """Set the provider camera's actual runtime state."""
+
+
+@runtime_checkable
+class CameraRuntimeStateEntityProvider(Protocol):
+    """Optional provider whose runtime state also comes from another HA entity."""
+
+    def async_runtime_state_entity(
+        self, hass: HomeAssistant, entity_id: str
+    ) -> str | None:
+        """Resolve the entity that publishes the provider's runtime state changes."""
 
 
 @dataclass(frozen=True, slots=True)

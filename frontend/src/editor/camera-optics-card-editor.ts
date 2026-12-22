@@ -231,8 +231,8 @@ export class CardEditor extends LitElement {
     if (!isHomeAssistant(value)) {
       return;
     }
-    const firstAssignment = !this._hass;
-    const connectionChanged = this._hass?.connection !== value.connection;
+    const previous = this._hass;
+    const connectionChanged = previous?.connection !== value.connection;
     this._hass = value;
     if (connectionChanged && this._openSection === "camera")
       this._loadCameraSettings();
@@ -245,7 +245,16 @@ export class CardEditor extends LitElement {
       for (const selector of selectors) {
         selector.hass = value;
       }
-    } else if (firstAssignment) {
+    }
+    if (
+      !previous ||
+      (this._openSection === "camera" &&
+        this._config?.cameras.some(
+          ({ entity_id }) =>
+            Boolean(previous.states[entity_id]) !==
+            Boolean(value.states[entity_id]),
+        ))
+    ) {
       this.requestUpdate();
     }
   }
@@ -393,12 +402,12 @@ export class CardEditor extends LitElement {
               cameraName: (entityId) => this._cameraName(entityId),
               cameraSummary: (camera) => this._cameraSummary(camera),
               config: this._config,
+              entities: this._hass?.states,
               frigateIds: this._capabilities?.frigateCameras?.filter(
                 (id) => this._hass?.states[id],
               ),
               language: this._hass?.locale?.language ?? this._hass?.language,
-              frigateBusy: this._capabilities?.addingFrigateCameras ?? false,
-              frigateCatalogFailed: this._capabilities?.catalogFailed ?? false,
+              frigateProgress: this._capabilities?.frigateImportProgress,
               localize: this._localization.localize,
               onAddCamera: this._addCamera,
               onAddFrigateCameras: this._addFrigateCameras,

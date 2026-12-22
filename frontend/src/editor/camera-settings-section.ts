@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
@@ -9,22 +9,23 @@ import {
   SORTABLE_LIST_TAG,
   SORTABLE_TILE_TAG,
 } from "../core/constants";
-import {
-  localizeAdditionalCatalog,
-  type LocalizeFunction,
-} from "../core/localization";
+import type { LocalizeFunction } from "../core/localization";
+import { localizeAdditionalCatalog } from "../core/localization";
+import type { HomeAssistant } from "../core/home-assistant";
 import discoveryEnglish from "../locales/editor/camera-discovery-en.json";
+import type { FrigateImportProgress } from "./camera-capability.controller";
 import { renderIcon } from "../ui/icons";
+import { EDITOR_FRIGATE_IMPORT_TAG } from "./frigate-camera-import";
 
 interface CameraSettingsOptions {
   readonly cameraName: (entityId: string) => string;
   readonly cameraDisplayName: (camera: CameraConfig) => string;
   readonly cameraSummary: (camera: CameraConfig) => string;
   readonly config?: CardConfig;
+  readonly entities?: HomeAssistant["states"];
   readonly frigateIds?: readonly string[];
   readonly language?: string;
-  readonly frigateBusy: boolean;
-  readonly frigateCatalogFailed: boolean;
+  readonly frigateProgress?: FrigateImportProgress;
   readonly localize: LocalizeFunction;
   readonly onAddCamera: () => void;
   readonly onAddFrigateCameras: (ids: readonly string[]) => void;
@@ -33,21 +34,25 @@ interface CameraSettingsOptions {
   readonly onRequestRemoveCamera: (event: Event) => void;
 }
 
+const frigateImportTag = unsafeStatic(EDITOR_FRIGATE_IMPORT_TAG);
 const sortableListTag = unsafeStatic(SORTABLE_LIST_TAG);
 const sortableTileTag = unsafeStatic(SORTABLE_TILE_TAG);
 
 export function renderCameraSettings(options: CameraSettingsOptions) {
   const { config, localize } = options;
   const cameras = config?.cameras ?? [];
-  const discoveryText = localizeAdditionalCatalog(
-    discoveryEnglish,
-    options.language,
+  const t = localizeAdditionalCatalog(discoveryEnglish, options.language);
+  const missing = (id: string) =>
+    Boolean(options.entities && !options.entities[id]);
+  const missingMessage = (id: string) => html`
+    <small class="missing-camera-message">
+      ${t("editor.camera_tile_unknown_entity", { entity: id })}
+    </small>
+  `;
+  const frigateIds = options.frigateIds ?? [];
+  const unconfigured = frigateIds.filter(
+    (id) => !cameras.some((camera) => camera.entity_id === id),
   );
-  const remaining = MAX_CAMERAS - cameras.length;
-  const unconfigured =
-    options.frigateIds?.filter(
-      (id) => !cameras.some((camera) => camera.entity_id === id),
-    ) ?? [];
   const presentationItems = cameraPresentationItems(cameras);
   const secondaryCameras = cameras.flatMap((camera) => {
     const owner = cameras.find(
@@ -73,13 +78,18 @@ export function renderCameraSettings(options: CameraSettingsOptions) {
           const camera = item.cameras[0];
           const index = cameras.indexOf(camera);
           const displayName = options.cameraDisplayName(camera);
+          const missingCameras = item.cameras.filter(({ entity_id }) =>
+            missing(entity_id),
+          );
           return staticHtml`<${sortableTileTag}
           item-key=${camera.entity_id}
+          ?data-missing-camera=${missingCameras.length > 0}
           .localize=${localize}
         >
           <div class="camera-tile-copy">
             <span>${displayName}</span>
             <small>${options.cameraSummary(camera)}</small>
+            ${missingCameras.map(({ entity_id }) => missingMessage(entity_id))}
           </div>
           <button
             slot="actions"
@@ -122,10 +132,17 @@ export function renderCameraSettings(options: CameraSettingsOptions) {
               const group =
                 owner.group_name || options.cameraName(owner.entity_id);
               const ownerIndex = cameras.indexOf(owner);
-              return html`<div class="secondary-camera-tile">
-                <span class="secondary-camera-copy">
-                  ${name} · ${localize("editor.grouped_with", { group })}
-                </span>
+              return html`<div
+                class="secondary-camera-tile"
+                ?data-missing-camera=${missing(camera.entity_id)}
+              >
+                <div class="camera-tile-copy">
+                  <span class="secondary-camera-copy"
+                    >${name} ·
+                    ${localize("editor.grouped_with", { group })}</span
+                  >
+                  ${missing(camera.entity_id) ? missingMessage(camera.entity_id) : nothing}
+                </div>
                 <button
                   class="tile-action"
                   type="button"
@@ -142,44 +159,29 @@ export function renderCameraSettings(options: CameraSettingsOptions) {
         : null
     }
     <div class="camera-list-actions">
-      <button
+      <ha-button
         class="add-camera"
-        type="button"
-        ?disabled=${cameras.length >= MAX_CAMERAS || options.frigateBusy}
+        appearance="accent"
+        variant="brand"
+        size="s"
+        .disabled=${cameras.length >= MAX_CAMERAS || Boolean(options.frigateProgress)}
         @click=${options.onAddCamera}
       >
         ${localize("editor.add_camera")}
-      </button>
-      <span role="status">
-        ${
-          options.frigateIds
-            ? discoveryText("editor.frigate_camera_count", {
-                count: options.frigateIds.length,
-              })
-            : options.frigateCatalogFailed
-              ? discoveryText("editor.frigate_camera_catalog_unavailable")
-              : discoveryText("editor.frigate_camera_catalog_loading")
-        }
-      </span>
-      ${
-        options.frigateIds?.length
-          ? html`<button
-              class="add-camera"
-              type="button"
-              ?disabled=${!unconfigured.length || !remaining || options.frigateBusy}
-              @click=${() => options.onAddFrigateCameras(unconfigured.slice(0, remaining))}
-            >
-              ${
-                options.frigateBusy
-                  ? discoveryText("editor.adding_frigate_cameras")
-                  : remaining && unconfigured.length > remaining
-                    ? discoveryText("editor.add_frigate_cameras_up_to_limit", {
-                        count: remaining,
-                      })
-                    : discoveryText("editor.add_all_frigate_cameras")
-              }
-            </button>`
-          : null
-      }
-    </div>`;
+      </ha-button>
+    </div>
+    ${
+      frigateIds.length
+        ? staticHtml`
+      <${frigateImportTag}
+        .total=${frigateIds.length}
+        .available=${unconfigured.map((id) => ({ id, label: options.cameraName(id) }))}
+        .room=${MAX_CAMERAS - cameras.length}
+        .language=${options.language}
+        .progress=${options.frigateProgress}
+        .addCameras=${options.onAddFrigateCameras}
+      ></${frigateImportTag}>
+    `
+        : null
+    }`;
 }

@@ -815,7 +815,7 @@ describe("camera-optics-card-editor", () => {
     ).toBe("24/24");
     (
       editor.shadowRoot?.querySelector(
-        'ha-button[appearance="accent"][variant="brand"]',
+        '.camera-editor-dialog footer ha-button[appearance="accent"]',
       ) as HTMLElement
     ).click();
     await editor.updateComplete;
@@ -2658,7 +2658,7 @@ describe("camera-optics-card-editor", () => {
       ).not.toBeNull(),
     );
     const update = editor.shadowRoot?.querySelector(
-      'ha-button[appearance="accent"][variant="brand"]',
+      '.camera-editor-dialog footer ha-button[appearance="accent"]',
     ) as HTMLElement & { disabled: boolean };
     expect(update.disabled).toBe(true);
 
@@ -2754,7 +2754,7 @@ describe("camera-optics-card-editor", () => {
       return selector!;
     });
     const update = editor.shadowRoot?.querySelector(
-      'ha-button[appearance="accent"][variant="brand"]',
+      '.camera-editor-dialog footer ha-button[appearance="accent"]',
     ) as HTMLElement & { disabled: boolean };
     expect(update.disabled).toBe(true);
 
@@ -2972,12 +2972,11 @@ describe("camera-optics-card-editor", () => {
           composed: true,
         }),
       );
-    await editor.updateComplete;
-    editor.shadowRoot
-      ?.querySelector(".camera-editor-dialog form")
-      ?.dispatchEvent(
-        new SubmitEvent("submit", { bubbles: true, cancelable: true }),
-      );
+    const submit = editor.shadowRoot?.querySelector(
+      '.camera-editor-dialog footer ha-button[appearance="accent"]',
+    ) as HTMLElement & { disabled: boolean };
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    submit.click();
 
     expect(stateWrites).toBe(2);
     expect(subscribed).toBe(false);
