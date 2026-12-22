@@ -6,20 +6,25 @@ import asyncio
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Protocol, cast
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
     EventStateChangedData,
     async_track_state_change_event,
+    async_track_time_interval,
 )
+from homeassistant.util import dt as dt_util
 
 from ..backend_log import BackendDiagnosticLog
 from ..const import MAX_HLS_PREWARM_CAMERAS, NAME
 
 _HLS_PROVIDER = "hls"
+_RECONCILE_INTERVAL = timedelta(seconds=60)
+_SEGMENT_MAX_AGE = timedelta(seconds=30)
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -39,6 +44,14 @@ class _StreamOutput(Protocol):
     @property
     def idle(self) -> bool:
         """Return whether the output has no active consumer."""
+
+    @property
+    def last_segment(self) -> _Segment | None:
+        """Return the latest HLS segment, when one is available."""
+
+
+class _Segment(Protocol):
+    start_time: datetime
 
 
 class _Stream(Protocol):
@@ -61,6 +74,8 @@ class _Stream(Protocol):
 
 class _Camera(Protocol):
     """Minimum Home Assistant camera contract used for pre-warming."""
+
+    stream: _Stream | None
 
     async def async_create_stream(self) -> _Stream | None:
         """Create or reuse the entity's single stream worker."""
@@ -109,6 +124,7 @@ class HlsPrewarmService:
         self._managed: dict[str, _ManagedStream] = {}
         self._states: dict[str, str] = {}
         self._state_unsub: Callable[[], None] | None = None
+        self._interval_unsub: Callable[[], None] | None = None
         self._started_unsub: Callable[[], None] | None = None
         self._reconcile_task: asyncio.Task[None] | None = None
         self._reconcile_requested = False
@@ -119,6 +135,7 @@ class HlsPrewarmService:
         """Configure the allowlist and start when Home Assistant is ready."""
         self._selected = _normalize_entities(entity_ids)
         self._replace_state_listener()
+        self._sync_interval()
         if self._hass.state is CoreState.running:
             self._schedule_reconcile()
             return
@@ -137,6 +154,7 @@ class HlsPrewarmService:
         self._selected = selected
         self._replace_state_listener()
         await self._cancel_reconcile()
+        self._sync_interval()
         for entity_id in removed:
             await self._async_release(entity_id)
             self._states.pop(entity_id, None)
@@ -155,6 +173,8 @@ class HlsPrewarmService:
 
     def diagnostics(self) -> tuple[HlsPrewarmStatus, ...]:
         """Return bounded, credential-free status in configured order."""
+        for entity_id, managed in self._managed.items():
+            self._set_media_state(entity_id, managed)
         return tuple(
             HlsPrewarmStatus(entity_id, self._states.get(entity_id, "pending"))
             for entity_id in self._selected
@@ -169,6 +189,9 @@ class HlsPrewarmService:
         if self._state_unsub is not None:
             self._state_unsub()
             self._state_unsub = None
+        if self._interval_unsub is not None:
+            self._interval_unsub()
+            self._interval_unsub = None
         await self._cancel_reconcile()
         for entity_id in tuple(self._managed):
             await self._async_release(entity_id)
@@ -181,11 +204,36 @@ class HlsPrewarmService:
         self._schedule_reconcile()
 
     @callback
-    def _handle_camera_state_change(self, _event: Event[EventStateChangedData]) -> None:
-        entity_id = _event.data["entity_id"]
-        if self._states.get(entity_id) in {"warm", "warming"}:
-            return
-        self._schedule_reconcile()
+    def _handle_camera_state_change(self, event: Event[EventStateChangedData]) -> None:
+        old_state = event.data["old_state"]
+        new_state = event.data["new_state"]
+        if (
+            old_state is None
+            or new_state is None
+            or (
+                (old_state.state == STATE_UNAVAILABLE)
+                != (new_state.state == STATE_UNAVAILABLE)
+            )
+        ):
+            self._schedule_reconcile()
+
+    @callback
+    def _sync_interval(self) -> None:
+        if self._selected and self._interval_unsub is None:
+            self._interval_unsub = async_track_time_interval(
+                self._hass,
+                self._handle_interval,
+                _RECONCILE_INTERVAL,
+                cancel_on_shutdown=True,
+            )
+        elif not self._selected and self._interval_unsub is not None:
+            self._interval_unsub()
+            self._interval_unsub = None
+
+    @callback
+    def _handle_interval(self, _now: datetime) -> None:
+        if self._hass.state is CoreState.running:
+            self._schedule_reconcile()
 
     @callback
     def _replace_state_listener(self) -> None:
@@ -223,15 +271,25 @@ class HlsPrewarmService:
             for entity_id in self._selected:
                 if self._closed:
                     return
-                if entity_id in self._managed:
-                    self._set_state(entity_id, "warm")
-                    continue
-                self._set_state(entity_id, "warming")
                 try:
-                    await self._async_warm(entity_id)
+                    camera = self._camera(entity_id)
+                    managed = self._managed.get(entity_id)
+                    # Let HA retry while its output still exists. Re-arm a
+                    # discarded output or a replacement camera's stream.
+                    if managed is not None and (
+                        camera.stream is not managed.stream
+                        or _HLS_PROVIDER not in managed.stream.outputs()
+                    ):
+                        await self._async_release(entity_id)
+                        managed = None
+                    if managed is None:
+                        self._set_state(entity_id, "warming")
+                        managed = await self._async_warm(entity_id, camera)
+                    self._set_media_state(entity_id, managed)
                 except asyncio.CancelledError:
                     raise
                 except _CameraNotReady:
+                    await self._async_release(entity_id)
                     self._set_state(entity_id, "pending")
                     self._failure_reported.discard(entity_id)
                 except Exception:
@@ -242,7 +300,6 @@ class HlsPrewarmService:
                         )
                         self._failure_reported.add(entity_id)
                 else:
-                    self._set_state(entity_id, "warm")
                     self._failure_reported.discard(entity_id)
         finally:
             if self._reconcile_task is asyncio.current_task():
@@ -252,8 +309,21 @@ class HlsPrewarmService:
                 if rerun:
                     self._schedule_reconcile()
 
-    async def _async_warm(self, entity_id: str) -> None:
-        camera = self._camera(entity_id)
+    def _set_media_state(self, entity_id: str, managed: _ManagedStream) -> None:
+        output = managed.stream.outputs().get(_HLS_PROVIDER)
+        segment = output.last_segment if output is not None else None
+        entity_state = self._hass.states.get(entity_id)
+        if entity_state is not None and entity_state.state == STATE_UNAVAILABLE:
+            self._set_state(entity_id, "pending")
+        elif (
+            segment is not None
+            and dt_util.utcnow() - segment.start_time <= _SEGMENT_MAX_AGE
+        ):
+            self._set_state(entity_id, "warm")
+        else:
+            self._set_state(entity_id, "warming")
+
+    async def _async_warm(self, entity_id: str, camera: _Camera) -> _ManagedStream:
         stream = await camera.async_create_stream()
         if stream is None:
             raise RuntimeError("Camera does not expose an HLS stream source")
@@ -270,6 +340,7 @@ class HlsPrewarmService:
         except Exception:
             await self._async_release(entity_id)
             raise
+        return managed
 
     async def _async_release(self, entity_id: str) -> None:
         managed = self._managed.pop(entity_id, None)

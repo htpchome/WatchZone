@@ -30,6 +30,7 @@ export async function installRecordings(
     phonePlatform?: "Android" | "iOS";
     playerType?: "draggable" | "bottom_drawer" | "video_overlay";
     reviewCount?: number;
+    reviewRequestDelayMs?: number;
     backReviewCount?: number;
     reviewThumbnail?: string;
     reviewSnapshot?: string;
@@ -307,6 +308,10 @@ export async function installRecordings(
             dates: options.retainedDates ?? ["2026-12-04", "2026-12-05"],
           };
         if (message.type === "camera_optics/reviews/list") {
+          if (options.reviewRequestDelayMs && message.summary_only === false)
+            await new Promise((resolve) =>
+              setTimeout(resolve, options.reviewRequestDelayMs),
+            );
           const backRibbon =
             options.latestRibbonPosition &&
             options.latestRibbonPosition !== "none" &&

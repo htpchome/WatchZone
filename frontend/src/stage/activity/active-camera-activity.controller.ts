@@ -363,11 +363,12 @@ export class ActiveCameraActivityController<
     if (!api || entityIds.length === 0 || !scopeKey) return;
     const generation = this._generation;
     this._refreshPending = true;
-    if (resetWindow) {
-      this._pageByEntityId.clear();
+    if (resetWindow) this._pageByEntityId.clear();
+    // Reconciliation should keep an already displayed empty message visible.
+    if (resetWindow || this.items.length > 0) {
+      this.loading = true;
+      this._host.requestUpdate();
     }
-    this.loading = true;
-    this._host.requestUpdate();
     try {
       const results = await Promise.allSettled(
         entityIds.map((entityId) =>
@@ -467,7 +468,8 @@ export class ActiveCameraActivityController<
     const context = this._context();
     const api = context.api;
     const scopeKey = this._activeScopeKey;
-    if (!api || !scopeKey || this.loading) return;
+    if (!api || !scopeKey || this._refreshPending || this._olderLoadPending)
+      return;
     const requests = this._activeEntityIds.flatMap((entityId) => {
       const page = this._pageByEntityId.get(entityId);
       return page?.hasMore && page.nextBefore !== undefined

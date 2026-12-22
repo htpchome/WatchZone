@@ -1,6 +1,43 @@
 import { expect, test } from "@playwright/test";
 import { installRecordings } from "./recording-history-fixture";
 
+test("empty Reviews stays visible during background refresh", async ({
+  page,
+}) => {
+  await installRecordings(page, {
+    dark: false,
+    reviewCount: 0,
+    reviewRequestDelayMs: 750,
+  });
+  await page
+    .getByRole("navigation", { name: "Activity modules", exact: true })
+    .getByRole("button", { name: "Reviews", exact: true })
+    .click();
+  const reviews = page.locator("wzc-reviews");
+  const empty = reviews.getByText("No recent review activity for this camera.");
+  const requests = () =>
+    page.evaluate(
+      () =>
+        (
+          window as Window & {
+            recordingFixtureCalls?: Record<string, unknown>[];
+          }
+        ).recordingFixtureCalls?.filter(
+          (call) =>
+            call.type === "camera_optics/reviews/list" &&
+            call.entity_id === "camera.front" &&
+            call.summary_only === false,
+        ).length ?? 0,
+    );
+  await expect(empty).toBeVisible();
+  const initialRequests = await requests();
+  await expect
+    .poll(requests, { timeout: 8_000 })
+    .toBeGreaterThan(initialRequests);
+  expect(await empty.isVisible()).toBe(true);
+  expect(await reviews.locator(".skeleton-list").count()).toBe(0);
+});
+
 for (const cameraOnly of [false, true]) {
   test(`Review display filters existing ${cameraOnly ? "carousel" : "Full Stage"} tiles`, async ({
     page,

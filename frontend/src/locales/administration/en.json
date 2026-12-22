@@ -39,7 +39,7 @@
   "administration.download": "Download diagnostics",
   "administration.preloadStatus": "Preloaded camera status",
   "administration.warm": "Ready",
-  "administration.warming": "Preparing",
+  "administration.warming": "Waiting for video",
   "administration.pending": "Waiting for camera",
   "administration.preloadFailed": "Unable to prepare",
   "administration.nonePreloaded": "No cameras are configured for preloading.",

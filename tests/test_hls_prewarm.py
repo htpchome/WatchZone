@@ -1,12 +1,14 @@
 """Tests for explicitly selected Home Assistant HLS pre-warming."""
 
 import sys
+from datetime import timedelta
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from custom_components.camera_optics.const import MAX_HLS_PREWARM_CAMERAS
 from custom_components.camera_optics.features.hls_prewarm import HlsPrewarmService
@@ -19,16 +21,20 @@ def _camera(
     entity_id: str = "camera.test",
 ) -> SimpleNamespace:
     settings = SimpleNamespace(preload_stream=original_preload)
-    output = SimpleNamespace(idle=True)
-    outputs = {"hls": output}
+    output = SimpleNamespace(idle=True, last_segment=None)
+    outputs: dict[str, SimpleNamespace] = {}
+
+    def add_provider(name: str) -> SimpleNamespace:
+        return outputs.setdefault(name, output)
 
     async def start() -> None:
         if order is not None:
             order.append(entity_id)
+        output.last_segment = SimpleNamespace(start_time=dt_util.utcnow())
 
     stream = SimpleNamespace(
         dynamic_stream_settings=settings,
-        add_provider=Mock(return_value=output),
+        add_provider=Mock(side_effect=add_provider),
         outputs=Mock(return_value=outputs),
         remove_provider=AsyncMock(side_effect=lambda provider: outputs.clear()),
         start=AsyncMock(side_effect=start),
@@ -65,6 +71,67 @@ async def test_selected_cameras_warm_sequentially_and_restore(
     assert second.stream.dynamic_stream_settings.preload_stream is False
     first.stream.remove_provider.assert_awaited_once()
     second.stream.remove_provider.assert_awaited_once()
+
+
+async def test_ready_requires_fresh_media_and_missing_output_recovers(
+    hass: HomeAssistant,
+) -> None:
+    """A stalled output stays under HA's retry policy; a lost output is rearmed."""
+    hass.state = CoreState.running
+    camera = _camera()
+    publish_segment = camera.stream.start.side_effect
+    camera.stream.start.side_effect = None
+    service = HlsPrewarmService(hass)
+
+    with patch.object(service, "_camera", return_value=camera):
+        await service.async_setup(["camera.test"])
+        await hass.async_block_till_done()
+        assert service.diagnostics()[0].state == "warming"
+
+        await publish_segment()
+        assert service.diagnostics()[0].state == "warm"
+
+        outputs = camera.stream.outputs()
+        outputs["hls"].last_segment.start_time -= timedelta(minutes=2)
+        service._handle_interval(dt_util.utcnow())  # noqa: SLF001
+        await hass.async_block_till_done()
+        assert service.diagnostics()[0].state == "warming"
+        camera.stream.start.assert_awaited_once()
+
+        outputs.clear()
+        camera.stream.start.side_effect = publish_segment
+        service._handle_interval(dt_util.utcnow())  # noqa: SLF001
+        await hass.async_block_till_done()
+        assert service.diagnostics()[0].state == "warm"
+        assert camera.stream.start.await_count == 2
+    await service.async_close()
+
+
+async def test_preload_moves_to_replacement_camera(hass: HomeAssistant) -> None:
+    """Reloading a camera platform restores preload on its replacement entity."""
+    hass.state = CoreState.running
+    entity_id = "camera.test"
+    original = _camera()
+    replacement = _camera()
+    service = HlsPrewarmService(hass)
+
+    with patch.object(service, "_camera", return_value=original) as resolve:
+        hass.states.async_set(entity_id, "idle")
+        await service.async_setup([entity_id])
+        await hass.async_block_till_done()
+        hass.states.async_set(entity_id, "unavailable")
+        await hass.async_block_till_done()
+        assert service.diagnostics()[0].state == "pending"
+        original.stream.start.assert_awaited_once()
+
+        resolve.return_value = replacement
+        hass.states.async_set(entity_id, "idle")
+        await hass.async_block_till_done()
+        assert service.diagnostics()[0].state == "warm"
+        assert not original.stream.dynamic_stream_settings.preload_stream
+        assert replacement.stream.dynamic_stream_settings.preload_stream
+        replacement.stream.start.assert_awaited_once()
+    await service.async_close()
 
 
 async def test_existing_home_assistant_preload_is_preserved(
