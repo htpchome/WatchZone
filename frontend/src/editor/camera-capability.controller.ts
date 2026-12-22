@@ -73,8 +73,8 @@ export class CameraCapabilityController implements ReactiveController {
     const request = Promise.resolve()
       .then(() =>
         api.callWS<{ entities: readonly { ei: string; pl: string }[] }>({
+          // Older HA releases accept only the command type.
           type: "config/entity_registry/list_for_display",
-          include: { domains: ["camera"] },
         }),
       )
       .then(({ entities }) =>

@@ -114,6 +114,11 @@ async function setup(
             state: "idle",
             attributes: { friendly_name: "HA Only" },
           },
+          "sensor.front_review_count": {
+            entity_id: "sensor.front_review_count",
+            state: "0",
+            attributes: {},
+          },
         },
         locale: { language: "en" },
         connection: { subscribeMessage: async () => () => undefined },
@@ -121,7 +126,10 @@ async function setup(
         hassUrl: (path: string) => path,
         callWS: async (message: { type: string; entity_id?: string }) => {
           capture.requests.push(message.type);
-          if (message.type === "config/entity_registry/list_for_display")
+          if (message.type === "config/entity_registry/list_for_display") {
+            // Home Assistant 2026.11 accepts only the command type here.
+            if (Object.keys(message).length !== 1)
+              throw new Error("Invalid entity registry request");
             return {
               entities: discoverFrigate
                 ? [
@@ -130,9 +138,11 @@ async function setup(
                     { ei: "camera.second", pl: "frigate" },
                     { ei: "camera.ha_only", pl: "reolink" },
                     { ei: "camera.hidden_from_user", pl: "frigate" },
+                    { ei: "sensor.front_review_count", pl: "frigate" },
                   ]
                 : [],
             };
+          }
           if (message.type === "camera_optics/ptz/capability")
             return {
               supported: supported && message.entity_id !== "camera.third",
