@@ -528,7 +528,17 @@ for (const width of [390, 1100]) {
       additional.locator(".secondary-connection-source"),
     ).toHaveJSProperty("value", "frigate_go2rtc");
     await expect(layout).toBeChecked();
-    await additional.locator(".remove-additional-camera").click();
+    const removeLens = additional.locator(".remove-additional-camera");
+    const confirmation = dialog.getByRole("alertdialog");
+    await removeLens.click();
+    await expect(confirmation).toContainText("as this camera’s second lens?");
+    await expect(dialog).toHaveAttribute("open");
+    await confirmation.getByText("Cancel", { exact: true }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(removeLens).toBeVisible();
+    await removeLens.click();
+    await confirmation.locator('ha-button[variant="danger"]').click();
+    await expect(confirmation).toBeHidden();
     await expect(additional.locator(".add-additional-camera")).toBeVisible();
     await expect(additional.locator(".additional-camera-settings")).toHaveCount(
       0,

@@ -1,3 +1,4 @@
+import type { LitElement } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DashboardCard } from "../src/card/camera-optics-card";
@@ -1088,6 +1089,23 @@ describe("camera-optics-card-editor", () => {
       editor.shadowRoot?.querySelectorAll<HTMLElement>(".remove-light")[0] as
         HTMLElement | undefined
     )?.click();
+    await editor.updateComplete;
+    const confirmation = editor.shadowRoot?.querySelector(
+      "wzc-confirm-removal-dialog",
+    ) as LitElement;
+    await confirmation.updateComplete;
+    expect(confirmation.shadowRoot?.querySelector("dialog")?.open).toBe(true);
+    confirmation.shadowRoot
+      ?.querySelector<HTMLElement>('ha-button[appearance="plain"]')
+      ?.click();
+    expect(editor.shadowRoot?.querySelectorAll(".remove-light")).toHaveLength(
+      2,
+    );
+    editor.shadowRoot?.querySelector<HTMLElement>(".remove-light")?.click();
+    await confirmation.updateComplete;
+    confirmation.shadowRoot
+      ?.querySelector<HTMLElement>('ha-button[variant="danger"]')
+      ?.click();
     await editor.updateComplete;
     (
       editor.shadowRoot?.querySelector(

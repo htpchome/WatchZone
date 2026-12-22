@@ -352,6 +352,57 @@ for (const options of [
   });
 }
 
+test("Timeline restores finite playback until Live is selected", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 1000 });
+  const recordings = await installRecordings(page, { dark: false });
+  const timelineTab = recordings.getByRole("tab", {
+    name: "Timeline",
+    exact: true,
+  });
+  const hourlyTab = recordings.getByRole("tab", {
+    name: "Hourly",
+    exact: true,
+  });
+  const history = recordings.locator("wzc-recording-history");
+  const slider = history.getByRole("slider", { name: "Timeline", exact: true });
+  const player = page.locator("wzc-recording-stage wzc-recorded-video-player");
+
+  await timelineTab.click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  await slider.press("PageDown");
+  await slider.press("PageDown");
+  await expect(player.locator("video")).toHaveJSProperty("paused", false);
+  await expect(slider).not.toHaveAttribute("aria-valuetext", "Live");
+  await hourlyTab.click();
+  await expect(history).toHaveCount(0);
+  await timelineTab.click();
+  await expect(slider).not.toHaveAttribute("aria-valuetext", "Live");
+  await expect(player).toBeVisible();
+
+  await history
+    .getByRole("button", { name: "Live camera", exact: true })
+    .click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  await hourlyTab.click();
+  await expect(history).toHaveCount(0);
+  await timelineTab.click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  await expect(player).toHaveCount(0);
+  const activity = page.getByRole("navigation", {
+    name: "Activity modules",
+    exact: true,
+  });
+  await activity.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(history).toHaveCount(0);
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "Live");
+  await expect(player).toHaveCount(0);
+});
+
 test("Live locks upward scrolling, camera changes return Live, and zoom limits look disabled", async ({
   page,
 }, testInfo) => {

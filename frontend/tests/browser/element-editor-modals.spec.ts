@@ -109,6 +109,7 @@ async function install(page: Page, width: number) {
       cameras: [
         {
           entity_id: "camera.front",
+          lights: [{ entity_id: "light.porch" }],
           home_assistant_elements: {
             elements: [
               {
@@ -125,6 +126,11 @@ async function install(page: Page, width: number) {
     });
     editor.hass = {
       states: {
+        "light.porch": {
+          entity_id: "light.porch",
+          state: "off",
+          attributes: { friendly_name: "Porch light" },
+        },
         "camera.front": {
           entity_id: "camera.front",
           state: "idle",
@@ -214,27 +220,27 @@ for (const width of [390, 1100]) {
     }
     expect(errors).toEqual([]);
   });
-  test(`Cancel and Delete use an HA-owned confirmation and retain the camera draft at ${width}px`, async ({
+  test(`element removal keeps Edit Camera open at ${width}px`, async ({
     page,
   }) => {
     const { editor, camera, elements } = await install(page, width);
     const remove = elements.locator('.tile-action[aria-label="Remove"]');
+    const confirmation = elements.getByRole("alertdialog", {
+      name: "Are you sure?",
+    });
     await remove.click();
-    const confirmation = page.locator("body > wzc-remove-element-dialog");
-    await expect(confirmation.getByRole("dialog")).toBeVisible();
-    await expect(
-      confirmation.getByRole("heading", { name: "Are you sure?" }),
-    ).toBeVisible();
-    await expect(camera).not.toHaveAttribute("open");
-    await expect(camera.locator("wzc-remove-element-dialog")).toHaveCount(0);
-    await confirmation.locator('ha-button[appearance="plain"]').click();
-    await expect(confirmation).toHaveCount(0);
+    await expect(confirmation).toBeVisible();
+    await expect(camera).toHaveAttribute("open");
+    await expect(camera.locator(":scope > form > header")).toBeVisible();
+    await expect(elements.locator("wzc-sortable-tile")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
     await expect(camera).toHaveAttribute("open");
     await expect(elements.locator("wzc-sortable-tile")).toHaveCount(1);
     await remove.click();
-    await expect(confirmation.getByRole("dialog")).toBeVisible();
+    await expect(confirmation).toBeVisible();
     await confirmation.locator('ha-button[variant="danger"]').click();
-    await expect(confirmation).toHaveCount(0);
+    await expect(confirmation).toBeHidden();
     await expect(camera).toHaveAttribute("open");
     await expect(elements.locator("wzc-sortable-tile")).toHaveCount(0);
     const update = camera.locator(
@@ -246,6 +252,26 @@ for (const width of [390, 1100]) {
     await expect(editor).toBeVisible();
   });
 }
+
+test("linked light confirmation stays above the camera draft", async ({
+  page,
+}) => {
+  const { camera } = await install(page, 1100);
+  await camera.locator('wzc-accordion-item[item-key="lights"] summary').click();
+  const remove = camera.locator(".remove-light");
+  const confirmation = camera.getByRole("alertdialog");
+  await remove.click();
+  await expect(confirmation).toContainText("Porch light");
+  await expect(camera).toHaveAttribute("open");
+  await confirmation.getByText("Cancel", { exact: true }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await confirmation.locator('ha-button[variant="danger"]').click();
+  await expect(confirmation).toBeHidden();
+  await expect(remove).toHaveCount(0);
+  await expect(camera).toHaveAttribute("open");
+});
 
 test("an unfinished safe element does not disable the camera Update action", async ({
   page,

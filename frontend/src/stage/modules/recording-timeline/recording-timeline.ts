@@ -156,6 +156,10 @@ export class RecordingTimelineModule extends LitElement {
             ? position.timestamp
             : undefined,
         onPlayback: (state) => this._present(state),
+        onLive: () =>
+          this.cameraSession?.recordingPlayback?.clearPosition(
+            this.targetModuleId,
+          ),
         onPosition: (entityId, timestamp) =>
           this.cameraSession?.recordingPlayback?.rememberPosition(
             this.targetModuleId,

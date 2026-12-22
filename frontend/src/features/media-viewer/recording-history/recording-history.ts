@@ -208,7 +208,7 @@ export class RecordingHistory extends LitElement {
     if (dayChanged) this._continuityDate = undefined;
     this._history.configure(snapshot, this._timestamp || undefined);
     if (cameraChanged) {
-      this._goLive();
+      this._returnToLive();
       this._loadTimeline();
       return;
     }
@@ -448,6 +448,11 @@ export class RecordingHistory extends LitElement {
   };
 
   private readonly _goLive = (): void => {
+    this.request?.onLive?.();
+    this._returnToLive();
+  };
+
+  private _returnToLive(): void {
     this._playback = undefined;
     this._playbackHour = undefined;
     this._scrubbing = false;
@@ -457,7 +462,7 @@ export class RecordingHistory extends LitElement {
     this.request?.onPlayback(undefined);
     if (!this._today()) this._selectTimestampDay(this._timestamp);
     this.requestUpdate();
-  };
+  }
 
   private _zoom(change: number): void {
     this._visibleDuration = Math.max(

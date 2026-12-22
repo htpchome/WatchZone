@@ -50,7 +50,10 @@ import "../ui/sortable-list";
 import "../ui/segmented-control";
 import type { SortableReorderDetail } from "../ui/sortable-list";
 import { iconPath } from "../ui/icons";
-import { requestElementRemoval } from "./remove-element-dialog";
+import {
+  renderConfirmRemovalDialog,
+  requestRemoval,
+} from "./confirm-removal-dialog";
 import { elementsEditorStyles } from "./home-assistant-elements.styles";
 const elementsTag = unsafeStatic(CAMERA_ELEMENTS_TAG);
 const selectEvent = unsafeStatic(CAMERA_ELEMENTS_SELECT_EVENT);
@@ -82,7 +85,6 @@ export class HomeAssistantElementsEditor extends LitElement {
   arranging = false;
   private _selected?: string;
   private _editing?: string;
-  private _removing?: PictureElement;
   private _native?: NativeElement;
   private _error = "";
   private _settings: ElementsSettings = { visibility: "always", elements: [] };
@@ -387,7 +389,8 @@ export class HomeAssistantElementsEditor extends LitElement {
               : nothing
           }
         </section>
-      </div> `;
+      </div>
+      ${renderConfirmRemovalDialog(this.localize, this.localize("elements.delete"))}`;
   }
   private _layers(items: readonly PictureElement[], parentId?: string) {
     return staticHtml`<${unsafeStatic(SORTABLE_LIST_TAG)} class="layers"
@@ -417,15 +420,13 @@ export class HomeAssistantElementsEditor extends LitElement {
           <small title=${this._incompleteMessage(item) ?? ""}>${this._incompleteMessage(item) ?? (typeof item.entity === "string" && item.entity ? item.entity : typeof item.title === "string" ? item.title : "")}</small>
         </button>
         <ha-icon-button slot="actions" class="tile-action" .path=${iconPath("close")} .label=${this.localize("common.remove")} aria-label=${this.localize("common.remove")} @click=${() => {
-          this._removing = item;
-          requestElementRemoval(this, {
-            name: this.localize(`elements.type.${item.type}`),
-            localize: this.localize,
-            confirm: this._remove,
-            cancel: () => {
-              this._removing = undefined;
-            },
-          });
+          requestRemoval(
+            this.renderRoot,
+            this.localize("elements.remove_confirmation", {
+              name: this.localize(`elements.type.${item.type}`),
+            }),
+            () => this._remove(item.id),
+          );
         }}></ha-icon-button>
         <ha-icon-button slot="actions" class="tile-action" .path=${iconPath("edit")} .label=${this.localize("common.edit")} aria-label=${this.localize("common.edit")} @click=${() => {
           this._selected = item.id;
@@ -451,15 +452,14 @@ export class HomeAssistantElementsEditor extends LitElement {
       ${ELEMENT_TYPES.map((type) => html`<ha-dropdown-item .value=${type}>${this.localize(`elements.type.${type}`)}</ha-dropdown-item>`)}
     </ha-dropdown>`;
   }
-  private _remove = (): void => {
-    const item = this._removing;
+  private _remove(id: string): void {
+    const item = this._item(id);
     if (!item) return;
     const removed = walkElements([item]);
     if (removed.some((value) => value.id === this._editing))
       this._editing = undefined;
     if (removed.some((value) => value.id === this._selected))
       this._selected = undefined;
-    this._removing = undefined;
     this._commit({
       ...this._settings,
       elements: updateElement(
@@ -468,7 +468,7 @@ export class HomeAssistantElementsEditor extends LitElement {
         () => undefined,
       ),
     });
-  };
+  }
   private _basicFields(item: PictureElement) {
     const fields = item.type.startsWith("state-")
       ? ["entity"]

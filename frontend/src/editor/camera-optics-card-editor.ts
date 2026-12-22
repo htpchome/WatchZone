@@ -967,7 +967,7 @@ export class CardEditor extends LitElement {
             data-light-index=${String(index)}
             title=${this._t("editor.remove_light")}
             aria-label=${this._t("editor.remove_light_named", { name })}
-            @click=${this._removeLight}
+            @click=${this._requestRemoveLight}
           >
             ${renderIcon("remove")}
           </button>
@@ -1178,7 +1178,7 @@ export class CardEditor extends LitElement {
         variant="brand"
         size="s"
         type="button"
-        @click=${this._removeAdditionalCamera}
+        @click=${this._requestRemoveAdditionalCamera}
       >
         ${this._t("editor.remove_second_lens")}
       </ha-button>
@@ -1553,7 +1553,24 @@ export class CardEditor extends LitElement {
     this.requestUpdate();
   };
 
-  private readonly _removeAdditionalCamera = (): void => {
+  private readonly _requestRemoveAdditionalCamera = (): void => {
+    const lens = this._cameraDraft?.additional_camera;
+    if (!lens) {
+      this._removeAdditionalCamera();
+      return;
+    }
+    this._cameraDialogs?.requestRemoval(
+      this.renderRoot,
+      this._t("editor.remove_second_lens_confirmation", {
+        name: this._secondaryCameraDraft
+          ? this._cameraDisplayName(this._secondaryCameraDraft)
+          : this._cameraName(lens.entity_id),
+      }),
+      () => this._removeAdditionalCamera(),
+    );
+  };
+
+  private _removeAdditionalCamera(): void {
     if (!this._cameraDraft) return;
     this._capabilities?.cancelDefaults("secondary");
     this._addingAdditionalCamera = false;
@@ -1567,7 +1584,7 @@ export class CardEditor extends LitElement {
     this._secondaryCameraTitleInput = "";
     this._cameraGroupNameInput = "";
     this.requestUpdate();
-  };
+  }
 
   private readonly _handlePtzRotationChange = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
@@ -1653,16 +1670,27 @@ export class CardEditor extends LitElement {
     this._cancelAddingLight();
   };
 
-  private readonly _removeLight = (event: Event): void => {
+  private readonly _requestRemoveLight = (event: Event): void => {
     if (!this._cameraDraft) return;
     const index = Number(
       (event.currentTarget as HTMLElement).dataset.lightIndex,
     );
-    if (!this._cameraDraft.lights[index]) return;
-    const lights = [...this._cameraDraft.lights];
-    lights.splice(index, 1);
-    this._cameraDraft = { ...this._cameraDraft, lights };
-    this.requestUpdate();
+    const light = this._cameraDraft.lights[index];
+    if (!light) return;
+    this._cameraDialogs?.requestRemoval(
+      this.renderRoot,
+      this._t("editor.remove_light_confirmation", {
+        name: this._entityName(light.entity_id),
+      }),
+      () => {
+        if (!this._cameraDraft) return;
+        const lights = this._cameraDraft.lights.filter(
+          (item) => item !== light,
+        );
+        this._cameraDraft = { ...this._cameraDraft, lights };
+        this.requestUpdate();
+      },
+    );
   };
 
   private readonly _handleLightIconChange = (

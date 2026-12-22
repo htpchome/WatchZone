@@ -13,6 +13,9 @@ import type { HomeAssistant } from "../core/home-assistant";
 import type { LocalizeFunction } from "../core/localization";
 import { iconPath } from "../ui/icons";
 import type { CameraCapabilityController } from "./camera-capability.controller";
+import { renderConfirmRemovalDialog } from "./confirm-removal-dialog";
+
+export { requestRemoval } from "./confirm-removal-dialog";
 
 interface ValueChangedEvent extends Event {
   readonly detail: { readonly value?: unknown };
@@ -387,6 +390,7 @@ export function renderCameraDialog(options: CameraDialogOptions) {
         </ha-button>
       </footer>
     </form>
+    ${camera ? renderConfirmRemovalDialog(localize) : nothing}
   </dialog>`;
 }
 

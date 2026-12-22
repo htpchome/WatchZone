@@ -387,15 +387,17 @@ test("elements have explicit edit navigation, empty entity drafts, sortable stac
   await expect(tiles.first().locator(".select span")).toHaveText("State icon");
   const badge = tiles.filter({ hasText: "State badge" });
   await badge.getByRole("button", { name: "Remove", exact: true }).click();
-  const confirmation = page.locator("wzc-remove-element-dialog");
-  await expect(confirmation.getByRole("dialog")).toBeVisible();
+  const confirmation = editor.getByRole("alertdialog", {
+    name: "Are you sure?",
+  });
+  await expect(confirmation).toBeVisible();
   await confirmation.locator('ha-button[appearance="plain"]').click();
-  await expect(confirmation).toHaveCount(0);
+  await expect(confirmation).toBeHidden();
   await expect(tiles).toHaveCount(2);
   await badge.getByRole("button", { name: "Remove", exact: true }).click();
   await confirmation.locator('ha-button[variant="danger"]').click();
   await expect(tiles).toHaveCount(1);
-  await expect(confirmation).toHaveCount(0);
+  await expect(confirmation).toBeHidden();
 });
 
 test("conditional groups use one sortable child list and confirm child removal", async ({
@@ -426,8 +428,10 @@ test("conditional groups use one sortable child list and confirm child removal",
     .click();
   await expect(editor.locator("wzc-sortable-tile")).toHaveCount(1);
   await editor.getByRole("button", { name: "Remove", exact: true }).click();
-  const confirmation = page.locator("wzc-remove-element-dialog");
-  await expect(confirmation.getByRole("dialog")).toBeVisible();
+  const confirmation = editor.getByRole("alertdialog", {
+    name: "Are you sure?",
+  });
+  await expect(confirmation).toBeVisible();
   await confirmation.locator('ha-button[variant="danger"]').click();
   await expect(editor.locator("wzc-sortable-tile")).toHaveCount(0);
   await expect(editor.locator("ha-card-conditions-editor")).toHaveCount(1);

@@ -38,6 +38,7 @@ export interface RecordingHistoryRequest {
   readonly initialTimestamp?: number;
   readonly onPlayback: (state: RecordingStagePlayback | undefined) => void;
   readonly onPosition?: (entityId: string, timestamp: number) => void;
+  readonly onLive?: () => void;
 }
 
 export type RecordingNavigationIntent = {
