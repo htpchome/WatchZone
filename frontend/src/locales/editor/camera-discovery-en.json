@@ -1,0 +1,8 @@
+{
+  "editor.add_all_frigate_cameras": "Add all Frigate cameras",
+  "editor.add_frigate_cameras_up_to_limit": "Add Frigate cameras (up to {count})",
+  "editor.adding_frigate_cameras": "Adding Frigate cameras…",
+  "editor.frigate_camera_count": "Frigate cameras in Home Assistant: {count}",
+  "editor.frigate_camera_catalog_loading": "Finding Frigate cameras…",
+  "editor.frigate_camera_catalog_unavailable": "Frigate camera count unavailable"
+}

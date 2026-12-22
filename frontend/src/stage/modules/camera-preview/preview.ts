@@ -15,8 +15,6 @@ import {
   PREVIEW_TILE_TAG,
   PREVIEW_CAMERA_SELECT_EVENT,
   ACTIVITY_TAKEOVER_TOGGLE_TAG,
-  SEGMENTED_CONTROL_TAG,
-  SEGMENTED_CONTROL_VALUE_EVENT,
   TOAST_REGION_TAG,
   STAGE_PREFERRED_BLOCK_SIZE_EVENT,
 } from "../../../core/constants";
@@ -49,15 +47,11 @@ import { PreviewGroupsController } from "./preview-groups.controller";
 import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
 import { ToastManager } from "../../../ui/toast/manager";
 import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
-import "../../../ui/segmented-control";
-import type { SegmentedControlValueDetail } from "../../../ui/segmented-control";
 import type { CameraPreviewConfig } from "./index";
 
 const tileTag = unsafeStatic(PREVIEW_TILE_TAG);
 const takeoverTag = unsafeStatic(ACTIVITY_TAKEOVER_TOGGLE_TAG);
 const previewSelectionEvent = unsafeStatic(PREVIEW_CAMERA_SELECT_EVENT);
-const segmentedTag = unsafeStatic(SEGMENTED_CONTROL_TAG);
-const groupSelectionEvent = unsafeStatic(SEGMENTED_CONTROL_VALUE_EVENT);
 const toastTag = unsafeStatic(TOAST_REGION_TAG);
 
 /** Preview owns the camera collection; Stage owns page navigation and geometry. */
@@ -142,7 +136,14 @@ export class CameraPreviewModule extends LitElement {
       },
       ".group-trigger",
     );
-    new AnchoredPopoverController(this, isGroupMenuOpen, ".group-trigger");
+    new AnchoredPopoverController(
+      this,
+      isGroupMenuOpen,
+      ".group-trigger",
+      ".popover",
+      undefined,
+      { alignment: "start" },
+    );
   }
 
   public connectedCallback(): void {
@@ -234,10 +235,18 @@ export class CameraPreviewModule extends LitElement {
                             aria-haspopup="dialog"
                             aria-expanded=${this._groupMenuOpen}
                             aria-controls="preview-group-picker"
-                            @click=${() => {
+                            @click=${(event: MouseEvent) => {
                               this._groupMenuOpen = !this._groupMenuOpen;
-                              if (this._groupMenuOpen)
-                                void this._groups.refresh();
+                              if (!this._groupMenuOpen) return;
+                              void this._groups.refresh();
+                              if (event.detail === 0)
+                                void this.updateComplete.then(() => {
+                                  this.renderRoot
+                                    .querySelector<HTMLElement>(
+                                      '.option[aria-pressed="true"]',
+                                    )
+                                    ?.focus();
+                                });
                             }}
                           >
                             ${selected ? groupLabel(selected) : allCameras}
@@ -321,35 +330,76 @@ export class CameraPreviewModule extends LitElement {
       </div>
       ${
         this._groupMenuOpen
-          ? staticHtml`
-        <div id="preview-group-picker" class="popover" popover role="dialog" aria-label=${this.localize("camera_groups.select")} @toggle=${(
-          event: Event,
-        ) => {
-          if ((event as ToggleEvent).newState === "closed")
-            this._groupMenuOpen = false;
-        }}>
-          <${segmentedTag} class="group-options" .label=${this.localize("camera_groups.select")} .value=${this._groups.selectedId} .options=${[
-            { value: "", label: allCameras },
-            ...groups.map((group) => ({
-              value: group.id,
-              label: groupLabel(group),
-            })),
-          ]} @${groupSelectionEvent}=${(
-            event: CustomEvent<SegmentedControlValueDetail>,
-          ) => {
-            this._groups.select(event.detail.value);
-            this._groupMenuOpen = false;
-            this.renderRoot
-              .querySelector<HTMLElement>(".group-trigger")
-              ?.focus();
-          }}></${segmentedTag}>
-        </div>
-      `
+          ? html`
+              <div
+                id="preview-group-picker"
+                class="popover"
+                popover
+                role="dialog"
+                aria-label=${this.localize("camera_groups.select")}
+                @keydown=${this._moveGroupFocus}
+                @toggle=${(event: Event) => {
+                  if ((event as ToggleEvent).newState === "closed")
+                    this._groupMenuOpen = false;
+                }}
+              >
+                ${[
+                  { value: "", label: allCameras },
+                  ...groups.map((group) => ({
+                    value: group.id,
+                    label: groupLabel(group),
+                  })),
+                ].map(
+                  ({ value, label }) => html`
+                    <button
+                      class="option"
+                      type="button"
+                      aria-pressed=${value === this._groups.selectedId}
+                      @click=${() => {
+                        this._groups.select(value);
+                        this._groupMenuOpen = false;
+                        this.renderRoot
+                          .querySelector<HTMLElement>(".group-trigger")
+                          ?.focus();
+                      }}
+                    >
+                      ${label}
+                    </button>
+                  `,
+                )}
+              </div>
+            `
           : nothing
       }
       <${toastTag} .notices=${this._toasts.notices}></${toastTag}>
     </section>`;
   }
+
+  private readonly _moveGroupFocus = (event: KeyboardEvent): void => {
+    const { key } = event;
+    if (
+      key !== "ArrowDown" &&
+      key !== "ArrowUp" &&
+      key !== "Home" &&
+      key !== "End"
+    )
+      return;
+    const options = Array.from(
+      (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        ".option",
+      ),
+    );
+    const current = options.findIndex((option) => option === event.target);
+    const step = key === "ArrowDown" ? 1 : -1;
+    const index =
+      key === "Home"
+        ? 0
+        : key === "End"
+          ? options.length - 1
+          : (current + step + options.length) % options.length;
+    event.preventDefault();
+    options[index]?.focus();
+  };
 
   private _columnButton(
     label: string,

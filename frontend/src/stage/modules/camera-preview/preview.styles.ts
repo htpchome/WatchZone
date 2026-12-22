@@ -1,10 +1,10 @@
 import { css } from "lit";
-import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
+import { selectPopoverStyles } from "../../../ui/popover/select.styles";
 import { toolbarIconButtonStyles } from "../../../ui/controls/toolbar-icon-button.styles";
 
 export const cameraPreviewStyles = css`
   ${toolbarIconButtonStyles}
-  ${anchoredPopoverSurfaceStyles}
+  ${selectPopoverStyles}
   :host, .viewport {
     block-size: 100%;
     min-block-size: 0;
@@ -56,18 +56,6 @@ export const cameraPreviewStyles = css`
     white-space: nowrap;
   }
 
-  .group-options::part(container) {
-    flex-direction: column;
-    align-items: stretch;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .group-options::part(option) {
-    flex: none;
-    min-block-size: 2.75rem;
-    text-align: start;
-  }
   .tiles {
     flex: 1;
     display: grid;

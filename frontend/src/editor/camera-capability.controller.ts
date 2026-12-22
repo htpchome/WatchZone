@@ -10,10 +10,20 @@ import {
   type LiveSourceOption,
 } from "../api/live-source";
 import type { PtzCapability } from "../api/ptz";
-import type { LiveConnectionType } from "../core/config";
+import {
+  createDefaultCameraConfig,
+  type CameraConfig,
+  type LiveConnectionType,
+} from "../core/config";
 import type { HomeAssistantApi } from "../core/home-assistant";
 import { PtzSourceResolver } from "../providers/ptz-source-resolver";
 import { TalkSourceResolver } from "../providers/talk-source-resolver";
+
+type CameraLens = "main" | "secondary";
+type FrigateDefaults = Pick<
+  CameraConfig,
+  "connection" | "ptz_enabled" | "two_way_talk_enabled"
+>;
 
 /** Owns cancellable capability probes for the camera currently edited. */
 export class CameraCapabilityController implements ReactiveController {
@@ -24,6 +34,12 @@ export class CameraCapabilityController implements ReactiveController {
   public frigateAvailable = false;
   public frigatePending = false;
   public frigateStreams: readonly LiveSourceOption[] = [];
+  public frigateCameras?: readonly string[];
+  public catalogFailed = false;
+  public addingFrigateCameras = false;
+  private _catalog?: Promise<readonly string[] | undefined>;
+  private _catalogConnection?: HomeAssistantApi["identity"];
+  private readonly _defaults = new Map<CameraLens, object>();
 
   private _talkGeneration = 0;
   private _ptzGeneration = 0;
@@ -40,6 +56,130 @@ export class CameraCapabilityController implements ReactiveController {
 
   public hostDisconnected(): void {
     this.reset();
+    this._catalog = undefined;
+    this._catalogConnection = undefined;
+    this.frigateCameras = undefined;
+  }
+
+  public loadFrigateCameras(): Promise<readonly string[] | undefined> {
+    const api = this._api();
+    if (!api) return Promise.resolve(undefined);
+    if (this._catalog && this._catalogConnection === api.identity) {
+      return this._catalog;
+    }
+    this._catalogConnection = api.identity;
+    this.frigateCameras = undefined;
+    this.catalogFailed = false;
+    const request = Promise.resolve()
+      .then(() =>
+        api.callWS<{ entities: readonly { ei: string; pl: string }[] }>({
+          type: "config/entity_registry/list_for_display",
+          include: { domains: ["camera"] },
+        }),
+      )
+      .then(({ entities }) =>
+        entities
+          .filter(({ ei, pl }) => pl === "frigate" && ei.startsWith("camera."))
+          .map(({ ei }) => ei)
+          .sort(),
+      )
+      .catch(() => undefined)
+      .then((cameras) => {
+        if (this._catalog === request) {
+          this.frigateCameras = cameras;
+          this.catalogFailed = cameras === undefined;
+          this._host.requestUpdate();
+        }
+        return cameras;
+      });
+    return (this._catalog = request);
+  }
+
+  public get defaultsPending(): boolean {
+    return this._defaults.size > 0;
+  }
+
+  public cancelDefaults(lens: CameraLens): void {
+    this._defaults.delete(lens);
+  }
+
+  public async initializeCamera(
+    lens: CameraLens,
+    entityId: string,
+    apply: (defaults?: Partial<FrigateDefaults>) => void,
+  ): Promise<void> {
+    const job = {};
+    this._defaults.set(lens, job);
+    this._host.requestUpdate();
+    const api = this._validApi(entityId);
+    try {
+      const cameras = api ? await this.loadFrigateCameras() : undefined;
+      if (this._defaults.get(lens) !== job) return;
+      const defaults: Partial<FrigateDefaults> | undefined =
+        api && cameras?.includes(entityId)
+          ? lens === "main"
+            ? await this._frigateDefaults(api, entityId)
+            : { connection: "frigate_go2rtc" }
+          : undefined;
+      if (
+        this._defaults.get(lens) === job &&
+        (!api || api.identity === this._api()?.identity)
+      )
+        apply(defaults);
+    } finally {
+      if (this._defaults.get(lens) === job) {
+        this._defaults.delete(lens);
+        this._host.requestUpdate();
+      }
+    }
+  }
+
+  public async buildFrigateCameras(
+    entityIds: readonly string[],
+  ): Promise<readonly CameraConfig[]> {
+    const api = this._api();
+    const catalog = this._catalog;
+    if (!api || !entityIds.length || this.addingFrigateCameras) return [];
+    this.addingFrigateCameras = true;
+    this._host.requestUpdate();
+    const cameras: CameraConfig[] = [];
+    try {
+      for (let index = 0; index < entityIds.length; index += 3) {
+        if (this._catalog !== catalog || this._api()?.identity !== api.identity)
+          return [];
+        const batch = await Promise.all(
+          entityIds.slice(index, index + 3).map(async (entityId) => ({
+            ...createDefaultCameraConfig(entityId),
+            ...(await this._frigateDefaults(api, entityId)),
+          })),
+        );
+        cameras.push(...batch);
+      }
+      return this._catalog === catalog && this._api()?.identity === api.identity
+        ? cameras
+        : [];
+    } finally {
+      this.addingFrigateCameras = false;
+      this._host.requestUpdate();
+    }
+  }
+
+  private async _frigateDefaults(
+    api: HomeAssistantApi,
+    entityId: string,
+  ): Promise<FrigateDefaults> {
+    const connection = "frigate_go2rtc";
+    const [talk, ptz] = await Promise.all([
+      this._talkResolver.supports(api, connection, entityId).catch(() => false),
+      this._ptzResolver
+        .capability(api, connection, entityId)
+        .catch(() => undefined),
+    ]);
+    return {
+      connection,
+      ptz_enabled: ptz?.supported === true,
+      two_way_talk_enabled: talk,
+    };
   }
 
   public check(entityId: string, connection: LiveConnectionType): void {
@@ -141,6 +281,7 @@ export class CameraCapabilityController implements ReactiveController {
   }
 
   public reset(): void {
+    this._defaults.clear();
     this._talkGeneration += 1;
     this._ptzGeneration += 1;
     this._frigateGeneration += 1;

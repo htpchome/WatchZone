@@ -79,7 +79,7 @@ import {
   canCommitCameraDraft,
   createGroupedSecondaryCamera,
 } from "./camera-draft-policy";
-import { renderCameraSettings } from "./camera-settings-section";
+import type { renderCameraSettings } from "./camera-settings-section";
 import type { OptionalInteractionName } from "./interaction-settings-section";
 import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
@@ -219,6 +219,7 @@ export class CardEditor extends LitElement {
   private _previewGroupsLoad?: Promise<void>;
   private _previewGroupsLoadFailed = false;
   private _capabilities?: CameraCapabilityController;
+  private _cameraSettingsView?: typeof renderCameraSettings;
   private _capabilitiesLoad?: Promise<CameraCapabilityController>;
   private readonly _localization = new LocalizationController(this, () => {
     this._draftStatusChanged = undefined;
@@ -231,7 +232,10 @@ export class CardEditor extends LitElement {
       return;
     }
     const firstAssignment = !this._hass;
+    const connectionChanged = this._hass?.connection !== value.connection;
     this._hass = value;
+    if (connectionChanged && this._openSection === "camera")
+      this._loadCameraSettings();
     this._themeProfile.setHomeAssistant(value);
     this._syncPreviewGroups();
     this._localization.setLanguage(value.locale?.language ?? value.language);
@@ -282,6 +286,7 @@ export class CardEditor extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
+    if (this._openSection === "camera") this._loadCameraSettings();
     this._syncDraftStatus();
     requestDirtyStateContext<YamlCardConfig>(this, (context) => {
       this._dirtyContext = context;
@@ -383,13 +388,20 @@ export class CardEditor extends LitElement {
           .icon=${"camera"}
         >
           ${this._renderSection("camera", () =>
-            renderCameraSettings({
+            this._cameraSettingsView?.({
               cameraDisplayName: (camera) => this._cameraDisplayName(camera),
               cameraName: (entityId) => this._cameraName(entityId),
               cameraSummary: (camera) => this._cameraSummary(camera),
               config: this._config,
+              frigateIds: this._capabilities?.frigateCameras?.filter(
+                (id) => this._hass?.states[id],
+              ),
+              language: this._hass?.locale?.language ?? this._hass?.language,
+              frigateBusy: this._capabilities?.addingFrigateCameras ?? false,
+              frigateCatalogFailed: this._capabilities?.catalogFailed ?? false,
               localize: this._localization.localize,
               onAddCamera: this._addCamera,
+              onAddFrigateCameras: this._addFrigateCameras,
               onEditAdditionalCamera: this._editAdditionalCamera,
               onEditCamera: this._editCamera,
               onRequestRemoveCamera: this._requestRemoveCamera,
@@ -714,6 +726,7 @@ export class CardEditor extends LitElement {
     if (next === this._openSection) return;
     if (next === "preview-page") this._previewGroupsLoadFailed = false;
     this._openSection = next;
+    if (next === "camera") this._loadCameraSettings();
     this.requestUpdate();
   };
 
@@ -1341,12 +1354,22 @@ export class CardEditor extends LitElement {
     if (!this._cameraDraft) return;
     const value = eventString(event);
     if (value === this._cameraDraft.entity_id) return;
+    const newCamera = this._editingCameraIndex === undefined;
     this._cameraDraft = {
       ...this._cameraDraft,
       entity_id: value,
       ptz_optical_zoom: false,
+      ...(newCamera
+        ? ({
+            connection: "home_assistant",
+            ptz_enabled: false,
+            two_way_talk_enabled: false,
+            frigate_stream: undefined,
+          } as const)
+        : {}),
     };
-    this._checkCapabilities(value, this._cameraDraft.connection);
+    if (newCamera) this._initializeCamera("main", value);
+    else this._checkCapabilities(value, this._cameraDraft.connection);
     this.requestUpdate();
   };
 
@@ -1357,6 +1380,7 @@ export class CardEditor extends LitElement {
     const connection = eventString(event) as LiveConnectionType;
     if (connection !== "home_assistant" && connection !== "frigate_go2rtc")
       return;
+    this._capabilities?.cancelDefaults("main");
     this._cameraDraft = { ...this._cameraDraft, connection };
     this._checkCapabilities(this._cameraDraft.entity_id, connection);
     this.requestUpdate();
@@ -1429,6 +1453,7 @@ export class CardEditor extends LitElement {
     const connection = eventString(event) as LiveConnectionType;
     if (connection !== "home_assistant" && connection !== "frigate_go2rtc")
       return;
+    this._capabilities?.cancelDefaults("secondary");
     this._secondaryCameraDraft = {
       ...this._secondaryCameraDraft,
       connection,
@@ -1494,6 +1519,8 @@ export class CardEditor extends LitElement {
       },
     };
     this._cameraGroupNameInput = groupName ?? "";
+    if (existingSecondary) this._capabilities?.cancelDefaults("secondary");
+    else this._initializeCamera("secondary", entityId);
     this.requestUpdate();
   };
 
@@ -1519,6 +1546,7 @@ export class CardEditor extends LitElement {
 
   private readonly _removeAdditionalCamera = (): void => {
     if (!this._cameraDraft) return;
+    this._capabilities?.cancelDefaults("secondary");
     this._addingAdditionalCamera = false;
     this._cameraDraft = {
       ...this._cameraDraft,
@@ -1854,6 +1882,58 @@ export class CardEditor extends LitElement {
       ));
   }
 
+  private _loadCameraSettings(): void {
+    if (!this._cameraSettingsView)
+      void import("./camera-settings-section").then(
+        ({ renderCameraSettings }) => {
+          this._cameraSettingsView = renderCameraSettings;
+          this.requestUpdate();
+        },
+      );
+    if (this._hass && this.isConnected)
+      void this._loadCapabilities().then((capabilities) => {
+        if (this.isConnected) return capabilities.loadFrigateCameras();
+      });
+  }
+
+  private readonly _addFrigateCameras = async (
+    ids: readonly string[],
+  ): Promise<void> => {
+    const capabilities = this._capabilities;
+    if (!this._config || !capabilities || this._cameraDraft) return;
+    const additions = await capabilities.buildFrigateCameras(ids);
+    const cameras = this._config?.cameras;
+    if (!this.isConnected || !cameras || !additions.length) return;
+    const newCameras = additions
+      .filter(
+        ({ entity_id }) =>
+          !cameras.some((camera) => camera.entity_id === entity_id),
+      )
+      .slice(0, MAX_CAMERAS - cameras.length);
+    if (newCameras.length) this._applyCameraList([...cameras, ...newCameras]);
+  };
+
+  private _initializeCamera(
+    lens: "main" | "secondary",
+    entityId: string,
+  ): void {
+    void this._loadCapabilities().then((capabilities) => {
+      const read = () =>
+        lens === "main" ? this._cameraDraft : this._secondaryCameraDraft;
+      if (!this.isConnected || read()?.entity_id !== entityId) return;
+      return capabilities.initializeCamera(lens, entityId, (defaults) => {
+        const draft = read();
+        if (!draft || draft.entity_id !== entityId) return;
+        if (lens === "main") {
+          this._cameraDraft = { ...draft, ...defaults };
+          capabilities.check(entityId, this._cameraDraft.connection);
+        } else if (defaults) {
+          this._secondaryCameraDraft = { ...draft, ...defaults };
+        }
+      });
+    });
+  }
+
   private _checkCapabilities(
     entityId: string,
     connection: LiveConnectionType,
@@ -1921,6 +2001,7 @@ export class CardEditor extends LitElement {
   private _cameraDraftCanCommit(): boolean {
     return (
       this._elementsDraftValid &&
+      !this._capabilities?.defaultsPending &&
       canCommitCameraDraft({
         baseline: this._cameraBaseline,
         cameraName: (entityId) => this._cameraName(entityId),

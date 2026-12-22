@@ -350,7 +350,7 @@ test("Landscape Full Stage places Activity beside the camera and camera previews
   await preview
     .getByRole("button", { name: "All cameras", exact: true })
     .click();
-  await preview.getByRole("radio", { name: "Front", exact: true }).click();
+  await preview.getByRole("button", { name: "Front", exact: true }).click();
   await expect(preview.locator("[data-entity-id]")).toHaveCount(2);
   await preview
     .getByRole("button", { name: "Summary Page", exact: true })

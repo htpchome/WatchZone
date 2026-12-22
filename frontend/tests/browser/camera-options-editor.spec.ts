@@ -6,6 +6,7 @@ async function setup(
   supported = true,
   stage = "full",
   zoom = false,
+  discoverFrigate = false,
 ) {
   await page.setViewportSize({ width, height: 950 });
   await page.goto("/");
@@ -15,7 +16,7 @@ async function setup(
     await import(path);
   });
   await page.evaluate(
-    ({ supported, stage, zoom }) => {
+    ({ supported, stage, zoom, discoverFrigate }) => {
       if (!customElements.get("ha-switch"))
         customElements.define(
           "ha-switch",
@@ -103,16 +104,38 @@ async function setup(
             state: "on",
             attributes: { friendly_name: "Porch Light" },
           },
+          "camera.third": {
+            entity_id: "camera.third",
+            state: "idle",
+            attributes: { friendly_name: "Third" },
+          },
+          "camera.ha_only": {
+            entity_id: "camera.ha_only",
+            state: "idle",
+            attributes: { friendly_name: "HA Only" },
+          },
         },
         locale: { language: "en" },
         connection: { subscribeMessage: async () => () => undefined },
         callService: async () => undefined,
         hassUrl: (path: string) => path,
-        callWS: async (message: { type: string }) => {
+        callWS: async (message: { type: string; entity_id?: string }) => {
           capture.requests.push(message.type);
+          if (message.type === "config/entity_registry/list_for_display")
+            return {
+              entities: discoverFrigate
+                ? [
+                    { ei: "camera.front", pl: "frigate" },
+                    { ei: "camera.third", pl: "frigate" },
+                    { ei: "camera.second", pl: "frigate" },
+                    { ei: "camera.ha_only", pl: "reolink" },
+                    { ei: "camera.hidden_from_user", pl: "frigate" },
+                  ]
+                : [],
+            };
           if (message.type === "camera_optics/ptz/capability")
             return {
-              supported,
+              supported: supported && message.entity_id !== "camera.third",
               pan: supported,
               tilt: supported,
               presets: [],
@@ -120,7 +143,9 @@ async function setup(
               focus: false,
             };
           if (message.type === "camera_optics/talk/capability")
-            return { supported };
+            return {
+              supported: supported && message.entity_id !== "camera.third",
+            };
           if (message.type === "camera_optics/live/resolve")
             return { entity_id: "camera.front", parameters: {} };
           return [];
@@ -139,7 +164,7 @@ async function setup(
       root.append(editor, save);
       document.body.replaceChildren(dialog);
     },
-    { supported, stage, zoom },
+    { supported, stage, zoom, discoverFrigate },
   );
   const editor = page.locator("#camera-options-editor");
   await editor
@@ -147,7 +172,8 @@ async function setup(
     .first()
     .locator("summary")
     .click();
-  await editor.locator('[aria-label="Edit camera: Front"]').click();
+  if (!discoverFrigate)
+    await editor.locator('[aria-label="Edit camera: Front"]').click();
   return {
     editor,
     dialog: editor.locator(".camera-editor-dialog"),
@@ -157,6 +183,96 @@ async function setup(
       ),
   };
 }
+
+test("adding Frigate cameras uses the registry and batches supported defaults", async ({
+  page,
+}) => {
+  const { editor } = await setup(page, 1100, true, "full", false, true);
+  await expect(
+    editor.getByText("Frigate cameras in Home Assistant: 3"),
+  ).toBeVisible();
+  const addAll = editor.getByRole("button", {
+    name: "Add all Frigate cameras",
+  });
+  await addAll.click();
+  await expect(editor.locator(".camera-list-heading")).toContainText(
+    "3 of 12 configured",
+  );
+  await expect(addAll).toBeDisabled();
+  await page
+    .locator("#camera-options-host")
+    .getByText("Save", { exact: true })
+    .click();
+  const cameras = await page
+    .locator("#camera-options-host")
+    .evaluate(
+      (element) =>
+        (element as HTMLElement & { _cardConfig: { cameras: unknown[] } })
+          ._cardConfig.cameras,
+    );
+  expect(cameras).toEqual([
+    expect.objectContaining({
+      entity_id: "camera.front",
+      connection: "frigate_go2rtc",
+      ptz_enabled: true,
+    }),
+    {
+      entity_id: "camera.second",
+      connection: "frigate_go2rtc",
+      ptz_enabled: true,
+      two_way_talk_enabled: true,
+    },
+    { entity_id: "camera.third", connection: "frigate_go2rtc" },
+  ]);
+});
+
+test("an individually added Frigate camera defaults to Frigate and accepts a source override", async ({
+  page,
+}) => {
+  const { editor, dialog, section } = await setup(
+    page,
+    1100,
+    true,
+    "full",
+    false,
+    true,
+  );
+  await editor.getByRole("button", { name: "Add camera", exact: true }).click();
+  await section("camera")
+    .locator('ha-selector[label="Camera"]')
+    .evaluate((element) =>
+      element.dispatchEvent(
+        new CustomEvent("value-changed", {
+          detail: { value: "camera.second" },
+        }),
+      ),
+    );
+  await section("connection").locator("summary").click();
+  const source = section("connection").locator(
+    'ha-selector[label="Connection"]',
+  );
+  await expect(source).toHaveJSProperty("value", "frigate_go2rtc");
+  await section("options").locator("summary").click();
+  await expect(
+    section("options").getByRole("switch", { name: "Enable PTZ Controls" }),
+  ).toBeChecked();
+  await expect(
+    section("options").getByRole("switch", { name: "Enable Two-Way Talk" }),
+  ).toBeChecked();
+  await section("connection").locator("summary").click();
+  await source.evaluate((element) =>
+    element.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: "home_assistant" } }),
+    ),
+  );
+  await expect(source).toHaveJSProperty("value", "home_assistant");
+  await dialog
+    .locator('footer ha-button[variant="brand"][appearance="accent"]')
+    .click();
+  await expect(
+    editor.locator(".camera-tile-copy").filter({ hasText: "Second" }),
+  ).toContainText("Low-Latency HLS");
+});
 
 for (const width of [390, 1100]) {
   test(`camera options pin Camera and persist PTZ settings at ${width}px`, async ({

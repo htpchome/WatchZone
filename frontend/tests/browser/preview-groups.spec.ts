@@ -44,7 +44,7 @@ for (const phone of [false, true])
     const preview = page.locator("wzc-camera-preview");
     const first = preview.locator('[data-entity-id="camera.preview_1"]');
     await first.evaluate((tile) => tile.setAttribute("data-preserved", "yes"));
-    const trigger = preview.getByRole("button", {
+    const trigger = preview.locator(".toolbar").getByRole("button", {
       name: "All cameras",
       exact: true,
     });
@@ -54,8 +54,12 @@ for (const phone of [false, true])
     const picker = preview.getByRole("dialog", { name: "Choose camera group" });
     await expect(picker).toBeVisible();
     await picker
-      .getByRole("radio", { name: "All cameras", exact: true })
+      .getByRole("button", { name: "All cameras", exact: true })
       .focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      picker.getByRole("button", { name: "Front", exact: true }),
+    ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(picker).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -63,11 +67,11 @@ for (const phone of [false, true])
     await preview
       .getByRole("button", { name: "All cameras", exact: true })
       .click();
-    await expect(picker.getByRole("radio")).toHaveCount(3);
+    await expect(picker.getByRole("button")).toHaveCount(3);
     await expect(
-      picker.getByRole("radio", { name: "Elsewhere", exact: true }),
+      picker.getByRole("button", { name: "Elsewhere", exact: true }),
     ).toHaveCount(0);
-    await picker.getByRole("radio", { name: "Front", exact: true }).click();
+    await picker.getByRole("button", { name: "Front", exact: true }).click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
       "data-entity-id",
@@ -82,7 +86,7 @@ for (const phone of [false, true])
     ).toHaveCount(0);
     await preview.getByRole("button", { name: "Front", exact: true }).click();
     await picker
-      .getByRole("radio", { name: "Back (Frigate)", exact: true })
+      .getByRole("button", { name: "Back (Frigate)", exact: true })
       .click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(first).toHaveAttribute("data-preserved", "yes");
@@ -147,15 +151,15 @@ for (const phone of [false, true])
       .getByRole("button", { name: "All cameras", exact: true })
       .click();
     const picker = preview.getByRole("dialog", { name: "Choose camera group" });
-    await expect(picker.getByRole("radio")).toHaveCount(2);
+    await expect(picker.getByRole("button")).toHaveCount(2);
     await expect(
-      picker.getByRole("radio", { name: "Back (Frigate)", exact: true }),
+      picker.getByRole("button", { name: "Back (Frigate)", exact: true }),
     ).toBeVisible();
     await expect(
-      picker.getByRole("radio", { name: "Front", exact: true }),
+      picker.getByRole("button", { name: "Front", exact: true }),
     ).toHaveCount(0);
     await picker
-      .getByRole("radio", { name: "Back (Frigate)", exact: true })
+      .getByRole("button", { name: "Back (Frigate)", exact: true })
       .click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(preview.locator("wzc-preview-tile").first()).toHaveAttribute(
@@ -180,12 +184,12 @@ for (const phone of [false, true])
     await preview
       .getByRole("button", { name: "All cameras", exact: true })
       .click();
-    await expect(picker.getByRole("radio")).toHaveCount(2);
+    await expect(picker.getByRole("button")).toHaveCount(2);
     await expect(
-      picker.getByRole("radio", { name: "Front", exact: true }),
+      picker.getByRole("button", { name: "Front", exact: true }),
     ).toBeVisible();
     await expect(
-      picker.getByRole("radio", { name: "Back (Frigate)", exact: true }),
+      picker.getByRole("button", { name: "Back (Frigate)", exact: true }),
     ).toHaveCount(0);
   });
 

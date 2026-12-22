@@ -79,7 +79,7 @@ for (const width of [390, 1000]) {
     await preview
       .getByRole("button", { name: "All cameras", exact: true })
       .click();
-    await preview.getByRole("radio", { name: "Outside", exact: true }).click();
+    await preview.getByRole("button", { name: "Outside", exact: true }).click();
     await expect(preview.locator("wzc-preview-tile")).toHaveCount(2);
     await expect(page.locator("wzc-camera-navigation")).toHaveCount(0);
     const leading = preview.locator(".toolbar-leading");

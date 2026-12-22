@@ -465,9 +465,21 @@ export const cardEditorStyles = css`
     outline-offset: 2px;
   }
 
+  .camera-list-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin-block-start: 0.5rem;
+  }
+
+  .camera-list-actions span {
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+  }
+
   .add-camera {
     min-block-size: 2.5rem;
-    margin-block-start: 0.5rem;
     padding-inline: 0.75rem;
     color: var(--wzc-color-primary);
     background: transparent;
