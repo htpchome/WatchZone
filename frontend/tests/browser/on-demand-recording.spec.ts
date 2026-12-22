@@ -167,7 +167,26 @@ test("recording toggle shares the live rail, confirms commands and hides with co
   await page.evaluate(() => window.recordingFixture.available(false));
   await expect(toggle).toBeDisabled();
   await page.evaluate(() => window.recordingFixture.support(false));
-  await expect(toggle).toHaveCount(0);
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  const suspend = rail.locator('button[data-control="suspend"]');
+  await expect(suspend).toBeVisible();
+  await expect(suspend).toBeDisabled();
+  await rail.evaluate((element) => {
+    element.style.width = "400px";
+  });
+  const more = rail.locator(".more-toggle");
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  await expect(suspend).toBeVisible();
+  await expect(suspend).toBeDisabled();
+  await expect(snapshot).toBeEnabled();
+  await toggle.evaluate((button: HTMLButtonElement) => button.click());
+  expect(
+    await page.evaluate(() => window.recordingFixture.requests.length),
+  ).toBe(2);
   expect(errors).toEqual([]);
 });
 

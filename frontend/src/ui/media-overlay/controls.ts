@@ -184,7 +184,7 @@ export class MediaControlsOverlay extends LitElement {
                   ?inert=${!this._moreExpanded}
                   aria-hidden=${!this._moreExpanded}
                 >
-                  ${overflow.map((control) => this._renderButton(control))}
+                  ${overflow.map((control) => this._renderButton(control, true))}
                 </div>
                 <button
                   class="control-button more-toggle"
@@ -211,7 +211,7 @@ export class MediaControlsOverlay extends LitElement {
                 : nothing
         }
         <div class="action-rail" @scroll=${this._scheduleVolumePosition}>
-          ${rail.map((control) => this._renderButton(control))}
+          ${rail.map((control) => this._renderButton(control, true))}
         </div>
       </div>
       ${
@@ -255,11 +255,15 @@ export class MediaControlsOverlay extends LitElement {
       }`;
   }
 
-  private _renderButton(control: MediaControlDescriptor) {
-    if (control.reserved)
+  private _renderButton(control: MediaControlDescriptor, showReserved = false) {
+    if (control.reserved && (!showReserved || !control.label))
       return html`<span class="control-placeholder" aria-hidden="true"></span>`;
+    const disabled = control.reserved || control.disabled || control.pending;
     const audio =
-      this.live && control.action === "mute" && this.volumeControllable;
+      !disabled &&
+      this.live &&
+      control.action === "mute" &&
+      this.volumeControllable;
     return html`<button
         class=${`control-button${control.toggle && control.active ? " active" : ""}`}
         type="button"
@@ -269,7 +273,7 @@ export class MediaControlsOverlay extends LitElement {
         aria-busy=${control.pending ? "true" : "false"}
         aria-pressed=${control.active ? "true" : "false"}
         aria-expanded=${audio ? String(this._volumeExpanded) : nothing}
-        ?disabled=${control.disabled || control.pending}
+        ?disabled=${disabled}
         @pointerenter=${audio ? this._hoverVolume : nothing}
         @pointerleave=${audio ? this._leaveVolume : nothing}
         @focusout=${audio ? this._leaveVolumeFocus : nothing}

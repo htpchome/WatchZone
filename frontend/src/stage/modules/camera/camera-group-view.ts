@@ -239,6 +239,7 @@ export class CameraGroupView extends LitElement {
       ${this._recording.active ? null : this._renderGroupActions(phone, visibleIndex, visible)}
       <${controlsTag}
         class="group-controls"
+        .combined=${combined}
         .visible=${visible}
         .cameraSession=${this.cameraSession}
         .entityId=${this.cameras[0]?.entityId}

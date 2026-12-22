@@ -327,13 +327,23 @@ export const cardEditorStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
-  .stage-layout-thumbnail {
+  .stage-layout-thumbnails {
+    display: flex;
     grid-column: 1 / -1;
+    justify-content: center;
+    align-items: center;
+    gap: inherit;
+  }
+
+  .stage-layout-thumbnail {
     inline-size: auto;
     max-inline-size: 100%;
     block-size: 106px;
     object-fit: contain;
-    justify-self: center;
+  }
+
+  .stage-layout-thumbnail + .stage-layout-thumbnail {
+    block-size: 45px;
   }
 
   .stage-layout-thumbnail[data-reversed] {

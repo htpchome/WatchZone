@@ -77,6 +77,7 @@ export class CameraControls extends LitElement {
     volumeControllable: { attribute: false },
     holdOverlay: { attribute: false },
     entityId: { attribute: false },
+    combined: { attribute: false },
     fullscreenActive: { attribute: false, type: Boolean },
     fullscreenSupported: { attribute: false, type: Boolean },
     muted: { attribute: false, type: Boolean },
@@ -101,6 +102,7 @@ export class CameraControls extends LitElement {
   public holdOverlay?: () => () => void;
   private readonly _profile = new DeviceProfileController(this);
   public entityId?: string;
+  public combined = false;
   private _actionContext?: CameraSessionContext;
   private _unsubscribeActions?: () => void;
 
@@ -145,15 +147,23 @@ export class CameraControls extends LitElement {
   protected render() {
     const controls: MediaControlDescriptor[] =
       this.mediaAvailable || this.suspended
-        ? CONTROLS.map((control) => ({
-            ...this._controlDescriptor(control),
-            reserved:
-              (control.action === "suspend" && !this.suspendSupported) ||
-              (control.action === "recording" && !this.recordingSupported) ||
-              (this.suspended &&
-                control.action !== "suspend" &&
-                !(control.action === "recording" && this.recordingActive)),
-          }))
+        ? CONTROLS.map((control) => {
+            const descriptor = this._controlDescriptor(control);
+            if (
+              this.combined &&
+              (control.action === "suspend" || control.action === "recording")
+            )
+              return { ...descriptor, label: "", reserved: true };
+            return {
+              ...descriptor,
+              reserved:
+                (control.action === "suspend" && !this.suspendSupported) ||
+                (control.action === "recording" && !this.recordingSupported) ||
+                (this.suspended &&
+                  control.action !== "suspend" &&
+                  !(control.action === "recording" && this.recordingActive)),
+            };
+          })
         : [];
     if (this.mediaAvailable || this.suspended) {
       const actions = this.suspended

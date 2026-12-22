@@ -1,6 +1,8 @@
 import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
+export { renderStageManagement } from "./stage-management-section";
+
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
   PREVIEW_GRID_MAX_COLUMNS,

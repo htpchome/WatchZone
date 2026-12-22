@@ -81,7 +81,6 @@ import {
 } from "./camera-draft-policy";
 import type { renderCameraSettings } from "./camera-settings-section";
 import type { OptionalInteractionName } from "./interaction-settings-section";
-import { renderStageManagement } from "./stage-management-section";
 import { cardEditorStyles } from "./camera-optics-card-editor.styles";
 import { booleanControlValueChanged } from "./boolean-control";
 import { booleanControlStyles } from "./boolean-control.styles";
@@ -435,8 +434,8 @@ export class CardEditor extends LitElement {
           item-key="stage-management"
           .icon=${"layout"}
         >
-          ${this._renderSection("stage-management", () =>
-            renderStageManagement({
+          ${this._renderSettingsSection("stage-management", (settings) =>
+            settings.renderStageManagement({
               config: this._config,
               localize: this._localization.localize,
               onStageLayoutChange: this._handleStageLayoutChange,

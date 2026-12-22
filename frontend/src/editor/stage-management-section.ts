@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 
 import type { CardConfig } from "../core/config";
 import type { LocalizeFunction } from "../core/localization";
@@ -14,27 +14,26 @@ import {
 } from "../core/stage";
 import { builtInStageOptions } from "../stage/built-in-stages/catalog";
 
-const stageThumbnails: Readonly<Record<string, string | undefined>> = {
-  [DEFAULT_FULL_STAGE_ID]: new URL(
-    "./stage-thumbnails/default-106.svg?no-inline",
-    import.meta.url,
-  ).href,
-  [DEFAULT_MOBILE_FULL_STAGE_ID]: new URL(
-    "./stage-thumbnails/mobile-1-106.svg?no-inline",
-    import.meta.url,
-  ).href,
-  [MOBILE_CAMERA_SWITCHER_STAGE_ID]: new URL(
-    "./stage-thumbnails/mobile-2-106.svg?no-inline",
-    import.meta.url,
-  ).href,
-  [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: new URL(
-    "./stage-thumbnails/wide-view-extended-106.svg?no-inline",
-    import.meta.url,
-  ).href,
-  [DEFAULT_LANDSCAPE_STAGE_ID]: new URL(
-    "./stage-thumbnails/wide-view-106.svg?no-inline",
-    import.meta.url,
-  ).href,
+import defaultThumbnail from "./stage-thumbnails/default-106.svg?no-inline";
+import mobileDefaultPortrait from "./stage-thumbnails/mobile-1-106.svg?no-inline";
+import mobileDefaultLandscape from "./stage-thumbnails/mobile-1-106-landscape.svg?no-inline";
+import mobileTopBarPortrait from "./stage-thumbnails/mobile-2-106.svg?no-inline";
+import mobileTopBarLandscape from "./stage-thumbnails/mobile-2-106-landscape.svg?no-inline";
+import wideThumbnail from "./stage-thumbnails/wide-view-106.svg?no-inline";
+import wideExtendedThumbnail from "./stage-thumbnails/wide-view-extended-106.svg?no-inline";
+
+const stageThumbnails: Readonly<Record<string, readonly string[]>> = {
+  [DEFAULT_FULL_STAGE_ID]: [defaultThumbnail],
+  [DEFAULT_MOBILE_FULL_STAGE_ID]: [
+    mobileDefaultPortrait,
+    mobileDefaultLandscape,
+  ],
+  [MOBILE_CAMERA_SWITCHER_STAGE_ID]: [
+    mobileTopBarPortrait,
+    mobileTopBarLandscape,
+  ],
+  [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: [wideExtendedThumbnail],
+  [DEFAULT_LANDSCAPE_STAGE_ID]: [wideThumbnail],
 };
 
 interface StageManagementOptions {
@@ -84,7 +83,7 @@ function renderStageLayoutOptions(
     <legend>${heading}</legend>
     <div class="stage-layout-options">
       ${builtInStageOptions(stageType, profile).map((stage) => {
-        const thumbnail = stageThumbnails[stage.id];
+        const thumbnails = stageThumbnails[stage.id];
         const label =
           stage.name === "Default"
             ? options.localize("editor.default_stage_layout")
@@ -114,14 +113,19 @@ function renderStageLayoutOptions(
             />
             <span>${label}</span>
             ${
-              thumbnail
-                ? html`<img
-                    class="stage-layout-thumbnail"
-                    ?data-reversed=${reversed}
-                    src=${thumbnail}
-                    alt=""
-                  />`
-                : null
+              thumbnails
+                ? html`<span class="stage-layout-thumbnails">
+                    ${thumbnails.map(
+                      (src) =>
+                        html`<img
+                          class="stage-layout-thumbnail"
+                          ?data-reversed=${reversed}
+                          src=${src}
+                          alt=""
+                        />`,
+                    )}
+                  </span>`
+                : nothing
             }
           </label>
           ${

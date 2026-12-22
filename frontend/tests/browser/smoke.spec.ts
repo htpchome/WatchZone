@@ -13609,7 +13609,7 @@ test("editor uses exclusive accordions and shared draft status", async ({
   ).not.toBeChecked();
   await expect(stageManagement).toContainText("Default");
   const layoutThumbnails = stageManagement.locator(".stage-layout-thumbnail");
-  await expect(layoutThumbnails).toHaveCount(5);
+  await expect(layoutThumbnails).toHaveCount(7);
   await expect
     .poll(() =>
       layoutThumbnails.evaluateAll((images) =>
@@ -13633,8 +13633,27 @@ test("editor uses exclusive accordions and shared draft status", async ({
     [198, 106, 106],
     [198, 106, 106],
     [60, 106, 106],
+    [106, 45, 45],
     [60, 106, 106],
+    [106, 45, 45],
   ]);
+  for (const id of ["default-mobile-stage", "default-mobile-switcher-stage"]) {
+    const tile = stageManagement.locator(
+      `.stage-layout-choice:has(input[value="${id}"])`,
+    );
+    const [portrait, landscape] = await tile
+      .locator("img")
+      .evaluateAll((images) =>
+        images.map((image) => image.getBoundingClientRect().toJSON()),
+      );
+    expect(portrait.width).toBe(60);
+    expect(landscape.width).toBe(106);
+    expect(landscape.left).toBeGreaterThan(portrait.right);
+    expect(landscape.top + landscape.height / 2).toBeCloseTo(
+      portrait.top + portrait.height / 2,
+      1,
+    );
+  }
   const reverseLandscape = stageManagement.getByRole("checkbox", {
     name: "Reverse Landscape",
     exact: true,
@@ -16173,7 +16192,10 @@ test("restores controls after pre-editor and retains a replaced live connection"
   await expect(mediaSurface).toHaveAttribute("style", /scale\(1\)/);
   await liveViewport.evaluate((element) => (element as HTMLElement).blur());
   await page.mouse.move(0, 0);
-  await expect(controls).toHaveCount(5);
+  await expect(controls).toHaveCount(6);
+  await expect(
+    controls.and(page.locator('[data-control="recording"]')),
+  ).toBeDisabled();
   await expect(controls.first()).toBeHidden({
     timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
   });
@@ -16270,9 +16292,8 @@ test("restores controls after pre-editor and retains a replaced live connection"
   );
   await expect(resumeControl).toBeVisible();
   await expect(resumeControl).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("wzc-camera-controls .control-button")).toHaveCount(
-    1,
-  );
+  await expect(controls.and(page.locator("button:enabled"))).toHaveCount(1);
+  await expect(controls.and(page.locator("button:disabled"))).toHaveCount(5);
   await resumeControl.click();
   await expect(suspendDialog).toBeVisible();
   await suspendDialog.getByRole("button", { name: "Resume camera" }).click();
