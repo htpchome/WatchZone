@@ -64,7 +64,6 @@ import {
   createCardPickerStubConfig,
   isHomeAssistantCardPickerPreview,
   loadCardPickerPreview,
-  type CardPickerStubConfig,
 } from "../features/card-picker-preview";
 
 const stagePreferredBlockSize = unsafeStatic(STAGE_PREFERRED_BLOCK_SIZE_EVENT);
@@ -159,7 +158,7 @@ export class DashboardCard extends LitElement {
     if (transportChanged) this.requestUpdate();
   }
 
-  public static getStubConfig(hass?: unknown): CardPickerStubConfig {
+  public static getStubConfig(hass?: unknown) {
     return createCardPickerStubConfig(hass);
   }
 

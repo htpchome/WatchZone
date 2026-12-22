@@ -11,7 +11,7 @@ import type {
 import {
   createCardPickerStubConfig,
   preferredCameraEntityId,
-} from "../src/features/card-picker-preview";
+} from "../src/features/card-picker-preview/stub-config";
 
 function createHass(
   cameras: Readonly<Record<string, string>>,
@@ -77,7 +77,7 @@ describe("camera-optics-card", () => {
     });
   });
 
-  it("selects a preferred camera for minimal card-picker configuration", () => {
+  it("selects a preferred camera for minimal card-picker configuration", async () => {
     const hass = createHass({
       "camera.door_bell": "Side Entry",
       "camera.porch": "Porch",
@@ -86,22 +86,24 @@ describe("camera-optics-card", () => {
     });
 
     expect(preferredCameraEntityId(hass)).toBe("camera.doorbell");
-    expect(createCardPickerStubConfig(hass)).toEqual({
+    expect(await createCardPickerStubConfig(hass)).toEqual({
       cameras: [{ entity_id: "camera.doorbell" }],
     });
-    expect(DashboardCard.getStubConfig(hass)).toEqual({
+    expect(await DashboardCard.getStubConfig(hass)).toEqual({
       cameras: [{ entity_id: "camera.doorbell" }],
     });
   });
 
-  it("matches a mild localized camera name and otherwise keeps the stub empty", () => {
+  it("matches a mild localized camera name and otherwise keeps the stub empty", async () => {
     expect(
       preferredCameraEntityId(
         createHass({ "camera.entree": "Porte d’entrée" }, "fr-FR"),
       ),
     ).toBe("camera.entree");
     expect(
-      createCardPickerStubConfig(createHass({ "camera.garden": "Garden" })),
+      await createCardPickerStubConfig(
+        createHass({ "camera.garden": "Garden" }),
+      ),
     ).toEqual({});
   });
 

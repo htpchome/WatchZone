@@ -633,6 +633,8 @@ describe("recorded media player", () => {
     await player.updateComplete;
     await transport.updateComplete;
     expect(transport.shadowRoot?.querySelector(".transport")).not.toBeNull();
+    transport.pictureInPictureSupported = true;
+    await transport.updateComplete;
     expect(
       Array.from(
         transport.shadowRoot?.querySelectorAll<HTMLButtonElement>(
@@ -643,7 +645,6 @@ describe("recorded media player", () => {
       "toggle_play",
       "toggle_mute",
       "fullscreen",
-      "more",
       "picture_in_picture",
     ]);
   });

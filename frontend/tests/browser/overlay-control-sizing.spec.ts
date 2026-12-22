@@ -201,7 +201,8 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     await expect(picker).toBeVisible();
     await expect(talk).toBeVisible();
     await expect(rail).toHaveCount(6);
-    if (width < 1024) await fixture.locator(".more-toggle").click();
+    if (width < 768) await fixture.locator(".more-toggle").click();
+    else await expect(fixture.locator(".more-toggle")).toHaveCount(0);
     for (const button of [slideshow, takeover, ptz, ...(await rail.all())]) {
       await expect(button).toBeVisible();
       const box = (await button.boundingBox())!;

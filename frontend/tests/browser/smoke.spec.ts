@@ -860,7 +860,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
     inlineStart: "8px",
   });
   const narrowButtons = transport.locator(
-    ".transport > .transport-button, .audio-control > .transport-button, .more-control > .more-toggle",
+    ".transport > .transport-button, .audio-control > .transport-button, .more-control > .transport-button",
   );
   await expect(narrowButtons).toHaveCount(4);
   for (const button of await narrowButtons.all()) {
@@ -1011,6 +1011,21 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   await expect(
     transport.locator('[data-control="cast"], [data-control="airplay"]'),
   ).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+  const directPip = transport.getByRole("button", {
+    name: "Enter Picture-in-Picture",
+  });
+  await directPip.click();
+  await expect(transport).toHaveAttribute(
+    "data-last-action",
+    "picture_in_picture",
+  );
+  await transport.evaluate((element) => {
+    Object.assign(element, { pictureInPictureSupported: false });
+  });
+  await expect(
+    transport.locator('[data-control="picture_in_picture"]'),
+  ).toHaveCount(0);
 });
 
 test("renders the fixed zero-network community card picker preview", async ({
@@ -1019,7 +1034,7 @@ test("renders the fixed zero-network community card picker preview", async ({
   await page.goto("/");
   await waitForCameraOpticsDefinition(page);
 
-  const stub = await page.evaluate(() => {
+  const stub = await page.evaluate(async () => {
     const hass = {
       states: {
         "camera.porch": {
@@ -1038,15 +1053,30 @@ test("renders the fixed zero-network community card picker preview", async ({
       },
       locale: { language: "en" },
       callService: async () => undefined,
-      callWS: async () => undefined,
+      callWS: async ({
+        type,
+        entity_id,
+      }: {
+        type: string;
+        entity_id?: string;
+      }) => {
+        if (type === "config/entity_registry/list_for_display")
+          return { entities: [{ ei: "camera.entry", pl: "frigate" }] };
+        if (
+          type === "camera_optics/talk/capability" ||
+          type === "camera_optics/ptz/capability"
+        )
+          return { supported: entity_id === "camera.entry" };
+        throw new Error(`Unexpected camera picker command ${type}`);
+      },
       hassUrl: (path: string) => path,
     };
     const Card = customElements.get(
       "camera-optics-card",
     ) as CustomElementConstructor & {
-      getStubConfig(value: unknown): unknown;
+      getStubConfig(value: unknown): Promise<Record<string, unknown>>;
     };
-    const config = Card.getStubConfig(hass) as Record<string, unknown>;
+    const config = await Card.getStubConfig(hass);
     const picker = document.createElement("hui-card-picker");
     picker.style.display = "block";
     picker.style.inlineSize = "18rem";
@@ -1065,7 +1095,16 @@ test("renders the fixed zero-network community card picker preview", async ({
     return config;
   });
 
-  expect(stub).toEqual({ cameras: [{ entity_id: "camera.entry" }] });
+  expect(stub).toEqual({
+    cameras: [
+      {
+        entity_id: "camera.entry",
+        connection: "frigate_go2rtc",
+        ptz_enabled: true,
+        two_way_talk_enabled: true,
+      },
+    ],
+  });
   const preview = page.locator("wzc-card-picker-preview");
   await expect(preview).toBeVisible();
   await expect(preview.locator(".brand")).toHaveText("CameraOptics");
@@ -6113,9 +6152,9 @@ test("keeps activity content in an independently scrolling viewport", async ({
     page.getByRole("button", { name: "Enter fullscreen" }),
   ).toBeVisible();
   const recordedControls = page.locator(
-    "wzc-recorded-video-player wzc-recorded-video-transport .transport > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .audio-control > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .more-control > .more-toggle",
+    "wzc-recorded-video-player wzc-recorded-video-transport .transport > .transport-button, wzc-recorded-video-player wzc-recorded-video-transport .audio-control > .transport-button",
   );
-  await expect(recordedControls).toHaveCount(4);
+  await expect(recordedControls).toHaveCount(3);
   await expect(recordedControls.first()).toHaveCSS("border-radius", "4px");
   await expect(mediaDialog.locator(".footer-actions")).toHaveCSS("gap", "8px");
   expect(
@@ -6132,15 +6171,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
     await recordedControls.evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute("data-control")),
     ),
-  ).toEqual(["toggle_play", "toggle_mute", "fullscreen", "more"]);
-  const recordedMore = page.getByRole("button", {
-    name: "More playback actions",
-  });
-  await recordedMore.click();
-  await expect(recordedMore).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    transport.locator('[data-control="picture_in_picture"]'),
-  ).toHaveCount(1);
+  ).toEqual(["toggle_play", "toggle_mute", "fullscreen"]);
   await expect(
     page.locator("wzc-recorded-video-player wzc-media-controls"),
   ).toHaveCount(0);
@@ -6206,7 +6237,7 @@ test("keeps activity content in an independently scrolling viewport", async ({
   const fullscreenBox = await page
     .getByRole("button", { name: "Enter fullscreen" })
     .boundingBox();
-  const moreBox = await recordedMore.boundingBox();
+  const moreBox = await transport.locator(".more-control").boundingBox();
   expect(volumeBox?.x).toBeLessThan(fullscreenBox?.x ?? 0);
   expect(fullscreenBox?.x).toBeLessThan(moreBox?.x ?? 0);
   expect(

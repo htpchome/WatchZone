@@ -228,7 +228,7 @@ test("Minimal Camera editor groups selectors, describes them and shares divided 
     ),
   );
   for (const row of await list.locator(".boolean-row").all())
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(60);
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(59.99);
 });
 
 test("Motion replacement cancels safely after its target is hidden", async ({

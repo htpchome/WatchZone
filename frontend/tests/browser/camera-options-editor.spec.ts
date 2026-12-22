@@ -636,10 +636,7 @@ for (const stage of ["camera_only", "minimal_camera_only"]) {
     await expect(preview).toHaveJSProperty("preview", true);
     if (stage === "camera_only") {
       await expect(
-        preview.locator("wzc-camera-controls").getByRole("button", {
-          name: "More camera actions",
-          includeHidden: true,
-        }),
+        preview.locator('wzc-camera-controls [data-control="snapshot"]'),
       ).toBeVisible();
       await expect(preview.locator("wzc-carousel-frame")).toBeVisible();
       await expect(preview.locator("wzc-camera")).toHaveJSProperty(

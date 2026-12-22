@@ -129,6 +129,28 @@ async function installOverlay(page: Page, width: number) {
   return live;
 }
 
+test("a lone live overflow action occupies the More slot and can be activated", async ({
+  page,
+}) => {
+  const live = await installOverlay(page, 900);
+  const more = live.locator(".more-toggle");
+  await more.click();
+  await live.evaluate((element) => {
+    Object.assign(element, { recordingSupported: false });
+    element.addEventListener("camera-suspend-toggle", () => {
+      element.setAttribute("data-suspend-activated", "true");
+    });
+  });
+  await expect(more).toHaveCount(0);
+  await live.locator('.more-control [data-control="suspend"]').click();
+  await expect(live).toHaveAttribute("data-suspend-activated", "true");
+  await live.evaluate((element) => {
+    Object.assign(element, { suspendSupported: false });
+  });
+  await expect(live.locator(".more-control")).toHaveCount(0);
+  await expect(live.locator('[data-control="mute"]')).toBeVisible();
+});
+
 for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
   test(`live actions and volume geometry at ${width}px`, async ({ page }) => {
     const live = await installOverlay(page, width);

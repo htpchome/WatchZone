@@ -137,10 +137,7 @@ export class MediaControlsOverlay extends LitElement {
     }
     if (
       changed.has("overflowActions") ||
-      !this.controls.some(
-        (control) =>
-          this.overflowActions.includes(control.action) && !control.reserved,
-      )
+      this._overflowControls.filter((control) => !control.reserved).length < 2
     )
       this._moreExpanded = false;
     if (
@@ -155,10 +152,15 @@ export class MediaControlsOverlay extends LitElement {
     }
   }
 
-  protected render() {
-    const overflow = this.controls.filter(({ action }) =>
+  private get _overflowControls() {
+    return this.controls.filter(({ action }) =>
       this.overflowActions.includes(action),
     );
+  }
+
+  protected render() {
+    const overflow = this._overflowControls;
+    const visibleOverflow = overflow.filter((control) => !control.reserved);
     const rail = this.controls.filter(
       ({ action }) => !this.overflowActions.includes(action),
     );
@@ -174,7 +176,7 @@ export class MediaControlsOverlay extends LitElement {
         @keydown=${this._stopPropagation}
       >
         ${
-          overflow.length
+          visibleOverflow.length > 1
             ? html`<div class="more-control">
                 <div
                   class=${`overflow-actions${this._moreExpanded ? " visible" : ""}`}
@@ -191,14 +193,22 @@ export class MediaControlsOverlay extends LitElement {
                   id="more-control"
                   aria-expanded=${this._moreExpanded}
                   aria-controls="overflow-actions"
-                  ?disabled=${overflow.every((control) => control.reserved)}
                   @pointerup=${releaseTouchFocus}
                   @click=${this._toggleMore}
                 >
                   ${renderIcon("dotsVertical")}</button
                 >${renderControlTooltip("more-control", this.moreLabel)}
               </div>`
-            : nothing
+            : visibleOverflow.length === 1
+              ? html`<div class="more-control">
+                  ${this._renderButton(visibleOverflow[0])}
+                </div>`
+              : overflow.length
+                ? html`<span
+                    class="control-placeholder"
+                    aria-hidden="true"
+                  ></span>`
+                : nothing
         }
         <div class="action-rail" @scroll=${this._scheduleVolumePosition}>
           ${rail.map((control) => this._renderButton(control))}

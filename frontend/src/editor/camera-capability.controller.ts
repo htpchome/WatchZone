@@ -19,12 +19,13 @@ import type { HomeAssistantApi } from "../core/home-assistant";
 import { PtzSourceResolver } from "../providers/ptz-source-resolver";
 import { TalkSourceResolver } from "../providers/talk-source-resolver";
 
-type CameraLens = "main" | "secondary";
-type FrigateDefaults = Pick<
-  CameraConfig,
-  "connection" | "ptz_enabled" | "two_way_talk_enabled"
->;
+import {
+  discoverFrigateCameras,
+  resolveFrigateCameraDefaults,
+  type FrigateCameraDefaults,
+} from "../providers/camera-setup-resolver";
 
+type CameraLens = "main" | "secondary";
 export interface FrigateImportProgress {
   readonly completed: number;
   readonly total: number;
@@ -73,27 +74,13 @@ export class CameraCapabilityController implements ReactiveController {
     }
     this._catalogConnection = api.identity;
     this.frigateCameras = undefined;
-    const request = Promise.resolve()
-      .then(() =>
-        api.callWS<{ entities: readonly { ei: string; pl: string }[] }>({
-          // Older HA releases accept only the command type.
-          type: "config/entity_registry/list_for_display",
-        }),
-      )
-      .then(({ entities }) =>
-        entities
-          .filter(({ ei, pl }) => pl === "frigate" && ei.startsWith("camera."))
-          .map(({ ei }) => ei)
-          .sort(),
-      )
-      .catch(() => undefined)
-      .then((cameras) => {
-        if (this._catalog === request) {
-          this.frigateCameras = cameras;
-          this._host.requestUpdate();
-        }
-        return cameras;
-      });
+    const request = discoverFrigateCameras(api).then((cameras) => {
+      if (this._catalog === request) {
+        this.frigateCameras = cameras;
+        this._host.requestUpdate();
+      }
+      return cameras;
+    });
     return (this._catalog = request);
   }
 
@@ -108,7 +95,7 @@ export class CameraCapabilityController implements ReactiveController {
   public async initializeCamera(
     lens: CameraLens,
     entityId: string,
-    apply: (defaults?: Partial<FrigateDefaults>) => void,
+    apply: (defaults?: Partial<FrigateCameraDefaults>) => void,
   ): Promise<void> {
     const job = {};
     this._defaults.set(lens, job);
@@ -117,10 +104,10 @@ export class CameraCapabilityController implements ReactiveController {
     try {
       const cameras = api ? await this.loadFrigateCameras() : undefined;
       if (this._defaults.get(lens) !== job) return;
-      const defaults: Partial<FrigateDefaults> | undefined =
+      const defaults: Partial<FrigateCameraDefaults> | undefined =
         api && cameras?.includes(entityId)
           ? lens === "main"
-            ? await this._frigateDefaults(api, entityId)
+            ? await resolveFrigateCameraDefaults(api, entityId)
             : { connection: "frigate_go2rtc" }
           : undefined;
       if (
@@ -153,7 +140,7 @@ export class CameraCapabilityController implements ReactiveController {
           return [];
         const batch = await Promise.all(
           entityIds.slice(index, index + 3).map(async (entityId) => {
-            const defaults = await this._frigateDefaults(api, entityId);
+            const defaults = await resolveFrigateCameraDefaults(api, entityId);
             this.frigateImportProgress = { completed: ++completed, total };
             this._host.requestUpdate();
             return { ...createDefaultCameraConfig(entityId), ...defaults };
@@ -168,24 +155,6 @@ export class CameraCapabilityController implements ReactiveController {
       this.frigateImportProgress = undefined;
       this._host.requestUpdate();
     }
-  }
-
-  private async _frigateDefaults(
-    api: HomeAssistantApi,
-    entityId: string,
-  ): Promise<FrigateDefaults> {
-    const connection = "frigate_go2rtc";
-    const [talk, ptz] = await Promise.all([
-      this._talkResolver.supports(api, connection, entityId).catch(() => false),
-      this._ptzResolver
-        .capability(api, connection, entityId)
-        .catch(() => undefined),
-    ]);
-    return {
-      connection,
-      ptz_enabled: ptz?.supported === true,
-      two_way_talk_enabled: talk,
-    };
   }
 
   public check(entityId: string, connection: LiveConnectionType): void {

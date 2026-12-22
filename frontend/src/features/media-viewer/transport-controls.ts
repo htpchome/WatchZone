@@ -13,7 +13,7 @@ import {
 } from "../../core/localization";
 import { RESPONSIVE_WIDTHS } from "../../core/responsive-widths";
 import { releaseTouchFocus } from "../../ui/controls/control-interaction";
-import { renderIcon } from "../../ui/icons";
+import { renderIcon, type IconName } from "../../ui/icons";
 import { PressInteractionController } from "../../ui/press";
 import { recordedVideoTransportStyles } from "./transport-controls.styles";
 
@@ -27,6 +27,11 @@ export type RecordedVideoTransportAction =
   | "toggle_details"
   | "toggle_play"
   | "volume";
+
+type MoreAction = Extract<
+  RecordedVideoTransportAction,
+  "airplay" | "cast" | "picture_in_picture"
+>;
 
 export interface RecordedVideoTransportEventDetail {
   readonly action: RecordedVideoTransportAction;
@@ -97,6 +102,7 @@ export class RecordedVideoTransport extends LitElement {
   });
 
   protected render() {
+    const moreActions = this._moreActions;
     const duration = finiteMediaValue(this.duration);
     const currentTime = Math.min(
       finiteMediaValue(this._pendingSeek ?? this.currentTime),
@@ -224,83 +230,40 @@ export class RecordedVideoTransport extends LitElement {
         >
           ${renderIcon(this.fullscreenActive ? "fullscreenExit" : "fullscreen")}
         </button>
-        <div
-          class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}
-        >
-          <button
-            class="transport-button more-toggle"
-            type="button"
-            data-control="more"
-            title=${this.localize("media_player.more_actions")}
-            aria-label=${this.localize("media_player.more_actions")}
-            aria-haspopup="menu"
-            aria-expanded=${this._moreExpanded ? "true" : "false"}
-            @pointerup=${releaseTouchFocus}
-            @click=${this._toggleMoreMenu}
-          >
-            ${renderIcon("dotsVertical")}
-          </button>
-          <div
-            class="more-popover"
-            role="menu"
-            @pointerenter=${this._beginPopoverHover}
-            @pointerleave=${this._endPopoverHover}
-            @focusin=${this._restartPopoverDismissTimer}
-          >
-            <button
-              class="transport-button"
-              type="button"
-              role="menuitem"
-              data-control="picture_in_picture"
-              title=${this.localize(
-                this.pictureInPictureActive
-                  ? "media_player.exit_pip"
-                  : "media_player.enter_pip",
-              )}
-              aria-label=${this.localize(
-                this.pictureInPictureActive
-                  ? "media_player.exit_pip"
-                  : "media_player.enter_pip",
-              )}
-              ?disabled=${!this.pictureInPictureSupported}
-              @click=${() => this._selectMoreAction("picture_in_picture")}
-            >
-              ${renderIcon("pipPopOut")}
-            </button>
-            ${
-              this.castSupported
-                ? html`<button
-                    class="transport-button"
-                    type="button"
-                    role="menuitem"
-                    data-control="cast"
-                    title=${this.localize("media_player.cast")}
-                    aria-label=${this.localize("media_player.cast")}
-                    ?disabled=${!this.castSupported}
-                    @click=${() => this._selectMoreAction("cast")}
-                  >
-                    ${renderIcon("cast")}
-                  </button>`
-                : null
-            }
-            ${
-              this.airPlaySupported
-                ? html`<button
-                    class="transport-button"
-                    type="button"
-                    role="menuitem"
-                    data-control="airplay"
-                    title=${this.localize("media_player.airplay")}
-                    aria-label=${this.localize("media_player.airplay")}
-                    ?disabled=${!this.airPlaySupported}
-                    @click=${() => this._selectMoreAction("airplay")}
-                  >
-                    ${renderIcon("castVariant")}
-                  </button>`
-                : null
-            }
-          </div>
-        </div>
+        ${
+          moreActions.length > 1
+            ? html`<div
+                class=${`more-control${this._moreExpanded ? " more-expanded" : ""}`}
+              >
+                <button
+                  class="transport-button more-toggle"
+                  type="button"
+                  data-control="more"
+                  title=${this.localize("media_player.more_actions")}
+                  aria-label=${this.localize("media_player.more_actions")}
+                  aria-haspopup="menu"
+                  aria-expanded=${this._moreExpanded ? "true" : "false"}
+                  @pointerup=${releaseTouchFocus}
+                  @click=${this._toggleMoreMenu}
+                >
+                  ${renderIcon("dotsVertical")}
+                </button>
+                <div
+                  class="more-popover"
+                  role="menu"
+                  @pointerenter=${this._beginPopoverHover}
+                  @pointerleave=${this._endPopoverHover}
+                  @focusin=${this._restartPopoverDismissTimer}
+                >
+                  ${moreActions.map((action) => this._renderMoreAction(action, true))}
+                </div>
+              </div>`
+            : moreActions.length === 1
+              ? html`<div class="more-control">
+                  ${this._renderMoreAction(moreActions[0], false)}
+                </div>`
+              : html`<span class="more-control" aria-hidden="true"></span>`
+        }
         ${
           this.detailsAvailable
             ? html`<button
@@ -324,12 +287,53 @@ export class RecordedVideoTransport extends LitElement {
       ${this.resizeHandle ? html`<div class="resize-handle"><slot name="resize-handle"></slot></div>` : null}`;
   }
 
+  private get _moreActions(): MoreAction[] {
+    const actions: MoreAction[] = [];
+    if (this.pictureInPictureSupported) actions.push("picture_in_picture");
+    if (this.castSupported) actions.push("cast");
+    if (this.airPlaySupported) actions.push("airplay");
+    return actions;
+  }
+
+  private _renderMoreAction(action: MoreAction, inMenu: boolean) {
+    const labels = {
+      picture_in_picture: this.pictureInPictureActive
+        ? "media_player.exit_pip"
+        : "media_player.enter_pip",
+      cast: "media_player.cast",
+      airplay: "media_player.airplay",
+    } as const;
+    const icons: Record<MoreAction, IconName> = {
+      picture_in_picture: "pipPopOut",
+      cast: "cast",
+      airplay: "castVariant",
+    };
+    const label = this.localize(labels[action]);
+    return html`<button
+      class="transport-button"
+      type="button"
+      role=${ifDefined(inMenu ? "menuitem" : undefined)}
+      data-control=${action}
+      title=${label}
+      aria-label=${label}
+      @pointerup=${releaseTouchFocus}
+      @click=${() => {
+        this._closeMoreMenu();
+        this._dispatch(action);
+      }}
+    >
+      ${renderIcon(icons[action])}
+    </button>`;
+  }
+
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (!this.controlsVisible) {
       this._cancelVolumePress();
       this._closeVolumePopover(false);
       this._closeMoreMenu(false);
     }
+    if (this._moreExpanded && this._moreActions.length < 2)
+      this._closeMoreMenu(false);
     if (
       (changed.has("muted") && this.muted) ||
       (changed.has("volumeControllable") && !this.volumeControllable)
@@ -480,13 +484,6 @@ export class RecordedVideoTransport extends LitElement {
     );
     if (!this._volumeExpanded) this._clearPopoverDismissTimer();
     if (requestUpdate) this.requestUpdate();
-  }
-
-  private _selectMoreAction(
-    action: "airplay" | "cast" | "picture_in_picture",
-  ): void {
-    this._closeMoreMenu();
-    this._dispatch(action);
   }
 
   private readonly _handleOutsidePointerDown = (event: PointerEvent): void => {
