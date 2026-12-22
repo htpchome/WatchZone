@@ -276,7 +276,15 @@ async function installLiveRecording(
           recording_ends_at: null as string | null,
         };
         const states = new Map<string, typeof state>();
-        const callbacks = new Map<string, (snapshot: typeof state) => void>();
+        const callbacks = new Map<
+          string,
+          Set<(snapshot: typeof state) => void>
+        >();
+        const publish = (snapshot: typeof state) => {
+          states.set(snapshot.entity_id, snapshot);
+          for (const callback of callbacks.get(snapshot.entity_id) ?? [])
+            callback(snapshot);
+        };
         const requests: { recording: boolean }[] = [];
         Object.assign(view, {
           active: true,
@@ -306,17 +314,21 @@ async function installLiveRecording(
             identity: {},
             subscribeMessage: async (
               callback: (snapshot: typeof state) => void,
-              message: { entity_id: string },
+              message: { entity_id: string; type: string },
             ) => {
+              if (message.type !== "camera_optics/camera/runtime/subscribe")
+                return () => undefined;
               const snapshot = states.get(message.entity_id) ?? {
                 ...state,
                 entity_id: message.entity_id,
               };
               states.set(message.entity_id, snapshot);
-              callbacks.set(message.entity_id, callback);
+              const subscribers = callbacks.get(message.entity_id) ?? new Set();
+              callbacks.set(message.entity_id, subscribers);
+              subscribers.add(callback);
               callback(snapshot);
               return () => {
-                callbacks.delete(message.entity_id);
+                subscribers.delete(callback);
               };
             },
             callWS: async (message: {
@@ -339,8 +351,7 @@ async function installLiveRecording(
                       ).toISOString()
                     : null,
               };
-              states.set(message.entity_id, snapshot);
-              callbacks.get(message.entity_id)?.(snapshot);
+              publish(snapshot);
               return snapshot;
             },
             resolveUrl: (path: string) => path,
@@ -384,8 +395,7 @@ async function installLiveRecording(
               recording,
               recording_ends_at: recording ? (endsAt ?? null) : null,
             };
-            states.set(entityId, snapshot);
-            callbacks.get(entityId)?.(snapshot);
+            publish(snapshot);
           },
           visibility: () => undefined,
           support: () => undefined,

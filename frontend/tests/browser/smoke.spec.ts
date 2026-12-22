@@ -3206,6 +3206,16 @@ test("filters live-video highlights by review classification", async ({
         callback: (payload: unknown) => void,
         message: { entity_id?: string; type: string },
       ) => {
+        if (message.type === "camera_optics/camera/runtime/subscribe") {
+          callback({
+            entity_id: message.entity_id,
+            available: true,
+            provider: null,
+            resume_at: null,
+            supported: false,
+            suspended: false,
+          });
+        }
         if (message.type === "camera_optics/activity/subscribe") {
           const target = window as unknown as {
             reviewNotifications?: Array<(payload: unknown) => void>;

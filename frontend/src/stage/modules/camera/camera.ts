@@ -45,6 +45,7 @@ import type { CameraOverlayVisibilityDetail } from "../../camera-presentation/li
 import "../../camera-presentation/camera-view";
 import "./camera-group-view";
 import type { CameraView } from "../../camera-presentation/camera-view";
+import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import type { CameraGroupView, CameraGroupMode } from "./camera-group-view";
 import { cameraStyles } from "./camera.styles";
 import { CameraCarouselController } from "./carousel.controller";
@@ -155,6 +156,10 @@ export class CameraModule extends LitElement {
   };
   private _takeoverSelectionIndex?: number;
   private _slideshowAdvancing = false;
+  private readonly _slideshowRuntime = new Map<
+    string,
+    CameraRuntimeController
+  >();
   private readonly _carousel = new CameraCarouselController(
     this,
     (index, settled) => this._select(index, settled),
@@ -324,6 +329,7 @@ export class CameraModule extends LitElement {
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
     this._nativeFullscreenActive = false;
     this._clearSource();
+    this._observeSlideshowCameras(undefined);
     super.disconnectedCallback();
   }
 
@@ -524,6 +530,9 @@ export class CameraModule extends LitElement {
   }
 
   protected updated(): void {
+    this._observeSlideshowCameras(
+      this.isConnected && this._slideshow.enabled ? this.api : undefined,
+    );
     this.renderRoot
       .querySelector(".camera-carousel")
       ?.classList.toggle(
@@ -918,14 +927,53 @@ export class CameraModule extends LitElement {
     );
   }
 
+  private _observeSlideshowCameras(api: HomeAssistantApi | undefined): void {
+    const entityIds = new Set(
+      api ? this.cameras.map(({ entityId }) => entityId) : [],
+    );
+    for (const [entityId, runtime] of this._slideshowRuntime) {
+      if (entityIds.has(entityId)) continue;
+      runtime.hostDisconnected();
+      this.removeController(runtime);
+      this._slideshowRuntime.delete(entityId);
+    }
+    for (const entityId of entityIds) {
+      let runtime = this._slideshowRuntime.get(entityId);
+      if (!runtime) {
+        runtime = new CameraRuntimeController(this);
+        this._slideshowRuntime.set(entityId, runtime);
+      }
+      runtime.configure(api, entityId);
+    }
+  }
+
+  private _canAdvanceTo(item: CameraPresentationItem): boolean {
+    const mode = this._groupMode(item);
+    const entityIds =
+      mode === "combined"
+        ? item.cameras.map(({ entityId }) => entityId)
+        : [this._selectedEntityId(item)];
+    return entityIds.every((entityId) => {
+      if (this.hass && !this.hass.states[entityId]) return false;
+      const snapshot = this._slideshowRuntime.get(entityId)?.snapshot;
+      // Wait for runtime state before visiting a camera whose suspension is unknown.
+      return snapshot ? !snapshot.suspended && !snapshot.missing : !this.api;
+    });
+  }
+
   private readonly _advanceSlideshow = (): void => {
-    const count = this._carouselItems.length;
-    if (count <= 1) return;
-    this._slideshowAdvancing = true;
-    try {
-      this._carousel.select((this._activeIndex + 1) % count);
-    } finally {
-      this._slideshowAdvancing = false;
+    const items = this._carouselItems;
+    for (let offset = 1; offset < items.length; offset += 1) {
+      const index = (this._activeIndex + offset) % items.length;
+      const item = items[index];
+      if (!item || !this._canAdvanceTo(item)) continue;
+      this._slideshowAdvancing = true;
+      try {
+        this._carousel.select(index);
+      } finally {
+        this._slideshowAdvancing = false;
+      }
+      return;
     }
   };
 
