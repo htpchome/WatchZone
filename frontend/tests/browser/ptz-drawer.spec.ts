@@ -273,7 +273,12 @@ test("a short camera keeps the complete PTZ dial reachable above its preset scro
     "drawer",
   );
   await page.locator("#fixture").evaluate((el) => (el.style.height = "180px"));
-  await page.locator('button[data-control="wzc-ptz"]').click();
+  const more = page.getByRole("button", { name: "More camera actions" });
+  await more.click();
+  await more
+    .locator("..")
+    .getByRole("button", { name: "Open pan and tilt controls" })
+    .click();
   const drawer = page.locator(".ptz-drawer");
   await expect
     .poll(() =>

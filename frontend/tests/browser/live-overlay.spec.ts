@@ -125,30 +125,47 @@ async function installOverlay(page: Page, width: number) {
   await live.evaluate((element: HTMLElement & { revealOverlay?: () => void }) =>
     element.revealOverlay?.(),
   );
-  await expect(live.locator('[data-control="mute"]')).toBeVisible();
+  await expect(live.locator(".control-group")).toBeVisible();
   return live;
 }
 
-test("a lone live overflow action occupies the More slot and can be activated", async ({
+test("rail responds to height at fixed width and More starts with two actions", async ({
   page,
 }) => {
   const live = await installOverlay(page, 900);
   const more = live.locator(".more-toggle");
-  await more.click();
+  const rail = live.locator(".action-rail button");
+  const overflow = live.locator(".overflow-actions button");
+  const setHeight = (height: number) =>
+    page.locator("#live-overlay-fixture .frame").evaluate((element, height) => {
+      element.style.height = `${height}px`;
+    }, height);
   await live.evaluate((element) => {
     Object.assign(element, { recordingSupported: false });
-    element.addEventListener("camera-suspend-toggle", () => {
-      element.setAttribute("data-suspend-activated", "true");
-    });
   });
+
+  await setHeight(456);
+  await expect(rail).toHaveCount(7);
+  await expect(live.locator('[data-control="recording"]')).toBeDisabled();
   await expect(more).toHaveCount(0);
-  await live.locator('.more-control [data-control="suspend"]').click();
-  await expect(live).toHaveAttribute("data-suspend-activated", "true");
-  await live.evaluate((element) => {
-    Object.assign(element, { suspendSupported: false });
-  });
-  await expect(live.locator(".more-control")).toHaveCount(0);
-  await expect(live.locator('[data-control="mute"]')).toBeVisible();
+
+  await setHeight(455);
+  await expect(rail).toHaveCount(5);
+  await more.click();
+  await expect(overflow).toHaveCount(2);
+  await expect(overflow.nth(1)).toBeDisabled();
+
+  await setHeight(403);
+  await expect(rail).toHaveCount(4);
+  await expect(overflow).toHaveCount(3);
+
+  await setHeight(150);
+  await expect(rail).toHaveCount(0);
+  await expect(overflow).toHaveCount(7);
+
+  await setHeight(456);
+  await expect(rail).toHaveCount(7);
+  await expect(more).toHaveCount(0);
 });
 
 for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
@@ -158,33 +175,28 @@ for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
     const more = live.locator(".more-toggle");
     const power = live.locator('[data-control="suspend"]');
     const pip = live.locator('[data-control="picture_in_picture"]');
-    if (width <= 480) await expect(pip).toBeHidden();
-    else await expect(pip).toBeVisible();
-    if (width >= 1024) {
+    const capacity = Math.floor(
+      ((width * 9) / 16 - (size + 12) - 44 + 8) / (size + 8),
+    );
+    const overflowCount = capacity < 7 ? 8 - capacity : 0;
+    if (overflowCount) {
+      await expect(power).toBeHidden();
+      await more.click();
+      await expect(power).toBeVisible();
+      await expect(live.locator(".overflow-actions button")).toHaveCount(
+        overflowCount,
+      );
+      await more.click();
+      await expect(power).toBeHidden();
+      await more.click();
+    } else {
       await expect(more).toHaveCount(0);
       await expect(power).toBeVisible();
-    } else {
-      await expect(power).toBeHidden();
-      await more.click();
-      await expect(power).toBeVisible();
-      await more.click();
-      await expect(power).toBeHidden();
-      await more.click();
     }
     await expect(pip).toBeVisible();
-    const railActions = await live
-      .locator(".action-rail [data-control]")
-      .evaluateAll((buttons) =>
-        buttons.map((button) => button.getAttribute("data-control")),
-      );
-    expect(railActions).toEqual([
-      ...(width >= 1024 ? ["suspend", "recording"] : []),
-      ...(width >= 768 ? ["snapshot"] : []),
-      ...(width > 480 ? ["picture_in_picture"] : []),
-      "fullscreen",
-      "mute",
-      "wzc-ptz",
-    ]);
+    await expect(live.locator(".action-rail [data-control]")).toHaveCount(
+      7 - overflowCount,
+    );
     const mute = live.locator('[data-control="mute"]');
     const box = (await mute.boundingBox())!;
     expect(box.width).toBeCloseTo(size, 1);
@@ -203,28 +215,22 @@ for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
     expect(rows[0]).toBeCloseTo(size + 12, 1);
     const group = (await live.locator(".control-group").boundingBox())!;
     expect(group.y).toBeCloseTo(frame.y + rows[0], 1);
-    expect(group.y + group.height).toBeCloseTo(frame.y + frame.height, 1);
+    expect(group.y + group.height).toBeCloseTo(frame.y + frame.height - 44, 1);
     const rail = live.locator(".action-rail");
     const railBox = (await rail.boundingBox())!;
-    const first = width < 1024 ? (await more.boundingBox())! : railBox;
+    const first = overflowCount ? (await more.boundingBox())! : railBox;
     const stackBottom = railBox.y + railBox.height;
     expect((first.y + stackBottom) / 2).toBeCloseTo(
       group.y + group.height / 2,
       1,
     );
     expect(first.y).toBeGreaterThanOrEqual(group.y);
-    expect(stackBottom).toBeLessThanOrEqual(frame.y + frame.height + 1);
-    const ptz = (await live.locator('[data-control="wzc-ptz"]').boundingBox())!;
-    if (width === 320) {
-      // A genuinely short video scrolls only at its actual bottom edge.
-      expect(railBox.y + railBox.height).toBeCloseTo(frame.y + frame.height, 1);
-    } else {
-      expect(await rail.evaluate((element) => element.scrollTop)).toBe(0);
-      expect(ptz.y + ptz.height).toBeLessThanOrEqual(
-        railBox.y + railBox.height + 1,
-      );
-      expect(ptz.y + ptz.height).toBeLessThanOrEqual(frame.y + frame.height);
-    }
+    expect(stackBottom).toBeLessThanOrEqual(group.y + group.height + 1);
+    expect(
+      await rail.evaluate(
+        (element) => element.scrollHeight - element.clientHeight,
+      ),
+    ).toBeLessThanOrEqual(1);
     const slider = (await panel.boundingBox())!;
     expect(slider.width).toBeCloseTo(width <= 600 ? 36 : 42, 1);
     expect(slider.height).toBeCloseTo(width <= 600 ? 127 : 148, 1);
@@ -239,7 +245,7 @@ for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
       (element: HTMLElement & { revealOverlay?: () => void }) =>
         element.revealOverlay?.(),
     );
-    if (width < 1024) {
+    if (overflowCount) {
       await expect(more).toHaveAttribute("aria-expanded", "false");
       await expect(power).toBeHidden();
     }
@@ -281,7 +287,7 @@ test("volume reflects the live player and restores the previous level after mute
   await expect(slider).toHaveValue("0.62");
 });
 
-test("long press reveals volume without toggling mute, and missing PTZ preserves every action's height", async ({
+test("long press reveals volume without toggling mute, and removing PTZ releases its slot", async ({
   page,
 }) => {
   const live = await installOverlay(page, 1024);
@@ -293,12 +299,12 @@ test("long press reveals volume without toggling mute, and missing PTZ preserves
   await expect(live.locator(".volume-panel")).toBeVisible();
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   const before = (await mute.boundingBox())!;
-  await live.locator("wzc-camera-controls").evaluate((element) => {
+  await live.evaluate((element) => {
     (element as HTMLElement & { cameraSession: undefined }).cameraSession =
       undefined;
   });
   await expect(live.locator('[data-control="wzc-ptz"]')).toHaveCount(0);
-  expect((await mute.boundingBox())!.y).toBeCloseTo(before.y, 1);
+  expect((await mute.boundingBox())!.y).toBeGreaterThan(before.y);
   const power = live.locator('[data-control="suspend"]');
   const powerBefore = (await power.boundingBox())!;
   await live.evaluate((element) => {

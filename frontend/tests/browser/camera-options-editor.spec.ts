@@ -635,9 +635,16 @@ for (const stage of ["camera_only", "minimal_camera_only"]) {
     const preview = workspace.locator("wzc-camera-elements-preview");
     await expect(preview).toHaveJSProperty("preview", true);
     if (stage === "camera_only") {
-      await expect(
-        preview.locator('wzc-camera-controls [data-control="snapshot"]'),
-      ).toBeVisible();
+      const snapshot = preview.locator(
+        'wzc-camera-controls [data-control="snapshot"]',
+      );
+      const more = preview.locator("wzc-camera-controls .more-toggle");
+      await expect(snapshot).toBeAttached();
+      await expect
+        .poll(
+          async () => (await snapshot.isVisible()) || (await more.isVisible()),
+        )
+        .toBe(true);
       await expect(preview.locator("wzc-carousel-frame")).toBeVisible();
       await expect(preview.locator("wzc-camera")).toHaveJSProperty(
         "startAlertTakeoverOn",

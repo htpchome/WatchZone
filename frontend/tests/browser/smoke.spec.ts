@@ -16430,21 +16430,25 @@ test("restores controls after pre-editor and retains a replaced live connection"
     rightRailBox,
     mediaControlGroupBox,
     sourceIndicatorBox,
+    liveResizeHandleBox,
   ] = await Promise.all([
     cameraStage.boundingBox(),
     page.locator("wzc-camera wzc-camera-controls").boundingBox(),
     mediaControlGroup.boundingBox(),
     connectionIndicator.boundingBox(),
+    stageResizeHandle.boundingBox(),
   ]);
   expect(cameraStageBox).not.toBeNull();
   expect(rightRailBox).not.toBeNull();
   expect(mediaControlGroupBox).not.toBeNull();
   expect(sourceIndicatorBox).not.toBeNull();
+  expect(liveResizeHandleBox).not.toBeNull();
   if (
     cameraStageBox &&
     rightRailBox &&
     mediaControlGroupBox &&
-    sourceIndicatorBox
+    sourceIndicatorBox &&
+    liveResizeHandleBox
   ) {
     const rows = await viewport.evaluate((element) =>
       getComputedStyle(element)
@@ -16453,7 +16457,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     );
     expect(mediaControlGroupBox.y).toBeCloseTo(cameraStageBox.y + rows[0], 1);
     expect(mediaControlGroupBox.y + mediaControlGroupBox.height).toBeCloseTo(
-      cameraStageBox.y + cameraStageBox.height,
+      liveResizeHandleBox.y,
       1,
     );
     const sourceOverlapsControls =

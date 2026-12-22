@@ -1,6 +1,7 @@
 import { renderControlTooltip } from "../tooltip";
 import { controlTooltipStyles } from "../tooltip.styles";
 import { html, LitElement, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 
 import {
   MEDIA_VOLUME_CHANGE_EVENT,
@@ -26,7 +27,6 @@ export interface MediaControlDescriptor<Action extends string = string> {
   readonly label: string;
   readonly pending?: boolean;
   readonly toggle?: boolean;
-  readonly reserved?: boolean;
 }
 
 export interface MediaControlEventDetail<Action extends string = string> {
@@ -38,7 +38,7 @@ export interface MediaControlEventDetail<Action extends string = string> {
 export class MediaControlsOverlay extends LitElement {
   public static properties = {
     controls: { attribute: false },
-    overflowActions: { attribute: false },
+    _railCapacity: { state: true },
     live: { type: Boolean, reflect: true },
     scope: { attribute: false },
     muted: { attribute: false },
@@ -62,7 +62,6 @@ export class MediaControlsOverlay extends LitElement {
   public label = "";
   public visible = true;
   public viewportEdge = false;
-  public overflowActions: readonly string[] = [];
   public live = false;
   public scope?: string;
   public muted = true;
@@ -72,6 +71,7 @@ export class MediaControlsOverlay extends LitElement {
   public moreLabel = "";
   public holdOverlay?: () => () => void;
   private _moreExpanded = false;
+  private _railCapacity = Infinity;
   private _volumeExpanded = false;
   private _longPress = false;
   private _suppressVolumeClick = false;
@@ -122,8 +122,21 @@ export class MediaControlsOverlay extends LitElement {
   public connectedCallback(): void {
     super.connectedCallback();
     if ("ResizeObserver" in globalThis) {
-      this._resizeObserver = new ResizeObserver(this._scheduleVolumePosition);
+      this._resizeObserver = new ResizeObserver((entries) => {
+        const lane = entries.find(({ target }) => target !== this);
+        if (this.live && lane && lane.contentRect.width > 0) {
+          const { width: size, height } = lane.contentRect;
+          const gap =
+            Number.parseFloat(getComputedStyle(lane.target).rowGap) || 0;
+          this._railCapacity = Math.max(
+            1,
+            Math.floor((height + gap) / (size + gap)),
+          );
+        }
+        this._scheduleVolumePosition();
+      });
       this._resizeObserver.observe(this);
+      this._observeLane();
     }
     window.addEventListener("blur", this._endVolumeDrag);
   }
@@ -135,15 +148,15 @@ export class MediaControlsOverlay extends LitElement {
       this._volumePress.cancel();
       this._endVolumeDrag();
     }
-    if (
-      changed.has("overflowActions") ||
-      this._overflowControls.filter((control) => !control.reserved).length < 2
-    )
-      this._moreExpanded = false;
+    const overflowCount = this._overflowCount;
+    if (!overflowCount) this._moreExpanded = false;
     if (
       !this.volumeControllable ||
       !this.controls.some(
-        (control) => control.action === "mute" && !control.reserved,
+        (control, index) =>
+          control.action === "mute" &&
+          !control.disabled &&
+          (index >= overflowCount || this._moreExpanded),
       )
     ) {
       this._dismissVolume();
@@ -152,18 +165,24 @@ export class MediaControlsOverlay extends LitElement {
     }
   }
 
-  private get _overflowControls() {
-    return this.controls.filter(({ action }) =>
-      this.overflowActions.includes(action),
-    );
+  protected firstUpdated(): void {
+    this._observeLane();
+  }
+
+  private _observeLane(): void {
+    const lane = this.renderRoot?.querySelector(".control-group");
+    if (lane) this._resizeObserver?.observe(lane);
+  }
+
+  private get _overflowCount(): number {
+    return this.live && this.controls.length > this._railCapacity
+      ? this.controls.length - this._railCapacity + 1
+      : 0;
   }
 
   protected render() {
-    const overflow = this._overflowControls;
-    const visibleOverflow = overflow.filter((control) => !control.reserved);
-    const rail = this.controls.filter(
-      ({ action }) => !this.overflowActions.includes(action),
-    );
+    const overflow = this.controls.slice(0, this._overflowCount);
+    const rail = this.controls.slice(this._overflowCount);
     const volumeVisible = this.visible && this._volumeExpanded;
     return html`<div
         class=${`control-group${this.visible ? " visible" : ""}`}
@@ -176,7 +195,7 @@ export class MediaControlsOverlay extends LitElement {
         @keydown=${this._stopPropagation}
       >
         ${
-          visibleOverflow.length > 1
+          overflow.length
             ? html`<div class="more-control">
                 <div
                   class=${`overflow-actions${this._moreExpanded ? " visible" : ""}`}
@@ -184,7 +203,11 @@ export class MediaControlsOverlay extends LitElement {
                   ?inert=${!this._moreExpanded}
                   aria-hidden=${!this._moreExpanded}
                 >
-                  ${overflow.map((control) => this._renderButton(control, true))}
+                  ${repeat(
+                    overflow,
+                    ({ action }) => action,
+                    (control) => this._renderButton(control),
+                  )}
                 </div>
                 <button
                   class="control-button more-toggle"
@@ -199,19 +222,18 @@ export class MediaControlsOverlay extends LitElement {
                   ${renderIcon("dotsVertical")}</button
                 >${renderControlTooltip("more-control", this.moreLabel)}
               </div>`
-            : visibleOverflow.length === 1
-              ? html`<div class="more-control">
-                  ${this._renderButton(visibleOverflow[0])}
-                </div>`
-              : overflow.length
-                ? html`<span
-                    class="control-placeholder"
-                    aria-hidden="true"
-                  ></span>`
-                : nothing
+            : nothing
         }
-        <div class="action-rail" @scroll=${this._scheduleVolumePosition}>
-          ${rail.map((control) => this._renderButton(control, true))}
+        <div
+          class="action-rail"
+          ?hidden=${!rail.length}
+          @scroll=${this._scheduleVolumePosition}
+        >
+          ${repeat(
+            rail,
+            ({ action }) => action,
+            (control) => this._renderButton(control),
+          )}
         </div>
       </div>
       ${
@@ -255,10 +277,8 @@ export class MediaControlsOverlay extends LitElement {
       }`;
   }
 
-  private _renderButton(control: MediaControlDescriptor, showReserved = false) {
-    if (control.reserved && (!showReserved || !control.label))
-      return html`<span class="control-placeholder" aria-hidden="true"></span>`;
-    const disabled = control.reserved || control.disabled || control.pending;
+  private _renderButton(control: MediaControlDescriptor) {
+    const disabled = control.disabled || control.pending;
     const audio =
       !disabled &&
       this.live &&

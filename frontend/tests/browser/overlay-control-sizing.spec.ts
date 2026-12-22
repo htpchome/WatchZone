@@ -60,7 +60,7 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
         .camera-overlay-lower {position:absolute;inset:0;display:block}
         wzc-camera-switcher {--wzc-camera-switcher-inline-size:150px}
         wzc-slideshow {width:var(--wzc-camera-control-size)}
-        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:160px}
+        wzc-camera-controls {position:absolute;right:0;top:100px;width:100%;height:245px}
         wzc-ptz {position:absolute;right:70px;top:300px}
         wzc-light-controls {position:absolute;left:30px;top:200px}
         wzc-two-way-talk {position:absolute;left:100px;top:200px}
@@ -200,14 +200,9 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     await expect(ptz).toBeVisible();
     await expect(picker).toBeVisible();
     await expect(talk).toBeVisible();
-    const showDisabledRecording = width < 768 || width >= 1024;
-    await expect(rail).toHaveCount(showDisabledRecording ? 7 : 6);
-    if (width < 768) await fixture.locator(".more-toggle").click();
-    else await expect(fixture.locator(".more-toggle")).toHaveCount(0);
-    if (showDisabledRecording)
-      await expect(
-        fixture.locator('[data-control="recording"]'),
-      ).toBeDisabled();
+    await expect(rail).toHaveCount(7);
+    await fixture.locator(".more-toggle").click();
+    await expect(fixture.locator('[data-control="recording"]')).toBeDisabled();
     for (const button of [slideshow, takeover, ptz, ...(await rail.all())]) {
       await expect(button).toBeVisible();
       const box = (await button.boundingBox())!;
@@ -246,16 +241,10 @@ for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
     const railGroup = fixture.locator("wzc-camera-controls .action-rail");
     await expect(railGroup).toHaveCSS("gap", "8px");
     expect(
-      await railGroup.evaluate((element) => element.scrollHeight),
-    ).toBeGreaterThan(
-      await railGroup.evaluate((element) => element.clientHeight),
-    );
-    await railGroup.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-    });
-    await expect
-      .poll(() => railGroup.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(0);
+      await railGroup.evaluate(
+        (element) => element.scrollHeight - element.clientHeight,
+      ),
+    ).toBeLessThanOrEqual(1);
     const [groupBox, ptzBox] = await Promise.all([
       railGroup.boundingBox(),
       ptz.boundingBox(),

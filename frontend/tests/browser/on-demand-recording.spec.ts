@@ -174,6 +174,7 @@ test("recording toggle shares the live rail, confirms commands and hides with co
   await expect(suspend).toBeDisabled();
   await rail.evaluate((element) => {
     element.style.width = "400px";
+    element.style.height = "200px";
   });
   const more = rail.locator(".more-toggle");
   await expect(more).toBeVisible();
@@ -461,7 +462,8 @@ test("the actual live camera waits for media before showing the complete control
   await expect(view.locator("wzc-camera-controls button")).toHaveCount(0);
   await page.evaluate(() => window.recordingFixture.finish());
   await view.hover();
-  await view.locator(".more-toggle").click();
+  const more = view.locator(".more-toggle");
+  if (await more.isVisible()) await more.click();
   const toggle = view.locator('button[data-control="recording"]');
   await expect(toggle).toBeVisible();
   await expect(view.locator('button[data-control="wzc-ptz"]')).toBeVisible();
@@ -500,7 +502,8 @@ test("custom recording duration resets and dismissal never starts recording", as
   await page.evaluate(() => window.recordingFixture.finish());
   const view = page.locator("#real-recording-view wzc-camera-view");
   await view.hover();
-  await view.locator(".more-toggle").click();
+  const more = view.locator(".more-toggle");
+  if (await more.isVisible()) await more.click();
   const toggle = view.locator('button[data-control="recording"]');
   const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
   await toggle.click();
@@ -559,7 +562,8 @@ for (const platform of ["iOS", "Android"] as const) {
     await page.evaluate(() => window.recordingFixture.finish());
     const view = page.locator("#real-recording-view wzc-camera-view");
     await view.hover();
-    await view.locator(".more-toggle").click();
+    const more = view.locator(".more-toggle");
+    if (await more.isVisible()) await more.click();
     const toggle = view.locator('button[data-control="recording"]');
     const dialog = page.locator("wzc-camera-recording-dialog dialog:visible");
     await toggle.click();

@@ -41,6 +41,10 @@ export const mediaControlsOverlayStyles = css`
     flex-shrink: 1;
   }
 
+  .action-rail[hidden] {
+    display: none;
+  }
+
   .control-group.visible {
     opacity: 1;
     visibility: visible;
@@ -48,19 +52,14 @@ export const mediaControlsOverlayStyles = css`
   }
 
   .control-button,
-  .control-placeholder,
   .more-control {
     flex: 0 0 auto;
   }
 
-  .control-placeholder {
-    inline-size: var(--wzc-control-size);
-    block-size: var(--wzc-control-size);
-  }
-
   :host([live]) .control-group {
     position: absolute;
-    inset-block: var(--wzc-camera-overlay-top-row-size) 0;
+    inset-block: var(--wzc-camera-overlay-top-row-size)
+      var(--wzc-stage-resize-handle-block-size, 0px);
     left: var(--wzc-live-controls-left, auto);
     right: var(
       --wzc-live-controls-right,
@@ -100,6 +99,19 @@ export const mediaControlsOverlayStyles = css`
       --wzc-live-controls-overflow-right,
       calc(100% + var(--wzc-control-gap))
     );
+    inline-size: max-content;
+    max-inline-size: max(
+      var(--wzc-control-size),
+      calc(
+        100cqi - var(--wzc-camera-control-inline-inset) - var(
+            --wzc-control-size
+          ) -
+          2 * var(--wzc-control-gap)
+      )
+    );
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
   }
 
   .volume-panel {
