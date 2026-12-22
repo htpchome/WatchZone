@@ -92,7 +92,12 @@ export class AdministrationPanel extends LitElement {
       new URLSearchParams(window.location.search).get("config_entry") ??
       this.panel?.config?.entry_id ??
       "";
-    if (this.isConnected) this._administration.setContext(this.hass, entryId);
+    if (this.isConnected) {
+      this._administration.setContext(this.hass, entryId);
+      this._administration.setPreloadStatusVisible(
+        this._section === "diagnostics",
+      );
+    }
   }
 
   protected render() {

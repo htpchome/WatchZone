@@ -1,9 +1,54 @@
 import { openAdministration } from "./administration-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import type { DiagnosticRecord } from "../../src/api/administration";
+import type { AdministrationSettings } from "../../src/api/administration";
 
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
+
+test("Diagnostics updates preload status while the tab is open", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openAdministration(page);
+  await page.getByRole("tab", { name: "Diagnostics", exact: true }).click();
+  await expect(page.getByText("Camera 0: Waiting for camera")).toBeVisible();
+  const download = page.getByRole("link", { name: "Download diagnostics" });
+  const downloadUrl = await download.getAttribute("href");
+
+  await page.evaluate(() => {
+    const { administrationFixture: fixture } = window as unknown as {
+      administrationFixture: { settings: AdministrationSettings };
+    };
+    fixture.settings = {
+      ...fixture.settings,
+      preload_status: [{ entity_id: "camera.c0", state: "warm" }],
+    };
+  });
+  await page.clock.runFor(5_000);
+  await expect(page.getByText("Camera 0: Ready")).toBeVisible();
+  await expect(download).toHaveAttribute("href", downloadUrl!);
+
+  const requests = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            administrationFixture: { calls: Record<string, unknown>[] };
+          }
+        ).administrationFixture.calls,
+    );
+  const calls = await requests();
+  expect(calls.filter((call) => call.include_diagnostics)).toHaveLength(1);
+  await page
+    .getByRole("tab", { name: "Preloaded Cameras", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Preloaded Cameras" }),
+  ).toBeVisible();
+  await page.clock.runFor(5_000);
+  expect(await requests()).toEqual(calls);
+});
 
 test("isolated panel saves settings and bounds camera selection", async ({
   page,

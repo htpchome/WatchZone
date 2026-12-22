@@ -6,6 +6,8 @@ import {
 } from "../../api/administration";
 import type { HomeAssistant } from "../../core/home-assistant";
 
+const PRELOAD_STATUS_REFRESH_MS = 5_000;
+
 /** Owns settings requests and ignores replies after navigation or disconnection. */
 export class AdministrationController implements ReactiveController {
   public settings?: AdministrationSettings;
@@ -19,6 +21,8 @@ export class AdministrationController implements ReactiveController {
   private _hass?: HomeAssistant;
   private _entryId = "";
   private _generation = 0;
+  private _statusTimer?: number;
+  private _statusRequestGeneration?: number;
 
   public constructor(private readonly _host: ReactiveControllerHost) {
     _host.addController(this);
@@ -42,6 +46,7 @@ export class AdministrationController implements ReactiveController {
   }
 
   public hostDisconnected(): void {
+    this.setPreloadStatusVisible(false);
     this._generation++;
     this._hass = undefined;
     this.settings = undefined;
@@ -49,6 +54,18 @@ export class AdministrationController implements ReactiveController {
     this.loading = false;
     this.saving = false;
     this._releaseDownload();
+  }
+
+  public setPreloadStatusVisible(visible: boolean): void {
+    if (visible && this._statusTimer === undefined) {
+      this._statusTimer = window.setInterval(
+        () => void this._refreshPreloadStatus(),
+        PRELOAD_STATUS_REFRESH_MS,
+      );
+    } else if (!visible && this._statusTimer !== undefined) {
+      window.clearInterval(this._statusTimer);
+      this._statusTimer = undefined;
+    }
   }
 
   public get camerasChanged(): boolean {
@@ -91,6 +108,54 @@ export class AdministrationController implements ReactiveController {
     await this._request({ diagnostic_logging: this.logging }, true);
     // The backend applies options through its existing asynchronous listener.
     if (!this.failed) await this.refresh(true);
+  }
+
+  private async _refreshPreloadStatus(): Promise<void> {
+    const settings = this.settings;
+    const timer = this._statusTimer;
+    const generation = this._generation;
+    if (
+      document.hidden ||
+      !this._hass ||
+      !settings?.preloaded_cameras.length ||
+      this.loading ||
+      this.saving ||
+      this._statusRequestGeneration === generation
+    )
+      return;
+    this._statusRequestGeneration = generation;
+    try {
+      const { preload_status } = await requestAdministration(
+        this._hass,
+        this._entryId,
+      );
+      if (
+        timer !== this._statusTimer ||
+        generation !== this._generation ||
+        this.settings !== settings ||
+        this.loading ||
+        this.saving
+      )
+        return;
+      const previous = settings.preload_status;
+      if (
+        preload_status.length === previous.length &&
+        preload_status.every(
+          (item, index) =>
+            item.entity_id === previous[index].entity_id &&
+            item.state === previous[index].state,
+        )
+      )
+        return;
+      this.settings = { ...settings, preload_status };
+      this._host.requestUpdate();
+    } catch {
+      // Keep the displayed status until the next successful status read.
+    } finally {
+      if (this._statusRequestGeneration === generation) {
+        this._statusRequestGeneration = undefined;
+      }
+    }
   }
 
   private async _request(
