@@ -309,7 +309,6 @@
             },
             "node": {
               "config": {
-                "defaultColumns": 2,
                 "presentation": "embedded",
                 "targetModuleId": "default-camera-module"
               },

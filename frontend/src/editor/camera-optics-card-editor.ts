@@ -576,6 +576,7 @@ export class CardEditor extends LitElement {
             settings.renderPreviewPageSettings({
               config: this._config,
               hass: this._hass,
+              sectionColumnSpan: this._haEditor.sectionColumnSpan,
               groups: this._previewGroups?.groups ?? [],
               groupsLoading: !this._previewGroups
                 ? !this._previewGroupsLoadFailed

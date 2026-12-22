@@ -24,6 +24,7 @@ import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
   type CameraConfig,
 } from "../../../core/config";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -94,10 +95,7 @@ export class CameraPreviewModule extends LitElement {
   public localize: LocalizeFunction = englishLocalize;
   public horizontalLights = false;
   public snapshotOnly = false;
-  private readonly _grid = new PreviewGridController(
-    this,
-    () => this.config.defaultColumns,
-  );
+  private readonly _grid = new PreviewGridController(this);
   private _groupMenuOpen = false;
   private readonly _toasts = new ToastManager(this);
   private readonly _groups = new PreviewGroupsController(this, () => {
@@ -162,7 +160,16 @@ export class CameraPreviewModule extends LitElement {
       cameras,
     } = this.config;
     const entityIds = cameras.map(({ entity_id }) => entity_id);
-    if (changed.has("config") && previous?.preview_page !== settings)
+    this._grid.configureDefault(
+      this.config.defaultColumns ??
+        (CLIENT_PROFILE.isPhone
+          ? settings.grid_columns_phone
+          : settings.grid_columns),
+    );
+    if (
+      changed.has("config") &&
+      previous?.preview_page.snapshot_interval !== settings.snapshot_interval
+    )
       this._startSnapshotTimer();
     if (
       !this._unsubscribeFocus ||

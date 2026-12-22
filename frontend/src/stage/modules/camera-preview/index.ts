@@ -5,6 +5,7 @@ import {
 } from "../../../core/constants";
 import {
   normalizeCardConfig,
+  PREVIEW_GRID_MAX_COLUMNS,
   type CameraConfig,
   type CardConfig,
   type PreviewPageConfig,
@@ -46,10 +47,10 @@ export const moduleDefinition: ModuleDefinition<
       (typeof defaultColumns !== "number" ||
         !Number.isInteger(defaultColumns) ||
         defaultColumns < 1 ||
-        defaultColumns > 8)
+        defaultColumns > PREVIEW_GRID_MAX_COLUMNS)
     )
       throw new Error(
-        "Camera Preview default columns must be between 1 and 8.",
+        `Camera Preview default columns must be between 1 and ${PREVIEW_GRID_MAX_COLUMNS}.`,
       );
     return Object.assign(config, {
       defaultColumns,

@@ -37,6 +37,21 @@ async function resize(preview: Locator, width: number, columns: number) {
   expect(value.right).toBeLessThanOrEqual(value.gridRight + 1);
 }
 
+for (const phone of [false, true]) {
+  test(`Preview applies independent configured starting columns (${phone ? "phone" : "PC and Tablet"})`, async ({
+    page,
+  }) => {
+    await installPreview(page, 1600, phone, 900, {
+      previewSettings: { grid_columns: 7, grid_columns_phone: 1 },
+    });
+    const preview = page.locator("wzc-camera-preview");
+    await resize(preview, 1280, phone ? 1 : 7);
+    await resize(preview, 768, phone ? 1 : 3);
+    await resize(preview, 320, phone ? 1 : 2);
+    await resize(preview, 1280, phone ? 1 : 7);
+  });
+}
+
 for (const phone of [false, true])
   test(`Preview container boundaries determine defaults and controls independently of physical device (${phone ? "phone" : "standard"})`, async ({
     page,
@@ -53,14 +68,14 @@ for (const phone of [false, true])
     for (const [width, columns] of [
       [320, 2],
       [480, 2],
-      [481, 2],
-      [768, 2],
-      [769, 2],
-      [1023, 2],
-      [1024, 3],
-      [1279, 3],
-      [1280, 4],
-      [1400, 4],
+      [481, phone ? 2 : 3],
+      [768, phone ? 2 : 3],
+      [769, phone ? 2 : 3],
+      [1023, phone ? 2 : 3],
+      [1024, phone ? 2 : 4],
+      [1279, phone ? 2 : 4],
+      [1280, phone ? 2 : 4],
+      [1400, phone ? 2 : 4],
     ]) {
       await resize(preview, width, columns);
       if (width <= 480) {
@@ -79,7 +94,7 @@ for (const phone of [false, true])
         ).toBeEnabled();
         await expect(
           preview.getByRole("button", { name: "More columns", exact: true }),
-        ).toBeEnabled();
+        ).toHaveJSProperty("disabled", !phone && width < 1024);
       }
       expect(
         await preview.evaluate((element) => {
@@ -99,10 +114,10 @@ for (const phone of [false, true])
   });
 
 for (const profile of [
-  { width: 481, default: 2, max: 3 },
-  { width: 768, default: 2, max: 3 },
-  { width: 769, default: 2, max: 3 },
-  { width: 1024, default: 3, max: 8 },
+  { width: 481, default: 3, max: 3 },
+  { width: 768, default: 3, max: 3 },
+  { width: 769, default: 3, max: 3 },
+  { width: 1024, default: 4, max: 8 },
   { width: 1280, default: 4, max: 8 },
 ])
   test(`Preview column controls enforce one to ${profile.max} columns at container ${profile.width}px`, async ({
@@ -155,16 +170,16 @@ test("Preview remembers manual columns separately for each width profile and cla
   });
   await resize(preview, 1280, 4);
   await more.click();
-  await resize(preview, 1024, 3);
+  await resize(preview, 1024, 4);
   await more.click();
-  await resize(preview, 481, 2);
-  await more.click();
+  await resize(preview, 481, 3);
+  await preview.getByRole("button", { name: "Fewer columns" }).click();
   await resize(preview, 480, 2);
   await preview.getByRole("button", { name: "List view", exact: true }).click();
   await expect.poll(async () => (await geometry(preview)).columns).toBe(1);
-  await resize(preview, 481, 3);
-  await expect(more).toBeDisabled();
-  await resize(preview, 1024, 4);
+  await resize(preview, 481, 2);
+  await expect(more).toBeEnabled();
+  await resize(preview, 1024, 5);
   await resize(preview, 1280, 5);
   await expect(more).toBeEnabled();
   await resize(preview, 480, 1);

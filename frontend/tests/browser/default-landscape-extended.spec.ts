@@ -6,6 +6,7 @@ test("Landscape Extended keeps Camera, Activity, and Preview in their allocated 
 }) => {
   await installPreview(page, 1500, false, 800, {
     reviewCount: 36,
+    previewSettings: { grid_columns: 1 },
     stageFlow: {
       default: ["default-landscape-extended-stage"],
       phone: ["default-mobile-stage"],
@@ -27,7 +28,7 @@ test("Landscape Extended keeps Camera, Activity, and Preview in their allocated 
   ]) {
     await page.setViewportSize({ width, height });
     await expect(tiles.locator("[data-entity-id]")).toHaveCount(8);
-    await expect(tiles).toHaveCSS("--wzc-preview-columns", "2");
+    await expect(tiles).toHaveCSS("--wzc-preview-columns", "1");
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
       .toBe(height);

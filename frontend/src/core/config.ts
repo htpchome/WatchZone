@@ -93,9 +93,14 @@ export type RecordedMediaPlayerType =
   "draggable" | "bottom_drawer" | "video_overlay";
 export type CameraLiveMode = "detection" | "alert" | "both" | "always";
 export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
+export const PREVIEW_GRID_MAX_COLUMNS = 8;
+export const PREVIEW_GRID_PHONE_MAX_COLUMNS = 2;
+export const PREVIEW_GRID_NARROW_MAX_COLUMNS = 3;
 
 export interface PreviewPageConfig {
   readonly camera_groups: readonly string[] | null;
+  readonly grid_columns: number;
+  readonly grid_columns_phone: number;
   readonly live: CameraLiveMode;
   readonly show_meta: boolean;
   readonly snapshot_interval: CameraSnapshotInterval;
@@ -103,6 +108,8 @@ export interface PreviewPageConfig {
 
 export const DEFAULT_PREVIEW_PAGE_CONFIG: PreviewPageConfig = {
   camera_groups: null,
+  grid_columns: 4,
+  grid_columns_phone: 2,
   live: "alert",
   show_meta: true,
   snapshot_interval: 10,
@@ -886,6 +893,24 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
     throw new Error(`${APP_NAME} preview_page must be an object.`);
   }
   const source = value as Record<string, unknown>;
+  const gridColumns = (
+    key: "grid_columns" | "grid_columns_phone",
+    max: number,
+  ): number => {
+    const columns = source[key];
+    if (columns === undefined) return DEFAULT_PREVIEW_PAGE_CONFIG[key];
+    if (
+      typeof columns !== "number" ||
+      !Number.isInteger(columns) ||
+      columns < 1 ||
+      columns > max
+    ) {
+      throw new Error(
+        `${APP_NAME} preview_page.${key} must be an integer from 1 to ${max}.`,
+      );
+    }
+    return columns;
+  };
   const choices = {
     live: ["detection", "alert", "both", "always"],
     snapshot_interval: [5, 10, 30, 60],
@@ -928,6 +953,11 @@ function normalizePreviewPageConfig(value: unknown): PreviewPageConfig {
         : selected === null
           ? null
           : [...new Set(selected as string[])],
+    grid_columns: gridColumns("grid_columns", PREVIEW_GRID_MAX_COLUMNS),
+    grid_columns_phone: gridColumns(
+      "grid_columns_phone",
+      PREVIEW_GRID_PHONE_MAX_COLUMNS,
+    ),
     live: (source.live ?? "alert") as CameraLiveMode,
     show_meta: source.show_meta !== false,
     snapshot_interval: (source.snapshot_interval ??

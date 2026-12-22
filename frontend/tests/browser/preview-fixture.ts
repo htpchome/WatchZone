@@ -4,6 +4,7 @@ import type { CameraGroup } from "../../src/api/camera-groups";
 import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { MediaSessionRequest } from "../../src/core/media-session-manager";
 import type { ConfiguredStageFlow } from "../../src/core/stage";
+import type { PreviewPageConfig } from "../../src/core/config";
 
 export async function installPreview(
   page: Page,
@@ -20,6 +21,7 @@ export async function installPreview(
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
     cameraGroups?: readonly string[] | null;
+    previewSettings?: Partial<PreviewPageConfig>;
     stageFlow?: ConfiguredStageFlow;
     beforeConfigure?: (page: Page) => Promise<void>;
   } = {},
@@ -343,11 +345,14 @@ export async function installPreview(
         card_height_mode_phone: "fit_viewport",
         cameras,
         ...(options.stageFlow ? { stage_flow: options.stageFlow } : {}),
-        ...(options.cameraGroups !== undefined
-          ? { preview_page: { camera_groups: options.cameraGroups } }
-          : options.includeGroups === false
-            ? { preview_page: { include_groups: false } }
-            : {}),
+        preview_page: {
+          ...options.previewSettings,
+          ...(options.cameraGroups !== undefined
+            ? { camera_groups: options.cameraGroups }
+            : options.includeGroups === false
+              ? { include_groups: false }
+              : {}),
+        },
       };
       card.setConfig(fixture.config);
     }, fixtureOptions);

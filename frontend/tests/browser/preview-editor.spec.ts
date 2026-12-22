@@ -72,7 +72,12 @@ test("editor saves shared activity and Preview-only settings without replacing t
     const save = document.createElement("button");
     save.textContent = "Save";
     save.slot = "primaryAction";
-    root.append(editor, save);
+    const haEditor = document.createElement(
+      "hui-card-element-editor",
+    ) as HTMLElement & { sectionConfig: { column_span: number } };
+    haEditor.sectionConfig = { column_span: 2 };
+    haEditor.append(editor);
+    root.append(haEditor, save);
     document.body.append(dialog);
     await editor.updateComplete;
   });
@@ -93,6 +98,26 @@ test("editor saves shared activity and Preview-only settings without replacing t
     "aria-checked",
     "true",
   );
+  const phoneColumns = section.getByRole("spinbutton", {
+    name: "Mobile Phone",
+  });
+  const standardColumns = section.getByRole("spinbutton", {
+    name: "PC and Tablet",
+  });
+  await expect(phoneColumns).toHaveValue("2");
+  await expect(phoneColumns).toHaveAttribute("max", "2");
+  await expect(standardColumns).toHaveValue("3");
+  await expect(standardColumns).toHaveAttribute("max", "3");
+  await expect(
+    section.getByRole("button", { name: "Increase PC and Tablet" }),
+  ).toBeDisabled();
+  await expect(
+    section.getByText(
+      "This Sections layout limits the PC and Tablet picker to 3 columns.",
+    ),
+  ).toBeVisible();
+  await section.getByRole("button", { name: "Decrease Mobile Phone" }).click();
+  await section.getByRole("button", { name: "Decrease PC and Tablet" }).click();
   await expect(
     section.locator(
       '[data-setting="preview-highlight"], [data-setting="preview-takeover"], [data-setting="preview-start-alert-takeover-on"]',
@@ -161,7 +186,7 @@ test("editor saves shared activity and Preview-only settings without replacing t
         };
       }),
     )
-    .toEqual({ changes: 0, writes: 7, samePreview: true });
+    .toEqual({ changes: 0, writes: 9, samePreview: true });
   const previewDraft = await page.evaluate(() => {
     const capture = (
       window as unknown as {
@@ -174,7 +199,13 @@ test("editor saves shared activity and Preview-only settings without replacing t
     alert_detection_highlight: "alerts",
     alert_detection_takeover: "detections",
     start_alert_takeover_on: true,
-    preview_page: { live: "both", show_meta: false, snapshot_interval: 30 },
+    preview_page: {
+      grid_columns: 2,
+      grid_columns_phone: 1,
+      live: "both",
+      show_meta: false,
+      snapshot_interval: 30,
+    },
   });
   for (const key of ["highlight", "takeover", "start_alert_takeover_on"])
     expect(previewDraft?.preview_page).not.toHaveProperty(key);
@@ -194,6 +225,8 @@ test("editor saves shared activity and Preview-only settings without replacing t
     start_alert_takeover_on: true,
   });
   expect(saved.preview_page).toEqual({
+    grid_columns: 2,
+    grid_columns_phone: 1,
     live: "both",
     show_meta: false,
     snapshot_interval: 30,
@@ -220,6 +253,11 @@ test("editor saves shared activity and Preview-only settings without replacing t
     await reopened.updateComplete;
   });
   await section.locator("summary").click();
+  await expect(standardColumns).toHaveAttribute("max", "8");
+  await expect(standardColumns).toHaveValue("2");
+  await expect(phoneColumns).toHaveValue("1");
+  await phoneColumns.fill("2");
+  await standardColumns.fill("4");
   await expect(live.locator('button[data-value="both"]')).toHaveAttribute(
     "aria-checked",
     "true",

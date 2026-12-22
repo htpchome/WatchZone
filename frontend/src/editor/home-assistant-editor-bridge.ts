@@ -8,6 +8,7 @@ import {
 } from "../styles/theme-tokens";
 
 const EDIT_CARD_DIALOG_TAG = "HUI-DIALOG-EDIT-CARD";
+const CARD_ELEMENT_EDITOR_TAG = "HUI-CARD-ELEMENT-EDITOR";
 const SECTION_PREVIEW_MAX_WIDTH = "100%";
 const SECTION_PREVIEW_MAX_WIDTH_PROPERTY =
   "--ha-view-sections-column-max-width";
@@ -307,17 +308,28 @@ export class HomeAssistantEditorBridge<T> implements ReactiveController {
     );
   }
 
+  /** HA provides the owning section to its card element editor. */
+  public get sectionColumnSpan(): number | undefined {
+    const editor = this._findAncestor(CARD_ELEMENT_EDITOR_TAG) as
+      (HTMLElement & { sectionConfig?: { column_span?: number } }) | undefined;
+    const section = editor?.sectionConfig;
+    if (!section || this.isNestedCardEdit()) return undefined;
+    return section.column_span ?? 1;
+  }
+
   private _findDialog(): HomeAssistantEditCardDialog<T> | undefined {
+    return this._findAncestor(EDIT_CARD_DIALOG_TAG) as
+      HomeAssistantEditCardDialog<T> | undefined;
+  }
+
+  private _findAncestor(tagName: string): HTMLElement | undefined {
     let node: Node | null = this._host;
-    for (let depth = 0; node && depth < 16; depth += 1) {
-      if (
-        node instanceof HTMLElement &&
-        node.tagName === EDIT_CARD_DIALOG_TAG
-      ) {
-        return node as HomeAssistantEditCardDialog<T>;
-      }
+    for (let depth = 0; node && depth < 32; depth += 1) {
+      if (node instanceof HTMLElement && node.tagName === tagName) return node;
       const root = node.getRootNode();
-      node = root instanceof ShadowRoot ? root.host : node.parentNode;
+      node =
+        node.parentElement ??
+        (root instanceof ShadowRoot ? root.host : node.parentNode);
     }
     return undefined;
   }

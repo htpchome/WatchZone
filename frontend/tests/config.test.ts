@@ -82,6 +82,8 @@ describe("CameraOptics card configuration", () => {
       minimal_camera_show_snapshot_button: true,
       preview_page: {
         camera_groups: null,
+        grid_columns: 4,
+        grid_columns_phone: 2,
         live: "alert",
         show_meta: true,
         snapshot_interval: 10,

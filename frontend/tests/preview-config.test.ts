@@ -8,6 +8,27 @@ import { toYamlCardConfig } from "../src/core/yaml-config";
 import { activeDeviceAppearanceConfig } from "../src/features/card-layout";
 
 describe("Preview Page configuration", () => {
+  it("validates and persists independent phone and standard grid defaults", () => {
+    expect(normalizeCardConfig({}).preview_page).toMatchObject({
+      grid_columns: 4,
+      grid_columns_phone: 2,
+    });
+    const preview_page = { grid_columns: 8, grid_columns_phone: 1 };
+    expect(
+      toYamlCardConfig(normalizeCardConfig({ preview_page })).preview_page,
+    ).toEqual(preview_page);
+    for (const invalid of [
+      { grid_columns: 0 },
+      { grid_columns: 9 },
+      { grid_columns: 2.5 },
+      { grid_columns: "4" },
+      { grid_columns_phone: 3 },
+      { grid_columns_phone: null },
+    ])
+      expect(() => normalizeCardConfig({ preview_page: invalid })).toThrow(
+        /preview_page\.grid_columns/,
+      );
+  });
   it("leaves Preview overrides absent when the shared camera activity policy is set", () => {
     const shared = {
       type: CARD_TYPE,

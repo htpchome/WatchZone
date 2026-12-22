@@ -10,6 +10,7 @@ export const CAMERA_GROUPS_PANEL_TAG = `${APP_ID}-camera-groups-panel`;
 export const SWIPE_NAVIGATION_PANEL_TAG = `${APP_ID}-swipe-navigation-panel`;
 export const DASHBOARD_NAVBAR_PANEL_TAG = `${APP_ID}-dashboard-navbar-panel`;
 export const ADMINISTRATION_TAG = `${APP_ID}-administration`;
+export const ADMINISTRATION_PATH = `/${INTEGRATION_ID}-settings`;
 
 export const CARD_TAG = `${CARD_ID}-card`;
 export const STAGE_PREFERRED_BLOCK_SIZE_EVENT = `${APP_ID}:stage-preferred-block-size`;

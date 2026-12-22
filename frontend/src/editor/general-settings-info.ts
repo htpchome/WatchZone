@@ -1,6 +1,7 @@
 import { html, LitElement } from "lit";
 
 import {
+  ADMINISTRATION_PATH,
   APP_NAME,
   APP_VERSION,
   EDITOR_GENERAL_INFO_TAG,
@@ -19,7 +20,6 @@ import administrationOverview from "../locales/integration-settings/en.json";
 import { renderIcon } from "../ui/icons";
 import { generalSettingsInfoStyles } from "./general-settings-info.styles";
 import "./height-mode-info";
-import { ADMINISTRATION_PATH } from "./settings-sections";
 import { SystemInfoController } from "./system-info.controller";
 
 const generalSettingsEnglish = {

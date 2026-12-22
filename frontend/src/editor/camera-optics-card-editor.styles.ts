@@ -89,11 +89,13 @@ export const cardEditorStyles = css`
     border-block: 1px solid var(--wzc-accordion-border-color);
   }
 
-  .review-settings-list > * {
+  .review-settings-list > *,
+  .preview-grid-settings-list > * {
     padding-block: 0.4rem;
   }
 
   .review-settings-list > * + *,
+  .preview-grid-settings-list > * + *,
   .divided-settings-list > * + * {
     border-block-start: 1px solid var(--wzc-accordion-border-color);
   }

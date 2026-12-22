@@ -90,7 +90,11 @@ for (const scenario of [
       );
     const availableWidth = (await preview.boundingBox())!.width;
     const defaultColumns =
-      availableWidth < 1024 ? 2 : availableWidth < 1280 ? 3 : 4;
+      scenario.phone || availableWidth <= 480
+        ? 2
+        : availableWidth < 1024
+          ? 3
+          : 4;
     await expect.poll(columns).toBe(defaultColumns);
     const maxRight = await tiles.evaluateAll((elements) =>
       Math.max(

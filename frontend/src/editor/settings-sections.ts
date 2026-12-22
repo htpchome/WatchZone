@@ -1,17 +1,21 @@
 import { html } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
-import type {
-  CardConfig,
-  PreviewPageConfig,
-  RecordedMediaPlayerType,
+import {
+  DEFAULT_PREVIEW_PAGE_CONFIG,
+  PREVIEW_GRID_MAX_COLUMNS,
+  PREVIEW_GRID_NARROW_MAX_COLUMNS,
+  PREVIEW_GRID_PHONE_MAX_COLUMNS,
+  type CardConfig,
+  type PreviewPageConfig,
+  type RecordedMediaPlayerType,
 } from "../core/config";
 import {
+  ADMINISTRATION_PATH,
   APP_NAME,
   DEFAULT_EVENT_HISTORY_DAYS,
   EDITOR_GENERAL_INFO_TAG,
   EDITOR_HEIGHT_SELECTOR_TAG,
-  INTEGRATION_ID,
   MAX_CARD_TITLE_LENGTH,
   MAX_EVENT_HISTORY_DAYS,
   MIN_EVENT_HISTORY_DAYS,
@@ -19,7 +23,11 @@ import {
 import type { HomeAssistant } from "../core/home-assistant";
 import type { CameraGroup } from "../api/camera-groups";
 import { cameraGroupLabel } from "../ui/camera-group-label";
-import type { LocalizeFunction } from "../core/localization";
+import {
+  localizeAdditionalCatalog,
+  type LocalizeFunction,
+} from "../core/localization";
+import previewGridEnglish from "../locales/editor/preview-grid-en.json";
 import type {
   SegmentedControlOption,
   SegmentedControlValueDetail,
@@ -29,8 +37,6 @@ import { booleanControlValueChanged } from "./boolean-control";
 import { renderEditorSettingsGroup } from "./settings-group";
 
 export { renderInteractionSettings } from "./interaction-settings-section";
-
-export const ADMINISTRATION_PATH = `/${INTEGRATION_ID}-settings`;
 
 export type BooleanConfigFlag =
   | "camera_bar_rounded_corners"
@@ -246,6 +252,7 @@ function takeoverOptions(
 interface PreviewPageSettingsOptions {
   readonly config?: CardConfig;
   readonly hass?: HomeAssistant;
+  readonly sectionColumnSpan?: number;
   readonly groups: readonly CameraGroup[];
   readonly groupsLoading: boolean;
   readonly groupsFailed: boolean;
@@ -279,7 +286,20 @@ function renderPreviewMetadataOption(
 
 export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
   const { config, localize, onPreviewChange } = options;
-  const preview = config?.preview_page;
+  const preview = config?.preview_page ?? DEFAULT_PREVIEW_PAGE_CONFIG;
+  const haColumns = (config?.grid_options as { columns?: unknown } | undefined)
+    ?.columns;
+  const span = options.sectionColumnSpan;
+  const narrowSection =
+    span !== undefined &&
+    (span <= 2 || (typeof haColumns === "number" && haColumns <= 24));
+  const standardMax = narrowSection
+    ? PREVIEW_GRID_NARROW_MAX_COLUMNS
+    : PREVIEW_GRID_MAX_COLUMNS;
+  const gridText = localizeAdditionalCatalog(
+    previewGridEnglish,
+    options.hass?.locale?.language ?? options.hass?.language,
+  );
   const groupOptions = options.groups.map((group) => ({
     value: group.id,
     label: cameraGroupLabel(
@@ -361,6 +381,35 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
         onPreviewChange("snapshot_interval", Number(event.detail.value)),
       snapshotIntervalOptions(localize),
       localize("editor.preview_snapshot_help"),
+    )}
+    ${renderEditorSettingsGroup(
+      "preview-grid-columns",
+      gridText("editor.preview_grid_columns"),
+      html`<div class="preview-grid-settings-list">
+          <wzc-number-stepper
+            .label=${gridText("editor.preview_grid_columns_phone")}
+            .localize=${localize}
+            .max=${PREVIEW_GRID_PHONE_MAX_COLUMNS}
+            .value=${preview.grid_columns_phone}
+            @wzc-number-stepper-change=${(event: ValueChangedEvent) =>
+              onPreviewChange("grid_columns_phone", event.detail.value)}
+          ></wzc-number-stepper>
+          <wzc-number-stepper
+            .label=${gridText("editor.preview_grid_columns_standard")}
+            .localize=${localize}
+            .max=${standardMax}
+            .value=${Math.min(preview.grid_columns, standardMax)}
+            @wzc-number-stepper-change=${(event: ValueChangedEvent) =>
+              onPreviewChange("grid_columns", event.detail.value)}
+          ></wzc-number-stepper>
+        </div>
+        ${
+          narrowSection
+            ? html`<div class="segmented-setting-description">
+                ${gridText("editor.preview_grid_columns_limited", { max: standardMax })}
+              </div>`
+            : null
+        }`,
     )}
   `;
 }

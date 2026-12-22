@@ -1,4 +1,9 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import {
+  PREVIEW_GRID_MAX_COLUMNS,
+  PREVIEW_GRID_NARROW_MAX_COLUMNS,
+  PREVIEW_GRID_PHONE_MAX_COLUMNS,
+} from "../../../core/config";
 import { RESPONSIVE_WIDTHS } from "../../../core/responsive-widths";
 
 /** Preview density follows its actual container, independently of client identity. */
@@ -7,16 +12,16 @@ export function previewGridProfile(width: number) {
     const compact = width <= RESPONSIVE_WIDTHS.compact;
     return {
       key: compact ? "compact" : "medium",
-      defaultColumns: 2,
-      maxColumns: compact ? 2 : 3,
+      maxColumns: compact
+        ? PREVIEW_GRID_PHONE_MAX_COLUMNS
+        : PREVIEW_GRID_NARROW_MAX_COLUMNS,
       toggle: compact,
     } as const;
   }
   const extraWide = width >= RESPONSIVE_WIDTHS.extraWide;
   return {
     key: extraWide ? "extraWide" : "wide",
-    defaultColumns: extraWide ? 4 : 3,
-    maxColumns: 8,
+    maxColumns: PREVIEW_GRID_MAX_COLUMNS,
     toggle: false,
   } as const;
 }
@@ -25,12 +30,12 @@ type Profile = ReturnType<typeof previewGridProfile>;
 
 export class PreviewGridController implements ReactiveController {
   public profile: Profile = previewGridProfile(0);
+  private _defaultColumns = 2;
   private readonly _choices = new Map<Profile["key"], number>();
   private _observer?: ResizeObserver;
 
   public constructor(
     private readonly _host: HTMLElement & ReactiveControllerHost,
-    private readonly _defaultColumns?: () => number | undefined,
   ) {
     _host.addController(this);
   }
@@ -38,11 +43,14 @@ export class PreviewGridController implements ReactiveController {
   public get columns(): number {
     return (
       this._choices.get(this.profile.key) ??
-      Math.min(
-        this._defaultColumns?.() ?? this.profile.defaultColumns,
-        this.profile.maxColumns,
-      )
+      Math.min(this._defaultColumns, this.profile.maxColumns)
     );
+  }
+
+  public configureDefault(columns: number): void {
+    if (columns === this._defaultColumns) return;
+    this._defaultColumns = columns;
+    this._choices.clear();
   }
 
   public setColumns(columns: number): void {
