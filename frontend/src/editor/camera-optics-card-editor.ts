@@ -60,6 +60,7 @@ import { defaultStageFlow, isReversibleStageLayout } from "../core/stage";
 import { themeTokens } from "../styles/theme-tokens";
 import { ToastManager } from "../ui/toast/manager";
 import { renderIcon } from "../ui/icons";
+import { controlTooltipStyles } from "../ui/tooltip.styles";
 import type { SegmentedControlValueDetail } from "../ui/segmented-control";
 import type { SortableReorderDetail } from "../ui/sortable-list";
 import type { AccordionItem, AccordionToggleDetail } from "../ui/accordion";
@@ -2584,7 +2585,12 @@ export class CardEditor extends LitElement {
     return yaml as YamlCardConfig;
   }
 
-  static styles = [themeTokens, booleanControlStyles, cardEditorStyles];
+  static styles = [
+    themeTokens,
+    booleanControlStyles,
+    cardEditorStyles,
+    controlTooltipStyles,
+  ];
 }
 
 function eventString(event: ValueChangedEvent): string {

@@ -204,7 +204,7 @@ export const cardEditorStyles = css`
 
   .stage-type-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
     gap: 0.5rem;
   }
 
@@ -304,19 +304,35 @@ export const cardEditorStyles = css`
   }
 
   .stage-layout-options {
-    display: flex;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(13.5rem, 100%), 13.5rem)
+    );
+    gap: 0.5rem 1rem;
+  }
+
+  [data-stage-profile="default"] > .stage-layout-options > :first-child {
+    grid-column: 1 / -1;
+    inline-size: min(7.625rem, 100%);
+  }
+
+  [data-stage-profile="phone"] > .stage-layout-options {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(11.875rem, 100%), 11.875rem)
+    );
+    column-gap: 0.4rem;
   }
 
   .stage-layout-option {
+    position: relative;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    align-content: start;
     gap: 0.35rem;
-    min-block-size: 2rem;
-    padding: 0.25rem 0.55rem;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: 0.35rem 0.5rem;
     color: var(--wzc-color-text-1);
     background: transparent;
     border: 1px solid var(--wzc-color-border-control);
@@ -325,6 +341,47 @@ export const cardEditorStyles = css`
     font-weight: var(--wzc-font-weight-medium);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-stage-profile="default"] .stage-layout-option {
+    min-block-size: 9.875rem;
+  }
+
+  .stage-layout-info {
+    position: absolute;
+    inset-block-start: 0.15rem;
+    inset-inline-end: 0.25rem;
+    display: grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--wzc-radius-pill);
+    background: transparent;
+    color: var(--wzc-color-text-2);
+    cursor: pointer;
+  }
+
+  .stage-layout-info svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  .stage-layout-info:hover,
+  .stage-layout-info:focus-visible {
+    color: var(--wzc-color-primary);
+  }
+
+  .stage-layout-info:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+  }
+
+  .stage-layout-summary {
+    margin: 0;
+    padding-inline-start: 1.1em;
+    text-align: start;
+    text-wrap: wrap;
   }
 
   .stage-layout-thumbnails {
@@ -337,6 +394,7 @@ export const cardEditorStyles = css`
 
   .stage-layout-thumbnail {
     inline-size: auto;
+    min-inline-size: 0;
     max-inline-size: 100%;
     block-size: 106px;
     object-fit: contain;
@@ -359,6 +417,14 @@ export const cardEditorStyles = css`
     cursor: inherit;
   }
 
+  .stage-layout-choice > span:first-of-type {
+    overflow-wrap: anywhere;
+  }
+
+  [data-stage-profile="default"] .stage-layout-choice > span:first-of-type {
+    padding-inline-end: 1.5rem;
+  }
+
   .stage-layout-reverse {
     display: flex;
     grid-column: 1 / -1;
@@ -373,11 +439,6 @@ export const cardEditorStyles = css`
     border-color: var(--wzc-color-primary);
   }
 
-  .stage-layout-option.disabled {
-    color: var(--wzc-color-text-3);
-    cursor: not-allowed;
-  }
-
   .stage-layout-option input {
     inline-size: 1rem;
     block-size: 1rem;
@@ -387,7 +448,7 @@ export const cardEditorStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .stage-type-option:not(.disabled):hover,
-    .stage-layout-option:not(.disabled):hover {
+    .stage-layout-option:hover {
       border-color: var(--wzc-color-primary);
     }
   }

@@ -7,6 +7,8 @@ import type { StageNavigationContext } from "../stage-navigation-context";
 import { stageRuntimeStyles } from "../layout-runtime.styles";
 import { CLIENT_PROFILE, type ClientProfile } from "../../core/client-profile";
 import { cameraPresentationItems } from "../../core/camera-groups";
+import { bindCardNavigation } from "../../features/card-navigation";
+export { releaseCardNavigation } from "../../features/card-navigation";
 import {
   DEFAULT_PREVIEW_STAGE_ID,
   type AvailableStageType,
@@ -189,7 +191,7 @@ export function applyBuiltInStageSet(
   runtime: LayoutRuntime,
   config: CardConfig,
   overlaySide: CardConfig["live_media_player_overlay_buttons_position"],
-  dashboardCard?: HTMLElement,
+  dashboardCard?: HTMLElement & { preview?: boolean },
 ): void {
   const { designs, flow } = createBuiltInStageSet(config);
   let summaryCameraIds: readonly string[] | undefined;
@@ -218,7 +220,8 @@ export function applyBuiltInStageSet(
         })
       : undefined,
   );
-  if (runtime.stageNavigation?.previewAvailable)
+  if (dashboardCard) bindCardNavigation(dashboardCard, runtime);
+  if (!dashboardCard?.preview && runtime.stageNavigation?.previewAvailable)
     dashboardCard?.dispatchEvent(
       new Event(STAGE_NAVIGATION_READY_EVENT, {
         bubbles: true,

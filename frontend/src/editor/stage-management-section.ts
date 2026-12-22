@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 
 import type { CardConfig } from "../core/config";
-import type { LocalizeFunction } from "../core/localization";
+import type { LocalizeFunction, TranslationKey } from "../core/localization";
 import {
   DEFAULT_FULL_STAGE_ID,
   DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID,
@@ -13,6 +13,8 @@ import {
   type ConfiguredStageFlow,
 } from "../core/stage";
 import { builtInStageOptions } from "../stage/built-in-stages/catalog";
+import { renderIcon } from "../ui/icons";
+import { renderControlTooltip } from "../ui/tooltip";
 
 import defaultThumbnail from "./stage-thumbnails/default-106.svg?no-inline";
 import mobileDefaultPortrait from "./stage-thumbnails/mobile-1-106.svg?no-inline";
@@ -34,6 +36,30 @@ const stageThumbnails: Readonly<Record<string, readonly string[]>> = {
   ],
   [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: [wideExtendedThumbnail],
   [DEFAULT_LANDSCAPE_STAGE_ID]: [wideThumbnail],
+};
+
+const stageSummaries: Readonly<
+  Partial<Record<string, readonly TranslationKey[]>>
+> = {
+  [DEFAULT_FULL_STAGE_ID]: [
+    "editor.stage_summary_standard",
+    "editor.stage_summary_best_sections",
+    "editor.stage_summary_works_sidebar",
+    "editor.stage_summary_works_masonry",
+    "editor.stage_summary_works_bubble_card",
+  ],
+  [DEFAULT_LANDSCAPE_STAGE_ID]: [
+    "editor.stage_summary_wide",
+    "editor.stage_summary_preview_bottom",
+    "editor.stage_summary_best_panel_or_sections",
+    "editor.stage_summary_good_sidebar",
+  ],
+  [DEFAULT_LANDSCAPE_EXTENDED_STAGE_ID]: [
+    "editor.stage_summary_wide",
+    "editor.stage_summary_preview_side",
+    "editor.stage_summary_best_panel_or_sections",
+    "editor.stage_summary_good_sidebar",
+  ],
 };
 
 interface StageManagementOptions {
@@ -94,6 +120,10 @@ function renderStageLayoutOptions(
                 : stage.id === MOBILE_CAMERA_SWITCHER_STAGE_ID
                   ? options.localize("editor.camera_switcher_stage_layout")
                   : stage.name;
+        const summary = stageSummaries[stage.id]?.map((key) =>
+          options.localize(key),
+        );
+        const infoId = `stage-layout-info-${stage.id}`;
         const reversible = isReversibleStageLayout(stage.id);
         const reversed =
           options.config?.reversed_stage_layouts?.includes(stage.id) ?? false;
@@ -129,6 +159,27 @@ function renderStageLayoutOptions(
             }
           </label>
           ${
+            summary
+              ? html`<button
+                    class="stage-layout-info"
+                    id=${infoId}
+                    type="button"
+                    aria-label=${options.localize("editor.stage_layout_info", {
+                      layout: label,
+                    })}
+                    aria-description=${summary.join(". ")}
+                  >
+                    ${renderIcon("informationOutline")}
+                  </button>
+                  ${renderControlTooltip(
+                    infoId,
+                    html`<ul class="stage-layout-summary">
+                      ${summary.map((line) => html`<li>${line}</li>`)}
+                    </ul>`,
+                  )}`
+              : nothing
+          }
+          ${
             reversible
               ? html`<label class="stage-layout-reverse">
                   <input
@@ -149,10 +200,6 @@ function renderStageLayoutOptions(
           }
         </div>`;
       })}
-      <label class="stage-layout-option disabled">
-        <input type="radio" name=${name} disabled />
-        <span>${options.localize("editor.future_stage_layout")}</span>
-      </label>
     </div>
   </fieldset>`;
 }

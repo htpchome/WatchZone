@@ -13607,6 +13607,49 @@ test("editor uses exclusive accordions and shared draft status", async ({
   await expect(
     stageManagement.getByLabel("Landscape", { exact: true }),
   ).not.toBeChecked();
+  const standardTiles = stageManagement.locator(
+    'fieldset[data-stage-profile="default"] .stage-layout-option',
+  );
+  const mobileTiles = stageManagement.locator(
+    'fieldset[data-stage-profile="phone"] .stage-layout-option',
+  );
+  await expect(standardTiles).toHaveCount(3);
+  await expect(mobileTiles).toHaveCount(2);
+  for (const layoutName of ["Default", "Landscape", "Landscape Extended"]) {
+    const info = stageManagement.getByRole("button", {
+      name: `About the ${layoutName} layout`,
+      exact: true,
+    });
+    const id = await info.getAttribute("id");
+    const summary = await info.getAttribute("aria-description");
+    expect(summary).toBeTruthy();
+    await expect(
+      stageManagement.locator(`ha-tooltip[for="${id}"] li`),
+    ).toHaveText(summary!.split(". "));
+    await info.click();
+    await expect(standardLayouts.first()).toBeChecked();
+  }
+  await editor.evaluate((element) => {
+    element.style.inlineSize = "500px";
+  });
+  const boxes = (tiles: typeof standardTiles) =>
+    tiles.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    );
+  const [defaultTile, landscape, extended] = await boxes(standardTiles);
+  expect(landscape.top).toBeGreaterThan(defaultTile.bottom);
+  expect(extended.top).toBeCloseTo(landscape.top);
+  expect(extended.left).toBeGreaterThan(landscape.right);
+  const [mobileDefault, topBar] = await boxes(mobileTiles);
+  expect(topBar.top).toBeCloseTo(mobileDefault.top);
+  await editor.evaluate((element) => {
+    element.style.inlineSize = "320px";
+  });
+  const [, narrowLandscape, narrowExtended] = await boxes(standardTiles);
+  expect(narrowExtended.top).toBeGreaterThan(narrowLandscape.bottom);
+  await editor.evaluate((element) => {
+    element.style.removeProperty("inline-size");
+  });
   await expect(stageManagement).toContainText("Default");
   const layoutThumbnails = stageManagement.locator(".stage-layout-thumbnail");
   await expect(layoutThumbnails).toHaveCount(7);

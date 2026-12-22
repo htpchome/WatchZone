@@ -62,6 +62,11 @@ import {
 
 type PlaceableNode = StageModuleNode | StageComponentNode;
 
+export interface StageNavigationSnapshot {
+  readonly stageId?: string;
+  readonly stackSelections: ReadonlyMap<string, string>;
+}
+
 interface PlaceableRecord {
   config?: unknown;
   definition?: PlaceableDefinition<unknown>;
@@ -254,6 +259,22 @@ export class LayoutRuntime implements ReactiveController {
     this.#activeStageIds[this.#flowName] = stageId;
     this.#syncActiveVariant();
     return true;
+  }
+
+  public navigationSnapshot(): StageNavigationSnapshot {
+    return {
+      stageId: this.activeStageId,
+      stackSelections: new Map(this.#activeStackModules),
+    };
+  }
+
+  public restoreNavigation(snapshot: StageNavigationSnapshot): void {
+    for (const [stackId, childId] of snapshot.stackSelections)
+      this.#activeStackModules.set(stackId, childId);
+    const { stageId } = snapshot;
+    if (stageId && this.#flow?.[this.#flowName]?.includes(stageId))
+      this.#activeStageIds[this.#flowName] = stageId;
+    this.#syncActiveVariant();
   }
 
   public setRuntime(

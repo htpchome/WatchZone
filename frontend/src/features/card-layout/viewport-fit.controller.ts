@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import { composedParentElement } from "./home-assistant-layout-bridge";
+import { composedParentElement } from "../../core/composed-tree";
 
 const FIT_BLOCK_SIZE_PROPERTY = "--wzc-fit-viewport-block-size";
 

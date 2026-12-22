@@ -42,7 +42,10 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { CameraAudioController } from "../../camera-presentation/live/audio.controller";
-import { CameraLiveSessionController } from "../../camera-presentation/live/session.controller";
+import {
+  CameraLiveSessionController,
+  canAttachLiveVideo,
+} from "../../camera-presentation/live/session.controller";
 import {
   captureVideoFrame,
   downloadSnapshot,
@@ -564,7 +567,8 @@ export class CameraMinimalModule extends LitElement {
     if (
       fallback &&
       fallbackHost &&
-      (force || fallback.parentElement !== fallbackHost)
+      (force || fallback.parentElement !== fallbackHost) &&
+      canAttachLiveVideo(fallback, fallbackHost)
     ) {
       fallback.autoplay = true;
       fallback.playsInline = true;
@@ -587,7 +591,8 @@ export class CameraMinimalModule extends LitElement {
     if (
       webRtc &&
       webRtcHost &&
-      (force || webRtc.parentElement !== webRtcHost)
+      (force || webRtc.parentElement !== webRtcHost) &&
+      canAttachLiveVideo(webRtc, webRtcHost)
     ) {
       webRtc.autoplay = true;
       webRtc.playsInline = true;

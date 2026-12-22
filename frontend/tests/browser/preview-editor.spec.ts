@@ -1,4 +1,216 @@
 import { expect, test } from "@playwright/test";
+import { installPreview } from "./preview-fixture";
+
+test("the editor and dashboard retain camera and activity navigation through remounts", async ({
+  page,
+}) => {
+  await installPreview(page, 1100, false, 900, {
+    stageFlow: { default: ["default-stage"], phone: ["default-mobile-stage"] },
+    realMedia: true,
+    liveMediaFixture: "live-presentation-4x3.mp4",
+  });
+  await page.evaluate(() => {
+    type Card = HTMLElement & {
+      hass: unknown;
+      preview: boolean;
+      setConfig(config: unknown): void;
+    };
+    const { previewFixture } = window as unknown as {
+      previewFixture: { config: Record<string, unknown>; hass: unknown };
+    };
+    const { config, hass } = previewFixture;
+    const createCard = (id: string, preview = false) => {
+      const card = document.createElement("camera-optics-card") as Card;
+      card.id = id;
+      card.preview = preview;
+      card.setConfig({ ...config, card_height_mode: "auto" });
+      card.hass = hass;
+      const wrapper = document.createElement("hui-card");
+      wrapper.append(card);
+      return wrapper;
+    };
+    const mount = (dashboard: string, legacy = false) => {
+      history.pushState(null, "", `/${dashboard}/cameras`);
+      const layout = document.createElement(
+        "hui-grid-section",
+      ) as HTMLElement & {
+        cards: HTMLElement[];
+        path: readonly (string | number)[];
+      };
+      if (!legacy) layout.path = ["views", 0, "sections", 0];
+      layout.cards = [createCard("dashboard-camera"), createCard("other-card")];
+      layout.append(...layout.cards);
+      const view = document.createElement("hui-view");
+      Object.assign(view, { index: 0, lovelace: { urlPath: dashboard } });
+      const section = document.createElement("hui-section");
+      Object.assign(section, { index: 0 });
+      section.append(layout);
+      view.append(section);
+      document.body.replaceChildren(view);
+    };
+    const replacePreview = (dialog: HTMLElement) =>
+      dialog.shadowRoot!.replaceChildren(createCard("editor-camera", true));
+    const openEditor = () => {
+      const card = document.getElementById("dashboard-camera")! as Card;
+      card.preview = true;
+      const editMode = document.createElement("hui-card-edit-mode");
+      const wrapper = card.parentElement!;
+      wrapper.before(editMode);
+      editMode.append(wrapper);
+      editMode.dispatchEvent(
+        new CustomEvent("ll-edit-card", {
+          bubbles: true,
+          composed: true,
+          detail: { path: ["views", 0, "sections", 0, "cards", 0] },
+        }),
+      );
+      editMode.parentElement!.dispatchEvent(
+        new CustomEvent("show-dialog", {
+          bubbles: true,
+          composed: true,
+          detail: {
+            dialogTag: "hui-dialog-edit-card",
+            dialogParams: { cardConfig: config },
+          },
+        }),
+      );
+      const dialog = document.createElement("hui-dialog-edit-card");
+      dialog.style.cssText = "position: fixed; inset: 0; overflow: auto";
+      dialog.attachShadow({ mode: "open" });
+      replacePreview(dialog);
+      document.body.append(dialog);
+    };
+    const editorDialog = () =>
+      document.querySelector<HTMLElement>("hui-dialog-edit-card")!;
+    Object.assign(window, {
+      navigationFixture: {
+        mount: (dashboard: string) => mount(dashboard, true),
+        openEditor,
+        replacePreview: () => replacePreview(editorDialog()),
+        closeEditor: () => {
+          const dialog = editorDialog();
+          dialog.dispatchEvent(
+            new CustomEvent("dialog-closed", {
+              bubbles: true,
+              composed: true,
+              detail: { dialog: "hui-dialog-edit-card" },
+            }),
+          );
+          dialog.remove();
+        },
+      },
+    });
+    mount("first-dashboard");
+  });
+
+  const run = (action: string, dashboard?: string) =>
+    page.evaluate(
+      ([key, target]) =>
+        (
+          window as unknown as {
+            navigationFixture: Record<string, (dashboard?: string) => void>;
+          }
+        ).navigationFixture[key!]!(target),
+      [action, dashboard],
+    );
+  const card = page.locator("#dashboard-camera");
+  const peer = page.locator("#other-card");
+  const preview = page.locator("#editor-camera");
+  const cameraTab = (host: typeof card, name: string) =>
+    host
+      .locator("wzc-camera-navigation")
+      .getByRole("tab", { name, exact: true });
+  await cameraTab(card, "Camera 3").click();
+  await expect(cameraTab(card, "Camera 3")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await run("openEditor");
+  await expect(cameraTab(preview, "Camera 3")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const foreground = preview.locator(
+    ".swiper-slide-active wzc-camera-live .media-surface",
+  );
+  const video = foreground.locator(".fallback-host:not(.candidate) video");
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.currentTime),
+    )
+    .toBeGreaterThan(0);
+  // A background dashboard update must leave the shared video in the editor.
+  await card
+    .locator(".swiper-slide-active wzc-camera-live")
+    .evaluate(async (element) => {
+      const presentation = element as HTMLElement & {
+        requestUpdate(): void;
+        updateComplete: Promise<boolean>;
+      };
+      presentation.requestUpdate();
+      await presentation.updateComplete;
+    });
+  await expect(video).toHaveCount(1);
+  await cameraTab(card, "Camera 5").evaluate((tab: HTMLButtonElement) =>
+    tab.click(),
+  );
+  await expect(cameraTab(card, "Camera 5")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(video).toHaveCount(1);
+  await cameraTab(preview, "Camera 4").click();
+  await expect(cameraTab(preview, "Camera 4")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await run("replacePreview");
+  await expect(cameraTab(preview, "Camera 4")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await run("closeEditor");
+  await expect(cameraTab(card, "Camera 4")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(cameraTab(peer, "Group A/B")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  const activity = card.getByRole("navigation", {
+    name: "Activity modules",
+    exact: true,
+  });
+  await activity
+    .getByRole("button", { name: "Recordings", exact: true })
+    .click();
+  await card.getByRole("tab", { name: "Events", exact: true }).click();
+  await run("mount", "second-dashboard");
+  await expect(cameraTab(card, "Group A/B")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    activity.getByRole("button", { name: "Reviews", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await run("mount", "first-dashboard");
+  await expect(cameraTab(card, "Camera 4")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    activity.getByRole("button", { name: "Recordings", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    card.getByRole("tab", { name: "Events", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(cameraTab(peer, "Group A/B")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
 
 test("editor saves shared activity and Preview-only settings without replacing the preview", async ({
   page,

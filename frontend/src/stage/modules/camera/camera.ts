@@ -881,7 +881,7 @@ export class CameraModule extends LitElement {
     if (!this.isConnected || !this.cameraSelection || !this.selectionId) return;
     const entityId = this._activeEntityId;
     const presentation = this._activeNavigationPresentation;
-    if (this.card && !this.preview && entityId) {
+    if (this.card && entityId) {
       const combined =
         !CLIENT_PROFILE.isPhone &&
         presentation !== undefined &&

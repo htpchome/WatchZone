@@ -17,10 +17,22 @@ import {
   type MediaSessionSnapshot,
   type MediaTransport,
 } from "../../../core/media-session-manager";
+import { composedParentElement } from "../../../core/composed-tree";
+import { cardEditorDialog } from "../../../features/card-navigation";
 import { playMediaElement } from "../../../core/media-playback";
 import { LiveSourceResolver } from "../../../providers/live-source-resolver";
 
 const ACTIVE_MEDIA_HIDDEN_RETENTION_MS = 120_000;
+
+/** A single retained video belongs to the open card editor while it is there. */
+export function canAttachLiveVideo(
+  video: HTMLVideoElement,
+  host: HTMLElement,
+): boolean {
+  return (
+    !video.isConnected || !cardEditorDialog(video) || !!cardEditorDialog(host)
+  );
+}
 
 export type PresentedSource = "fallback" | "webrtc";
 
@@ -823,7 +835,19 @@ export class CameraLiveSessionController implements ReactiveController {
   private _releaseFallback(discard = false): void {
     this._fallbackAcquisitionGeneration += 1;
     this._fallbackPendingKey = undefined;
-    this._fallbackSnapshot.video?.remove();
+    const video = this._fallbackSnapshot.video;
+    const host = this._host;
+    if (video && host instanceof HTMLElement) {
+      for (
+        let owner = composedParentElement(video);
+        owner;
+        owner = composedParentElement(owner)
+      ) {
+        if (owner !== host) continue;
+        video.remove();
+        break;
+      }
+    }
     this._fallbackUnsubscribe?.();
     this._fallbackUnsubscribe = undefined;
     if (discard || this._discardSessionsOnRelease)

@@ -233,6 +233,7 @@ export class DashboardCard extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    stageCatalog?.releaseCardNavigation(this);
     window.removeEventListener(
       EDITOR_PREVIEW_DRAFT_EVENT,
       this._handlePreviewDraft as EventListener,
@@ -607,7 +608,7 @@ export class DashboardCard extends LitElement {
       this._layoutRuntime,
       activeDeviceAppearanceConfig(config, CLIENT_PROFILE.isPhone),
       config.live_media_player_overlay_buttons_position,
-      this.preview ? undefined : this,
+      this,
     );
   }
 

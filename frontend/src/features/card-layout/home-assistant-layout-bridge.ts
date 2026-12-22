@@ -1,3 +1,5 @@
+import { composedParentElement } from "../../core/composed-tree";
+
 const SECTIONS_VIEW_TAG = "HUI-SECTIONS-VIEW";
 const PANEL_VIEW_TAG = "HUI-PANEL-VIEW";
 const PANEL_NATURAL_HEIGHT_CLASS = "panel-view-natural-height";
@@ -21,16 +23,6 @@ interface SectionsLayoutState {
 }
 
 const sectionsLayoutStates = new WeakMap<HTMLElement, SectionsLayoutState>();
-
-export function composedParentElement(
-  element: Element,
-): HTMLElement | undefined {
-  if (element.parentElement) return element.parentElement;
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot && root.host instanceof HTMLElement
-    ? root.host
-    : undefined;
-}
 
 function findAncestor(
   element: Element,
