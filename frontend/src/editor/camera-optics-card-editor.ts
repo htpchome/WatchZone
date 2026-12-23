@@ -1365,23 +1365,29 @@ export class CardEditor extends LitElement {
     if (!this._cameraDraft) return;
     const value = eventString(event);
     if (value === this._cameraDraft.entity_id) return;
-    const newCamera = this._editingCameraIndex === undefined;
+    const baseline = this._cameraBaseline;
+    const settings =
+      baseline?.entity_id === value
+        ? baseline
+        : createDefaultCameraConfig(value);
     this._cameraDraft = {
       ...this._cameraDraft,
       entity_id: value,
-      ptz_entity: undefined,
-      ptz_optical_zoom: false,
-      ...(newCamera
-        ? ({
-            connection: "home_assistant",
-            ptz_enabled: false,
-            two_way_talk_enabled: false,
-            frigate_stream: undefined,
-          } as const)
-        : {}),
+      connection: settings.connection,
+      frigate_fallback: settings.frigate_fallback,
+      frigate_stream: settings.frigate_stream,
+      ptz_enabled: settings.ptz_enabled,
+      ptz_entity: settings.ptz_entity,
+      ptz_optical_zoom: settings.ptz_optical_zoom,
+      ptz_rotation: settings.ptz_rotation,
+      two_way_talk_enabled: settings.two_way_talk_enabled,
     };
-    if (newCamera) this._initializeCamera("main", value);
-    else this._checkCapabilities(value, this._cameraDraft.connection);
+    if (settings === baseline) {
+      this._capabilities?.cancelDefaults("main");
+      this._checkCapabilities(value, settings.connection);
+    } else {
+      this._initializeCamera("main", value);
+    }
     this.requestUpdate();
   };
 
@@ -1970,7 +1976,7 @@ export class CardEditor extends LitElement {
     lens: "main" | "secondary",
     entityId: string,
   ): void {
-    void this._loadCapabilities().then((capabilities) => {
+    const initialize = (capabilities: CameraCapabilityController) => {
       const read = () =>
         lens === "main" ? this._cameraDraft : this._secondaryCameraDraft;
       if (!this.isConnected || read()?.entity_id !== entityId) return;
@@ -1984,7 +1990,9 @@ export class CardEditor extends LitElement {
           this._secondaryCameraDraft = { ...draft, ...defaults };
         }
       });
-    });
+    };
+    if (this._capabilities) void initialize(this._capabilities);
+    else void this._loadCapabilities().then(initialize);
   }
 
   private _checkCapabilities(
@@ -2054,6 +2062,7 @@ export class CardEditor extends LitElement {
   private _cameraDraftCanCommit(): boolean {
     return (
       this._elementsDraftValid &&
+      (!this._hass || this._capabilities !== undefined) &&
       !this._capabilities?.defaultsPending &&
       canCommitCameraDraft({
         baseline: this._cameraBaseline,

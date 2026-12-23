@@ -333,6 +333,80 @@ test("the camera editor saves and clears a separate ONVIF PTZ entity", async ({
   expect(camera).not.toHaveProperty("ptz_entity");
 });
 
+test("replacing a configured camera re-detects its source and controls", async ({
+  page,
+}) => {
+  const { editor, dialog, section } = await setup(
+    page,
+    1100,
+    true,
+    "full",
+    false,
+    true,
+  );
+  await editor.evaluate((element) => {
+    (element as HTMLElement & { setConfig(config: unknown): void }).setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [
+        {
+          entity_id: "camera.front",
+          connection: "frigate_go2rtc",
+          frigate_stream: "front_sub",
+          ptz_enabled: true,
+          two_way_talk_enabled: true,
+        },
+      ],
+    });
+  });
+  await editor.locator('[aria-label="Edit camera: Front"]').click();
+  const cameraPicker = section("camera").locator('ha-selector[label="Camera"]');
+  const connection = section("connection");
+  const update = dialog.locator(
+    'footer ha-button[variant="brand"][appearance="accent"] button',
+  );
+  const host = page.locator("#camera-options-host");
+  const selectCamera = (entityId: string) =>
+    cameraPicker.evaluate(
+      (element, value) =>
+        element.dispatchEvent(
+          new CustomEvent("value-changed", { detail: { value } }),
+        ),
+      entityId,
+    );
+  const savedCameras = () =>
+    host.evaluate(
+      (element) =>
+        (element as HTMLElement & { _cardConfig: { cameras: unknown[] } })
+          ._cardConfig.cameras,
+    );
+
+  await selectCamera("camera.ha_only");
+  await expect(connection).toContainText("Home Assistant");
+  await selectCamera("camera.front");
+  await expect(connection).toContainText("Frigate go2rtc");
+  await expect(update).toBeDisabled();
+  await selectCamera("camera.ha_only");
+  await expect(update).toBeEnabled();
+  await update.click();
+  await host.getByText("Save", { exact: true }).click();
+  expect(await savedCameras()).toEqual([{ entity_id: "camera.ha_only" }]);
+
+  await editor.locator('[aria-label="Edit camera: HA Only"]').click();
+  await selectCamera("camera.second");
+  await expect(connection).toContainText("Frigate go2rtc");
+  await expect(update).toBeEnabled();
+  await update.click();
+  await host.getByText("Save", { exact: true }).click();
+  expect(await savedCameras()).toEqual([
+    {
+      entity_id: "camera.second",
+      connection: "frigate_go2rtc",
+      ptz_enabled: true,
+      two_way_talk_enabled: true,
+    },
+  ]);
+});
+
 test("Frigate import selects unconfigured cameras and reports completed capability checks", async ({
   page,
 }) => {
@@ -624,7 +698,7 @@ for (const width of [390, 1100]) {
       );
     await expect(
       additional.locator(".secondary-connection-source"),
-    ).toHaveJSProperty("value", "frigate_go2rtc");
+    ).toHaveJSProperty("value", "home_assistant");
     await expect(layout).toBeChecked();
     const removeLens = additional.locator(".remove-additional-camera");
     const confirmation = dialog.getByRole("alertdialog");

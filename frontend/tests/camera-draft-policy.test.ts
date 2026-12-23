@@ -130,7 +130,7 @@ describe("camera draft policy", () => {
     ).toBe(true);
   });
 
-  it("inherits transport and audio defaults for a grouped secondary", () => {
+  it("inherits fallback and audio preferences for a grouped secondary", () => {
     const main = {
       ...createDefaultCameraConfig("camera.front"),
       connection: "frigate_go2rtc" as const,
@@ -141,7 +141,7 @@ describe("camera draft policy", () => {
     };
 
     expect(createGroupedSecondaryCamera(main, "camera.side")).toMatchObject({
-      connection: "frigate_go2rtc",
+      connection: "home_assistant",
       entity_id: "camera.side",
       frigate_fallback: "hls",
       low_latency_hls: true,

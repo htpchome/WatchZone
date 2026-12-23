@@ -99,8 +99,11 @@ export class CameraCapabilityController implements ReactiveController {
   ): Promise<void> {
     const job = {};
     this._defaults.set(lens, job);
-    this._host.requestUpdate();
     const api = this._validApi(entityId);
+    if (lens === "main") {
+      this._resetChecks(Boolean(api));
+    }
+    this._host.requestUpdate();
     try {
       const cameras = api ? await this.loadFrigateCameras() : undefined;
       if (this._defaults.get(lens) !== job) return;
@@ -269,15 +272,19 @@ export class CameraCapabilityController implements ReactiveController {
 
   public reset(): void {
     this._defaults.clear();
+    this._resetChecks();
+  }
+
+  private _resetChecks(pending = false): void {
     this._talkGeneration += 1;
     this._ptzGeneration += 1;
     this._frigateGeneration += 1;
     this.talk = undefined;
-    this.talkPending = false;
+    this.talkPending = pending;
     this.ptz = undefined;
-    this.ptzPending = false;
+    this.ptzPending = pending;
     this.frigateAvailable = false;
-    this.frigatePending = false;
+    this.frigatePending = pending;
     this.frigateStreams = [];
   }
 

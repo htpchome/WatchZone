@@ -53,7 +53,6 @@ export function createGroupedSecondaryCamera(
 ): CameraConfig {
   return {
     ...createDefaultCameraConfig(entityId),
-    connection: main.connection,
     frigate_fallback: main.frigate_fallback,
     low_latency_hls: main.low_latency_hls,
     start_live_unmuted_pc_tablet: main.start_live_unmuted_pc_tablet,
