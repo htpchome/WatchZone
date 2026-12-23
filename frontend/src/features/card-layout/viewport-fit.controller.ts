@@ -117,8 +117,12 @@ export class ViewportFitController implements ReactiveController {
         viewportBottom - layoutOffsets(this._host) - browserChromeCompensation,
       ),
     );
-    this._blockSize = blockSize;
-    this._host.style.setProperty(FIT_BLOCK_SIZE_PROPERTY, `${blockSize}px`);
+    // With no visible space below the initial position, use the normal
+    // viewport allocation so a dashboard can scroll to a usable card.
+    this._blockSize = blockSize || undefined;
+    if (blockSize)
+      this._host.style.setProperty(FIT_BLOCK_SIZE_PROPERTY, `${blockSize}px`);
+    else this._host.style.removeProperty(FIT_BLOCK_SIZE_PROPERTY);
     this._onMeasure?.();
   }
 

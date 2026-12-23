@@ -53,7 +53,7 @@ import {
 import { CameraLiveControlController } from "./control.controller";
 import { captureVideoFrame } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "./source-label";
-import { canAttachLiveVideo, WebRtcVideoAttachment } from "./video-attachment";
+import { canAttachLiveVideo, LiveVideoAttachment } from "./video-attachment";
 import type { LiveStreamSelection } from "../../../ui/live-stream-picker";
 import {
   renderCameraMissingPresentation,
@@ -63,10 +63,6 @@ import {
 interface MediaDimensions {
   readonly height: number;
   readonly width: number;
-}
-
-export interface CameraMediaAttachedDetail {
-  readonly video: HTMLVideoElement;
 }
 
 export type CameraMediaDimensionsDetail = MediaDimensions;
@@ -122,6 +118,8 @@ export class CameraLivePresentation extends LitElement {
     failed: { attribute: false, type: Boolean },
     missing: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
+    acquireFallbackVideoOutput: { attribute: false },
+    onActiveVideoChanged: { attribute: false },
     lowLatencyHls: { attribute: false, type: Boolean },
     localize: { attribute: false },
     muted: { attribute: false, type: Boolean },
@@ -151,7 +149,9 @@ export class CameraLivePresentation extends LitElement {
 
   private _activeVideo?: HTMLVideoElement;
   private _attachedWebRtcVideo?: HTMLVideoElement;
-  private readonly _webRtcAttachment = new WebRtcVideoAttachment();
+  private readonly _webRtcAttachment = new LiveVideoAttachment();
+  private readonly _fallbackAttachment = new LiveVideoAttachment();
+  private _attachedFallbackVideo?: HTMLVideoElement;
   private _disconnectGeneration = 0;
   private _posterDimensions?: MediaDimensions;
   private _posterFailed = false;
@@ -226,6 +226,8 @@ export class CameraLivePresentation extends LitElement {
   public failed = false;
   public missing = false;
   public fallbackVideo?: HTMLVideoElement;
+  public acquireFallbackVideoOutput?: (video: HTMLVideoElement) => void;
+  public onActiveVideoChanged?: (video: HTMLVideoElement | undefined) => void;
   public lowLatencyHls = true;
   public localize: LocalizeFunction = englishLocalize;
   public muted = true;
@@ -255,7 +257,8 @@ export class CameraLivePresentation extends LitElement {
   }
 
   public get activeVideo(): HTMLVideoElement | undefined {
-    return this._activeVideo;
+    const video = this._activeVideo;
+    return video?.getRootNode() === this.renderRoot ? video : undefined;
   }
 
   public get snapshotPending(): boolean {
@@ -328,6 +331,8 @@ export class CameraLivePresentation extends LitElement {
       this._cancelWebRtcAdvanceObserver();
       this._detachWebRtcVideo();
       this._webRtcAttachment.release();
+      this._fallbackAttachment.release();
+      this._attachedFallbackVideo = undefined;
       this._setActiveVideo(undefined);
       this._backdrop.attach();
     });
@@ -495,25 +500,28 @@ export class CameraLivePresentation extends LitElement {
     this._syncWebRtcVideo();
     const hlsHost =
       this.renderRoot.querySelector<HTMLElement>(".fallback-host");
+    const fallback = this._fallbackAttachment.resolveElement(
+      this.fallbackVideo,
+      hlsHost,
+      this.selected === "fallback",
+      this.acquireFallbackVideoOutput,
+    );
+    this._attachedFallbackVideo = fallback;
     if (
       hlsHost &&
-      this.fallbackVideo &&
-      this.fallbackVideo.parentElement !== hlsHost &&
-      !isPictureInPictureActive(this.fallbackVideo) &&
-      canAttachLiveVideo(this.fallbackVideo, hlsHost)
+      fallback &&
+      fallback.parentElement !== hlsHost &&
+      !isPictureInPictureActive(fallback)
     ) {
-      this.fallbackVideo.setAttribute(
-        "aria-label",
-        this.localize("camera.live"),
-      );
-      suppressNativePictureInPicture(this.fallbackVideo);
-      setMediaElementMuted(this.fallbackVideo, this.muted);
-      hlsHost.append(this.fallbackVideo);
-      this._emitMediaAttached(this.fallbackVideo);
+      fallback.setAttribute("aria-label", this.localize("camera.live"));
+      suppressNativePictureInPicture(fallback);
+      setMediaElementMuted(fallback, this.muted);
+      hlsHost.append(fallback);
+      void playMediaElement(fallback).catch(() => undefined);
     }
     this._setActiveVideo(
       this.selected === "fallback"
-        ? this.fallbackVideo
+        ? fallback
         : this.selected === "webrtc"
           ? this._attachedWebRtcVideo
           : undefined,
@@ -617,17 +625,6 @@ export class CameraLivePresentation extends LitElement {
     );
   }
 
-  private _emitMediaAttached(video: HTMLVideoElement): void {
-    void playMediaElement(video).catch(() => undefined);
-    this.dispatchEvent(
-      new CustomEvent<CameraMediaAttachedDetail>("camera-media-attached", {
-        bubbles: true,
-        composed: true,
-        detail: { video },
-      }),
-    );
-  }
-
   private _syncWebRtcVideo(): void {
     const host = this.renderRoot.querySelector<HTMLElement>(".webrtc-host");
     const video = this._webRtcAttachment.resolve(
@@ -653,15 +650,11 @@ export class CameraLivePresentation extends LitElement {
     );
     suppressNativePictureInPicture(video);
     const retainedPlayer = video === this.webRtcMedia;
-    setMediaElementMuted(
-      video,
-      !(retainedPlayer && this.selected === "webrtc") || this.muted,
-    );
+    setMediaElementMuted(video, this.selected !== "webrtc" || this.muted);
     if (video.parentElement !== host) {
       host.append(video);
-      if (this.webRtcStream) {
-        this._emitMediaAttached(video);
-      }
+      if (this.webRtcStream)
+        void playMediaElement(video).catch(() => undefined);
     }
     if (retainedPlayer && this.webRtcStream && !this._webRtcAdvanceCleanup) {
       this._webRtcAdvanceCleanup = observeMediaElementAdvance(
@@ -729,6 +722,7 @@ export class CameraLivePresentation extends LitElement {
     }
     this._activeVideo = video;
     this._controls.setActiveVideo(video);
+    this.onActiveVideoChanged?.(video);
     this._syncStageMediaDimensions();
   }
 
@@ -741,21 +735,17 @@ export class CameraLivePresentation extends LitElement {
     if (!host || !canAttachLiveVideo(video, host)) return;
     host.append(video);
     refreshNativePictureInPictureSuppression(video);
-    setMediaElementMuted(
-      video,
-      this.muted || (this.selected === "webrtc" && video !== this.webRtcMedia),
-    );
+    setMediaElementMuted(video, this.muted);
     void playMediaElement(video).catch(() => undefined);
     if (this.selected === "webrtc" && this.webRtcStream) {
       this._cancelWebRtcAdvanceObserver();
       this._syncWebRtcVideo();
     }
-    this._emitMediaAttached(video);
   }
 
   private get _selectedVideoForRender(): HTMLVideoElement | undefined {
     return this.selected === "fallback"
-      ? this.fallbackVideo
+      ? (this._attachedFallbackVideo ?? this.fallbackVideo)
       : this.selected === "webrtc"
         ? this.webRtcVideo
         : undefined;

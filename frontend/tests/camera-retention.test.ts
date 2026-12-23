@@ -317,7 +317,9 @@ describe("camera presentation retention", () => {
     );
 
     const editorPreview = createLiveView(api);
-    document.body.append(editorPreview);
+    const dialog = document.createElement("hui-dialog-edit-card");
+    dialog.append(editorPreview);
+    document.body.append(dialog);
     await vi.waitFor(() =>
       expect(
         presentation(editorPreview)?.shadowRoot?.querySelector(
@@ -332,6 +334,7 @@ describe("camera presentation retention", () => {
     ).toBeNull();
 
     editorPreview.remove();
+    dialog.remove();
     await vi.waitFor(() =>
       expect(
         presentation(preEditor)?.shadowRoot?.querySelector(
@@ -342,6 +345,50 @@ describe("camera presentation retention", () => {
     expect(hlsFactory).toHaveBeenCalledOnce();
     expect(webRtcFactory).toHaveBeenCalledOnce();
   });
+
+  it.each(["hls_mse", "hls_native", "mse"] as const)(
+    "keeps simultaneous %s outputs attached when browser capture is unavailable",
+    async (transport) => {
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+      const outputs: HTMLVideoElement[] = [];
+      const closedOutputs: HTMLVideoElement[] = [];
+      const fallbackFactory = vi.fn<ConnectionFactory>(async () => {
+        const video = document.createElement("video");
+        outputs.push(video);
+        return { video, transport, close: () => closedOutputs.push(video) };
+      });
+      installTestMediaSessionManager(
+        new MediaSessionManager(
+          vi.fn<ConnectionFactory>(async () => ({ close: vi.fn() })),
+          fallbackFactory,
+        ),
+      );
+      const api = createApi();
+      const first = createLiveView(api);
+      const second = createLiveView(api);
+      document.body.append(first, second);
+
+      await vi.waitFor(() => expect(outputs).toHaveLength(2));
+      const firstVideo = (await vi.waitFor(() => {
+        const video = presentation(first)?.activeVideo;
+        expect(video).toBeDefined();
+        return video;
+      }))!;
+      const secondVideo = (await vi.waitFor(() => {
+        const video = presentation(second)?.activeVideo;
+        expect(video).toBeDefined();
+        return video;
+      }))!;
+      expect(firstVideo).not.toBe(secondVideo);
+      expect(firstVideo.getRootNode()).toBe(presentation(first)?.shadowRoot);
+      expect(secondVideo.getRootNode()).toBe(presentation(second)?.shadowRoot);
+      const supplementalOwner = firstVideo === outputs[1] ? first : second;
+      supplementalOwner.remove();
+      await vi.waitFor(() => expect(closedOutputs).toEqual([outputs[1]]));
+      expect(outputs[0].isConnected).toBe(true);
+      expect(fallbackFactory).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("keeps retained HLS authoritative when WebRTC never decoded", async () => {
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();

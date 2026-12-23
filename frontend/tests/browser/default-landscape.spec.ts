@@ -40,6 +40,39 @@ for (const id of [
   });
 }
 
+for (const layout of [
+  "default-stage",
+  "default-landscape-stage",
+  "default-landscape-extended-stage",
+]) {
+  test(`Fit to viewport renders ${layout} when the card starts below the fold`, async ({
+    page,
+  }) => {
+    await installPreview(page, 1440, false, 760, {
+      stageFlow: { default: [layout], phone: ["default-mobile-stage"] },
+      beforeConfigure: async (page) => {
+        await page.locator("camera-optics-card").evaluate((card) => {
+          const precedingCard = document.createElement("div");
+          precedingCard.style.blockSize = "110vh";
+          card.before(precedingCard);
+        });
+      },
+    });
+    const card = page.locator("camera-optics-card");
+    const camera = card.locator("wzc-camera");
+    const stage = card.locator(`[data-stage-design="wzc:${layout}"]`);
+    await expect(stage).toBeAttached();
+    await expect
+      .poll(async () => (await camera.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(100);
+    const initialHeight = (await card.boundingBox())!.height;
+    expect((await card.boundingBox())!.y).toBeGreaterThan(760);
+    await camera.scrollIntoViewIfNeeded();
+    await expect(camera).toBeInViewport();
+    expect((await card.boundingBox())!.height).toBeCloseTo(initialHeight, 0);
+  });
+}
+
 test("Landscape camera pull-down keeps the handle at the camera edge", async ({
   page,
 }) => {

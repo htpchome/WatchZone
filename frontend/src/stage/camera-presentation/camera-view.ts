@@ -104,16 +104,17 @@ export class CameraView extends LitElement {
   private readonly _audio: CameraAudioController = new CameraAudioController(
     this,
     {
+      shareCameraAudioFocus: true,
       dismissToast: (key) => this._toasts.dismiss(key),
-      getMediaState: (): {
-        fallback?: HTMLVideoElement;
-        selected?: "fallback" | "webrtc";
-        webRtc?: HTMLVideoElement;
-      } => ({
-        fallback: this._session.fallbackVideo,
-        selected: this._session.selected,
-        webRtc: this._session.webRtcVideo,
-      }),
+      getMediaState: () => {
+        const selected = this._session.selected;
+        const video = this._presentation?.activeVideo;
+        return {
+          selected,
+          fallback: selected === "fallback" ? video : undefined,
+          webRtc: selected === "webrtc" ? video : undefined,
+        };
+      },
       getAutoplayWarning: () => this.localize("camera.autoplay_blocked"),
       showWarning: (message, key) => this._toasts.warning(message, { key }),
     },
@@ -121,8 +122,6 @@ export class CameraView extends LitElement {
   private readonly _session: CameraLiveSessionController =
     new CameraLiveSessionController(this, {
       getInitialMuted: (): boolean => this._audio.muted,
-      onActiveVideoChanged: (video) =>
-        this._audio.handleActiveVideoChanged(video),
     });
   private readonly _runtime = new CameraRuntimeController(this);
   private _groupPresentationScale?: number;
@@ -259,6 +258,7 @@ export class CameraView extends LitElement {
                 .failed=${this._session.failed}
                 .missing=${runtime?.missing === true}
                 .fallbackVideo=${this._session.fallbackVideo}
+                .acquireFallbackVideoOutput=${this._session.acquireFallbackVideoOutput}
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
                 .localize=${this.localize}
                 .muted=${this._audio.muted}
@@ -287,7 +287,7 @@ export class CameraView extends LitElement {
                 .webRtcMedia=${this._session.webRtcVideo}
                 .webRtcStream=${this._session.webRtcStream}
                 .zoomKey=${this.entityId}
-                @camera-media-attached=${this._handleMediaAttached}
+                .onActiveVideoChanged=${this._handleActiveVideoChanged}
                 @camera-media-dimensions=${this._handleMediaDimensions}
                 @camera-mute-toggle=${this._handleMuteToggle}
                 @${recordingToggleEvent}=${this._handleRecordingToggle}
@@ -591,8 +591,10 @@ export class CameraView extends LitElement {
     return this._runtime.snapshot?.suspended === true;
   }
 
-  private readonly _handleMediaAttached = (): void => {
-    this._audio.syncMediaState();
+  private readonly _handleActiveVideoChanged = (
+    video: HTMLVideoElement | undefined,
+  ): void => {
+    this._audio.handleActiveVideoChanged(video);
   };
 
   private readonly _handleMediaDimensions = (

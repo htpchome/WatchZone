@@ -18,7 +18,6 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
-import { setMediaElementMuted } from "../../../core/media-playback";
 import { CameraLiveSessionController } from "../../camera-presentation/live/session.controller";
 import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
@@ -72,9 +71,6 @@ export class PreviewTile extends LitElement {
   private readonly _session = new CameraLiveSessionController(this, {
     holdOverlay: () => this._sourceOverlay.hold(),
     getInitialMuted: () => true,
-    onActiveVideoChanged: (video) => {
-      if (video) setMediaElementMuted(video, true);
-    },
   });
 
   protected willUpdate(): void {
@@ -133,6 +129,7 @@ export class PreviewTile extends LitElement {
           .posterUrl=${this._snapshot.poster} .muted=${true} .localize=${this.localize}
           .failed=${failed} .suspended=${runtime?.suspended === true}
           .fallbackVideo=${this._session.fallbackVideo} .webRtcMedia=${this._session.webRtcVideo}
+          .acquireFallbackVideoOutput=${this._session.acquireFallbackVideoOutput}
           .webRtcStream=${this._session.webRtcStream} .selected=${this._session.selected}
           .transport=${this._session.transport} .sessionRevision=${this._session.revision}
           .streamSelection=${this._session.streamSelection}

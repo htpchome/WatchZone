@@ -72,6 +72,7 @@ export type ConnectionFactory = (
 
 export interface MediaSessionLease {
   readonly key: string;
+  acquireVideoOutput?(): MediaSessionLease;
   discard(): void;
   getSnapshot(): MediaSessionSnapshot;
   markUsable(): void;
@@ -154,10 +155,10 @@ class ManagedMediaSession {
     public readonly cameraKey: string,
     public readonly entityId: string,
     api: HomeAssistantApi,
-    private readonly _factory: ConnectionFactory,
+    public readonly factory: ConnectionFactory,
     public readonly retention: MediaRetentionClass,
-    private readonly _retryInitialFailure: boolean,
-    private readonly _mediaRetryPolicy: MediaReconnectPolicy,
+    public readonly retryInitialFailure: boolean,
+    public readonly mediaRetryPolicy: MediaReconnectPolicy,
     private readonly _onClosed: () => void,
     private readonly _onRetained: () => void,
     private readonly _queueRetry: (session: ManagedMediaSession) => void,
@@ -369,7 +370,7 @@ class ManagedMediaSession {
     this._setSnapshot({ state: "connecting" });
     const timing = beginLiveStartupTiming(this.key);
     try {
-      const connection = await this._factory(
+      const connection = await this.factory(
         this._api,
         this.entityId,
         abort.signal,
@@ -424,7 +425,7 @@ class ManagedMediaSession {
       }
       if (this._retryCause && !this._documentHidden) {
         this._scheduleRetry();
-      } else if (this._retryInitialFailure && !this._documentHidden) {
+      } else if (this.retryInitialFailure && !this._documentHidden) {
         this._retryCause = "media";
         this._scheduleRetry();
       }
@@ -469,7 +470,7 @@ class ManagedMediaSession {
     if (!this._retryCause) return true;
     const policy =
       this._retryCause === "media"
-        ? this._mediaRetryPolicy
+        ? this.mediaRetryPolicy
         : HOME_ASSISTANT_RECONNECT_POLICY;
     return this._retryCount < policy.maxAttempts;
   }
@@ -485,7 +486,7 @@ class ManagedMediaSession {
     if (this._documentHidden) return;
     const policy =
       this._retryCause === "media"
-        ? this._mediaRetryPolicy
+        ? this.mediaRetryPolicy
         : this._retryCause === "home_assistant"
           ? HOME_ASSISTANT_RECONNECT_POLICY
           : undefined;
@@ -743,7 +744,7 @@ export class MediaSessionManager {
     const session = this._sessions.get(key);
     if (!session?.isUsable(api)) return undefined;
     this._observeConnection(api.identity);
-    const lease = session.acquire(api, options);
+    const lease = this._lease(session, api, options);
     if (this._documentHidden) {
       session.handleDocumentHidden(this._closeHidden);
     }
@@ -900,13 +901,43 @@ export class MediaSessionManager {
       this._sessions.set(key, session);
     }
     this._observeConnection(api.identity);
-    const lease = session.acquire(api, options);
+    const lease = this._lease(session, api, options);
     if (this._documentHidden) {
       session.handleDocumentHidden(this._closeHidden);
     }
     this._pruneConnectionObservers();
     this._applyRetentionPolicy();
     return lease;
+  }
+
+  private _lease(
+    session: ManagedMediaSession,
+    api: HomeAssistantApi,
+    options: MediaConnectionOptions,
+  ): MediaSessionLease {
+    const lease = session.acquire(api, options);
+    if (session.retention !== "fallback") return lease;
+    return {
+      ...lease,
+      acquireVideoOutput: () => {
+        let index = 2;
+        while (
+          this._sessions.get(`${session.key}:video-output:${index}`)?.leases
+        )
+          index += 1;
+        return this._acquire(
+          `${session.key}:video-output:${index}`,
+          session.cameraKey,
+          session.entityId,
+          api,
+          session.factory,
+          session.retention,
+          session.retryInitialFailure,
+          session.mediaRetryPolicy,
+          options,
+        );
+      },
+    };
   }
 
   public closeAll(): void {

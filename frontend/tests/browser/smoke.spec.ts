@@ -15555,6 +15555,8 @@ async function installRetainedWebRtcFixture(page: Page): Promise<void> {
       __wzcTestHlsConnectionCount: number;
       __wzcTestHass: unknown;
       __wzcTestPaintFrame?: () => void;
+      __wzcTestAddAudio?: () => void;
+      __wzcTestFailPeer?: () => void;
       __wzcTestPipCount: number;
       __wzcTestRetainedVideo?: HTMLVideoElement;
       __wzcTestWebRtcPauseCount: number;
@@ -15603,6 +15605,17 @@ async function installRetainedWebRtcFixture(page: Page): Promise<void> {
         let frame = 0;
         testWindow.__wzcTestPaintFrame = () => {
           canvas.getContext("2d")?.fillRect(frame++ % canvas.width, 0, 1, 8);
+        };
+        testWindow.__wzcTestFailPeer = () => {
+          this.connectionState = "failed";
+          this.onconnectionstatechange?.();
+        };
+        testWindow.__wzcTestAddAudio = () => {
+          const context = new AudioContext();
+          const audio = context.createMediaStreamDestination();
+          this.ontrack?.({
+            track: audio.stream.getAudioTracks()[0],
+          } as RTCTrackEvent);
         };
         window.setTimeout(() => {
           this.ontrack?.({ track } as RTCTrackEvent);
@@ -15726,16 +15739,23 @@ test("shares one WebRTC connection across two visible camera cards", async ({
     sharedCard.hass = (
       window as Window & { __wzcTestHass?: unknown }
     ).__wzcTestHass;
-    document.querySelector("camera-optics-card")?.after(sharedCard);
+    const primary = document.querySelector<HTMLElement>("camera-optics-card");
+    if (primary) {
+      primary.style.cssText = "position:fixed;top:0;left:0;width:480px";
+      primary.after(sharedCard);
+    }
   });
   const sharedCard = page.locator("#shared-camera");
   const sharedVideo = sharedCard.locator(".webrtc-host video.webrtc");
   await expect(sharedVideo).toBeAttached();
-  await expect(
-    page.locator(
-      "camera-optics-card:not(#shared-camera) .webrtc-host video.webrtc",
-    ),
-  ).toBeAttached();
+  const primaryCard = page.locator("camera-optics-card:not(#shared-camera)");
+  const primaryVideo = primaryCard.locator(".webrtc-host video.webrtc");
+  await expect(primaryVideo).toBeAttached();
+  await page.evaluate(() => {
+    (
+      window as Window & { __wzcTestAddAudio?: () => void }
+    ).__wzcTestAddAudio?.();
+  });
   expect(
     await sharedVideo.evaluate((element) => {
       const video = element as HTMLVideoElement;
@@ -15759,7 +15779,20 @@ test("shares one WebRTC connection across two visible camera cards", async ({
           .__wzcTestConnectionCount,
       };
     }),
-  ).toEqual({ sharedTrack: true, audioTracks: 0, muted: true, connections: 1 });
+  ).toEqual({ sharedTrack: true, audioTracks: 1, muted: true, connections: 1 });
+  await expect(primaryVideo).toHaveJSProperty("muted", false);
+  await sharedCard.locator("wzc-camera-live .viewport").hover();
+  await sharedCard
+    .getByRole("button", { name: "Unmute camera", exact: true })
+    .click();
+  await expect(sharedVideo).toHaveJSProperty("muted", false);
+  await expect(primaryVideo).toHaveJSProperty("muted", true);
+  await primaryCard.locator("wzc-camera-live .viewport").hover();
+  await primaryCard
+    .getByRole("button", { name: "Unmute camera", exact: true })
+    .click();
+  await expect(primaryVideo).toHaveJSProperty("muted", false);
+  await expect(sharedVideo).toHaveJSProperty("muted", true);
   await expect
     .poll(() =>
       sharedVideo.evaluate((element) => {
@@ -15770,6 +15803,49 @@ test("shares one WebRTC connection across two visible camera cards", async ({
       }),
     )
     .toBeGreaterThan(0);
+  // Fail the shared peer and let the real session manager reconnect.
+  await page.evaluate(() => {
+    (
+      window as Window & { __wzcTestFailPeer?: () => void }
+    ).__wzcTestFailPeer?.();
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { __wzcTestConnectionCount?: number })
+            .__wzcTestConnectionCount,
+      ),
+    )
+    .toBe(2);
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => {
+        (
+          window as Window & { __wzcTestPaintFrame?: () => void }
+        ).__wzcTestPaintFrame?.();
+      });
+      return page.locator(".webrtc-host video.webrtc:not(.candidate)").count();
+    })
+    .toBe(2);
+  await page.evaluate(() => {
+    (
+      window as Window & { __wzcTestAddAudio?: () => void }
+    ).__wzcTestAddAudio?.();
+  });
+  await expect(primaryCard.locator(".source-indicator")).toHaveText("WebRTC");
+  await expect(primaryVideo).toHaveJSProperty("muted", false);
+  await expect(sharedVideo).toHaveJSProperty("muted", true);
+  await expect
+    .poll(() =>
+      primaryVideo.evaluate(
+        (element) =>
+          (
+            (element as HTMLVideoElement).srcObject as MediaStream
+          ).getAudioTracks().length,
+      ),
+    )
+    .toBe(1);
   await sharedVideo.evaluate((element) => {
     document.querySelector("#shared-camera")?.remove();
     return new Promise<void>((resolve) => queueMicrotask(resolve)).then(() => {

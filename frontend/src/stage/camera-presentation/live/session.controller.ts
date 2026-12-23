@@ -28,7 +28,7 @@ export type PresentedSource = "fallback" | "webrtc";
 interface SessionCallbacks {
   holdOverlay?: () => () => void;
   getInitialMuted(): boolean;
-  onActiveVideoChanged(video: HTMLVideoElement | undefined): void;
+  onActiveVideoChanged?(video: HTMLVideoElement | undefined): void;
 }
 
 /** Owns provider leases, retained-source selection, and takeover. */
@@ -56,6 +56,7 @@ export class CameraLiveSessionController implements ReactiveController {
   private _fallbackAcquisitionGeneration = 0;
   private _introduceNextFallbackSelection = true;
   private _fallbackLease?: MediaSessionLease;
+  private _fallbackSourceKey?: string;
   private _fallbackPendingKey?: string;
   private _fallbackSnapshot: MediaSessionSnapshot = { state: "new" };
   private _fallbackUnsubscribe?: () => void;
@@ -83,6 +84,36 @@ export class CameraLiveSessionController implements ReactiveController {
   public get fallbackVideo(): HTMLVideoElement | undefined {
     return this._fallbackSnapshot.video;
   }
+
+  public readonly acquireFallbackVideoOutput = (
+    video: HTMLVideoElement,
+  ): void => {
+    queueMicrotask(() => {
+      const lease = this._fallbackLease;
+      const key = this._fallbackSourceKey;
+      if (
+        !this._connected ||
+        this._selected !== "fallback" ||
+        this._fallbackSnapshot.video !== video ||
+        !key ||
+        lease?.key !== key ||
+        !lease.acquireVideoOutput
+      )
+        return;
+
+      let output: MediaSessionLease;
+      try {
+        output = lease.acquireVideoOutput();
+      } catch {
+        // The document session budget may already be full.
+        return;
+      }
+      this._clearSelection();
+      this._releaseFallback();
+      this._adoptFallbackLease(output, false, key);
+      this._host.requestUpdate();
+    });
+  };
 
   public get streamSelection(): LiveStreamSelection | undefined {
     const { _api: api, _entityId: entityId, _connection: connection } = this;
@@ -603,7 +634,7 @@ export class CameraLiveSessionController implements ReactiveController {
             this._lowLatencyHls,
           );
     if (!key) return;
-    if (this._fallbackLease?.key === key || this._fallbackPendingKey === key)
+    if (this._fallbackSourceKey === key || this._fallbackPendingKey === key)
       return;
     this._releaseFallback();
     const options = {
@@ -703,7 +734,7 @@ export class CameraLiveSessionController implements ReactiveController {
         this._releaseUnusedLease(lease);
         return;
       }
-      if (this._fallbackLease?.key === expectedKey) {
+      if (this._fallbackSourceKey === expectedKey) {
         this._releaseUnusedLease(lease);
         return;
       }
@@ -735,9 +766,11 @@ export class CameraLiveSessionController implements ReactiveController {
   private _adoptFallbackLease(
     lease: MediaSessionLease,
     introduceInitialSelection: boolean,
+    sourceKey = lease.key,
   ): void {
     this._introduceNextFallbackSelection = introduceInitialSelection;
     this._fallbackLease = lease;
+    this._fallbackSourceKey = sourceKey;
     this._fallbackUnsubscribe = lease.subscribe((snapshot) => {
       this._fallbackSnapshot = snapshot;
       this._revision += 1;
@@ -783,14 +816,14 @@ export class CameraLiveSessionController implements ReactiveController {
     else this._introduceNextFallbackSelection = false;
     this._selected = source;
     this._transport = transport;
-    this._callbacks.onActiveVideoChanged(video);
+    this._callbacks.onActiveVideoChanged?.(video);
     this._host.requestUpdate();
   }
 
   private _clearSelection(): void {
     this._selected = undefined;
     this._transport = undefined;
-    this._callbacks.onActiveVideoChanged(undefined);
+    this._callbacks.onActiveVideoChanged?.(undefined);
   }
 
   private _releaseAll(): void {
@@ -839,10 +872,15 @@ export class CameraLiveSessionController implements ReactiveController {
     }
     this._fallbackUnsubscribe?.();
     this._fallbackUnsubscribe = undefined;
-    if (discard || this._discardSessionsOnRelease)
+    if (
+      discard ||
+      this._discardSessionsOnRelease ||
+      this._fallbackLease?.key !== this._fallbackSourceKey
+    )
       this._fallbackLease?.discard();
     else this._fallbackLease?.release();
     this._fallbackLease = undefined;
+    this._fallbackSourceKey = undefined;
     this._fallbackSnapshot = { state: "new" };
   }
 

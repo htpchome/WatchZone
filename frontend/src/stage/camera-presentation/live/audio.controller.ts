@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+import { composedParentElement } from "../../../core/composed-tree";
 import { detectClientProfile } from "../../../core/client-profile";
 import {
   mediaElementVolumeControllable,
@@ -16,11 +17,14 @@ interface AudioMediaState {
 }
 
 interface AudioCallbacks {
+  readonly shareCameraAudioFocus?: boolean;
   dismissToast(key: string): void;
   getAutoplayWarning(): string;
   getMediaState(): AudioMediaState;
   showWarning(message: string, key: string): void;
 }
+
+const sharedAudioFocus = new Map<string, CameraAudioController>();
 
 const AUTOPLAY_WARNING_KEY = "camera-audio-autoplay";
 type ForcedMuteReason =
@@ -91,6 +95,7 @@ export class CameraAudioController implements ReactiveController {
 
   public hostDisconnected(): void {
     this._connected = false;
+    this._releaseAudioFocus();
     document.removeEventListener(
       "visibilitychange",
       this._handleVisibilityChange,
@@ -120,6 +125,7 @@ export class CameraAudioController implements ReactiveController {
       this._talkAudioActive = false;
       this._talkUnmuteOverride = false;
     }
+    if (sourceChanged || !presentationActive) this._releaseAudioFocus();
     this._entityId = entityId;
     this._startUnmutedPcTablet = startUnmutedPcTablet;
     this._startUnmutedPhone = startUnmutedPhone;
@@ -134,10 +140,14 @@ export class CameraAudioController implements ReactiveController {
       "volumechange",
       this._handleVolumeChange,
     );
-    if (this._activeVideo) setMediaElementMuted(this._activeVideo, true);
-    if (video) this._forcedMuteReasons.delete("presentation-detached");
-    else if (this._activeVideo)
+    if (this._activeVideo && this._ownsActiveVideo(this._activeVideo))
+      setMediaElementMuted(this._activeVideo, true);
+    if (video) {
+      this._forcedMuteReasons.delete("presentation-detached");
+      this._autoplayBlocked = false;
+    } else if (this._activeVideo) {
       this._forcedMuteReasons.add("presentation-detached");
+    }
     this._activeVideo = video;
     video?.addEventListener("volumechange", this._handleVolumeChange);
     this._host.requestUpdate();
@@ -193,7 +203,7 @@ export class CameraAudioController implements ReactiveController {
         this._desiredMuted,
       );
     }
-    this._syncEffectiveMute(!this._desiredMuted);
+    this._syncEffectiveMute(!this._desiredMuted, !this._desiredMuted);
   }
 
   public setUserVolume(volume: number): void {
@@ -231,7 +241,7 @@ export class CameraAudioController implements ReactiveController {
       this._callbacks.dismissToast(AUTOPLAY_WARNING_KEY);
       this._autoplayBlocked = false;
     }
-    this._syncEffectiveMute(active);
+    this._syncEffectiveMute(active, active);
   }
 
   private _syncPreference(): void {
@@ -265,19 +275,56 @@ export class CameraAudioController implements ReactiveController {
     );
   }
 
-  private _syncEffectiveMute(attemptPlayback: boolean): void {
-    const muted =
+  private _releaseAudioFocus(): void {
+    if (this._entityId && sharedAudioFocus.get(this._entityId) === this)
+      sharedAudioFocus.delete(this._entityId);
+  }
+
+  private _ownsActiveVideo(video: HTMLVideoElement): boolean {
+    if (!this._callbacks.shareCameraAudioFocus || !video.isConnected)
+      return true;
+    for (
+      let element = composedParentElement(video);
+      element;
+      element = composedParentElement(element)
+    ) {
+      if (element === this._host) return true;
+    }
+    return false;
+  }
+
+  private _syncEffectiveMute(
+    attemptPlayback: boolean,
+    claimFocus = false,
+  ): void {
+    let muted =
       (this._talkUnmuteOverride ? false : this._desiredMuted) ||
       this._autoplayBlocked ||
       this._forcedMuted;
+    const camera =
+      this._callbacks.shareCameraAudioFocus &&
+      this._connected &&
+      this._presentationActive
+        ? this._entityId
+        : undefined;
+    if (camera && !muted) {
+      const owner = sharedAudioFocus.get(camera);
+      if (claimFocus || (!owner && this._activeVideo)) {
+        sharedAudioFocus.set(camera, this);
+        if (owner && owner !== this) owner._syncEffectiveMute(false);
+      } else if (owner && owner !== this) {
+        muted = true;
+      }
+    }
     const changed = muted !== this._muted;
     this._muted = muted;
     this.syncMediaState();
     if (changed) this._host.requestUpdate();
     if (!muted && attemptPlayback && this._activeVideo) {
       const video = this._activeVideo;
-      void playMediaElement(video).catch(() => {
+      void playMediaElement(video).catch((error: unknown) => {
         if (
+          (error instanceof DOMException && error.name === "AbortError") ||
           this._activeVideo !== video ||
           this._desiredMuted ||
           this._forcedMuted
