@@ -178,6 +178,7 @@ describe("PTZ component", () => {
       "home_assistant",
       "camera.front",
       "up",
+      expect.any(Function),
     );
     expect(stopMotion).toHaveBeenCalledOnce();
   });

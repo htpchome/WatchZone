@@ -42,6 +42,17 @@ class HomeAssistantPtzProvider:
     def __init__(self) -> None:
         self._frigate_capabilities: dict[str, PtzCapabilities] = {}
 
+    def can_acknowledge_direction_early(
+        self, hass: HomeAssistant, entity_id: str
+    ) -> bool:
+        """Native directional buttons with a Stop button can release while starting."""
+        registry = er.async_get(hass)
+        camera = registry.async_get(entity_id)
+        if camera is None or camera.platform == "frigate":
+            return False
+        surface = self._button_surface(registry, camera)
+        return bool(surface and surface.controls and "ptz_stop" in surface.controls)
+
     async def async_capabilities(
         self, hass: HomeAssistant, entity_id: str
     ) -> PtzCapabilities:

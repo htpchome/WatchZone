@@ -44,8 +44,15 @@ export class HomeAssistantPtzProvider {
     api: HomeAssistantApi,
     entityId: string,
     direction: PtzDirection,
+    onFailure: () => void,
   ): Promise<HomeAssistantUnsubscribe> {
-    return startPtzMotion(api, "home_assistant", entityId, direction);
+    return startPtzMotion(
+      api,
+      "home_assistant",
+      entityId,
+      direction,
+      onFailure,
+    );
   }
 
   public recallPreset(

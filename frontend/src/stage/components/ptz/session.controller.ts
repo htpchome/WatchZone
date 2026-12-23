@@ -130,6 +130,11 @@ export class PtzSessionController implements ReactiveController {
         source.provider,
         camera.entityId,
         this._mapDirection(direction),
+        () => {
+          if (generation !== this._motionGeneration) return;
+          this.stop();
+          this._callbacks.onFailure("motion");
+        },
       );
       if (generation !== this._motionGeneration) {
         unsubscribe();

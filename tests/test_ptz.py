@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
+from custom_components.camera_optics.api import ptz as ptz_api
+from custom_components.camera_optics.backend_log import BackendDiagnosticLog
 from custom_components.camera_optics.extensions import (
     EXTENSION_API_VERSION,
     ProviderExtension,
@@ -101,6 +107,110 @@ async def test_new_ptz_motion_replaces_old_and_stale_cleanup_is_harmless() -> No
     assert provider.stops == ["camera.front", "camera.front"]
 
 
+async def test_release_while_start_is_pending_stops_without_running_queued_move() -> (
+    None
+):
+    """A rapid press and release cannot leave a delayed direction queued."""
+    entered = asyncio.Event()
+    acknowledge = asyncio.Event()
+
+    class SlowPtzProvider(FakePtzProvider):
+        async def async_start(self, *args: Any) -> None:
+            await super().async_start(*args)
+            entered.set()
+            await acknowledge.wait()
+
+    provider = SlowPtzProvider()
+    service = PtzService(SimpleNamespace(), registry(provider))  # type: ignore[arg-type]
+    held = True
+    first = asyncio.create_task(
+        service.async_start(
+            "home_assistant", "camera.front", "left", Context(), lambda: held
+        )
+    )
+    await entered.wait()
+    second = asyncio.create_task(
+        service.async_start(
+            "home_assistant", "camera.front", "right", Context(), lambda: held
+        )
+    )
+    held = False
+    acknowledge.set()
+
+    assert await asyncio.gather(first, second) == [None, None]
+    assert provider.starts == [("camera.front", "left")]
+    assert provider.stops == ["camera.front"]
+
+
+@pytest.mark.parametrize("start_fails", [False, True])
+async def test_direction_subscription_accepts_stop_before_slow_camera_acknowledges(
+    hass: Any, hass_ws_client: WebSocketGenerator, start_fails: bool
+) -> None:
+    """A physical Stop can be queued without waiting for the start service result."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    ptz_api.async_register(hass)
+    entered, acknowledge, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class SlowPtzProvider(FakePtzProvider):
+        def can_acknowledge_direction_early(self, _hass: Any, _entity_id: str) -> bool:
+            return True
+
+        async def async_start(self, *arguments: Any) -> None:
+            await super().async_start(*arguments)
+            entered.set()
+            await acknowledge.wait()
+            if start_fails:
+                raise HomeAssistantError("Camera start response did not arrive")
+
+        async def async_stop(self, *arguments: Any) -> None:
+            await super().async_stop(*arguments)
+            stopped.set()
+
+    provider = SlowPtzProvider()
+    diagnostics = BackendDiagnosticLog(enabled=True)
+    service = PtzService(hass, registry(provider), diagnostics=diagnostics)
+    runtime = SimpleNamespace(ptz=service, backend_log=diagnostics)
+    with patch.object(ptz_api, "runtime_from_hass", return_value=runtime):
+        client = await hass_ws_client()
+        await client.send_json_auto_id(
+            {
+                "type": "camera_optics/ptz/move",
+                "entity_id": "camera.front",
+                "provider": "home_assistant",
+                "direction": "left",
+            }
+        )
+        try:
+            async with asyncio.timeout(3):
+                await entered.wait()
+                response = await client.receive_json()
+                assert response["success"] is True
+                await client.send_json_auto_id(
+                    {"type": "unsubscribe_events", "subscription": response["id"]}
+                )
+                assert (await client.receive_json())["success"] is True
+                assert provider.stops == []
+                acknowledge.set()
+                await stopped.wait()
+        finally:
+            acknowledge.set()
+            await client.close()
+
+    assert provider.stops == ["camera.front"]
+    records = diagnostics.snapshot()["records"]
+    diagnostics.close()
+    assert [
+        record["code"] for record in records if record["category"] == "backend.ptz"
+    ] == [
+        "ptz_start_dispatched",
+        "ptz_released",
+        "ptz_start_returned",
+        "ptz_stop_dispatched",
+        "ptz_stop_returned",
+    ]
+
+
 async def test_preset_recall_stops_directional_motion_without_owning_stop() -> None:
     """Preset recall is finite and does not create another active motion."""
     provider = FakePtzProvider()
@@ -179,6 +289,7 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
     provider = HomeAssistantPtzProvider()
 
     capabilities = await provider.async_capabilities(hass, camera.entity_id)
+    assert provider.can_acknowledge_direction_early(hass, camera.entity_id)
     await provider.async_start(hass, camera.entity_id, "left", Context())
     await provider.async_stop(hass, camera.entity_id, Context())
     await provider.async_start(hass, camera.entity_id, "zoom_in", Context())

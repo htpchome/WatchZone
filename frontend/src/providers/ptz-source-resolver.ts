@@ -43,8 +43,14 @@ export class PtzSourceResolver {
     provider: PtzProviderId,
     entityId: string,
     direction: PtzDirection,
+    onFailure: () => void,
   ): Promise<HomeAssistantUnsubscribe> {
-    return (await this._provider(provider)).start(api, entityId, direction);
+    return (await this._provider(provider)).start(
+      api,
+      entityId,
+      direction,
+      onFailure,
+    );
   }
 
   public async recallPreset(

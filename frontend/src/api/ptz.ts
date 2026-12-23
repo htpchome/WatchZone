@@ -46,13 +46,13 @@ export function startPtzMotion(
   provider: PtzProviderId,
   entityId: string,
   direction: PtzDirection,
+  onFailure: () => void,
 ): Promise<HomeAssistantUnsubscribe> {
-  return api.subscribeMessage(() => undefined, {
-    type: MOVE_COMMAND,
-    provider,
-    entity_id: entityId,
-    direction,
-  });
+  return api.subscribeMessage<{ readonly type: "error" }>(
+    () => onFailure(),
+    { type: MOVE_COMMAND, provider, entity_id: entityId, direction },
+    provider === "home_assistant" ? { resubscribe: false } : undefined,
+  );
 }
 
 export function recallPtzPreset(

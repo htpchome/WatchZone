@@ -250,7 +250,7 @@ async def async_setup_entry(
         close_live_relay=live_relay.async_close,
         live_connection=LiveConnectionService(hass, providers),
         stage_designs=stage_designs,
-        ptz=PtzService(hass, providers),
+        ptz=PtzService(hass, providers, diagnostics=backend_log),
         recordings=RecordingsService(hass, providers),
         recorded_media=RecordedMediaService(hass, providers),
         events=EventsService(hass, providers),

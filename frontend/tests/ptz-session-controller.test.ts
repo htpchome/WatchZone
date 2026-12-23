@@ -211,6 +211,7 @@ describe("PTZ session lifecycle", () => {
       "frigate_go2rtc",
       "camera.front",
       "zoom_in",
+      expect.any(Function),
     );
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(session.zoomDisplay).not.toHaveBeenCalled();
@@ -361,6 +362,7 @@ describe("PTZ control rotation", () => {
       "home_assistant",
       "camera.front",
       "left",
+      expect.any(Function),
     );
     controller.hostDisconnected();
   });

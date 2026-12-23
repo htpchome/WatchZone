@@ -44,8 +44,15 @@ export class FrigatePtzProvider {
     api: HomeAssistantApi,
     entityId: string,
     direction: PtzDirection,
+    onFailure: () => void,
   ): Promise<HomeAssistantUnsubscribe> {
-    return startPtzMotion(api, "frigate_go2rtc", entityId, direction);
+    return startPtzMotion(
+      api,
+      "frigate_go2rtc",
+      entityId,
+      direction,
+      onFailure,
+    );
   }
 
   public recallPreset(
