@@ -7,7 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
-from ..providers.media import RecordedMediaResource
+from ..providers.media import PlaybackSource, RecordedMediaResource, RecordingQuality
 
 
 class RecordedMediaService:
@@ -27,6 +27,18 @@ class RecordedMediaService:
             raise HomeAssistantError("Recorded media is unavailable for this camera")
         return await provider.async_resolve_recorded_media(
             self._hass, entity_id, start_time, end_time, asset
+        )
+
+    async def async_resolve_archive_clip(
+        self, entity_id: str, clip_id: str, quality: RecordingQuality
+    ) -> PlaybackSource:
+        """Resolve a clip through the selected camera's archive provider."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        provider = self._providers.archive_playback(entry.platform) if entry else None
+        if provider is None:
+            raise HomeAssistantError("Archive playback is unavailable for this camera")
+        return await provider.async_resolve_archive_clip(
+            self._hass, entity_id, clip_id, quality
         )
 
     async def async_close(self) -> None:

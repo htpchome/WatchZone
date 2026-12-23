@@ -402,7 +402,7 @@ export class ReviewsModule extends LitElement {
           ? (this._activity.cameraLabelFor(review.id) ?? review.camera)
           : undefined,
       clipUrl: review.clip_url,
-      exportable: true,
+      exportable: !review.playback_only,
       exportPending: this._exports.isPending(review.id),
       ...this._exports.feedback(review.id),
       hoverPreviewUrl: this.hoverPreviewEnabled ? review.preview_url : null,
@@ -410,7 +410,7 @@ export class ReviewsModule extends LitElement {
       inProgress:
         review.end_time === null || review.playback_sources.length === 0,
       playable: true,
-      reviewed: review.reviewed,
+      reviewed: review.playback_only ? undefined : review.reviewed,
       reviewStatePending: this._pendingReviewIds.has(review.id),
       revision: review.revision,
       thumbnailOutline: activityClassificationModeIncludes(
@@ -494,7 +494,9 @@ export class ReviewsModule extends LitElement {
         kind,
         "review",
         this.api,
-        { exportReview: () => void this._exports.begin(item) },
+        item.exportable
+          ? { exportReview: () => void this._exports.begin(item) }
+          : {},
       );
       if (request) {
         openRecordedMedia(this, request);
@@ -521,7 +523,9 @@ export class ReviewsModule extends LitElement {
       kind,
       "review",
       this.api,
-      { exportReview: () => void this._exports.begin(resolved) },
+      resolved.exportable
+        ? { exportReview: () => void this._exports.begin(resolved) }
+        : {},
     );
     if (request) {
       openRecordedMedia(this, request);

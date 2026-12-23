@@ -246,15 +246,19 @@ export class RecordingHourlyModule extends LitElement {
                 ><span class="duration">${this._duration(hour.duration)}</span>`
         }
       </span>
-      <button
-        class="download"
-        type="button"
-        title=${this.localize("recordings.download")}
-        aria-label=${this.localize("recordings.download")}
-        @click=${(event: MouseEvent) => this._download(event, hour)}
-      >
-        <ha-icon icon="mdi:download"></ha-icon>
-      </button>
+      ${
+        hour.download_url
+          ? html`<button
+              class="download"
+              type="button"
+              title=${this.localize("recordings.download")}
+              aria-label=${this.localize("recordings.download")}
+              @click=${(event: MouseEvent) => this._download(event, hour)}
+            >
+              <ha-icon icon="mdi:download"></ha-icon>
+            </button>`
+          : null
+      }
     </article>`;
   }
 
@@ -346,20 +350,22 @@ export class RecordingHourlyModule extends LitElement {
         if (progress.ready && progress.entityId === entityId)
           this._rememberPosition(entityId, progress.timestamp);
       },
-      actions: {
-        variants: {
-          video: {
-            download: {
-              filename: `${hour.camera}-${Math.floor(hour.start_time)}.mp4`,
-              path: `${hour.download_url}${separator}download=true`,
+      actions: hour.download_url
+        ? {
+            variants: {
+              video: {
+                download: {
+                  filename: `${hour.camera}-${Math.floor(hour.start_time)}.mp4`,
+                  path: `${hour.download_url}${separator}download=true`,
+                },
+                id: hour.id,
+                kind: "video",
+                preferredTransport: hour.preferred_transport,
+                sources: hour.playback_sources,
+              },
             },
-            id: hour.id,
-            kind: "video",
-            preferredTransport: hour.preferred_transport,
-            sources: hour.playback_sources,
-          },
-        },
-      },
+          }
+        : undefined,
       id: hour.id,
       kind: "video",
       presentation: "recording",
@@ -374,33 +380,35 @@ export class RecordingHourlyModule extends LitElement {
       preferredTransport: hour.preferred_transport,
       sources: hour.playback_sources,
       title,
-      timeline: {
-        availableEndTime: hour.end_time,
-        availableStartTime: hour.start_time,
-        camera: hour.camera,
-        endTime: hour.timeline_end_time,
-        entityId:
-          hour.source_entity_id ?? this._recordings.activeEntityId ?? "",
-        markers: hour.markers.map((marker) => ({
-          classification: marker.classification,
-          endTime: marker.end_time,
-          id: marker.id,
-          startTime: marker.start_time,
-          thumbnailUrl: marker.thumbnail_url,
-        })),
-        selectionEndTime: hour.selection_end_time,
-        selectionSpans: hour.selection_spans.map((span) => ({
-          endTime: span.end_time,
-          startTime: span.start_time,
-        })),
-        selectionStartTime: hour.selection_start_time,
-        spans: hour.spans.map((span) => ({
-          endTime: span.end_time,
-          mediaOffset: span.media_offset,
-          startTime: span.start_time,
-        })),
-        startTime: hour.timeline_start_time,
-      },
+      timeline: hour.playback_only
+        ? undefined
+        : {
+            availableEndTime: hour.end_time,
+            availableStartTime: hour.start_time,
+            camera: hour.camera,
+            endTime: hour.timeline_end_time,
+            entityId:
+              hour.source_entity_id ?? this._recordings.activeEntityId ?? "",
+            markers: hour.markers.map((marker) => ({
+              classification: marker.classification,
+              endTime: marker.end_time,
+              id: marker.id,
+              startTime: marker.start_time,
+              thumbnailUrl: marker.thumbnail_url,
+            })),
+            selectionEndTime: hour.selection_end_time,
+            selectionSpans: hour.selection_spans.map((span) => ({
+              endTime: span.end_time,
+              startTime: span.start_time,
+            })),
+            selectionStartTime: hour.selection_start_time,
+            spans: hour.spans.map((span) => ({
+              endTime: span.end_time,
+              mediaOffset: span.media_offset,
+              startTime: span.start_time,
+            })),
+            startTime: hour.timeline_start_time,
+          },
     });
   }
 

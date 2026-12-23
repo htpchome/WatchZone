@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from ..const import DOMAIN
 
 PlaybackTransport = Literal["file", "hls"]
+RecordingQuality = Literal["low", "high"]
 ACTIVITY_MEDIA_PREFIX = f"/api/{DOMAIN}/activity-media/"
 
 
@@ -32,6 +33,28 @@ class PlaybackSource:
     url: str
     content_type: str
     transport: PlaybackTransport
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivePlaybackSource(PlaybackSource):
+    """A named clip quality resolved only when selected for playback."""
+
+    archive_entity_id: str
+    archive_clip_id: str
+    quality: RecordingQuality
+
+
+class ArchivePlaybackProvider(Protocol):
+    """Resolve a provider-owned archive clip for authorized playback."""
+
+    async def async_resolve_archive_clip(
+        self,
+        hass: HomeAssistant,
+        entity_id: str,
+        clip_id: str,
+        quality: RecordingQuality,
+    ) -> PlaybackSource:
+        """Resolve one quality on demand."""
 
 
 @dataclass(frozen=True, slots=True)

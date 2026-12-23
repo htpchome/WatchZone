@@ -10,7 +10,12 @@ export const RECORDED_MEDIA_PROGRESS_EVENT = `${APP_ID}-recorded-media-progress`
 
 export type RecordedMediaTransport = "file" | "hls";
 
+export type RecordingQuality = "low" | "high";
+
 export interface RecordedMediaSource {
+  readonly archive_entity_id?: string;
+  readonly archive_clip_id?: string;
+  readonly quality?: RecordingQuality;
   readonly content_type: string;
   readonly remote_playback_only?: boolean;
   readonly transport: RecordedMediaTransport;

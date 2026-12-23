@@ -109,6 +109,7 @@ from .providers.home_assistant.talk import (
     talk_capability as home_assistant_talk_capability,
 )
 from .providers.reolink import camera as reolink_camera
+from .providers.reolink.archive import ArchiveProvider
 from .runtime import CameraOpticsRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -411,12 +412,16 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             system_info=frigate_system_info,
         )
     )
+    reolink_archive = ArchiveProvider(hass)
     registry.register(
         ProviderExtension(
             api_version=EXTENSION_API_VERSION,
             provider_id=reolink_camera.PROVIDER,
             entity_platforms=frozenset({reolink_camera.PROVIDER}),
             camera_runtime=reolink_camera,
+            archive_playback=reolink_archive,
+            recordings=reolink_archive,
+            reviews=reolink_archive,
         )
     )
     domain_data[_DATA_BUILTIN_PROVIDERS] = True

@@ -322,6 +322,20 @@ export const recordedVideoPlayerStyles = css`
     visibility: visible;
   }
 
+  .archive-quality {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    z-index: 2;
+    min-block-size: 30px;
+    border: 1px solid var(--wzc-media-overlay-border-color);
+    border-radius: var(--wzc-media-overlay-radius);
+    padding-inline: 6px;
+    background: var(--wzc-media-overlay-surface);
+    color: var(--wzc-media-overlay-color);
+    font: inherit;
+  }
+
   .playback-notice {
     position: absolute;
     inset-block-start: 0.75rem;

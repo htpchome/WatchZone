@@ -40,8 +40,12 @@ from .providers.live_connection import (
 )
 from .providers.media import (
     ActivityMediaProvider,
+    ArchivePlaybackProvider,
+    ArchivePlaybackSource,
+    PlaybackSource,
     RecordedMediaProvider,
     RecordedMediaResource,
+    RecordingQuality,
 )
 from .providers.ptz import PtzProvider
 from .providers.recordings import (
@@ -56,6 +60,10 @@ from .providers.system_info import SystemInfoProvider
 
 __all__ = [
     "EXTENSION_API_VERSION",
+    "ArchivePlaybackProvider",
+    "ArchivePlaybackSource",
+    "PlaybackSource",
+    "RecordingQuality",
     "ActivityUpdatesProvider",
     "ActivityMediaProvider",
     "CameraRuntimeProvider",
@@ -126,6 +134,7 @@ class ProviderExtension:
     cases: CasesProvider | None = None
     camera_groups: CameraGroupsProvider | None = None
     recordings: RecordingsProvider | None = None
+    archive_playback: ArchivePlaybackProvider | None = None
     recorded_media: RecordedMediaProvider | None = None
     reviews: ReviewsProvider | None = None
     system_info: SystemInfoProvider | None = None
@@ -279,6 +288,11 @@ class ProviderRegistry:
         """Resolve one platform's optional recordings capability."""
         extension = self._platforms.get(platform)
         return extension.recordings if extension else None
+
+    def archive_playback(self, platform: str) -> ArchivePlaybackProvider | None:
+        """Resolve one platform's on-demand archive playback capability."""
+        extension = self._platforms.get(platform)
+        return extension.archive_playback if extension else None
 
     def recorded_media(self, platform: str) -> RecordedMediaProvider | None:
         """Resolve one platform's receiver-safe recorded-media capability."""

@@ -6,18 +6,29 @@ import math
 import re
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import timedelta
 from time import monotonic
+from typing import Any
 from urllib.parse import quote
 
+import voluptuous as vol
 from aiohttp import web
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.http.const import KEY_HASS_REFRESH_TOKEN_ID, KEY_HASS_USER
+from homeassistant.components.websocket_api import async_register_command
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import (
+    async_response,
+    websocket_command,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
+from ..const import DOMAIN
 from ..providers.media import ACTIVITY_MEDIA_PREFIX, activity_media_path
 from . import runtime_from_hass
 from .media_proxy import fetch_media_text, proxy_media_resource
@@ -46,12 +57,17 @@ _ACTIVITY_SIGNATURE_TTL = timedelta(hours=1)
 def sign_activity_media_images(
     hass: HomeAssistant, payload: dict[str, object], token_id: str | None
 ) -> dict[str, object]:
-    """Sign only CameraOptics image paths and keep them stable across list refreshes."""
+    """Sign provider-owned local images and keep URLs stable across list refreshes."""
     if token_id is None:
         return payload
     for field in _IMAGE_FIELDS:
-        if isinstance(path := payload.get(field), str) and path.startswith(
-            ACTIVITY_MEDIA_PREFIX
+        if isinstance(path := payload.get(field), str) and (
+            path.startswith(ACTIVITY_MEDIA_PREFIX)
+            or (
+                payload.get("playback_only") is True
+                and field == "thumbnail_url"
+                and path.startswith("/api/")
+            )
         ):
             payload[field] = _sign_activity_media(hass, path, token_id)
     return payload
@@ -148,6 +164,8 @@ def add_remote_playback_source(
     end_time: float,
 ) -> dict[str, object]:
     """Add one receiver-only source to an existing serialized media item."""
+    if payload.get("playback_only") is True:
+        return payload
     sources = payload.get("playback_sources")
     if not isinstance(sources, list):
         return payload
@@ -288,7 +306,43 @@ def _timestamp(value: float) -> str:
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/recorded_media/resolve_clip",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("clip_id"): vol.All(str, vol.Length(min=1, max=160)),
+        vol.Required("quality"): vol.In(("low", "high")),
+    }
+)
+@async_response
+async def ws_resolve_archive_clip(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Resolve a finite archive source for a user authorized to view its camera."""
+    entity_id = msg["entity_id"]
+    if connection.user is None or not connection.user.permissions.check_entity(
+        entity_id, POLICY_READ
+    ):
+        connection.send_error(
+            msg["id"], "recorded_media_forbidden", "Camera access is not permitted"
+        )
+        return
+    try:
+        source = await runtime_from_hass(
+            hass
+        ).recorded_media.async_resolve_archive_clip(
+            entity_id, msg["clip_id"], msg["quality"]
+        )
+    except HomeAssistantError:
+        connection.send_error(
+            msg["id"], "archive_clip_unavailable", "Recording clip is unavailable"
+        )
+        return
+    connection.send_result(msg["id"], asdict(source))
+
+
 @callback
 def async_register(hass: HomeAssistant) -> None:
     hass.http.register_view(RecordedMediaView())
     hass.http.register_view(ActivityMediaView())
+    async_register_command(hass, ws_resolve_archive_clip)

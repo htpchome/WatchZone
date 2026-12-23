@@ -198,3 +198,69 @@ test("no usable images leaves a labeled camera placeholder without retries", asy
   await expect(fixture.locator(".loading-presentation")).toHaveCount(0);
   expect(images).toHaveLength(2);
 });
+
+test("archive playback resolves only the selected recording quality", async ({
+  page,
+}) => {
+  await page.route("**/archive/*.mp4", (route) =>
+    route.fulfill({ body: recording, contentType: "video/mp4" }),
+  );
+  await page.goto("/");
+  await page.waitForFunction(() => customElements.get("camera-optics-card"));
+  await page.evaluate(async () => {
+    const playerPath = "/src/features/media-viewer/recorded-video-player.ts";
+    await import(playerPath);
+    const player = document.createElement(
+      "wzc-recorded-video-player",
+    ) as RecordedVideoPlayer;
+    player.id = "archive-player";
+    player.dataset.resolved = "";
+    player.api = {
+      callWS: async (message: {
+        type: string;
+        quality: string;
+        path: string;
+      }) => {
+        if (!message.type.endsWith("/resolve_clip"))
+          return { path: message.path };
+        player.dataset.resolved += message.quality + " ";
+        return {
+          url: `/archive/${message.quality}.mp4`,
+          content_type: "video/mp4",
+          transport: "file",
+        };
+      },
+      resolveUrl: (path: string) => new URL(path, location.href).href,
+    } as never;
+    player.request = {
+      id: "event",
+      kind: "video",
+      presentation: "review",
+      title: "Baby review",
+      preferredTransport: "hls",
+      sources: (["low", "high"] as const).map((quality) => ({
+        url: "",
+        content_type: "application/vnd.apple.mpegurl",
+        transport: "hls",
+        archive_entity_id: "camera.baby",
+        archive_clip_id: "event",
+        quality,
+      })),
+    };
+    document.body.append(player);
+  });
+  const player = page.locator("#archive-player");
+  const quality = player.getByLabel("Recording quality");
+  await expect(quality).toHaveValue("low");
+  await expect(player).toHaveAttribute("data-resolved", "low ");
+  await expect(player.locator("video")).toHaveAttribute(
+    "src",
+    /\/archive\/low\.mp4$/,
+  );
+  await quality.selectOption("high");
+  await expect(player).toHaveAttribute("data-resolved", "low high ");
+  await expect(player.locator("video")).toHaveAttribute(
+    "src",
+    /\/archive\/high\.mp4$/,
+  );
+});

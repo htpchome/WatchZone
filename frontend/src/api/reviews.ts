@@ -49,6 +49,7 @@ export interface ReviewItem {
   readonly download_url?: string | null;
   readonly end_time: number | null;
   readonly id: string;
+  readonly playback_only?: boolean;
   readonly playback_sources: readonly RecordedMediaSource[];
   readonly preferred_transport: RecordedMediaTransport;
   readonly labels: readonly string[];

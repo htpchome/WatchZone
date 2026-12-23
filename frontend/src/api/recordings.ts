@@ -11,6 +11,7 @@ export interface RecordingHour {
   readonly end_time: number;
   readonly id: string;
   readonly markers: readonly RecordingMarker[];
+  readonly playback_only?: boolean;
   readonly playback_sources: readonly RecordedMediaSource[];
   readonly preferred_transport: RecordedMediaTransport;
   readonly revision: string;

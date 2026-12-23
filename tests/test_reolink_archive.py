@@ -1,0 +1,159 @@
+"""Reolink archive projection, shared listing and lazy playback."""
+
+import asyncio
+import sys
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.components.media_source.models import PlayMedia
+from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.camera_optics.providers.recordings import RecordingQuery
+from custom_components.camera_optics.providers.reolink import archive
+from custom_components.camera_optics.providers.reviews import ReviewQuery
+
+
+async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatch):
+    await hass.config.async_set_time_zone("UTC")
+    day = datetime.now(UTC).date()
+    date_id = day.strftime("%Y%m%d")
+    root = "media-source://reolink/"
+    media_date = f"{day.year}|{day.month}|{day.day}"
+
+    def item(stream, timestamp, label):
+        return SimpleNamespace(
+            can_play=True,
+            media_content_id=(
+                f"{root}FILE|entry|0|{stream}|{timestamp}.mp4|"
+                f"{date_id}{timestamp}|{date_id}{timestamp[:4]}59"
+            ),
+            title=f"{timestamp[:2]}:00:00 0:00:59 {label}",
+            thumbnail=None,
+        )
+
+    timer = item("sub", "120000", "Timer")
+    event = item("sub", "130000", "Timer Motion Person")
+    high = item("main", "130000", "Motion Person")
+    listings = {
+        f"{root}RES|entry|0|sub": [
+            SimpleNamespace(media_content_id=f"{root}DAY|entry|0|sub|{media_date}")
+        ],
+        f"{root}DAY|entry|0|sub|{media_date}": [timer, event, event],
+        f"{root}DAY|entry|0|main|{media_date}": [high],
+    }
+
+    async def browse(hass, path):
+        await asyncio.sleep(0)
+        return SimpleNamespace(children=listings[path])
+
+    resolve = AsyncMock(
+        return_value=PlayMedia(
+            "/api/reolink/hls/entry/token/index.m3u8", "application/x-mpegURL"
+        )
+    )
+    get_folder = AsyncMock(side_effect=browse)
+    monkeypatch.setitem(
+        sys.modules,
+        "reolink_aio.exceptions",
+        SimpleNamespace(ReolinkError=RuntimeError),
+    )
+    monkeypatch.setattr(archive.media_source, "async_browse_media", get_folder)
+    monkeypatch.setattr(archive.media_source, "async_resolve_media", resolve)
+    monkeypatch.setattr(
+        archive,
+        "_archive",
+        lambda hass, entity_id: archive.Archive("entry", 0, ("sub", "main")),
+    )
+    provider = archive.ArchiveProvider(hass)
+    start = datetime.combine(day, datetime.min.time(), UTC).timestamp()
+    reviews, recordings = await asyncio.gather(
+        provider.async_list_reviews(
+            hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+        ),
+        provider.async_list_recordings(
+            hass, "camera.baby", RecordingQuery(day.isoformat(), "UTC")
+        ),
+    )
+    assert get_folder.await_count == 2
+    resolve.assert_not_awaited()
+    (review,) = reviews
+    assert review.labels == ("motion", "person")
+    assert review.classification == "alert"
+    assert review.playback_only
+    (recording,) = recordings.hours
+    assert recording.start_time == start + 12 * 3600
+    assert not recording.download_url
+    assert (recording.spans[0].start_time, recording.spans[0].end_time) == (
+        recording.start_time,
+        recording.end_time,
+    )
+
+    source = await provider.async_resolve_archive_clip(
+        hass, "camera.baby", review.id, "high"
+    )
+    assert source.transport == "hls"
+    resolve.assert_awaited_once_with(hass, high.media_content_id, None)
+
+    resolve.return_value = PlayMedia(
+        "/api/reolink/video/entry/0/sub/Playback/file.mp4", "video/mp4"
+    )
+    source = await provider.async_resolve_archive_clip(
+        hass, "camera.baby", review.id, "low"
+    )
+    assert source.transport == "file"
+
+    resolve.return_value = PlayMedia("http://camera.invalid/file.mp4", "video/mp4")
+    with pytest.raises(HomeAssistantError, match="local recording URL"):
+        await provider.async_resolve_archive_clip(hass, "camera.baby", review.id, "low")
+
+    # Some cameras expose a fluent feed without saving a fluent archive.
+    listings[f"{root}RES|entry|0|sub"] = []
+    listings[f"{root}RES|entry|0|main"] = [
+        SimpleNamespace(media_content_id=f"{root}DAY|entry|0|main|{media_date}")
+    ]
+    provider = archive.ArchiveProvider(hass)
+    (review,) = await provider.async_list_reviews(
+        hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+    )
+    assert [source.quality for source in review.playback_sources] == ["high"]
+
+
+def test_archive_uses_registry_identity_and_checks_storage(hass, monkeypatch):
+    config_entry_state = archive.ConfigEntryState.LOADED
+    camera = SimpleNamespace(
+        domain="camera",
+        platform="reolink",
+        config_entry_id="hub",
+        unique_id="hub_NODE123_fluent",
+    )
+    api = SimpleNamespace(
+        channel_for_uid=lambda uid: 3 if uid == "NODE123" else None,
+        supported=lambda channel, capability: (
+            channel == 3 and capability in {"replay", "sub"}
+        ),
+        hdd_info=[{"number": 0}],
+    )
+    monkeypatch.setattr(
+        archive.er,
+        "async_get",
+        lambda hass: SimpleNamespace(async_get=lambda entity_id: camera),
+    )
+    monkeypatch.setattr(
+        hass.config_entries,
+        "async_get_entry",
+        lambda entry_id: SimpleNamespace(
+            state=config_entry_state,
+            entry_id=entry_id,
+            runtime_data=SimpleNamespace(host=SimpleNamespace(api=api)),
+        ),
+    )
+    assert archive._archive(hass, "camera.any_display_name") == archive.Archive(
+        "hub", 3, ("sub", "main")
+    )
+    api.hdd_info = []
+    assert archive._archive(hass, "camera.any_display_name") is None
+    api.hdd_info = [{"number": 0}]
+    camera.domain = "binary_sensor"
+    assert archive._archive(hass, "binary_sensor.motion") is None

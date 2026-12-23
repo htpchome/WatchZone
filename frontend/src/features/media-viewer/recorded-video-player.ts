@@ -27,6 +27,7 @@ import {
 } from "../../core/fullscreen";
 import {
   englishLocalize,
+  supportedLanguage,
   type LocalizeFunction,
 } from "../../core/localization";
 import {
@@ -107,6 +108,20 @@ const recordingSegmentManagerTag = unsafeStatic(RECORDING_SEGMENT_MANAGER_TAG);
 const recordingSegmentManagerEvent = unsafeStatic(
   RECORDING_SEGMENT_MANAGER_EVENT,
 );
+const RECORDING_QUALITY_LABELS: Readonly<
+  Record<string, { label: string; low: string; high: string }>
+> = {
+  en: { label: "Recording quality", low: "Low", high: "High" },
+  ca: { label: "Qualitat de gravació", low: "Baixa", high: "Alta" },
+  de: { label: "Aufnahmequalität", low: "Niedrig", high: "Hoch" },
+  el: { label: "Ποιότητα εγγραφής", low: "Χαμηλή", high: "Υψηλή" },
+  es: { label: "Calidad de grabación", low: "Baja", high: "Alta" },
+  fr: { label: "Qualité d’enregistrement", low: "Basse", high: "Haute" },
+  it: { label: "Qualità di registrazione", low: "Bassa", high: "Alta" },
+  pl: { label: "Jakość nagrania", low: "Niska", high: "Wysoka" },
+  pt: { label: "Qualidade da gravação", low: "Baixa", high: "Alta" },
+};
+
 const PLAYBACK_RATES = [0.25, 0.5, 1, 2, 5, 10, 25] as const;
 /** Ephemeral recorded-media playback engine. */
 export class RecordedVideoPlayer extends LitElement {
@@ -225,6 +240,8 @@ export class RecordedVideoPlayer extends LitElement {
   );
   private _fullscreenActive = false;
   private _currentTime = 0;
+  private _archiveQuality?: "low" | "high";
+  private _archiveResume?: { time: number; muted: boolean; paused: boolean };
   private _duration = 0;
   private _muted = true;
   private _nativePlaybackRate = 1;
@@ -435,6 +452,7 @@ export class RecordedVideoPlayer extends LitElement {
         </div>
         </div>
         ${this._renderPlaybackNotice()}
+        ${this._renderArchiveQuality()}
         ${
           this.controlsMode === "overlay" &&
           this.controlsEnabled &&
@@ -660,6 +678,8 @@ export class RecordedVideoPlayer extends LitElement {
       this._loadingOverlayRelease?.({ scheduleHide: false });
       this._loadingOverlayRelease = undefined;
       this._initialPositionApplied = false;
+      this._archiveQuality = undefined;
+      this._archiveResume = undefined;
       this._pendingTimestamp = undefined;
       this._playbackLoading = true;
       this._fallbackPlayback = false;
@@ -718,8 +738,64 @@ export class RecordedVideoPlayer extends LitElement {
     this._setPlaybackLoading(true);
     this._applyPlaybackRate(video);
     this._syncControlState();
-    await this._playback.load(video, request);
+    const archiveSources = request.sources.filter((source) => source.quality);
+    const quality = this._archiveQuality ?? archiveSources[0]?.quality;
+    await this._playback.load(
+      video,
+      quality
+        ? {
+            ...request,
+            sources: archiveSources.filter(
+              (source) => source.quality === quality,
+            ),
+          }
+        : request,
+    );
     this._applyPlaybackRate(video);
+  }
+
+  private _renderArchiveQuality() {
+    const qualities = this.request?.sources.flatMap(({ quality }) =>
+      quality ? [quality] : [],
+    );
+    if (!this.controlsEnabled || !qualities || qualities.length < 2)
+      return null;
+    const language = supportedLanguage(this.api?.locale?.language).split(
+      "-",
+    )[0]!;
+    const labels =
+      RECORDING_QUALITY_LABELS[language] ?? RECORDING_QUALITY_LABELS.en!;
+    return staticHtml`<select
+      class="archive-quality"
+      aria-label=${labels.label}
+      .value=${this._archiveQuality ?? qualities[0]}
+      @pointerdown=${stopPropagation}
+      @dblclick=${stopPropagation}
+      @change=${(event: Event) => {
+        const quality = (event.currentTarget as HTMLSelectElement).value;
+        if (quality !== "low" && quality !== "high") return;
+        const video = this._video();
+        if (
+          video &&
+          !this._playbackLoading &&
+          !this._playbackFailed &&
+          !this._archiveResume
+        )
+          this._archiveResume = {
+            time: video.currentTime,
+            muted: video.muted,
+            paused: video.paused,
+          };
+        this._archiveQuality = quality;
+        this._playbackFailed = false;
+        void this._loadRequest();
+      }}
+    >
+      ${qualities.map(
+        (quality) =>
+          staticHtml`<option value=${quality}>${labels[quality]}</option>`,
+      )}
+    </select>`;
   }
 
   private _video(): HTMLVideoElement | undefined {
@@ -774,6 +850,13 @@ export class RecordedVideoPlayer extends LitElement {
       const initial = this._pendingTimestamp ?? this.request?.initialTimestamp;
       this._pendingTimestamp = undefined;
       if (initial !== undefined) this.seekToTimestamp(initial);
+    }
+    const video = this._video();
+    if (video && this._archiveResume) {
+      video.currentTime = this._archiveResume.time;
+      setMediaElementMuted(video, this._archiveResume.muted);
+      if (this._archiveResume.paused) video.pause();
+      this._archiveResume = undefined;
     }
     this._syncMediaDimensions();
     this._syncMediaCapabilities();

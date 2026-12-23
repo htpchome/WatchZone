@@ -4,7 +4,7 @@ import {
   type DiagnosticEventCode,
   type DiagnosticEvent,
 } from "../../core/diagnostics";
-import { APP_NAME } from "../../core/constants";
+import { APP_NAME, INTEGRATION_ID } from "../../core/constants";
 
 import {
   detectClientProfile,
@@ -237,6 +237,18 @@ export class RecordedMediaPlaybackController {
     generation: number,
     useNetworkIsolation: boolean,
   ): Promise<void> {
+    const api = this._api();
+    if (source.archive_clip_id) {
+      if (!api || !source.archive_entity_id || !source.quality)
+        throw new Error("Archive playback is unavailable");
+      source = await api.callWS<RecordedMediaSource>({
+        type: `${INTEGRATION_ID}/recorded_media/resolve_clip`,
+        entity_id: source.archive_entity_id,
+        clip_id: source.archive_clip_id,
+        quality: source.quality,
+      });
+      if (generation !== this._generation) return;
+    }
     if (source.transport === "file") {
       const url = await this._resolveSourceUrl(source.url);
       return this._loadNativeSource(video, url, generation);

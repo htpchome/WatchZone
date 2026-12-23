@@ -66,6 +66,7 @@ class RecordingHour:
     preferred_transport: PlaybackTransport
     download_url: str
     revision: str
+    playback_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)

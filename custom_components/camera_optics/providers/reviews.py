@@ -91,6 +91,7 @@ class ReviewItem:
     revision: str
     annotated_snapshot_url: str | None = None
     annotated_snapshot_crop: tuple[float, float, float, float] | None = None
+    playback_only: bool = False
 
 
 class ReviewsProvider(Protocol):
