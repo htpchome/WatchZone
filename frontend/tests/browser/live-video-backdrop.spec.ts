@@ -264,7 +264,7 @@ test("combined A/B holds still backdrops and keeps B visible through full zoom",
     .toBeGreaterThan(soloDrawCount);
 });
 
-test("discrete wheel zoom stays on the video after reaching 1x", async ({
+test("discrete wheel zoom consumes its tail and restores native scrolling at 1x", async ({
   page,
 }) => {
   await installPreview(page, 1100, false, 900, { realMedia: true, stageFlow });
@@ -277,12 +277,19 @@ test("discrete wheel zoom stays on the video after reaching 1x", async ({
   });
   await viewport.hover({ position: { x: 150, y: 150 } });
   const initialScroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 100);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(initialScroll);
+  await page.evaluate((scroll) => window.scrollTo(0, scroll), initialScroll);
+  await viewport.hover({ position: { x: 150, y: 150 } });
   await page.mouse.wheel(0, -100);
   await expect(foreground).toHaveAttribute("style", /scale\(1\.25\)/);
   await page.mouse.wheel(0, 100);
-  await expect(foreground).toHaveAttribute("style", /scale\(1\)/);
   await page.mouse.wheel(0, 100);
-  await page.mouse.move(5, 150);
+  await expect(foreground).toHaveAttribute("style", /scale\(1\)/);
+  // Start the next wheel gesture after the zoom-out idle window.
+  await page.waitForTimeout(250);
   await expect
     .poll(() => page.evaluate(() => window.scrollY))
     .toBe(initialScroll);

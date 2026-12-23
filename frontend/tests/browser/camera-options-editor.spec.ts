@@ -239,10 +239,10 @@ async function setup(
   };
 }
 
-test("the camera editor saves a separate ONVIF PTZ entity", async ({
+test("the camera editor saves and clears a separate ONVIF PTZ entity", async ({
   page,
 }) => {
-  const { dialog, section } = await setup(
+  const { editor, dialog, section } = await setup(
     page,
     1100,
     true,
@@ -256,9 +256,9 @@ test("the camera editor saves a separate ONVIF PTZ entity", async ({
   await expect(
     options.getByText("No PTZ pan/tilt support reported for this camera."),
   ).toBeVisible();
-  const picker = options.locator(
-    'ha-selector[label="ONVIF PTZ Camera (optional)"]',
-  );
+  const onvif = options.getByRole("group", { name: "ONVIF PTZ Camera" });
+  const picker = onvif.locator("ha-selector");
+  await expect(picker).toHaveJSProperty("required", false);
   expect(
     await picker.evaluate(
       (element) => (element as HTMLElement & { selector: unknown }).selector,
@@ -273,9 +273,15 @@ test("the camera editor saves a separate ONVIF PTZ entity", async ({
       }),
     ),
   );
-  await expect(
-    options.getByRole("switch", { name: "Enable PTZ Controls" }),
-  ).toBeChecked();
+  const toggle = options.getByRole("switch", { name: "Enable PTZ Controls" });
+  await expect(toggle).toBeChecked();
+  const rotation = options.getByRole("group", { name: "PTZ Control Rotation" });
+  await expect(rotation).toBeVisible();
+  const toggleBounds = (await toggle.boundingBox())!;
+  const onvifBounds = (await onvif.boundingBox())!;
+  const rotationBounds = (await rotation.boundingBox())!;
+  expect(onvifBounds.y).toBeGreaterThan(toggleBounds.y + toggleBounds.height);
+  expect(onvifBounds.x).toBe(rotationBounds.x);
   await dialog
     .locator('footer ha-button[variant="brand"][appearance="accent"]')
     .click();
@@ -294,6 +300,33 @@ test("the camera editor saves a separate ONVIF PTZ entity", async ({
       },
     ],
   });
+
+  await editor.locator('[aria-label="Edit camera: Front"]').click();
+  await options.locator("summary").click();
+  await expect(picker).toHaveJSProperty("value", "camera.front_onvif");
+  await picker.evaluate((element) =>
+    element.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: undefined } }),
+    ),
+  );
+  await expect(picker).toHaveJSProperty("value", undefined);
+  await expect(
+    options.getByText("No PTZ pan/tilt support reported for this camera."),
+  ).toBeVisible();
+  await dialog
+    .locator('footer ha-button[variant="brand"][appearance="accent"]')
+    .click();
+  await host.getByText("Save", { exact: true }).click();
+  const [camera] = await host.evaluate(
+    (element) =>
+      (element as HTMLElement & { _cardConfig: { cameras: unknown[] } })
+        ._cardConfig.cameras,
+  );
+  expect(camera).toMatchObject({
+    entity_id: "camera.front",
+    ptz_enabled: true,
+  });
+  expect(camera).not.toHaveProperty("ptz_entity");
 });
 
 test("Frigate import selects unconfigured cameras and reports completed capability checks", async ({

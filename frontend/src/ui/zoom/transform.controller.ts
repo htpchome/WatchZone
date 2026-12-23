@@ -9,6 +9,7 @@ const MAX_ZOOM = 3;
 const MIN_ZOOM = 1;
 const TOGGLE_ZOOM = 2;
 const WHEEL_DELTA_PIXEL = 0;
+const WHEEL_ZOOM_OUT_IDLE_MS = 200;
 const WHEEL_ZOOM_STEP = 0.25;
 
 interface Point {
@@ -53,6 +54,7 @@ export class ZoomTransformController implements ReactiveController {
   private _interactionLifecycleListening = false;
   private _interacting = false;
   private _key?: string;
+  private _lastWheelZoomOutAt?: number;
   private _mediaHeightRatio?: number;
   private _panX = 0;
   private _panY = 0;
@@ -146,7 +148,10 @@ export class ZoomTransformController implements ReactiveController {
     if (this._presentationTarget !== presentationTarget) {
       this._clearPresentation(this._presentationTarget);
     }
-    if (this._surface !== surface) this._surface?.classList.remove("pannable");
+    if (this._surface !== surface) {
+      this._surface?.classList.remove("pannable");
+      this._lastWheelZoomOutAt = undefined;
+    }
     this._resizeObserver?.disconnect();
     this._resizeObserver = undefined;
     this._surface = surface;
@@ -183,6 +188,7 @@ export class ZoomTransformController implements ReactiveController {
     this._surface?.classList.remove("pannable");
     this._presentationTarget = undefined;
     this._surface = undefined;
+    this._lastWheelZoomOutAt = undefined;
     this._surfaceWidth = 0;
     this._surfaceHeight = 0;
     this._releasePointers();
@@ -196,6 +202,7 @@ export class ZoomTransformController implements ReactiveController {
 
   public reset(animate = false): void {
     this._scale = MIN_ZOOM;
+    this._lastWheelZoomOutAt = undefined;
     this._panX = 0;
     this._panY = 0;
     this._interacting = false;
@@ -356,13 +363,27 @@ export class ZoomTransformController implements ReactiveController {
       (Math.abs(event.deltaY) >= DISCRETE_PIXEL_WHEEL_DELTA &&
         Math.abs(event.deltaX) < Math.abs(event.deltaY) / 2);
     if (!discreteWheel) return;
-    event.preventDefault();
 
+    const zoomOut = event.deltaY > 0;
+    if (zoomOut && this._scale === MIN_ZOOM) {
+      // Keep wheel events from the same zoom-out gesture off the page.
+      if (
+        this._lastWheelZoomOutAt !== undefined &&
+        event.timeStamp - this._lastWheelZoomOutAt < WHEEL_ZOOM_OUT_IDLE_MS
+      ) {
+        event.preventDefault();
+        this._lastWheelZoomOutAt = event.timeStamp;
+      }
+      return;
+    }
+
+    event.preventDefault();
     const nextScale = this._clampScale(
-      this._scale + (event.deltaY < 0 ? WHEEL_ZOOM_STEP : -WHEEL_ZOOM_STEP),
+      this._scale + (zoomOut ? -WHEEL_ZOOM_STEP : WHEEL_ZOOM_STEP),
     );
     if (nextScale === this._scale) return;
     this._setScaleAt(nextScale, event.clientX, event.clientY);
+    this._lastWheelZoomOutAt = zoomOut ? event.timeStamp : undefined;
     this._animateNextTransform = true;
     this._renderPresentation();
     this._host.requestUpdate();

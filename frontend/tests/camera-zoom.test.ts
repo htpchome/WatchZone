@@ -873,6 +873,28 @@ describe("camera media zoom", () => {
     }
   });
 
+  it("allows native downward scroll at 1x outside a wheel zoom-out gesture", () => {
+    const surface = createSurface();
+    const controller = new ZoomTransformController(createHost());
+    controller.attach(surface);
+    surface.addEventListener("wheel", controller.handleWheel);
+    const wheelDownAt = (timeStamp: number) => {
+      const event = new WheelEvent("wheel", { cancelable: true, deltaY: 100 });
+      Object.defineProperty(event, "timeStamp", { value: timeStamp });
+      return surface.dispatchEvent(event);
+    };
+
+    expect(wheelDownAt(0)).toBe(true);
+    expect(wheelDownAt(100)).toBe(true);
+    controller.zoomBy("in");
+    expect(wheelDownAt(250)).toBe(false);
+    expect(controller.scale).toBe(1);
+    expect(wheelDownAt(350)).toBe(false);
+    expect(wheelDownAt(450)).toBe(false);
+    expect(wheelDownAt(650)).toBe(true);
+    expect(wheelDownAt(700)).toBe(true);
+  });
+
   it("clamps pinch zoom to 3x and drag pan to the media bounds", () => {
     const surface = createSurface();
     const controller = new ZoomTransformController(createHost());

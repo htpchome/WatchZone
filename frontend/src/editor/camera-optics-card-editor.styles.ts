@@ -748,17 +748,22 @@ export const cardEditorStyles = css`
     border: 1px solid var(--wzc-color-border-control);
     border-radius: var(--wzc-radius-medium);
   }
-  .ptz-rotation-setting {
+  .ptz-subsetting {
     min-inline-size: 0;
     margin: 0;
-    padding: 0 0 0 0.75rem;
+    padding: 0;
+    padding-inline-start: 0.75rem;
     border: 0;
     border-inline-start: 3px solid var(--wzc-color-primary);
   }
-  .ptz-rotation-setting legend {
+  .ptz-subsetting legend {
     padding: 0;
     font-size: var(--wzc-font-size-small);
     font-weight: var(--wzc-font-weight-medium);
+  }
+  .ptz-subsetting ha-selector {
+    display: block;
+    margin-block: 0.45rem;
   }
   .editor-choices {
     display: flex;
