@@ -377,6 +377,70 @@ async def test_home_assistant_onvif_routes_zoom_through_native_service(
     )
 
 
+async def test_reolink_clear_and_fluent_recall_the_same_device_preset(
+    hass: Any,
+) -> None:
+    """Use the loaded select options and validate them again at recall time."""
+    config_entry = MockConfigEntry(domain="reolink", data={})
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id, identifiers={("reolink", "baby")}
+    )
+    other = dr.async_get(hass).async_get_or_create(
+        config_entry_id=config_entry.entry_id, identifiers={("reolink", "porch")}
+    )
+
+    def entity(
+        domain: str, key: str, device_id: str, translation_key: str | None = None
+    ):
+        return registry.async_get_or_create(
+            domain,
+            "reolink",
+            key,
+            config_entry=config_entry,
+            device_id=device_id,
+            translation_key=translation_key,
+        )
+
+    clear = entity("camera", "baby_clear", device.id)
+    fluent = entity("camera", "baby_fluent", device.id)
+    for key in ("ptz_left", "ptz_right", "ptz_stop"):
+        entity("button", key, device.id, key)
+    select = entity("select", "baby_preset", device.id, "ptz_preset")
+    other_select = entity("select", "porch_preset", other.id, "ptz_preset")
+    hass.states.async_set(select.entity_id, "unknown", {"options": ["Cot", "Door"]})
+    hass.states.async_set(other_select.entity_id, "unknown", {"options": ["Porch"]})
+    calls: list[Any] = []
+
+    async def async_select(call: Any) -> None:
+        calls.append(call)
+
+    hass.services.async_register("select", "select_option", async_select)
+    provider = HomeAssistantPtzProvider()
+    for camera in (clear, fluent):
+        assert (await provider.async_capabilities(hass, camera.entity_id)).presets == (
+            "Cot",
+            "Door",
+        )
+
+    context = Context(user_id="preset-test-user")
+    await provider.async_recall_preset(hass, fluent.entity_id, "Cot", context)
+    assert len(calls) == 1
+    assert calls[0].data == {"entity_id": select.entity_id, "option": "Cot"}
+    assert calls[0].context is context
+
+    hass.states.async_set(select.entity_id, "unknown", {"options": ["Door"]})
+    for stale_preset in ("Cot", "Porch"):
+        with pytest.raises(HomeAssistantError, match="does not expose"):
+            await provider.async_recall_preset(
+                hass, clear.entity_id, stale_preset, context
+            )
+    hass.states.async_set(select.entity_id, "unavailable", {"options": ["Door"]})
+    assert (await provider.async_capabilities(hass, clear.entity_id)).presets == ()
+    assert len(calls) == 1
+
+
 async def test_frigate_ptz_movement_requires_runtime_capability(
     hass: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

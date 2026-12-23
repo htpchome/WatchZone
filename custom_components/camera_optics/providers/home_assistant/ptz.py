@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
+from homeassistant.components.select.const import ATTR_OPTIONS
+from homeassistant.const import ATTR_OPTION, SERVICE_SELECT_OPTION, STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -79,6 +81,10 @@ class HomeAssistantPtzProvider:
         surface = self._surface(hass, entity_id)
         if surface.kind != "frigate_service":
             self._frigate_capabilities.pop(entity_id, None)
+            if surface.kind == "buttons" and (
+                preset_select := self._reolink_preset_select(hass, entity_id)
+            ):
+                return replace(surface.capabilities, presets=preset_select[1])
             return surface.capabilities
         capabilities = (
             await async_ptz_capabilities(hass, entity_id) or PtzCapabilities()
@@ -181,8 +187,23 @@ class HomeAssistantPtzProvider:
         preset: str,
         context: Context,
     ) -> None:
-        """Recall presets only on the HA Frigate compatibility surface."""
+        """Recall one saved position through the camera's native HA surface."""
         surface = self._surface(hass, entity_id)
+        if surface.kind == "buttons" and (
+            preset_select := self._reolink_preset_select(hass, entity_id)
+        ):
+            select_entity_id, options = preset_select
+            if preset not in options:
+                raise HomeAssistantError("This camera does not expose that PTZ preset")
+            await hass.services.async_call(
+                "select",
+                SERVICE_SELECT_OPTION,
+                {ATTR_OPTION: preset},
+                blocking=True,
+                context=context,
+                target={"entity_id": select_entity_id},
+            )
+            return
         if surface.kind != "frigate_service":
             raise HomeAssistantError("PTZ presets are unavailable for this provider")
         if not hass.services.has_service("frigate", "ptz"):
@@ -194,6 +215,42 @@ class HomeAssistantPtzProvider:
             blocking=True,
             context=context,
             target={"entity_id": entity_id},
+        )
+
+    @staticmethod
+    def _reolink_preset_select(
+        hass: HomeAssistant, entity_id: str
+    ) -> tuple[str, tuple[str, ...]] | None:
+        """Read saved positions from the enabled, same-device Reolink select."""
+        registry = er.async_get(hass)
+        camera = registry.async_get(entity_id)
+        if (
+            camera is None
+            or camera.platform != "reolink"
+            or camera.device_id is None
+            or camera.config_entry_id is None
+            or not hass.services.has_service("select", SERVICE_SELECT_OPTION)
+        ):
+            return None
+        selects = [
+            entry.entity_id
+            for entry in er.async_entries_for_device(registry, camera.device_id)
+            if entry.domain == "select"
+            and entry.platform == "reolink"
+            and entry.config_entry_id == camera.config_entry_id
+            and entry.translation_key == "ptz_preset"
+            and entry.disabled_by is None
+        ]
+        if len(selects) != 1:
+            return None
+        select = hass.states.get(selects[0])
+        if select is None or select.state == STATE_UNAVAILABLE:
+            return None
+        options = select.attributes.get(ATTR_OPTIONS)
+        if not isinstance(options, (list, tuple)):
+            return None
+        return selects[0], tuple(
+            option for option in options if isinstance(option, str) and option.strip()
         )
 
     def _surface(self, hass: HomeAssistant, entity_id: str) -> _Surface:
