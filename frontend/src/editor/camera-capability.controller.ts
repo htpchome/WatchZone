@@ -21,8 +21,8 @@ import { TalkSourceResolver } from "../providers/talk-source-resolver";
 
 import {
   discoverFrigateCameras,
-  resolveFrigateCameraDefaults,
-  type FrigateCameraDefaults,
+  resolveCameraDefaults,
+  type CameraDefaults,
 } from "../providers/camera-setup-resolver";
 
 type CameraLens = "main" | "secondary";
@@ -95,7 +95,7 @@ export class CameraCapabilityController implements ReactiveController {
   public async initializeCamera(
     lens: CameraLens,
     entityId: string,
-    apply: (defaults?: Partial<FrigateCameraDefaults>) => void,
+    apply: (defaults?: Partial<CameraDefaults>) => void,
   ): Promise<void> {
     const job = {};
     this._defaults.set(lens, job);
@@ -107,12 +107,13 @@ export class CameraCapabilityController implements ReactiveController {
     try {
       const cameras = api ? await this.loadFrigateCameras() : undefined;
       if (this._defaults.get(lens) !== job) return;
-      const defaults: Partial<FrigateCameraDefaults> | undefined =
-        api && cameras?.includes(entityId)
-          ? lens === "main"
-            ? await resolveFrigateCameraDefaults(api, entityId)
-            : { connection: "frigate_go2rtc" }
-          : undefined;
+      const connection = cameras?.includes(entityId)
+        ? "frigate_go2rtc"
+        : "home_assistant";
+      const defaults: Partial<CameraDefaults> =
+        api && lens === "main"
+          ? await resolveCameraDefaults(api, entityId, connection)
+          : { connection };
       if (
         this._defaults.get(lens) === job &&
         (!api || api.identity === this._api()?.identity)
@@ -143,7 +144,11 @@ export class CameraCapabilityController implements ReactiveController {
           return [];
         const batch = await Promise.all(
           entityIds.slice(index, index + 3).map(async (entityId) => {
-            const defaults = await resolveFrigateCameraDefaults(api, entityId);
+            const defaults = await resolveCameraDefaults(
+              api,
+              entityId,
+              "frigate_go2rtc",
+            );
             this.frigateImportProgress = { completed: ++completed, total };
             this._host.requestUpdate();
             return { ...createDefaultCameraConfig(entityId), ...defaults };

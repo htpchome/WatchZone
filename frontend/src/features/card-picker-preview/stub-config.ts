@@ -6,8 +6,8 @@ import {
 } from "../../core/home-assistant";
 import {
   discoverFrigateCameras,
-  resolveFrigateCameraDefaults,
-  type FrigateCameraDefaults,
+  resolveCameraDefaults,
+  type CameraDefaults,
 } from "../../providers/camera-setup-resolver";
 
 const CAMERA_CANDIDATES = [
@@ -36,7 +36,7 @@ const LOCALIZED_CAMERA_CANDIDATES: Readonly<Record<string, readonly string[]>> =
 
 export interface CardPickerStubConfig {
   readonly cameras?: readonly (Pick<CameraConfig, "entity_id"> &
-    Partial<FrigateCameraDefaults>)[];
+    Partial<CameraDefaults>)[];
 }
 
 export async function createCardPickerStubConfig(
@@ -47,10 +47,23 @@ export async function createCardPickerStubConfig(
   if (!entityId) return {};
   const api = createHomeAssistantApi(value);
   const frigate = await discoverFrigateCameras(api);
-  const defaults = frigate?.includes(entityId)
-    ? await resolveFrigateCameraDefaults(api, entityId)
-    : undefined;
-  return { cameras: [{ entity_id: entityId, ...defaults }] };
+  const connection = frigate?.includes(entityId)
+    ? "frigate_go2rtc"
+    : "home_assistant";
+  const defaults = await resolveCameraDefaults(api, entityId, connection);
+  return {
+    cameras: [
+      connection === "frigate_go2rtc"
+        ? { entity_id: entityId, ...defaults }
+        : {
+            entity_id: entityId,
+            ...(defaults.ptz_enabled ? { ptz_enabled: true } : {}),
+            ...(defaults.two_way_talk_enabled
+              ? { two_way_talk_enabled: true }
+              : {}),
+          },
+    ],
+  };
 }
 
 export function preferredCameraEntityId(

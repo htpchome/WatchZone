@@ -107,6 +107,21 @@ describe("camera-optics-card", () => {
     ).toEqual({});
   });
 
+  it("initializes supported Home Assistant controls on the auto-picked camera", async () => {
+    const hass = createHass({ "camera.doorbell": "Doorbell" });
+    vi.mocked(hass.callWS).mockImplementation(async ({ type, provider }) => {
+      if (type === "config/entity_registry/list_for_display") {
+        return { entities: [] };
+      }
+      expect(provider).toBe("home_assistant");
+      return { supported: type === "camera_optics/ptz/capability" };
+    });
+
+    expect(await createCardPickerStubConfig(hass)).toEqual({
+      cameras: [{ entity_id: "camera.doorbell", ptz_enabled: true }],
+    });
+  });
+
   it("renders a fixed static picker preview without constructing the Stage", async () => {
     const picker = document.createElement("hui-card-picker");
     const root = picker.attachShadow({ mode: "open" });

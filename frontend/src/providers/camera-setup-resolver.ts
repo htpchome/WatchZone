@@ -1,9 +1,9 @@
-import type { CameraConfig } from "../core/config";
+import type { CameraConfig, LiveConnectionType } from "../core/config";
 import type { HomeAssistantApi } from "../core/home-assistant";
 import { PtzSourceResolver } from "./ptz-source-resolver";
 import { TalkSourceResolver } from "./talk-source-resolver";
 
-export type FrigateCameraDefaults = Pick<
+export type CameraDefaults = Pick<
   CameraConfig,
   "connection" | "ptz_enabled" | "two_way_talk_enabled"
 >;
@@ -30,11 +30,11 @@ export async function discoverFrigateCameras(
   }
 }
 
-export async function resolveFrigateCameraDefaults(
+export async function resolveCameraDefaults(
   api: HomeAssistantApi,
   entityId: string,
-): Promise<FrigateCameraDefaults> {
-  const connection = "frigate_go2rtc";
+  connection: LiveConnectionType,
+): Promise<CameraDefaults> {
   const [talk, ptz] = await Promise.all([
     talkResolver.supports(api, connection, entityId).catch(() => false),
     ptzResolver.capability(api, connection, entityId).catch(() => undefined),

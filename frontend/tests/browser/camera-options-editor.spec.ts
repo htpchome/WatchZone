@@ -389,7 +389,12 @@ test("replacing a configured camera re-detects its source and controls", async (
   await expect(update).toBeEnabled();
   await update.click();
   await host.getByText("Save", { exact: true }).click();
-  expect(await savedCameras()).toEqual([{ entity_id: "camera.ha_only" }]);
+  const homeAssistantCamera = {
+    entity_id: "camera.ha_only",
+    ptz_enabled: true,
+    two_way_talk_enabled: true,
+  };
+  expect(await savedCameras()).toEqual([homeAssistantCamera]);
 
   await editor.locator('[aria-label="Edit camera: HA Only"]').click();
   await selectCamera("camera.second");
@@ -397,14 +402,20 @@ test("replacing a configured camera re-detects its source and controls", async (
   await expect(update).toBeEnabled();
   await update.click();
   await host.getByText("Save", { exact: true }).click();
-  expect(await savedCameras()).toEqual([
-    {
-      entity_id: "camera.second",
-      connection: "frigate_go2rtc",
-      ptz_enabled: true,
-      two_way_talk_enabled: true,
-    },
-  ]);
+  const frigateCamera = {
+    entity_id: "camera.second",
+    connection: "frigate_go2rtc",
+    ptz_enabled: true,
+    two_way_talk_enabled: true,
+  };
+  expect(await savedCameras()).toEqual([frigateCamera]);
+
+  await editor.getByRole("button", { name: "Add camera", exact: true }).click();
+  await selectCamera("camera.ha_only");
+  await expect(connection).toContainText("Home Assistant");
+  await update.click();
+  await host.getByText("Save", { exact: true }).click();
+  expect(await savedCameras()).toEqual([frigateCamera, homeAssistantCamera]);
 });
 
 test("Frigate import selects unconfigured cameras and reports completed capability checks", async ({
