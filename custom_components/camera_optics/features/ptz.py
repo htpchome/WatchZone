@@ -73,6 +73,7 @@ class PtzService:
         held: Callable[[], bool] = lambda: True,
         *,
         stop_on_failed_start: bool = False,
+        release_signal: asyncio.Event | None = None,
     ) -> PtzMotion | None:
         """Skip released requests and stop an in-flight request on completion."""
         provider = self._provider(provider_id)
@@ -88,22 +89,20 @@ class PtzService:
             if self._closed or not held():
                 return None
             try:
-                started = monotonic()
-                self._record_motion(
-                    entity_id,
-                    "ptz_start_dispatched",
-                    f"PTZ {direction} sent to provider",
+                allows_pending_stop = getattr(
+                    provider, "can_stop_during_direction_start", None
                 )
-                try:
-                    await provider.async_start(
-                        self._hass, entity_id, direction, context
+                if (
+                    release_signal is not None
+                    and callable(allows_pending_stop)
+                    and allows_pending_stop(self._hass, entity_id, direction)
+                ):
+                    await self._async_start_with_release(
+                        provider, entity_id, direction, context, release_signal
                     )
-                finally:
-                    elapsed_ms = (monotonic() - started) * 1000
-                    self._record_motion(
-                        entity_id,
-                        "ptz_start_returned",
-                        f"PTZ Start returned in {elapsed_ms:.0f} ms",
+                else:
+                    await self._async_start_provider(
+                        provider, entity_id, direction, context
                     )
             except Exception:
                 # The camera may have started moving before the response failed.
@@ -117,6 +116,43 @@ class PtzService:
             motion = _ActiveMotion(context, self._generation, provider)
             self._active[entity_id] = motion
             return PtzMotion(entity_id, motion.generation)
+
+    async def _async_start_with_release(
+        self,
+        provider: PtzProvider,
+        entity_id: str,
+        direction: PtzDirection,
+        context: Context,
+        released: asyncio.Event,
+    ) -> None:
+        """Dispatch Stop on release even when the provider is still answering Start."""
+
+        async def start_if_held() -> None:
+            if not released.is_set():
+                await self._async_start_provider(
+                    provider, entity_id, direction, context
+                )
+
+        start = asyncio.create_task(start_if_held())
+        release = asyncio.create_task(released.wait())
+        try:
+            await asyncio.wait((start, release), return_when=asyncio.FIRST_COMPLETED)
+            if not start.done():
+                try:
+                    await self._async_stop_provider(provider, entity_id, context)
+                except Exception:
+                    # The owning request also sends Stop after the Start settles.
+                    self._record_motion(
+                        entity_id,
+                        "ptz_early_stop_failed",
+                        "PTZ Stop during Start failed",
+                    )
+            await start
+        finally:
+            release.cancel()
+            if not start.done():
+                start.cancel()
+            await asyncio.gather(start, release, return_exceptions=True)
 
     async def async_stop(self, motion: PtzMotion) -> None:
         """Stop only if the supplied motion still owns the camera."""
@@ -183,6 +219,26 @@ class PtzService:
                 entity_id,
                 "ptz_stop_returned",
                 f"PTZ Stop returned in {(monotonic() - started) * 1000:.0f} ms",
+            )
+
+    async def _async_start_provider(
+        self,
+        provider: PtzProvider,
+        entity_id: str,
+        direction: PtzDirection,
+        context: Context,
+    ) -> None:
+        started = monotonic()
+        self._record_motion(
+            entity_id, "ptz_start_dispatched", f"PTZ {direction} sent to provider"
+        )
+        try:
+            await provider.async_start(self._hass, entity_id, direction, context)
+        finally:
+            self._record_motion(
+                entity_id,
+                "ptz_start_returned",
+                f"PTZ Start returned in {(monotonic() - started) * 1000:.0f} ms",
             )
 
     def _record_motion(self, entity_id: str, code: str, message: str) -> None:

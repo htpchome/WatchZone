@@ -53,6 +53,25 @@ class HomeAssistantPtzProvider:
         surface = self._button_surface(registry, camera)
         return bool(surface and surface.controls and "ptz_stop" in surface.controls)
 
+    def can_stop_during_direction_start(
+        self, hass: HomeAssistant, entity_id: str, direction: PtzDirection
+    ) -> bool:
+        """Allow overlapping HA service requests only for Reolink pan/tilt."""
+        if direction not in ("down", "left", "right", "up"):
+            return False
+        registry = er.async_get(hass)
+        camera = registry.async_get(entity_id)
+        if camera is None or camera.platform != "reolink":
+            return False
+        surface = self._button_surface(registry, camera)
+        controls = surface.controls if surface and surface.controls else {}
+        for key in (_DIRECTION_KEYS[direction], "ptz_stop"):
+            control_id = controls.get(key)
+            entry = registry.async_get(control_id) if control_id else None
+            if entry is None or entry.platform != "reolink":
+                return False
+        return True
+
     async def async_capabilities(
         self, hass: HomeAssistant, entity_id: str
     ) -> PtzCapabilities:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -123,12 +124,11 @@ async def ws_ptz_move(
         return
 
     motion: PtzMotion | None = None
-    released = False
+    released = asyncio.Event()
 
     @callback
     def stop() -> None:
-        nonlocal released
-        released = True
+        released.set()
         runtime.backend_log.record(
             logging.INFO,
             "backend.ptz",
@@ -159,8 +159,9 @@ async def ws_ptz_move(
             entity_id,
             direction,
             Context(user_id=user.id),
-            lambda: not released,
+            lambda: not released.is_set(),
             stop_on_failed_start=early_ack,
+            release_signal=released if early_ack else None,
         )
     except Exception as err:
         if not early_ack:
@@ -180,7 +181,7 @@ async def ws_ptz_move(
                 entity_id,
                 sanitize_diagnostic_message(str(err)),
             )
-            if not released:
+            if not released.is_set():
                 connection.send_message(event_message(message_id, {"type": "error"}))
         return
     if motion is None:

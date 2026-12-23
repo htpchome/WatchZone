@@ -143,18 +143,25 @@ async def test_release_while_start_is_pending_stops_without_running_queued_move(
 
 
 @pytest.mark.parametrize("start_fails", [False, True])
+@pytest.mark.parametrize("pending_stop", [False, True])
 async def test_direction_subscription_accepts_stop_before_slow_camera_acknowledges(
-    hass: Any, hass_ws_client: WebSocketGenerator, start_fails: bool
+    hass: Any, hass_ws_client: WebSocketGenerator, start_fails: bool, pending_stop: bool
 ) -> None:
     """A physical Stop can be queued without waiting for the start service result."""
     assert await async_setup_component(hass, "http", {})
     assert await async_setup_component(hass, "websocket_api", {})
     ptz_api.async_register(hass)
     entered, acknowledge, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    early_stopped = asyncio.Event()
 
     class SlowPtzProvider(FakePtzProvider):
         def can_acknowledge_direction_early(self, _hass: Any, _entity_id: str) -> bool:
             return True
+
+        def can_stop_during_direction_start(
+            self, _hass: Any, _entity_id: str, _direction: str
+        ) -> bool:
+            return pending_stop
 
         async def async_start(self, *arguments: Any) -> None:
             await super().async_start(*arguments)
@@ -165,7 +172,10 @@ async def test_direction_subscription_accepts_stop_before_slow_camera_acknowledg
 
         async def async_stop(self, *arguments: Any) -> None:
             await super().async_stop(*arguments)
-            stopped.set()
+            if acknowledge.is_set():
+                stopped.set()
+            else:
+                early_stopped.set()
 
     provider = SlowPtzProvider()
     diagnostics = BackendDiagnosticLog(enabled=True)
@@ -190,14 +200,18 @@ async def test_direction_subscription_accepts_stop_before_slow_camera_acknowledg
                     {"type": "unsubscribe_events", "subscription": response["id"]}
                 )
                 assert (await client.receive_json())["success"] is True
-                assert provider.stops == []
+                if pending_stop:
+                    await early_stopped.wait()
+                    assert provider.stops == ["camera.front"]
+                else:
+                    assert provider.stops == []
                 acknowledge.set()
                 await stopped.wait()
         finally:
             acknowledge.set()
             await client.close()
 
-    assert provider.stops == ["camera.front"]
+    assert provider.stops == ["camera.front"] * (2 if pending_stop else 1)
     records = diagnostics.snapshot()["records"]
     diagnostics.close()
     assert [
@@ -205,6 +219,7 @@ async def test_direction_subscription_accepts_stop_before_slow_camera_acknowledg
     ] == [
         "ptz_start_dispatched",
         "ptz_released",
+        *(["ptz_stop_dispatched", "ptz_stop_returned"] if pending_stop else []),
         "ptz_start_returned",
         "ptz_stop_dispatched",
         "ptz_stop_returned",
@@ -241,20 +256,22 @@ async def test_ptz_service_stops_all_motion_during_unload() -> None:
     assert sorted(provider.stops) == ["camera.back", "camera.front"]
 
 
+@pytest.mark.parametrize("platform", ["example", "reolink"])
 async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
     hass: Any,
+    platform: str,
 ) -> None:
     """Generic HA button entities are sufficient; Frigate is not required."""
     entity_registry = er.async_get(hass)
-    config_entry = MockConfigEntry(domain="example", data={})
+    config_entry = MockConfigEntry(domain=platform, data={})
     config_entry.add_to_hass(hass)
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=config_entry.entry_id,
-        identifiers={("example", "front")},
+        identifiers={(platform, "front")},
     )
     camera = entity_registry.async_get_or_create(
         "camera",
-        "example",
+        platform,
         "front",
         device_id=device.id,
         suggested_object_id="front",
@@ -273,7 +290,7 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
     ):
         entry = entity_registry.async_get_or_create(
             "button",
-            "example",
+            platform,
             key,
             device_id=device.id,
             suggested_object_id=key,
@@ -290,6 +307,12 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
 
     capabilities = await provider.async_capabilities(hass, camera.entity_id)
     assert provider.can_acknowledge_direction_early(hass, camera.entity_id)
+    assert provider.can_stop_during_direction_start(hass, camera.entity_id, "left") is (
+        platform == "reolink"
+    )
+    assert not provider.can_stop_during_direction_start(
+        hass, camera.entity_id, "zoom_in"
+    )
     await provider.async_start(hass, camera.entity_id, "left", Context())
     await provider.async_stop(hass, camera.entity_id, Context())
     await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
