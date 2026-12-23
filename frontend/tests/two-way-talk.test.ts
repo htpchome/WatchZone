@@ -302,16 +302,13 @@ describe("two-way-talk component", () => {
     );
     expect(button).toBeDefined();
     if (!button) return;
-    Object.assign(button, {
-      hasPointerCapture: vi.fn(() => false),
-      releasePointerCapture: vi.fn(),
-      setPointerCapture: vi.fn(),
-    });
     const outsidePointer = vi.fn();
     document.addEventListener("pointerdown", outsidePointer);
 
     button.dispatchEvent(touchPointerEvent("pointerdown", 1));
     button.dispatchEvent(touchPointerEvent("pointerup", 1));
+    expect(start).not.toHaveBeenCalled();
+    button.click();
 
     document.removeEventListener("pointerdown", outsidePointer);
     expect(outsidePointer).not.toHaveBeenCalled();

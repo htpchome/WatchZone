@@ -440,6 +440,16 @@ export function createWebRtcTalkPeerConnection(
   let signalingPath: string | undefined;
   let unsubscribe: (() => void) | undefined;
   let rejectPending: ((error: unknown) => void) | undefined;
+  let microphone: RTCRtpTransceiver | undefined;
+
+  const addRemoteCandidate = (candidate: RTCIceCandidateInit): Promise<void> =>
+    peer.addIceCandidate(
+      candidate.candidate &&
+        candidate.sdpMid == null &&
+        (candidate.sdpMLineIndex == null || candidate.sdpMLineIndex === 0)
+        ? { ...candidate, sdpMid: microphone?.mid ?? "0" }
+        : candidate,
+    );
 
   const close = (): void => {
     if (closed) return;
@@ -483,11 +493,7 @@ export function createWebRtcTalkPeerConnection(
     };
     rejectPending = fail;
     const maybeResolve = (): void => {
-      if (
-        peer.connectionState === "connected" ||
-        peer.iceConnectionState === "connected" ||
-        peer.iceConnectionState === "completed"
-      ) {
+      if (peer.connectionState === "connected") {
         finish(() => resolve({ signalingPath, close }), true);
       }
     };
@@ -499,11 +505,11 @@ export function createWebRtcTalkPeerConnection(
     peer.oniceconnectionstatechange = () => {
       if (peer.iceConnectionState === "failed")
         fail(new Error("WebRTC ICE failed"));
-      else maybeResolve();
     };
     const sendCandidate = async (
       candidate: RTCIceCandidateInit,
     ): Promise<void> => {
+      if (closed) return;
       if (!sessionId) {
         localCandidates.push(candidate);
         return;
@@ -532,14 +538,9 @@ export function createWebRtcTalkPeerConnection(
             type: "answer",
             sdp: event.answer,
           });
-          await Promise.all(
-            remoteCandidates
-              .splice(0)
-              .map((candidate) => peer.addIceCandidate(candidate)),
-          );
+          await Promise.all(remoteCandidates.splice(0).map(addRemoteCandidate));
         } else if (event.type === "candidate") {
-          if (peer.remoteDescription)
-            await peer.addIceCandidate(event.candidate);
+          if (peer.remoteDescription) await addRemoteCandidate(event.candidate);
           else remoteCandidates.push(event.candidate);
         } else {
           fail(new Error(event.message || "Talk signaling failed"));
@@ -551,14 +552,16 @@ export function createWebRtcTalkPeerConnection(
 
     void (async () => {
       try {
-        for (const track of options.localStream.getAudioTracks()) {
-          peer.addTransceiver(track, {
-            direction: "sendonly",
-            streams: [options.localStream],
-          });
-        }
+        const [track] = options.localStream.getAudioTracks();
+        if (!track)
+          throw new Error("Microphone did not provide an audio track");
+        microphone = peer.addTransceiver(track, {
+          direction: "sendonly",
+          streams: [options.localStream],
+        });
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
+        if (closed) return;
         const offerWithCandidates = appendIceCandidates(
           offer.sdp ?? "",
           localCandidates.splice(0),

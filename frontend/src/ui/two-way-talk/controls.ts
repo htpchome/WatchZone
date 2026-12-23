@@ -19,7 +19,7 @@ import {
   mediaOverlaySurfaceStyles,
   roundButtonStyles,
 } from "../controls/overlay-control.styles";
-import { PressInteractionController } from "../press";
+import { releaseTouchFocus } from "../controls/control-interaction";
 import { TalkSoundwaveController } from "./soundwave.controller";
 import { twoWayTalkControlsStyles } from "./controls.styles";
 import { AnchoredPopoverController } from "../popover/anchored-popover.controller";
@@ -53,17 +53,6 @@ export class TwoWayTalkControls extends LitElement {
   public status: TwoWayTalkControlsStatus = "ready";
   public stopLabel = "";
 
-  private readonly _press = new PressInteractionController<TalkControlAction>(
-    this,
-    {
-      actionFor: (target) =>
-        target.dataset.talkAction as TalkControlAction | undefined,
-      start: () => undefined,
-      end: (action, cancelled) => {
-        if (!cancelled) this._dispatch(action);
-      },
-    },
-  );
   private readonly _soundwave = new TalkSoundwaveController();
   private readonly _spinner = new OwnedMotion();
   private _spinnerElement?: HTMLElement;
@@ -202,13 +191,12 @@ export class TwoWayTalkControls extends LitElement {
         aria-label=${label}
         id=${`talk-${action}`}
         ?disabled=${disabled}
-        @click=${this._preventClick}
-        @pointerdown=${this._press.handlePointerDown}
-        @pointerup=${this._press.handlePointerUp}
-        @pointercancel=${this._press.handlePointerCancel}
-        @lostpointercapture=${this._press.handlePointerCancel}
-        @keydown=${this._press.handleKeyDown}
-        @keyup=${this._press.handleKeyUp}
+        @click=${(event: MouseEvent) => {
+          event.stopPropagation();
+          this._dispatch(action);
+        }}
+        @pointerdown=${this._containPointer}
+        @pointerup=${this._releasePointer}
       >
         ${icon}${busy ? html`<span class="connecting-spinner"></span>` : nothing}</button
       >${renderControlTooltip(`talk-${action}`, label)}`;
@@ -228,8 +216,14 @@ export class TwoWayTalkControls extends LitElement {
     );
   }
 
-  private readonly _preventClick = (event: Event): void =>
-    event.preventDefault();
+  private readonly _containPointer = (event: PointerEvent): void => {
+    event.stopPropagation();
+  };
+
+  private readonly _releasePointer = (event: PointerEvent): void => {
+    event.stopPropagation();
+    releaseTouchFocus(event);
+  };
 
   static styles = [
     controlTooltipStyles,

@@ -8,13 +8,10 @@ import {
   createWebRtcTalkPeerConnection,
   type WebRtcSignalingEvent,
 } from "../../../core/webrtc-peer-connection";
+import { requestWebRtcClientConfiguration } from "../../live/webrtc-client-configuration";
 import type { TalkConnection } from "../../talk-source-resolver";
 
-interface ClientConfiguration {
-  readonly configuration: RTCConfiguration;
-}
-
-const CONNECT_TIMEOUT_MS = 8_000;
+const CONNECT_TIMEOUT_MS = 15_000;
 
 function mapEvent(
   event: import("../../../api/live-signaling").LiveOfferEvent,
@@ -51,10 +48,12 @@ export class HomeAssistantTalkProvider {
     let peer:
       Awaited<ReturnType<typeof createWebRtcTalkPeerConnection>> | undefined;
     try {
-      const client = await api.callWS<ClientConfiguration>({
-        type: "camera/webrtc/get_client_config",
-        entity_id: entityId,
-      });
+      const client = await requestWebRtcClientConfiguration(
+        api,
+        entityId,
+        signal,
+        CONNECT_TIMEOUT_MS,
+      );
       let attemptedPath: string | undefined;
       const connectAttempt = (forceStandard: boolean) =>
         createWebRtcTalkPeerConnection({

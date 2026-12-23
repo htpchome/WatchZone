@@ -99,6 +99,21 @@ describe("Home Assistant two-way-talk provider", () => {
     );
 
     expect(forceStandard).toEqual([false, true]);
+    expect(mocks.createPeer).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        configuration: {
+          iceServers: [
+            {
+              urls: [
+                "stun:stun.home-assistant.io:3478",
+                "stun:stun.home-assistant.io:80",
+              ],
+            },
+          ],
+        },
+      }),
+    );
     expect(connection.localStream).toBe(stream);
     connection.setMicrophoneMuted(true);
     expect(track.enabled).toBe(false);

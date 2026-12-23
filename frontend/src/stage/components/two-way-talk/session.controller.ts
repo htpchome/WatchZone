@@ -144,7 +144,12 @@ export class TalkSessionController implements ReactiveController {
   public async start(): Promise<void> {
     const target = this._target();
     if (!target || !this._camera?.available || !this._supported) return;
-    await ensurePersistentTalkTile();
+    try {
+      await ensurePersistentTalkTile();
+    } catch (error) {
+      this._callbacks.onFailed(error);
+      return;
+    }
     await this._manager.start(target);
     if (this._snapshot !== this._manager.snapshot) {
       this._handleSnapshot(this._manager.snapshot);
