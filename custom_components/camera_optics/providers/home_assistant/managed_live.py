@@ -37,6 +37,7 @@ class _ManagedStream:
     signaling: ModuleType
     producer_url: str
     input: CameraRelayInput
+    backchannel: bool = False
 
     @property
     def rtsp_url(self) -> str:
@@ -173,7 +174,7 @@ class HomeAssistantLiveRelay:
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
         self._streams: dict[SplitResult, _ManagedStream] = {}
-        self._routes: dict[str, CameraRelayInput] = {}
+        self._routes: dict[str, tuple[CameraRelayInput, bool]] = {}
         self._camera_slots: dict[str, CameraInputSlot] = {}
         self._resolved: WeakKeyDictionary[Camera, _ManagedStream] = WeakKeyDictionary()
         self._resolve_locks: WeakKeyDictionary[Camera, asyncio.Lock] = (
@@ -260,7 +261,12 @@ class HomeAssistantLiveRelay:
                     else None
                 )
                 camera_input = CameraRelayInput(url, slot)
-                producer_url = await self._async_input_url(name, source, camera_input)
+                backchannel = url.scheme == "rtsp" and (
+                    getattr(camera.camera_capabilities, "two_way_audio", False) is True
+                )
+                producer_url = await self._async_input_url(
+                    name, source, camera_input, backchannel=backchannel
+                )
                 stream = self._streams[url] = _ManagedStream(
                     provider,
                     name,
@@ -268,6 +274,7 @@ class HomeAssistantLiveRelay:
                     signaling,
                     producer_url,
                     camera_input,
+                    backchannel,
                 )
             elif stream.provider is not provider:
                 stream = self._streams[url] = replace(
@@ -276,7 +283,12 @@ class HomeAssistantLiveRelay:
         return stream
 
     async def _async_input_url(
-        self, name: str, source: str, camera_input: CameraRelayInput
+        self,
+        name: str,
+        source: str,
+        camera_input: CameraRelayInput,
+        *,
+        backchannel: bool,
     ) -> str:
         url = camera_input.url
         if url.scheme in ("rtmp", "rtmps"):
@@ -285,10 +297,13 @@ class HomeAssistantLiveRelay:
             authority = f"{userinfo}{separator}127.0.0.1:{port}"
             return url._replace(scheme="rtmp", netloc=authority).geturl()
         port = await self._async_port()
-        self._routes[name] = camera_input
+        self._routes[name] = (camera_input, backchannel)
         gateway = f"127.0.0.1:{port}/{name}"
         if url.scheme == "rtsp":
-            return f"{source}#transport=ws://{gateway}#timeout=10#backchannel=0"
+            return (
+                f"{source}#transport=ws://{gateway}#timeout=10"
+                f"#backchannel={int(backchannel)}"
+            )
         return f"http://{gateway}"
 
     async def _async_port(self) -> int:
@@ -311,12 +326,13 @@ class HomeAssistantLiveRelay:
     async def _async_handle(self, request: web.Request) -> web.StreamResponse:
         if (
             self._closed
-            or (camera := self._routes.get(request.match_info["name"])) is None
+            or (route := self._routes.get(request.match_info["name"])) is None
         ):
             raise web.HTTPNotFound()
-        if camera.url.scheme == "rtsp":
-            return await camera.async_rtsp(request)
-        return await camera.async_flv(request)
+        camera_input, backchannel = route
+        if camera_input.url.scheme == "rtsp":
+            return await camera_input.async_rtsp(request, allow_handoff=backchannel)
+        return await camera_input.async_flv(request)
 
     async def async_prepare_source(self, camera: Camera) -> str | None:
         """Return the registered loopback input shared with WebRTC."""
@@ -324,10 +340,14 @@ class HomeAssistantLiveRelay:
         return relay.rtsp_url if relay is not None else None
 
     async def async_prepare_signaling(
-        self, camera: Camera, send_event: SendLiveSignalingEvent
+        self, camera: Camera, send_event: SendLiveSignalingEvent, talk: bool = False
     ) -> _SignalingSession | None:
         """Share the source without opening a camera socket per viewer."""
         relay = await self._async_get_stream(camera)
+        if talk and relay is not None and not relay.backchannel:
+            raise HomeAssistantError(
+                "The shared camera input does not support two-way audio"
+            )
         return _SignalingSession(camera, relay, send_event) if relay else None
 
     async def async_close(self) -> None:

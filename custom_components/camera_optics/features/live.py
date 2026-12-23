@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 type PrepareRelaySignaling = Callable[
-    [Camera, SendLiveSignalingEvent], Awaitable[LiveSignalingSession | None]
+    [Camera, SendLiveSignalingEvent, bool], Awaitable[LiveSignalingSession | None]
 ]
 
 
@@ -145,10 +145,11 @@ class LiveSignalingService:
         if (
             session is None
             and accelerated
-            and purpose == "live"
             and self._prepare_relay_signaling is not None
         ):
-            session = await self._prepare_relay_signaling(camera, send_event)
+            session = await self._prepare_relay_signaling(
+                camera, send_event, purpose in ("talk", "talk_probe")
+            )
             if session is not None:
                 fallback_reason = None
         if session is None:

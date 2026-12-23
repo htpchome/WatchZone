@@ -289,6 +289,61 @@ async def test_home_assistant_keeps_entity_trickle_ice_acceleration() -> None:
     factory.assert_awaited_once()
 
 
+@pytest.mark.parametrize("purpose", ["talk", "talk_probe"])
+async def test_home_assistant_talk_uses_the_shared_input(purpose: str) -> None:
+    """Talk must never use native signaling after a managed relay failure."""
+    from homeassistant.components.camera.const import StreamType
+
+    providers = ProviderRegistry()
+    providers.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="home_assistant",
+            entity_platforms=frozenset(),
+            entity_signaling_acceleration=True,
+            live_source=Mock(),
+        )
+    )
+    camera = SimpleNamespace(
+        camera_capabilities=SimpleNamespace(frontend_stream_types={StreamType.WEB_RTC}),
+        async_handle_async_webrtc_offer=AsyncMock(),
+    )
+    session = SimpleNamespace(signaling_path="home_assistant:shared_input")
+    prepare = AsyncMock(side_effect=[session, HomeAssistantError("Relay unavailable")])
+    service = LiveSignalingService(
+        SimpleNamespace(),
+        providers,
+        prepare_relay_signaling=prepare,  # type: ignore[arg-type]
+    )
+    send_event = Mock()
+    with patch(
+        "homeassistant.components.camera.helper.get_camera_from_entity_id",
+        return_value=camera,
+    ):
+        created = await service.async_create(
+            "owner",
+            "camera.porch",
+            send_event,
+            connection_provider_id="home_assistant",
+            force_standard=True,
+            purpose=purpose,
+        )
+        assert created.signaling_path == "home_assistant:shared_input"
+        prepare.assert_awaited_once_with(camera, send_event, True)
+
+        with pytest.raises(HomeAssistantError, match="Relay unavailable"):
+            await service.async_create(
+                "owner",
+                "camera.porch",
+                send_event,
+                connection_provider_id="home_assistant",
+                force_standard=True,
+                purpose=purpose,
+            )
+
+    camera.async_handle_async_webrtc_offer.assert_not_called()
+
+
 async def test_talk_resolver_uses_the_registered_talk_capability() -> None:
     """Talk resolution is separate from live and remains provider-neutral."""
     registry = SimpleNamespace(

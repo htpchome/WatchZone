@@ -17,6 +17,7 @@ from aiohttp import (
 )
 
 _TIMEOUT = 5
+_RTSP_HANDOFF_TIMEOUT = 0.3
 _BUFFER_SIZE = 64 * 1024
 
 
@@ -50,6 +51,7 @@ class CameraRelayInput:
             }[url.scheme]
         )
         self._active: asyncio.Task[object] | None = None
+        self._released = asyncio.Event()
         self._server: asyncio.Server | None = None
         self._closed = False
 
@@ -59,11 +61,13 @@ class CameraRelayInput:
             raise _InputBusy()
         self._slot.active = True
         self._active = asyncio.current_task()
+        self._released.clear()
         try:
             yield
         finally:
             self._active = None
             self._slot.active = False
+            self._released.set()
 
     @asynccontextmanager
     async def _socket(
@@ -83,7 +87,9 @@ class CameraRelayInput:
             with suppress(OSError):
                 await writer.wait_closed()
 
-    async def async_rtsp(self, request: web.Request) -> web.StreamResponse:
+    async def async_rtsp(
+        self, request: web.Request, *, allow_handoff: bool = False
+    ) -> web.StreamResponse:
         """Tunnel RTSP through go2rtc without rewriting the camera URL."""
         socket = web.WebSocketResponse(protocols=("binary",), compress=False)
         if not socket.can_prepare(request).ok:
@@ -94,6 +100,11 @@ class CameraRelayInput:
             return message.data if message.type == WSMsgType.BINARY else b""
 
         try:
+            if allow_handoff and self._active is not None:
+                # go2rtc attaches the return track by closing and redialing its
+                # RTSP session. Let the old tunnel finish closing first.
+                async with asyncio.timeout(_RTSP_HANDOFF_TIMEOUT):
+                    await self._released.wait()
             async with self._lease(), self._socket() as (reader, writer):
                 await socket.prepare(request)
                 await _pipe(reader, writer, read_relay, socket.send_bytes)

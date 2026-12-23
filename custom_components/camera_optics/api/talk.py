@@ -118,6 +118,8 @@ async def ws_talk_offer(
         @callback
         def send_event(event: dict[str, object]) -> None:
             connection.send_message(event_message(msg["id"], event))
+            if event.get("type") == "error":
+                runtime.live_signaling.close(created.session_id)
 
         created = await runtime.live_signaling.async_create(
             _owner_id(connection),
@@ -155,7 +157,6 @@ async def ws_talk_offer(
     except Exception as err:
         _LOGGER.debug("Two-way-talk signaling failed: %s", err)
         send_event({"type": "error", "message": "Talk signaling failed"})
-        runtime.live_signaling.close(created.session_id)
 
 
 @websocket_command(

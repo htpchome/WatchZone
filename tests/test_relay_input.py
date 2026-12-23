@@ -69,6 +69,62 @@ async def test_stalled_input_closes_before_next_camera_connection(
 
 
 @pytest.mark.enable_socket
+async def test_talk_redial_waits_for_the_previous_rtsp_socket() -> None:
+    """A go2rtc backchannel redial can overlap cleanup, but never camera sockets."""
+    active = 0
+    peak = 0
+
+    async def camera(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        nonlocal active, peak
+        active += 1
+        peak = max(active, peak)
+        try:
+            writer.write(b"camera ready")
+            await writer.drain()
+            await reader.read()
+        finally:
+            active -= 1
+            writer.close()
+            await writer.wait_closed()
+
+    origin = await asyncio.start_server(camera, "127.0.0.1", 0)
+    port = origin.sockets[0].getsockname()[1]
+    relay = relay_input.CameraRelayInput(urlsplit(f"rtsp://127.0.0.1:{port}/origin"))
+
+    async def handle(request: web.Request) -> web.StreamResponse:
+        return await relay.async_rtsp(request, allow_handoff=True)
+
+    app = web.Application()
+    app.router.add_get("/camera", handle)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        url = f"ws://127.0.0.1:{runner.addresses[0][1]}/camera"
+        async with ClientSession() as client, asyncio.timeout(5):
+            async with client.ws_connect(url, protocols=("binary",)) as first:
+                assert await first.receive_bytes() == b"camera ready"
+                redial = asyncio.ensure_future(
+                    client.ws_connect(url, protocols=("binary",))
+                )
+                await asyncio.sleep(0.02)
+                assert not redial.done()
+                assert active == 1
+                await first.close()
+                second = await redial
+                async with second:
+                    assert await second.receive_bytes() == b"camera ready"
+                    assert peak == 1
+    finally:
+        await relay.async_close()
+        await runner.cleanup()
+        origin.close()
+        await origin.wait_closed()
+
+
+@pytest.mark.enable_socket
 async def test_different_protocols_share_camera_connection_slot() -> None:
     """An HTTP-FLV request cannot open a second connection during RTMP playback."""
     release = asyncio.Event()
