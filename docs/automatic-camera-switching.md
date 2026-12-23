@@ -41,16 +41,18 @@ appear in the list.
 
 For cameras without native activity, open **Camera Settings → Edit Camera →
 Activity Sensors**. Automatic mode uses recognized binary sensors from the same
-Home Assistant device and integration. Person and baby crying count as alerts.
-Motion, animal, vehicle, package, doorbell, and other recognized activity count
+Home Assistant device and integration. Person, baby crying, and a doorbell press
+count as alerts. Motion, animal, vehicle, package, and other recognized activity count
 as detections where the integration exposes them.
 
 Turn off **Use automatic activity sensors** to select your own **Alert sensors**
 and **Detection sensors**, including template binary sensors or sensors linked
 to another device. Leave both lists empty to disable sensor activity for that
 camera. CameraOptics reads the states Home Assistant already receives. These
-signals drive live outlines and takeover. Frigate cameras continue to use their
-normal activity and Reviews.
+signals drive live outlines and takeover. Each signal remains active for 10
+seconds after its sensor turns off. If the sensor fires again during that time,
+the same activity stays active. Frigate cameras continue to use their normal
+activity and Reviews.
 
 ## Takeover in Preview
 

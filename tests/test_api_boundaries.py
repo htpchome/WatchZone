@@ -74,7 +74,7 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     )
     hass.states.async_set(camera.entity_id, "idle")
     sensors = {}
-    for key in ("person", "cry", "visitor", "sleep"):
+    for key in ("person", "cry", "visitor", "doorbell", "motion", "sleep"):
         sensor = registry.async_get_or_create(
             "binary_sensor",
             "reolink",
@@ -98,7 +98,7 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     )
     assert (await client.receive_json())["success"]
     active = {}
-    for _ in range(3):
+    for _ in range(5):
         event = (await client.receive_json())["event"]
         assert event["phase"] == "new"
         assert event["sensor"] is True
@@ -107,7 +107,9 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     assert {sensor: severity for sensor, (_, severity) in active.items()} == {
         sensors["person"]: "alert",
         sensors["cry"]: "alert",
-        sensors["visitor"]: "detection",
+        sensors["visitor"]: "alert",
+        sensors["doorbell"]: "alert",
+        sensors["motion"]: "detection",
     }
     snapshot = (await client.receive_json())["event"]
     assert set(snapshot["sensorActiveIds"]) == {key for key, _ in active.values()}
@@ -145,6 +147,62 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     await hass.async_block_till_done()
     assert [event.classification for event in received] == ["alert", None]
     unsubscribe()
+
+
+async def test_sensor_activity_survives_brief_clear_without_losing_severity(
+    hass: HomeAssistant,
+) -> None:
+    """Keep each signal alive through a short gap and end it independently."""
+    person = "binary_sensor.person"
+    motion = "binary_sensor.motion"
+    received = []
+    unsubscribe = activity_sensors.async_subscribe_sensors(
+        hass,
+        "camera.front",
+        {person: "alert", motion: "detection"},
+        lambda _: True,
+        received.append,
+    )
+    try:
+        await hass.async_block_till_done()
+        hass.states.async_set(person, "on")
+        hass.states.async_set(motion, "on")
+        await hass.async_block_till_done()
+        assert [event.classification for event in received] == [
+            None,
+            "alert",
+            "detection",
+        ]
+        alert_id = received[1].id
+
+        with patch.object(
+            hass.loop, "call_later", wraps=hass.loop.call_later
+        ) as schedule:
+            hass.states.async_set(person, "off")
+            await hass.async_block_till_done()
+            assert len(received) == 3
+
+            hass.states.async_set(person, "on")
+            await hass.async_block_till_done()
+            assert len(received) == 3
+
+            hass.states.async_set(person, "off")
+            hass.states.async_set(motion, "off")
+            await hass.async_block_till_done()
+            assert len(received) == 3
+            held = [
+                call.args[1:] for call in schedule.call_args_list if call.args[0] == 10
+            ]
+            assert [entity_id for _, entity_id in held] == [person, person, motion]
+
+        for finish, entity_id in held[1:]:
+            finish(entity_id)
+        assert [(event.phase, event.id) for event in received[3:]] == [
+            ("end", alert_id),
+            ("end", received[2].id),
+        ]
+    finally:
+        unsubscribe()
 
 
 async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:

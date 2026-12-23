@@ -1,8 +1,9 @@
 """Use Home Assistant binary sensor state for live camera activity."""
 
+from asyncio import TimerHandle
 from collections.abc import Callable
 
-from homeassistant.const import ATTR_DEVICE_CLASS, STATE_ON
+from homeassistant.const import ATTR_DEVICE_CLASS, STATE_OFF, STATE_ON
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -20,7 +21,10 @@ from ..activity_updates import (
     ActivityUpdateUnsubscribe,
 )
 
-_ALERT_KEYS = frozenset({"person", "human_shape_detection", "cry", "baby_crying"})
+_CLEAR_HOLD_SECONDS = 10
+_ALERT_KEYS = frozenset(
+    {"person", "human_shape_detection", "cry", "baby_crying", "visitor", "doorbell"}
+)
 _ACTIVITY_DEVICE_CLASSES = frozenset({"motion", "occupancy", "sound", "tamper"})
 _DETECTION_KEYS = frozenset(
     {
@@ -32,8 +36,6 @@ _DETECTION_KEYS = frozenset(
         "pet",
         "animal",
         "package",
-        "visitor",
-        "doorbell",
         "tamper",
         "forgotten_item",
         "taken_item",
@@ -96,39 +98,51 @@ def async_subscribe_sensors(
         if can_read(entity_id)
     }
     active: dict[str, str] = {}
+    pending_ends: dict[str, TimerHandle] = {}
+
+    def cancel_end(entity_id: str) -> None:
+        if (timer := pending_ends.pop(entity_id, None)) is not None:
+            timer.cancel()
+
+    def end(entity_id: str) -> None:
+        cancel_end(entity_id)
+        if (signal_id := active.pop(entity_id, None)) is not None:
+            receive(
+                ActivityUpdateNotification(
+                    camera_id, "reviews", id=signal_id, phase="end", sensor=True
+                )
+            )
 
     def update(entity_id: str, state: State | None) -> None:
-        previous = active.get(entity_id)
-        current = (
-            f"{entity_id}:{state.last_changed.isoformat()}"
-            if state is not None and state.state == STATE_ON and can_read(entity_id)
-            else None
-        )
-        if previous == current:
+        if state is None or not can_read(entity_id):
+            end(entity_id)
             return
-        if previous is not None:
-            active.pop(entity_id)
-            receive(
-                ActivityUpdateNotification(
-                    camera_id,
-                    "reviews",
-                    id=previous,
-                    phase="end",
-                    sensor=True,
+
+        if state.state == STATE_OFF:
+            if entity_id in active and entity_id not in pending_ends:
+                pending_ends[entity_id] = hass.loop.call_later(
+                    _CLEAR_HOLD_SECONDS, end, entity_id
                 )
+            return
+        if state.state != STATE_ON:
+            end(entity_id)
+            return
+
+        cancel_end(entity_id)
+        if entity_id in active:
+            return
+        signal_id = f"{entity_id}:{state.last_changed.isoformat()}"
+        active[entity_id] = signal_id
+        receive(
+            ActivityUpdateNotification(
+                camera_id,
+                "reviews",
+                classification=authorized[entity_id],
+                id=signal_id,
+                phase="new",
+                sensor=True,
             )
-        if current is not None:
-            active[entity_id] = current
-            receive(
-                ActivityUpdateNotification(
-                    camera_id,
-                    "reviews",
-                    classification=authorized[entity_id],
-                    id=current,
-                    phase="new",
-                    sensor=True,
-                )
-            )
+        )
 
     @callback
     def changed(event: Event[EventStateChangedData]) -> None:
@@ -159,5 +173,8 @@ def async_subscribe_sensors(
         replay.cancel()
         if unlisten is not None:
             unlisten()
+        for timer in pending_ends.values():
+            timer.cancel()
+        pending_ends.clear()
 
     return release
