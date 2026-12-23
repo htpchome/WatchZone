@@ -69,6 +69,77 @@ async def test_stalled_input_closes_before_next_camera_connection(
 
 
 @pytest.mark.enable_socket
+@pytest.mark.parametrize("recovers", [True, False])
+async def test_tolerant_rtsp_input_distinguishes_recovery_from_timeout(
+    monkeypatch: pytest.MonkeyPatch, recovers: bool
+) -> None:
+    """A recoverable gap keeps its socket; a silent camera is released on deadline."""
+    monkeypatch.setattr(relay_input, "_TIMEOUT", 0.05)
+    monkeypatch.setattr(relay_input, "RTSP_PRODUCER_TIMEOUT", 0.25)
+    resume, idle = asyncio.Event(), asyncio.Event()
+    accepted = 0
+    codes: list[str] = []
+
+    def report(code: str, _message: str) -> None:
+        codes.append(code)
+        if code == "rtsp_input_idle":
+            idle.set()
+
+    async def camera(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        nonlocal accepted
+        accepted += 1
+        try:
+            writer.write(b"first")
+            await writer.drain()
+            await resume.wait()
+            if recovers:
+                writer.write(b"resumed")
+                await writer.drain()
+            await reader.read()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    origin = await asyncio.start_server(camera, "127.0.0.1", 0)
+    port = origin.sockets[0].getsockname()[1]
+    relay = relay_input.CameraRelayInput(
+        urlsplit(f"rtsp://127.0.0.1:{port}/origin"),
+        tolerate_rtsp_gaps=True,
+        report=report,
+    )
+    app = web.Application()
+    app.router.add_get("/camera", relay.async_rtsp)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        url = f"ws://127.0.0.1:{runner.addresses[0][1]}/camera"
+        async with (
+            ClientSession() as client,
+            asyncio.timeout(5),
+            client.ws_connect(url, protocols=("binary",)) as socket,
+        ):
+            assert await socket.receive_bytes() == b"first"
+            await idle.wait()
+            if recovers:
+                resume.set()
+                assert await socket.receive_bytes() == b"resumed"
+                assert codes[:2] == ["rtsp_input_idle", "rtsp_input_resumed"]
+            else:
+                await socket.receive()
+                assert codes == ["rtsp_input_idle", "rtsp_input_timeout"]
+            assert accepted == 1
+    finally:
+        resume.set()
+        await relay.async_close()
+        await runner.cleanup()
+        origin.close()
+        await origin.wait_closed()
+
+
+@pytest.mark.enable_socket
 async def test_talk_redial_waits_for_the_previous_rtsp_socket() -> None:
     """A go2rtc backchannel redial can overlap cleanup, but never camera sockets."""
     active = 0

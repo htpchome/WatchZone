@@ -229,7 +229,7 @@ async def async_setup_entry(
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
     backend_log = BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry))
-    live_relay = HomeAssistantLiveRelay(hass)
+    live_relay = HomeAssistantLiveRelay(hass, diagnostics=backend_log)
     hls_prewarm = HlsPrewarmService(
         hass,
         diagnostics=backend_log,

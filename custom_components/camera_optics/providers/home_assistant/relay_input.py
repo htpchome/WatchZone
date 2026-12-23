@@ -17,6 +17,7 @@ from aiohttp import (
 )
 
 _TIMEOUT = 5
+RTSP_PRODUCER_TIMEOUT = 10
 _RTSP_HANDOFF_TIMEOUT = 0.3
 _BUFFER_SIZE = 64 * 1024
 
@@ -35,9 +36,18 @@ class CameraInputSlot:
 class CameraRelayInput:
     """Own one upstream connection, including startup and teardown."""
 
-    def __init__(self, url: SplitResult, slot: CameraInputSlot | None = None) -> None:
+    def __init__(
+        self,
+        url: SplitResult,
+        slot: CameraInputSlot | None = None,
+        *,
+        tolerate_rtsp_gaps: bool = False,
+        report: Callable[[str, str], None] | None = None,
+    ) -> None:
         assert url.hostname
         self.url = url
+        self._tolerate_rtsp_gaps = tolerate_rtsp_gaps
+        self._report = report
         self._slot = slot or CameraInputSlot()
         self._host = url.hostname
         self._port = (
@@ -107,7 +117,14 @@ class CameraRelayInput:
                     await self._released.wait()
             async with self._lease(), self._socket() as (reader, writer):
                 await socket.prepare(request)
-                await _pipe(reader, writer, read_relay, socket.send_bytes)
+                await _pipe(
+                    reader,
+                    writer,
+                    read_relay,
+                    socket.send_bytes,
+                    keep_rtsp_on_gap=self._tolerate_rtsp_gaps,
+                    report=self._report,
+                )
         except _InputBusy, OSError, TimeoutError:
             if not socket.prepared:
                 raise web.HTTPServiceUnavailable() from None
@@ -197,12 +214,37 @@ async def _pipe(
     downstream: asyncio.StreamWriter,
     read: Callable[[], Awaitable[bytes]],
     send: Callable[[bytes], Awaitable[None]],
+    *,
+    keep_rtsp_on_gap: bool = False,
+    report: Callable[[str, str], None] | None = None,
 ) -> None:
     async def to_relay() -> None:
         while True:
-            async with asyncio.timeout(_TIMEOUT):
-                chunk = await upstream.read(_BUFFER_SIZE)
+            try:
+                async with asyncio.timeout(_TIMEOUT):
+                    chunk = await upstream.read(_BUFFER_SIZE)
+            except TimeoutError:
+                if not keep_rtsp_on_gap:
+                    raise
+                if report is not None:
+                    report(
+                        "rtsp_input_idle",
+                        f"No data received from the camera for {_TIMEOUT:g} seconds",
+                    )
+                try:
+                    async with asyncio.timeout(RTSP_PRODUCER_TIMEOUT - _TIMEOUT):
+                        chunk = await upstream.read(_BUFFER_SIZE)
+                except TimeoutError:
+                    if report is not None:
+                        report("rtsp_input_timeout", "Camera input timed out")
+                    raise
+                if chunk and report is not None:
+                    report(
+                        "rtsp_input_resumed", "Camera data resumed on the same socket"
+                    )
             if not chunk:
+                if report is not None:
+                    report("rtsp_input_eof", "Camera closed the RTSP input")
                 return
             async with asyncio.timeout(_TIMEOUT):
                 await send(chunk)
@@ -212,6 +254,8 @@ async def _pipe(
             downstream.write(chunk)
             async with asyncio.timeout(_TIMEOUT):
                 await downstream.drain()
+        if report is not None:
+            report("rtsp_relay_closed", "go2rtc closed its side of the RTSP tunnel")
 
     tasks = (asyncio.create_task(to_relay()), asyncio.create_task(to_camera()))
     try:

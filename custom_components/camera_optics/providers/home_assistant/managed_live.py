@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import deque
 from dataclasses import dataclass, replace
 from secrets import token_hex
@@ -16,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.importlib import async_import_module
 
 from ...const import DOMAIN
-from .relay_input import CameraInputSlot, CameraRelayInput
+from .relay_input import RTSP_PRODUCER_TIMEOUT, CameraInputSlot, CameraRelayInput
 
 _SIGNALING_TIMEOUT = 8
 _LOOPBACK_RTSP = "rtsp://127.0.0.1:18554"
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from webrtc_models import RTCIceCandidateInit
 
+    from ...backend_log import BackendDiagnosticLog
     from ..live import SendLiveSignalingEvent
 
 
@@ -171,8 +173,11 @@ class _SignalingSession:
 class HomeAssistantLiveRelay:
     """Prepare camera inputs only when live playback or prewarming needs them."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(
+        self, hass: HomeAssistant, *, diagnostics: BackendDiagnosticLog | None = None
+    ) -> None:
         self._hass = hass
+        self._diagnostics = diagnostics
         self._streams: dict[SplitResult, _ManagedStream] = {}
         self._routes: dict[str, tuple[CameraRelayInput, bool]] = {}
         self._camera_slots: dict[str, CameraInputSlot] = {}
@@ -260,7 +265,26 @@ class HomeAssistantLiveRelay:
                     if entry is not None and entry.device_id is not None
                     else None
                 )
-                camera_input = CameraRelayInput(url, slot)
+                reolink_rtsp = (
+                    url.scheme == "rtsp" and camera.platform.platform_name == "reolink"
+                )
+                entity_id = camera.entity_id
+
+                def report(code: str, message: str) -> None:
+                    if self._diagnostics is not None and self._diagnostics.enabled:
+                        self._diagnostics.record(
+                            logging.INFO,
+                            "backend.live",
+                            code,
+                            f"{message} · {entity_id}",
+                        )
+
+                camera_input = CameraRelayInput(
+                    url,
+                    slot,
+                    tolerate_rtsp_gaps=reolink_rtsp,
+                    report=report if reolink_rtsp else None,
+                )
                 backchannel = url.scheme == "rtsp" and (
                     getattr(camera.camera_capabilities, "two_way_audio", False) is True
                 )
@@ -301,7 +325,7 @@ class HomeAssistantLiveRelay:
         gateway = f"127.0.0.1:{port}/{name}"
         if url.scheme == "rtsp":
             return (
-                f"{source}#transport=ws://{gateway}#timeout=10"
+                f"{source}#transport=ws://{gateway}#timeout={RTSP_PRODUCER_TIMEOUT}"
                 f"#backchannel={int(backchannel)}"
             )
         return f"http://{gateway}"
