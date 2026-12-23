@@ -97,6 +97,9 @@ from .providers.frigate.recordings import recordings as frigate_recordings
 from .providers.frigate.reviews import reviews as frigate_reviews
 from .providers.frigate.source import live_source as frigate_live_source
 from .providers.frigate.system_info import system_info as frigate_system_info
+from .providers.home_assistant import (
+    activity_sensors as home_assistant_activity_sensors,
+)
 from .providers.home_assistant.live_connection import (
     live_source as home_assistant_live_source,
 )
@@ -374,6 +377,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             provider_id="home_assistant",
             entity_platforms=frozenset(),
             entity_signaling_acceleration=True,
+            activity_sensors=home_assistant_activity_sensors,
             live_source=home_assistant_live_source,
             ptz=home_assistant_ptz,
             talk_capability=home_assistant_talk_capability,

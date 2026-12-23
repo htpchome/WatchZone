@@ -827,6 +827,11 @@ export class CardEditor extends LitElement {
           ) ?? nothing)
         : nothing;
     return this._cameraDialogs.renderCameraDialog({
+      onActivitySensorsChange: (activity_sensors) => {
+        if (!this._cameraDraft) return;
+        this._cameraDraft = { ...this._cameraDraft, activity_sensors };
+        this.requestUpdate();
+      },
       onElementsOpen: (event: Event) => {
         if ((event as CustomEvent<AccordionToggleDetail>).detail?.open)
           this._loadElements();
@@ -1373,6 +1378,7 @@ export class CardEditor extends LitElement {
     this._cameraDraft = {
       ...this._cameraDraft,
       entity_id: value,
+      activity_sensors: settings.activity_sensors,
       connection: settings.connection,
       frigate_fallback: settings.frigate_fallback,
       frigate_stream: settings.frigate_stream,

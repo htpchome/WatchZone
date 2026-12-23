@@ -21,10 +21,17 @@ from homeassistant.helpers import config_validation as cv
 
 from ..const import DOMAIN
 from ..features.activity_updates import ActivityUpdatesUnsupported
-from ..providers.activity_updates import ActivityUpdateNotification
+from ..providers.activity_updates import (
+    ActivitySensorBindings,
+    ActivityUpdateNotification,
+)
 from ..providers.live import ProviderPreparationError
 from . import runtime_from_hass, send_api_error
 from .recorded_media import sign_activity_media_images
+
+_SENSOR_IDS = vol.All(
+    [vol.All(cv.entity_id, vol.Match(r"^binary_sensor\."))], vol.Length(max=64)
+)
 
 
 @websocket_command(
@@ -32,6 +39,15 @@ from .recorded_media import sign_activity_media_images
         vol.Required("type"): f"{DOMAIN}/activity/subscribe",
         vol.Required("entity_id"): cv.entity_id,
         vol.Required("kind"): vol.In(("events", "reviews")),
+        vol.Optional("sensors"): vol.Any(
+            True,
+            vol.Schema(
+                {
+                    vol.Optional("alerts", default=list): _SENSOR_IDS,
+                    vol.Optional("detections", default=list): _SENSOR_IDS,
+                }
+            ),
+        ),
     }
 )
 @async_response
@@ -43,12 +59,12 @@ async def ws_activity_subscribe(
     """Subscribe to normalized activity for one authorized camera."""
     entity_id = msg["entity_id"]
 
-    def can_read_camera() -> bool:
+    def can_read(target: str) -> bool:
         return connection.user is not None and connection.user.permissions.check_entity(
-            entity_id, POLICY_READ
+            target, POLICY_READ
         )
 
-    if not can_read_camera():
+    if not can_read(entity_id):
         connection.send_error(
             msg["id"], "activity_forbidden", "Camera access is not permitted"
         )
@@ -56,7 +72,7 @@ async def ws_activity_subscribe(
 
     @callback
     def send_now(notification: ActivityUpdateNotification) -> None:
-        if not can_read_camera():
+        if not can_read(entity_id):
             return
         payload: dict[str, object] = {
             "cameraName": notification.camera_name,
@@ -68,6 +84,10 @@ async def ws_activity_subscribe(
             payload["id"] = notification.id
         if notification.phase is not None:
             payload["phase"] = notification.phase
+        if notification.sensor:
+            payload["sensor"] = True
+        if notification.sensor_active_ids is not None:
+            payload["sensorActiveIds"] = notification.sensor_active_ids
         if notification.review is not None:
             payload["review"] = sign_activity_media_images(
                 hass, asdict(notification.review), connection.refresh_token_id
@@ -97,7 +117,7 @@ async def ws_activity_subscribe(
         if not notification.runtime_changed:
             send_now(notification)
             return
-        if not can_read_camera():
+        if not can_read(entity_id):
             return
         pending[notification.id or notification.camera_name] = notification
         if forward_task is None:
@@ -105,9 +125,23 @@ async def ws_activity_subscribe(
 
     try:
         runtime = runtime_from_hass(hass)
-        unsubscribe = await runtime.activity_updates.async_subscribe(
-            entity_id, msg["kind"], send
-        )
+        unsubscribe = None
+        if (
+            (sensors := msg.get("sensors")) is not None
+            and msg["kind"] == "reviews"
+            and entity_id.startswith("camera.")
+        ):
+            bindings: ActivitySensorBindings | None = None
+            if isinstance(sensors, dict):
+                bindings = dict.fromkeys(sensors["detections"], "detection")
+                bindings.update(dict.fromkeys(sensors["alerts"], "alert"))
+            unsubscribe = runtime.activity_updates.async_subscribe_sensors(
+                entity_id, bindings, can_read, send
+            )
+        if unsubscribe is None:
+            unsubscribe = await runtime.activity_updates.async_subscribe(
+                entity_id, msg["kind"], send
+            )
     except ActivityUpdatesUnsupported as err:
         connection.send_error(msg["id"], "activity_unsupported", str(err))
         return

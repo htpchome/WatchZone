@@ -114,6 +114,11 @@ export class CameraPreviewModule extends LitElement {
     () => ({
       api: this.api,
       entityIds: this.config.cameras.map((camera) => camera.entity_id),
+      sensorsByEntity: new Map(
+        this.config.cameras.flatMap(({ entity_id, activity_sensors }) =>
+          activity_sensors ? [[entity_id, activity_sensors] as const] : [],
+        ),
+      ),
       highlightMode: "both",
       takeoverMode: this.config.alert_detection_takeover,
       startTakeoverEnabled: this.config.start_alert_takeover_on,

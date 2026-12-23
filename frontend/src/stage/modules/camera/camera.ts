@@ -25,6 +25,7 @@ import type { CameraSelectionContext } from "../../camera-selection-context";
 import type {
   ActivityHighlightMode,
   AlertTakeoverMode,
+  CameraActivitySensors,
   FrigateFallbackTransport,
   LiveConnectionType,
   SlideAdvanceSeconds,
@@ -65,6 +66,7 @@ import { VisibilityMotion } from "../../../ui/motion";
 export type CameraShadowStyle = "medium" | "none" | "small";
 
 export interface CameraItemConfig {
+  readonly activitySensors?: CameraActivitySensors;
   readonly homeAssistantElements?: unknown;
   readonly available: boolean;
   readonly connection: LiveConnectionType;
@@ -170,6 +172,11 @@ export class CameraModule extends LitElement {
       activeEntityId: this._activeEntityId,
       api: this.api,
       entityIds: this.cameras.map(({ entityId }) => entityId),
+      sensorsByEntity: new Map(
+        this.cameras.flatMap(({ entityId, activitySensors }) =>
+          activitySensors ? [[entityId, activitySensors] as const] : [],
+        ),
+      ),
       highlightMode: this.activityHighlightMode,
       onTakeover: this._takeoverEntity,
       onTakeoverEnd: () => this._slideshow.resumeAfterTakeover(),

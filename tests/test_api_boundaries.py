@@ -12,8 +12,14 @@ import pytest
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import CLIENT_ID, MockUser
+from pytest_homeassistant_custom_component.common import (
+    CLIENT_ID,
+    MockConfigEntry,
+    MockUser,
+)
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
@@ -26,7 +32,10 @@ from custom_components.camera_optics import async_setup
 from custom_components.camera_optics.api.recorded_media import (
     sign_activity_media_images,
 )
-from custom_components.camera_optics.extensions import ProviderRegistry
+from custom_components.camera_optics.extensions import (
+    ProviderRegistry,
+    get_provider_registry,
+)
 from custom_components.camera_optics.features.activity_updates import (
     ActivityUpdatesService,
 )
@@ -35,8 +44,107 @@ from custom_components.camera_optics.features.camera_runtime import (
 )
 from custom_components.camera_optics.features.exports import ExportItem
 from custom_components.camera_optics.features.reviews import ReviewsService
+from custom_components.camera_optics.providers.home_assistant import activity_sensors
 from custom_components.camera_optics.providers.media import RecordedMediaResource
 from custom_components.camera_optics.providers.recordings import RecordingTimelineWindow
+
+
+async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sensor activity uses the real WS schema and preserves each active signal."""
+    await _async_setup_api(hass, tmp_path)
+    service = ActivityUpdatesService(hass, get_provider_registry(hass))
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.activity_updates.runtime_from_hass",
+        lambda _: SimpleNamespace(activity_updates=service),
+    )
+    config = MockConfigEntry(domain="reolink")
+    config.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=config.entry_id, identifiers={("reolink", "front")}
+    )
+    registry = er.async_get(hass)
+    camera = registry.async_get_or_create(
+        "camera", "reolink", "fluent", config_entry=config, device_id=device.id
+    )
+    hass.states.async_set(camera.entity_id, "idle")
+    sensors = {}
+    for key in ("person", "cry", "visitor", "sleep"):
+        sensor = registry.async_get_or_create(
+            "binary_sensor",
+            "reolink",
+            key,
+            config_entry=config,
+            device_id=device.id,
+            translation_key=key,
+            suggested_object_id=f"renamed_{key}",
+        )
+        sensors[key] = sensor.entity_id
+        hass.states.async_set(sensor.entity_id, "on")
+
+    client = await hass_ws_client()
+    await client.send_json_auto_id(
+        {
+            "type": "camera_optics/activity/subscribe",
+            "entity_id": camera.entity_id,
+            "kind": "reviews",
+            "sensors": True,
+        }
+    )
+    assert (await client.receive_json())["success"]
+    active = {}
+    for _ in range(3):
+        event = (await client.receive_json())["event"]
+        assert event["phase"] == "new"
+        assert event["sensor"] is True
+        assert "review" not in event
+        active[event["id"].split(":")[0]] = (event["id"], event["classification"])
+    assert {sensor: severity for sensor, (_, severity) in active.items()} == {
+        sensors["person"]: "alert",
+        sensors["cry"]: "alert",
+        sensors["visitor"]: "detection",
+    }
+    snapshot = (await client.receive_json())["event"]
+    assert set(snapshot["sensorActiveIds"]) == {key for key, _ in active.values()}
+
+    hass.states.async_set(sensors["cry"], "unavailable")
+    ended = (await client.receive_json())["event"]
+    assert ended["phase"] == "end"
+    assert ended["id"] == active[sensors["cry"]][0]
+    hass.states.async_set(sensors["cry"], "on")
+    assert (await client.receive_json())["event"]["id"] != ended["id"]
+
+    await client.send_json_auto_id(
+        {
+            "type": "camera_optics/activity/subscribe",
+            "entity_id": camera.entity_id,
+            "kind": "reviews",
+            "sensors": {"alerts": [sensors["visitor"]]},
+        }
+    )
+    assert (await client.receive_json())["success"]
+    manual = (await client.receive_json())["event"]
+    assert manual["classification"] == "alert"
+    assert manual["id"].startswith(f"{sensors['visitor']}:")
+    assert (await client.receive_json())["event"]["sensorActiveIds"] == [manual["id"]]
+    await client.close()
+
+    received = []
+    unsubscribe = activity_sensors.async_subscribe_sensors(
+        hass,
+        camera.entity_id,
+        {sensors["visitor"]: "alert", sensors["person"]: "detection"},
+        lambda entity_id: entity_id == sensors["visitor"],
+        received.append,
+    )
+    await hass.async_block_till_done()
+    assert [event.classification for event in received] == ["alert", None]
+    unsubscribe()
 
 
 async def _async_setup_api(hass: HomeAssistant, tmp_path: Path) -> None:

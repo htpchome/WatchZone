@@ -309,6 +309,7 @@ function validateCameraItem(
         ? "frigate_go2rtc"
         : "home_assistant",
     entityId: source.entityId,
+    activitySensors: source.activitySensors,
     homeAssistantElements: source.homeAssistantElements,
     frigateFallback: source.frigateFallback === "hls" ? "hls" : "mse",
     frigateStream: source.frigateStream,

@@ -25,10 +25,27 @@ class ActivityUpdateNotification:
     phase: ActivityUpdatePhase | None = None
     review: ReviewItem | None = None
     runtime_changed: bool = False
+    sensor: bool = False
+    sensor_active_ids: tuple[str, ...] | None = None
 
 
 ActivityUpdateCallback = Callable[[ActivityUpdateNotification], None]
 ActivityUpdateUnsubscribe = Callable[[], None]
+ActivitySensorBindings = dict[str, ReviewClassification]
+
+
+class ActivitySensorProvider(Protocol):
+    """Live activity from Home Assistant binary sensor state."""
+
+    def async_subscribe_sensors(
+        self,
+        hass: HomeAssistant,
+        camera_id: str,
+        bindings: ActivitySensorBindings | None,
+        can_read: Callable[[str], bool],
+        receive: ActivityUpdateCallback,
+    ) -> ActivityUpdateUnsubscribe:
+        """Subscribe to authorized sensors, resolving automatic bindings if omitted."""
 
 
 class ActivityUpdatesProvider(Protocol):

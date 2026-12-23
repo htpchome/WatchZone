@@ -10,6 +10,7 @@ import type {
   FrigateFallbackTransport,
   HomeAssistantActionConfig,
   LiveConnectionType,
+  CameraActivitySensors,
   MinimalCameraMenuPosition,
 } from "../../../core/config";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
@@ -67,6 +68,7 @@ import { MinimalLiveDialogController } from "./minimal-live-dialog.controller";
 import { MediaOverlayVisibilityController } from "../../../ui/media-overlay/visibility.controller";
 
 interface MinimalCameraConfig {
+  readonly activitySensors?: CameraActivitySensors;
   readonly connection: LiveConnectionType;
   readonly entityId: string;
   readonly homeAssistantElements?: unknown;
@@ -252,6 +254,7 @@ export class CameraMinimalModule extends LitElement {
       camera?.entityId,
       this.activityHighlightMode,
       this.liveMode !== "always",
+      camera?.activitySensors,
     );
     const live = this._liveRequested;
     this._audio.configure(

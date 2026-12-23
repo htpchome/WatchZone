@@ -14706,7 +14706,7 @@ test("camera editor configures lights and confirms accessible removal", async ({
 
   const cameraDialog = editor.locator(".camera-editor-dialog");
   const items = editor.locator(".camera-dialog-accordion > wzc-accordion-item");
-  await expect(items).toHaveCount(6);
+  await expect(items).toHaveCount(7);
   expect(
     await items.evaluateAll((elements) =>
       elements.map((element) =>
@@ -14719,6 +14719,7 @@ test("camera editor configures lights and confirms accessible removal", async ({
     "Second Lens",
     "Lights",
     "Options and Controls",
+    "Activity Sensors",
     "Home Assistant Elements",
   ]);
   await expect(items.nth(0).locator("details")).toHaveAttribute("open", "");

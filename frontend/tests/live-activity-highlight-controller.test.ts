@@ -29,6 +29,47 @@ describe("live activity highlight controller", () => {
     vi.useRealTimers();
   });
 
+  it("restores the previous camera after a sensor clears during a reconnect", async () => {
+    let notify:
+      ((notification: ActivityUpdateNotification) => void) | undefined;
+    mocks.subscribe.mockImplementation(
+      async (_api, _entityId, _kind, callback: typeof notify) => {
+        notify = callback;
+        return () => undefined;
+      },
+    );
+    const callWS = vi.fn();
+    const onTakeover = vi.fn();
+    const controller = new LiveActivityHighlightController(
+      new TestHost(),
+      () => ({
+        activeEntityId: "camera.previous",
+        api: { identity: {}, callWS } as unknown as HomeAssistantApi,
+        entityIds: ["camera.front"],
+        highlightMode: "both",
+        onTakeover,
+        startTakeoverEnabled: true,
+        takeoverMode: "alerts",
+      }),
+    );
+    controller.hostConnected();
+    const message = { cameraName: "front", topic: "reviews" } as const;
+    notify?.({
+      ...message,
+      id: "sensor-alert",
+      sensor: true,
+      phase: "new",
+      classification: "alert",
+    });
+    expect(onTakeover).toHaveBeenLastCalledWith("camera.front");
+    expect(controller.reviewsFor("camera.front")).toEqual([]);
+    notify?.({ ...message, sensorActiveIds: [] });
+    expect(onTakeover).toHaveBeenLastCalledWith("camera.previous");
+    expect(controller.hasActivity("camera.front")).toBe(false);
+    expect(callWS).not.toHaveBeenCalled();
+    controller.hostDisconnected();
+  });
+
   it("queries overlapping classifications without coupling live policy to outline priority", async () => {
     let notify:
       ((notification: ActivityUpdateNotification) => void) | undefined;
@@ -122,6 +163,7 @@ describe("live activity highlight controller", () => {
       "camera.front",
       "reviews",
       expect.any(Function),
+      true,
     );
 
     notify?.({

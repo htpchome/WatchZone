@@ -406,6 +406,43 @@ test("Preview live policies handle overlapping activity independently from highl
     .toBe(true);
 });
 
+test("Home Assistant sensor activity opens a camera and returns to Preview", async ({
+  page,
+}) => {
+  await installPreview(page, 1100);
+  const preview = page.locator("wzc-camera-preview");
+  await preview
+    .getByRole("button", { name: "Turn alert takeover on", exact: true })
+    .click();
+  const publish = (phase: "new" | "end") =>
+    page.evaluate((phase) => {
+      const { activity } = (
+        window as unknown as {
+          previewFixture: {
+            activity: Map<string, (notification: unknown) => void>;
+          };
+        }
+      ).previewFixture;
+      activity.get("camera.preview_3:reviews")?.({
+        cameraName: "preview_3",
+        classification: "alert",
+        id: "binary_sensor.person:activation",
+        phase,
+        sensor: true,
+        topic: "reviews",
+      });
+    }, phase);
+  await publish("new");
+  await expect(page.locator("wzc-camera .camera-carousel")).toHaveClass(
+    /\bactivity-alert\b/,
+  );
+  await expect(
+    page.locator('wzc-camera-navigation button[data-value="camera.preview_3"]'),
+  ).toHaveAttribute("aria-selected", "true");
+  await publish("end");
+  await expect(preview).toBeVisible();
+});
+
 test("Preview and focused Camera share outline and takeover settings", async ({
   page,
 }) => {

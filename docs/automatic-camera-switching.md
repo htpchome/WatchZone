@@ -37,6 +37,21 @@ is enabled.
 in Live Camera and Preview. The Review list filter only changes which items
 appear in the list.
 
+## Home Assistant activity sensors
+
+For cameras without native activity, open **Camera Settings → Edit Camera →
+Activity Sensors**. Automatic mode uses recognized binary sensors from the same
+Home Assistant device and integration. Person and baby crying count as alerts.
+Motion, animal, vehicle, package, doorbell, and other recognized activity count
+as detections where the integration exposes them.
+
+Turn off **Use automatic activity sensors** to select your own **Alert sensors**
+and **Detection sensors**, including template binary sensors or sensors linked
+to another device. Leave both lists empty to disable sensor activity for that
+camera. CameraOptics reads the states Home Assistant already receives. These
+signals drive live outlines and takeover. Frigate cameras continue to use their
+normal activity and Reviews.
+
 ## Takeover in Preview
 
 Preview uses the same takeover and startup settings as Live Camera.

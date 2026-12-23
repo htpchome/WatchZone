@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from asyncio import Lock, Task, TimerHandle
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from time import time
 from typing import Final
@@ -17,6 +18,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from ..backend_log import sanitize_diagnostic_message
 from ..extensions import ProviderRegistry
 from ..providers.activity_updates import (
+    ActivitySensorBindings,
     ActivityUpdateCallback,
     ActivityUpdateKind,
     ActivityUpdateNotification,
@@ -59,6 +61,24 @@ class ActivityUpdatesService:
         self._providers = providers
         self._channels: dict[tuple[str, ActivityUpdateKind], _ActivityChannel] = {}
         self._lock = Lock()
+
+    def async_subscribe_sensors(
+        self,
+        entity_id: str,
+        bindings: ActivitySensorBindings | None,
+        can_read: Callable[[str], bool],
+        callback: ActivityUpdateCallback,
+    ) -> ActivityUpdateUnsubscribe | None:
+        """Use Home Assistant sensors for cameras without native activity."""
+        entry = er.async_get(self._hass).async_get(entity_id)
+        if entry and self._providers.activity_updates(entry.platform) is not None:
+            return None
+        provider = self._providers.activity_sensor_provider("home_assistant")
+        if provider is None:
+            return None
+        return provider.async_subscribe_sensors(
+            self._hass, entity_id, bindings, can_read, callback
+        )
 
     async def async_subscribe(
         self,

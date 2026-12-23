@@ -1,7 +1,11 @@
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
-import { PTZ_CONTROL_ROTATIONS, type CameraConfig } from "../core/config";
+import {
+  PTZ_CONTROL_ROTATIONS,
+  type CameraActivitySensors,
+  type CameraConfig,
+} from "../core/config";
 import {
   ACCORDION_TOGGLE_EVENT,
   ACCORDION_ITEM_TAG,
@@ -13,6 +17,7 @@ import type { HomeAssistant } from "../core/home-assistant";
 import type { LocalizeFunction } from "../core/localization";
 import { iconPath } from "../ui/icons";
 import type { CameraCapabilityController } from "./camera-capability.controller";
+import { normalizeCameraActivitySensors } from "../api/activity-updates";
 import { renderConfirmRemovalDialog } from "./confirm-removal-dialog";
 
 export { requestRemoval } from "./confirm-removal-dialog";
@@ -45,6 +50,9 @@ interface CameraDialogOptions {
   readonly onCameraEntityChange: (event: ValueChangedEvent) => void;
   readonly onCameraGroupNameInput: (event: Event) => void;
   readonly onCameraTitleInput: (event: Event) => void;
+  readonly onActivitySensorsChange: (
+    sensors: CameraActivitySensors | undefined,
+  ) => void;
   readonly onCancel: (event: Event) => void;
   readonly onConnectionChange: (event: ValueChangedEvent) => void;
   readonly onFrigateFallbackChange: (event: ValueChangedEvent) => void;
@@ -82,12 +90,19 @@ const CAMERA_SELECTOR = {
 const ONVIF_CAMERA_SELECTOR = {
   entity: { filter: { domain: "camera", integration: "onvif" } },
 } as const;
+const ACTIVITY_SENSOR_SELECTOR = {
+  entity: { filter: { domain: "binary_sensor" }, multiple: true },
+} as const;
 const accordionTag = unsafeStatic(ACCORDION_TAG);
 const accordionItemTag = unsafeStatic(ACCORDION_ITEM_TAG);
 
 export function renderCameraDialog(options: CameraDialogOptions) {
   const { camera, capabilities, localize } = options;
   const ptz = capabilities?.ptz;
+  const activitySensors =
+    camera?.activity_sensors === undefined
+      ? undefined
+      : normalizeCameraActivitySensors(camera.activity_sensors);
   return html`<dialog class="camera-editor-dialog" @cancel=${options.onCancel}>
     <form @submit=${options.onSave}>
       <header>
@@ -389,6 +404,74 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                     }
                   </div>
                 </${accordionItemTag}>
+                ${
+                  camera.connection === "home_assistant" &&
+                  !capabilities?.frigateCameras?.includes(camera.entity_id)
+                    ? staticHtml`
+                  <${accordionItemTag}
+                    density="compact"
+                    heading=${localize("editor.activity_sensors")}
+                    item-key="activity-sensors"
+                  >
+                    <div class="camera-section-fields">
+                      <ha-selector
+                        .hass=${options.hass}
+                        .selector=${{ boolean: {} }}
+                        .label=${localize("editor.activity_sensors_use_auto")}
+                        .value=${!activitySensors}
+                        @value-changed=${(event: ValueChangedEvent) => {
+                          event.stopPropagation();
+                          const automatic = event.detail.value === true;
+                          if (automatic === !activitySensors) return;
+                          options.onActivitySensorsChange(
+                            automatic
+                              ? undefined
+                              : { alerts: [], detections: [] },
+                          );
+                        }}
+                      ></ha-selector>
+                      <small class="capability-status">${localize("editor.activity_sensors_description")}</small>
+                      ${
+                        activitySensors
+                          ? (["alerts", "detections"] as const).map(
+                              (kind) =>
+                                html` <ha-selector
+                                  .hass=${options.hass}
+                                  .selector=${ACTIVITY_SENSOR_SELECTOR}
+                                  .label=${localize(`editor.activity_sensors_${kind}`)}
+                                  .value=${activitySensors?.[kind]}
+                                  .required=${false}
+                                  @value-changed=${(
+                                    event: ValueChangedEvent,
+                                  ) => {
+                                    event.stopPropagation();
+                                    const current = activitySensors;
+                                    if (!current) return;
+                                    const value: string[] = Array.isArray(
+                                      event.detail.value,
+                                    )
+                                      ? event.detail.value.slice(0, 64)
+                                      : [];
+                                    const other =
+                                      kind === "alerts"
+                                        ? "detections"
+                                        : "alerts";
+                                    options.onActivitySensorsChange({
+                                      ...current,
+                                      [kind]: value,
+                                      [other]: current[other].filter(
+                                        (entityId) => !value.includes(entityId),
+                                      ),
+                                    });
+                                  }}
+                                ></ha-selector>`,
+                            )
+                          : nothing
+                      }
+                    </div>
+                  </${accordionItemTag}>`
+                    : nothing
+                }
                 <${accordionItemTag}
                   density="compact"
                   heading=${localize("elements.heading")}

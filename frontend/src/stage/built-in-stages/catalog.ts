@@ -633,6 +633,7 @@ function hydrateModule(
         camera: {
           connection: first.connection,
           entityId: first.entity_id,
+          activitySensors: first.activity_sensors,
           homeAssistantElements: first.home_assistant_elements,
           frigateFallback: first.frigate_fallback,
           frigateStream: first.frigate_stream,
@@ -665,6 +666,7 @@ function hydrateModule(
       cameras: config.cameras.map((camera) => ({
         connection: camera.connection,
         entityId: camera.entity_id,
+        activitySensors: camera.activity_sensors,
         homeAssistantElements: camera.home_assistant_elements,
         frigateFallback: camera.frigate_fallback,
         frigateStream: camera.frigate_stream,

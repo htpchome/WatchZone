@@ -7,6 +7,7 @@ import { cameraImageUrl } from "../../../core/home-assistant";
 import type {
   ActivityHighlightMode,
   CameraLiveMode,
+  CameraActivitySensors,
   CameraSnapshotInterval,
   FrigateFallbackTransport,
   HomeAssistantActionConfig,
@@ -18,6 +19,7 @@ import type { CameraMinimalModule } from "./camera-minimal";
 
 export interface CameraMinimalModuleConfig {
   readonly camera: {
+    readonly activitySensors?: CameraActivitySensors;
     readonly connection: LiveConnectionType;
     readonly entityId: string;
     readonly homeAssistantElements?: unknown;

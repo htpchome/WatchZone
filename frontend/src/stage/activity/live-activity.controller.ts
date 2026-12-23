@@ -4,6 +4,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
   type ActivityHighlightMode,
   type AlertTakeoverMode,
+  type CameraActivitySensors,
 } from "../../core/config";
 import {
   ACTIVITY_FALLBACK_RECONCILE_INTERVAL_MS,
@@ -24,6 +25,7 @@ export interface LiveActivityHighlightContext {
   readonly activeEntityId?: string;
   readonly api?: HomeAssistantApi;
   readonly entityIds: readonly string[];
+  readonly sensorsByEntity?: ReadonlyMap<string, CameraActivitySensors>;
   readonly highlightMode: ActivityHighlightMode;
   readonly onTakeover: (entityId: string) => void;
   readonly onTakeoverEnd?: (returnEntityId: string | undefined) => boolean;
@@ -36,6 +38,7 @@ interface ActiveReview {
   readonly entityId: string;
   readonly id: string;
   readonly order: number;
+  readonly sensor?: boolean;
   review?: ReviewItem;
   readonly sourceId: string;
 }
@@ -153,7 +156,9 @@ export class LiveActivityHighlightController implements ReactiveController {
     if (!this._connected) return;
     const context = this._context();
     const normalizedEntityIds = [...new Set(context.entityIds.filter(Boolean))];
-    const entityIdsKey = normalizedEntityIds.join("\u0000");
+    const entityIdsKey = JSON.stringify(
+      normalizedEntityIds.map((id) => [id, context.sensorsByEntity?.get(id)]),
+    );
     const takeoverConfigChanged =
       context.takeoverMode !== this._takeoverMode ||
       context.startTakeoverEnabled !== this._startTakeoverEnabled;
@@ -193,7 +198,12 @@ export class LiveActivityHighlightController implements ReactiveController {
     }
     const generation = ++this._generation;
     for (const entityId of normalizedEntityIds) {
-      this._subscribe(context.api, entityId, generation);
+      this._subscribe(
+        context.api,
+        entityId,
+        generation,
+        context.sensorsByEntity?.get(entityId),
+      );
     }
     void this._reconcileActivity();
   }
@@ -213,9 +223,14 @@ export class LiveActivityHighlightController implements ReactiveController {
     api: HomeAssistantApi,
     entityId: string,
     generation: number,
+    sensors: CameraActivitySensors | undefined,
   ): void {
-    void subscribeActivityUpdates(api, entityId, "reviews", (notification) =>
-      this._received(generation, entityId, notification),
+    void subscribeActivityUpdates(
+      api,
+      entityId,
+      "reviews",
+      (notification) => this._received(generation, entityId, notification),
+      sensors ?? true,
     )
       .then((unsubscribe) => {
         if (generation !== this._generation) {
@@ -231,7 +246,7 @@ export class LiveActivityHighlightController implements ReactiveController {
         const retryTimer = window.setTimeout(() => {
           this._retryTimers.delete(entityId);
           if (generation === this._generation) {
-            this._subscribe(api, entityId, generation);
+            this._subscribe(api, entityId, generation, sensors);
           }
         }, ACTIVITY_UPDATE_SUBSCRIBE_RETRY_MS);
         this._retryTimers.set(entityId, retryTimer);
@@ -243,14 +258,20 @@ export class LiveActivityHighlightController implements ReactiveController {
     entityId: string,
     notification: ActivityUpdateNotification,
   ): void {
-    if (
-      generation !== this._generation ||
-      notification.topic !== "reviews" ||
-      !notification.id
-    ) {
+    if (generation !== this._generation || notification.topic !== "reviews") {
       return;
     }
     const reviewsForEntity = this._activeReviews.get(entityId);
+    if (notification.sensorActiveIds) {
+      const activeIds = new Set(notification.sensorActiveIds);
+      this._endReviews(
+        [...(reviewsForEntity?.values() ?? [])]
+          .filter((review) => review.sensor && !activeIds.has(review.id))
+          .map(({ id }) => ({ entityId, id })),
+      );
+      return;
+    }
+    if (!notification.id) return;
     const reviewId =
       [...(reviewsForEntity?.values() ?? [])].find(
         (review) =>
@@ -282,6 +303,7 @@ export class LiveActivityHighlightController implements ReactiveController {
       entityId,
       id: reviewId,
       order: ++this._order,
+      sensor: notification.sensor,
       sourceId: notification.id,
     };
     review.classification = notification.classification;
@@ -404,7 +426,11 @@ export class LiveActivityHighlightController implements ReactiveController {
   }
 
   private _syncReconciliation(): void {
-    const shouldReconcile = this._connected && this._activeReviews.size > 0;
+    const shouldReconcile =
+      this._connected &&
+      [...this._activeReviews.values()].some((reviews) =>
+        [...reviews.values()].some((review) => !review.sensor),
+      );
     if (!shouldReconcile) {
       if (this._reconcileTimer !== undefined) {
         window.clearInterval(this._reconcileTimer);
@@ -427,7 +453,7 @@ export class LiveActivityHighlightController implements ReactiveController {
     const activeByEntity = [...this._activeReviews.entries()]
       .map(([entityId, reviews]) => ({
         entityId,
-        reviews: [...reviews.values()],
+        reviews: [...reviews.values()].filter((review) => !review.sensor),
       }))
       .filter(({ reviews }) => reviews.length > 0);
     if (activeByEntity.length === 0) return;

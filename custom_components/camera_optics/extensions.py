@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
-from .providers.activity_updates import ActivityUpdatesProvider
+from .providers.activity_updates import ActivitySensorProvider, ActivityUpdatesProvider
 from .providers.camera import (
     CameraRecordingProvider,
     CameraRecordingState,
@@ -130,6 +130,7 @@ class ProviderExtension:
     reviews: ReviewsProvider | None = None
     system_info: SystemInfoProvider | None = None
     activity_media: ActivityMediaProvider | None = None
+    activity_sensors: ActivitySensorProvider | None = None
 
 
 class ProviderRegistry:
@@ -180,6 +181,13 @@ class ProviderRegistry:
         """Resolve one platform's optional real-time activity capability."""
         extension = self._platforms.get(platform)
         return extension.activity_updates if extension else None
+
+    def activity_sensor_provider(
+        self, provider_id: str
+    ) -> ActivitySensorProvider | None:
+        """Resolve the Home Assistant state adapter by provider identity."""
+        extension = self._providers.get(provider_id)
+        return extension.activity_sensors if extension else None
 
     def camera_runtime_poll_interval(self, platform: str) -> float | None:
         """Return the declared monitor interval for camera-runtime truth."""

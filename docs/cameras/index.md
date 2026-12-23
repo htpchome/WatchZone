@@ -19,6 +19,7 @@ in the camera picker. **Minimal Camera** uses the first configured camera.
 | **Second Lens** | Pair two camera entities, choose their combined layout, and configure the second lens's connection. [Second lens](second-lens.md) |
 | **Lights** | Link up to two Home Assistant lights and choose their icons. [Linked lights](linked-lights.md) |
 | **Options and Controls** | Set startup audio by device, enable two-way talk, and configure PTZ, optical zoom, and control rotation. [Live audio](#startup-audio) · [Two-way talk](two-way-talk.md) · [PTZ](ptz.md) |
+| **Activity Sensors** | Choose Home Assistant binary sensors for live camera outlines and takeover. [Sensor activity](../automatic-camera-switching.md#home-assistant-activity-sensors) |
 | **Home Assistant Elements** | Position entity states, action buttons, images, and conditional elements over the camera. [Home Assistant elements](elements.md) |
 
 ## Startup audio

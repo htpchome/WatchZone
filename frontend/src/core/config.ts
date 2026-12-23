@@ -136,7 +136,13 @@ export interface AdditionalCameraConfig {
   readonly layout: AdditionalCameraLayout;
 }
 
+export interface CameraActivitySensors {
+  readonly alerts: readonly string[];
+  readonly detections: readonly string[];
+}
+
 export interface CameraConfig {
+  readonly activity_sensors?: CameraActivitySensors;
   /** HA-owned content; validated by the lazy elements boundary before rendering. */
   readonly home_assistant_elements?: unknown;
   readonly additional_camera?: AdditionalCameraConfig;
@@ -589,6 +595,8 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
       ? defaults.title
       : normalizeCameraTitle(title);
   return {
+    activity_sensors: source.activity_sensors as
+      CameraActivitySensors | undefined,
     ...(source.home_assistant_elements === undefined
       ? {}
       : { home_assistant_elements: source.home_assistant_elements }),

@@ -737,7 +737,7 @@ describe("camera-optics-card-editor", () => {
     ).toEqual(value);
   });
 
-  it("uses a compact camera accordion and saves a sanitized camera title", async () => {
+  it("uses a compact camera accordion and saves the title and sensor assignments", async () => {
     const editor = document.createElement(
       "camera-optics-card-editor",
     ) as CardEditor;
@@ -779,6 +779,7 @@ describe("camera-optics-card-editor", () => {
       "Second Lens",
       "Lights",
       "Options and Controls",
+      "Activity Sensors",
       "Home Assistant Elements",
     ]);
     expect(
@@ -814,6 +815,22 @@ describe("camera-optics-card-editor", () => {
     expect(
       editor.shadowRoot?.querySelector(".character-count")?.textContent?.trim(),
     ).toBe("24/24");
+    const activity = await openEditorSection(editor, "activity-sensors");
+    activity
+      .querySelector("ha-selector")
+      ?.dispatchEvent(
+        new CustomEvent("value-changed", { detail: { value: false } }),
+      );
+    await editor.updateComplete;
+    const selectors = activity.querySelectorAll("ha-selector");
+    expect(selectors).toHaveLength(3);
+    selectors[1]?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: ["binary_sensor.front_person"] },
+      }),
+    );
+    await editor.updateComplete;
+    expect(changed).not.toHaveBeenCalled();
     (
       editor.shadowRoot?.querySelector(
         '.camera-editor-dialog footer ha-button[appearance="accent"]',
@@ -825,6 +842,12 @@ describe("camera-optics-card-editor", () => {
     expect(changed.mock.calls[0][0].detail.config.cameras[0].title).toBe(
       "Front Door 1234567890123",
     );
+    expect(
+      changed.mock.calls[0][0].detail.config.cameras[0].activity_sensors,
+    ).toEqual({
+      alerts: ["binary_sensor.front_person"],
+      detections: [],
+    });
     expect(
       editor.shadowRoot?.querySelector(".camera-tile-copy span")?.textContent,
     ).toBe("Front Door 1234567890123");

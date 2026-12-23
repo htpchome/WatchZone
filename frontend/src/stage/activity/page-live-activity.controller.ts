@@ -248,6 +248,7 @@ function policyFrom(context: LiveActivityHighlightContext): ActivityPolicy {
     activeEntityId: context.activeEntityId,
     api: context.api,
     entityIds: [...context.entityIds],
+    sensorsByEntity: context.sensorsByEntity,
     highlightMode: context.highlightMode,
     startTakeoverEnabled: context.startTakeoverEnabled,
     takeoverMode: context.takeoverMode,

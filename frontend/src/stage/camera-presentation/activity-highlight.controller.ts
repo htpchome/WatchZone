@@ -5,6 +5,7 @@ import { ACTIVITY_UPDATE_SUBSCRIBE_RETRY_MS } from "../../core/constants";
 import {
   type ActivityHighlightMode,
   type CameraLiveMode,
+  type CameraActivitySensors,
 } from "../../core/config";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import { subscribeActivityUpdates } from "../../api/activity-updates";
@@ -19,6 +20,8 @@ export class CameraActivityHighlightController implements ReactiveController {
   private _api?: HomeAssistantApi;
   private _connected = false;
   private _entityId?: string;
+  private _sensors?: CameraActivitySensors;
+  private _sensorKey?: string;
   private _generation = 0;
   private _highlightMode: ActivityHighlightMode = "both";
   private readonly _reviews = new Map<string, CameraActivityClassification>();
@@ -34,13 +37,16 @@ export class CameraActivityHighlightController implements ReactiveController {
     entityId: string | undefined,
     highlightMode: ActivityHighlightMode,
     observeActivity = false,
+    sensors?: CameraActivitySensors,
   ): void {
     const enabled = observeActivity || highlightMode !== "off";
     const nextApi = enabled ? api : undefined;
     const nextEntityId = enabled ? entityId : undefined;
+    const sensorKey = JSON.stringify(sensors);
     if (
       this._api?.identity === nextApi?.identity &&
-      this._entityId === nextEntityId
+      this._entityId === nextEntityId &&
+      this._sensorKey === sensorKey
     ) {
       if (this._highlightMode !== highlightMode) {
         this._highlightMode = highlightMode;
@@ -52,6 +58,8 @@ export class CameraActivityHighlightController implements ReactiveController {
     this._clearActivity();
     this._api = nextApi;
     this._entityId = nextEntityId;
+    this._sensors = sensors;
+    this._sensorKey = sensorKey;
     this._highlightMode = highlightMode;
     if (this._connected) this._start();
   }
@@ -82,7 +90,16 @@ export class CameraActivityHighlightController implements ReactiveController {
       this._entityId,
       "reviews",
       (notification) => {
-        if (generation !== this._generation || !notification.id) return;
+        if (generation !== this._generation) return;
+        if (notification.sensorActiveIds) {
+          const activeIds = new Set(notification.sensorActiveIds);
+          for (const id of this._reviews.keys()) {
+            if (!activeIds.has(id)) this._reviews.delete(id);
+          }
+          this._publish();
+          return;
+        }
+        if (!notification.id) return;
         if (notification.phase === "end") {
           this._reviews.delete(notification.id);
         } else if (notification.classification) {
@@ -90,6 +107,7 @@ export class CameraActivityHighlightController implements ReactiveController {
         }
         this._publish();
       },
+      this._sensors ?? true,
     )
       .then((unsubscribe) => {
         if (generation !== this._generation) unsubscribe();
