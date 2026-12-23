@@ -210,3 +210,77 @@ async def test_camera_registration_race_stays_pending_and_recovers(
     assert service.diagnostics()[0].state == "warm"
     assert "Unable to pre-warm HLS" not in caplog.text
     await service.async_close()
+
+
+async def test_relay_prewarm_and_playback_use_one_hls_worker(
+    hass: HomeAssistant,
+) -> None:
+    """A relayed entity keeps the same warm playlist for every browser."""
+    import asyncio
+
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.camera_optics.extensions import (
+        EXTENSION_API_VERSION,
+        ProviderExtension,
+        ProviderRegistry,
+    )
+
+    hass.state = CoreState.running
+    camera = _camera()
+    worker = _camera().stream
+    worker.available = True
+    worker.endpoint_url = Mock(return_value="/api/hls/warm/master_playlist.m3u8")
+    worker.stop = AsyncMock()
+    relay = SimpleNamespace(
+        relay_source=Mock(return_value="rtsp://127.0.0.1:18554/reolink_fluent"),
+        async_prepare_relay=AsyncMock(),
+    )
+    registry = ProviderRegistry()
+    registry.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="test_camera",
+            entity_platforms=frozenset({"test_camera"}),
+            entity_hls_relay=relay,
+        )
+    )
+    entity_id = (
+        er.async_get(hass)
+        .async_get_or_create("camera", "test_camera", "test")
+        .entity_id
+    )
+    service = HlsPrewarmService(hass, providers=registry)
+
+    with (
+        patch.object(service, "_camera", return_value=camera),
+        patch(
+            "homeassistant.components.stream.create_stream", return_value=worker
+        ) as factory,
+    ):
+        await service.async_setup([entity_id])
+        await hass.async_block_till_done()
+        warm_urls = await asyncio.gather(
+            service.async_endpoint(entity_id), service.async_endpoint(entity_id)
+        )
+        assert warm_urls == ["/api/hls/warm/master_playlist.m3u8"] * 2
+        assert service.diagnostics()[0].state == "warm"
+        assert factory.call_args.args[1] == "rtsp://127.0.0.1:18554/reolink_fluent"
+        factory.assert_called_once()
+        relay.async_prepare_relay.assert_awaited_once_with(camera)
+        camera.async_create_stream.assert_not_awaited()
+
+        # Recover the relay registration without opening a direct camera stream.
+        worker.available = False
+        await service.async_endpoint(entity_id)
+        assert relay.async_prepare_relay.await_count == 2
+        factory.assert_called_once()
+        camera.async_create_stream.assert_not_awaited()
+
+        # Turning prewarming off preserves a browser that is still watching.
+        worker.outputs()["hls"].idle = False
+        await service.async_set_entities([])
+        assert not worker.dynamic_stream_settings.preload_stream
+        worker.remove_provider.assert_not_awaited()
+        await service.async_close()
+        worker.remove_provider.assert_awaited_once()

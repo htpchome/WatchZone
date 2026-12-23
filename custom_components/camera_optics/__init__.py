@@ -105,6 +105,7 @@ from .providers.home_assistant.talk import (
     talk_capability as home_assistant_talk_capability,
 )
 from .providers.reolink import camera as reolink_camera
+from .providers.reolink.live import ReolinkManagedLive
 from .runtime import CameraOpticsRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -228,7 +229,7 @@ async def async_setup_entry(
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
     backend_log = BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry))
-    hls_prewarm = HlsPrewarmService(hass, diagnostics=backend_log)
+    hls_prewarm = HlsPrewarmService(hass, diagnostics=backend_log, providers=providers)
     stage_designs = StageDesignStore(hass)
     runtime = CameraOpticsRuntime(
         entry_id=entry.entry_id,
@@ -398,12 +399,15 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             system_info=frigate_system_info,
         )
     )
+    reolink_live = ReolinkManagedLive()
     registry.register(
         ProviderExtension(
             api_version=EXTENSION_API_VERSION,
             provider_id=reolink_camera.PROVIDER,
             entity_platforms=frozenset({reolink_camera.PROVIDER}),
             camera_runtime=reolink_camera,
+            entity_hls_relay=reolink_live,
+            live_signaling=reolink_live,
         )
     )
     domain_data[_DATA_BUILTIN_PROVIDERS] = True
