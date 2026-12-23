@@ -178,37 +178,6 @@ async def ws_live_sources(
 
 @websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/live/camera/hls",
-        vol.Required("entity_id"): cv.entity_id,
-    }
-)
-@async_response
-async def ws_camera_hls(
-    hass: HomeAssistant,
-    connection: ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """Prepare the authenticated HLS worker for a native HA camera."""
-    entity_id = msg["entity_id"]
-    try:
-        _require_camera_read(connection, entity_id)
-        url = await runtime_from_hass(hass).hls_prewarm.async_endpoint(entity_id)
-    except (HomeAssistantError, TimeoutError) as err:
-        send_api_error(
-            connection,
-            msg["id"],
-            "camera_hls_unavailable",
-            "Unable to prepare camera HLS source",
-            err,
-            operation="Prepare camera HLS source",
-            entity_id=entity_id,
-        )
-        return
-    connection.send_result(msg["id"], {"url": url})
-
-
-@websocket_command(
-    {
         vol.Required("type"): f"{DOMAIN}/live/frigate/hls",
         vol.Required("entity_id"): cv.entity_id,
         vol.Optional("source_key"): str,
@@ -389,7 +358,6 @@ def async_register(hass: HomeAssistant) -> None:
     """Register CameraOptics live WebSocket commands."""
     async_register_command(hass, ws_live_availability_subscribe)
     async_register_command(hass, ws_live_camera_ready)
-    async_register_command(hass, ws_camera_hls)
     async_register_command(hass, ws_frigate_hls)
     async_register_command(hass, ws_live_source)
     async_register_command(hass, ws_live_sources)

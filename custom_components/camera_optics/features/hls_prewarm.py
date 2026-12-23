@@ -7,12 +7,11 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import Protocol, cast
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     EventStateChangedData,
     async_track_state_change_event,
@@ -22,13 +21,6 @@ from homeassistant.util import dt as dt_util
 
 from ..backend_log import BackendDiagnosticLog
 from ..const import MAX_HLS_PREWARM_CAMERAS, NAME
-from ..extensions import ProviderRegistry, get_provider_registry
-
-if TYPE_CHECKING:
-    from homeassistant.components.camera import Camera
-    from homeassistant.components.stream import Stream
-
-    from ..providers.live_connection import EntityHlsRelayProvider
 
 _HLS_PROVIDER = "hls"
 _RECONCILE_INTERVAL = timedelta(seconds=60)
@@ -76,9 +68,6 @@ class _Stream(Protocol):
     async def remove_provider(self, provider: _StreamOutput) -> None:
         """Remove an idle output provider."""
 
-    def endpoint_url(self, fmt: str) -> str:
-        """Return the Home Assistant output URL."""
-
     async def start(self) -> None:
         """Start the shared camera stream worker."""
 
@@ -96,12 +85,6 @@ class _Camera(Protocol):
 class _ManagedStream:
     original_preload: bool
     stream: _Stream
-
-
-@dataclass(slots=True)
-class _RelayWorker:
-    source: str
-    stream: Stream
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,17 +116,10 @@ class HlsPrewarmService:
     """Own selected-camera HLS keepalive state for one config entry."""
 
     def __init__(
-        self,
-        hass: HomeAssistant,
-        *,
-        diagnostics: BackendDiagnosticLog | None = None,
-        providers: ProviderRegistry | None = None,
+        self, hass: HomeAssistant, *, diagnostics: BackendDiagnosticLog | None = None
     ) -> None:
         self._diagnostics = diagnostics
         self._hass = hass
-        self._providers = providers or get_provider_registry(hass)
-        self._relay_workers: dict[str, _RelayWorker] = {}
-        self._relay_locks: dict[str, asyncio.Lock] = {}
         self._selected: tuple[str, ...] = ()
         self._managed: dict[str, _ManagedStream] = {}
         self._states: dict[str, str] = {}
@@ -219,10 +195,6 @@ class HlsPrewarmService:
         await self._cancel_reconcile()
         for entity_id in tuple(self._managed):
             await self._async_release(entity_id)
-        for worker in self._relay_workers.values():
-            await self._async_stop_relay(worker.stream)
-        self._relay_workers.clear()
-        self._relay_locks.clear()
         self._states.clear()
         self._failure_reported.clear()
 
@@ -302,15 +274,10 @@ class HlsPrewarmService:
                 try:
                     camera = self._camera(entity_id)
                     managed = self._managed.get(entity_id)
-                    relay, source = self._relay(entity_id, camera)
-                    worker = self._relay_workers.get(entity_id) if source else None
-                    current_stream = camera.stream if source is None else None
-                    if worker is not None and worker.source == source:
-                        current_stream = cast(_Stream, worker.stream)
-                    # Let HA retry while its output exists. Restore missing relay
-                    # registration if the managed process has lost the stream.
+                    # Let HA retry while its output still exists. Re-arm a
+                    # discarded output or a replacement camera's stream.
                     if managed is not None and (
-                        current_stream is not managed.stream
+                        camera.stream is not managed.stream
                         or _HLS_PROVIDER not in managed.stream.outputs()
                     ):
                         await self._async_release(entity_id)
@@ -318,12 +285,6 @@ class HlsPrewarmService:
                     if managed is None:
                         self._set_state(entity_id, "warming")
                         managed = await self._async_warm(entity_id, camera)
-                    elif (
-                        worker is not None
-                        and relay is not None
-                        and not worker.stream.available
-                    ):
-                        await relay.async_prepare_relay(cast("Camera", camera))
                     self._set_media_state(entity_id, managed)
                 except asyncio.CancelledError:
                     raise
@@ -362,76 +323,10 @@ class HlsPrewarmService:
         else:
             self._set_state(entity_id, "warming")
 
-    async def async_endpoint(self, entity_id: str) -> str:
-        """Start or reuse exactly the worker selected for prewarming."""
-        try:
-            camera = self._camera(entity_id)
-        except _CameraNotReady:
-            raise HomeAssistantError("Camera is not ready") from None
-        stream = await self._async_stream(entity_id, camera)
-        stream.add_provider(_HLS_PROVIDER)
-        await stream.start()
-        return stream.endpoint_url(_HLS_PROVIDER)
-
-    def _relay(
-        self, entity_id: str, camera: _Camera
-    ) -> tuple[EntityHlsRelayProvider | None, str | None]:
-        entry = er.async_get(self._hass).async_get(entity_id)
-        relay = self._providers.entity_hls_relay(entry.platform) if entry else None
-        source = relay.relay_source(cast("Camera", camera)) if relay else None
-        return relay, source
-
-    async def _async_stream(self, entity_id: str, camera: _Camera) -> _Stream:
-        relay, source = self._relay(entity_id, camera)
-        if relay is None or source is None:
-            native_stream = await camera.async_create_stream()
-            if native_stream is None:
-                raise HomeAssistantError("Camera does not expose an HLS stream source")
-            return native_stream
-
-        from homeassistant.components.camera.prefs import DynamicStreamSettings
-        from homeassistant.components.stream import create_stream
-
-        async with self._relay_locks.setdefault(entity_id, asyncio.Lock()):
-            if self._closed:
-                raise HomeAssistantError("CameraOptics is unloading")
-            worker = self._relay_workers.get(entity_id)
-            if worker is not None and worker.source == source:
-                if worker.stream.available and _HLS_PROVIDER in worker.stream.outputs():
-                    return cast(_Stream, worker.stream)
-                await relay.async_prepare_relay(cast("Camera", camera))
-                return cast(_Stream, worker.stream)
-
-            await relay.async_prepare_relay(cast("Camera", camera))
-            if self._closed:
-                raise HomeAssistantError("CameraOptics is unloading")
-            if worker is not None:
-                await self._async_stop_relay(worker.stream)
-            # go2rtc applies HA camera orientation before sending it downstream.
-            stream = create_stream(
-                self._hass,
-                source,
-                options={},
-                dynamic_stream_settings=DynamicStreamSettings(),
-                stream_label=entity_id,
-            )
-            self._relay_workers[entity_id] = _RelayWorker(source, stream)
-            return cast(_Stream, stream)
-
-    async def _async_stop_relay(self, stream: Stream) -> None:
-        """Stop and unregister only the HA stream created for CameraOptics."""
-        from homeassistant.components.stream.const import ATTR_STREAMS, DOMAIN
-
-        stream.dynamic_stream_settings.preload_stream = False
-        for output in tuple(stream.outputs().values()):
-            await stream.remove_provider(output)
-        await stream.stop()
-        registered = self._hass.data.get(DOMAIN, {}).get(ATTR_STREAMS, [])
-        if stream in registered:
-            registered.remove(stream)
-
     async def _async_warm(self, entity_id: str, camera: _Camera) -> _ManagedStream:
-        stream = await self._async_stream(entity_id, camera)
+        stream = await camera.async_create_stream()
+        if stream is None:
+            raise RuntimeError("Camera does not expose an HLS stream source")
         settings = stream.dynamic_stream_settings
         managed = _ManagedStream(settings.preload_stream, stream)
         self._managed[entity_id] = managed

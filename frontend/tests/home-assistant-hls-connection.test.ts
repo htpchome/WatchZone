@@ -133,8 +133,9 @@ describe("Home Assistant HLS connection", () => {
     const connection = await connecting;
 
     expect(callWS).toHaveBeenCalledWith({
-      type: "camera_optics/live/camera/hls",
+      type: "camera/stream",
       entity_id: "camera.front",
+      format: "hls",
     });
     expect(connection.video).toBe(video);
     expect(connection.transport).toBe("hls_native");

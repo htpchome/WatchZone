@@ -1,15 +1,10 @@
 """Provider contracts for explicit live-connection capabilities."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 from homeassistant.core import HomeAssistant
-
-if TYPE_CHECKING:
-    from homeassistant.components.camera import Camera
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,13 +70,3 @@ class TalkCapabilityProvider(Protocol):
 
     async def async_talk_capability(self, hass: HomeAssistant, entity_id: str) -> bool:
         """Return whether this connection supports talk."""
-
-
-class EntityHlsRelayProvider(Protocol):
-    """Optional shared backend HLS input for a native camera entity."""
-
-    def relay_source(self, camera: Camera) -> str | None:
-        """Resolve a server-local input without camera I/O."""
-
-    async def async_prepare_relay(self, camera: Camera) -> None:
-        """Prepare the input before Home Assistant starts its HLS worker."""

@@ -31,7 +31,6 @@ from .providers.live import (
     SendLiveSignalingEvent,
 )
 from .providers.live_connection import (
-    EntityHlsRelayProvider,
     LiveAvailabilityProvider,
     LiveHlsProvider,
     LiveSourceDescriptor,
@@ -76,7 +75,6 @@ __all__ = [
     "LiveSignalingProvider",
     "LiveSignalingSession",
     "LiveAvailabilityProvider",
-    "EntityHlsRelayProvider",
     "LiveHlsProvider",
     "LiveSourceDescriptor",
     "LiveSourceOption",
@@ -132,7 +130,6 @@ class ProviderExtension:
     reviews: ReviewsProvider | None = None
     system_info: SystemInfoProvider | None = None
     activity_media: ActivityMediaProvider | None = None
-    entity_hls_relay: EntityHlsRelayProvider | None = None
 
 
 class ProviderRegistry:
@@ -210,11 +207,6 @@ class ProviderRegistry:
         """Resolve source discovery by explicit connection identity."""
         extension = self._providers.get(provider_id)
         return extension.live_source if extension else None
-
-    def entity_hls_relay(self, platform: str) -> EntityHlsRelayProvider | None:
-        """Resolve an entity owner's shared HLS input, when available."""
-        extension = self._platforms.get(platform)
-        return extension.entity_hls_relay if extension else None
 
     def live_hls_provider(self, provider_id: str) -> LiveHlsProvider | None:
         """Resolve HLS preparation by explicit connection identity."""

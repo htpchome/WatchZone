@@ -1573,6 +1573,7 @@ test("preloads the active poster without starting media before the camera elemen
       return messages.some(
         (type) =>
           type === "camera/webrtc/get_client_config" ||
+          type === "camera/stream" ||
           type.startsWith("camera_optics/live/"),
       );
     }),
@@ -15679,7 +15680,7 @@ async function installRetainedWebRtcFixture(page: Page): Promise<void> {
           testWindow.__wzcTestConnectionCount += 1;
           return { configuration: { iceServers: [] } };
         }
-        if (message.type === "camera_optics/live/camera/hls") {
+        if (message.type === "camera/stream") {
           testWindow.__wzcTestHlsConnectionCount += 1;
           // Keep the hedged HLS candidate in startup so WebRTC takeover must
           // cancel it without producing an unhandled browser rejection.

@@ -1,4 +1,3 @@
-import { INTEGRATION_ID } from "../../../core/constants";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import type { LiveStartupTiming } from "../../../core/live-startup-timing";
 import type {
@@ -29,8 +28,9 @@ export function createHomeAssistantHlsConnection(
     options,
     async (client, cameraEntityId) => {
       const stream = await client.callWS<StreamResponse>({
-        type: `${INTEGRATION_ID}/live/camera/hls`,
+        type: "camera/stream",
         entity_id: cameraEntityId,
+        format: "hls",
       });
       return stream.url;
     },
