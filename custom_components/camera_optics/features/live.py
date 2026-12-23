@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,11 @@ from ..providers.live import (
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
+
+
+type PrepareRelaySignaling = Callable[
+    [Camera, SendLiveSignalingEvent], Awaitable[LiveSignalingSession | None]
+]
 
 
 class HomeAssistantLiveSignalingSession:
@@ -80,8 +86,11 @@ class LiveSignalingService:
         self,
         hass: HomeAssistant,
         providers: ProviderRegistry | None = None,
+        *,
+        prepare_relay_signaling: PrepareRelaySignaling | None = None,
     ) -> None:
         self._hass = hass
+        self._prepare_relay_signaling = prepare_relay_signaling
         self._providers = providers or get_provider_registry(hass)
         self._sessions: dict[str, _OwnedSession] = {}
         self._closing_sessions: dict[tuple[str, str, str], asyncio.Task[None]] = {}
@@ -133,6 +142,15 @@ class LiveSignalingService:
             session, fallback_reason = await self._async_prepare_provider_session(
                 camera, entity_id, send_event, purpose
             )
+        if (
+            session is None
+            and accelerated
+            and purpose == "live"
+            and self._prepare_relay_signaling is not None
+        ):
+            session = await self._prepare_relay_signaling(camera, send_event)
+            if session is not None:
+                fallback_reason = None
         if session is None:
             session = HomeAssistantLiveSignalingSession(camera, session_id, send_event)
         self._sessions[session_id] = _OwnedSession(

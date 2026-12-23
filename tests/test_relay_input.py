@@ -1,0 +1,186 @@
+"""The relay has one camera-facing socket even when go2rtc retries."""
+
+import asyncio
+from contextlib import suppress
+from urllib.parse import urlsplit
+
+import pytest
+from aiohttp import ClientSession, WSServerHandshakeError, web
+
+from custom_components.camera_optics.providers.home_assistant import relay_input
+
+
+@pytest.mark.enable_socket
+async def test_stalled_input_closes_before_next_camera_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reject overlap, retire a stalled socket, and allow a new producer."""
+    monkeypatch.setattr(relay_input, "_TIMEOUT", 0.25)
+    accepted = 0
+    sockets = 0
+    peak = 0
+    retired = asyncio.Event()
+
+    async def camera(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        nonlocal accepted, sockets, peak
+        accepted += 1
+        sockets += 1
+        peak = max(peak, sockets)
+        try:
+            await reader.read()
+        finally:
+            sockets -= 1
+            retired.set()
+            writer.close()
+            with suppress(OSError):
+                await writer.wait_closed()
+
+    origin = await asyncio.start_server(camera, "127.0.0.1", 0)
+    port = origin.sockets[0].getsockname()[1]
+    relay = relay_input.CameraRelayInput(urlsplit(f"rtsp://127.0.0.1:{port}/origin"))
+    app = web.Application()
+    app.router.add_get("/camera", relay.async_rtsp)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        url = f"ws://127.0.0.1:{runner.addresses[0][1]}/camera"
+        async with ClientSession() as client, asyncio.timeout(5):
+            async with client.ws_connect(url, protocols=("binary",)) as first:
+                with pytest.raises(WSServerHandshakeError) as failure:
+                    await client.ws_connect(url, protocols=("binary",))
+                assert failure.value.status == 503
+                assert accepted == 1
+                await first.receive()
+                await retired.wait()
+
+            async with client.ws_connect(url, protocols=("binary",)) as second:
+                assert accepted == 2
+                assert peak == 1
+                await relay.async_close()
+                await second.receive()
+    finally:
+        await relay.async_close()
+        await runner.cleanup()
+        origin.close()
+        await origin.wait_closed()
+
+
+@pytest.mark.enable_socket
+async def test_different_protocols_share_camera_connection_slot() -> None:
+    """An HTTP-FLV request cannot open a second connection during RTMP playback."""
+    release = asyncio.Event()
+    origin_requested = asyncio.Event()
+
+    async def stream(request: web.Request) -> web.StreamResponse:
+        origin_requested.set()
+        response = web.StreamResponse()
+        await response.prepare(request)
+        await response.write(b"FLVsource")
+        await release.wait()
+        return response
+
+    async def rtmp_camera(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        try:
+            data = await reader.readexactly(4)
+            writer.write(data)
+            await writer.drain()
+            await reader.read()
+        finally:
+            writer.close()
+            with suppress(OSError):
+                await writer.wait_closed()
+
+    origin_app = web.Application()
+    origin_app.router.add_get("/live.flv", stream)
+    origin_runner = web.AppRunner(origin_app, access_log=None)
+    await origin_runner.setup()
+    await web.TCPSite(origin_runner, "127.0.0.1", 0).start()
+    origin_port = origin_runner.addresses[0][1]
+    origin_rtmp = await asyncio.start_server(rtmp_camera, "127.0.0.1", 0)
+    origin_rtmp_port = origin_rtmp.sockets[0].getsockname()[1]
+    slot = relay_input.CameraInputSlot()
+    rtmp = relay_input.CameraRelayInput(
+        urlsplit(f"rtmp://127.0.0.1:{origin_rtmp_port}/live"), slot
+    )
+    flv = relay_input.CameraRelayInput(
+        urlsplit(f"http://127.0.0.1:{origin_port}/live.flv"), slot
+    )
+    rtmp_port = await rtmp.async_rtmp_port()
+    app = web.Application()
+    app.router.add_get("/relay", flv.async_flv)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        url = f"http://127.0.0.1:{runner.addresses[0][1]}/relay"
+        async with ClientSession() as client, asyncio.timeout(5):
+            reader, writer = await asyncio.open_connection("127.0.0.1", rtmp_port)
+            try:
+                writer.write(b"test")
+                await writer.drain()
+                assert await reader.readexactly(4) == b"test"
+                async with client.get(url) as busy:
+                    assert busy.status == 503
+                    assert not origin_requested.is_set()
+                await rtmp.async_close()
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+            async with client.get(url) as response:
+                assert response.status == 200
+                assert await response.content.readexactly(9) == b"FLVsource"
+                release.set()
+                assert await response.read() == b""
+    finally:
+        release.set()
+        await rtmp.async_close()
+        await flv.async_close()
+        await runner.cleanup()
+        await origin_runner.cleanup()
+        origin_rtmp.close()
+        await origin_rtmp.wait_closed()
+
+
+async def test_go2rtc_alias_waits_for_input_modules_and_registers_once() -> None:
+    """Concurrent preparations reuse the same producer during go2rtc startup."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from custom_components.camera_optics.providers.home_assistant.managed_live import (
+        _ManagedStream,
+    )
+
+    names: set[str] = set()
+
+    async def add(name: str, sources: list[str]) -> None:
+        assert sources[0] == "rtmp://127.0.0.1/test"
+        names.add(name)
+
+    rest = SimpleNamespace(
+        schemes=SimpleNamespace(
+            list=AsyncMock(side_effect=[set(), {"ffmpeg", "rtmp"}])
+        ),
+        streams=SimpleNamespace(
+            list=AsyncMock(side_effect=lambda: names.copy()),
+            add=AsyncMock(side_effect=add),
+        ),
+    )
+    stream = _ManagedStream(
+        provider=SimpleNamespace(_rest_client=rest),
+        name="camera_test",
+        lock=asyncio.Lock(),
+        signaling=SimpleNamespace(),
+        producer_url="rtmp://127.0.0.1/test",
+        input=relay_input.CameraRelayInput(urlsplit("rtmp://127.0.0.1/test")),
+    )
+    await asyncio.gather(
+        stream.async_ensure_registered(), stream.async_ensure_registered()
+    )
+    rest.streams.add.assert_awaited_once()
+    assert rest.schemes.list.await_count == 2

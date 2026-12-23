@@ -300,6 +300,7 @@ async def test_runtime_close_continues_after_service_failure(
         entry_id="test-entry",
         backend_log=backend_log,
         live_connection=Mock(),
+        close_live_relay=AsyncMock(),
         stage_designs=Mock(),
         system_info=Mock(),
         camera_groups=Mock(),

@@ -15680,7 +15680,7 @@ async function installRetainedWebRtcFixture(page: Page): Promise<void> {
           testWindow.__wzcTestConnectionCount += 1;
           return { configuration: { iceServers: [] } };
         }
-        if (message.type === "camera/stream") {
+        if (message.type === "camera_optics/live/home_assistant/hls") {
           testWindow.__wzcTestHlsConnectionCount += 1;
           // Keep the hedged HLS candidate in startup so WebRTC takeover must
           // cancel it without producing an unhandled browser rejection.

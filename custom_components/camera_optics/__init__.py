@@ -100,6 +100,7 @@ from .providers.frigate.system_info import system_info as frigate_system_info
 from .providers.home_assistant.live_connection import (
     live_source as home_assistant_live_source,
 )
+from .providers.home_assistant.managed_live import HomeAssistantLiveRelay
 from .providers.home_assistant.ptz import ptz as home_assistant_ptz
 from .providers.home_assistant.talk import (
     talk_capability as home_assistant_talk_capability,
@@ -228,7 +229,12 @@ async def async_setup_entry(
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
     backend_log = BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry))
-    hls_prewarm = HlsPrewarmService(hass, diagnostics=backend_log)
+    live_relay = HomeAssistantLiveRelay(hass)
+    hls_prewarm = HlsPrewarmService(
+        hass,
+        diagnostics=backend_log,
+        prepare_relay_source=live_relay.async_prepare_source,
+    )
     stage_designs = StageDesignStore(hass)
     runtime = CameraOpticsRuntime(
         entry_id=entry.entry_id,
@@ -238,7 +244,10 @@ async def async_setup_entry(
         cases=CasesService(hass, providers),
         camera_groups=CameraGroupsService(hass, providers),
         hls_prewarm=hls_prewarm,
-        live_signaling=LiveSignalingService(hass, providers),
+        live_signaling=LiveSignalingService(
+            hass, providers, prepare_relay_signaling=live_relay.async_prepare_signaling
+        ),
+        close_live_relay=live_relay.async_close,
         live_connection=LiveConnectionService(hass, providers),
         stage_designs=stage_designs,
         ptz=PtzService(hass, providers),

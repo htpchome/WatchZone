@@ -178,6 +178,35 @@ async def ws_live_sources(
 
 @websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/live/home_assistant/hls",
+        vol.Required("entity_id"): cv.entity_id,
+    }
+)
+@async_response
+async def ws_home_assistant_hls(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Start the same authorized HLS worker used by prewarming."""
+    try:
+        _require_camera_read(connection, msg["entity_id"])
+        url = await runtime_from_hass(hass).hls_prewarm.async_endpoint(msg["entity_id"])
+    except HomeAssistantError as err:
+        send_api_error(
+            connection,
+            msg["id"],
+            "home_assistant_hls_unavailable",
+            "Unable to prepare Home Assistant live stream",
+            err,
+            operation="Prepare Home Assistant live stream",
+        )
+        return
+    connection.send_result(msg["id"], {"url": url})
+
+
+@websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/live/frigate/hls",
         vol.Required("entity_id"): cv.entity_id,
         vol.Optional("source_key"): str,
@@ -359,6 +388,7 @@ def async_register(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_live_availability_subscribe)
     async_register_command(hass, ws_live_camera_ready)
     async_register_command(hass, ws_frigate_hls)
+    async_register_command(hass, ws_home_assistant_hls)
     async_register_command(hass, ws_live_source)
     async_register_command(hass, ws_live_sources)
     async_register_command(hass, ws_live_offer)

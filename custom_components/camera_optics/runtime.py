@@ -1,6 +1,7 @@
 """Runtime state for a configured CameraOptics entry."""
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from .backend_log import BackendDiagnosticLog
@@ -34,6 +35,7 @@ class CameraOpticsRuntime:
     cases: CasesService
     camera_groups: CameraGroupsService
     hls_prewarm: HlsPrewarmService
+    close_live_relay: Callable[[], Awaitable[None]]
     live_signaling: LiveSignalingService
     live_connection: LiveConnectionService
     stage_designs: StageDesignStore
@@ -54,6 +56,7 @@ class CameraOpticsRuntime:
             ("cases", self.cases.async_close),
             ("HLS pre-warming", self.hls_prewarm.async_close),
             ("live signaling", self.live_signaling.async_close),
+            ("camera live relay", self.close_live_relay),
             ("PTZ", self.ptz.async_close),
             ("recordings", self.recordings.async_close),
             ("recorded media", self.recorded_media.async_close),
