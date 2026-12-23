@@ -911,6 +911,7 @@ export class CardEditor extends LitElement {
       onFrigateFallbackChange: this._handleFrigateFallbackChange,
       onFrigateStreamChange: this._handleFrigateStreamChange,
       onSave: this._saveCameraEdit,
+      onPtzEntityChange: this._handlePtzEntityChange,
       onPtzRotationChange: this._handlePtzRotationChange,
       renderBoolean: (key, label, value, disabled, description) =>
         this._renderCameraBoolean(key, label, value, disabled, description),
@@ -1368,6 +1369,7 @@ export class CardEditor extends LitElement {
     this._cameraDraft = {
       ...this._cameraDraft,
       entity_id: value,
+      ptz_entity: undefined,
       ptz_optical_zoom: false,
       ...(newCamera
         ? ({
@@ -1586,6 +1588,19 @@ export class CardEditor extends LitElement {
     this._cameraGroupNameInput = "";
     this.requestUpdate();
   }
+
+  private readonly _handlePtzEntityChange = (
+    event: ValueChangedEvent,
+  ): void => {
+    const draft = this._cameraDraft;
+    if (draft?.connection !== "home_assistant") return;
+    const ptzEntity = eventString(event) || undefined;
+    if (ptzEntity === draft.ptz_entity) return;
+    this._capabilities?.cancelDefaults("main");
+    this._cameraDraft = { ...draft, ptz_entity: ptzEntity };
+    this._capabilities?.checkPtz(draft.entity_id, draft.connection, ptzEntity);
+    this.requestUpdate();
+  };
 
   private readonly _handlePtzRotationChange = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
@@ -1983,7 +1998,7 @@ export class CardEditor extends LitElement {
       ) {
         return;
       }
-      capabilities.check(entityId, connection);
+      capabilities.check(entityId, connection, this._cameraDraft.ptz_entity);
     });
   }
 

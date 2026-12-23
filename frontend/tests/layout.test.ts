@@ -785,7 +785,12 @@ describe("layout composition", () => {
     const layout = builtInStage(
       normalizeCardConfig({
         cameras: [
-          { entity_id: "camera.front", ptz_enabled: true, ptz_rotation: 90 },
+          {
+            entity_id: "camera.front",
+            ptz_enabled: true,
+            ptz_entity: "camera.front_onvif",
+            ptz_rotation: 90,
+          },
           {
             connection: "frigate_go2rtc",
             entity_id: "camera.back",
@@ -817,6 +822,7 @@ describe("layout composition", () => {
         cameras: [
           {
             entityId: "camera.front",
+            controlEntityId: "camera.front_onvif",
             provider: "home_assistant",
             rotation: 90,
           },

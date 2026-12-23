@@ -50,6 +50,7 @@ interface CameraDialogOptions {
   readonly onFrigateFallbackChange: (event: ValueChangedEvent) => void;
   readonly onFrigateStreamChange: (event: ValueChangedEvent) => void;
   readonly onSave: (event: Event) => void;
+  readonly onPtzEntityChange: (event: ValueChangedEvent) => void;
   readonly onPtzRotationChange: (event: Event) => void;
   readonly renderBoolean: (
     key:
@@ -77,6 +78,9 @@ interface RemoveCameraDialogOptions {
 
 const CAMERA_SELECTOR = {
   entity: { filter: { domain: "camera" } },
+} as const;
+const ONVIF_CAMERA_SELECTOR = {
+  entity: { filter: { domain: "camera", integration: "onvif" } },
 } as const;
 const accordionTag = unsafeStatic(ACCORDION_TAG);
 const accordionItemTag = unsafeStatic(ACCORDION_ITEM_TAG);
@@ -275,7 +279,25 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                     ${
                       options.sharedLightsGroupName
                         ? nothing
-                        : html` ${
+                        : html`${
+                            camera.connection === "home_assistant" &&
+                            (camera.ptz_entity ||
+                              options.hass?.config?.components?.includes(
+                                "onvif",
+                              ))
+                              ? html`<ha-selector
+                                    label=${localize("editor.ptz_entity")}
+                                    .hass=${options.hass}
+                                    .selector=${ONVIF_CAMERA_SELECTOR}
+                                    .value=${camera.ptz_entity}
+                                    @value-changed=${options.onPtzEntityChange}
+                                  ></ha-selector>
+                                  <small class="capability-status"
+                                    >${localize("editor.ptz_entity_description")}</small
+                                  >`
+                              : nothing
+                          }
+                          ${
                             !capabilities || capabilities.ptzPending
                               ? html`<p class="capability-notice" role="status">
                                   ${localize("editor.checking_ptz")}

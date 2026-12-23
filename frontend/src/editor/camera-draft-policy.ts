@@ -125,6 +125,7 @@ function cameraConfigEquals(left: CameraConfig, right: CameraConfig): boolean {
     linkedLightsEqual(left.lights, right.lights) &&
     left.low_latency_hls === right.low_latency_hls &&
     left.ptz_enabled === right.ptz_enabled &&
+    left.ptz_entity === right.ptz_entity &&
     left.ptz_optical_zoom === right.ptz_optical_zoom &&
     left.ptz_rotation === right.ptz_rotation &&
     left.start_live_unmuted_pc_tablet === right.start_live_unmuted_pc_tablet &&

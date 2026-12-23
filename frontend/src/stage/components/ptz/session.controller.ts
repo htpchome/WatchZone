@@ -16,6 +16,7 @@ import type { PtzControlRotation } from "../../../core/config";
 
 export interface PtzCameraSource {
   readonly entityId: string;
+  readonly controlEntityId?: string;
   readonly provider: PtzProviderId;
   readonly opticalZoom?: boolean;
   readonly rotation?: PtzControlRotation;
@@ -128,7 +129,7 @@ export class PtzSessionController implements ReactiveController {
       const unsubscribe = await this._resolver.start(
         api,
         source.provider,
-        camera.entityId,
+        source.controlEntityId ?? source.entityId,
         this._mapDirection(direction),
         () => {
           if (generation !== this._motionGeneration) return;
@@ -173,7 +174,7 @@ export class PtzSessionController implements ReactiveController {
       await this._resolver.recallPreset(
         api,
         source.provider,
-        camera.entityId,
+        source.controlEntityId ?? source.entityId,
         preset,
       );
     } catch {
@@ -255,7 +256,11 @@ export class PtzSessionController implements ReactiveController {
     this._host.requestUpdate();
     if (!camera || !source || !this._api) return;
     void this._resolver
-      .capability(this._api, source.provider, camera.entityId)
+      .capability(
+        this._api,
+        source.provider,
+        source.controlEntityId ?? source.entityId,
+      )
       .then((capability) => {
         if (generation !== this._capabilityGeneration) return;
         this._capability = capability;
@@ -285,6 +290,8 @@ function sameSource(
   right: PtzCameraSource | undefined,
 ): boolean {
   return (
-    left?.entityId === right?.entityId && left?.provider === right?.provider
+    left?.entityId === right?.entityId &&
+    left?.provider === right?.provider &&
+    left?.controlEntityId === right?.controlEntityId
   );
 }

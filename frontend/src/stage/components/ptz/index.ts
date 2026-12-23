@@ -61,6 +61,14 @@ export const componentDefinition: ComponentDefinition<
         throw new Error("PTZ requires a supported camera provider.");
       }
       if (
+        source.controlEntityId !== undefined &&
+        (source.provider !== "home_assistant" ||
+          typeof source.controlEntityId !== "string" ||
+          !/^camera\.[a-z0-9_]+$/.test(source.controlEntityId))
+      ) {
+        throw new Error("PTZ requires a Home Assistant camera control entity.");
+      }
+      if (
         source.rotation !== undefined &&
         !(PTZ_CONTROL_ROTATIONS as readonly unknown[]).includes(source.rotation)
       )
@@ -73,6 +81,9 @@ export const componentDefinition: ComponentDefinition<
       return {
         entityId: source.entityId,
         provider: source.provider as PtzProviderId,
+        ...(typeof source.controlEntityId === "string"
+          ? { controlEntityId: source.controlEntityId }
+          : {}),
         ...(source.opticalZoom === true ? { opticalZoom: true } : {}),
         ...(source.rotation === undefined
           ? {}

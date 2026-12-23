@@ -157,10 +157,14 @@ export class CameraCapabilityController implements ReactiveController {
     }
   }
 
-  public check(entityId: string, connection: LiveConnectionType): void {
+  public check(
+    entityId: string,
+    connection: LiveConnectionType,
+    ptzEntityId?: string,
+  ): void {
     this.checkConnection(entityId);
     this.checkTalk(entityId, connection);
-    this.checkPtz(entityId, connection);
+    this.checkPtz(entityId, connection, ptzEntityId);
   }
 
   public renderStreamSelector(
@@ -206,7 +210,11 @@ export class CameraCapabilityController implements ReactiveController {
       });
   }
 
-  public checkPtz(entityId: string, connection: LiveConnectionType): void {
+  public checkPtz(
+    entityId: string,
+    connection: LiveConnectionType,
+    ptzEntityId?: string,
+  ): void {
     const generation = ++this._ptzGeneration;
     this.ptz = undefined;
     const api = this._validApi(entityId);
@@ -218,7 +226,11 @@ export class CameraCapabilityController implements ReactiveController {
     this.ptzPending = true;
     this._host.requestUpdate();
     void this._ptzResolver
-      .capability(api, connection, entityId)
+      .capability(
+        api,
+        connection,
+        connection === "home_assistant" ? (ptzEntityId ?? entityId) : entityId,
+      )
       .catch(() => undefined)
       .then((capability) => {
         if (generation !== this._ptzGeneration) return;

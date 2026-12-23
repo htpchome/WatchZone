@@ -50,10 +50,14 @@ class HomeAssistantPtzProvider:
         """Native directional buttons with a Stop button can release while starting."""
         registry = er.async_get(hass)
         camera = registry.async_get(entity_id)
-        if camera is None or camera.platform == "frigate":
+        if camera is None or camera.domain != "camera" or camera.platform == "frigate":
             return False
-        surface = self._button_surface(registry, camera)
-        return bool(surface and surface.controls and "ptz_stop" in surface.controls)
+        surface = self._surface(hass, entity_id)
+        return bool(
+            surface.kind == "buttons"
+            and surface.controls
+            and "ptz_stop" in surface.controls
+        )
 
     def can_stop_during_direction_start(
         self, hass: HomeAssistant, entity_id: str, direction: PtzDirection
@@ -204,6 +208,18 @@ class HomeAssistantPtzProvider:
                 target={"entity_id": select_entity_id},
             )
             return
+        if surface.kind == "onvif":
+            if preset not in surface.capabilities.presets:
+                raise HomeAssistantError("This camera does not expose that PTZ preset")
+            await hass.services.async_call(
+                "onvif",
+                "ptz",
+                {"move_mode": "GotoPreset", "preset": preset},
+                blocking=True,
+                context=context,
+                target={"entity_id": entity_id},
+            )
+            return
         if surface.kind != "frigate_service":
             raise HomeAssistantError("PTZ presets are unavailable for this provider")
         if not hass.services.has_service("frigate", "ptz"):
@@ -259,10 +275,12 @@ class HomeAssistantPtzProvider:
         if camera is None or camera.domain != "camera":
             raise HomeAssistantError("Camera is not registered in Home Assistant")
 
+        if camera.platform == "onvif":
+            onvif = self._onvif_surface(hass, camera)
+            if onvif.capabilities.directional or onvif.capabilities.presets:
+                return onvif
         if button_surface := self._button_surface(registry, camera):
             return button_surface
-        if camera.platform == "onvif":
-            return self._onvif_surface(hass, camera)
         if camera.platform == "frigate":
             return self._frigate_surface(hass, camera, entity_id)
         return _Surface("buttons", PtzCapabilities(), {})
@@ -301,7 +319,11 @@ class HomeAssistantPtzProvider:
 
     @staticmethod
     def _onvif_surface(hass: HomeAssistant, camera: er.RegistryEntry) -> _Surface:
-        if not camera.config_entry_id or not hass.services.has_service("onvif", "ptz"):
+        if (
+            camera.disabled_by is not None
+            or not camera.config_entry_id
+            or not hass.services.has_service("onvif", "ptz")
+        ):
             return _Surface("onvif", PtzCapabilities())
         entry = hass.config_entries.async_get_entry(camera.config_entry_id)
         profiles = getattr(getattr(entry, "runtime_data", None), "profiles", ())
@@ -319,12 +341,21 @@ class HomeAssistantPtzProvider:
             return _Surface("onvif", PtzCapabilities())
         continuous = getattr(ptz, "continuous", False) is True
         relative = getattr(ptz, "relative", False) is True
-        if not continuous and not relative:
-            return _Surface("onvif", PtzCapabilities())
+        supported = continuous or relative
+        presets = getattr(ptz, "presets", ())
         # HA exposes a zoom command for these modes without reporting lens hardware.
         return _Surface(
             "onvif",
-            PtzCapabilities(pan=True, tilt=True, zoom=True),
+            PtzCapabilities(
+                pan=supported,
+                tilt=supported,
+                zoom=supported,
+                presets=tuple(
+                    preset for preset in presets if isinstance(preset, str) and preset
+                )
+                if isinstance(presets, (list, tuple))
+                else (),
+            ),
             onvif_mode="ContinuousMove" if continuous else "RelativeMove",
         )
 

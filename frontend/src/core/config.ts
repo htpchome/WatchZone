@@ -148,6 +148,7 @@ export interface CameraConfig {
   readonly lights: readonly LinkedLightConfig[];
   readonly low_latency_hls: boolean;
   readonly ptz_enabled: boolean;
+  readonly ptz_entity?: string;
   readonly ptz_optical_zoom: boolean;
   readonly ptz_rotation: PtzControlRotation;
   readonly start_live_unmuted_pc_tablet: boolean;
@@ -528,6 +529,15 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
     );
   }
   const defaults = createDefaultCameraConfig(source.entity_id.trim());
+  if (
+    source.ptz_entity !== undefined &&
+    (typeof source.ptz_entity !== "string" ||
+      !/^camera\.[a-z0-9_]+$/.test(source.ptz_entity))
+  ) {
+    throw new Error(
+      `${APP_NAME} camera ${index + 1} ptz_entity must be a camera entity.`,
+    );
+  }
   const lights = normalizeLights(source, index);
   for (const [key, choices] of [
     ["connection", ["home_assistant", "frigate_go2rtc"]],
@@ -604,6 +614,9 @@ function normalizeCameraConfig(value: unknown, index: number): CameraConfig {
     ...(groupName === undefined ? {} : { group_name: groupName }),
     lights,
     ...booleanOptions,
+    ...(typeof source.ptz_entity === "string"
+      ? { ptz_entity: source.ptz_entity }
+      : {}),
     ptz_rotation: (source.ptz_rotation ?? 0) as PtzControlRotation,
     title: cameraTitle,
   };

@@ -374,6 +374,8 @@
   "editor.ptz": "PTZ Controls",
   "editor.enable_ptz": "Enable PTZ Controls",
   "editor.ptz_rotation": "PTZ Control Rotation",
+  "editor.ptz_entity": "ONVIF PTZ Camera (optional)",
+  "editor.ptz_entity_description": "Select the matching camera from Home Assistant’s ONVIF integration to use it for PTZ only. Leave blank to use the camera’s own controls.",
   "editor.ptz_optical_zoom": "Use Optical Zoom",
   "editor.ptz_optical_zoom_description": "For cameras with an optical zoom lens.",
   "editor.ptz_rotation_description": "At 90°, Up sends Left.",

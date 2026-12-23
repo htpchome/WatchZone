@@ -71,6 +71,40 @@ describe("PTZ session lifecycle", () => {
     );
   });
 
+  it("uses a paired control entity for capability, movement and presets", async () => {
+    resolver.capability.mockResolvedValue({
+      ...capability(),
+      presets: ["park"],
+    });
+    const stopMotion = vi.fn();
+    resolver.start.mockResolvedValue(stopMotion);
+    const controller = new PtzSessionController(new Host(), {
+      onFailure: vi.fn(),
+      onStopped: vi.fn(),
+    });
+    const context = new CameraSessionContext();
+    const controlEntityId = "camera.front_onvif";
+    controller.configure(api(), context, [
+      { ...source("camera.front"), controlEntityId },
+    ]);
+    context.publish({}, camera("camera.front"));
+    await vi.waitFor(() =>
+      expect(controller.capability?.presets).toEqual(["park"]),
+    );
+    await controller.start("left");
+    await controller.recallPreset("park");
+
+    const target = [expect.anything(), "home_assistant", controlEntityId];
+    expect(resolver.capability).toHaveBeenCalledWith(...target);
+    expect(resolver.start).toHaveBeenCalledWith(
+      ...target,
+      "left",
+      expect.any(Function),
+    );
+    expect(stopMotion).toHaveBeenCalledOnce();
+    expect(resolver.recallPreset).toHaveBeenCalledWith(...target, "park");
+  });
+
   it("cancels a late movement subscription without leaving motion active", async () => {
     let resolveStart: ((stop: () => void) => void) | undefined;
     const stopMotion = vi.fn();

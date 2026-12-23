@@ -5,6 +5,7 @@ Open **Camera Settings → Edit Camera → Options and Controls** and turn on
 
 | Setting | Use it to |
 | --- | --- |
+| **ONVIF PTZ Camera** | With a Home Assistant connection, optionally choose the matching camera entity from Home Assistant's ONVIF integration. CameraOptics uses that entity for PTZ and the selected camera for video. This works with Generic Camera entities too. |
 | **PTZ Control Rotation** | Align directional controls with a rotated camera. Choose 0°, 90°, 180°, or 270°. |
 | **Use Optical Zoom** | Use the camera's lens for zoom when supported. Otherwise the live view can use display zoom. Focus controls require optical zoom enabled and camera focus support. |
 | **PTZ Overlay Control** | Choose **Overlay**, **Drawer**, or **None** in the card's live media settings. This controls the placement of the overlay control. |

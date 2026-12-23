@@ -344,7 +344,9 @@ async def test_home_assistant_onvif_routes_zoom_through_native_service(
             SimpleNamespace(
                 token="main",
                 ptz=SimpleNamespace(
-                    continuous=mode == "ContinuousMove", relative=mode == "RelativeMove"
+                    continuous=mode == "ContinuousMove",
+                    relative=mode == "RelativeMove",
+                    presets=["park"],
                 ),
             )
         ]
@@ -360,7 +362,9 @@ async def test_home_assistant_onvif_routes_zoom_through_native_service(
     hass.services.async_register("onvif", "ptz", async_move)
     provider = HomeAssistantPtzProvider()
 
-    assert (await provider.async_capabilities(hass, camera.entity_id)).zoom is True
+    capabilities = await provider.async_capabilities(hass, camera.entity_id)
+    assert capabilities.zoom is True
+    assert capabilities.presets == ("park",)
     await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
     await provider.async_stop(hass, camera.entity_id, Context())
 
@@ -375,6 +379,14 @@ async def test_home_assistant_onvif_routes_zoom_through_native_service(
         if mode == "ContinuousMove"
         else []
     )
+    await provider.async_recall_preset(hass, camera.entity_id, "park", Context())
+    with pytest.raises(HomeAssistantError):
+        await provider.async_recall_preset(hass, camera.entity_id, "unknown", Context())
+    assert calls[-1] == {
+        "entity_id": camera.entity_id,
+        "move_mode": "GotoPreset",
+        "preset": "park",
+    }
 
 
 async def test_reolink_clear_and_fluent_recall_the_same_device_preset(

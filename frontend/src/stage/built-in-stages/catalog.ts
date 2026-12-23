@@ -865,11 +865,15 @@ function configuredPtzCameras(config: CardConfig) {
       ({
         connection: provider,
         entity_id: entityId,
+        ptz_entity: controlEntityId,
         ptz_optical_zoom: opticalZoom,
         ptz_rotation: rotation,
       }) => ({
         entityId,
         provider,
+        ...(provider === "home_assistant" && controlEntityId
+          ? { controlEntityId }
+          : {}),
         rotation,
         ...(opticalZoom ? { opticalZoom } : {}),
       }),

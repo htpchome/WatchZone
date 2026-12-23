@@ -7,6 +7,7 @@ async function setup(
   stage = "full",
   zoom = false,
   discoverFrigate = false,
+  configureOnvif = false,
 ) {
   await page.setViewportSize({ width, height: 950 });
   await page.goto("/");
@@ -16,7 +17,7 @@ async function setup(
     await import(path);
   });
   await page.evaluate(
-    ({ supported, stage, zoom, discoverFrigate }) => {
+    ({ supported, stage, zoom, discoverFrigate, configureOnvif }) => {
       if (!customElements.get("ha-button"))
         customElements.define(
           "ha-button",
@@ -78,7 +79,7 @@ async function setup(
         cameras: [
           {
             entity_id: "camera.front",
-            connection: "frigate_go2rtc",
+            connection: configureOnvif ? "home_assistant" : "frigate_go2rtc",
             ptz_enabled: true,
             lights: [{ entity_id: "light.porch" }],
           },
@@ -110,6 +111,7 @@ async function setup(
         "display:block;--primary-color:#009fcb;--primary-text-color:#222;--secondary-text-color:#555;--divider-color:#bbb;--primary-background-color:#fafafa;--secondary-background-color:#e8e8e8";
       editor.setConfig(baseline);
       const hass = {
+        config: { components: configureOnvif ? ["onvif"] : [] },
         states: {
           "camera.front": {
             entity_id: "camera.front",
@@ -169,7 +171,9 @@ async function setup(
             if (message.entity_id === "camera.third" && capture.thirdCameraGate)
               await capture.thirdCameraGate;
             return {
-              supported: supported && message.entity_id !== "camera.third",
+              supported: configureOnvif
+                ? message.entity_id === "camera.front_onvif"
+                : supported && message.entity_id !== "camera.third",
               pan: supported,
               tilt: supported,
               presets: [],
@@ -215,7 +219,7 @@ async function setup(
       root.append(editor, save);
       document.body.replaceChildren(dialog);
     },
-    { supported, stage, zoom, discoverFrigate },
+    { supported, stage, zoom, discoverFrigate, configureOnvif },
   );
   const editor = page.locator("#camera-options-editor");
   await editor
@@ -234,6 +238,63 @@ async function setup(
       ),
   };
 }
+
+test("the camera editor saves a separate ONVIF PTZ entity", async ({
+  page,
+}) => {
+  const { dialog, section } = await setup(
+    page,
+    1100,
+    true,
+    "full",
+    true,
+    false,
+    true,
+  );
+  const options = section("options");
+  await options.locator("summary").click();
+  await expect(
+    options.getByText("No PTZ pan/tilt support reported for this camera."),
+  ).toBeVisible();
+  const picker = options.locator(
+    'ha-selector[label="ONVIF PTZ Camera (optional)"]',
+  );
+  expect(
+    await picker.evaluate(
+      (element) => (element as HTMLElement & { selector: unknown }).selector,
+    ),
+  ).toEqual({
+    entity: { filter: { domain: "camera", integration: "onvif" } },
+  });
+  await picker.evaluate((element) =>
+    element.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: "camera.front_onvif" },
+      }),
+    ),
+  );
+  await expect(
+    options.getByRole("switch", { name: "Enable PTZ Controls" }),
+  ).toBeChecked();
+  await dialog
+    .locator('footer ha-button[variant="brand"][appearance="accent"]')
+    .click();
+  const host = page.locator("#camera-options-host");
+  await host.getByText("Save", { exact: true }).click();
+  const saved = await host.evaluate(
+    (element) =>
+      (element as HTMLElement & { _cardConfig: unknown })._cardConfig,
+  );
+  expect(saved).toMatchObject({
+    cameras: [
+      {
+        entity_id: "camera.front",
+        ptz_entity: "camera.front_onvif",
+        ptz_enabled: true,
+      },
+    ],
+  });
+});
 
 test("Frigate import selects unconfigured cameras and reports completed capability checks", async ({
   page,
