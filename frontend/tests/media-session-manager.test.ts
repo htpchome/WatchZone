@@ -269,7 +269,13 @@ describe("MediaSessionManager", () => {
     "resumes and validates desktop %s when returning inside two hidden minutes",
     async (transport) => {
       const close = vi.fn();
-      const resume = vi.fn();
+      let finishResume!: () => void;
+      const resume = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finishResume = resolve;
+          }),
+      );
       const factory = vi.fn<ConnectionFactory>(async () => ({
         close,
         resume,
@@ -296,7 +302,10 @@ describe("MediaSessionManager", () => {
       expect(resume).toHaveBeenCalledOnce();
       expect(close).not.toHaveBeenCalled();
       expect(factory).toHaveBeenCalledOnce();
-      expect(lease.getSnapshot().state).toBe("live");
+      expect(lease.getSnapshot().state).toBe("connecting");
+      finishResume();
+      await vi.waitFor(() => expect(lease.getSnapshot().state).toBe("live"));
+      expect(factory).toHaveBeenCalledOnce();
 
       lease.release();
       manager.closeAll();

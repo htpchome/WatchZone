@@ -13,6 +13,7 @@ const hlsMock = vi.hoisted(() => ({
   loadSource: vi.fn(),
   on: vi.fn(),
   startLoad: vi.fn(),
+  stopLoad: vi.fn(),
 }));
 
 vi.mock("hls.js/dist/hls.light.mjs", () => ({
@@ -31,6 +32,7 @@ vi.mock("hls.js/dist/hls.light.mjs", () => ({
     public readonly loadSource = hlsMock.loadSource;
     public readonly on = hlsMock.on;
     public readonly startLoad = hlsMock.startLoad;
+    public readonly stopLoad = hlsMock.stopLoad;
   },
 }));
 
@@ -242,6 +244,7 @@ describe("Home Assistant HLS connection", () => {
     const connection = await connecting;
     video.currentTime = 10;
 
+    connection.park?.();
     const resumed = connection.resume?.();
     expect(hlsMock.startLoad).toHaveBeenCalledWith(-1);
     const [resumedFrameId, resumedFrame] =
@@ -253,6 +256,59 @@ describe("Home Assistant HLS connection", () => {
     await expect(resumed).resolves.toBeUndefined();
 
     connection.close();
+  });
+
+  it("reports a startup freeze when audio time advances but video stops", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("#EXTM3U\n#EXT-X-TARGETDURATION:2\n"),
+    );
+    const api: HomeAssistantApi = {
+      identity: {} as HomeAssistantApi["identity"],
+      callWS: vi.fn(async () => ({
+        url: "/api/hls/front.m3u8",
+      })) as HomeAssistantApi["callWS"],
+      resolveUrl: (path) => `https://ha.example${path}`,
+      subscribeMessage: vi.fn(),
+    };
+    const onFailure = vi.fn();
+    const connecting = createHomeAssistantHlsConnection(
+      api,
+      "camera.front",
+      new AbortController().signal,
+      onFailure,
+      new LiveStartupTiming("home_assistant_hls:camera.front"),
+    );
+
+    await vi.waitFor(() => expect(hlsMock.attachMedia).toHaveBeenCalledOnce());
+    const video = hlsMock.attachMedia.mock.calls[0][0] as HTMLVideoElement;
+    const playback = { totalVideoFrames: 1, droppedVideoFrames: 0 };
+    Object.defineProperties(video, {
+      paused: { value: false },
+      getVideoPlaybackQuality: { value: () => playback },
+    });
+    document.body.append(video);
+    vi.useFakeTimers();
+    try {
+      video.dispatchEvent(new Event("loadeddata"));
+      const connection = await connecting;
+      playback.totalVideoFrames = 30;
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(onFailure).not.toHaveBeenCalled();
+
+      for (let sample = 0; sample < 4; sample += 1) {
+        video.currentTime += 2;
+        playback.totalVideoFrames += 30;
+        playback.droppedVideoFrames += 30;
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: "connection_timeout" }),
+      );
+      connection.close();
+    } finally {
+      video.remove();
+      vi.useRealTimers();
+    }
   });
 
   it("bypasses HLS.js when native HLS is required", async () => {

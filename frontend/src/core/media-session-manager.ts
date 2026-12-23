@@ -334,13 +334,6 @@ class ManagedMediaSession {
     this._clearHiddenTeardown();
     this._documentHidden = false;
     if (this._snapshot.state === "closed" || this.leases === 0) return;
-    // Actively leased HLS is not parked while hidden, but Chromium may still
-    // suspend its loader or decoder. Its adapter resume proves media advances;
-    // failure closes only that stale transport and queues a fresh connection.
-    if (this._resumeOnVisible || this._snapshot.transport?.[0] === "h") {
-      this._resumeOnVisible = false;
-      this._resumeConnection();
-    }
     if (this._haInterrupted) {
       if (this._api.identity.connected === false) return;
       this._haInterrupted = false;
@@ -348,6 +341,19 @@ class ManagedMediaSession {
         return;
       }
       this._resetRetry("home_assistant");
+    }
+    const transport = this._snapshot.transport;
+    if (
+      this._connection &&
+      (this._resumeOnVisible ||
+        transport === "hls_mse" ||
+        transport === "hls_native")
+    ) {
+      // A retained player is verifying playback on the existing connection.
+      // Its connecting state must not trigger a separate startup attempt.
+      this._resumeOnVisible = false;
+      this._resumeConnection();
+      return;
     }
     const connecting = this._snapshot.state === "connecting";
     if (!connecting && this._snapshot.state !== "failed") return;

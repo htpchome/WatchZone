@@ -2,6 +2,7 @@ import type HlsType from "hls.js";
 
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { LiveStartupTiming } from "../../core/live-startup-timing";
+import { MediaConnectionError } from "../../core/media-connection-error";
 import {
   playMediaElement,
   resumeMediaElement,
@@ -19,6 +20,9 @@ export type HlsStreamUrlResolver = (
 ) => Promise<string>;
 
 const CONNECT_TIMEOUT_MS = 15_000;
+const FRAME_CHECK_INTERVAL_MS = 2_000;
+const FRAME_CHECK_WINDOW_MS = 20_000;
+const VIDEO_STALL_TIMEOUT_MS = 8_000;
 const HLS_CONTENT_TYPE = "application/vnd.apple.mpegurl";
 const HA_MASTER_PLAYLIST_SUFFIX = "/master_playlist.m3u8";
 const HA_MEDIA_PLAYLIST_SUFFIX = "/playlist.m3u8";
@@ -124,7 +128,9 @@ export async function createHlsConnection(
 
   let closed = false;
   let connected = false;
+  let parked = false;
   let hls: HlsType | undefined;
+  let stopFrameCheck: (() => void) | undefined;
   let stopLiveEdgeMonitor: (() => void) | undefined;
   let transport: "hls_mse" | "hls_native" = "hls_native";
   let rejectPending: ((error: unknown) => void) | undefined;
@@ -135,6 +141,7 @@ export async function createHlsConnection(
     }
     closed = true;
     signal.removeEventListener("abort", handleAbort);
+    stopFrameCheck?.();
     stopLiveEdgeMonitor?.();
     stopLiveEdgeMonitor = undefined;
     hls?.destroy();
@@ -164,6 +171,58 @@ export async function createHlsConnection(
   };
   signal.addEventListener("abort", handleAbort, { once: true });
 
+  const checkVideoProgress = (): void => {
+    stopFrameCheck?.();
+    if (!hls) return;
+
+    const playedFrames = (): number | undefined => {
+      const quality = video.getVideoPlaybackQuality?.();
+      if (quality?.totalVideoFrames) {
+        return quality.totalVideoFrames - quality.droppedVideoFrames;
+      }
+    };
+    const started = performance.now();
+    let lastSample = started;
+    let lastProgress = started;
+    let previousFrames = playedFrames();
+    let previousTime = video.currentTime;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const frames = playedFrames();
+      const time = video.currentTime;
+      if (
+        video.ownerDocument.visibilityState !== "visible" ||
+        now - lastSample >= FRAME_CHECK_INTERVAL_MS * 2 ||
+        video.paused ||
+        video.seeking ||
+        !video.isConnected ||
+        (frames !== undefined && previousFrames !== undefined
+          ? frames !== previousFrames
+          : time !== previousTime)
+      ) {
+        lastProgress = now;
+      }
+      lastSample = now;
+      previousFrames = frames;
+      previousTime = time;
+      if (now - lastProgress >= VIDEO_STALL_TIMEOUT_MS) {
+        stopFrameCheck?.();
+        fail(
+          new MediaConnectionError(
+            "connection_timeout",
+            "Live HLS video stopped advancing",
+          ),
+        );
+      } else if (now - started >= FRAME_CHECK_WINDOW_MS) {
+        stopFrameCheck?.();
+      }
+    }, FRAME_CHECK_INTERVAL_MS);
+    stopFrameCheck = () => {
+      window.clearInterval(timer);
+      stopFrameCheck = undefined;
+    };
+  };
+
   const ready = new Promise<MediaConnection>((resolve, reject) => {
     const timeout = window.setTimeout(() => {
       close();
@@ -189,6 +248,7 @@ export async function createHlsConnection(
       connected = true;
       window.clearTimeout(timeout);
       void playMediaElement(video).catch(() => undefined);
+      checkVideoProgress();
       resolve({ video, timing, transport, close });
     };
     video.addEventListener(
@@ -299,11 +359,15 @@ export async function createHlsConnection(
   return {
     ...connection,
     park: () => {
+      parked = true;
+      stopFrameCheck?.();
       video.pause();
       hls?.stopLoad();
     },
     resume: () => {
-      hls?.startLoad(-1);
+      if (parked) hls?.startLoad(-1);
+      parked = false;
+      checkVideoProgress();
       return resumeMediaElement(video);
     },
   };
