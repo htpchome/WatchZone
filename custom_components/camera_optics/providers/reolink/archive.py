@@ -134,6 +134,32 @@ def _clip(
     )
 
 
+def _matching_quality(clip: Clip, variants: tuple[Clip, ...]) -> Clip | None:
+    """Find the same recording across streams with independently rounded times."""
+    best: Clip | None = None
+    best_rank: tuple[float, bool] | None = None
+    ambiguous = False
+    labels = set(clip.labels)
+    for variant in variants:
+        start_delta = abs(variant.start - clip.start)
+        end_delta = abs(variant.end - clip.end)
+        if start_delta > 2 or end_delta > 2:
+            continue
+        variant_labels = set(variant.labels)
+        if bool(labels) != bool(variant_labels):
+            continue
+        if start_delta or end_delta:
+            overlap = min(variant.end, clip.end) - max(variant.start, clip.start)
+            if overlap <= 0 or (labels and not labels.intersection(variant_labels)):
+                continue
+        rank = (start_delta + end_delta, labels != variant_labels)
+        if best_rank is None or rank < best_rank:
+            best, best_rank, ambiguous = variant, rank, False
+        elif rank == best_rank:
+            ambiguous = True
+    return None if ambiguous else best
+
+
 class ArchiveProvider:
     """Share bounded day listings across playback, Reviews and Recordings."""
 
@@ -261,17 +287,8 @@ class ArchiveProvider:
         if clip is None or stream not in archive.streams:
             raise HomeAssistantError("Recording clip is unavailable")
         if stream != archive.streams[0]:
-            # Media Source owns resolution-specific file identifiers. Match the
-            # exact interval rather than substituting an ID or playing a different clip.
             variants = await self._clips(archive, day, stream)
-            clip = next(
-                (
-                    item
-                    for item in variants
-                    if (item.start, item.end) == (clip.start, clip.end)
-                ),
-                None,
-            )
+            clip = _matching_quality(clip, variants)
             if clip is None:
                 raise HomeAssistantError(
                     "This clip is unavailable at the selected resolution"

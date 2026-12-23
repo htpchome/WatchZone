@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { mediaBackdropStyles } from "../../ui/media-overlay/backdrop.styles";
+import { selectPopoverStyles } from "../../ui/popover/select.styles";
 import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const recordedVideoPlayerStyles = css`
   ${mediaBackdropStyles}
+  ${selectPopoverStyles}
   :host {
     background: transparent;
     block-size: auto;
@@ -322,18 +324,49 @@ export const recordedVideoPlayerStyles = css`
     visibility: visible;
   }
 
-  .archive-quality {
+  .archive-quality-controls {
     position: absolute;
     inset-block-start: 8px;
     inset-inline-end: 8px;
     z-index: 2;
+  }
+
+  .archive-quality {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     min-block-size: 30px;
     border: 1px solid var(--wzc-media-overlay-border-color);
     border-radius: var(--wzc-media-overlay-radius);
-    padding-inline: 6px;
-    background: var(--wzc-media-overlay-surface);
+    padding-inline: 0.5rem;
+    background: var(--wzc-media-overlay-background);
     color: var(--wzc-media-overlay-color);
     font: inherit;
+    cursor: pointer;
+  }
+
+  .archive-quality svg {
+    inline-size: 1em;
+    block-size: 1em;
+  }
+
+  .archive-quality-popover {
+    --wzc-activity-popover-background: var(--wzc-media-overlay-background);
+    --wzc-activity-popover-border-color: var(--wzc-media-overlay-border-color);
+    --wzc-activity-popover-radius: var(--wzc-media-overlay-radius);
+    color: var(--wzc-media-overlay-color);
+  }
+
+  .archive-quality-popover .option[aria-pressed="true"],
+  .archive-quality-popover .option[aria-pressed="true"]:not(:disabled):hover,
+  .archive-quality[aria-expanded="true"] {
+    background: var(--wzc-media-overlay-hover-background);
+    color: var(--wzc-color-on-primary);
+  }
+
+  .archive-quality:focus-visible {
+    outline: 2px solid var(--wzc-color-primary);
+    outline-offset: 2px;
   }
 
   .playback-notice {

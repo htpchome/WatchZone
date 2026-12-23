@@ -82,6 +82,8 @@ import {
   motionDurations,
   motionEasings,
 } from "../../ui/motion";
+import { AnchoredPopoverController } from "../../ui/popover/anchored-popover.controller";
+import { PopoverInteractionController } from "../../ui/popover/interaction.controller";
 import { RecordedMediaPlaybackController } from "./recorded-media-playback.controller";
 import { recordedVideoPlayerStyles } from "./recorded-video-player.styles";
 import {
@@ -241,6 +243,8 @@ export class RecordedVideoPlayer extends LitElement {
   private _fullscreenActive = false;
   private _currentTime = 0;
   private _archiveQuality?: "low" | "high";
+  private _archiveQualityOpen = false;
+  private _archiveQualityRelease?: () => void;
   private _archiveResume?: { time: number; muted: boolean; paused: boolean };
   private _duration = 0;
   private _muted = true;
@@ -329,6 +333,22 @@ export class RecordedVideoPlayer extends LitElement {
         return !transportOverlay();
       },
     });
+    new PopoverInteractionController(
+      this,
+      () => this._archiveQualityOpen,
+      () => this._closeArchiveQuality(),
+      ".archive-quality",
+      () => this._archiveQualityOpen,
+      ".archive-quality-controls",
+    );
+    new AnchoredPopoverController(
+      this,
+      () => this._archiveQualityOpen,
+      ".archive-quality",
+      ".archive-quality-popover",
+      () => true,
+      { alignment: "end" },
+    );
     this._zoom = new ZoomController(this, {
       get deferSingleActivation() {
         return transportOverlay();
@@ -354,6 +374,7 @@ export class RecordedVideoPlayer extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._closeArchiveQuality();
     document.removeEventListener("fullscreenchange", this._syncControlState);
     document.removeEventListener(
       "webkitfullscreenchange",
@@ -678,6 +699,7 @@ export class RecordedVideoPlayer extends LitElement {
       this._loadingOverlayRelease?.({ scheduleHide: false });
       this._loadingOverlayRelease = undefined;
       this._initialPositionApplied = false;
+      this._closeArchiveQuality();
       this._archiveQuality = undefined;
       this._archiveResume = undefined;
       this._pendingTimestamp = undefined;
@@ -697,6 +719,7 @@ export class RecordedVideoPlayer extends LitElement {
       this._zoom.configure(this.request?.id);
       this._segment.configure(this.request?.timeline);
     }
+    if (!this.controlsEnabled) this._closeArchiveQuality();
     if (
       this.controlsMode === "transport-overlay" &&
       !this._transportStarted &&
@@ -765,37 +788,73 @@ export class RecordedVideoPlayer extends LitElement {
     )[0]!;
     const labels =
       RECORDING_QUALITY_LABELS[language] ?? RECORDING_QUALITY_LABELS.en!;
-    return staticHtml`<select
-      class="archive-quality"
-      aria-label=${labels.label}
-      .value=${this._archiveQuality ?? qualities[0]}
-      @pointerdown=${stopPropagation}
-      @dblclick=${stopPropagation}
-      @change=${(event: Event) => {
-        const quality = (event.currentTarget as HTMLSelectElement).value;
-        if (quality !== "low" && quality !== "high") return;
-        const video = this._video();
-        if (
-          video &&
-          !this._playbackLoading &&
-          !this._playbackFailed &&
-          !this._archiveResume
-        )
-          this._archiveResume = {
-            time: video.currentTime,
-            muted: video.muted,
-            paused: video.paused,
-          };
-        this._archiveQuality = quality;
-        this._playbackFailed = false;
-        void this._loadRequest();
-      }}
-    >
-      ${qualities.map(
-        (quality) =>
-          staticHtml`<option value=${quality}>${labels[quality]}</option>`,
-      )}
-    </select>`;
+    const selected = this._archiveQuality ?? qualities[0]!;
+    return staticHtml`<div class="archive-quality-controls"
+      @pointerdown=${stopPropagation} @dblclick=${stopPropagation} @click=${stopPropagation}>
+      <button class="archive-quality" type="button"
+        aria-label=${labels.label}
+        aria-expanded=${String(this._archiveQualityOpen)}
+        aria-controls="recorded-quality-options"
+        @click=${this._toggleArchiveQuality}
+      >${labels[selected]} ${renderIcon("chevronDown")}</button>
+      ${
+        this._archiveQualityOpen
+          ? staticHtml`<div
+        class="popover archive-quality-popover"
+        id="recorded-quality-options" popover="manual" role="group"
+        aria-label=${labels.label}
+      >${qualities.map(
+        (quality) => staticHtml`<button type="button"
+        class="option" aria-pressed=${String(selected === quality)}
+        @click=${() => {
+          this.renderRoot
+            .querySelector<HTMLButtonElement>(".archive-quality")
+            ?.focus();
+          this._closeArchiveQuality();
+          if (quality !== selected || this._playbackFailed)
+            this._selectArchiveQuality(quality);
+        }}
+      >${labels[quality]}</button>`,
+      )}</div>`
+          : null
+      }
+    </div>`;
+  }
+
+  private readonly _toggleArchiveQuality = (): void => {
+    if (this._archiveQualityOpen) {
+      this._closeArchiveQuality();
+      return;
+    }
+    this._archiveQualityOpen = true;
+    this._archiveQualityRelease = this._overlay.hold();
+    this.requestUpdate();
+  };
+
+  private _closeArchiveQuality(): void {
+    if (!this._archiveQualityOpen) return;
+    this._archiveQualityOpen = false;
+    this._archiveQualityRelease?.();
+    this._archiveQualityRelease = undefined;
+    this.requestUpdate();
+  }
+
+  private _selectArchiveQuality(quality: "low" | "high"): void {
+    const video = this._video();
+    if (
+      video &&
+      !this._playbackLoading &&
+      !this._playbackFailed &&
+      !this._archiveResume
+    )
+      this._archiveResume = {
+        time: video.currentTime,
+        muted: video.muted,
+        paused: video.paused,
+      };
+    this._archiveQuality = quality;
+    this._playbackFailed = false;
+    void this._loadRequest();
   }
 
   private _video(): HTMLVideoElement | undefined {

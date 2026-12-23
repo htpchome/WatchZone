@@ -22,26 +22,27 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
     root = "media-source://reolink/"
     media_date = f"{day.year}|{day.month}|{day.day}"
 
-    def item(stream, timestamp, label):
+    def item(stream, timestamp, label, end=None):
         return SimpleNamespace(
             can_play=True,
             media_content_id=(
                 f"{root}FILE|entry|0|{stream}|{timestamp}.mp4|"
-                f"{date_id}{timestamp}|{date_id}{timestamp[:4]}59"
+                f"{date_id}{timestamp}|{date_id}{end or timestamp[:4] + '59'}"
             ),
             title=f"{timestamp[:2]}:00:00 0:00:59 {label}",
             thumbnail=None,
         )
 
     timer = item("sub", "120000", "Timer")
-    event = item("sub", "130000", "Timer Motion Person")
-    high = item("main", "130000", "Motion Person")
+    event = item("sub", "162645", "Timer Motion Person", "162712")
+    high = item("main", "162644", "Motion Person", "162712")
+    unrelated = item("main", "162645", "Timer", "162712")
     listings = {
         f"{root}RES|entry|0|sub": [
             SimpleNamespace(media_content_id=f"{root}DAY|entry|0|sub|{media_date}")
         ],
         f"{root}DAY|entry|0|sub|{media_date}": [timer, event, event],
-        f"{root}DAY|entry|0|main|{media_date}": [high],
+        f"{root}DAY|entry|0|main|{media_date}": [unrelated, high],
     }
 
     async def browse(hass, path):
@@ -118,6 +119,17 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
         hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
     )
     assert [source.quality for source in review.playback_sources] == ["high"]
+
+
+def test_quality_matching_rejects_ambiguous_or_adjacent_clips():
+    clip = archive.Clip("low", "low-id", 100, 102, ("motion",), None)
+    left = archive.Clip("left", "left-id", 99, 101, ("motion",), None)
+    right = archive.Clip("right", "right-id", 101, 103, ("motion",), None)
+    adjacent = archive.Clip("next", "next-id", 102, 104, ("motion",), None)
+
+    assert archive._matching_quality(clip, (left,)) is left
+    assert archive._matching_quality(clip, (left, right)) is None
+    assert archive._matching_quality(clip, (adjacent,)) is None
 
 
 def test_archive_uses_registry_identity_and_checks_storage(hass, monkeypatch):

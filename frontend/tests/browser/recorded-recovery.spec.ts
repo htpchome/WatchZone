@@ -250,14 +250,25 @@ test("archive playback resolves only the selected recording quality", async ({
     document.body.append(player);
   });
   const player = page.locator("#archive-player");
-  const quality = player.getByLabel("Recording quality");
-  await expect(quality).toHaveValue("low");
+  const quality = player.getByRole("button", { name: "Recording quality" });
+  await expect(quality).toHaveText("Low");
   await expect(player).toHaveAttribute("data-resolved", "low ");
   await expect(player.locator("video")).toHaveAttribute(
     "src",
     /\/archive\/low\.mp4$/,
   );
-  await quality.selectOption("high");
+  await quality.click();
+  const menu = player.getByRole("group", { name: "Recording quality" });
+  await expect(menu.getByRole("button", { name: "Low" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(quality).toBeFocused();
+  await quality.click();
+  await menu.getByRole("button", { name: "High" }).click();
+  await expect(quality).toHaveText("High");
   await expect(player).toHaveAttribute("data-resolved", "low high ");
   await expect(player.locator("video")).toHaveAttribute(
     "src",
