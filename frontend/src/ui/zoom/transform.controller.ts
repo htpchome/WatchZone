@@ -365,14 +365,17 @@ export class ZoomTransformController implements ReactiveController {
     if (!discreteWheel) return;
 
     const zoomOut = event.deltaY > 0;
-    if (zoomOut && this._scale === MIN_ZOOM) {
+    if (this._scale === MIN_ZOOM) {
       // Keep wheel events from the same zoom-out gesture off the page.
       if (
+        zoomOut &&
         this._lastWheelZoomOutAt !== undefined &&
         event.timeStamp - this._lastWheelZoomOutAt < WHEEL_ZOOM_OUT_IDLE_MS
       ) {
         event.preventDefault();
         this._lastWheelZoomOutAt = event.timeStamp;
+      } else {
+        this._lastWheelZoomOutAt = undefined;
       }
       return;
     }

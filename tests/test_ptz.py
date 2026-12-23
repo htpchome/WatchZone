@@ -333,10 +333,10 @@ async def test_home_assistant_ptz_detects_and_uses_same_device_buttons(
 
 
 @pytest.mark.parametrize("mode", ["ContinuousMove", "RelativeMove"])
-async def test_home_assistant_onvif_routes_zoom_through_native_service(
+async def test_home_assistant_onvif_does_not_infer_zoom_from_pan_tilt(
     hass: Any, mode: str
 ) -> None:
-    """The native HA provider uses the selected profile's existing motion mode."""
+    """Pan and tilt modes do not describe the camera's zoom hardware."""
     config_entry = MockConfigEntry(domain="onvif", data={})
     config_entry.add_to_hass(hass)
     config_entry.runtime_data = SimpleNamespace(
@@ -363,14 +363,19 @@ async def test_home_assistant_onvif_routes_zoom_through_native_service(
     provider = HomeAssistantPtzProvider()
 
     capabilities = await provider.async_capabilities(hass, camera.entity_id)
-    assert capabilities.zoom is True
+    assert capabilities.pan is True
+    assert capabilities.tilt is True
+    assert capabilities.zoom is False
     assert capabilities.presets == ("park",)
-    await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
+    with pytest.raises(HomeAssistantError, match="does not support"):
+        await provider.async_start(hass, camera.entity_id, "zoom_in", Context())
+    assert not calls
+    await provider.async_start(hass, camera.entity_id, "right", Context())
     await provider.async_stop(hass, camera.entity_id, Context())
 
     assert calls[0] == {
         "entity_id": camera.entity_id,
-        "zoom": "ZOOM_IN",
+        "pan": "RIGHT",
         "move_mode": mode,
         "continuous_duration": 0,
     }

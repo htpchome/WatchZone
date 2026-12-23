@@ -81,6 +81,7 @@ async function setup(
             entity_id: "camera.front",
             connection: configureOnvif ? "home_assistant" : "frigate_go2rtc",
             ptz_enabled: true,
+            ...(configureOnvif ? { ptz_optical_zoom: true } : {}),
             lights: [{ entity_id: "light.porch" }],
           },
         ],
@@ -177,7 +178,7 @@ async function setup(
               pan: supported,
               tilt: supported,
               presets: [],
-              zoom,
+              zoom: configureOnvif ? false : zoom,
               focus: false,
             };
           }
@@ -275,6 +276,9 @@ test("the camera editor saves and clears a separate ONVIF PTZ entity", async ({
   );
   const toggle = options.getByRole("switch", { name: "Enable PTZ Controls" });
   await expect(toggle).toBeChecked();
+  await expect(
+    options.getByRole("switch", { name: "Use Optical Zoom" }),
+  ).toHaveCount(0);
   const rotation = options.getByRole("group", { name: "PTZ Control Rotation" });
   await expect(rotation).toBeVisible();
   const toggleBounds = (await toggle.boundingBox())!;

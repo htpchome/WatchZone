@@ -343,13 +343,12 @@ class HomeAssistantPtzProvider:
         relative = getattr(ptz, "relative", False) is True
         supported = continuous or relative
         presets = getattr(ptz, "presets", ())
-        # HA exposes a zoom command for these modes without reporting lens hardware.
+        # Home Assistant derives these modes from pan/tilt spaces only.
         return _Surface(
             "onvif",
             PtzCapabilities(
                 pan=supported,
                 tilt=supported,
-                zoom=supported,
                 presets=tuple(
                     preset for preset in presets if isinstance(preset, str) and preset
                 )

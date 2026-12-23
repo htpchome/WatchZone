@@ -323,7 +323,12 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                           ${
                             ptz?.supported && camera.ptz_enabled
                               ? html`${
-                                    ptz.zoom || camera.ptz_optical_zoom
+                                    ptz.zoom ||
+                                    (camera.ptz_optical_zoom &&
+                                      !(
+                                        camera.connection ===
+                                          "home_assistant" && camera.ptz_entity
+                                      ))
                                       ? options.renderBoolean(
                                           "ptz_optical_zoom",
                                           localize("editor.ptz_optical_zoom"),

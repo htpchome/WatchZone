@@ -812,7 +812,7 @@ describe("camera media zoom", () => {
     expect(controller.scale).toBe(2);
   });
 
-  it("zooms discrete wheels without consuming smooth scroll or native pinch", () => {
+  it("allows discrete wheel zoom after activation without consuming smooth scroll or native pinch", () => {
     const surface = createSurface();
     const controller = new ZoomTransformController(createHost());
     controller.attach(surface);
@@ -836,8 +836,12 @@ describe("camera media zoom", () => {
       deltaY: -100,
     });
     surface.dispatchEvent(mouseWheel);
+    expect(mouseWheel.defaultPrevented).toBe(false);
+    expect(controller.scale).toBe(1);
+    controller.handleDoubleClick(new MouseEvent("dblclick"));
+    surface.dispatchEvent(mouseWheel);
     expect(mouseWheel.defaultPrevented).toBe(true);
-    expect(controller.scale).toBe(1.25);
+    expect(controller.scale).toBe(2.25);
 
     const touchpadPinch = new WheelEvent("wheel", {
       bubbles: true,
@@ -848,7 +852,7 @@ describe("camera media zoom", () => {
     });
     surface.dispatchEvent(touchpadPinch);
     expect(touchpadPinch.defaultPrevented).toBe(false);
-    expect(controller.scale).toBe(1.25);
+    expect(controller.scale).toBe(2.25);
 
     const macNativeGesture = new WheelEvent("wheel", {
       bubbles: true,
@@ -859,9 +863,9 @@ describe("camera media zoom", () => {
     });
     surface.dispatchEvent(macNativeGesture);
     expect(macNativeGesture.defaultPrevented).toBe(false);
-    expect(controller.scale).toBe(1.25);
+    expect(controller.scale).toBe(2.25);
 
-    for (const expectedScale of [1, 1]) {
+    for (const expectedScale of [2, 1.75, 1.5, 1.25, 1, 1]) {
       const zoomOut = new WheelEvent("wheel", {
         bubbles: true,
         cancelable: true,
@@ -878,21 +882,26 @@ describe("camera media zoom", () => {
     const controller = new ZoomTransformController(createHost());
     controller.attach(surface);
     surface.addEventListener("wheel", controller.handleWheel);
-    const wheelDownAt = (timeStamp: number) => {
-      const event = new WheelEvent("wheel", { cancelable: true, deltaY: 100 });
+    const wheelAt = (timeStamp: number, deltaY = 100) => {
+      const event = new WheelEvent("wheel", { cancelable: true, deltaY });
       Object.defineProperty(event, "timeStamp", { value: timeStamp });
       return surface.dispatchEvent(event);
     };
 
-    expect(wheelDownAt(0)).toBe(true);
-    expect(wheelDownAt(100)).toBe(true);
+    expect(wheelAt(0)).toBe(true);
+    expect(wheelAt(100)).toBe(true);
     controller.zoomBy("in");
-    expect(wheelDownAt(250)).toBe(false);
+    expect(wheelAt(250)).toBe(false);
     expect(controller.scale).toBe(1);
-    expect(wheelDownAt(350)).toBe(false);
-    expect(wheelDownAt(450)).toBe(false);
-    expect(wheelDownAt(650)).toBe(true);
-    expect(wheelDownAt(700)).toBe(true);
+    expect(wheelAt(350)).toBe(false);
+    expect(wheelAt(450)).toBe(false);
+    expect(wheelAt(650)).toBe(true);
+    expect(wheelAt(700)).toBe(true);
+    controller.zoomBy("in");
+    expect(wheelAt(800)).toBe(false);
+    expect(wheelAt(810, -100)).toBe(true);
+    expect(wheelAt(820)).toBe(true);
+    expect(controller.scale).toBe(1);
   });
 
   it("clamps pinch zoom to 3x and drag pan to the media bounds", () => {
