@@ -139,7 +139,11 @@ export interface AdditionalCameraConfig {
 export interface CameraActivitySensors {
   readonly alerts: readonly string[];
   readonly detections: readonly string[];
+  readonly alert_hold_seconds?: ActivitySensorHoldSeconds;
+  readonly detection_hold_seconds?: ActivitySensorHoldSeconds;
 }
+
+export type ActivitySensorHoldSeconds = 5 | 10 | 20 | 30;
 
 export interface CameraConfig {
   readonly activity_sensors?: CameraActivitySensors;

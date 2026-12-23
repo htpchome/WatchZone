@@ -49,10 +49,13 @@ Turn off **Use automatic activity sensors** to select your own **Alert sensors**
 and **Detection sensors**, including template binary sensors or sensors linked
 to another device. Leave both lists empty to disable sensor activity for that
 camera. CameraOptics reads the states Home Assistant already receives. These
-signals drive live outlines and takeover. Each signal remains active for 10
-seconds after its sensor turns off. If the sensor fires again during that time,
-the same activity stays active. Frigate cameras continue to use their normal
-activity and Reviews.
+signals drive live outlines and takeover. Automatic mode holds activity for
+10 seconds after a sensor turns off. In manual mode, set **Alert hold** and
+**Detection hold** separately to 5, 10, 20, or 30 seconds. Both default to 10
+seconds. If a sensor fires again during the hold, the same activity stays
+active. A sensor that stays on for 60 seconds stops contributing until it
+clears, so a parked vehicle cannot hold takeover indefinitely. Frigate
+cameras continue to use their normal activity and Reviews.
 
 ## Takeover in Preview
 

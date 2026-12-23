@@ -13,15 +13,18 @@ from homeassistant.core import (
 )
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util.dt import utcnow
 
 from ..activity_updates import (
+    ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS,
     ActivitySensorBindings,
+    ActivitySensorHoldSeconds,
     ActivityUpdateCallback,
     ActivityUpdateNotification,
     ActivityUpdateUnsubscribe,
 )
 
-_CLEAR_HOLD_SECONDS = 10
+_MAX_CONTINUOUS_ACTIVITY_SECONDS = 60
 _ALERT_KEYS = frozenset(
     {"person", "human_shape_detection", "cry", "baby_crying", "visitor", "doorbell"}
 )
@@ -88,10 +91,14 @@ def async_subscribe_sensors(
     bindings: ActivitySensorBindings | None,
     can_read: Callable[[str], bool],
     receive: ActivityUpdateCallback,
+    *,
+    hold_seconds: ActivitySensorHoldSeconds | None = None,
 ) -> ActivityUpdateUnsubscribe:
     """Observe configured sensors by entity ID, without polling the device."""
     if bindings is None:
         bindings = _automatic_bindings(hass, camera_id)
+        hold_seconds = None
+    clear_holds = hold_seconds or {}
     authorized = {
         entity_id: severity
         for entity_id, severity in bindings.items()
@@ -119,16 +126,28 @@ def async_subscribe_sensors(
             return
 
         if state.state == STATE_OFF:
-            if entity_id in active and entity_id not in pending_ends:
+            if entity_id in active:
+                cancel_end(entity_id)
                 pending_ends[entity_id] = hass.loop.call_later(
-                    _CLEAR_HOLD_SECONDS, end, entity_id
+                    clear_holds.get(
+                        authorized[entity_id], ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS
+                    ),
+                    end,
+                    entity_id,
                 )
             return
         if state.state != STATE_ON:
             end(entity_id)
             return
 
+        elapsed = max(0.0, (utcnow() - state.last_changed).total_seconds())
+        remaining = _MAX_CONTINUOUS_ACTIVITY_SECONDS - elapsed
+        if remaining <= 0:
+            end(entity_id)
+            return
+
         cancel_end(entity_id)
+        pending_ends[entity_id] = hass.loop.call_later(remaining, end, entity_id)
         if entity_id in active:
             return
         signal_id = f"{entity_id}:{state.last_changed.isoformat()}"
@@ -146,7 +165,13 @@ def async_subscribe_sensors(
 
     @callback
     def changed(event: Event[EventStateChangedData]) -> None:
-        update(event.data["entity_id"], event.data["new_state"])
+        entity_id = event.data["entity_id"]
+        old_state = event.data["old_state"]
+        new_state = event.data["new_state"]
+        if old_state is None or new_state is None or old_state.state != new_state.state:
+            update(entity_id, new_state)
+        elif not can_read(entity_id):
+            end(entity_id)
 
     @callback
     def initialize() -> None:

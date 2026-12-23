@@ -1,5 +1,8 @@
 import type { ReviewItem } from "./reviews";
-import type { CameraActivitySensors } from "../core/config";
+import type {
+  ActivitySensorHoldSeconds,
+  CameraActivitySensors,
+} from "../core/config";
 import type {
   HomeAssistantApi,
   HomeAssistantUnsubscribe,
@@ -18,15 +21,39 @@ export interface ActivityUpdateNotification {
   readonly topic: ActivityUpdateKind;
 }
 
+export const ACTIVITY_SENSOR_HOLD_OPTIONS = [5, 10, 20, 30] as const;
+export const DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS = 10;
+
+export function normalizeActivitySensorHoldSeconds(
+  value: unknown,
+): ActivitySensorHoldSeconds {
+  return (
+    ACTIVITY_SENSOR_HOLD_OPTIONS.find((seconds) => seconds === value) ??
+    DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS
+  );
+}
+
 export function normalizeCameraActivitySensors(
   value: unknown,
 ): CameraActivitySensors {
   const source = value as Partial<CameraActivitySensors> | null;
   const alerts = normalizeActivitySensorIds(source?.alerts);
   const detections = normalizeActivitySensorIds(source?.detections);
+  const alertHold = normalizeActivitySensorHoldSeconds(
+    source?.alert_hold_seconds,
+  );
+  const detectionHold = normalizeActivitySensorHoldSeconds(
+    source?.detection_hold_seconds,
+  );
   return {
     alerts,
     detections: detections.filter((entityId) => !alerts.includes(entityId)),
+    ...(alertHold === DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS
+      ? {}
+      : { alert_hold_seconds: alertHold }),
+    ...(detectionHold === DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS
+      ? {}
+      : { detection_hold_seconds: detectionHold }),
   };
 }
 

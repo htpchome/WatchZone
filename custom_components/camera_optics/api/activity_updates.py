@@ -22,7 +22,9 @@ from homeassistant.helpers import config_validation as cv
 from ..const import DOMAIN
 from ..features.activity_updates import ActivityUpdatesUnsupported
 from ..providers.activity_updates import (
+    ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS,
     ActivitySensorBindings,
+    ActivitySensorHoldSeconds,
     ActivityUpdateNotification,
 )
 from ..providers.live import ProviderPreparationError
@@ -32,6 +34,7 @@ from .recorded_media import sign_activity_media_images
 _SENSOR_IDS = vol.All(
     [vol.All(cv.entity_id, vol.Match(r"^binary_sensor\."))], vol.Length(max=64)
 )
+_SENSOR_HOLD_SECONDS = vol.In((5, 10, 20, 30))
 
 
 @websocket_command(
@@ -45,6 +48,14 @@ _SENSOR_IDS = vol.All(
                 {
                     vol.Optional("alerts", default=list): _SENSOR_IDS,
                     vol.Optional("detections", default=list): _SENSOR_IDS,
+                    vol.Optional(
+                        "alert_hold_seconds",
+                        default=ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS,
+                    ): _SENSOR_HOLD_SECONDS,
+                    vol.Optional(
+                        "detection_hold_seconds",
+                        default=ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS,
+                    ): _SENSOR_HOLD_SECONDS,
                 }
             ),
         ),
@@ -132,11 +143,16 @@ async def ws_activity_subscribe(
             and entity_id.startswith("camera.")
         ):
             bindings: ActivitySensorBindings | None = None
+            hold_seconds: ActivitySensorHoldSeconds | None = None
             if isinstance(sensors, dict):
                 bindings = dict.fromkeys(sensors["detections"], "detection")
                 bindings.update(dict.fromkeys(sensors["alerts"], "alert"))
+                hold_seconds = {
+                    "alert": sensors["alert_hold_seconds"],
+                    "detection": sensors["detection_hold_seconds"],
+                }
             unsubscribe = runtime.activity_updates.async_subscribe_sensors(
-                entity_id, bindings, can_read, send
+                entity_id, bindings, can_read, send, hold_seconds=hold_seconds
             )
         if unsubscribe is None:
             unsubscribe = await runtime.activity_updates.async_subscribe(

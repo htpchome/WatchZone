@@ -830,6 +830,25 @@ describe("camera-optics-card-editor", () => {
       }),
     );
     await editor.updateComplete;
+    const holdControls = activity.querySelectorAll<SegmentedControl>(
+      "wzc-segmented-control",
+    );
+    expect(Array.from(holdControls, (control) => control.value)).toEqual([
+      "10",
+      "10",
+    ]);
+    holdControls[0]?.dispatchEvent(
+      new CustomEvent("wzc-segmented-control-value", {
+        detail: { value: "5" },
+      }),
+    );
+    await editor.updateComplete;
+    holdControls[1]?.dispatchEvent(
+      new CustomEvent("wzc-segmented-control-value", {
+        detail: { value: "30" },
+      }),
+    );
+    await editor.updateComplete;
     expect(changed).not.toHaveBeenCalled();
     (
       editor.shadowRoot?.querySelector(
@@ -847,6 +866,8 @@ describe("camera-optics-card-editor", () => {
     ).toEqual({
       alerts: ["binary_sensor.front_person"],
       detections: [],
+      alert_hold_seconds: 5,
+      detection_hold_seconds: 30,
     });
     expect(
       editor.shadowRoot?.querySelector(".camera-tile-copy span")?.textContent,

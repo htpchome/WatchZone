@@ -19,6 +19,7 @@ from ..backend_log import sanitize_diagnostic_message
 from ..extensions import ProviderRegistry
 from ..providers.activity_updates import (
     ActivitySensorBindings,
+    ActivitySensorHoldSeconds,
     ActivityUpdateCallback,
     ActivityUpdateKind,
     ActivityUpdateNotification,
@@ -68,6 +69,8 @@ class ActivityUpdatesService:
         bindings: ActivitySensorBindings | None,
         can_read: Callable[[str], bool],
         callback: ActivityUpdateCallback,
+        *,
+        hold_seconds: ActivitySensorHoldSeconds | None = None,
     ) -> ActivityUpdateUnsubscribe | None:
         """Use Home Assistant sensors for cameras without native activity."""
         entry = er.async_get(self._hass).async_get(entity_id)
@@ -77,7 +80,12 @@ class ActivityUpdatesService:
         if provider is None:
             return None
         return provider.async_subscribe_sensors(
-            self._hass, entity_id, bindings, can_read, callback
+            self._hass,
+            entity_id,
+            bindings,
+            can_read,
+            callback,
+            hold_seconds=hold_seconds,
         )
 
     async def async_subscribe(

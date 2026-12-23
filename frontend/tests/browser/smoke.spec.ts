@@ -14674,6 +14674,72 @@ test("presents phone task and information overlays as dismissible bottom sheets"
   await expect(trackingDialog).toBeHidden();
 });
 
+test("camera editor sets separate manual activity hold durations", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await waitForCameraOpticsDefinition(page);
+  await page.evaluate(async () => {
+    const card = customElements.get(
+      "camera-optics-card",
+    ) as typeof HTMLElement & {
+      getConfigElement(): Promise<
+        HTMLElement & { setConfig(config: unknown): void }
+      >;
+    };
+    const editor = await card.getConfigElement();
+    editor.setConfig({
+      type: "custom:camera-optics-card",
+      cameras: [{ entity_id: "camera.front" }],
+    });
+    editor.addEventListener("config-changed", (event) => {
+      const { config } = (event as CustomEvent).detail;
+      editor.dataset.savedSensors = JSON.stringify(
+        config.cameras[0].activity_sensors,
+      );
+    });
+    document.body.append(editor);
+  });
+
+  const editor = page.locator("camera-optics-card-editor");
+  await editor.locator("wzc-accordion-item").first().locator("summary").click();
+  await editor.getByRole("button", { name: "Edit camera: front" }).click();
+  const activity = editor.locator('[item-key="activity-sensors"]');
+  await activity.locator("summary").click();
+  const controls = activity.locator("wzc-segmented-control");
+  await expect(controls).toHaveCount(0);
+  await activity
+    .locator("ha-selector")
+    .first()
+    .evaluate((selector) =>
+      selector.dispatchEvent(
+        new CustomEvent("value-changed", { detail: { value: false } }),
+      ),
+    );
+  const alerts = activity.locator('[data-setting="alert_hold_seconds"]');
+  const detections = activity.locator(
+    '[data-setting="detection_hold_seconds"]',
+  );
+  for (const control of [alerts, detections]) {
+    await expect(control.locator("button")).toHaveText([
+      "5s",
+      "10s",
+      "20s",
+      "30s",
+    ]);
+    await expect(control).toHaveJSProperty("value", "10");
+  }
+  await alerts.locator('button[data-value="5"]').click();
+  await detections.locator('button[data-value="30"]').click();
+  await editor
+    .locator('.camera-editor-dialog footer ha-button[appearance="accent"]')
+    .click();
+  await expect(editor).toHaveAttribute(
+    "data-saved-sensors",
+    /"alert_hold_seconds":5.*"detection_hold_seconds":30/,
+  );
+});
+
 test("camera editor configures lights and confirms accessible removal", async ({
   page,
 }) => {

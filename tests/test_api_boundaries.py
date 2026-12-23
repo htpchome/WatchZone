@@ -126,7 +126,10 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
             "type": "camera_optics/activity/subscribe",
             "entity_id": camera.entity_id,
             "kind": "reviews",
-            "sensors": {"alerts": [sensors["visitor"]]},
+            "sensors": {
+                "alerts": [sensors["visitor"]],
+                "alert_hold_seconds": 5,
+            },
         }
     )
     assert (await client.receive_json())["success"]
@@ -134,8 +137,21 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     assert manual["classification"] == "alert"
     assert manual["id"].startswith(f"{sensors['visitor']}:")
     assert (await client.receive_json())["event"]["sensorActiveIds"] == [manual["id"]]
+    with patch.object(hass.loop, "call_later", wraps=hass.loop.call_later) as schedule:
+        hass.states.async_set(sensors["visitor"], "off")
+        await hass.async_block_till_done()
+        holds = [
+            call.args
+            for call in schedule.call_args_list
+            if call.args[2:] == (sensors["visitor"],)
+        ]
+        assert sorted(delay for delay, _, _ in holds) == [5, 10]
+        _, finish, sensor_id = next(hold for hold in holds if hold[0] == 5)
+        finish(sensor_id)
+        assert (await client.receive_json())["event"]["id"] == manual["id"]
     await client.close()
 
+    hass.states.async_set(sensors["visitor"], "on")
     received = []
     unsubscribe = activity_sensors.async_subscribe_sensors(
         hass,
@@ -149,8 +165,9 @@ async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     unsubscribe()
 
 
+@pytest.mark.parametrize("manual_hold", [False, True])
 async def test_sensor_activity_survives_brief_clear_without_losing_severity(
-    hass: HomeAssistant,
+    hass: HomeAssistant, manual_hold: bool
 ) -> None:
     """Keep each signal alive through a short gap and end it independently."""
     person = "binary_sensor.person"
@@ -162,6 +179,7 @@ async def test_sensor_activity_survives_brief_clear_without_losing_severity(
         {person: "alert", motion: "detection"},
         lambda _: True,
         received.append,
+        hold_seconds={"alert": 20, "detection": 30} if manual_hold else None,
     )
     try:
         await hass.async_block_till_done()
@@ -191,16 +209,77 @@ async def test_sensor_activity_survives_brief_clear_without_losing_severity(
             await hass.async_block_till_done()
             assert len(received) == 3
             held = [
-                call.args[1:] for call in schedule.call_args_list if call.args[0] == 10
+                call.args
+                for call in schedule.call_args_list
+                if call.args[0] in (10, 20, 30) and call.args[2:]
             ]
-            assert [entity_id for _, entity_id in held] == [person, person, motion]
+            assert [entity_id for _, _, entity_id in held] == [person, person, motion]
+            assert [delay for delay, _, _ in held] == (
+                [20, 20, 30] if manual_hold else [10, 10, 10]
+            )
 
-        for finish, entity_id in held[1:]:
+        for _, finish, entity_id in held[1:]:
             finish(entity_id)
         assert [(event.phase, event.id) for event in received[3:]] == [
             ("end", alert_id),
             ("end", received[2].id),
         ]
+    finally:
+        unsubscribe()
+
+
+async def test_stuck_sensor_expires_and_is_ignored_on_reconnect(
+    hass: HomeAssistant,
+) -> None:
+    """An unchanged active state cannot restart takeover after its limit."""
+    entity_id = "binary_sensor.parked_vehicle"
+    received = []
+    hass.states.async_set(entity_id, "on")
+    with patch.object(hass.loop, "call_later", wraps=hass.loop.call_later) as schedule:
+        unsubscribe = activity_sensors.async_subscribe_sensors(
+            hass,
+            "camera.front",
+            {entity_id: "detection"},
+            lambda _: True,
+            received.append,
+        )
+        await hass.async_block_till_done()
+    try:
+        ((delay, expire, sensor_id),) = [
+            call.args
+            for call in schedule.call_args_list
+            if call.args[2:] == (entity_id,)
+        ]
+        assert 59 < delay <= 60
+        expire(sensor_id)
+        hass.states.async_set(entity_id, "on", {"confidence": 90})
+        await hass.async_block_till_done()
+        assert [event.phase for event in received] == ["new", None, "end"]
+    finally:
+        unsubscribe()
+
+    state = hass.states.get(entity_id)
+    assert state is not None
+    received.clear()
+    with patch.object(
+        activity_sensors,
+        "utcnow",
+        return_value=state.last_changed + timedelta(seconds=61),
+    ):
+        unsubscribe = activity_sensors.async_subscribe_sensors(
+            hass,
+            "camera.front",
+            {entity_id: "detection"},
+            lambda _: True,
+            received.append,
+        )
+        await hass.async_block_till_done()
+    try:
+        assert [event.sensor_active_ids for event in received] == [()]
+        hass.states.async_set(entity_id, "off")
+        hass.states.async_set(entity_id, "on")
+        await hass.async_block_till_done()
+        assert received[-1].phase == "new"
     finally:
         unsubscribe()
 

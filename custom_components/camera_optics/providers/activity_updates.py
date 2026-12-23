@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -32,6 +32,8 @@ class ActivityUpdateNotification:
 ActivityUpdateCallback = Callable[[ActivityUpdateNotification], None]
 ActivityUpdateUnsubscribe = Callable[[], None]
 ActivitySensorBindings = dict[str, ReviewClassification]
+ActivitySensorHoldSeconds = Mapping[ReviewClassification, int]
+ACTIVITY_SENSOR_DEFAULT_HOLD_SECONDS = 10
 
 
 class ActivitySensorProvider(Protocol):
@@ -44,6 +46,8 @@ class ActivitySensorProvider(Protocol):
         bindings: ActivitySensorBindings | None,
         can_read: Callable[[str], bool],
         receive: ActivityUpdateCallback,
+        *,
+        hold_seconds: ActivitySensorHoldSeconds | None = None,
     ) -> ActivityUpdateUnsubscribe:
         """Subscribe to authorized sensors, resolving automatic bindings if omitted."""
 

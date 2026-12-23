@@ -17,7 +17,13 @@ import type { HomeAssistant } from "../core/home-assistant";
 import type { LocalizeFunction } from "../core/localization";
 import { iconPath } from "../ui/icons";
 import type { CameraCapabilityController } from "./camera-capability.controller";
-import { normalizeCameraActivitySensors } from "../api/activity-updates";
+import {
+  ACTIVITY_SENSOR_HOLD_OPTIONS,
+  DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS,
+  normalizeActivitySensorHoldSeconds,
+  normalizeCameraActivitySensors,
+} from "../api/activity-updates";
+import type { SegmentedControlValueDetail } from "../ui/segmented-control";
 import { renderConfirmRemovalDialog } from "./confirm-removal-dialog";
 
 export { requestRemoval } from "./confirm-removal-dialog";
@@ -433,9 +439,15 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                       <small class="capability-status">${localize("editor.activity_sensors_description")}</small>
                       ${
                         activitySensors
-                          ? (["alerts", "detections"] as const).map(
-                              (kind) =>
-                                html` <ha-selector
+                          ? (["alerts", "detections"] as const).map((kind) => {
+                              const holdKey =
+                                kind === "alerts"
+                                  ? "alert_hold_seconds"
+                                  : "detection_hold_seconds";
+                              const holdLabel = localize(
+                                `editor.activity_sensors_${holdKey}`,
+                              );
+                              return html` <ha-selector
                                   .hass=${options.hass}
                                   .selector=${ACTIVITY_SENSOR_SELECTOR}
                                   .label=${localize(`editor.activity_sensors_${kind}`)}
@@ -464,8 +476,44 @@ export function renderCameraDialog(options: CameraDialogOptions) {
                                       ),
                                     });
                                   }}
-                                ></ha-selector>`,
-                            )
+                                ></ha-selector>
+                                <div class="segmented-setting">
+                                  <span class="segmented-setting-label"
+                                    >${holdLabel}</span
+                                  >
+                                  <wzc-segmented-control
+                                    class="editor-segmented-control"
+                                    data-setting=${holdKey}
+                                    appearance="compact"
+                                    mode="radio"
+                                    .label=${holdLabel}
+                                    .options=${ACTIVITY_SENSOR_HOLD_OPTIONS.map(
+                                      (seconds) => ({
+                                        label: localize(
+                                          "editor.slide_advance_seconds",
+                                          { seconds },
+                                        ),
+                                        value: String(seconds),
+                                      }),
+                                    )}
+                                    .value=${String(activitySensors[holdKey] ?? DEFAULT_ACTIVITY_SENSOR_HOLD_SECONDS)}
+                                    @wzc-segmented-control-value=${(
+                                      event: CustomEvent<SegmentedControlValueDetail>,
+                                    ) => {
+                                      event.stopPropagation();
+                                      options.onActivitySensorsChange(
+                                        normalizeCameraActivitySensors({
+                                          ...activitySensors,
+                                          [holdKey]:
+                                            normalizeActivitySensorHoldSeconds(
+                                              Number(event.detail.value),
+                                            ),
+                                        }),
+                                      );
+                                    }}
+                                  ></wzc-segmented-control>
+                                </div>`;
+                            })
                           : nothing
                       }
                     </div>
