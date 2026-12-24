@@ -51,7 +51,10 @@ import {
 } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "../../camera-presentation/live/source-label";
 import { renderLiveStreamPicker } from "../../../ui/live-stream-picker";
-import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
+import {
+  CameraSnapshotController,
+  isSnapshotCamera,
+} from "../../camera-presentation/snapshot.controller";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import {
@@ -284,7 +287,7 @@ export class CameraMinimalModule extends LitElement {
       this._visible && document.visibilityState !== "hidden" && !suspended;
     const snapshots =
       !this.positioningPreview &&
-      this.liveMode !== "always" &&
+      (this.liveMode !== "always" || this._snapshotOnly) &&
       visible &&
       (!live || !this._session.selected);
     this._snapshot.configure(
@@ -537,12 +540,21 @@ export class CameraMinimalModule extends LitElement {
     super.disconnectedCallback();
   }
 
+  private get _snapshotOnly(): boolean {
+    return isSnapshotCamera(
+      this.hass,
+      this.camera?.entityId,
+      this.camera?.connection,
+    );
+  }
+
   private get _liveRequested(): boolean {
     return (
-      this._dialog.openState ||
-      isPictureInPictureActive(this._activeVideo) ||
-      this._nativeFullscreenActive ||
-      this._activity.hasActivity(this.liveMode)
+      !this._snapshotOnly &&
+      (this._dialog.openState ||
+        isPictureInPictureActive(this._activeVideo) ||
+        this._nativeFullscreenActive ||
+        this._activity.hasActivity(this.liveMode))
     );
   }
 

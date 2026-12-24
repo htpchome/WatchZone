@@ -13,6 +13,7 @@ from ..providers.media import (
     RecordedMediaResource,
     RecordingQuality,
 )
+from .archive_folders import assigned_archive_extension
 
 
 class RecordedMediaService:
@@ -38,8 +39,13 @@ class RecordedMediaService:
         self, entity_id: str, clip_id: str, quality: RecordingQuality
     ) -> PlaybackSource:
         """Resolve a clip through the selected camera's archive provider."""
-        entry = er.async_get(self._hass).async_get(entity_id)
-        provider = self._providers.archive_playback(entry.platform) if entry else None
+        assigned = assigned_archive_extension(self._hass, self._providers, entity_id)
+        provider = assigned.archive_playback if assigned else None
+        if provider is None:
+            entry = er.async_get(self._hass).async_get(entity_id)
+            provider = (
+                self._providers.archive_playback(entry.platform) if entry else None
+            )
         if provider is None:
             raise HomeAssistantError("Archive playback is unavailable for this camera")
         return await provider.async_resolve_archive_clip(
@@ -53,8 +59,11 @@ class RecordedMediaService:
         self, entity_id: str, item_id: str, asset: str
     ) -> ActivityMediaResource:
         """Resolve an activity asset through the camera's provider."""
-        entry = er.async_get(self._hass).async_get(entity_id)
-        provider = self._providers.activity_media(entry.platform) if entry else None
+        assigned = assigned_archive_extension(self._hass, self._providers, entity_id)
+        provider = assigned.activity_media if assigned else None
+        if provider is None:
+            entry = er.async_get(self._hass).async_get(entity_id)
+            provider = self._providers.activity_media(entry.platform) if entry else None
         if provider is None:
             raise HomeAssistantError("Activity media is unavailable for this camera")
         return await provider.async_resolve_activity_media(

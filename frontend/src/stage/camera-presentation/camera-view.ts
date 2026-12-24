@@ -42,6 +42,10 @@ import type {
 import "./live/presentation";
 import { CameraLiveSessionController } from "./live/session.controller";
 import { CameraRecordingController } from "./recording.controller";
+import {
+  CameraSnapshotController,
+  isSnapshotCamera,
+} from "./snapshot.controller";
 import { CameraRuntimeController } from "./runtime.controller";
 import {
   CameraStageResizeController,
@@ -183,6 +187,14 @@ export class CameraView extends LitElement {
     );
   }
 
+  private readonly _snapshot = new CameraSnapshotController(this, async () => {
+    await this._presentation?.updateComplete;
+  });
+
+  private get _snapshotOnly(): boolean {
+    return isSnapshotCamera(this.hass, this.entityId, this.connection);
+  }
+
   protected willUpdate(): void {
     if (!this.active || !this.resizeEnabled) this._handleResizePointerLeave();
     if (
@@ -221,13 +233,28 @@ export class CameraView extends LitElement {
       false,
       this.active,
     );
+    const snapshots =
+      this._snapshotOnly &&
+      this.connect &&
+      this.available &&
+      runtime?.available !== false &&
+      !suspended &&
+      !this._recording.active;
+    this._snapshot.configure(
+      this.entityId,
+      this._snapshotOnly ? this.posterUrl : undefined,
+      snapshots,
+      0,
+      true,
+    );
     this._session.configure(
-      this.api,
+      this._snapshotOnly ? undefined : this.api,
       this.entityId,
       this.connect &&
         this.available &&
         runtime?.available !== false &&
-        !suspended,
+        !suspended &&
+        !this._snapshotOnly,
       this.connection,
       this.lowLatencyHls,
       this.frigateFallback,
@@ -250,7 +277,7 @@ export class CameraView extends LitElement {
                 .cameraSession=${this.publishSession && !this._recording.active ? this.cameraSession : undefined}
                 class=${this._recording.element ? "live-presentation covered" : "live-presentation"}
                 ?inert=${this._recording.active}
-                .available=${this.connect && this.available}
+                .available=${this.connect && this.available && !this._snapshotOnly}
                 .controlsEnabled=${this.controlsEnabled}
                 .positioningPreview=${this.positioningPreview}
                 .blurredBackdrop=${!this.positioningPreview}
@@ -268,8 +295,8 @@ export class CameraView extends LitElement {
                 .notices=${this._recording.active ? [] : this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
-                .posterUrl=${this.posterUrl}
-                .idleSourceLabel=${this.positioningPreview ? this.localize("preview.snapshot") : undefined}
+                .posterUrl=${(this._snapshotOnly ? this._snapshot.poster : undefined) ?? this.posterUrl}
+                .idleSourceLabel=${this.positioningPreview || this._snapshotOnly ? this.localize("preview.snapshot") : undefined}
                 .posterPriority=${this.active}
                 .selected=${this._session.selected}
                 .sessionRevision=${this._session.revision}

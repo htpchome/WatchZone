@@ -64,8 +64,8 @@ class ArchiveFolderCatalog:
     """The recording format and camera-owned Media Browser folders."""
 
     recording_format: str
-    source: str
-    camera: str
+    source: str | None
+    camera: str | None
     native: dict[RecordingQuality, str]
 
 

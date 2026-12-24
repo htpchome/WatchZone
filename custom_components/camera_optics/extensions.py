@@ -151,6 +151,7 @@ class ProviderExtension:
     activity_media: ActivityMediaProvider | None = None
     activity_sensors: ActivitySensorProvider | None = None
     archive_folders: ArchiveFolderProvider | None = None
+    fixed_camera_archive: bool = False
 
 
 class ProviderRegistry:
@@ -159,8 +160,11 @@ class ProviderRegistry:
     def __init__(self) -> None:
         self._providers: dict[str, ProviderExtension] = {}
         self._platforms: dict[str, ProviderExtension] = {}
+        self._default_folder_format: ProviderExtension | None = None
 
-    def register(self, extension: ProviderExtension) -> Callable[[], None]:
+    def register(
+        self, extension: ProviderExtension, *, default_folder_format: bool = False
+    ) -> Callable[[], None]:
         """Register one provider extension and return idempotent cleanup."""
         self._validate(extension)
         if extension.provider_id in self._providers:
@@ -172,6 +176,13 @@ class ProviderRegistry:
             platforms = ", ".join(sorted(conflicts))
             raise ValueError(f"Entity platform already registered: {platforms}")
 
+        if default_folder_format:
+            if (
+                self._default_folder_format is not None
+                or extension.archive_folders is None
+            ):
+                raise ValueError("Invalid default archive folder format")
+            self._default_folder_format = extension
         self._providers[extension.provider_id] = extension
         for platform in extension.entity_platforms:
             self._platforms[platform] = extension
@@ -181,6 +192,8 @@ class ProviderRegistry:
             if self._providers.get(extension.provider_id) is not extension:
                 return
             self._providers.pop(extension.provider_id, None)
+            if self._default_folder_format is extension:
+                self._default_folder_format = None
             for platform in extension.entity_platforms:
                 if self._platforms.get(platform) is extension:
                     self._platforms.pop(platform, None)
@@ -305,10 +318,15 @@ class ProviderRegistry:
         extension = self._platforms.get(platform)
         return extension.archive_playback if extension else None
 
-    def archive_folders(self, platform: str) -> ArchiveFolderProvider | None:
-        """Resolve one platform's optional archive folder settings."""
-        extension = self._platforms.get(platform)
-        return extension.archive_folders if extension else None
+    def archive_folder_extension(self, platform: str) -> ProviderExtension | None:
+        """Resolve assignment support while preserving provider-owned archives."""
+        owner = self._platforms.get(platform)
+        if owner:
+            if owner.fixed_camera_archive:
+                return None
+            if owner.archive_folders is not None:
+                return owner
+        return self._default_folder_format
 
     def recorded_media(self, platform: str) -> RecordedMediaProvider | None:
         """Resolve one platform's receiver-safe recorded-media capability."""

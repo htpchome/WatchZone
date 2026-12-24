@@ -339,3 +339,34 @@ test("recorded video and its snapshot share the backdrop in the review drawer", 
     "rgba(0, 0, 0, 0)",
   );
 });
+
+test("a Home Assistant still camera refreshes with a Snapshot badge without a live session", async ({
+  page,
+}) => {
+  const snapshotCamera = "camera.preview_3";
+  await installPreview(page, 1100, false, 900, {
+    stageFlow,
+    snapshotCamera,
+    beforeConfigure: async (page) => {
+      await page.route("**/preview-still.svg*", (route) =>
+        route.fulfill({ contentType: "image/svg+xml", body: snapshot }),
+      );
+    },
+  });
+  await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
+  const player = page.locator(activeLive);
+  const poster = player.locator("img.poster");
+  await expect(poster).toHaveAttribute("src", /^blob:/);
+  const initial = await poster.getAttribute("src");
+  await player.locator(".viewport").hover();
+  await expect(player.getByText("Snapshot", { exact: true })).toBeVisible();
+  await expect(poster).not.toHaveAttribute("src", initial!, {
+    timeout: 15_000,
+  });
+  const sessions = await page.evaluate(
+    () =>
+      (window as unknown as { previewFixture: { created: string[] } })
+        .previewFixture.created,
+  );
+  expect(sessions.some((key) => key.includes(snapshotCamera))).toBe(false);
+});

@@ -17,6 +17,7 @@ export async function installPreview(
     reviewCount?: number;
     timezone?: string;
     missingFirst?: boolean;
+    snapshotCamera?: string;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
@@ -229,6 +230,9 @@ export async function installPreview(
                 state: "streaming",
                 attributes: {
                   friendly_name: title,
+                  ...(entity_id === options.snapshotCamera
+                    ? { supported_features: 0 }
+                    : {}),
                   entity_picture: `/preview-still.svg?camera=${entity_id}`,
                 },
               },

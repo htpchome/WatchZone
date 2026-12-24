@@ -410,6 +410,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             talk_capability=frigate_talk_capability,
             ptz=frigate_ptz,
             recordings=frigate_recordings,
+            fixed_camera_archive=True,
             recorded_media=frigate_recorded_media,
             activity_media=frigate_activity_media,
             events=frigate_events,
@@ -435,7 +436,8 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             activity_media=reolink_archive,
             recordings=reolink_archive,
             reviews=reolink_archive,
-        )
+        ),
+        default_folder_format=True,
     )
     domain_data[_DATA_BUILTIN_PROVIDERS] = True
     return registry

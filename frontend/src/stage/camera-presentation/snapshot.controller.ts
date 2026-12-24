@@ -1,7 +1,24 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { HomeAssistant } from "../../core/home-assistant";
 import { decodeImage } from "../../ui/image-resource";
 
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
+const HA_CAMERA_STREAM_FEATURE = 2;
+const CAMERA_SNAPSHOT_REFRESH_MS = 10_000;
+
+export function isSnapshotCamera(
+  hass: HomeAssistant | undefined,
+  entityId: string | undefined,
+  connection: string | undefined,
+): boolean {
+  const features =
+    entityId && hass?.states[entityId]?.attributes.supported_features;
+  return (
+    connection === "home_assistant" &&
+    typeof features === "number" &&
+    (features & HA_CAMERA_STREAM_FEATURE) === 0
+  );
+}
 
 /** One bounded, decoded still-image resource per camera presentation. */
 export class CameraSnapshotController implements ReactiveController {
@@ -14,6 +31,9 @@ export class CameraSnapshotController implements ReactiveController {
   private _snapshotIdentity?: string;
   private _visible = false;
   private _revision?: number;
+  private _repeat?: ReturnType<typeof setInterval>;
+  private _intersection?: IntersectionObserver;
+  private _inView = true;
 
   public constructor(
     private readonly _host: HTMLElement & ReactiveControllerHost,
@@ -34,6 +54,7 @@ export class CameraSnapshotController implements ReactiveController {
     source: string | undefined,
     visible: boolean,
     revision: number,
+    repeat = false,
   ): void {
     const sourceChanged =
       this._snapshotIdentity !== identity || this._snapshotSource !== source;
@@ -49,17 +70,73 @@ export class CameraSnapshotController implements ReactiveController {
     }
     this._visible = visible;
     this._revision = revision;
-    if (visible && source && refresh) void this._refreshSnapshot(source);
+    const repeating =
+      repeat && visible && Boolean(source) && this._host.isConnected;
+    if (repeating && this._repeat === undefined) {
+      if (typeof IntersectionObserver !== "undefined") {
+        this._inView = false;
+        this._intersection = new IntersectionObserver(([entry]) => {
+          this._inView = entry?.isIntersecting === true;
+          this._refreshVisibleSnapshot();
+        });
+        this._intersection.observe(this._host);
+      }
+      document.addEventListener(
+        "visibilitychange",
+        this._refreshVisibleSnapshot,
+      );
+      this._repeat = setInterval(
+        this._refreshVisibleSnapshot,
+        CAMERA_SNAPSHOT_REFRESH_MS,
+      );
+    } else if (!repeating) {
+      this._stopRepeating();
+    }
+    if (visible && source && refresh) {
+      if (repeat) this._refreshVisibleSnapshot();
+      else void this._refreshSnapshot(source);
+    }
     if (!visible) this._abortSnapshot();
   }
 
+  public hostConnected(): void {
+    this._host.requestUpdate();
+  }
+
   public hostDisconnected(): void {
+    this._stopRepeating();
     queueMicrotask(() => {
       if (!this._host.isConnected) {
         this._visible = false;
         this._clearSnapshot();
       }
     });
+  }
+
+  private readonly _refreshVisibleSnapshot = (): void => {
+    if (
+      this._visible &&
+      this._inView &&
+      document.visibilityState === "visible"
+    ) {
+      if (this._snapshotSource)
+        void this._refreshSnapshot(this._snapshotSource);
+    } else {
+      this._abortSnapshot();
+    }
+  };
+
+  private _stopRepeating(): void {
+    if (this._repeat === undefined) return;
+    clearInterval(this._repeat);
+    this._repeat = undefined;
+    this._intersection?.disconnect();
+    this._intersection = undefined;
+    this._inView = true;
+    document.removeEventListener(
+      "visibilitychange",
+      this._refreshVisibleSnapshot,
+    );
   }
 
   private async _refreshSnapshot(source: string): Promise<void> {

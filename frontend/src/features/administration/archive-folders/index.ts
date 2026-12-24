@@ -23,8 +23,8 @@ interface CameraFolders {
   readonly entity_id: string;
   readonly catalog: {
     readonly recording_format: string;
-    readonly source: string;
-    readonly camera: string;
+    readonly source: string | null;
+    readonly camera: string | null;
     readonly native: Folders;
   } | null;
   readonly mode: Mode;
@@ -275,13 +275,21 @@ class ArchiveFoldersPanel extends LitElement {
         />
       </label>
       <p class="help">
-        ${t(manual ? "archive_folders.manual_hint" : "archive_folders.automatic_hint")}
+        ${t(
+          manual
+            ? "archive_folders.manual_hint"
+            : camera.catalog?.source
+              ? "archive_folders.automatic_hint"
+              : "archive_folders.no_automatic_source",
+        )}
       </p>
       ${
         camera.catalog
           ? html`<p>
-              <strong>${t("archive_folders.format")}</strong> ·
-              ${camera.catalog.recording_format}
+              <strong
+                >${t(camera.catalog.source ? "archive_folders.format" : "archive_folders.manual_format")}</strong
+              >
+              · ${camera.catalog.recording_format}
             </p>`
           : html`<p>${t("archive_folders.camera_unavailable")}</p>`
       }

@@ -19,7 +19,10 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { CameraLiveSessionController } from "../../camera-presentation/live/session.controller";
-import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
+import {
+  CameraSnapshotController,
+  isSnapshotCamera,
+} from "../../camera-presentation/snapshot.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import "../../camera-presentation/live/presentation";
 import { previewTileStyles } from "./preview-tile.styles";
@@ -75,7 +78,8 @@ export class PreviewTile extends LitElement {
 
   protected willUpdate(): void {
     if (!this.isConnected) return;
-    const { camera, hass, api, visible, live } = this;
+    const { camera, hass, api, visible } = this;
+    const live = this._liveRequested;
     const entityId = camera?.entity_id;
     this._sourceOverlay.setActive(visible);
     this._runtime.configure(visible ? api : undefined, entityId);
@@ -106,8 +110,19 @@ export class PreviewTile extends LitElement {
     );
   }
 
+  private get _liveRequested(): boolean {
+    return (
+      this.live &&
+      !isSnapshotCamera(
+        this.hass,
+        this.camera?.entity_id,
+        this.camera?.connection,
+      )
+    );
+  }
+
   protected render() {
-    const live = this.visible && this.live;
+    const live = this.visible && this._liveRequested;
     const failed = this._session.failed;
     const runtime = this._runtime.snapshot;
     return html`<article
@@ -124,7 +139,7 @@ export class PreviewTile extends LitElement {
           .missing=${runtime?.missing === true}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
-          .idleSourceLabel=${!this.live || failed ? this.localize("preview.snapshot") : undefined}
+          .idleSourceLabel=${!this._liveRequested || failed ? this.localize("preview.snapshot") : undefined}
           .lowLatencyHls=${this._session.effectiveLowLatencyHls}
           .posterUrl=${this._snapshot.poster} .muted=${true} .localize=${this.localize}
           .failed=${failed} .suspended=${runtime?.suspended === true}

@@ -3,12 +3,14 @@
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     CLIENT_ID,
     MockConfigEntry,
     MockUser,
 )
 
+from custom_components.camera_optics import _register_builtin_providers
 from custom_components.camera_optics.api.archive_folders import async_register
 from custom_components.camera_optics.const import DOMAIN
 from custom_components.camera_optics.features.archive_folders import (
@@ -91,3 +93,37 @@ async def test_saved_flat_assignments_keep_manual_mode(hass):
     entry.add_to_hass(hass)
     entry.mock_state(hass, ConfigEntryState.LOADED)
     assert archive_folders(hass, "camera.one") == folders
+
+
+async def test_catalog_includes_onvif_and_snapshot_cameras(
+    hass, hass_ws_client, tmp_path
+):
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    (tmp_path / "clips").mkdir()
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    onvif = registry.async_get_or_create("camera", "onvif", "onvif")
+    snapshot = registry.async_get_or_create("camera", "reolink", "hub_0_snapshots_sub")
+    frigate = registry.async_get_or_create("camera", "frigate", "frigate")
+    hass.states.async_set("camera.yaml_camera", "idle")
+    _register_builtin_providers(hass)
+    async_register(hass)
+    client = await hass_ws_client()
+    payload = {"type": f"{DOMAIN}/archive_folders", "entry_id": entry.entry_id}
+    await client.send_json_auto_id(payload)
+    result = await client.receive_json()
+    catalogs = {row["entity_id"]: row["catalog"] for row in result["result"]}
+    assert set(catalogs) == {onvif.entity_id, snapshot.entity_id, "camera.yaml_camera"}
+    assert catalogs[onvif.entity_id]["native"] == {}
+
+    update = {
+        "mode": "manual",
+        "folders": {"high": "media-source://media_source/local/clips"},
+    }
+    await client.send_json_auto_id({**payload, **update, "entity_id": onvif.entity_id})
+    assert (await client.receive_json())["success"]
+    await client.send_json_auto_id(
+        {**payload, **update, "entity_id": frigate.entity_id}
+    )
+    assert not (await client.receive_json())["success"]

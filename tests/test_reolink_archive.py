@@ -8,8 +8,15 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.components.media_source.models import PlayMedia
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.camera_optics import _register_builtin_providers
+from custom_components.camera_optics.const import DOMAIN
+from custom_components.camera_optics.features.recorded_media import RecordedMediaService
+from custom_components.camera_optics.features.reviews import ReviewsService
 from custom_components.camera_optics.providers.recordings import RecordingQuery
 from custom_components.camera_optics.providers.reolink import archive
 from custom_components.camera_optics.providers.reviews import ReviewQuery
@@ -256,43 +263,42 @@ async def test_single_copied_folder_serves_only_its_recording(
         ),
     )
     monkeypatch.setattr(
-        archive,
-        "_archive",
-        lambda hass, entity_id, **kwargs: archive.Archive("entry", 0, ()),
-    )
-    monkeypatch.setattr(
         archive.media_source,
         "async_browse_media",
         AsyncMock(return_value=SimpleNamespace(children=[file])),
     )
-    provider = archive.ArchiveProvider(
-        hass, lambda entity: {"low": f"{root}local/baby"}
+    camera = er.async_get(hass).async_get_or_create("camera", "onvif", "baby")
+    entity_id = camera.entity_id
+    settings = MockConfigEntry(
+        domain=DOMAIN,
+        options={"archive_folders": {entity_id: {"low": f"{root}local/baby"}}},
     )
+    settings.add_to_hass(hass)
+    settings.mock_state(hass, ConfigEntryState.LOADED)
+    providers = _register_builtin_providers(hass)
+    reviews = ReviewsService(hass, providers)
+    media_service = RecordedMediaService(hass, providers)
     start = datetime.combine(day, time.min, UTC).timestamp()
-    (review,) = await provider.async_list_reviews(
-        hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+    (review,) = await reviews.async_list(
+        entity_id, ReviewQuery(start, start + 86400, 20)
     )
     assert [source.quality for source in review.playback_sources] == ["low"]
     assert review.classification == "alert"
-    source = await provider.async_resolve_archive_clip(
-        hass, "camera.baby", review.id, "low"
-    )
+    source = await media_service.async_resolve_archive_clip(entity_id, review.id, "low")
     assert source.transport == "file" and source.url.endswith("/archive-low.mp4")
-    media = await provider.async_resolve_activity_media(
-        hass, "camera.baby", review.id, "archive-low.mp4"
+    media = await media_service.async_resolve_activity(
+        entity_id, review.id, "archive-low.mp4"
     )
     assert media.path == video
     with pytest.raises(HomeAssistantError):
-        await provider.async_resolve_archive_clip(
-            hass, "camera.baby", review.id, "high"
-        )
+        await media_service.async_resolve_archive_clip(entity_id, review.id, "high")
     outside_assignment = tmp_path / "unexpected.mp4"
     outside_assignment.write_bytes(b"unexpected")
     video.unlink()
     video.symlink_to(outside_assignment)
     with pytest.raises(HomeAssistantError):
-        await provider.async_resolve_activity_media(
-            hass, "camera.baby", review.id, "archive-low.mp4"
+        await media_service.async_resolve_activity(
+            entity_id, review.id, "archive-low.mp4"
         )
 
 
@@ -328,6 +334,9 @@ def test_archive_uses_registry_identity_and_checks_storage(hass, monkeypatch):
     assert archive._archive(hass, "camera.any_display_name") == archive.Archive(
         "hub", 3, ("sub", "main")
     )
+    camera.unique_id = "hub_NODE123_snapshots_sub"
+    catalog = archive.ArchiveProvider(hass).folder_catalog(hass, "camera.snapshot")
+    assert catalog.native["low"] == "media-source://reolink/RES|hub|3|sub"
     api.hdd_info = []
     assert archive._archive(hass, "camera.any_display_name") is None
     api.hdd_info = [{"number": 0}]

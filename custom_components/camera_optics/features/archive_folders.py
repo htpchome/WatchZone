@@ -6,8 +6,10 @@ from typing import Literal, TypedDict, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
 from ..const import DOMAIN
+from ..extensions import ProviderExtension, ProviderRegistry
 from ..providers.local_media import confined_path, local_media_path
 from ..providers.media import RecordingQuality
 
@@ -42,6 +44,21 @@ def archive_folders(hass: HomeAssistant, entity_id: str) -> dict[RecordingQualit
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     settings = archive_assignments(entries[0]).get(entity_id) if entries else None
     return settings["folders"] if settings and settings["mode"] == "manual" else {}
+
+
+def assigned_archive_extension(
+    hass: HomeAssistant, registry: ProviderRegistry, entity_id: str
+) -> ProviderExtension | None:
+    """Resolve the folder adapter only for a usable camera with an assignment."""
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry:
+        if entry.disabled or entry.domain != "camera":
+            return None
+    elif not entity_id.startswith("camera.") or hass.states.get(entity_id) is None:
+        return None
+    if not archive_folders(hass, entity_id):
+        return None
+    return registry.archive_folder_extension(entry.platform if entry else "")
 
 
 async def async_save_archive_folders(

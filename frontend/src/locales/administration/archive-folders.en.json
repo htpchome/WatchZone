@@ -1,10 +1,12 @@
 {
-  "archive_folders.description": "Choose a camera to review where it gets recordings.",
+  "archive_folders.description": "Choose a camera to review where it gets recordings. Frigate cameras use their own media sources.",
   "archive_folders.empty": "No cameras support folder assignment yet.",
   "archive_folders.automatic": "Automatic",
   "archive_folders.manual": "Manual",
   "archive_folders.assign_manually": "Assign folders manually",
   "archive_folders.automatic_hint": "CameraOptics finds recordings through the camera’s Home Assistant integration. Saved folder choices are kept for when you switch back to Manual.",
+  "archive_folders.no_automatic_source": "This camera has no automatic recording source. Assign a folder from My media to use copied recordings.",
+  "archive_folders.manual_format": "Supported folder format",
   "archive_folders.manual_hint": "Choose one or both quality folders in the Media Browser. Only the selected folders are used.",
   "archive_folders.format": "Detected recording format",
   "archive_folders.camera_unavailable": "This camera’s recording format is currently unavailable.",

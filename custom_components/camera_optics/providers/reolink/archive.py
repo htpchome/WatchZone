@@ -164,7 +164,10 @@ def _copied_clip_metadata(
     """Reuse metadata when the same copied files appear in calendar and day lists."""
     if not filename.lower().endswith(".mp4"):
         return None
-    from reolink_aio.typings import parse_file_name  # type: ignore[import-not-found]
+    try:
+        from reolink_aio.typings import parse_file_name  # type: ignore[import-not-found]
+    except ImportError:
+        return None
 
     try:
         parsed = parse_file_name(filename)
@@ -248,14 +251,9 @@ class ArchiveProvider:
     def folder_catalog(
         self, hass: HomeAssistant, entity_id: str
     ) -> ArchiveFolderCatalog | None:
-        entity = er.async_get(hass).async_get(entity_id)
-        if entity is None or "snapshots" in entity.unique_id.split("_", 2)[-1].split(
-            "_"
-        ):
-            return None
-        archive = _archive(hass, entity_id, allow_without_storage=True)
+        archive = _archive(hass, entity_id)
         if archive is None:
-            return None
+            return ArchiveFolderCatalog("Reolink", None, None, {})
         return ArchiveFolderCatalog(
             recording_format="Reolink",
             source=_ROOT.removesuffix("/"),
@@ -272,20 +270,22 @@ class ArchiveProvider:
         if not selected:
             return _archive(hass, entity_id)
         archive = _archive(hass, entity_id, allow_without_storage=True)
-        if archive is None:
-            return None
         folders: list[tuple[str, str]] = []
         streams = []
         for quality, stream in _STREAM.items():
             folder = selected.get(quality)
-            if folder == archive.folder("RES", stream):
+            if (
+                archive
+                and stream in archive.streams
+                and folder == archive.folder("RES", stream)
+            ):
                 streams.append(stream)
             elif folder and local_media_path(hass, folder):
                 streams.append(stream)
                 folders.append((stream, folder))
         return (
             replace(
-                archive,
+                archive or Archive(entity_id, 0, ()),
                 streams=tuple(streams),
                 local_folders=tuple(folders),
                 manual=True,
@@ -304,8 +304,14 @@ class ArchiveProvider:
 
             async def browse() -> tuple[BrowseMedia, ...]:
                 try:
-                    # The upstream dependency is optional at CameraOptics startup.
-                    from reolink_aio.exceptions import ReolinkError  # type: ignore[import-not-found]
+                    listing_errors: tuple[type[Exception], ...] = (
+                        BrowseError,
+                        TimeoutError,
+                    )
+                    if path.startswith(_ROOT):
+                        from reolink_aio.exceptions import ReolinkError  # type: ignore[import-not-found]
+
+                        listing_errors += (ReolinkError,)
 
                     try:
                         async with asyncio.timeout(30):
@@ -313,7 +319,7 @@ class ArchiveProvider:
                                 result = await media_source.async_browse_media(
                                     self._hass, path
                                 )
-                    except (BrowseError, ReolinkError, TimeoutError) as err:
+                    except listing_errors as err:
                         raise HomeAssistantError(
                             "Reolink archive listing failed"
                         ) from err

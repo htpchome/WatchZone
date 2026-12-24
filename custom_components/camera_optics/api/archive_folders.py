@@ -50,21 +50,30 @@ async def ws_archive_folders(
         entry = configured_entry(hass, msg["entry_id"])
         registry = get_provider_registry(hass)
         catalogs: dict[str, ArchiveFolderCatalog] = {}
-        for camera in er.async_get(hass).entities.values():
-            if camera.domain != "camera" or camera.disabled:
-                continue
-            provider = registry.archive_folders(camera.platform)
-            if (
-                provider
-                and (catalog := provider.folder_catalog(hass, camera.entity_id))
-                is not None
-            ):
-                catalogs[camera.entity_id] = catalog
+        entities = er.async_get(hass).entities
+        camera_platforms = {
+            state.entity_id: ""
+            for state in hass.states.async_all("camera")
+            if state.entity_id not in entities
+        }
+        camera_platforms.update(
+            (camera.entity_id, camera.platform)
+            for camera in entities.values()
+            if camera.domain == "camera" and not camera.disabled
+        )
+        for entity_id, platform in camera_platforms.items():
+            extension = registry.archive_folder_extension(platform)
+            if extension and extension.archive_folders:
+                catalog = extension.archive_folders.folder_catalog(hass, entity_id)
+                if catalog is not None:
+                    catalogs[entity_id] = catalog
         if "entity_id" in msg:
             entity_id = msg["entity_id"]
             catalog = catalogs.get(entity_id)
             if catalog is None and (
-                msg["mode"] == "manual" or entity_id not in archive_assignments(entry)
+                msg["mode"] == "manual"
+                or entity_id in camera_platforms
+                or entity_id not in archive_assignments(entry)
             ):
                 raise HomeAssistantError(
                     "Archive folders are unavailable for this camera"
@@ -91,7 +100,9 @@ async def ws_archive_folders(
                 else None,
                 **saved.get(entity_id, {"mode": "automatic", "folders": {}}),
             }
-            for entity_id in sorted(catalogs.keys() | saved.keys())
+            for entity_id in sorted(
+                catalogs.keys() | (saved.keys() - camera_platforms.keys())
+            )
         ],
     )
 
