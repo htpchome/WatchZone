@@ -1,5 +1,6 @@
 """Integration administration policy; existing config entries remain authoritative."""
 
+from ipaddress import IPv4Address
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -9,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from ...const import (
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    CONF_WEBRTC_LAN_HOST,
     DOMAIN,
     MAX_HLS_PREWARM_CAMERAS,
     VERSION,
@@ -36,6 +38,7 @@ def settings(entry: ConfigEntry) -> dict[str, Any]:
         "preloaded_cameras": preloaded_camera_ids(entry),
         "camera_limit": MAX_HLS_PREWARM_CAMERAS,
         "diagnostic_logging": entry.options.get(CONF_DIAGNOSTIC_LOGGING) is True,
+        "webrtc_lan_host": entry.options.get(CONF_WEBRTC_LAN_HOST, ""),
     }
 
 
@@ -61,3 +64,24 @@ def save_diagnostic_logging(
     hass.config_entries.async_update_entry(
         entry, options={**entry.options, CONF_DIAGNOSTIC_LOGGING: enabled}
     )
+
+
+def normalize_webrtc_lan_host(value: str) -> str:
+    """Validate an optional unicast IPv4 address for the relay candidate."""
+    value = value.strip()
+    if not value:
+        return ""
+    address = IPv4Address(value)
+    if address.is_loopback or address.is_unspecified or address.is_multicast:
+        raise ValueError("Invalid WebRTC LAN host")
+    return str(address)
+
+
+def save_webrtc_lan_host(hass: HomeAssistant, entry: ConfigEntry, value: str) -> None:
+    """Apply a LAN candidate to subsequent sessions on the shared relay."""
+    options = dict(entry.options)
+    if lan_host := normalize_webrtc_lan_host(value):
+        options[CONF_WEBRTC_LAN_HOST] = lan_host
+    else:
+        options.pop(CONF_WEBRTC_LAN_HOST, None)
+    hass.config_entries.async_update_entry(entry, options=options)

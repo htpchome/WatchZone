@@ -6,6 +6,26 @@ import type { AdministrationSettings } from "../../src/api/administration";
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
 
+test("Diagnostics saves and clears the WebRTC LAN host", async ({ page }) => {
+  await openAdministration(page);
+  await page.getByRole("tab", { name: "Diagnostics", exact: true }).click();
+  const host = page.getByRole("textbox", {
+    name: "WebRTC LAN host",
+    exact: true,
+  });
+  const save = page.getByRole("button", { name: "Save WebRTC LAN host" });
+  await expect(save).toBeDisabled();
+  await host.fill("192.168.50.10");
+  await save.click();
+  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(host).toHaveValue("192.168.50.10");
+  await host.fill("");
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(host).toHaveValue("");
+});
+
 test("Diagnostics updates preload status while the tab is open", async ({
   page,
 }) => {

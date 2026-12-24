@@ -13,6 +13,7 @@ export class AdministrationController implements ReactiveController {
   public settings?: AdministrationSettings;
   public cameras: readonly string[] = [];
   public logging = false;
+  public webrtcLanHost = "";
   public loading = false;
   public saving = false;
   public failed = false;
@@ -37,6 +38,7 @@ export class AdministrationController implements ReactiveController {
     this._entryId = entryId;
     this.settings = undefined;
     this.cameras = [];
+    this.webrtcLanHost = "";
     this.failed = false;
     this.saved = false;
     this.saving = false;
@@ -51,6 +53,7 @@ export class AdministrationController implements ReactiveController {
     this._hass = undefined;
     this.settings = undefined;
     this.cameras = [];
+    this.webrtcLanHost = "";
     this.loading = false;
     this.saving = false;
     this._releaseDownload();
@@ -87,6 +90,21 @@ export class AdministrationController implements ReactiveController {
     this.logging = enabled;
     this.saved = false;
     this._host.requestUpdate();
+  }
+
+  public setWebrtcLanHost(host: string): void {
+    this.webrtcLanHost = host;
+    this.saved = false;
+    this._host.requestUpdate();
+  }
+
+  public get webrtcLanHostChanged(): boolean {
+    return this.webrtcLanHost.trim() !== (this.settings?.webrtc_lan_host ?? "");
+  }
+
+  public async saveWebrtcLanHost(): Promise<void> {
+    if (!this.webrtcLanHostChanged) return;
+    await this._request({ webrtc_lan_host: this.webrtcLanHost.trim() }, true);
   }
 
   public async refresh(diagnostics = false): Promise<void> {
@@ -167,6 +185,7 @@ export class AdministrationController implements ReactiveController {
     const syncCameras = !this.settings || !this.camerasChanged;
     const syncLogging =
       !this.settings || this.logging === this.settings.diagnostic_logging;
+    const syncLanHost = !this.settings || !this.webrtcLanHostChanged;
     this.loading = !writing;
     this.saving = writing;
     this.failed = false;
@@ -185,6 +204,9 @@ export class AdministrationController implements ReactiveController {
       }
       if (syncLogging || update?.diagnostic_logging !== undefined) {
         this.logging = result.diagnostic_logging;
+      }
+      if (syncLanHost || update?.webrtc_lan_host !== undefined) {
+        this.webrtcLanHost = result.webrtc_lan_host ?? "";
       }
       this.settings = {
         ...result,

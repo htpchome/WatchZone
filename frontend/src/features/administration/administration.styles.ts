@@ -72,7 +72,8 @@ export const administrationStyles = css`
     display: grid;
     gap: 8px;
   }
-  input[type="search"] {
+  input[type="search"],
+  .webrtc-lan-host {
     width: 100%;
     padding: 10px 12px;
     min-height: 44px;
@@ -81,6 +82,9 @@ export const administrationStyles = css`
     border: 1px solid var(--wzc-color-border);
     border-radius: 8px;
     background: var(--wzc-color-surface);
+  }
+  .webrtc-lan-host {
+    max-inline-size: 14rem;
   }
   input[type="checkbox"] {
     flex: none;

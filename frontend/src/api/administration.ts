@@ -28,6 +28,7 @@ export interface AdministrationSettings {
   readonly preloaded_cameras: readonly string[];
   readonly camera_limit: number;
   readonly diagnostic_logging: boolean;
+  readonly webrtc_lan_host?: string;
   readonly preload_status: readonly {
     readonly entity_id: string;
     readonly state: string;
@@ -41,6 +42,7 @@ export function requestAdministration(
   update: {
     readonly preloaded_cameras?: readonly string[];
     readonly diagnostic_logging?: boolean;
+    readonly webrtc_lan_host?: string;
     readonly include_diagnostics?: boolean;
   } = {},
 ): Promise<AdministrationSettings> {

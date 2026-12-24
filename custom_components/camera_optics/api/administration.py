@@ -16,6 +16,7 @@ from ..features.administration import (
     configured_entry,
     save_diagnostic_logging,
     save_preloaded_cameras,
+    save_webrtc_lan_host,
     settings,
 )
 from . import record_api_success, runtime_from_hass
@@ -29,6 +30,7 @@ from . import record_api_success, runtime_from_hass
             [cv.entity_id], vol.Length(max=MAX_HLS_PREWARM_CAMERAS)
         ),
         vol.Optional("diagnostic_logging"): cv.boolean,
+        vol.Optional("webrtc_lan_host"): vol.All(str, vol.Length(max=32)),
         vol.Optional("include_diagnostics", default=False): cv.boolean,
     }
 )
@@ -47,24 +49,36 @@ def ws_administration(
         if runtime.entry_id != entry.entry_id:
             raise HomeAssistantError("Integration entry is unavailable")
         # One setting per write prevents partially committed mixed updates.
-        if "preloaded_cameras" in msg and "diagnostic_logging" in msg:
+        updates = {
+            "preloaded_cameras",
+            "diagnostic_logging",
+            "webrtc_lan_host",
+        } & msg.keys()
+        if len(updates) > 1:
             raise HomeAssistantError("Save one settings section at a time")
         if "preloaded_cameras" in msg:
             save_preloaded_cameras(hass, entry, msg["preloaded_cameras"])
         if "diagnostic_logging" in msg:
             save_diagnostic_logging(hass, entry, msg["diagnostic_logging"])
+        if "webrtc_lan_host" in msg:
+            save_webrtc_lan_host(hass, entry, msg["webrtc_lan_host"])
         result = settings(entry)
         result["preload_status"] = [
             asdict(status) for status in runtime.hls_prewarm.diagnostics()
         ]
         if msg["include_diagnostics"]:
             result["backend_log"] = runtime.backend_log.snapshot()
+    except ValueError:
+        connection.send_error(
+            msg["id"], "invalid_webrtc_lan_host", "Invalid WebRTC LAN host"
+        )
+        return
     except HomeAssistantError:
         connection.send_error(
             msg["id"], "administration_failed", "Unable to access integration settings"
         )
         return
-    if "preloaded_cameras" in msg or "diagnostic_logging" in msg:
+    if updates:
         record_api_success(hass, msg)
     connection.send_result(msg["id"], result)
 

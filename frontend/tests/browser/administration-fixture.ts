@@ -161,6 +161,11 @@ export async function openAdministration(
               ...fixture.settings,
               diagnostic_logging: message.diagnostic_logging,
             };
+          if (typeof message.webrtc_lan_host === "string")
+            fixture.settings = {
+              ...fixture.settings,
+              webrtc_lan_host: message.webrtc_lan_host,
+            };
           return {
             ...fixture.settings,
             ...(message.include_diagnostics

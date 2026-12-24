@@ -1,6 +1,5 @@
 """Config flow for CameraOptics."""
 
-from ipaddress import IPv4Address
 from typing import Any, override
 
 import voluptuous as vol
@@ -24,6 +23,7 @@ from .const import (
     DOMAIN,
     NAME,
 )
+from .features.administration import normalize_webrtc_lan_host
 
 
 class CameraOpticsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -63,19 +63,13 @@ class CameraOpticsOptionsFlow(OptionsFlow):
         """Configure diagnostic capture and the optional WebRTC LAN endpoint."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            lan_host = user_input.get(CONF_WEBRTC_LAN_HOST, "").strip()
-            if lan_host:
-                try:
-                    address = IPv4Address(lan_host)
-                    if (
-                        address.is_loopback
-                        or address.is_unspecified
-                        or address.is_multicast
-                    ):
-                        raise ValueError
-                    lan_host = str(address)
-                except ValueError:
-                    errors[CONF_WEBRTC_LAN_HOST] = "invalid_webrtc_lan_host"
+            try:
+                lan_host = normalize_webrtc_lan_host(
+                    user_input.get(CONF_WEBRTC_LAN_HOST, "")
+                )
+            except ValueError:
+                errors[CONF_WEBRTC_LAN_HOST] = "invalid_webrtc_lan_host"
+                lan_host = ""
             if not errors:
                 options = {**self.config_entry.options, **user_input}
                 if lan_host:
