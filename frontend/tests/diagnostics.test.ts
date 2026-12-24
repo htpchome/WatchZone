@@ -12,6 +12,8 @@ import {
 import { RecordedMediaPlaybackController } from "../src/features/media-viewer/recorded-media-playback.controller";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 
+import { WebRtcAttemptDiagnostics } from "../src/core/webrtc-attempt-diagnostics";
+
 const GENERATION = "a".repeat(32);
 const NEXT_GENERATION = "b".repeat(32);
 const clients: ClientDiagnostics[] = [];
@@ -123,6 +125,51 @@ describe("optional browser diagnostics", () => {
     expect(JSON.stringify(batch)).not.toMatch(
       /secret|private|stack|camera.changed/u,
     );
+  });
+
+  it("uploads one WebRTC summary with no raw candidate or SDP data", async () => {
+    const { client, policy, callWS } = fixture();
+    policy(true);
+    const trace = new WebRtcAttemptDiagnostics((webrtc, elapsed_ms, reason) =>
+      client.record({
+        event: "talk_webrtc_attempt",
+        webrtc,
+        elapsed_ms,
+        reason,
+      }),
+    );
+    trace.session("home_assistant:shared_input");
+    trace.answer(
+      "a=ice-pwd:secret\r\na=candidate:1 1 TCP 1 172.16.3.3 18555 typ host tcptype passive\r\n",
+    );
+    trace.description();
+    trace.candidate("candidate:2 1 udp 1 100.64.1.2 30000 typ host");
+    trace.candidate("candidate:2 1 udp 1 100.64.1.2 30000 typ host");
+    const peer = {
+      iceConnectionState: "checking",
+      connectionState: "connecting",
+    } as const;
+    trace.finish(peer, "connection_timeout");
+    trace.finish(peer);
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(callWS.mock.calls[0]?.[0].events).toEqual([
+      { event: "capture_started" },
+      {
+        event: "talk_webrtc_attempt",
+        reason: "connection_timeout",
+        elapsed_ms: expect.any(Number),
+        webrtc: {
+          path: "home_assistant:shared_input",
+          phase: "description",
+          candidate_types: ["host"],
+          candidate_protocols: ["tcp", "udp"],
+          candidate_addresses: ["private_172", "shared_ipv4"],
+          ice_state: "checking",
+          peer_state: "connecting",
+        },
+      },
+    ]);
   });
 
   it("bounds queued events to forty and batches to twenty", async () => {

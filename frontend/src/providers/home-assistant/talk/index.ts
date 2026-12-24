@@ -1,3 +1,4 @@
+import { recordDiagnostic } from "../../../core/diagnostics";
 import {
   getTalkCapability,
   sendTalkCandidate,
@@ -41,6 +42,7 @@ export class HomeAssistantTalkProvider {
     signal: AbortSignal,
     onFailure: (error: Error) => void,
   ): Promise<TalkConnection> {
+    recordDiagnostic(api);
     const localStream = await navigator.mediaDevices.getUserMedia({
       audio: true,
       video: false,
@@ -58,6 +60,14 @@ export class HomeAssistantTalkProvider {
       const connectAttempt = (forceStandard: boolean) =>
         createWebRtcTalkPeerConnection({
           configuration: client.configuration,
+          reportAttempt: (webrtc, elapsed_ms, reason) =>
+            recordDiagnostic(api, {
+              event: "talk_webrtc_attempt",
+              entity_id: entityId,
+              elapsed_ms,
+              reason,
+              webrtc,
+            }),
           connectTimeoutMs: CONNECT_TIMEOUT_MS,
           localStream,
           onFailure,

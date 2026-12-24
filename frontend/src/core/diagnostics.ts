@@ -1,3 +1,4 @@
+import type { WebRtcAttemptSummary } from "./webrtc-attempt-diagnostics";
 import { CLIENT_PROFILE } from "./client-profile";
 import { APP_ID, INTEGRATION_ID } from "./constants";
 import type {
@@ -28,6 +29,8 @@ export type DiagnosticEventCode =
   | "live_parked"
   | "live_closed"
   | "live_retry"
+  | "live_webrtc_attempt"
+  | "talk_webrtc_attempt"
   | "recorded_loading"
   | "recorded_ready"
   | "recorded_source_failed"
@@ -50,6 +53,7 @@ export interface DiagnosticEvent {
     | "home_assistant";
   readonly elapsed_ms?: number;
   readonly attempt?: number;
+  readonly webrtc?: WebRtcAttemptSummary;
 }
 interface CapturePolicy {
   readonly enabled: boolean;
@@ -99,6 +103,19 @@ export class ClientDiagnostics {
           }
         : {}),
       ...(event.attempt !== undefined ? { attempt: event.attempt } : {}),
+      ...(event.webrtc
+        ? {
+            webrtc: {
+              path: event.webrtc.path,
+              phase: event.webrtc.phase,
+              candidate_types: [...event.webrtc.candidate_types],
+              candidate_protocols: [...event.webrtc.candidate_protocols],
+              candidate_addresses: [...event.webrtc.candidate_addresses],
+              ice_state: event.webrtc.ice_state,
+              peer_state: event.webrtc.peer_state,
+            },
+          }
+        : {}),
     });
     this._schedule();
   }
@@ -201,7 +218,7 @@ function runtime(): DiagnosticRuntime {
 /** This module is imported only by lazy media owners, never the eager card. */
 export function recordDiagnostic(
   api: HomeAssistantApi | undefined,
-  event: DiagnosticEvent,
+  event?: DiagnosticEvent,
 ): void {
   if (!api?.identity || typeof api.subscribeMessage !== "function") return;
   const clients = runtime().clients;
@@ -216,5 +233,5 @@ export function recordDiagnostic(
     clients.set(api.identity, client);
   }
   client.updateApi(api);
-  client.record(event);
+  if (event) client.record(event);
 }

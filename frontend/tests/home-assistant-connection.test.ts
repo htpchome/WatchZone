@@ -190,8 +190,9 @@ describe("WebRTC connections", () => {
       identity: {} as HomeAssistantApi["identity"],
       callWS: callWS as HomeAssistantApi["callWS"],
       resolveUrl: (path) => path,
-      subscribeMessage: vi.fn(async (callback) => {
-        offerCallback = callback as (event: unknown) => void;
+      subscribeMessage: vi.fn(async (callback, message: { type: string }) => {
+        if (message.type === "camera_optics/live/webrtc/offer")
+          offerCallback = callback as (event: unknown) => void;
         return unsubscribe;
       }),
     };
@@ -376,8 +377,9 @@ describe("WebRTC connections", () => {
       identity: {} as HomeAssistantApi["identity"],
       callWS: callWS as HomeAssistantApi["callWS"],
       resolveUrl: (path) => path,
-      subscribeMessage: vi.fn(async (callback) => {
-        offerCallback = callback as (event: unknown) => void;
+      subscribeMessage: vi.fn(async (callback, message: { type: string }) => {
+        if (message.type === "camera_optics/live/webrtc/offer")
+          offerCallback = callback as (event: unknown) => void;
         return vi.fn();
       }),
     };

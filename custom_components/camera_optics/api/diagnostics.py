@@ -26,6 +26,8 @@ BROWSER_EVENTS = {
     "live_failed": (logging.ERROR, "Live connection failed"),
     "live_parked": (logging.INFO, "Live connection retained in background"),
     "live_closed": (logging.INFO, "Live connection closed"),
+    "live_webrtc_attempt": (logging.INFO, "Live WebRTC attempt"),
+    "talk_webrtc_attempt": (logging.INFO, "Two-way talk WebRTC attempt"),
     "live_retry": (logging.WARNING, "Live reconnection scheduled"),
     "recorded_loading": (logging.INFO, "Recorded media loading"),
     "recorded_ready": (logging.INFO, "Recorded media playback started"),
@@ -53,6 +55,56 @@ _REASON = vol.In(
         "home_assistant",
     )
 )
+_WEBRTC = vol.Schema(
+    {
+        vol.Optional("path"): vol.In(
+            (
+                "home_assistant:shared_input",
+                "home_assistant:standard",
+                "frigate:trickle_ice",
+            )
+        ),
+        vol.Required("phase"): vol.In(
+            ("starting", "session", "answer", "audio_rejected", "description")
+        ),
+        vol.Required("candidate_types"): vol.All(
+            [vol.In(("host", "srflx", "prflx", "relay"))], vol.Length(max=4)
+        ),
+        vol.Required("candidate_protocols"): vol.All(
+            [vol.In(("tcp", "udp"))], vol.Length(max=2)
+        ),
+        vol.Required("candidate_addresses"): vol.All(
+            [
+                vol.In(
+                    (
+                        "loopback",
+                        "private_172",
+                        "private_lan",
+                        "shared_ipv4",
+                        "ipv6",
+                        "other_ipv4",
+                        "hostname",
+                    )
+                )
+            ],
+            vol.Length(max=7),
+        ),
+        vol.Required("ice_state"): vol.In(
+            (
+                "new",
+                "checking",
+                "connected",
+                "completed",
+                "disconnected",
+                "failed",
+                "closed",
+            )
+        ),
+        vol.Required("peer_state"): vol.In(
+            ("new", "connecting", "connected", "disconnected", "failed", "closed")
+        ),
+    }
+)
 _EVENT = vol.Schema(
     {
         vol.Required("event"): vol.In(BROWSER_EVENTS),
@@ -66,6 +118,7 @@ _EVENT = vol.Schema(
         ),
         vol.Optional("attempt"): vol.All(int, vol.Range(min=1, max=100)),
         vol.Optional("reason"): _REASON,
+        vol.Optional("webrtc"): _WEBRTC,
     }
 )
 
@@ -160,9 +213,25 @@ def ws_diagnostics_record(
             context.append(f"{event['elapsed_ms']} ms")
         if "attempt" in event:
             context.append(f"attempt {event['attempt']}")
+        if trace := event.get("webrtc"):
+            context.extend(
+                (
+                    trace.get("path", "path unknown"),
+                    f"phase {trace['phase']}",
+                    "remote candidates "
+                    + (", ".join(trace["candidate_types"]) or "none"),
+                    f"protocols {', '.join(trace['candidate_protocols']) or 'none'}",
+                    "address classes "
+                    + (", ".join(trace["candidate_addresses"]) or "none"),
+                    f"ICE {trace['ice_state']}",
+                    f"peer {trace['peer_state']}",
+                )
+            )
         category = (
             "live"
             if event["event"].startswith("live_")
+            else "talk"
+            if event["event"] == "talk_webrtc_attempt"
             else event.get("media", "playback")
         )
         log.record(

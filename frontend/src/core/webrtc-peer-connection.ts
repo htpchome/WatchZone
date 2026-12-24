@@ -1,7 +1,12 @@
+import {
+  WebRtcAttemptDiagnostics,
+  type ReportWebRtcAttempt,
+} from "./webrtc-attempt-diagnostics";
 import type { LiveStartupTiming } from "./live-startup-timing";
 import { resumeMediaElement, setMediaElementMuted } from "./media-playback";
 import {
   MediaConnectionError,
+  mediaConnectionErrorCode,
   normalizeMediaConnectionError,
 } from "./media-connection-error";
 import type { MediaConnection } from "./media-session-manager";
@@ -36,6 +41,7 @@ export interface WebRtcPeerConnectionOptions {
   readonly onFailure: (error: Error) => void;
   readonly signal: AbortSignal;
   readonly signaling: WebRtcSignalingAdapter;
+  readonly reportAttempt?: ReportWebRtcAttempt;
   readonly timing: LiveStartupTiming;
 }
 
@@ -50,6 +56,7 @@ export interface WebRtcTalkPeerConnectionOptions {
   readonly localStream: MediaStream;
   readonly signal: AbortSignal;
   readonly signaling: WebRtcSignalingAdapter;
+  readonly reportAttempt?: ReportWebRtcAttempt;
   onFailure(error: Error): void;
   onSignalingPath(path: string): void;
 }
@@ -156,6 +163,7 @@ export async function createWebRtcPeerConnection(
     onFailure,
     signal,
     signaling,
+    reportAttempt,
     timing,
   } = options;
   if (typeof RTCPeerConnection === "undefined") {
@@ -167,6 +175,7 @@ export async function createWebRtcPeerConnection(
   if (signal.aborted) throw abortError();
 
   const peer = new RTCPeerConnection(configuration);
+  const trace = reportAttempt && new WebRtcAttemptDiagnostics(reportAttempt);
   timing.mark("peer_created");
   const stream = new MediaStream();
   let closed = false;
@@ -190,6 +199,7 @@ export async function createWebRtcPeerConnection(
     peer.onconnectionstatechange = null;
     peer.onicecandidate = null;
     peer.ontrack = null;
+    trace?.finish(peer);
     peer.close();
     for (const track of stream.getTracks()) track.stop();
   };
@@ -235,6 +245,7 @@ export async function createWebRtcPeerConnection(
     );
   };
   const handleConnectionStateChange = (): void => {
+    if (peer.connectionState === "connected") trace?.finish(peer);
     if (document.visibilityState !== "visible") {
       if (disconnectedTimer) clearTimeout(disconnectedTimer);
       disconnectedTimer = undefined;
@@ -285,6 +296,7 @@ export async function createWebRtcPeerConnection(
         "peer_failed",
         "WebRTC connection failed",
       );
+      trace?.finish(peer, mediaConnectionErrorCode(normalized));
       close();
       reject(normalized);
     };
@@ -297,14 +309,17 @@ export async function createWebRtcPeerConnection(
         if (event.type === "session") {
           timing.mark("session_received");
           timing.setSignaling(event.path, event.fallbackReason);
+          trace?.session(event.path);
           sessionId = event.sessionId;
           await Promise.all(localCandidates.splice(0).map(sendCandidate));
         } else if (event.type === "answer") {
+          trace?.answer(event.answer);
           timing.mark("answer_received");
           await peer.setRemoteDescription({
             type: "answer",
             sdp: event.answer,
           });
+          trace?.description();
           timing.mark("remote_description_set");
           await Promise.all(
             remoteCandidates
@@ -312,6 +327,7 @@ export async function createWebRtcPeerConnection(
               .map((candidate) => peer.addIceCandidate(candidate)),
           );
         } else if (event.type === "candidate") {
+          trace?.candidate(event.candidate.candidate);
           timing.mark("first_remote_candidate");
           if (peer.remoteDescription)
             await peer.addIceCandidate(event.candidate);
@@ -433,6 +449,9 @@ export function createWebRtcTalkPeerConnection(
   if (options.signal.aborted) return Promise.reject(abortError());
 
   const peer = new RTCPeerConnection(options.configuration);
+  const trace =
+    options.reportAttempt &&
+    new WebRtcAttemptDiagnostics(options.reportAttempt);
   const localCandidates: RTCIceCandidateInit[] = [];
   const remoteCandidates: RTCIceCandidateInit[] = [];
   let closed = false;
@@ -460,6 +479,7 @@ export function createWebRtcTalkPeerConnection(
     peer.onconnectionstatechange = null;
     peer.oniceconnectionstatechange = null;
     peer.onicecandidate = null;
+    trace?.finish(peer);
     peer.close();
   };
   const handleAbort = (): void => rejectPending?.(abortError());
@@ -467,10 +487,10 @@ export function createWebRtcTalkPeerConnection(
 
   return new Promise((resolve, reject) => {
     let settled = false;
-    const timeout = window.setTimeout(
-      () => fail(new Error("Timed out connecting two-way talk")),
-      options.connectTimeoutMs,
-    );
+    const timeout = window.setTimeout(() => {
+      trace?.finish(peer, "connection_timeout");
+      fail(new Error("Timed out connecting two-way talk"));
+    }, options.connectTimeoutMs);
     const finish = (callback: () => void, preserveConnection = false): void => {
       if (settled) return;
       settled = true;
@@ -489,11 +509,13 @@ export function createWebRtcTalkPeerConnection(
         options.onFailure(normalized);
         return;
       }
+      trace?.finish(peer, mediaConnectionErrorCode(normalized));
       finish(() => reject(normalized));
     };
     rejectPending = fail;
     const maybeResolve = (): void => {
       if (peer.connectionState === "connected") {
+        trace?.finish(peer);
         finish(() => resolve({ signalingPath, close }), true);
       }
     };
@@ -525,12 +547,15 @@ export function createWebRtcTalkPeerConnection(
       if (closed) return;
       try {
         if (event.type === "session") {
+          trace?.session(event.path);
           sessionId = event.sessionId;
           signalingPath = event.path;
           options.onSignalingPath(event.path);
           await Promise.all(localCandidates.splice(0).map(sendCandidate));
         } else if (event.type === "answer") {
+          trace?.answer(event.answer);
           if (!answerAcceptsOutgoingAudio(event.answer)) {
+            trace?.audioRejected();
             fail(new Error("Camera did not accept outgoing audio"));
             return;
           }
@@ -538,8 +563,10 @@ export function createWebRtcTalkPeerConnection(
             type: "answer",
             sdp: event.answer,
           });
+          trace?.description();
           await Promise.all(remoteCandidates.splice(0).map(addRemoteCandidate));
         } else if (event.type === "candidate") {
+          trace?.candidate(event.candidate.candidate);
           if (peer.remoteDescription) await addRemoteCandidate(event.candidate);
           else remoteCandidates.push(event.candidate);
         } else {

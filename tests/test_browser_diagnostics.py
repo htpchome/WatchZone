@@ -80,7 +80,24 @@ async def test_browser_upload_is_bounded_allowlisted_and_capture_scoped(
         result = await client.receive_json()
         assert result["result"]["accepted"] == 1
         assert "742 ms" in str(log.snapshot())
+        trace = {
+            "event": "talk_webrtc_attempt",
+            "entity_id": "camera.hall",
+            "webrtc": {
+                "path": "home_assistant:shared_input",
+                "phase": "description",
+                "candidate_types": ["host"],
+                "candidate_protocols": ["tcp"],
+                "candidate_addresses": ["private_172"],
+                "ice_state": "checking",
+                "peer_state": "connecting",
+            },
+        }
+        await client.send_json_auto_id({**message, "events": [trace]})
+        assert (await client.receive_json())["result"]["accepted"] == 1
+        assert "address classes private_172" in str(log.snapshot())
         for invalid in (
+            {"events": [{**trace, "webrtc": {**trace["webrtc"], "candidate": "raw"}}]},
             {"events": [{"event": "live_playing", "message": "token=secret"}]},
             {"events": [{"event": "live_playing"}] * 21},
             {"events": [{"event": "live_playing", "transport": "https://secret"}]},

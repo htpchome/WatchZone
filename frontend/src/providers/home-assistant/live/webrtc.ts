@@ -1,3 +1,4 @@
+import { recordDiagnostic } from "../../../core/diagnostics";
 import {
   sendLiveCandidate,
   subscribeLiveOffer,
@@ -45,6 +46,7 @@ export async function createHomeAssistantWebRtcConnection(
 ): Promise<MediaConnection> {
   if (signal.aborted) throw abortError();
 
+  recordDiagnostic(api);
   timing.mark("client_config_requested");
   const client = await requestWebRtcClientConfiguration(
     api,
@@ -56,6 +58,14 @@ export async function createHomeAssistantWebRtcConnection(
 
   const connection = await createWebRtcPeerConnection({
     configuration: client.configuration,
+    reportAttempt: (webrtc, elapsed_ms, reason) =>
+      recordDiagnostic(api, {
+        event: "live_webrtc_attempt",
+        entity_id: entityId,
+        elapsed_ms,
+        reason,
+        webrtc,
+      }),
     connectTimeoutMs: CONNECT_TIMEOUT_MS,
     dataChannel: client.dataChannel,
     disconnectedGraceMs: DISCONNECTED_GRACE_MS,

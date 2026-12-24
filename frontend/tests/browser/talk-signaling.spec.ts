@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { WebRtcAttemptSummary } from "../../src/core/webrtc-attempt-diagnostics";
 import type { WebRtcSignalingEvent } from "../../src/core/webrtc-peer-connection";
 
 test("talk connects when the relay sends candidates without a media identifier", async ({
@@ -19,11 +20,13 @@ test("talk connects when the relay sends candidates without a media identifier",
     const relay = new RTCPeerConnection();
     const abort = new AbortController();
     const candidates: RTCIceCandidateInit[] = [];
+    const traces: WebRtcAttemptSummary[] = [];
     let candidateCount = 0;
     let unsubscribeCount = 0;
     try {
       const talk = await createWebRtcTalkPeerConnection({
         configuration: {},
+        reportAttempt: (trace: WebRtcAttemptSummary) => traces.push(trace),
         connectTimeoutMs: 10_000,
         localStream: microphone,
         signal: abort.signal,
@@ -51,7 +54,11 @@ test("talk connects when the relay sends candidates without a media identifier",
                 candidate: { candidate: candidate.candidate },
               });
             };
-            deliver({ type: "session", sessionId: "talk", path: "test" });
+            deliver({
+              type: "session",
+              sessionId: "talk",
+              path: "home_assistant:shared_input",
+            });
             await relay.setRemoteDescription({ type: "offer", sdp: offer });
             for (const candidate of candidates)
               await relay.addIceCandidate(candidate);
@@ -64,7 +71,7 @@ test("talk connects when the relay sends candidates without a media identifier",
       });
       talk.close();
       talk.close();
-      return { candidateCount, unsubscribeCount };
+      return { candidateCount, unsubscribeCount, traces };
     } finally {
       abort.abort();
       relay.close();
@@ -75,4 +82,12 @@ test("talk connects when the relay sends candidates without a media identifier",
 
   expect(result.candidateCount).toBeGreaterThan(0);
   expect(result.unsubscribeCount).toBe(1);
+  expect(result.traces).toEqual([
+    expect.objectContaining({
+      path: "home_assistant:shared_input",
+      phase: "description",
+      peer_state: "connected",
+      candidate_types: expect.arrayContaining(["host"]),
+    }),
+  ]);
 });
