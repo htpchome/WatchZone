@@ -54,7 +54,8 @@ export class AdministrationPanel extends LitElement {
     _navbar: { state: true },
     _groupsFailed: { state: true },
     _archive: { state: true },
-    _renderDiagnosticLog: { state: true },
+    _diagnostics: { state: true },
+    _diagnosticsFailed: { state: true },
     _search: { state: true },
     _problemsOnly: { state: true },
   };
@@ -77,7 +78,8 @@ export class AdministrationPanel extends LitElement {
   private _groupsLoading?: Promise<void>;
   private _search = "";
   private _problemsOnly = false;
-  private _renderDiagnosticLog?: typeof import("./diagnostic-log").renderDiagnosticLog;
+  private _diagnostics?: typeof import("./diagnostics-panel").renderDiagnostics;
+  private _diagnosticsFailed = false;
   private readonly _locale = new LocalizationController(this);
   private readonly _administration = new AdministrationController(this);
 
@@ -156,8 +158,7 @@ export class AdministrationPanel extends LitElement {
                     void this._loadNavbar();
                   if (section === "diagnostics") {
                     if (!state.settings?.backend_log) void state.refresh(true);
-                    if (!this._renderDiagnosticLog)
-                      void this._loadDiagnosticLog();
+                    if (!this._diagnostics) void this._loadDiagnostics();
                   }
                 }}
               >
@@ -191,7 +192,27 @@ export class AdministrationPanel extends LitElement {
                 : this._section === "cameras"
                   ? this._renderCameras()
                   : this._section === "diagnostics"
-                    ? this._renderDiagnostics()
+                    ? this._diagnostics
+                      ? this._diagnostics(
+                          state,
+                          this.hass,
+                          t,
+                          this._problemsOnly,
+                          (enabled) => {
+                            this._problemsOnly = enabled;
+                          },
+                        )
+                      : this._diagnosticsFailed
+                        ? html`<p role="alert">${t("administration.failed")}</p>
+                            <button
+                              class="wzc-button"
+                              @click=${this._loadDiagnostics}
+                            >
+                              ${t("administration.retry")}
+                            </button>`
+                        : html`<p role="status">
+                            ${t("administration.loading")}
+                          </p>`
                     : nothing
         }
         ${
@@ -267,15 +288,13 @@ export class AdministrationPanel extends LitElement {
     return html`<p role="status">${t("administration.loading")}</p>`;
   }
 
-  private async _loadDiagnosticLog(): Promise<void> {
+  private async _loadDiagnostics(): Promise<void> {
+    this._diagnosticsFailed = false;
     try {
-      const { renderDiagnosticLog } = await import("./diagnostic-log");
-      this._renderDiagnosticLog = renderDiagnosticLog;
+      const { renderDiagnostics } = await import("./diagnostics-panel");
+      this._diagnostics = renderDiagnostics;
     } catch {
-      this._renderDiagnosticLog = () =>
-        html`<p role="alert">
-          ${localizeAdditionalCatalog(administrationEnglish, this.hass?.locale?.language ?? this.hass?.language)("administration.failed")}
-        </p>`;
+      this._diagnosticsFailed = true;
     }
   }
 
@@ -407,106 +426,6 @@ export class AdministrationPanel extends LitElement {
             ${t("administration.save")}
           </button>
         </div>
-      </section>
-    `;
-  }
-
-  private _renderDiagnostics() {
-    const t = localizeAdditionalCatalog(
-      administrationEnglish,
-      this.hass?.locale?.language ?? this.hass?.language,
-    );
-    const state = this._administration;
-    const busy = state.loading || state.saving;
-    const log = state.settings?.backend_log;
-    return html`
-      <section aria-labelledby="diagnostics-heading">
-        <h2 id="diagnostics-heading">${t("administration.diagnostics")}</h2>
-        <p>${t("administration.logHelp")}</p>
-        <label class="logging"
-          ><input
-            type="checkbox"
-            .checked=${state.logging}
-            ?disabled=${busy}
-            @change=${(event: Event) => state.setLogging((event.target as HTMLInputElement).checked)}
-          />${t("administration.enableLog")}</label
-        >
-        <div class="actions">
-          <button
-            class="wzc-button primary"
-            ?disabled=${busy || state.logging === state.settings?.diagnostic_logging}
-            @click=${() => state.saveLogging()}
-          >
-            ${t("administration.save")}
-          </button>
-          <button
-            class="wzc-button"
-            ?disabled=${busy}
-            @click=${() => state.refresh(true)}
-          >
-            ${t("administration.refresh")}
-          </button>
-          ${state.diagnosticsUrl ? html`<a class="wzc-button" href=${state.diagnosticsUrl} download=${`${INTEGRATION_ID}-diagnostics.json`}>${t("administration.download")}</a>` : nothing}
-        </div>
-        <h3>${t("administration.webrtcCandidates")}</h3>
-        <p id="webrtc-candidates-help">
-          ${t("administration.webrtcCandidatesHelp")}
-        </p>
-        <div class="actions">
-          <textarea
-            class="webrtc-candidates"
-            rows="3"
-            spellcheck="false"
-            autocapitalize="off"
-            aria-label=${t("administration.webrtcCandidates")}
-            aria-describedby=${state.invalidWebrtcCandidates ? "webrtc-candidates-help webrtc-candidates-error" : "webrtc-candidates-help"}
-            aria-invalid=${state.invalidWebrtcCandidates ? "true" : "false"}
-            .value=${state.webrtcCandidateText}
-            ?disabled=${busy}
-            @input=${(event: Event) => state.setWebrtcCandidateText((event.target as HTMLTextAreaElement).value)}
-          ></textarea>
-          <button
-            class="wzc-button primary"
-            ?disabled=${busy || !state.webrtcCandidatesChanged}
-            @click=${() => state.saveWebrtcCandidates()}
-          >
-            ${t("administration.saveWebrtcCandidates")}
-          </button>
-        </div>
-        ${state.invalidWebrtcCandidates ? html`<p id="webrtc-candidates-error" role="alert">${t("administration.invalidWebrtcCandidates")}</p>` : nothing}
-        <h3>${t("administration.preloadStatus")}</h3>
-        <ul>
-          ${state.settings?.preload_status.map((item) => html`<li>${this.hass?.states[item.entity_id]?.attributes.friendly_name ?? item.entity_id}: ${t(item.state === "warm" ? "administration.warm" : item.state === "warming" ? "administration.warming" : item.state === "failed" ? "administration.preloadFailed" : "administration.pending")}</li>`)}
-        </ul>
-        ${!state.settings?.preload_status.length ? html`<p>${t("administration.nonePreloaded")}</p>` : nothing}
-        ${
-          log
-            ? html`
-                <h3>${t("administration.backendLog")}</h3>
-                <p>
-                  ${t(log.enabled ? "administration.logEnabled" : "administration.logDisabled")}
-                </p>
-                <p>
-                  ${t("administration.logLimits", { count: log.records.length, limit: log.record_limit, bytes: log.estimated_bytes, byteLimit: log.estimated_byte_limit })}
-                </p>
-                <p>
-                  ${t("administration.logDropped", { evicted: log.evicted_records, limited: log.rate_limited_events })}
-                </p>
-                <label class="logging"
-                  ><input
-                    type="checkbox"
-                    .checked=${this._problemsOnly}
-                    @change=${(event: Event) => {
-                      this._problemsOnly = (
-                        event.target as HTMLInputElement
-                      ).checked;
-                    }}
-                  />${t("administration.problemsOnly")}</label
-                >
-                ${this._renderDiagnosticLog?.(log.records, this._problemsOnly, this.hass, t)}
-              `
-            : nothing
-        }
       </section>
     `;
   }
