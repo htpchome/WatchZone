@@ -698,6 +698,7 @@ function hydrateModule(
       shadowStyle: config.camera_shadows ? "medium" : "none",
       transition: config.slide_transition,
       slideAdvanceSeconds: config.slide_advance_time,
+      snapshotInterval: config.live_snapshot_interval,
       startAlertTakeoverOn: config.start_alert_takeover_on,
     },
     slots: hydrateSlots(node, (component) =>

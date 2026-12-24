@@ -1,3 +1,7 @@
+import {
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+  type LiveSnapshotInterval,
+} from "../../../core/config";
 import type { HomeAssistant } from "../../../core/home-assistant";
 import type { CameraPageSelectionIntent } from "../../camera-selection-context";
 import {
@@ -131,6 +135,7 @@ export class CameraModule extends LitElement {
       reflect: true,
       type: Boolean,
     },
+    snapshotInterval: { attribute: false },
     slideAdvanceSeconds: { attribute: false },
     transition: { attribute: false },
     startAlertTakeoverOn: { attribute: false, type: Boolean },
@@ -213,6 +218,8 @@ export class CameraModule extends LitElement {
   public roundedCorners = true;
   public shadowStyle: CameraShadowStyle = "medium";
   public stageConstrained = false;
+  public snapshotInterval: LiveSnapshotInterval =
+    DEFAULT_LIVE_SNAPSHOT_INTERVAL;
   public slideAdvanceSeconds: SlideAdvanceSeconds = 10;
   public transition: SlideTransition = "slide";
   public startAlertTakeoverOn = false;
@@ -421,6 +428,7 @@ export class CameraModule extends LitElement {
                     .presentationId=${item.id}
                     .preview=${this.preview}
                     .showSourceBadge=${this.showSourceBadge || this._nativeFullscreenActive}
+                    .snapshotInterval=${this.snapshotInterval}
                     .stageHeightRatio=${this.stageConstrained ? DEFAULT_CAMERA_STAGE_HEIGHT_RATIO : this._stageSize.heightRatio}
                     .stageResized=${!this.stageConstrained && this._stageSize.resized}
                     @camera-group-cycle=${this._handleGroupCycle}
@@ -451,6 +459,7 @@ export class CameraModule extends LitElement {
               }
               .preview=${this.preview}
               .posterUrl=${item.cameras[0].posterUrl}
+              .snapshotInterval=${this.snapshotInterval}
               .stageHeightRatio=${this.stageConstrained ? DEFAULT_CAMERA_STAGE_HEIGHT_RATIO : this._stageSize.heightRatio}
               .stageResized=${!this.stageConstrained && this._stageSize.resized}
               .startUnmutedPcTablet=${item.cameras[0].startUnmutedPcTablet}

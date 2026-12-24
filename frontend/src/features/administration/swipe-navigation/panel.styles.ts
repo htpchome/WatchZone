@@ -1,12 +1,8 @@
 import { css } from "lit";
+import { administrationPanelShellStyles } from "../panel-shell.styles";
 
 export const panelStyles = css`
-  section {
-    border: 1px solid var(--wzc-color-border);
-    border-radius: 12px;
-    background: var(--wzc-color-background);
-    padding: 16px;
-  }
+  ${administrationPanelShellStyles}
   h2 {
     font-size: 20px;
     margin: 0 0 12px;

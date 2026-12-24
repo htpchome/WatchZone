@@ -546,6 +546,16 @@ export class CardEditor extends LitElement {
                 this._handleOverlayButtonsPositionChange,
               onPtzOverlayControlChange: this._handlePtzOverlayControlChange,
               onSlideAdvanceTimeChange: this._handleSlideAdvanceTimeChange,
+              onSnapshotIntervalChange: (seconds) => {
+                if (!this._config) return;
+                this._applyDraft(
+                  normalizeCardConfig({
+                    ...this._config,
+                    live_snapshot_interval: seconds,
+                  }),
+                  true,
+                );
+              },
               onSlideTransitionChange: this._handleSlideTransitionChange,
             }),
           )}

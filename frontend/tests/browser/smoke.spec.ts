@@ -13903,7 +13903,20 @@ test("editor uses exclusive accordions and shared draft status", async ({
   expect(columns.headingGap).toBeGreaterThanOrEqual(6);
   await liveMedia.locator("summary").click();
   const selectionBars = liveMedia.locator("wzc-segmented-control");
-  await expect(selectionBars).toHaveCount(4);
+  await expect(selectionBars).toHaveCount(5);
+  const snapshotFrequency = selectionBars.last().getByRole("radiogroup", {
+    name: "Snapshot Update Frequency",
+  });
+  await expect(snapshotFrequency.getByRole("radio")).toHaveText([
+    "1s",
+    "2s",
+    "5s",
+    "10s",
+    "30s",
+  ]);
+  await expect(
+    snapshotFrequency.getByRole("radio", { name: "10s" }),
+  ).toHaveAttribute("aria-checked", "true");
   await expect(selectionBars.first()).toHaveAttribute(
     "data-setting",
     "live-overlay-buttons-position",

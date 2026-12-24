@@ -5,6 +5,9 @@ export { renderStageManagement } from "./stage-management-section";
 
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+  LIVE_SNAPSHOT_INTERVALS,
+  type LiveSnapshotInterval,
   PREVIEW_GRID_MAX_COLUMNS,
   PREVIEW_GRID_NARROW_MAX_COLUMNS,
   PREVIEW_GRID_PHONE_MAX_COLUMNS,
@@ -110,6 +113,7 @@ interface MinimalCameraSettingsOptions extends CommonSectionOptions {
 type MobileAndTouchSettingsOptions = CommonSectionOptions;
 
 interface LiveMediaPlayerSettingsOptions extends CommonSectionOptions {
+  readonly onSnapshotIntervalChange: (seconds: LiveSnapshotInterval) => void;
   readonly onSwitcherStyleChange: (value: "full" | "icon") => void;
   readonly onOverlayButtonsPositionChange: (
     event: CustomEvent<SegmentedControlValueDetail>,
@@ -687,6 +691,22 @@ export function renderLiveMediaPlayerSettings(
       }
       ${renderVideoBackgroundOption(options)}
     </div>
+    ${renderSegmentedSetting(
+      "live-snapshot-interval",
+      localize("editor.preview_snapshot_interval"),
+      localize,
+      String(config?.live_snapshot_interval ?? DEFAULT_LIVE_SNAPSHOT_INTERVAL),
+      ({ detail: { value } }) => {
+        const interval = LIVE_SNAPSHOT_INTERVALS.find(
+          (seconds) => String(seconds) === value,
+        );
+        if (interval !== undefined) options.onSnapshotIntervalChange(interval);
+      },
+      LIVE_SNAPSHOT_INTERVALS.map((seconds) => ({
+        label: localize("editor.slide_advance_seconds", { seconds }),
+        value: String(seconds),
+      })),
+    )}
   `;
 }
 

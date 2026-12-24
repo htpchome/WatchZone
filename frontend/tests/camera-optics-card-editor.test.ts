@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DashboardCard } from "../src/card/camera-optics-card";
 import { normalizeCardConfig, type CardConfig } from "../src/core/config";
+import { toYamlCardConfig } from "../src/core/yaml-config";
 import type { HomeAssistantMessage } from "../src/core/home-assistant";
 import {
   ACCORDION_ITEM_TAG,
@@ -230,7 +231,7 @@ describe("camera-optics-card-editor", () => {
       "Use Theme for Video Background",
     );
     expect(videoBackground?.checked).toBe(false);
-    expect(liveMedia.childElementCount).toBe(5);
+    expect(liveMedia.childElementCount).toBe(6);
     expect(
       liveMedia.querySelector('[data-setting="alert-detection-highlight"]'),
     ).toBeNull();
@@ -1863,6 +1864,50 @@ describe("camera-optics-card-editor", () => {
       slide_transition: "fade",
       slide_advance_time: 20,
     });
+  });
+
+  it("saves the main snapshot refresh choice and omits the default from YAML", async () => {
+    const editor = document.createElement(
+      "camera-optics-card-editor",
+    ) as CardEditor;
+    editor.setConfig({ type: CARD_TYPE, title: "Camera" });
+    const changed = vi.fn();
+    editor.addEventListener("config-changed", changed);
+    document.body.append(editor);
+    await editor.updateComplete;
+    const section = await openEditorSection(editor, "live-media-player");
+    const controls = section.querySelectorAll<SegmentedControl>(
+      "wzc-segmented-control",
+    );
+    const interval = controls[controls.length - 1];
+    expect(interval?.label).toBe("Snapshot Update Frequency");
+    expect(interval?.value).toBe("10");
+    expect(interval?.options.map(({ value }) => value)).toEqual([
+      "1",
+      "2",
+      "5",
+      "10",
+      "30",
+    ]);
+
+    interval.shadowRoot
+      ?.querySelector<HTMLButtonElement>('[data-value="2"]')
+      ?.click();
+    await editor.updateComplete;
+    expect(
+      changed.mock.calls.at(-1)?.[0].detail.config.live_snapshot_interval,
+    ).toBe(2);
+
+    interval.shadowRoot
+      ?.querySelector<HTMLButtonElement>('[data-value="10"]')
+      ?.click();
+    await editor.updateComplete;
+    await interval.updateComplete;
+    expect(interval.value).toBe("10");
+    expect(
+      toYamlCardConfig(normalizeCardConfig({ live_snapshot_interval: 10 })),
+    ).not.toHaveProperty("live_snapshot_interval");
+    expect(() => normalizeCardConfig({ live_snapshot_interval: 3 })).toThrow();
   });
 
   it("defaults thumbnail timelapse previews on and saves an opt-out", async () => {

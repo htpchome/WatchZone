@@ -1,6 +1,8 @@
 import { css } from "lit";
+import { administrationPanelShellStyles } from "../panel-shell.styles";
 
 export const navbarPanelStyles = css`
+  ${administrationPanelShellStyles}
   :host {
     display: block;
   }
@@ -10,10 +12,6 @@ export const navbarPanelStyles = css`
   section {
     display: grid;
     gap: 16px;
-    border: 1px solid var(--wzc-color-border);
-    border-radius: var(--wzc-card-native-radius);
-    background: var(--wzc-color-background);
-    padding: 16px;
   }
   h2 {
     margin: 0;

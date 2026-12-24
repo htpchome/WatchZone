@@ -760,8 +760,8 @@ export const themeTokens = /* @__PURE__ */ css`
     --wzc-accordion-header-color: var(--wzc-color-text-1);
     --wzc-accordion-header-open-color: var(--wzc-color-primary);
     --wzc-accordion-header-open-background: var(--wzc-color-surface-secondary);
-    --wzc-accordion-header-hover-background: var(--wzc-color-fill-primary);
-    --wzc-accordion-border-color: var(--wzc-color-border-control);
+    --wzc-accordion-header-hover-background: var(--wzc-color-surface-secondary);
+    --wzc-accordion-border-color: var(--wzc-color-border);
     --wzc-accordion-radius: var(--wzc-radius-large);
 
     --wzc-sortable-gap: 0.5rem;

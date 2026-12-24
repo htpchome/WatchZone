@@ -1,5 +1,6 @@
 import {
   DEFAULT_PREVIEW_PAGE_CONFIG,
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
   DEFAULT_DISABLED_CARD_FLAGS,
   DEFAULT_ENABLED_CARD_FLAGS,
   type CameraConfig,
@@ -44,6 +45,7 @@ export function toYamlCardConfig(config: CardConfig): YamlCardConfig {
     camera_switcher_style: "full",
     slide_transition: "slide",
     slide_advance_time: DEFAULT_SLIDE_ADVANCE_SECONDS,
+    live_snapshot_interval: DEFAULT_LIVE_SNAPSHOT_INTERVAL,
     stage_type: "full",
   }))
     if (config[key] === value) delete yaml[key];

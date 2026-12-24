@@ -46,7 +46,7 @@ export const accordionItemStyles = css`
     background: var(--wzc-accordion-header-hover-background);
   }
 
-  :host([pinned]) summary {
+  summary[aria-disabled="true"] {
     cursor: default;
   }
   :host([pinned]) .chevron {
@@ -71,6 +71,14 @@ export const accordionItemStyles = css`
   .heading {
     min-inline-size: 0;
     flex: 1;
+  }
+
+  .subtitle {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--wzc-color-text-2);
+    font-size: var(--wzc-font-size-small);
+    font-weight: var(--wzc-font-weight-regular);
   }
 
   .summary-text {

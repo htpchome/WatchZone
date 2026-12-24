@@ -1,8 +1,10 @@
 import { css } from "lit";
+import { administrationPanelShellStyles } from "./panel-shell.styles";
 
 import { responsiveWidths } from "../../styles/responsive-widths";
 
 export const administrationStyles = css`
+  ${administrationPanelShellStyles}
   :host {
     display: block;
     box-sizing: border-box;
@@ -62,12 +64,6 @@ export const administrationStyles = css`
     margin-bottom: 20px;
   }
 
-  section {
-    border: 1px solid var(--wzc-color-border);
-    border-radius: 12px;
-    background: var(--wzc-color-background);
-    padding: 20px;
-  }
   .search {
     display: grid;
     gap: 8px;
@@ -86,6 +82,9 @@ export const administrationStyles = css`
   .webrtc-candidates {
     max-inline-size: 18rem;
     resize: vertical;
+  }
+  .webrtc-candidates + .wzc-button {
+    align-self: start;
   }
   input[type="checkbox"] {
     flex: none;
@@ -197,9 +196,6 @@ export const administrationStyles = css`
     }
     main {
       padding: 16px 12px 24px;
-    }
-    section {
-      padding: 16px;
     }
     .version {
       width: 100%;

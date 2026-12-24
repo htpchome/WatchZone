@@ -340,29 +340,58 @@ test("recorded video and its snapshot share the backdrop in the review drawer", 
   );
 });
 
-test("a Home Assistant still camera refreshes with a Snapshot badge without a live session", async ({
+test("snapshot-only cameras paint fresh proxy frames at the configured cadence", async ({
   page,
 }) => {
   const snapshotCamera = "camera.preview_3";
+  const revisions: string[] = [];
   await installPreview(page, 1100, false, 900, {
     stageFlow,
     snapshotCamera,
+    liveSnapshotInterval: 1,
     beforeConfigure: async (page) => {
-      await page.route("**/preview-still.svg*", (route) =>
-        route.fulfill({ contentType: "image/svg+xml", body: snapshot }),
-      );
+      await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        expect(params.get("token")).toBe("fixture-token");
+        const revision = params.get("_wzc_snapshot");
+        if (revision && !revisions.includes(revision)) revisions.push(revision);
+        // Simulate a cache that returns the original image for a reused URL.
+        const color =
+          revisions.indexOf(revision ?? "") % 2 === 0 ? "#123456" : "#fedcba";
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: snapshot.replace("#367a9b", color),
+        });
+      });
     },
   });
   await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
   const player = page.locator(activeLive);
   const poster = player.locator("img.poster");
   await expect(poster).toHaveAttribute("src", /^blob:/);
-  const initial = await poster.getAttribute("src");
   await player.locator(".viewport").hover();
   await expect(player.getByText("Snapshot", { exact: true })).toBeVisible();
-  await expect(poster).not.toHaveAttribute("src", initial!, {
-    timeout: 15_000,
-  });
+  const readPixel = () =>
+    poster.evaluate((image: HTMLImageElement) => {
+      if (!image.complete || !image.naturalWidth) return undefined;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].join(",");
+    });
+  await expect.poll(readPixel).toBeTruthy();
+  const initial = await readPixel();
+  await expect
+    .poll(
+      async () => {
+        const pixel = await readPixel();
+        return Boolean(pixel && pixel !== initial);
+      },
+      { timeout: 4_000 },
+    )
+    .toBe(true);
+  expect(revisions.length).toBeGreaterThanOrEqual(2);
   const sessions = await page.evaluate(
     () =>
       (window as unknown as { previewFixture: { created: string[] } })

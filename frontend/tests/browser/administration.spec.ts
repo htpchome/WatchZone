@@ -95,11 +95,18 @@ test("recorded media folders use the Media Browser and save either quality", asy
     };
   });
   await page.getByRole("tab", { name: "Recorded Media Folders" }).click();
-  const first = page.getByRole("button", { name: /Camera 0 camera.c0/ });
-  await expect(first).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    page.getByRole("button", { name: /Camera 1 camera.c1/ }),
-  ).toBeVisible();
+  const firstItem = page.locator('wzc-accordion-item[item-key="camera.c0"]');
+  const first = firstItem.locator("summary");
+  const second = page.locator(
+    'wzc-accordion-item[item-key="camera.c1"] summary',
+  );
+  await expect(first).toContainText("Camera 0");
+  await expect(first).toContainText("camera.c0");
+  await expect(firstItem.locator("details")).not.toHaveAttribute("open", "");
+  await expect(second).toBeVisible();
+  await first.click();
+  await second.click();
+  await expect(firstItem.locator("details")).not.toHaveAttribute("open", "");
   await first.click();
   const manual = page.getByRole("switch", { name: "Assign folders manually" });
   await expect(manual).not.toBeChecked();
@@ -147,6 +154,11 @@ test("Diagnostics validates, saves and clears WebRTC candidates", async ({
     exact: true,
   });
   const save = page.getByRole("button", { name: "Save WebRTC candidates" });
+  const initialSaveHeight = (await save.boundingBox())!.height;
+  await candidates.evaluate((textarea) => {
+    textarea.style.blockSize = "13rem";
+  });
+  expect((await save.boundingBox())!.height).toBe(initialSaveHeight);
   await expect(save).toBeDisabled();
   await candidates.fill("192.168.50.10:18555");
   await save.click();

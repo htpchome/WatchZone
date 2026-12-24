@@ -1,3 +1,7 @@
+import {
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+  type LiveSnapshotInterval,
+} from "../../../core/config";
 import type { HomeAssistant } from "../../../core/home-assistant";
 import { html, LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -108,6 +112,7 @@ export class CameraGroupView extends LitElement {
     preview: { attribute: false, type: Boolean },
     showSourceBadge: { attribute: false, type: Boolean },
     stageHeightRatio: { attribute: false, type: Number },
+    snapshotInterval: { attribute: false },
     stageResized: { attribute: false, type: Boolean },
   };
 
@@ -164,6 +169,8 @@ export class CameraGroupView extends LitElement {
   public preview = false;
   public showSourceBadge = true;
   public stageHeightRatio = DEFAULT_CAMERA_STAGE_HEIGHT_RATIO;
+  public snapshotInterval: LiveSnapshotInterval =
+    DEFAULT_LIVE_SNAPSHOT_INTERVAL;
   public stageResized = false;
 
   protected render() {
@@ -228,6 +235,7 @@ export class CameraGroupView extends LitElement {
               .overlayVisible=${visible}
               .discardSessionsOnDisconnect=${this.preview}
               .posterUrl=${camera.posterUrl}
+              .snapshotInterval=${this.snapshotInterval}
               .startUnmutedPcTablet=${camera.startUnmutedPcTablet}
               .startUnmutedPhone=${camera.startUnmutedPhone}
             ></wzc-camera-view>

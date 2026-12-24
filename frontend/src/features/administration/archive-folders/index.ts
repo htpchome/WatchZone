@@ -1,6 +1,11 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
+  ACCORDION_ITEM_TAG,
+  ACCORDION_TAG,
+  ACCORDION_TOGGLE_EVENT,
   ARCHIVE_FOLDERS_PANEL_TAG,
   INTEGRATION_ID,
 } from "../../../core/constants";
@@ -8,10 +13,15 @@ import type { HomeAssistant } from "../../../core/home-assistant";
 import { localizeAdditionalCatalog } from "../../../core/localization";
 import archiveEnglish from "../../../locales/administration/archive-folders.en.json";
 import adminEnglish from "../../../locales/administration/en.json";
+import type { AccordionToggleDetail } from "../../../ui/accordion";
+import "../../../ui/accordion";
 import { administrationButtonStyles } from "../button.styles";
 import { removalDialogStyles } from "../removal-dialog.styles";
 import { archiveFolderStyles } from "./panel.styles";
 
+const accordion = unsafeStatic(ACCORDION_TAG);
+const accordionItem = unsafeStatic(ACCORDION_ITEM_TAG);
+const accordionToggle = unsafeStatic(ACCORDION_TOGGLE_EVENT);
 const localSource = "media-source://media_source";
 const localRoot = localSource + "/";
 const qualities = ["low", "high"] as const;
@@ -207,41 +217,34 @@ class ArchiveFoldersPanel extends LitElement {
       }
       ${
         this._cameras.length
-          ? html`<ul class="camera-list">
-              ${this._cameras.map((camera) => {
-                const expanded = this._entityId === camera.entity_id;
-                const editorId = `folders-${camera.entity_id}`;
-                return html`<li>
-                  <button
-                    class="camera-row"
-                    aria-expanded=${expanded}
-                    aria-controls=${editorId}
-                    ?disabled=${this._busy}
-                    @click=${() => this._selectCamera(expanded ? "" : camera.entity_id)}
-                  >
-                    <span>
-                      <strong>${this._cameraName(camera.entity_id)}</strong>
-                      <small>${camera.entity_id}</small>
-                    </span>
-                    <small>${t(`archive_folders.${camera.mode}`)}</small>
-                    <span class="disclosure" aria-hidden="true"></span>
-                  </button>
-                  <div
-                    id=${editorId}
-                    class="camera-settings"
-                    ?hidden=${!expanded}
-                  >
-                    ${expanded ? this._renderSettings(camera) : nothing}
-                  </div>
-                </li>`;
-              })}
-            </ul>`
+          ? staticHtml`<${accordion} .initialOpen=${this._entityId} @${accordionToggle}=${this._onCameraToggle}>
+              ${repeat(
+                this._cameras,
+                (camera) => camera.entity_id,
+                (camera) =>
+                  staticHtml`<${accordionItem}
+                  item-key=${camera.entity_id}
+                  .heading=${this._cameraName(camera.entity_id)}
+                  .subtitle=${camera.entity_id}
+                  .summaryText=${t(`archive_folders.${camera.mode}`)}
+                  .disabled=${this._busy}>
+                  ${this._entityId === camera.entity_id ? this._renderSettings(camera) : nothing}
+                </${accordionItem}>`,
+              )}
+            </${accordion}>`
           : !this._busy && !this._status
             ? html`<p>${t("archive_folders.empty")}</p>`
             : nothing
       }
     </section>`;
   }
+
+  private readonly _onCameraToggle = ({
+    detail,
+  }: CustomEvent<AccordionToggleDetail>): void => {
+    if (detail.open) this._selectCamera(detail.item.itemKey);
+    else if (this._entityId === detail.item.itemKey) this._selectCamera("");
+  };
 
   private _renderSettings(camera: CameraFolders) {
     const t = this._translations();

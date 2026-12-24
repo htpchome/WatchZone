@@ -94,6 +94,9 @@ export type RecordedMediaPlayerType =
   "draggable" | "bottom_drawer" | "video_overlay";
 export type CameraLiveMode = "detection" | "alert" | "both" | "always";
 export type CameraSnapshotInterval = 5 | 10 | 30 | 60;
+export const LIVE_SNAPSHOT_INTERVALS = [1, 2, 5, 10, 30] as const;
+export type LiveSnapshotInterval = (typeof LIVE_SNAPSHOT_INTERVALS)[number];
+export const DEFAULT_LIVE_SNAPSHOT_INTERVAL = 10;
 export const PREVIEW_GRID_MAX_COLUMNS = 8;
 export const PREVIEW_GRID_PHONE_MAX_COLUMNS = 2;
 export const PREVIEW_GRID_NARROW_MAX_COLUMNS = 3;
@@ -219,6 +222,7 @@ export interface CardConfig {
   readonly recorded_media_player_type: RecordedMediaPlayerType;
   readonly slide_transition: SlideTransition;
   readonly slide_advance_time: SlideAdvanceSeconds;
+  readonly live_snapshot_interval: LiveSnapshotInterval;
   readonly start_alert_takeover_on: boolean;
   readonly stage_flow: ConfiguredStageFlow;
   readonly reversed_stage_layouts?: readonly string[];
@@ -421,6 +425,12 @@ export function normalizeCardConfig(value: unknown): CardConfig {
     ],
     ["slide_transition", "slide", ["none", "slide", "fade"]],
     ["slide_advance_time", 10, [5, 10, 20, 30], " seconds"],
+    [
+      "live_snapshot_interval",
+      DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+      LIVE_SNAPSHOT_INTERVALS,
+      null,
+    ],
   ] as const) {
     const value = source[key] === undefined ? fallback : source[key];
     if (!(choices as readonly unknown[]).includes(value)) {

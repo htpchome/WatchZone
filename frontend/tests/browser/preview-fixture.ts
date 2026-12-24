@@ -4,7 +4,10 @@ import type { CameraGroup } from "../../src/api/camera-groups";
 import type { HomeAssistantApi } from "../../src/core/home-assistant";
 import type { MediaSessionRequest } from "../../src/core/media-session-manager";
 import type { ConfiguredStageFlow } from "../../src/core/stage";
-import type { PreviewPageConfig } from "../../src/core/config";
+import type {
+  LiveSnapshotInterval,
+  PreviewPageConfig,
+} from "../../src/core/config";
 
 export async function installPreview(
   page: Page,
@@ -18,6 +21,7 @@ export async function installPreview(
     timezone?: string;
     missingFirst?: boolean;
     snapshotCamera?: string;
+    liveSnapshotInterval?: LiveSnapshotInterval;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
     includeGroups?: boolean;
@@ -231,9 +235,13 @@ export async function installPreview(
                 attributes: {
                   friendly_name: title,
                   ...(entity_id === options.snapshotCamera
-                    ? { supported_features: 0 }
-                    : {}),
-                  entity_picture: `/preview-still.svg?camera=${entity_id}`,
+                    ? {
+                        supported_features: 0,
+                        entity_picture: `/api/camera_proxy/${entity_id}?token=fixture-token`,
+                      }
+                    : {
+                        entity_picture: `/preview-still.svg?camera=${entity_id}`,
+                      }),
                 },
               },
             ]),
@@ -348,6 +356,7 @@ export async function installPreview(
         camera_switcher_overlay: true,
         card_height_mode: "fit_viewport",
         card_height_mode_phone: "fit_viewport",
+        live_snapshot_interval: options.liveSnapshotInterval,
         cameras,
         ...(options.stageFlow ? { stage_flow: options.stageFlow } : {}),
         reversed_stage_layouts: options.reversedStageLayouts,

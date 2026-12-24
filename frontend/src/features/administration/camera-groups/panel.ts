@@ -182,7 +182,7 @@ export class CameraGroupsPanel extends LitElement {
     const available = this._eligibleMembers.filter(
       (id) => !draft?.entityIds.includes(id),
     );
-    return staticHtml`<h2>${this.localize("camera_groups.title")}</h2><${toastTag} mode="inline" .notices=${this._toasts.notices}></${toastTag}>
+    return staticHtml`<section aria-labelledby="groups-heading"><h2 id="groups-heading">${this.localize("camera_groups.title")}</h2><${toastTag} mode="inline" .notices=${this._toasts.notices}></${toastTag}>
       <p class="guidance">${this.localize("camera_groups.shared_guidance", { app: APP_NAME })}</p>
       ${this._loading ? html`<p role="status">${this.localize("camera_groups.loading")}</p>` : nothing}
       ${!this._loading && !result ? html`<button type="button" class="wzc-button" @click=${() => void this._load()}>${this.localize("camera_groups.retry")}</button>` : nothing}
@@ -234,7 +234,7 @@ export class CameraGroupsPanel extends LitElement {
               <div class="actions">
                 <button
                   type="button"
-                  class="wzc-button"
+                  class="wzc-button primary"
                   ?disabled=${this._pending || !result.can_manage || !!draft}
                   @click=${this._add}
                 >
@@ -400,7 +400,7 @@ export class CameraGroupsPanel extends LitElement {
               </div>
             </form>`
           : nothing
-      }`;
+      }</section>`;
   }
   private _cameraName(id: string): string {
     const friendly = this.hass?.states[id]?.attributes.friendly_name;

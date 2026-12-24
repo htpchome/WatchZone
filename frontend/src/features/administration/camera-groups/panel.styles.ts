@@ -1,7 +1,10 @@
 import { css } from "lit";
+
 import { administrationButtonStyles } from "../button.styles";
+import { administrationPanelShellStyles } from "../panel-shell.styles";
 
 export const cameraGroupsPanelStyles = css`
+  ${administrationPanelShellStyles}
   ${administrationButtonStyles}
   :host {
     display: block;
@@ -11,7 +14,6 @@ export const cameraGroupsPanelStyles = css`
   [hidden] {
     display: none !important;
   }
-  .guidance,
   .source,
   .empty,
   .hint {
@@ -20,27 +22,31 @@ export const cameraGroupsPanelStyles = css`
     line-height: var(--wzc-line-height-normal);
   }
   .guidance {
-    margin: 0 0 1rem;
+    color: var(--wzc-color-text-2);
+    line-height: var(--wzc-line-height-normal);
+    margin: 8px 0 12px;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-block: 0.65rem;
+    margin-block-start: 0.75rem;
   }
   .catalog {
     display: grid;
-    gap: var(--wzc-sortable-gap);
+    gap: 0.5rem;
   }
   .group-tile {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.25rem 0.35rem 0.25rem 0.65rem;
-    border: 1px solid var(--wzc-sortable-border-color);
-    border-radius: var(--wzc-sortable-radius);
+    min-block-size: 3.5rem;
+    box-sizing: border-box;
+    padding: 0.35rem 0.5rem 0.35rem 0.85rem;
+    border: 1px solid var(--wzc-color-border);
+    border-radius: var(--wzc-accordion-radius);
     background: var(--wzc-color-background);
   }
   .members {
@@ -57,7 +63,7 @@ export const cameraGroupsPanelStyles = css`
   .member-picker {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+    align-items: end;
     gap: 0.5rem;
   }
 
@@ -65,12 +71,7 @@ export const cameraGroupsPanelStyles = css`
     display: grid;
     min-inline-size: 0;
     gap: 0.15rem;
-  }
-  .copy strong,
-  .copy small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .copy strong {
     font-size: var(--wzc-font-size-medium);
@@ -112,7 +113,7 @@ export const cameraGroupsPanelStyles = css`
     font-size: var(--wzc-font-size-medium);
   }
   h2 {
-    margin: 0 0 0.75rem;
+    margin: 0;
     font-size: 1.25rem;
   }
   .field {
@@ -128,7 +129,7 @@ export const cameraGroupsPanelStyles = css`
     min-inline-size: 0;
     min-block-size: 2.75rem;
     padding: 0.5rem;
-    border: 1px solid var(--wzc-color-border-control);
+    border: 1px solid var(--wzc-color-border);
     border-radius: var(--wzc-radius-medium);
     background: var(--wzc-color-surface);
     color: var(--wzc-color-text-1);

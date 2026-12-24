@@ -1,12 +1,8 @@
 import { css } from "lit";
+import { administrationPanelShellStyles } from "../panel-shell.styles";
 
 export const archiveFolderStyles = css`
-  section {
-    background: var(--wzc-color-background);
-    border: 1px solid var(--wzc-color-border);
-    border-radius: 12px;
-    padding: 20px;
-  }
+  ${administrationPanelShellStyles}
 
   h2 {
     margin: 0;
@@ -23,16 +19,10 @@ export const archiveFolderStyles = css`
     padding: 0;
   }
 
-  .camera-list > li {
-    border: 1px solid var(--wzc-color-border);
-    border-radius: 8px;
-  }
-
   li + li {
     margin-block-start: 8px;
   }
 
-  .camera-row,
   .folder-row {
     display: flex;
     inline-size: 100%;
@@ -48,45 +38,18 @@ export const archiveFolderStyles = css`
     text-align: start;
   }
 
-  .camera-row > span:first-child,
   .browser-path > span {
     flex: 1;
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
 
-  .camera-row:hover,
-  .camera-row[aria-expanded="true"],
   .folder-row:hover {
     background: var(--wzc-color-surface-secondary);
   }
 
-  small {
-    display: block;
-  }
-
-  small,
   .help {
     color: var(--wzc-color-text-2);
-  }
-
-  .disclosure {
-    inline-size: 7px;
-    block-size: 7px;
-    border-inline-end: 2px solid currentColor;
-    border-block-end: 2px solid currentColor;
-    transform: rotate(45deg);
-    margin: 0 4px 4px;
-  }
-
-  [aria-expanded="true"] .disclosure {
-    transform: rotate(225deg);
-    margin-block: 4px 0;
-  }
-
-  .camera-settings {
-    padding: 12px;
-    border-block-start: 1px solid var(--wzc-color-border);
   }
 
   .switch-row,

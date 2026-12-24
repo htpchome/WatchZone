@@ -1,3 +1,7 @@
+import {
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+  type LiveSnapshotInterval,
+} from "../../core/config";
 import type { HomeAssistant } from "../../core/home-assistant";
 import { LitElement } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -99,6 +103,7 @@ export class CameraView extends LitElement {
     resizeEnabled: { attribute: false, type: Boolean },
     posterUrl: { attribute: false },
     stageHeightRatio: { attribute: false, type: Number },
+    snapshotInterval: { attribute: false },
     stageResized: { attribute: false, type: Boolean },
     startUnmutedPcTablet: { attribute: false, type: Boolean },
     startUnmutedPhone: { attribute: false, type: Boolean },
@@ -175,6 +180,8 @@ export class CameraView extends LitElement {
   public resizeEnabled = true;
   public posterUrl?: string;
   public stageHeightRatio = DEFAULT_CAMERA_STAGE_HEIGHT_RATIO;
+  public snapshotInterval: LiveSnapshotInterval =
+    DEFAULT_LIVE_SNAPSHOT_INTERVAL;
   public stageResized = false;
   public startUnmutedPcTablet = false;
   public startUnmutedPhone = false;
@@ -245,7 +252,7 @@ export class CameraView extends LitElement {
       this._snapshotOnly ? this.posterUrl : undefined,
       snapshots,
       0,
-      true,
+      this.snapshotInterval * 1000,
     );
     this._session.configure(
       this._snapshotOnly ? undefined : this.api,

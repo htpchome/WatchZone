@@ -5,6 +5,11 @@ import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { cameraImageUrl } from "../../../core/home-assistant";
 import { englishLocalize } from "../../../core/localization";
 import type { MediaRetentionPreference } from "../../../core/media-retention-policy";
+import {
+  DEFAULT_LIVE_SNAPSHOT_INTERVAL,
+  LIVE_SNAPSHOT_INTERVALS,
+  type LiveSnapshotInterval,
+} from "../../../core/config";
 import type {
   ActivityHighlightMode,
   AlertTakeoverMode,
@@ -33,6 +38,7 @@ export interface CameraModuleConfig {
   readonly shadowStyle: CameraShadowStyle;
   readonly showSourceBadge: boolean;
   readonly slideAdvanceSeconds: SlideAdvanceSeconds;
+  readonly snapshotInterval: LiveSnapshotInterval;
   readonly transition: SlideTransition;
   readonly startAlertTakeoverOn: boolean;
 }
@@ -127,6 +133,7 @@ function updateCameraElement(
   camera.shadowStyle = companionLandscape ? "medium" : config.shadowStyle;
   camera.showSourceBadge = config.showSourceBadge;
   camera.slideAdvanceSeconds = config.slideAdvanceSeconds;
+  camera.snapshotInterval = config.snapshotInterval;
   camera.transition = config.transition;
   camera.startAlertTakeoverOn = config.startAlertTakeoverOn;
   camera.selectionId = context.placeableId;
@@ -208,7 +215,15 @@ function validateCameraConfig(value: unknown): CameraModuleConfig {
   ) {
     throw new Error("Camera modules require a valid slide transition.");
   }
+  const snapshotInterval = LIVE_SNAPSHOT_INTERVALS.find(
+    (seconds) =>
+      seconds === (source.snapshotInterval ?? DEFAULT_LIVE_SNAPSHOT_INTERVAL),
+  );
+  if (snapshotInterval === undefined) {
+    throw new Error("Camera modules require a valid snapshot interval.");
+  }
   return {
+    snapshotInterval,
     alertTakeoverMode: source.alertTakeoverMode,
     cameras,
     groups,

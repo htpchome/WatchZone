@@ -1,10 +1,26 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { APP_ID } from "../../core/constants";
 import type { HomeAssistant } from "../../core/home-assistant";
 import { decodeImage } from "../../ui/image-resource";
 
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
 const HA_CAMERA_STREAM_FEATURE = 2;
-const CAMERA_SNAPSHOT_REFRESH_MS = 10_000;
+
+function freshSnapshotUrl(source: string): string {
+  const url = new URL(source, document.baseURI);
+  // The native camera proxy authenticates by token and ignores extra query
+  // parameters. Give it a distinct cache key even behind a service worker.
+  if (
+    url.origin === location.origin &&
+    url.pathname.startsWith("/api/camera_proxy/") &&
+    url.searchParams.has("token") &&
+    !url.searchParams.has("authSig")
+  ) {
+    url.searchParams.set(`_${APP_ID}_snapshot`, String(Date.now()));
+    return url.href;
+  }
+  return source;
+}
 
 export function isSnapshotCamera(
   hass: HomeAssistant | undefined,
@@ -31,6 +47,7 @@ export class CameraSnapshotController implements ReactiveController {
   private _snapshotIdentity?: string;
   private _visible = false;
   private _revision?: number;
+  private _repeatInterval?: number;
   private _repeat?: ReturnType<typeof setInterval>;
   private _intersection?: IntersectionObserver;
   private _inView = true;
@@ -54,7 +71,7 @@ export class CameraSnapshotController implements ReactiveController {
     source: string | undefined,
     visible: boolean,
     revision: number,
-    repeat = false,
+    repeatInterval?: number,
   ): void {
     const sourceChanged =
       this._snapshotIdentity !== identity || this._snapshotSource !== source;
@@ -71,7 +88,10 @@ export class CameraSnapshotController implements ReactiveController {
     this._visible = visible;
     this._revision = revision;
     const repeating =
-      repeat && visible && Boolean(source) && this._host.isConnected;
+      repeatInterval !== undefined &&
+      visible &&
+      Boolean(source) &&
+      this._host.isConnected;
     if (repeating && this._repeat === undefined) {
       if (typeof IntersectionObserver !== "undefined") {
         this._inView = false;
@@ -85,15 +105,16 @@ export class CameraSnapshotController implements ReactiveController {
         "visibilitychange",
         this._refreshVisibleSnapshot,
       );
-      this._repeat = setInterval(
-        this._refreshVisibleSnapshot,
-        CAMERA_SNAPSHOT_REFRESH_MS,
-      );
     } else if (!repeating) {
       this._stopRepeating();
     }
+    if (repeating && this._repeatInterval !== repeatInterval) {
+      this._repeatInterval = repeatInterval;
+      clearInterval(this._repeat);
+      this._repeat = setInterval(this._refreshVisibleSnapshot, repeatInterval);
+    }
     if (visible && source && refresh) {
-      if (repeat) this._refreshVisibleSnapshot();
+      if (repeatInterval !== undefined) this._refreshVisibleSnapshot();
       else void this._refreshSnapshot(source);
     }
     if (!visible) this._abortSnapshot();
@@ -115,6 +136,7 @@ export class CameraSnapshotController implements ReactiveController {
 
   private readonly _refreshVisibleSnapshot = (): void => {
     if (
+      this._host.isConnected &&
       this._visible &&
       this._inView &&
       document.visibilityState === "visible"
@@ -130,6 +152,7 @@ export class CameraSnapshotController implements ReactiveController {
     if (this._repeat === undefined) return;
     clearInterval(this._repeat);
     this._repeat = undefined;
+    this._repeatInterval = undefined;
     this._intersection?.disconnect();
     this._intersection = undefined;
     this._inView = true;
@@ -150,10 +173,13 @@ export class CameraSnapshotController implements ReactiveController {
     }, SNAPSHOT_REQUEST_TIMEOUT_MS);
     let candidate: string | undefined;
     try {
-      const response = await fetch(source, {
-        cache: "no-store",
-        signal: request.signal,
-      });
+      const response = await fetch(
+        this._repeatInterval ? freshSnapshotUrl(source) : source,
+        {
+          cache: "no-store",
+          signal: request.signal,
+        },
+      );
       if (!response.ok) throw new Error("Snapshot unavailable");
       const blob = await response.blob();
       if (

@@ -79,6 +79,8 @@ function scrollPort(element: Element): ScrollPort | undefined {
 export class AccordionItem extends LitElement {
   public static properties = {
     density: { reflect: true, type: String },
+    disabled: { reflect: true, type: Boolean },
+    subtitle: { type: String },
     heading: { type: String },
     icon: { attribute: false },
     itemKey: { attribute: "item-key", type: String },
@@ -88,6 +90,8 @@ export class AccordionItem extends LitElement {
   };
 
   public density: "comfortable" | "compact" = "comfortable";
+  public disabled = false;
+  public subtitle = "";
   public heading = "";
   public icon?: IconName;
   public itemKey = "";
@@ -107,8 +111,8 @@ export class AccordionItem extends LitElement {
     return html`
       <details .open=${this.pinned || this.open} @toggle=${this._handleToggle}>
         <summary
-          tabindex=${this.pinned ? "-1" : "0"}
-          aria-disabled=${this.pinned ? "true" : "false"}
+          tabindex=${this.pinned || this.disabled ? "-1" : "0"}
+          aria-disabled=${this.pinned || this.disabled ? "true" : "false"}
           @click=${this._handleSummaryClick}
         >
           ${
@@ -116,7 +120,10 @@ export class AccordionItem extends LitElement {
               ? html`<span class="icon">${renderIcon(this.icon)}</span>`
               : html`<slot name="icon"></slot>`
           }
-          <span class="heading">${this.heading}</span>
+          <span class="heading">
+            ${this.heading}
+            ${this.subtitle ? html`<span class="subtitle">${this.subtitle}</span>` : ""}
+          </span>
           ${
             this.summaryText
               ? html`<span class="summary-text">${this.summaryText}</span>`
@@ -168,7 +175,7 @@ export class AccordionItem extends LitElement {
   };
 
   private readonly _handleSummaryClick = (event: MouseEvent): void => {
-    if (this.pinned) event.preventDefault();
+    if (this.pinned || this.disabled) event.preventDefault();
   };
 
   static styles = accordionItemStyles;
