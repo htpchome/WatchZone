@@ -40,7 +40,10 @@ from .providers.live_connection import (
 )
 from .providers.media import (
     ActivityMediaDownload,
+    ActivityMediaFile,
     ActivityMediaProvider,
+    ActivityMediaResource,
+    ArchiveFolderProvider,
     ArchivePlaybackProvider,
     ArchivePlaybackSource,
     PlaybackSource,
@@ -67,7 +70,10 @@ __all__ = [
     "RecordingQuality",
     "ActivityUpdatesProvider",
     "ActivityMediaDownload",
+    "ActivityMediaFile",
     "ActivityMediaProvider",
+    "ActivityMediaResource",
+    "ArchiveFolderProvider",
     "CameraRuntimeProvider",
     "CameraRecordingProvider",
     "CameraRecordingState",
@@ -142,6 +148,7 @@ class ProviderExtension:
     system_info: SystemInfoProvider | None = None
     activity_media: ActivityMediaProvider | None = None
     activity_sensors: ActivitySensorProvider | None = None
+    archive_folders: ArchiveFolderProvider | None = None
 
 
 class ProviderRegistry:
@@ -295,6 +302,11 @@ class ProviderRegistry:
         """Resolve one platform's on-demand archive playback capability."""
         extension = self._platforms.get(platform)
         return extension.archive_playback if extension else None
+
+    def archive_folders(self, platform: str) -> ArchiveFolderProvider | None:
+        """Resolve one platform's optional archive folder settings."""
+        extension = self._platforms.get(platform)
+        return extension.archive_folders if extension else None
 
     def recorded_media(self, platform: str) -> RecordedMediaProvider | None:
         """Resolve one platform's receiver-safe recorded-media capability."""

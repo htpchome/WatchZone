@@ -3,7 +3,25 @@
 For the built-in Full Stage, select a camera and use the **Reviews** or
 **Recordings** tab. The Camera Only activity carousel includes Reviews and
 hourly recordings when enabled. Use Full Stage to access Timeline, Details,
-and Events. Frigate provides the activity and footage shown for a camera.
+and Events. Available footage and controls depend on the camera's provider.
+
+## Recorded media folders
+
+CameraOptics can discover the archive for cameras added through Home Assistant's
+Reolink integration. To choose folders manually, open **CameraOptics →
+Configure → Recorded Media Folders** and select the camera.
+
+Assign **Low resolution**, **High resolution**, or both. A single folder plays
+directly at that quality. With both assigned, the viewer can switch quality
+when a matching clip is available. Clear both fields and save to restore
+automatic discovery. The setting applies to every CameraOptics card using
+that camera.
+
+Choose the camera's own storage or **Browse My media** to use copied Reolink
+MP4 files. Keep their original filenames so CameraOptics can read the capture
+time and event type. Place the files directly in the selected folder or in
+one level of date folders named `YYYY-MM-DD`. Event clips appear in
+**Reviews** and scheduled clips appear in **Recordings**.
 
 ## Reviews
 

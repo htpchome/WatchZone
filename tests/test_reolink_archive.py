@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -65,7 +65,7 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
     monkeypatch.setattr(
         archive,
         "_archive",
-        lambda hass, entity_id: archive.Archive("entry", 0, ("sub", "main")),
+        lambda hass, entity_id, **kwargs: archive.Archive("entry", 0, ("sub", "main")),
     )
     provider = archive.ArchiveProvider(hass)
     start = datetime.combine(day, datetime.min.time(), UTC).timestamp()
@@ -157,6 +157,47 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
     with pytest.raises(HomeAssistantError, match="local recording URL"):
         await provider.async_resolve_archive_clip(hass, "camera.baby", review.id, "low")
 
+    # Explicit high-only selection must not use the automatically detected low folder.
+    get_folder.reset_mock()
+    resolve.return_value = PlayMedia(
+        "/api/reolink/video/entry/0/main/file.mp4", "video/mp4"
+    )
+    manual = archive.ArchiveProvider(
+        hass, lambda entity: {"high": f"{root}RES|entry|0|main"}
+    )
+    listings[f"{root}RES|entry|0|main"] = [
+        SimpleNamespace(media_content_id=f"{root}DAY|entry|0|main|{media_date}")
+    ]
+    (manual_review,) = await manual.async_list_reviews(
+        hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+    )
+    assert [source.quality for source in manual_review.playback_sources] == ["high"]
+    source = await manual.async_resolve_archive_clip(
+        hass, "camera.baby", manual_review.id, "high"
+    )
+    assert source.transport == "file"
+    resolve.assert_awaited_with(hass, high.media_content_id, None)
+    assert all("|sub" not in call.args[1] for call in get_folder.await_args_list)
+
+    paired = archive.ArchiveProvider(
+        hass,
+        lambda entity: {
+            "low": f"{root}RES|entry|0|sub",
+            "high": f"{root}RES|entry|0|main",
+        },
+    )
+    (paired_review,) = await paired.async_list_reviews(
+        hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+    )
+    assert [source.quality for source in paired_review.playback_sources] == [
+        "low",
+        "high",
+    ]
+    await paired.async_resolve_archive_clip(
+        hass, "camera.baby", paired_review.id, "high"
+    )
+    resolve.assert_awaited_with(hass, high.media_content_id, None)
+
     # Some cameras expose a fluent feed without saving a fluent archive.
     listings[f"{root}RES|entry|0|sub"] = []
     listings[f"{root}RES|entry|0|main"] = [
@@ -178,6 +219,81 @@ def test_quality_matching_rejects_ambiguous_or_adjacent_clips():
     assert archive._matching_quality(clip, (left,)) is left
     assert archive._matching_quality(clip, (left, right)) is None
     assert archive._matching_quality(clip, (adjacent,)) is None
+
+
+async def test_single_copied_folder_serves_only_its_recording(
+    hass, monkeypatch, tmp_path
+):
+    await hass.config.async_set_time_zone("UTC")
+    day = datetime.now(UTC).date() - timedelta(days=40)
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    root = archive.LOCAL_MEDIA_ROOT
+    copied = tmp_path / "baby"
+    copied.mkdir()
+    video = copied / "older-original.mp4"
+    video.write_bytes(b"video")
+    file = SimpleNamespace(
+        can_expand=False,
+        can_play=True,
+        title=video.name,
+        media_content_id=f"{root}local/baby/{video.name}",
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "reolink_aio.exceptions",
+        SimpleNamespace(ReolinkError=RuntimeError),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "reolink_aio.typings",
+        SimpleNamespace(
+            parse_file_name=lambda name: SimpleNamespace(
+                date=day,
+                start=time(8),
+                end=time(8, 0, 20),
+                triggers=[SimpleNamespace(name="PERSON")],
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        archive,
+        "_archive",
+        lambda hass, entity_id, **kwargs: archive.Archive("entry", 0, ()),
+    )
+    monkeypatch.setattr(
+        archive.media_source,
+        "async_browse_media",
+        AsyncMock(return_value=SimpleNamespace(children=[file])),
+    )
+    provider = archive.ArchiveProvider(
+        hass, lambda entity: {"low": f"{root}local/baby"}
+    )
+    start = datetime.combine(day, time.min, UTC).timestamp()
+    (review,) = await provider.async_list_reviews(
+        hass, "camera.baby", ReviewQuery(start, start + 86400, 20)
+    )
+    assert [source.quality for source in review.playback_sources] == ["low"]
+    assert review.classification == "alert"
+    source = await provider.async_resolve_archive_clip(
+        hass, "camera.baby", review.id, "low"
+    )
+    assert source.transport == "file" and source.url.endswith("/archive-low.mp4")
+    media = await provider.async_resolve_activity_media(
+        hass, "camera.baby", review.id, "archive-low.mp4"
+    )
+    assert media.path == video
+    with pytest.raises(HomeAssistantError):
+        await provider.async_resolve_archive_clip(
+            hass, "camera.baby", review.id, "high"
+        )
+    outside_assignment = tmp_path / "unexpected.mp4"
+    outside_assignment.write_bytes(b"unexpected")
+    video.unlink()
+    video.symlink_to(outside_assignment)
+    with pytest.raises(HomeAssistantError):
+        await provider.async_resolve_activity_media(
+            hass, "camera.baby", review.id, "archive-low.mp4"
+        )
 
 
 def test_archive_uses_registry_identity_and_checks_storage(hass, monkeypatch):

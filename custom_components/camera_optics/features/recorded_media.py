@@ -8,7 +8,7 @@ from homeassistant.helpers import entity_registry as er
 
 from ..extensions import ProviderRegistry
 from ..providers.media import (
-    ActivityMediaDownload,
+    ActivityMediaResource,
     PlaybackSource,
     RecordedMediaResource,
     RecordingQuality,
@@ -51,7 +51,7 @@ class RecordedMediaService:
 
     async def async_resolve_activity(
         self, entity_id: str, item_id: str, asset: str
-    ) -> RecordedMediaResource | ActivityMediaDownload:
+    ) -> ActivityMediaResource:
         """Resolve an activity asset through the camera's provider."""
         entry = er.async_get(self._hass).async_get(entity_id)
         provider = self._providers.activity_media(entry.platform) if entry else None

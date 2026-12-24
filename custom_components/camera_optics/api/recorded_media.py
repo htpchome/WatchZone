@@ -33,6 +33,7 @@ from ..const import DOMAIN
 from ..providers.media import (
     ACTIVITY_MEDIA_PREFIX,
     ActivityMediaDownload,
+    ActivityMediaFile,
     activity_media_path,
 )
 from . import runtime_from_hass
@@ -120,6 +121,13 @@ class ActivityMediaView(HomeAssistantView):
             ).recorded_media.async_resolve_activity(entity_id, item_id, asset)
         except HomeAssistantError as err:
             raise web.HTTPNotFound() from err
+        if isinstance(resource, ActivityMediaFile):
+            headers = {"Cache-Control": "private, no-store"}
+            if request.query.get("download") == "true":
+                headers["Content-Disposition"] = content_disposition_header(
+                    "attachment", filename=resource.path.name
+                )
+            return web.FileResponse(resource.path, headers=headers)
         if isinstance(resource, ActivityMediaDownload):
             try:
                 response = web.StreamResponse(

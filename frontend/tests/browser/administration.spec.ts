@@ -2,9 +2,72 @@ import { openAdministration } from "./administration-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import type { DiagnosticRecord } from "../../src/api/administration";
 import type { AdministrationSettings } from "../../src/api/administration";
+import type {
+  HomeAssistant,
+  HomeAssistantMessage,
+} from "../../src/core/home-assistant";
 
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
+
+test("recorded media folders can save high alone and clear to automatic", async ({
+  page,
+}) => {
+  await openAdministration(page, 390);
+  await page.evaluate(() => {
+    const panel = document.querySelector(
+      "wzc-administration",
+    ) as HTMLElement & {
+      hass: HomeAssistant;
+    };
+    const oldCall = panel.hass.callWS;
+    let folders = {};
+    panel.hass = {
+      ...panel.hass,
+      callWS: async <T>(message: HomeAssistantMessage): Promise<T> => {
+        if (message.type === "camera_optics/archive_folders") {
+          if (message.folders) folders = message.folders;
+          return [{ entity_id: "camera.c0", native: {}, folders }] as T;
+        }
+        if (message.type === "media_source/browse_media") {
+          return {
+            children:
+              message.media_content_id === "media-source://media_source/"
+                ? [
+                    {
+                      title: "Copied clips",
+                      media_content_id:
+                        "media-source://media_source/local/copied",
+                      can_expand: true,
+                    },
+                  ]
+                : [],
+          } as T;
+        }
+        return oldCall<T>(message);
+      },
+    };
+  });
+  await page.getByRole("tab", { name: "Recorded Media Folders" }).click();
+  await expect(
+    page.getByText("Automatic discovery", { exact: true }),
+  ).toBeVisible();
+  const high = page.getByRole("group", { name: "High resolution" });
+  const low = page.getByRole("group", { name: "Low resolution" });
+  await high.getByRole("button", { name: "Browse My media" }).click();
+  await high.getByRole("button", { name: "Copied clips" }).click();
+  await high.getByRole("button", { name: "Use this folder" }).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.getByText("Using assigned folders")).toBeVisible();
+  await expect(high.getByText("local/copied")).toBeVisible();
+  await expect(low.getByText("No folder assigned")).toBeVisible();
+  await high.getByRole("button", { name: "Clear folder" }).click();
+  await save.click();
+  await expect(
+    page.getByText("Automatic discovery", { exact: true }),
+  ).toBeVisible();
+});
 
 test("Diagnostics validates, saves and clears WebRTC candidates", async ({
   page,

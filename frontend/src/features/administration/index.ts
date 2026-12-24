@@ -3,6 +3,7 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 
 import {
   ADMINISTRATION_TAG,
+  ARCHIVE_FOLDERS_PANEL_TAG,
   CAMERA_GROUPS_PANEL_TAG,
   SWIPE_NAVIGATION_PANEL_TAG,
   DASHBOARD_NAVBAR_PANEL_TAG,
@@ -10,14 +11,9 @@ import {
   INTEGRATION_ID,
 } from "../../core/constants";
 import {
-  homeAssistantLocale,
   createHomeAssistantApi,
   type HomeAssistant,
 } from "../../core/home-assistant";
-import {
-  homeAssistantDateTimeFormat,
-  homeAssistantHour12,
-} from "../../core/date-time";
 import {
   localizeAdditionalCatalog,
   LocalizationController,
@@ -31,12 +27,14 @@ import { AdministrationController } from "./administration.controller";
 import { administrationStyles } from "./administration.styles";
 
 const cameraGroupsPanelTag = unsafeStatic(CAMERA_GROUPS_PANEL_TAG);
+const archiveFoldersPanelTag = unsafeStatic(ARCHIVE_FOLDERS_PANEL_TAG);
 const swipePanelTag = unsafeStatic(SWIPE_NAVIGATION_PANEL_TAG);
 const navbarPanelTag = unsafeStatic(DASHBOARD_NAVBAR_PANEL_TAG);
 const administrationEnglish = { ...english, ...administrationOverview };
 const sections = {
   cameras: "administration.cameras",
   groups: "administration.groups",
+  archive: "archive_folders.title",
   swipe: "administration.swipe",
   navbar: "administration.navbar",
   diagnostics: "administration.diagnostics",
@@ -55,6 +53,8 @@ export class AdministrationPanel extends LitElement {
     _swipe: { state: true },
     _navbar: { state: true },
     _groupsFailed: { state: true },
+    _archive: { state: true },
+    _renderDiagnosticLog: { state: true },
     _search: { state: true },
     _problemsOnly: { state: true },
   };
@@ -73,9 +73,11 @@ export class AdministrationPanel extends LitElement {
   private _navbar: "idle" | "loading" | "ready" | "failed" = "idle";
   private _groupsLoaded = false;
   private _groupsFailed = false;
+  private _archive: "idle" | "loading" | "ready" | "failed" = "idle";
   private _groupsLoading?: Promise<void>;
   private _search = "";
   private _problemsOnly = false;
+  private _renderDiagnosticLog?: typeof import("./diagnostic-log").renderDiagnosticLog;
   private readonly _locale = new LocalizationController(this);
   private readonly _administration = new AdministrationController(this);
 
@@ -146,12 +148,17 @@ export class AdministrationPanel extends LitElement {
                 @click=${() => {
                   this._section = section;
                   if (section === "groups") this._loadGroups();
+                  if (section === "archive" && this._archive === "idle")
+                    void this._loadArchive();
                   if (section === "swipe" && this._swipe === "idle")
                     void this._loadSwipe();
                   if (section === "navbar" && this._navbar === "idle")
                     void this._loadNavbar();
-                  if (section === "diagnostics" && !state.settings?.backend_log)
-                    void state.refresh(true);
+                  if (section === "diagnostics") {
+                    if (!state.settings?.backend_log) void state.refresh(true);
+                    if (!this._renderDiagnosticLog)
+                      void this._loadDiagnosticLog();
+                  }
                 }}
               >
                 ${t(sections[section])}
@@ -179,11 +186,13 @@ export class AdministrationPanel extends LitElement {
               `
             : this._section === "groups"
               ? this._renderGroups()
-              : this._section === "cameras"
-                ? this._renderCameras()
-                : this._section === "diagnostics"
-                  ? this._renderDiagnostics()
-                  : nothing
+              : this._section === "archive"
+                ? this._renderArchive(state.settings.entry_id, t)
+                : this._section === "cameras"
+                  ? this._renderCameras()
+                  : this._section === "diagnostics"
+                    ? this._renderDiagnostics()
+                    : nothing
         }
         ${
           this._swipe === "ready" && state.settings
@@ -230,6 +239,44 @@ export class AdministrationPanel extends LitElement {
         }
       </main>
     `;
+  }
+
+  private async _loadArchive(): Promise<void> {
+    this._archive = "loading";
+    try {
+      await import("./archive-folders");
+      this._archive = "ready";
+    } catch {
+      this._archive = "failed";
+    }
+  }
+
+  private _renderArchive(
+    entryId: string,
+    t: (key: keyof typeof administrationEnglish) => string,
+  ) {
+    if (this._archive === "ready")
+      return staticHtml`
+      <${archiveFoldersPanelTag} .hass=${this.hass}
+        .entryId=${entryId}></${archiveFoldersPanelTag}>`;
+    if (this._archive === "failed")
+      return html` <p role="alert">${t("administration.failed")}</p>
+        <button class="wzc-button" @click=${this._loadArchive}>
+          ${t("administration.retry")}
+        </button>`;
+    return html`<p role="status">${t("administration.loading")}</p>`;
+  }
+
+  private async _loadDiagnosticLog(): Promise<void> {
+    try {
+      const { renderDiagnosticLog } = await import("./diagnostic-log");
+      this._renderDiagnosticLog = renderDiagnosticLog;
+    } catch {
+      this._renderDiagnosticLog = () =>
+        html`<p role="alert">
+          ${localizeAdditionalCatalog(administrationEnglish, this.hass?.locale?.language ?? this.hass?.language)("administration.failed")}
+        </p>`;
+    }
   }
 
   private async _loadNavbar(): Promise<void> {
@@ -456,60 +503,12 @@ export class AdministrationPanel extends LitElement {
                     }}
                   />${t("administration.problemsOnly")}</label
                 >
-                ${this._renderLog(log.records)}
+                ${this._renderDiagnosticLog?.(log.records, this._problemsOnly, this.hass, t)}
               `
             : nothing
         }
       </section>
     `;
-  }
-  private _renderLog(
-    records: readonly import("../../api/administration").DiagnosticRecord[],
-  ) {
-    const t = localizeAdditionalCatalog(
-      administrationEnglish,
-      this.hass?.locale?.language ?? this.hass?.language,
-    );
-    const visible = records
-      .filter(
-        (record) =>
-          !this._problemsOnly ||
-          ["WARNING", "ERROR", "CRITICAL"].includes(record.level),
-      )
-      .slice()
-      .reverse();
-    if (!visible.length)
-      return html`<p>
-        ${t(records.length ? "administration.noMatchingLogs" : "administration.logEmpty")}
-      </p>`;
-    const locale = this.hass ? homeAssistantLocale(this.hass) : undefined;
-    const formatter = homeAssistantDateTimeFormat(locale, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: homeAssistantHour12(locale),
-    });
-    return html`<ol
-      class="log-list"
-      tabindex="0"
-      aria-label=${t("administration.backendLog")}
-    >
-      ${visible.map(
-        (record) =>
-          html`<li data-level=${record.level}>
-            <div class="log-heading">
-              <span class="log-level">${record.level}</span
-              ><time datetime=${record.last_occurred}
-                >${formatter.format(new Date(record.last_occurred))}</time
-              >${record.repeat_count > 1 ? html`<span>×${record.repeat_count}</span>` : nothing}
-            </div>
-            <p class="log-message">${record.message}</p>
-            <small>${record.category} · ${record.code}</small>
-          </li>`,
-      )}
-    </ol>`;
   }
 }
 

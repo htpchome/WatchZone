@@ -6,6 +6,7 @@ export const APP_VERSION = __APP_VERSION__;
 export const APP_BUILD = __APP_BUILD__;
 
 export const CAMERA_GROUPS_PANEL_TAG = `${APP_ID}-camera-groups-panel`;
+export const ARCHIVE_FOLDERS_PANEL_TAG = `${APP_ID}-archive-folders-panel`;
 
 export const SWIPE_NAVIGATION_PANEL_TAG = `${APP_ID}-swipe-navigation-panel`;
 export const DASHBOARD_NAVBAR_PANEL_TAG = `${APP_ID}-dashboard-navbar-panel`;

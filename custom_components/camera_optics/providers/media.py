@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, Protocol
 from urllib.parse import quote
 
@@ -58,6 +59,15 @@ class ArchivePlaybackProvider(Protocol):
         """Resolve one quality on demand."""
 
 
+class ArchiveFolderProvider(Protocol):
+    """Optional folder assignment support for a camera archive."""
+
+    def native_folders(
+        self, hass: HomeAssistant, entity_id: str
+    ) -> dict[RecordingQuality, str] | None:
+        """Return the camera's selectable folders, or None if it is ineligible."""
+
+
 @dataclass(frozen=True, slots=True)
 class RecordedMediaResource:
     """One authenticated upstream recording range for receiver playback."""
@@ -80,6 +90,18 @@ class ActivityMediaDownload:
     release: Callable[[], None]
 
 
+@dataclass(frozen=True, slots=True)
+class ActivityMediaFile:
+    """A verified local video file."""
+
+    path: Path
+
+
+ActivityMediaResource = (
+    RecordedMediaResource | ActivityMediaDownload | ActivityMediaFile
+)
+
+
 class RecordedMediaProvider(Protocol):
     """Optional provider capability for receiver-safe recorded media."""
 
@@ -99,5 +121,5 @@ class ActivityMediaProvider(Protocol):
 
     async def async_resolve_activity_media(
         self, hass: HomeAssistant, entity_id: str, item_id: str, asset: str
-    ) -> RecordedMediaResource | ActivityMediaDownload:
+    ) -> ActivityMediaResource:
         """Resolve a named review or event asset for an authorized camera."""

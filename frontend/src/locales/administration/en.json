@@ -149,5 +149,6 @@
   "dashboard_navbar.saveFailed": "Could not save the navbar. Check its assignments and links.",
   "dashboard_navbar.overlap": "The assignments changed while this navbar was open. Refresh the navbar list to see what overlaps.",
   "dashboard_navbar.stale": "Navbar settings changed elsewhere. Refresh the list before saving.",
-  "dashboard_navbar.reload": "Refresh Navbar List"
+  "dashboard_navbar.reload": "Refresh Navbar List",
+  "archive_folders.title": "Recorded Media Folders"
 }

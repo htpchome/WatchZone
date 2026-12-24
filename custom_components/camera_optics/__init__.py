@@ -53,6 +53,7 @@ from .extensions import (
 )
 from .features.activity_updates import ActivityUpdatesService
 from .features.administration import preloaded_camera_ids, webrtc_candidates
+from .features.archive_folders import archive_folders
 from .features.camera_groups import CameraGroupsService
 from .features.camera_runtime import CameraRuntimeService
 from .features.cases import CasesService
@@ -182,6 +183,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         async_register as async_register_activity_updates_api,
     )
     from .api.administration import async_register as async_register_administration_api
+    from .api.archive_folders import (
+        async_register as async_register_archive_folders_api,
+    )
     from .api.bootstrap_status import (
         async_register as async_register_bootstrap_status_api,
     )
@@ -207,6 +211,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async_register_diagnostics_api(hass)
     async_register_administration_api(hass)
+    async_register_archive_folders_api(hass)
     async_register_bootstrap_status_api(hass)
     async_register_activity_updates_api(hass)
     async_register_camera_api(hass)
@@ -416,7 +421,9 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             system_info=frigate_system_info,
         )
     )
-    reolink_archive = ArchiveProvider(hass)
+    reolink_archive = ArchiveProvider(
+        hass, lambda entity_id: archive_folders(hass, entity_id)
+    )
     registry.register(
         ProviderExtension(
             api_version=EXTENSION_API_VERSION,
@@ -424,6 +431,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             entity_platforms=frozenset({reolink_camera.PROVIDER}),
             camera_runtime=reolink_camera,
             archive_playback=reolink_archive,
+            archive_folders=reolink_archive,
             activity_media=reolink_archive,
             recordings=reolink_archive,
             reviews=reolink_archive,
