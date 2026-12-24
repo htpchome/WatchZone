@@ -25,6 +25,9 @@ from custom_components.camera_optics.features.camera_groups import (
     CameraGroupsConflict,
     CameraGroupsService,
 )
+from custom_components.camera_optics.features.camera_groups.models import (
+    normalize_entities,
+)
 from custom_components.camera_optics.providers.camera_groups import (
     CameraGroupScope,
     ProviderCameraGroup,
@@ -33,6 +36,12 @@ from custom_components.camera_optics.providers.frigate.camera_groups import (
     FrigateCameraGroupsProvider,
     _Source,
 )
+
+
+@pytest.mark.parametrize("entity", ["camera.", "camera.door bell", "camera.doorbell\n"])
+def test_camera_group_requires_valid_camera_entity_ids(entity: str) -> None:
+    with pytest.raises(HomeAssistantError, match="Camera group members are invalid"):
+        normalize_entities([entity])
 
 
 class GroupProvider:

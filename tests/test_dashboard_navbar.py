@@ -93,7 +93,7 @@ async def test_dashboard_navbar_commands(
     manager = await client(admin)
     viewer = await client(guest)
     bar = {
-        "name": "Front",
+        "name": "  Front\n cameras\x00  ",
         "position": "bottom",
         "all_dashboards": False,
         "assignments": [{"dashboard": "cameras", "view": "path:front"}],
@@ -102,7 +102,7 @@ async def test_dashboard_navbar_commands(
         "links": [
             {"title": "Private", "path": "/cameras/private", "icon": ""},
             {
-                "title": "Detail",
+                "title": " De\x00tail ",
                 "path": "/cameras/detail",
                 "icon": "mdi:door",
                 "show_title": True,
@@ -153,6 +153,7 @@ async def test_dashboard_navbar_commands(
         saved = await request(manager, "save", revision=0, bar_id="", bar=bar)
         assert saved["success"], saved
         bar_id = saved["result"]["bars"][0]["id"]
+        assert saved["result"]["bars"][0]["name"] == "Front cameras"
         assert entry.options["unrelated"]
         assert (
             await request(
@@ -188,6 +189,10 @@ async def test_dashboard_navbar_commands(
         )["error"]["code"] == "invalid_navbar"
         for action, error in (
             ({"action": "url", "url_path": "javascript:alert(1)"}, "invalid_navbar"),
+            (
+                {"action": "url", "url_path": "https://example.com:65536"},
+                "invalid_navbar",
+            ),
             ({"action": "toggle"}, "invalid_format"),
         ):
             rejected = await request(

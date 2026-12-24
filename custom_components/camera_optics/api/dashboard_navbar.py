@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from ..const import DOMAIN
 from ..features.administration import configured_entry
 from ..features.dashboard_navbar import (
+    MAX_NAVBAR_TITLE,
     Device,
     InvalidNavbar,
     Navbar,
@@ -27,7 +28,7 @@ from ..features.dashboard_navbar import (
 from . import runtime_from_hass
 
 _PATH = vol.All(str, vol.Length(min=1, max=200))
-_TITLE = vol.All(str, vol.Strip, vol.Length(min=1, max=80))
+_TITLE = vol.All(str, vol.Strip, vol.Length(min=1, max=MAX_NAVBAR_TITLE))
 _DEVICE = vol.In(("phone", "tablet"))
 _NAVIGATION_PATH = vol.All(str, vol.Strip, vol.Length(min=1, max=512))
 _LINK_ACTION = vol.Schema(
@@ -71,7 +72,9 @@ _BAR = vol.Schema(
                     vol.Optional("tap_action"): _LINK_ACTION,
                     vol.Optional("hold_action"): _LINK_ACTION,
                     vol.Optional("double_tap_action"): _LINK_ACTION,
-                    vol.Required("icon"): vol.Match(r"(?:[\w-]+:[\w-]+)?$"),
+                    vol.Required("icon"): vol.All(
+                        str, vol.Length(max=128), vol.Match(r"(?:[\w-]+:[\w-]+)?\Z")
+                    ),
                     vol.Optional("show_title", default=False): bool,
                 }
             ],

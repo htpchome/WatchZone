@@ -365,10 +365,10 @@ async def test_shared_relay_signals_early_candidates_on_bundle_transport(
     ]
 
 
-@pytest.mark.parametrize("lan_host", ["", "192.168.50.10"])
+@pytest.mark.parametrize("candidates", [[], ["192.168.50.10", "100.64.0.10"]])
 @pytest.mark.parametrize("talk", [False, True], ids=["live", "talk"])
 async def test_shared_relay_trickles_configured_tcp_candidate(
-    lan_host: str, talk: bool, monkeypatch: pytest.MonkeyPatch
+    candidates: list[str], talk: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Live and talk peers both receive the configured candidate after the answer."""
     from types import SimpleNamespace
@@ -392,7 +392,7 @@ async def test_shared_relay_trickles_configured_tcp_candidate(
             WebRTCAnswer=Answer,
         ),
     )
-    relay = HomeAssistantLiveRelay(Mock(), get_lan_host=lambda: lan_host)
+    relay = HomeAssistantLiveRelay(Mock(), get_candidates=lambda: candidates)
     monkeypatch.setattr(relay, "_async_get_stream", AsyncMock(return_value=stream))
     send_event = Mock()
     session = await relay.async_prepare_signaling(Mock(), send_event, talk=talk)
@@ -402,9 +402,10 @@ async def test_shared_relay_trickles_configured_tcp_candidate(
     callback(Answer())
 
     expected = [call({"type": "answer", "answer": Answer.sdp})]
-    if lan_host:
+    for index, address in enumerate(candidates):
         candidate = (
-            f"candidate:4242 1 tcp 1518280447 {lan_host} 18555 typ host tcptype passive"
+            f"candidate:{4242 + index} 1 tcp {1518280447 - index} "
+            f"{address} 18555 typ host tcptype passive"
         )
         expected.append(
             call(

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from homeassistant.core import valid_entity_id
 from homeassistant.exceptions import HomeAssistantError
 
 from ...plain_text import normalize_plain_text
@@ -61,7 +62,10 @@ def normalize_name(value: str) -> str:
 def normalize_entities(values: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     result = tuple(dict.fromkeys(values))
     if len(result) > MAX_GROUP_MEMBERS or any(
-        not entity.startswith("camera.") for entity in result
+        not entity.startswith("camera.")
+        or not entity.isprintable()
+        or not valid_entity_id(entity)
+        for entity in result
     ):
         raise HomeAssistantError("Camera group members are invalid")
     return result

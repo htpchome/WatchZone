@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from secrets import token_hex
 from types import ModuleType
@@ -116,12 +116,12 @@ class _SignalingSession:
         relay: _ManagedStream,
         send_event: SendLiveSignalingEvent,
         *,
-        lan_host: str = "",
+        candidates: Sequence[str] = (),
     ) -> None:
         self._camera = camera
         self._relay = relay
         self._send_event = send_event
-        self._lan_host = lan_host
+        self._candidates = tuple(candidates)
         self._socket: Any = None
         self._socket_lock = asyncio.Lock()
         self._closed = False
@@ -171,10 +171,10 @@ class _SignalingSession:
         match message:
             case signaling.WebRTCAnswer():
                 self._send_event({"type": "answer", "answer": message.sdp})
-                if self._lan_host:
+                for index, address in enumerate(self._candidates):
                     self._send_candidate(
-                        f"candidate:4242 1 tcp 1518280447 {self._lan_host} "
-                        f"{_MANAGED_WEBRTC_TCP_PORT} typ host tcptype passive"
+                        f"candidate:{4242 + index} 1 tcp {1518280447 - index} "
+                        f"{address} {_MANAGED_WEBRTC_TCP_PORT} typ host tcptype passive"
                     )
             case signaling.WebRTCCandidate():
                 self._send_candidate(message.candidate)
@@ -228,11 +228,11 @@ class HomeAssistantLiveRelay:
         hass: HomeAssistant,
         *,
         diagnostics: BackendDiagnosticLog | None = None,
-        get_lan_host: Callable[[], str] | None = None,
+        get_candidates: Callable[[], Sequence[str]] | None = None,
     ) -> None:
         self._hass = hass
         self._diagnostics = diagnostics
-        self._get_lan_host = get_lan_host
+        self._get_candidates = get_candidates
         self._streams: dict[SplitResult, _ManagedStream] = {}
         self._routes: dict[str, tuple[CameraRelayInput, bool]] = {}
         self._camera_slots: dict[str, CameraInputSlot] = {}
@@ -433,7 +433,7 @@ class HomeAssistantLiveRelay:
             camera,
             relay,
             send_event,
-            lan_host=self._get_lan_host() if self._get_lan_host else "",
+            candidates=self._get_candidates() if self._get_candidates else (),
         )
 
     async def async_close(self) -> None:

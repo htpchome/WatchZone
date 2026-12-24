@@ -13,7 +13,8 @@ export class AdministrationController implements ReactiveController {
   public settings?: AdministrationSettings;
   public cameras: readonly string[] = [];
   public logging = false;
-  public webrtcLanHost = "";
+  public webrtcCandidateText = "";
+  public invalidWebrtcCandidates = false;
   public loading = false;
   public saving = false;
   public failed = false;
@@ -38,7 +39,8 @@ export class AdministrationController implements ReactiveController {
     this._entryId = entryId;
     this.settings = undefined;
     this.cameras = [];
-    this.webrtcLanHost = "";
+    this.webrtcCandidateText = "";
+    this.invalidWebrtcCandidates = false;
     this.failed = false;
     this.saved = false;
     this.saving = false;
@@ -53,7 +55,8 @@ export class AdministrationController implements ReactiveController {
     this._hass = undefined;
     this.settings = undefined;
     this.cameras = [];
-    this.webrtcLanHost = "";
+    this.webrtcCandidateText = "";
+    this.invalidWebrtcCandidates = false;
     this.loading = false;
     this.saving = false;
     this._releaseDownload();
@@ -92,19 +95,26 @@ export class AdministrationController implements ReactiveController {
     this._host.requestUpdate();
   }
 
-  public setWebrtcLanHost(host: string): void {
-    this.webrtcLanHost = host;
+  public setWebrtcCandidateText(text: string): void {
+    this.webrtcCandidateText = text;
+    this.invalidWebrtcCandidates = false;
     this.saved = false;
     this._host.requestUpdate();
   }
 
-  public get webrtcLanHostChanged(): boolean {
-    return this.webrtcLanHost.trim() !== (this.settings?.webrtc_lan_host ?? "");
+  public get webrtcCandidatesChanged(): boolean {
+    return (
+      JSON.stringify(this._candidateAddresses()) !==
+      JSON.stringify(this.settings?.webrtc_candidates ?? [])
+    );
   }
 
-  public async saveWebrtcLanHost(): Promise<void> {
-    if (!this.webrtcLanHostChanged) return;
-    await this._request({ webrtc_lan_host: this.webrtcLanHost.trim() }, true);
+  public async saveWebrtcCandidates(): Promise<void> {
+    if (!this.webrtcCandidatesChanged) return;
+    await this._request(
+      { webrtc_candidates: this._candidateAddresses() },
+      true,
+    );
   }
 
   public async refresh(diagnostics = false): Promise<void> {
@@ -126,6 +136,13 @@ export class AdministrationController implements ReactiveController {
     await this._request({ diagnostic_logging: this.logging }, true);
     // The backend applies options through its existing asynchronous listener.
     if (!this.failed) await this.refresh(true);
+  }
+
+  private _candidateAddresses(): string[] {
+    return this.webrtcCandidateText
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter(Boolean);
   }
 
   private async _refreshPreloadStatus(): Promise<void> {
@@ -185,9 +202,11 @@ export class AdministrationController implements ReactiveController {
     const syncCameras = !this.settings || !this.camerasChanged;
     const syncLogging =
       !this.settings || this.logging === this.settings.diagnostic_logging;
-    const syncLanHost = !this.settings || !this.webrtcLanHostChanged;
+    const syncCandidates = !this.settings || !this.webrtcCandidatesChanged;
     this.loading = !writing;
     this.saving = writing;
+    if (update?.webrtc_candidates !== undefined)
+      this.invalidWebrtcCandidates = false;
     this.failed = false;
     this.saved = false;
     this._host.requestUpdate();
@@ -205,8 +224,8 @@ export class AdministrationController implements ReactiveController {
       if (syncLogging || update?.diagnostic_logging !== undefined) {
         this.logging = result.diagnostic_logging;
       }
-      if (syncLanHost || update?.webrtc_lan_host !== undefined) {
-        this.webrtcLanHost = result.webrtc_lan_host ?? "";
+      if (syncCandidates || update?.webrtc_candidates !== undefined) {
+        this.webrtcCandidateText = result.webrtc_candidates?.join("\n") ?? "";
       }
       this.settings = {
         ...result,
@@ -232,8 +251,19 @@ export class AdministrationController implements ReactiveController {
           ),
         );
       }
-    } catch {
-      if (generation === this._generation) this.failed = true;
+    } catch (error) {
+      if (generation !== this._generation) return;
+      if (
+        update?.webrtc_candidates !== undefined &&
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "invalid_webrtc_candidates"
+      ) {
+        this.invalidWebrtcCandidates = true;
+      } else {
+        this.failed = true;
+      }
     } finally {
       if (generation === this._generation) {
         this.loading = false;

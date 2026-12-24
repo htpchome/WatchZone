@@ -10,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from ...const import (
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    CONF_WEBRTC_CANDIDATES,
     CONF_WEBRTC_LAN_HOST,
     DOMAIN,
     MAX_HLS_PREWARM_CAMERAS,
@@ -38,7 +39,7 @@ def settings(entry: ConfigEntry) -> dict[str, Any]:
         "preloaded_cameras": preloaded_camera_ids(entry),
         "camera_limit": MAX_HLS_PREWARM_CAMERAS,
         "diagnostic_logging": entry.options.get(CONF_DIAGNOSTIC_LOGGING) is True,
-        "webrtc_lan_host": entry.options.get(CONF_WEBRTC_LAN_HOST, ""),
+        "webrtc_candidates": webrtc_candidates(entry),
     }
 
 
@@ -66,22 +67,44 @@ def save_diagnostic_logging(
     )
 
 
-def normalize_webrtc_lan_host(value: str) -> str:
-    """Validate an optional unicast IPv4 address for the relay candidate."""
-    value = value.strip()
-    if not value:
-        return ""
-    address = IPv4Address(value)
-    if address.is_loopback or address.is_unspecified or address.is_multicast:
-        raise ValueError("Invalid WebRTC LAN host")
-    return str(address)
+def webrtc_candidates(entry: ConfigEntry) -> list[str]:
+    """Read the configured candidates, including the previous single-address setting."""
+    if CONF_WEBRTC_CANDIDATES in entry.options:
+        return list(entry.options[CONF_WEBRTC_CANDIDATES])
+    legacy_host = entry.options.get(CONF_WEBRTC_LAN_HOST)
+    return [legacy_host] if legacy_host else []
 
 
-def save_webrtc_lan_host(hass: HomeAssistant, entry: ConfigEntry, value: str) -> None:
-    """Apply a LAN candidate to subsequent sessions on the shared relay."""
-    options = dict(entry.options)
-    if lan_host := normalize_webrtc_lan_host(value):
-        options[CONF_WEBRTC_LAN_HOST] = lan_host
-    else:
-        options.pop(CONF_WEBRTC_LAN_HOST, None)
+def with_webrtc_candidates(
+    options: dict[str, Any], values: list[str]
+) -> dict[str, Any]:
+    """Normalize and validate the complete list before constructing new options."""
+    candidates: dict[str, None] = {}
+    for value in values:
+        if not (value := value.strip()):
+            continue
+        address = IPv4Address(value)
+        if (
+            address.is_loopback
+            or address.is_unspecified
+            or address.is_multicast
+            or address.is_reserved
+        ):
+            raise ValueError("Invalid WebRTC candidate")
+        candidates[str(address)] = None
+    updated = {
+        key: value
+        for key, value in options.items()
+        if key not in {CONF_WEBRTC_LAN_HOST, CONF_WEBRTC_CANDIDATES}
+    }
+    if candidates:
+        updated[CONF_WEBRTC_CANDIDATES] = list(candidates)
+    return updated
+
+
+def save_webrtc_candidates(
+    hass: HomeAssistant, entry: ConfigEntry, values: list[str]
+) -> None:
+    """Apply the candidate list to subsequent sessions on the shared relay."""
+    options = with_webrtc_candidates(dict(entry.options), values)
     hass.config_entries.async_update_entry(entry, options=options)

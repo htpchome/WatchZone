@@ -16,7 +16,7 @@ from ..features.administration import (
     configured_entry,
     save_diagnostic_logging,
     save_preloaded_cameras,
-    save_webrtc_lan_host,
+    save_webrtc_candidates,
     settings,
 )
 from . import record_api_success, runtime_from_hass
@@ -30,7 +30,7 @@ from . import record_api_success, runtime_from_hass
             [cv.entity_id], vol.Length(max=MAX_HLS_PREWARM_CAMERAS)
         ),
         vol.Optional("diagnostic_logging"): cv.boolean,
-        vol.Optional("webrtc_lan_host"): vol.All(str, vol.Length(max=32)),
+        vol.Optional("webrtc_candidates"): [str],
         vol.Optional("include_diagnostics", default=False): cv.boolean,
     }
 )
@@ -52,7 +52,7 @@ def ws_administration(
         updates = {
             "preloaded_cameras",
             "diagnostic_logging",
-            "webrtc_lan_host",
+            "webrtc_candidates",
         } & msg.keys()
         if len(updates) > 1:
             raise HomeAssistantError("Save one settings section at a time")
@@ -60,8 +60,8 @@ def ws_administration(
             save_preloaded_cameras(hass, entry, msg["preloaded_cameras"])
         if "diagnostic_logging" in msg:
             save_diagnostic_logging(hass, entry, msg["diagnostic_logging"])
-        if "webrtc_lan_host" in msg:
-            save_webrtc_lan_host(hass, entry, msg["webrtc_lan_host"])
+        if "webrtc_candidates" in msg:
+            save_webrtc_candidates(hass, entry, msg["webrtc_candidates"])
         result = settings(entry)
         result["preload_status"] = [
             asdict(status) for status in runtime.hls_prewarm.diagnostics()
@@ -70,7 +70,7 @@ def ws_administration(
             result["backend_log"] = runtime.backend_log.snapshot()
     except ValueError:
         connection.send_error(
-            msg["id"], "invalid_webrtc_lan_host", "Invalid WebRTC LAN host"
+            msg["id"], "invalid_webrtc_candidates", "Invalid WebRTC candidate"
         )
         return
     except HomeAssistantError:

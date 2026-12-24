@@ -18,16 +18,16 @@
         "description": "Diagnostic logging is retained only in bounded server memory. Disabling it or restarting Home Assistant clears all records.",
         "data": {
           "diagnostic_logging": "Enable diagnostic logging",
-          "webrtc_lan_host": "WebRTC LAN host (optional)"
+          "webrtc_candidates": "WebRTC candidates (optional)"
         },
         "data_description": {
           "diagnostic_logging": "Captures a sanitized, rate-limited CameraOptics history for Home Assistant diagnostics downloads. It does not use the recorder database.",
-          "webrtc_lan_host": "Enter the LAN IPv4 address of the host that already forwards TCP port 18555 to Home Assistant’s built-in go2rtc. Leave blank to use automatic WebRTC networking."
+          "webrtc_candidates": "Add the IPv4 addresses where Home Assistant’s built-in go2rtc is reachable on TCP port 18555."
         }
       }
     },
     "error": {
-      "invalid_webrtc_lan_host": "Enter a usable IPv4 address without a port."
+      "invalid_webrtc_candidates": "Enter only valid IPv4 addresses without ports."
     }
   }
 }

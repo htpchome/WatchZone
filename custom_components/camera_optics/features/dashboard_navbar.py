@@ -11,12 +11,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ..const import CONF_DASHBOARD_NAVBARS
+from ..plain_text import normalize_plain_text
 from .lovelace import Dashboard, View, async_views, dashboards
 
 type Device = Literal["phone", "tablet"]
 
 # Home Assistant's Dashboards settings also lists these generated panels.
 _BUILT_IN_DASHBOARDS = ("home", "light", "security", "climate", "energy", "maintenance")
+MAX_NAVBAR_TITLE = 80
 
 
 class Assignment(TypedDict):
@@ -176,25 +178,37 @@ def _link_target(path: str) -> tuple[str, str]:
     return decoded[1:].split("/", 1)[0], decoded.rstrip("/")
 
 
+def _navbar_title(value: str) -> str:
+    title = normalize_plain_text(value, max_length=MAX_NAVBAR_TITLE)
+    if not title:
+        raise InvalidNavbar("Enter a navbar name and a title for each link")
+    return title
+
+
+def _validate_url(path: str) -> None:
+    try:
+        url = urlsplit(path)
+        port = url.port  # Access validates the syntax and range of an explicit port.
+        if (
+            url.scheme in {"http", "https"}
+            and url.hostname
+            and url.username is None
+            and port != 0
+            and "\\" not in path
+            and all(char.isprintable() and not char.isspace() for char in path)
+        ):
+            return
+    except ValueError:
+        pass
+    raise InvalidNavbar("Enter a valid HTTP or HTTPS URL")
+
+
 def _validate_action(action: LinkAction) -> None:
     match action["action"]:
         case "navigate":
             _link_target(action.get("navigation_path", ""))
         case "url":
-            path = action.get("url_path", "")
-            try:
-                url = urlsplit(path)
-                if (
-                    url.scheme in {"http", "https"}
-                    and url.hostname
-                    and url.username is None
-                    and "\\" not in path
-                    and not any(ord(char) <= 32 for char in path)
-                ):
-                    return
-            except ValueError:
-                pass
-            raise InvalidNavbar("Enter a valid HTTP or HTTPS URL")
+            _validate_url(action.get("url_path", ""))
         case "perform-action":
             if not re.fullmatch(
                 r"[a-z0-9_]+\.[a-z0-9_]+", action.get("perform_action", "")
@@ -234,6 +248,13 @@ async def async_save(
         raise InvalidNavbar("Choose a navbar to delete")
 
     if bar is not None:
+        bar = {
+            **bar,
+            "name": _navbar_title(bar["name"]),
+            "links": [
+                {**link, "title": _navbar_title(link["title"])} for link in bar["links"]
+            ],
+        }
         if not bar["all_dashboards"] and not bar["assignments"]:
             raise InvalidNavbar("Choose at least one dashboard or view")
         if bar["all_dashboards"] and bar["assignments"]:
@@ -409,11 +430,16 @@ async def _visible_links(
         )
 
     async def action_visible(action: LinkAction | None) -> bool:
-        return (
-            action is None
-            or action["action"] != "navigate"
-            or await can_navigate(action.get("navigation_path", ""))
-        )
+        if action is None:
+            return True
+        if action["action"] == "navigate":
+            return await can_navigate(action.get("navigation_path", ""))
+        if action["action"] == "url":
+            try:
+                _validate_url(action.get("url_path", ""))
+            except InvalidNavbar:
+                return False
+        return True
 
     permitted = []
     for link in links:

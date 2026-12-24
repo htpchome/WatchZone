@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.camera_optics.const import (
     CONF_DIAGNOSTIC_LOGGING,
+    CONF_WEBRTC_CANDIDATES,
     CONF_WEBRTC_LAN_HOST,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
@@ -79,28 +80,41 @@ async def test_preload_child_cannot_be_added(hass: HomeAssistant) -> None:
     assert not entry.subentries
 
 
-async def test_options_flow_configures_and_clears_webrtc_lan_host(
+async def test_options_flow_rejects_invalid_candidates_and_migrates_the_old_host(
     hass: HomeAssistant,
 ) -> None:
-    """Accept a LAN host address and allow clearing the candidate override."""
-    entry = MockConfigEntry(domain=DOMAIN, data={})
+    """Keep the saved list on errors and replace the legacy option on save."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={}, options={CONF_WEBRTC_LAN_HOST: "192.168.50.10"}
+    )
     entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: "192.168.50.10:18555"}
+        result["flow_id"],
+        user_input={CONF_WEBRTC_CANDIDATES: ["192.168.50.10", "192.168.50.10:18555"]},
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_WEBRTC_LAN_HOST: "invalid_webrtc_lan_host"}
+    assert result["errors"] == {CONF_WEBRTC_CANDIDATES: "invalid_webrtc_candidates"}
+    assert entry.options[CONF_WEBRTC_LAN_HOST] == "192.168.50.10"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: "192.168.50.10"}
+        result["flow_id"],
+        user_input={
+            CONF_WEBRTC_CANDIDATES: [
+                " 192.168.50.10 ",
+                "",
+                "100.64.0.10",
+                "192.168.50.10",
+            ]
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options[CONF_WEBRTC_LAN_HOST] == "192.168.50.10"
+    assert entry.options[CONF_WEBRTC_CANDIDATES] == ["192.168.50.10", "100.64.0.10"]
+    assert CONF_WEBRTC_LAN_HOST not in entry.options
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: ""}
+        result["flow_id"], user_input={CONF_WEBRTC_CANDIDATES: []}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert CONF_WEBRTC_LAN_HOST not in entry.options
+    assert CONF_WEBRTC_CANDIDATES not in entry.options

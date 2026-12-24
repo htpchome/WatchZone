@@ -133,7 +133,7 @@ async def test_api_requires_admin_for_reads_and_writes(
         for update in (
             {"include_diagnostics": True},
             {"preloaded_cameras": ["camera.back"]},
-            {"webrtc_lan_host": "192.168.50.10"},
+            {"webrtc_candidates": ["192.168.50.10", "100.64.0.10"]},
         ):
             await client.send_json_auto_id(
                 {
@@ -148,8 +148,22 @@ async def test_api_requires_admin_for_reads_and_writes(
                 assert response["error"]["code"] == "unauthorized"
             elif update.get("include_diagnostics"):
                 assert response["result"]["backend_log"]["enabled"] is True
-            elif "webrtc_lan_host" in update:
-                assert response["result"]["webrtc_lan_host"] == "192.168.50.10"
+            elif "webrtc_candidates" in update:
+                assert response["result"]["webrtc_candidates"] == [
+                    "192.168.50.10",
+                    "100.64.0.10",
+                ]
+        if admin:
+            await client.send_json_auto_id(
+                {
+                    "type": f"{DOMAIN}/administration",
+                    "entry_id": entry.entry_id,
+                    "webrtc_candidates": ["192.168.50.11", "127.0.0.1"],
+                }
+            )
+            rejected = await client.receive_json()
+            assert rejected["success"] is False
+            assert rejected["error"]["code"] == "invalid_webrtc_candidates"
         await client.send_json_auto_id(
             {"type": f"{DOMAIN}/administration", "entry_id": "missing"}
         )
@@ -157,5 +171,7 @@ async def test_api_requires_admin_for_reads_and_writes(
     assert settings(entry)["preloaded_cameras"] == (
         ["camera.back"] if admin else ["camera.front"]
     )
-    assert settings(entry)["webrtc_lan_host"] == ("192.168.50.10" if admin else "")
+    assert settings(entry)["webrtc_candidates"] == (
+        ["192.168.50.10", "100.64.0.10"] if admin else []
+    )
     log.close()

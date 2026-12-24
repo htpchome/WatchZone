@@ -161,11 +161,14 @@ export async function openAdministration(
               ...fixture.settings,
               diagnostic_logging: message.diagnostic_logging,
             };
-          if (typeof message.webrtc_lan_host === "string")
+          if (Array.isArray(message.webrtc_candidates)) {
+            if (message.webrtc_candidates.some((value) => value.includes(":")))
+              throw { code: "invalid_webrtc_candidates" };
             fixture.settings = {
               ...fixture.settings,
-              webrtc_lan_host: message.webrtc_lan_host,
+              webrtc_candidates: message.webrtc_candidates,
             };
+          }
           return {
             ...fixture.settings,
             ...(message.include_diagnostics

@@ -73,7 +73,7 @@ export const administrationStyles = css`
     gap: 8px;
   }
   input[type="search"],
-  .webrtc-lan-host {
+  .webrtc-candidates {
     width: 100%;
     padding: 10px 12px;
     min-height: 44px;
@@ -83,8 +83,9 @@ export const administrationStyles = css`
     border-radius: 8px;
     background: var(--wzc-color-surface);
   }
-  .webrtc-lan-host {
-    max-inline-size: 14rem;
+  .webrtc-candidates {
+    max-inline-size: 18rem;
+    resize: vertical;
   }
   input[type="checkbox"] {
     flex: none;
@@ -94,6 +95,7 @@ export const administrationStyles = css`
     accent-color: var(--wzc-color-primary);
   }
   input:focus-visible,
+  textarea:focus-visible,
   a:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 3px;

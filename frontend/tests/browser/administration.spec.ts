@@ -6,24 +6,29 @@ import type { AdministrationSettings } from "../../src/api/administration";
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
 
-test("Diagnostics saves and clears the WebRTC LAN host", async ({ page }) => {
+test("Diagnostics validates, saves and clears WebRTC candidates", async ({
+  page,
+}) => {
   await openAdministration(page);
   await page.getByRole("tab", { name: "Diagnostics", exact: true }).click();
-  const host = page.getByRole("textbox", {
-    name: "WebRTC LAN host",
+  const candidates = page.getByRole("textbox", {
+    name: "WebRTC candidates",
     exact: true,
   });
-  const save = page.getByRole("button", { name: "Save WebRTC LAN host" });
+  const save = page.getByRole("button", { name: "Save WebRTC candidates" });
   await expect(save).toBeDisabled();
-  await host.fill("192.168.50.10");
+  await candidates.fill("192.168.50.10:18555");
+  await save.click();
+  await expect(candidates).toHaveAttribute("aria-invalid", "true");
+  await candidates.fill("192.168.50.10\n100.64.0.10");
   await save.click();
   await expect(page.getByText("Settings saved.")).toBeVisible();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(host).toHaveValue("192.168.50.10");
-  await host.fill("");
+  await expect(candidates).toHaveValue("192.168.50.10\n100.64.0.10");
+  await candidates.fill("");
   await save.click();
   await expect(save).toBeDisabled();
-  await expect(host).toHaveValue("");
+  await expect(candidates).toHaveValue("");
 });
 
 test("Diagnostics updates preload status while the tab is open", async ({

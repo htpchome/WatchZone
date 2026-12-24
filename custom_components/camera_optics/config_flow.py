@@ -13,17 +13,18 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     TextSelector,
+    TextSelectorConfig,
 )
 
 from .const import (
     CONF_DIAGNOSTIC_LOGGING,
-    CONF_WEBRTC_LAN_HOST,
+    CONF_WEBRTC_CANDIDATES,
     CONFIG_ENTRY_VERSION,
     DEFAULT_DIAGNOSTIC_LOGGING,
     DOMAIN,
     NAME,
 )
-from .features.administration import normalize_webrtc_lan_host
+from .features.administration import webrtc_candidates, with_webrtc_candidates
 
 
 class CameraOpticsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -60,26 +61,19 @@ class CameraOpticsOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Configure diagnostic capture and the optional WebRTC LAN endpoint."""
+        """Configure diagnostic capture and optional WebRTC candidates."""
         errors: dict[str, str] = {}
+        candidate_values = webrtc_candidates(self.config_entry)
         if user_input is not None:
+            candidate_values = user_input.get(CONF_WEBRTC_CANDIDATES, candidate_values)
             try:
-                lan_host = normalize_webrtc_lan_host(
-                    user_input.get(CONF_WEBRTC_LAN_HOST, "")
+                options = with_webrtc_candidates(
+                    {**self.config_entry.options, **user_input}, candidate_values
                 )
             except ValueError:
-                errors[CONF_WEBRTC_LAN_HOST] = "invalid_webrtc_lan_host"
-                lan_host = ""
-            if not errors:
-                options = {**self.config_entry.options, **user_input}
-                if lan_host:
-                    options[CONF_WEBRTC_LAN_HOST] = lan_host
-                else:
-                    options.pop(CONF_WEBRTC_LAN_HOST, None)
-                return self.async_create_entry(
-                    title="",
-                    data=options,
-                )
+                errors[CONF_WEBRTC_CANDIDATES] = "invalid_webrtc_candidates"
+            else:
+                return self.async_create_entry(title="", data=options)
 
         values = self.config_entry.options if user_input is None else user_input
         return self.async_show_form(
@@ -95,9 +89,9 @@ class CameraOpticsOptionsFlow(OptionsFlow):
                         ),
                     ): BooleanSelector(),
                     vol.Optional(
-                        CONF_WEBRTC_LAN_HOST,
-                        default=values.get(CONF_WEBRTC_LAN_HOST, ""),
-                    ): TextSelector(),
+                        CONF_WEBRTC_CANDIDATES,
+                        default=candidate_values,
+                    ): TextSelector(TextSelectorConfig(multiple=True)),
                 }
             ),
         )

@@ -401,30 +401,32 @@ export class AdministrationPanel extends LitElement {
           </button>
           ${state.diagnosticsUrl ? html`<a class="wzc-button" href=${state.diagnosticsUrl} download=${`${INTEGRATION_ID}-diagnostics.json`}>${t("administration.download")}</a>` : nothing}
         </div>
-        <h3>${t("administration.webrtcLanHost")}</h3>
-        <p id="webrtc-lan-host-help">
-          ${t("administration.webrtcLanHostHelp")}
+        <h3>${t("administration.webrtcCandidates")}</h3>
+        <p id="webrtc-candidates-help">
+          ${t("administration.webrtcCandidatesHelp")}
         </p>
         <div class="actions">
-          <input
-            class="webrtc-lan-host"
-            type="text"
-            aria-label=${t("administration.webrtcLanHost")}
-            aria-describedby="webrtc-lan-host-help"
-            inputmode="decimal"
-            maxlength="15"
-            .value=${state.webrtcLanHost}
+          <textarea
+            class="webrtc-candidates"
+            rows="3"
+            spellcheck="false"
+            autocapitalize="off"
+            aria-label=${t("administration.webrtcCandidates")}
+            aria-describedby=${state.invalidWebrtcCandidates ? "webrtc-candidates-help webrtc-candidates-error" : "webrtc-candidates-help"}
+            aria-invalid=${state.invalidWebrtcCandidates ? "true" : "false"}
+            .value=${state.webrtcCandidateText}
             ?disabled=${busy}
-            @input=${(event: Event) => state.setWebrtcLanHost((event.target as HTMLInputElement).value)}
-          />
+            @input=${(event: Event) => state.setWebrtcCandidateText((event.target as HTMLTextAreaElement).value)}
+          ></textarea>
           <button
             class="wzc-button primary"
-            ?disabled=${busy || !state.webrtcLanHostChanged}
-            @click=${() => state.saveWebrtcLanHost()}
+            ?disabled=${busy || !state.webrtcCandidatesChanged}
+            @click=${() => state.saveWebrtcCandidates()}
           >
-            ${t("administration.saveWebrtcLanHost")}
+            ${t("administration.saveWebrtcCandidates")}
           </button>
         </div>
+        ${state.invalidWebrtcCandidates ? html`<p id="webrtc-candidates-error" role="alert">${t("administration.invalidWebrtcCandidates")}</p>` : nothing}
         <h3>${t("administration.preloadStatus")}</h3>
         <ul>
           ${state.settings?.preload_status.map((item) => html`<li>${this.hass?.states[item.entity_id]?.attributes.friendly_name ?? item.entity_id}: ${t(item.state === "warm" ? "administration.warm" : item.state === "warming" ? "administration.warming" : item.state === "failed" ? "administration.preloadFailed" : "administration.pending")}</li>`)}
