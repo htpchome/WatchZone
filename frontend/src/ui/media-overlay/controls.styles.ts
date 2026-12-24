@@ -41,6 +41,10 @@ export const mediaControlsOverlayStyles = css`
     flex-shrink: 1;
   }
 
+  :host([live]) .action-rail:has([data-control="mute"]) {
+    min-block-size: min-content;
+  }
+
   .action-rail[hidden] {
     display: none;
   }

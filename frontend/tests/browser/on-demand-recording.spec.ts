@@ -717,7 +717,7 @@ for (const width of [320, 480, 600, 1024]) {
       );
       target.style.setProperty(
         "--wzc-camera-control-size",
-        width <= 480 ? "30px" : width <= 600 ? "36px" : "44px",
+        width <= 600 ? "36px" : "44px",
       );
     }, width);
     await page.evaluate(() => window.recordingFixture.finish());
@@ -864,7 +864,7 @@ for (const layout of ["side_by_side", "stacked"] as const) {
         );
         (host as HTMLElement).style.setProperty(
           "--wzc-camera-control-size",
-          width <= 480 ? "30px" : "44px",
+          width <= 600 ? "36px" : "44px",
         );
       }, width);
       const group = page.locator("#real-recording-view wzc-camera-group-view");

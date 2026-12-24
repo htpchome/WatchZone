@@ -138,8 +138,8 @@ export const cameraNavigationStyles = css`
   }
 
   .overflow-control svg {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
   }
 
   .overflow-control:focus-visible {
@@ -157,13 +157,13 @@ export const cameraNavigationStyles = css`
     inset-inline-end: 0.05rem;
     display: grid;
     place-items: center;
-    min-inline-size: 0.85rem;
-    block-size: 0.85rem;
+    min-inline-size: 1.1rem;
+    block-size: 1.1rem;
     padding-inline: 0.12rem;
     color: var(--wzc-camera-navigation-overflow-count-color);
     background: var(--wzc-camera-navigation-overflow-count-background);
     border-radius: var(--wzc-radius-pill);
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     font-weight: var(--wzc-font-weight-bold);
     line-height: 1;
   }

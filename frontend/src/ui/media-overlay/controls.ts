@@ -148,15 +148,11 @@ export class MediaControlsOverlay extends LitElement {
       this._volumePress.cancel();
       this._endVolumeDrag();
     }
-    const overflowCount = this._overflowCount;
-    if (!overflowCount) this._moreExpanded = false;
+    if (!this._overflowCount) this._moreExpanded = false;
     if (
       !this.volumeControllable ||
       !this.controls.some(
-        (control, index) =>
-          control.action === "mute" &&
-          !control.disabled &&
-          (index >= overflowCount || this._moreExpanded),
+        (control) => control.action === "mute" && !control.disabled,
       )
     ) {
       this._dismissVolume();
@@ -175,14 +171,25 @@ export class MediaControlsOverlay extends LitElement {
   }
 
   private get _overflowCount(): number {
-    return this.live && this.controls.length > this._railCapacity
-      ? this.controls.length - this._railCapacity + 1
+    if (!this.live) return 0;
+    const hasMute = this.controls.some((control) => control.action === "mute");
+    const capacity = Math.max(this._railCapacity, hasMute ? 2 : 1);
+    return this.controls.length > capacity
+      ? this.controls.length - capacity + 1
       : 0;
   }
 
   protected render() {
-    const overflow = this.controls.slice(0, this._overflowCount);
-    const rail = this.controls.slice(this._overflowCount);
+    const overflowCount = this._overflowCount;
+    const mute = overflowCount
+      ? this.controls.find((control) => control.action === "mute")
+      : undefined;
+    const candidates = mute
+      ? this.controls.filter((control) => control !== mute)
+      : this.controls;
+    const overflow = candidates.slice(0, overflowCount);
+    const inline = candidates.slice(overflowCount);
+    const rail = mute ? [mute, ...inline] : inline;
     const volumeVisible = this.visible && this._volumeExpanded;
     return html`<div
         class=${`control-group${this.visible ? " visible" : ""}`}

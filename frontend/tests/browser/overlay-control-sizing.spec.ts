@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 480, 481, 600, 601, 768, 1280]) {
-  test(`video overlay targets follow the 30/36/44 CSS pixel policy at ${width}px with a 14px root font`, async ({
+  test(`video overlay targets follow the 36/44 CSS pixel policy at ${width}px with a 14px root font`, async ({
     page,
   }) => {
-    const targetSize = width <= 480 ? 30 : width <= 600 ? 36 : 44;
+    const targetSize = width <= 600 ? 36 : 44;
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await page.waitForFunction(() => customElements.get("camera-optics-card"));

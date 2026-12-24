@@ -1,5 +1,6 @@
 """Administrator settings for recorded-media folders."""
 
+from dataclasses import asdict
 from typing import Any
 
 import voluptuous as vol
@@ -18,7 +19,7 @@ from ..const import DOMAIN
 from ..extensions import get_provider_registry
 from ..features.administration import configured_entry
 from ..features.archive_folders import archive_assignments, async_save_archive_folders
-from ..providers.media import RecordingQuality
+from ..providers.media import ArchiveFolderCatalog
 
 _FOLDER_ID = vol.All(str, vol.Length(min=1, max=1024))
 
@@ -28,6 +29,7 @@ _FOLDER_ID = vol.All(str, vol.Length(min=1, max=1024))
         vol.Required("type"): f"{DOMAIN}/archive_folders",
         vol.Required("entry_id"): cv.string,
         vol.Inclusive("entity_id", "selection"): cv.entity_id,
+        vol.Inclusive("mode", "selection"): vol.In(("automatic", "manual")),
         vol.Inclusive("folders", "selection"): {
             vol.Optional("low"): _FOLDER_ID,
             vol.Optional("high"): _FOLDER_ID,
@@ -47,21 +49,22 @@ async def ws_archive_folders(
     try:
         entry = configured_entry(hass, msg["entry_id"])
         registry = get_provider_registry(hass)
-        native_by_camera: dict[str, dict[RecordingQuality, str]] = {}
+        catalogs: dict[str, ArchiveFolderCatalog] = {}
         for camera in er.async_get(hass).entities.values():
             if camera.domain != "camera" or camera.disabled:
                 continue
             provider = registry.archive_folders(camera.platform)
             if (
                 provider
-                and (native := provider.native_folders(hass, camera.entity_id))
+                and (catalog := provider.folder_catalog(hass, camera.entity_id))
                 is not None
             ):
-                native_by_camera[camera.entity_id] = native
+                catalogs[camera.entity_id] = catalog
         if "entity_id" in msg:
             entity_id = msg["entity_id"]
-            if entity_id not in native_by_camera and (
-                msg["folders"] or entity_id not in archive_assignments(entry)
+            catalog = catalogs.get(entity_id)
+            if catalog is None and (
+                msg["mode"] == "manual" or entity_id not in archive_assignments(entry)
             ):
                 raise HomeAssistantError(
                     "Archive folders are unavailable for this camera"
@@ -71,7 +74,8 @@ async def ws_archive_folders(
                 entry,
                 entity_id,
                 msg["folders"],
-                native_by_camera.get(entity_id, {}),
+                catalog.native if catalog else {},
+                mode=msg["mode"],
             )
         saved = archive_assignments(entry)
     except HomeAssistantError as err:
@@ -82,10 +86,12 @@ async def ws_archive_folders(
         [
             {
                 "entity_id": entity_id,
-                "native": native_by_camera.get(entity_id),
-                "folders": saved.get(entity_id, {}),
+                "catalog": asdict(catalogs[entity_id])
+                if entity_id in catalogs
+                else None,
+                **saved.get(entity_id, {"mode": "automatic", "folders": {}}),
             }
-            for entity_id in sorted(native_by_camera.keys() | saved.keys())
+            for entity_id in sorted(catalogs.keys() | saved.keys())
         ],
     )
 

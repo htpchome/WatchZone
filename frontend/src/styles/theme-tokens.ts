@@ -390,7 +390,7 @@ export const themeTokens = /* @__PURE__ */ css`
       transparent
     );
     --wzc-camera-control-size: 44px;
-    --wzc-camera-compact-control-size: 30px;
+    --wzc-camera-compact-control-size: 36px;
     --wzc-camera-control-icon-size: 1.65rem;
     --wzc-live-dialog-control-size: 44px;
     --wzc-live-dialog-control-icon-size: var(--wzc-camera-control-icon-size);
@@ -436,8 +436,8 @@ export const themeTokens = /* @__PURE__ */ css`
       --wzc-selection-bar-active-shadow
     );
     --wzc-camera-navigation-gap: var(--wzc-selection-bar-gap);
-    --wzc-camera-navigation-padding: var(--wzc-selection-bar-padding);
-    --wzc-camera-navigation-item-size: 2.25rem;
+    --wzc-camera-navigation-padding: 0.3rem;
+    --wzc-camera-navigation-item-size: 2.7rem;
     --wzc-camera-navigation-overflow-control-size: var(
       --wzc-camera-navigation-block-size
     );

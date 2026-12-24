@@ -167,7 +167,7 @@ for (const { height, clearance } of [
       expect(box.y + box.height).toBeLessThanOrEqual(
         allocation.y + height - clearance + 1,
       );
-      expect(box.height).toBe(44);
+      expect(box.height).toBeCloseTo(44, 2);
     }
   });
 }

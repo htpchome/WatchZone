@@ -10,7 +10,7 @@ import type {
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
 
-test("recorded media folders can save high alone and clear to automatic", async ({
+test("recorded media folders use the Media Browser and save either quality", async ({
   page,
 }) => {
   await openAdministration(page, 390);
@@ -21,52 +21,120 @@ test("recorded media folders can save high alone and clear to automatic", async 
       hass: HomeAssistant;
     };
     const oldCall = panel.hass.callWS;
+    const local = "media-source://media_source";
+    const reolink = "media-source://reolink";
+    const camera = reolink + "/CAM|test|0";
+    const low = reolink + "/RES|test|0|sub";
+    const high = reolink + "/RES|test|0|main";
+    const folder = (title: string, media_content_id: string) => ({
+      title,
+      media_content_id,
+      can_expand: true,
+    });
+    const catalog = {
+      recording_format: "Reolink",
+      source: reolink,
+      camera,
+      native: { low, high },
+    };
+    const copied = folder("Copied clips", local + "/local/copied");
+    const media = new Map([
+      [
+        "",
+        {
+          ...folder("Media Sources", "media-source://"),
+          children: [folder("My media", local), folder("Reolink", reolink)],
+        },
+      ],
+      [
+        local,
+        { ...folder("My media", local + "/local/."), children: [copied] },
+      ],
+      [copied.media_content_id, { ...copied, children: [] }],
+      [
+        reolink,
+        {
+          ...folder("Reolink", reolink),
+          children: [
+            folder("Baby", camera),
+            folder("Other camera", reolink + "/CAM|test|1"),
+          ],
+        },
+      ],
+      [
+        camera,
+        {
+          ...folder("Baby", reolink + "/RESs|test|0"),
+          children: [
+            folder("Low resolution", low),
+            folder("High resolution", high),
+          ],
+        },
+      ],
+    ]);
+    let mode = "automatic";
     let folders = {};
     panel.hass = {
       ...panel.hass,
       callWS: async <T>(message: HomeAssistantMessage): Promise<T> => {
         if (message.type === "camera_optics/archive_folders") {
-          if (message.folders) folders = message.folders;
-          return [{ entity_id: "camera.c0", native: {}, folders }] as T;
+          if (message.mode === "manual") folders = message.folders as object;
+          if (typeof message.mode === "string") mode = message.mode;
+          return [
+            { entity_id: "camera.c0", catalog, mode, folders },
+            { entity_id: "camera.c1", catalog, mode: "automatic", folders: {} },
+          ] as T;
         }
         if (message.type === "media_source/browse_media") {
-          return {
-            children:
-              message.media_content_id === "media-source://media_source/"
-                ? [
-                    {
-                      title: "Copied clips",
-                      media_content_id:
-                        "media-source://media_source/local/copied",
-                      can_expand: true,
-                    },
-                  ]
-                : [],
-          } as T;
+          const result = media.get(String(message.media_content_id ?? ""));
+          if (!result) throw new Error("Unexpected Media Browser folder");
+          return result as T;
         }
         return oldCall<T>(message);
       },
     };
   });
   await page.getByRole("tab", { name: "Recorded Media Folders" }).click();
+  const first = page.getByRole("button", { name: /Camera 0 camera.c0/ });
+  await expect(first).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.getByText("Automatic discovery", { exact: true }),
+    page.getByRole("button", { name: /Camera 1 camera.c1/ }),
   ).toBeVisible();
+  await first.click();
+  const manual = page.getByRole("switch", { name: "Assign folders manually" });
+  await expect(manual).not.toBeChecked();
+  await expect(page.getByText("Detected recording format")).toBeVisible();
+  await manual.check();
   const high = page.getByRole("group", { name: "High resolution" });
   const low = page.getByRole("group", { name: "Low resolution" });
-  await high.getByRole("button", { name: "Browse My media" }).click();
-  await high.getByRole("button", { name: "Copied clips" }).click();
-  await high.getByRole("button", { name: "Use this folder" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose a media folder" });
+  await high.getByRole("button", { name: "Browse Media" }).click();
+  await picker.getByRole("button", { name: "My media" }).click();
+  await picker.getByRole("button", { name: "Copied clips" }).click();
+  await picker.getByRole("button", { name: "Use this folder" }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
-  await expect(page.getByText("Using assigned folders")).toBeVisible();
-  await expect(high.getByText("local/copied")).toBeVisible();
+  await expect(first).toContainText("Manual");
+  await expect(high.getByText("My media / local/copied")).toBeVisible();
   await expect(low.getByText("No folder assigned")).toBeVisible();
-  await high.getByRole("button", { name: "Clear folder" }).click();
+  await manual.uncheck();
   await save.click();
+  await expect(first).toContainText("Automatic");
+  await expect(high).toBeHidden();
+  await manual.check();
+  await expect(high.getByText("My media / local/copied")).toBeVisible();
+  await low.getByRole("button", { name: "Browse Media" }).click();
+  await picker.getByRole("button", { name: "Reolink" }).click();
   await expect(
-    page.getByText("Automatic discovery", { exact: true }),
-  ).toBeVisible();
+    picker.getByRole("button", { name: "Other camera" }),
+  ).toHaveCount(0);
+  await picker.getByRole("button", { name: "Baby" }).click();
+  await expect(
+    picker.getByRole("button", { name: "High resolution" }),
+  ).toHaveCount(0);
+  await picker.getByRole("button", { name: "Low resolution" }).click();
+  await picker.getByRole("button", { name: "Use this folder" }).click();
+  await expect(low.getByText("Reolink / Low resolution")).toBeVisible();
 });
 
 test("Diagnostics validates, saves and clears WebRTC candidates", async ({

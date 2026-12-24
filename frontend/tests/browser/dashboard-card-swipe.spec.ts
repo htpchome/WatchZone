@@ -546,7 +546,11 @@ for (const dashboardSwipe of [true, false]) {
   }) => {
     await installSwipeCard(page, { dashboardSwipe });
     const navigation = page.locator("wzc-camera-navigation");
-    await navigation.getByRole("tab", { name: /Back porch/ }).tap();
+    const backPorch = navigation.getByRole("tab", { name: /Back porch/ });
+    const nextCameras = navigation.locator(".next .overflow-control");
+    await expect(backPorch.or(nextCameras).first()).toBeVisible();
+    if (!(await backPorch.isVisible())) await nextCameras.tap();
+    await backPorch.tap();
     await expect(
       navigation.getByRole("tab", { name: /Back porch/ }),
     ).toHaveAttribute("aria-selected", "true");

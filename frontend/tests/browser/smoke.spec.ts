@@ -10990,9 +10990,9 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
       expect(mobileTopControlGap).toBeGreaterThan(0);
       expect(mobileTopControlGap).toBeLessThanOrEqual(desktopTopControlGap);
       expect(mobilePickerBox.width).toBeLessThan(cameraPickerBox.width);
-      expect(mobilePickerBox.height).toBe(30);
+      expect(mobilePickerBox.height).toBe(36);
       expect(cameraPickerBox.height).toBe(44);
-      expect(mobileSlideshowBox.height).toBe(30);
+      expect(mobileSlideshowBox.height).toBe(36);
       expect(slideshowButtonBox.height).toBe(44);
       expect(mobileSlideshowBox.width).toBeCloseTo(
         mobileSlideshowBox.height,
@@ -11569,7 +11569,7 @@ test("coordinates the PTZ backsheet with activity toolbar controls", async ({
   await expect(calendarButton).toBeEnabled();
 });
 
-test("aligns phone carousel controls and stage handle to the active stage", async ({
+test("hides carousel arrows at 480px and aligns phone controls to the active stage", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -11657,16 +11657,14 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
           ),
         ),
         handle: rect(handle),
-        next: rect(next),
-        previous: rect(previous),
+        next: next && getComputedStyle(next).display,
+        previous: previous && getComputedStyle(previous).display,
         stage: rect(stage),
       };
     });
 
   const stageCenterX =
     (geometry.stage?.left ?? 0) + (geometry.stage?.width ?? 0) / 2;
-  const stageCenterY =
-    (geometry.stage?.top ?? 0) + (geometry.stage?.height ?? 0) / 2;
   expect(
     (geometry.handle?.left ?? 0) + (geometry.handle?.width ?? 0) / 2,
   ).toBeCloseTo(stageCenterX, 0);
@@ -11674,25 +11672,9 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
     (geometry.stage?.bottom ?? 0) - (geometry.handle?.bottom ?? 0);
   expect(handleBottomInset).toBeGreaterThanOrEqual(0);
   expect(handleBottomInset).toBeLessThan(5);
-  expect(
-    Math.abs(
-      (geometry.next?.top ?? 0) +
-        (geometry.next?.height ?? 0) / 2 -
-        stageCenterY,
-    ),
-  ).toBeLessThan(1);
-  expect(
-    Math.abs(
-      (geometry.previous?.top ?? 0) +
-        (geometry.previous?.height ?? 0) / 2 -
-        stageCenterY,
-    ),
-  ).toBeLessThan(1);
-  expect(geometry.control?.left ?? 0).toBeGreaterThanOrEqual(
-    geometry.next?.right ?? 0,
-  );
-  expect(geometry.control?.width).toBeGreaterThanOrEqual(30);
-  expect(geometry.control?.width).toBeLessThan(36);
+  expect(geometry.next).toBe("none");
+  expect(geometry.previous).toBe("none");
+  expect(geometry.control?.width).toBe(36);
   expect((geometry.stage?.right ?? 0) - geometry.controlRight).toBeCloseTo(
     geometry.controlInset,
     1,
@@ -11700,11 +11682,19 @@ test("aligns phone carousel controls and stage handle to the active stage", asyn
   expect(
     (geometry.stage?.width ?? 0) / (geometry.stage?.height ?? 1),
   ).toBeCloseTo(16 / 9, 1);
-  const previousInset =
-    (geometry.previous?.left ?? 0) - (geometry.carousel?.left ?? 0);
-  const nextInset =
-    (geometry.carousel?.right ?? 0) - (geometry.next?.right ?? 0);
-  expect(previousInset).toBeCloseTo(nextInset, 1);
+  const carousel = page.locator("wzc-camera .camera-carousel");
+  const arrows = carousel.locator(".carousel-navigation");
+  for (const [width, display] of [
+    [480, "none"],
+    [481, "grid"],
+  ] as const) {
+    await carousel.evaluate((element, width) => {
+      element.style.inlineSize = `${width}px`;
+    }, width);
+    for (const arrow of await arrows.all()) {
+      await expect(arrow).toHaveCSS("display", display);
+    }
+  }
 });
 
 test("keeps the camera stage ratio below the overlay controls' intrinsic width", async ({
@@ -13296,7 +13286,7 @@ test("exposes and honors the CameraOptics semantic theme-token contract", async 
     successFill: "rgb(19, 20, 21)",
     dangerBorder: "rgb(22, 23, 24)",
     warningBorder: "rgb(25, 26, 27)",
-    overriddenPlacementGaps: [7, 7],
+    overriddenPlacementGaps: [expect.closeTo(7, 2), expect.closeTo(7, 2)],
     reversedTextColor: "rgb(245, 246, 247)",
     textColor: "rgb(10, 20, 30)",
   });
@@ -16885,7 +16875,7 @@ test("restores controls after pre-editor and retains a replaced live connection"
     .poll(() =>
       mute.evaluate((element) => element.getBoundingClientRect().width),
     )
-    .toBeLessThan(36);
+    .toBe(36);
   await expect
     .poll(() =>
       page.evaluate(() => {

@@ -63,7 +63,7 @@ export const cardPickerPreviewStyles = css`
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wzc-camera-navigation-gap);
-    padding: var(--wzc-camera-navigation-padding);
+    padding: var(--wzc-selection-bar-padding);
     color: var(--wzc-camera-navigation-color);
     background: var(--wzc-camera-navigation-background);
     border-radius: var(--wzc-radius-pill);

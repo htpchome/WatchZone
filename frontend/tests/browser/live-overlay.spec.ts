@@ -160,8 +160,15 @@ test("rail responds to height at fixed width and More starts with two actions", 
   await expect(overflow).toHaveCount(3);
 
   await setHeight(150);
-  await expect(rail).toHaveCount(0);
-  await expect(overflow).toHaveCount(7);
+  await expect(rail).toHaveCount(1);
+  await expect(rail.first()).toHaveAttribute("data-control", "mute");
+  await expect(overflow).toHaveCount(6);
+  await expect(
+    live.locator(".overflow-actions").locator('[data-control="mute"]'),
+  ).toHaveCount(0);
+  await expect(
+    live.locator(".overflow-actions").locator('button[data-control="wzc-ptz"]'),
+  ).toHaveCount(1);
 
   await setHeight(456);
   await expect(rail).toHaveCount(7);
@@ -171,7 +178,7 @@ test("rail responds to height at fixed width and More starts with two actions", 
 for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
   test(`live actions and volume geometry at ${width}px`, async ({ page }) => {
     const live = await installOverlay(page, width);
-    const size = width <= 480 ? 30 : width <= 600 ? 36 : 44;
+    const size = width <= 600 ? 36 : 44;
     const more = live.locator(".more-toggle");
     const power = live.locator('[data-control="suspend"]');
     const pip = live.locator('[data-control="picture_in_picture"]');
@@ -181,6 +188,10 @@ for (const width of [320, 360, 390, 480, 481, 600, 601, 768, 1024, 1280]) {
     const overflowCount = capacity < 7 ? 8 - capacity : 0;
     if (overflowCount) {
       await expect(power).toBeHidden();
+      await expect(live.locator(".action-rail button").first()).toHaveAttribute(
+        "data-control",
+        "mute",
+      );
       await more.click();
       await expect(power).toBeVisible();
       await expect(live.locator(".overflow-actions button")).toHaveCount(
@@ -349,7 +360,7 @@ test("touching the slider or its padding cannot activate the covered carousel ar
   const context = await browser.newContext({ hasTouch: true });
   const page = await context.newPage();
   try {
-    const live = await installOverlay(page, 480);
+    const live = await installOverlay(page, 481);
     await live.locator('[data-control="mute"]').tap();
     const panel = live.locator(".volume-panel");
     await expect(panel).toBeVisible();
@@ -371,7 +382,10 @@ test("touching the slider or its padding cannot activate the covered carousel ar
       ),
     ).toBe(0);
     const inputBox = (await live.locator(".volume-slider").boundingBox())!;
-    await page.touchscreen.tap(inputBox.x + inputBox.width / 2, arrowCenterY);
+    await page.touchscreen.tap(
+      inputBox.x + inputBox.width / 2,
+      inputBox.y + inputBox.height / 4,
+    );
     await expect
       .poll(() =>
         page.evaluate(

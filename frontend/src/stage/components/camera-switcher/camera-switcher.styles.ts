@@ -128,13 +128,14 @@ const cameraSwitcherPrivateStyles = css`
     --wzc-media-overlay-shadow: var(--wzc-popover-shadow);
   }
 
-  :host([bar]) button {
-    block-size: var(--wzc-camera-navigation-item-size);
-    min-block-size: var(--wzc-camera-navigation-item-size);
+  :host([bar]) .option {
+    block-size: 2.25rem;
+    min-block-size: 2.25rem;
   }
 
   :host([bar]) .trigger {
     block-size: var(--wzc-camera-switcher-trigger-block-size);
+    min-block-size: var(--wzc-camera-switcher-trigger-block-size);
     grid-template-columns:
       var(--wzc-picker-chevron-size) minmax(0, 1fr)
       var(--wzc-picker-chevron-size);

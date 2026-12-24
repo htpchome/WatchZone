@@ -26,6 +26,7 @@ from ..media import (
     ActivityMediaDownload,
     ActivityMediaFile,
     ActivityMediaResource,
+    ArchiveFolderCatalog,
     ArchivePlaybackSource,
     PlaybackSource,
     RecordedMediaResource,
@@ -244,17 +245,27 @@ class ArchiveProvider:
     def _zone(self) -> ZoneInfo:
         return ZoneInfo(self._hass.config.time_zone)
 
-    def native_folders(
+    def folder_catalog(
         self, hass: HomeAssistant, entity_id: str
-    ) -> dict[RecordingQuality, str] | None:
+    ) -> ArchiveFolderCatalog | None:
+        entity = er.async_get(hass).async_get(entity_id)
+        if entity is None or "snapshots" in entity.unique_id.split("_", 2)[-1].split(
+            "_"
+        ):
+            return None
         archive = _archive(hass, entity_id, allow_without_storage=True)
         if archive is None:
             return None
-        return {
-            quality: archive.folder("RES", stream)
-            for quality, stream in _STREAM.items()
-            if stream in archive.streams
-        }
+        return ArchiveFolderCatalog(
+            recording_format="Reolink",
+            source=_ROOT.removesuffix("/"),
+            camera=f"{_ROOT}CAM|{archive.entry}|{archive.channel}",
+            native={
+                quality: archive.folder("RES", stream)
+                for quality, stream in _STREAM.items()
+                if stream in archive.streams
+            },
+        )
 
     def _camera_archive(self, hass: HomeAssistant, entity_id: str) -> Archive | None:
         selected = self._assignments(entity_id) if self._assignments else {}

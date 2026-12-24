@@ -383,10 +383,4 @@ export const cardStyles = css`
       ${cameraOverlayGeometryTokens}
     }
   }
-  @container (${responsiveWidths.compact} < width <= ${responsiveWidths.narrow}) {
-    .stage-grid {
-      --wzc-camera-control-size: 36px;
-      ${cameraOverlayGeometryTokens}
-    }
-  }
 `;

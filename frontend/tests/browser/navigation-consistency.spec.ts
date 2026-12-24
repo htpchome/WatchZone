@@ -1,6 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { installPreview } from "./preview-fixture";
 import type { CameraNavigationModule } from "../../src/stage/modules/camera-navigation/camera-navigation";
+
+async function selectCameraTab(
+  bar: Locator,
+  name: string,
+  direction: "next" | "previous",
+) {
+  const tab = bar.getByRole("tab", { name, exact: true });
+  const page = bar.locator(`.${direction} .overflow-control`);
+  await expect(tab.or(page).first()).toBeVisible();
+  if (!(await tab.isVisible())) await page.click();
+  await tab.click();
+}
 
 for (const phone of [false, true]) {
   test(`five navigation instances share grouping, names, selection and actions (${phone ? "phone" : "desktop"})`, async ({
@@ -39,13 +51,11 @@ for (const phone of [false, true]) {
     const bars = page.locator("wzc-camera-navigation");
     await expect(bars).toHaveCount(5);
     for (let index = 0; index < 5; index++) {
-      await bars
-        .nth(index)
-        .getByRole("tab", {
-          name: index % 2 ? "Camera 3" : "Group A/B",
-          exact: true,
-        })
-        .click();
+      await selectCameraTab(
+        bars.nth(index),
+        index % 2 ? "Camera 3" : "Group A/B",
+        index % 2 ? "next" : "previous",
+      );
       for (let other = 0; other < 5; other++) {
         await expect(bars.nth(other).locator(".measurement-item")).toHaveText(
           previewNames,
@@ -63,11 +73,11 @@ for (const phone of [false, true]) {
       .evaluateAll((elements) =>
         elements.forEach((element) => element.remove()),
       );
-    await original.getByRole("tab", { name: "All", exact: true }).click();
+    await selectCameraTab(original, "All", "previous");
     await expect(page.locator("wzc-camera-preview")).toBeVisible();
     await expect(original).toHaveCount(0);
     await tile.click();
-    await original.getByRole("tab", { name: "Group A/B", exact: true }).click();
+    await selectCameraTab(original, "Group A/B", "previous");
     await expect(page.locator("wzc-camera")).toBeVisible();
     await expect(
       original.getByRole("tab", { name: "Group A/B", exact: true }),

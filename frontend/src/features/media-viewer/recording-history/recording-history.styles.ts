@@ -81,7 +81,7 @@ export const recordingHistoryStyles = css`
     box-sizing: border-box;
     gap: 0.25rem;
     min-block-size: 0;
-    padding: var(--wzc-camera-navigation-padding);
+    padding: var(--wzc-selection-bar-padding);
     overflow-y: auto;
   }
 

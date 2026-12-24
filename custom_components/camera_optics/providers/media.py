@@ -59,12 +59,22 @@ class ArchivePlaybackProvider(Protocol):
         """Resolve one quality on demand."""
 
 
+@dataclass(frozen=True, slots=True)
+class ArchiveFolderCatalog:
+    """The recording format and camera-owned Media Browser folders."""
+
+    recording_format: str
+    source: str
+    camera: str
+    native: dict[RecordingQuality, str]
+
+
 class ArchiveFolderProvider(Protocol):
     """Optional folder assignment support for a camera archive."""
 
-    def native_folders(
+    def folder_catalog(
         self, hass: HomeAssistant, entity_id: str
-    ) -> dict[RecordingQuality, str] | None:
+    ) -> ArchiveFolderCatalog | None:
         """Return the camera's selectable folders, or None if it is ineligible."""
 
 

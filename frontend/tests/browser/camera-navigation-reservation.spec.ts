@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-for (const blockSize of [44, 64]) {
-  test(`camera navigation reserves its ${blockSize}px row before selection arrives`, async ({
+for (const blockSize of [null, 64]) {
+  const expectedHeight = blockSize ?? 46.2;
+  test(`camera navigation reserves its ${expectedHeight}px row before selection arrives`, async ({
     page,
   }) => {
     await page.goto("/");
@@ -22,8 +23,14 @@ for (const blockSize of [44, 64]) {
         import(stageStyleSource),
         import(themeSource),
       ]);
+      document.documentElement.style.fontSize = "14px";
       const owner = document.createElement("div");
-      owner.style.cssText = `display:block;width:500px;--wzc-camera-navigation-block-size:${blockSize}px`;
+      owner.style.cssText = "display:block;width:500px";
+      if (blockSize)
+        owner.style.setProperty(
+          "--wzc-camera-navigation-block-size",
+          `${blockSize}px`,
+        );
       const root = owner.attachShadow({ mode: "open" });
       const style = document.createElement("style");
       style.textContent = themeTokens.cssText + stageRuntimeStyles.cssText;
@@ -83,7 +90,10 @@ for (const blockSize of [44, 64]) {
     const toolbar = page.locator("#recordings");
     const before = (await toolbar.boundingBox())!;
     const placeholder = page.locator(".camera-navigation-skeleton");
-    expect((await placeholder.boundingBox())!.height).toBe(blockSize);
+    expect((await placeholder.boundingBox())!.height).toBeCloseTo(
+      expectedHeight,
+      1,
+    );
     await page.evaluate(() =>
       (
         window as unknown as { reservation: { mountReady(): Promise<void> } }
@@ -91,7 +101,7 @@ for (const blockSize of [44, 64]) {
     );
     const navigation = page.locator("wzc-camera-navigation");
     const empty = (await navigation.boundingBox())!;
-    expect(empty.height).toBe(blockSize);
+    expect(empty.height).toBeCloseTo(expectedHeight, 1);
     expect((await toolbar.boundingBox())!.y).toBe(before.y);
     await page.mouse.move(
       before.x + before.width / 2,
@@ -106,7 +116,10 @@ for (const blockSize of [44, 64]) {
     await expect(
       navigation.getByRole("tab", { name: "Front", exact: true }),
     ).toBeVisible();
-    expect((await navigation.boundingBox())!.height).toBe(blockSize);
+    expect((await navigation.boundingBox())!.height).toBeCloseTo(
+      expectedHeight,
+      1,
+    );
     expect((await toolbar.boundingBox())!.y).toBe(before.y);
     await page.mouse.up();
     expect(
@@ -116,5 +129,26 @@ for (const blockSize of [44, 64]) {
             .clicks,
       ),
     ).toBe(1);
+    if (blockSize === null) {
+      const front = navigation.getByRole("tab", { name: "Front", exact: true });
+      expect((await front.boundingBox())!.height).toBeCloseTo(37.8, 1);
+      await navigation.evaluate((element) => {
+        (
+          (element.getRootNode() as ShadowRoot).host as HTMLElement
+        ).style.width = "170px";
+      });
+      const next = navigation.locator(".next button");
+      const previous = navigation.locator(".previous button");
+      await expect(next).toBeVisible();
+      const target = (await next.boundingBox())!;
+      expect(target.height).toBeCloseTo(37.8, 1);
+      expect(target.width).toBeCloseTo(37.8, 1);
+      expect((await next.locator("svg").boundingBox())!.width).toBe(21);
+      expect(
+        (await next.locator(".overflow-count").boundingBox())!.height,
+      ).toBeCloseTo(15.4, 1);
+      await next.click();
+      await expect(previous).toBeVisible();
+    }
   });
 }

@@ -1,5 +1,7 @@
 import { css } from "lit";
 
+import { responsiveWidths } from "../../../styles/responsive-widths";
+
 import { mediaOverlayButtonStyles } from "../../../ui/media-overlay/button.styles";
 import { mediaOverlayLayoutStyles } from "../../../ui/media-overlay/layout.styles";
 
@@ -318,6 +320,12 @@ const cameraPrivateStyles = css`
 
   .carousel-navigation[hidden] {
     display: none;
+  }
+
+  @container (max-width: ${responsiveWidths.compact}) {
+    .carousel-navigation {
+      display: none;
+    }
   }
 
   .carousel-navigation.previous {
