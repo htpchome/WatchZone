@@ -191,7 +191,7 @@ export class CameraGroupsPanel extends LitElement {
           ? html`
               ${!result.can_manage ? html`<p class="hint">${this.localize("camera_groups.read_only")}</p>` : nothing}
               <div
-                class="catalog"
+                class="admin-list"
                 role="list"
                 aria-label=${this.localize("camera_groups.title")}
               >
@@ -199,10 +199,10 @@ export class CameraGroupsPanel extends LitElement {
                   result.groups,
                   (group) => group.id,
                   (group) =>
-                    html`<div class="group-tile" role="listitem">
-                      <div class="copy">
+                    html`<div class="admin-row group-tile" role="listitem">
+                      <div class="admin-row-copy">
                         <strong>${this._groupLabel(group)}</strong
-                        ><small class="source"
+                        ><small
                           >${this._sourceName(group)} ·
                           ${this.localize("camera_groups.camera_count", { count: group.entity_ids.length })}${group.unmapped_count ? ` · ${this.localize("camera_groups.unmapped_count", { count: group.unmapped_count })}` : ""}</small
                         >${group.source === "provider" && result.scopes.find((scope) => scope.id === group.scope_id)?.available === false ? html`<small class="hint">${this.localize("camera_groups.source_unavailable")}</small>` : nothing}

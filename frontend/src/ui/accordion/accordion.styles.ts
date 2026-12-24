@@ -3,7 +3,7 @@ import { css } from "lit";
 export const accordionStyles = css`
   :host {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--wzc-accordion-gap, 0.5rem);
     inline-size: 100%;
   }
 `;
@@ -26,9 +26,9 @@ export const accordionItemStyles = css`
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    min-block-size: 3rem;
+    min-block-size: var(--wzc-accordion-header-min-block-size, 3rem);
     gap: 0.65rem;
-    padding: 0.65rem 0.85rem;
+    padding: var(--wzc-accordion-header-padding, 0.65rem 0.85rem);
     color: var(--wzc-accordion-header-color);
     font-size: var(--wzc-font-size-medium);
     font-weight: var(--wzc-font-weight-semibold);
@@ -75,10 +75,12 @@ export const accordionItemStyles = css`
 
   .subtitle {
     display: block;
+    margin-block-start: var(--wzc-accordion-subtitle-gap, 0px);
     overflow-wrap: anywhere;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
     font-weight: initial;
+    line-height: var(--wzc-accordion-subtitle-line-height, inherit);
   }
 
   .summary-text {

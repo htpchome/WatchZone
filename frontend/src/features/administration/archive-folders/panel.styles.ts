@@ -4,7 +4,7 @@ import { administrationPanelShellStyles } from "../panel-shell.styles";
 export const archiveFolderStyles = css`
   ${administrationPanelShellStyles}
 
-  h2 {
+  dialog h2 {
     margin: 0;
     font-size: 1.25rem;
   }

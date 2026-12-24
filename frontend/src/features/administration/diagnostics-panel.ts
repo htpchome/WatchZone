@@ -77,7 +77,7 @@ export function renderDiagnostics(
   return html`
     <section aria-labelledby="diagnostics-heading">
       <h2 id="diagnostics-heading">${t("administration.diagnostics")}</h2>
-      <p>${t("administration.logHelp")}</p>
+      <p class="guidance">${t("administration.logHelp")}</p>
       <label class="logging"
         ><input
           type="checkbox"

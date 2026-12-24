@@ -1,5 +1,5 @@
 import { openAdministration } from "./administration-fixture";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DiagnosticRecord } from "../../src/api/administration";
 import type { AdministrationSettings } from "../../src/api/administration";
 import type {
@@ -9,6 +9,140 @@ import type {
 
 const camera = (page: Page, i: number) =>
   page.getByRole("checkbox", { name: `Camera ${i} camera.c${i}`, exact: true });
+
+test("administration tabs share Camera Groups typography and row geometry", async ({
+  page,
+}) => {
+  await openAdministration(
+    page,
+    1100,
+    [],
+    [
+      {
+        id: "custom:yard",
+        name: "Yard",
+        source: "custom",
+        entity_ids: ["camera.c0"],
+        unmapped_count: 0,
+        can_edit: true,
+      },
+    ],
+    {
+      dashboards: [
+        {
+          dashboard_path: "security",
+          title: "Security",
+          enabled: false,
+          require_admin: false,
+          available: true,
+          view_ids: [],
+          views: [],
+        },
+      ],
+      missing_dashboards: {},
+    },
+    {
+      revision: 1,
+      dashboards: [],
+      bars: [
+        {
+          id: "one",
+          name: "Security bar",
+          devices: ["phone"],
+          all_dashboards: true,
+          assignments: [],
+          position: "bottom",
+          automatic: true,
+          links: [],
+        },
+      ],
+    },
+  );
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "14px";
+    document.body.style.fontSize = "14px";
+    document.body.style.setProperty("--ha-line-height-normal", "1.6");
+    const panel = document.querySelector(
+      "wzc-administration",
+    ) as HTMLElement & {
+      hass: HomeAssistant;
+    };
+    const oldCall = panel.hass.callWS;
+    panel.hass = {
+      ...panel.hass,
+      callWS: async <T>(message: HomeAssistantMessage): Promise<T> =>
+        message.type === "camera_optics/archive_folders"
+          ? ([
+              {
+                entity_id: "camera.c0",
+                catalog: null,
+                mode: "automatic",
+                folders: {},
+              },
+            ] as T)
+          : oldCall<T>(message),
+    };
+  });
+  const selectTab = async (name: string) => {
+    await page.getByRole("tab", { name, exact: true }).click();
+    const heading = page.getByRole("heading", { name, exact: true });
+    await expect(heading).toBeVisible();
+    return heading;
+  };
+  const typography = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const {
+        fontSize,
+        fontWeight,
+        lineHeight,
+        color,
+        marginTop,
+        marginBottom,
+      } = getComputedStyle(element);
+      return {
+        fontSize,
+        fontWeight,
+        lineHeight,
+        color,
+        marginTop,
+        marginBottom,
+      };
+    });
+  const groupHeading = await selectTab("Camera Groups");
+  const headingStyle = await typography(groupHeading);
+  const intro = page.locator("section:visible > .guidance");
+  const introStyle = await typography(intro);
+  const groupRow = page.locator(".group-tile").first();
+  const groupHeight = (await groupRow.boundingBox())!.height;
+  const detailsStyle = await typography(groupRow.locator("small"));
+
+  for (const [tab, rowSelector, metadataSelector] of [
+    ["Preloaded Cameras", ".camera-row", "small"],
+    ["Recorded Media Folders", "wzc-accordion-item details", ".subtitle"],
+    ["Swipe Navigation", "wzc-accordion-item details", ""],
+    ["Dashboard Navbars", ".navbar-row", "small"],
+    ["Diagnostics", "", ""],
+  ]) {
+    expect(await typography(await selectTab(tab))).toEqual(headingStyle);
+    if (tab !== "Dashboard Navbars")
+      expect(await typography(intro)).toEqual(introStyle);
+    if (!rowSelector) continue;
+    const row = page.locator(`${rowSelector}:visible`).first();
+    await expect(row).toBeVisible();
+    expect((await row.boundingBox())!.height).toBeCloseTo(groupHeight, 0);
+    if (metadataSelector) {
+      const { fontSize, fontWeight, lineHeight, color } = await typography(
+        row.locator(metadataSelector),
+      );
+      expect({ fontSize, fontWeight, lineHeight, color }).toEqual({
+        fontSize: detailsStyle.fontSize,
+        fontWeight: detailsStyle.fontWeight,
+        lineHeight: detailsStyle.lineHeight,
+        color: detailsStyle.color,
+      });
+    }
+  }
+});
 
 test("recorded media folders use the Media Browser and save either quality", async ({
   page,

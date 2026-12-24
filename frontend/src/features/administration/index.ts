@@ -380,7 +380,7 @@ export class AdministrationPanel extends LitElement {
     return html`
       <section aria-labelledby="camera-heading">
         <h2 id="camera-heading">${t("administration.cameras")}</h2>
-        <p>${t("administration.preloadHelp", { limit })}</p>
+        <p class="guidance">${t("administration.preloadHelp", { limit })}</p>
         <label class="search"
           >${t("administration.search")}<input
             type="search"
@@ -393,21 +393,21 @@ export class AdministrationPanel extends LitElement {
           ${t("administration.selected", { count: state.cameras.length, limit })}
         </p>
         <div
-          class="camera-list"
+          class="admin-list camera-list"
           role="group"
           aria-label=${t("administration.cameras")}
         >
           ${matching.map((id) => {
             const entity = this.hass?.states[id];
             const checked = state.cameras.includes(id);
-            return html`<label class="camera-row">
+            return html`<label class="admin-row camera-row">
               <input
                 type="checkbox"
                 .checked=${checked}
                 ?disabled=${busy || (!checked && state.cameras.length >= limit)}
                 @change=${(event: Event) => state.toggleCamera(id, (event.target as HTMLInputElement).checked)}
               />
-              <span
+              <span class="admin-row-copy"
                 ><strong>${entity?.attributes.friendly_name ?? id}</strong
                 ><small
                   >${id}${!entity ? ` · ${t("administration.entityUnavailable")}` : ""}</small

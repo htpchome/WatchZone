@@ -3,14 +3,6 @@ import { administrationPanelShellStyles } from "../panel-shell.styles";
 
 export const panelStyles = css`
   ${administrationPanelShellStyles}
-  h2 {
-    font-size: 20px;
-    margin: 0 0 12px;
-  }
-  p {
-    line-height: 1.5;
-    color: var(--wzc-color-text-2);
-  }
   fieldset {
     border: 0;
     min-inline-size: 0;
@@ -65,8 +57,5 @@ export const panelStyles = css`
   select:focus-visible {
     outline: 2px solid var(--wzc-color-primary);
     outline-offset: 3px;
-  }
-  [role="alert"] {
-    color: var(--wzc-color-error);
   }
 `;

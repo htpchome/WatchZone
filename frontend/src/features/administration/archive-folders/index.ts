@@ -199,7 +199,7 @@ class ArchiveFoldersPanel extends LitElement {
     const t = this._translations();
     return html`<section aria-label=${t("archive_folders.title")}>
       <h2>${t("archive_folders.title")}</h2>
-      <p>${t("archive_folders.description")}</p>
+      <p class="guidance">${t("archive_folders.description")}</p>
       ${this._busy ? html`<p role="status">${t("administration.loading")}</p>` : nothing}
       ${
         this._status

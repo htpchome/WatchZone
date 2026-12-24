@@ -31,17 +31,8 @@ export const administrationStyles = css`
     font-size: 22px;
     margin: 0;
   }
-  h2 {
-    font-size: 20px;
-    margin: 0 0 12px;
-  }
   h3 {
-    font-size: 16px;
     margin: 24px 0 8px;
-  }
-  p {
-    line-height: 1.5;
-    color: var(--wzc-color-text-2);
   }
   .back {
     color: var(--wzc-color-primary);
@@ -103,31 +94,18 @@ export const administrationStyles = css`
     max-block-size: max(360px, 65dvh);
     overflow: auto;
     overscroll-behavior: contain;
-    border-block: 1px solid var(--wzc-color-border);
   }
   .camera-row {
     display: flex;
     align-items: center;
     gap: 14px;
-    min-height: 64px;
-    padding: 10px 4px;
     cursor: pointer;
-  }
-  .camera-row + .camera-row {
-    border-top: 1px solid var(--wzc-color-border);
   }
   .camera-row:has(input:disabled) {
     cursor: default;
     opacity: 0.6;
   }
-  .camera-row span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  strong {
-    font-weight: 500;
-  }
-  small {
+  .log-list small {
     display: block;
     color: var(--wzc-color-text-2);
     margin-top: 4px;
@@ -186,9 +164,6 @@ export const administrationStyles = css`
     color: var(--wzc-color-text-1);
     margin: 6px 0;
     line-height: 1.4;
-  }
-  [role="alert"] {
-    color: var(--wzc-color-error);
   }
   @media (max-width: ${responsiveWidths.narrow}) {
     header {

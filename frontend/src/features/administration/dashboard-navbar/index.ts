@@ -226,12 +226,10 @@ class DashboardNavbarPanel extends LitElement {
             : this._catalog
               ? html` ${
                     this._catalog.bars.length
-                      ? html`<ul class="navbar-list" role="list">
+                      ? html`<ul class="admin-list" role="list">
                           ${this._catalog.bars.map((bar) => this._renderBar(bar))}
                         </ul>`
-                      : html`<p class="description">
-                          ${t("dashboard_navbar.empty")}
-                        </p>`
+                      : html`<p>${t("dashboard_navbar.empty")}</p>`
                   }
                   <div>
                     <button
@@ -263,11 +261,11 @@ class DashboardNavbarPanel extends LitElement {
     return html`
       <li>
         <button
-          class="navbar-row"
+          class="admin-row navbar-row"
           type="button"
           @click=${() => this._open(bar)}
         >
-          <span>
+          <span class="admin-row-copy">
             <strong>${bar.name}</strong>
             <small>${scope}</small>
           </span>

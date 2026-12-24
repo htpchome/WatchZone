@@ -11,28 +11,14 @@ export const navbarPanelStyles = css`
   }
   section {
     display: grid;
-    gap: 16px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 20px;
+    gap: 0.75rem;
   }
   p {
     margin: 0;
   }
-  .description,
   small,
   .navbar-meta {
     color: var(--wzc-color-text-2);
-  }
-  .navbar-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border-block: 1px solid var(--wzc-color-border);
-  }
-  .navbar-list li + li {
-    border-block-start: 1px solid var(--wzc-color-border);
   }
   .navbar-row,
   .link-heading {
@@ -41,10 +27,6 @@ export const navbarPanelStyles = css`
     align-items: center;
     gap: 12px;
     inline-size: 100%;
-    min-block-size: 58px;
-    border: 0;
-    padding: 8px;
-    background: transparent;
     color: inherit;
     font: inherit;
     text-align: start;
@@ -60,7 +42,6 @@ export const navbarPanelStyles = css`
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  .navbar-row small,
   .link-heading small {
     display: block;
     margin-block-start: 3px;
@@ -68,6 +49,7 @@ export const navbarPanelStyles = css`
   .navbar-meta {
     max-inline-size: 11ch;
     font-size: var(--wzc-font-size-small);
+    line-height: var(--wzc-line-height-normal);
     text-align: end;
   }
   .chevron {
@@ -112,7 +94,9 @@ export const navbarPanelStyles = css`
   }
   .link-heading {
     min-block-size: 48px;
-    padding-inline: 12px;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
     border-radius: inherit;
   }
   .link-heading .chevron {

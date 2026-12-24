@@ -73,7 +73,7 @@ class SwipeNavigationPanel extends LitElement {
     return html`
       <section aria-labelledby="swipe-heading" aria-busy=${this._busy}>
         <h2 id="swipe-heading">${t("administration.swipe")}</h2>
-        <p>${t("swipe_navigation.help")}</p>
+        <p class="guidance">${t("swipe_navigation.help")}</p>
         ${
           this._message
             ? html`<p role=${this._message === "saved" ? "status" : "alert"}>
