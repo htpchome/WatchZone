@@ -1,5 +1,6 @@
 import type HlsType from "hls.js";
 
+import { CLIENT_PROFILE } from "../../core/client-profile";
 import type { HomeAssistantApi } from "../../core/home-assistant";
 import type { LiveStartupTiming } from "../../core/live-startup-timing";
 import { MediaConnectionError } from "../../core/media-connection-error";
@@ -323,11 +324,16 @@ export async function createHlsConnection(
           manifest.manifest,
           manifest.lowLatency,
         );
+        const useSteadyPlaybackRate =
+          manifest.lowLatency &&
+          CLIENT_PROFILE.isIOS &&
+          CLIENT_PROFILE.isCompanionApp;
         const player = new Hls({
           backBufferLength: 30,
           ...liveEdge.hlsJsConfig,
           lowLatencyMode: manifest.lowLatency,
-          maxLiveSyncPlaybackRate: 2,
+          // Preserve the small partial-segment buffer in the iOS WebView.
+          maxLiveSyncPlaybackRate: useSteadyPlaybackRate ? 1 : 2,
         });
         hls = player;
         if (!manifest.lowLatency) {

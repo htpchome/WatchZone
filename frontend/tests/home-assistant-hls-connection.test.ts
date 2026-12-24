@@ -1,9 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createHomeAssistantHlsConnection } from "../src/providers/home-assistant/live/hls";
+import { createFrigateHlsConnection } from "../src/providers/frigate/live/hls";
 import { LiveSourceResolver } from "../src/providers/live-source-resolver";
 import type { HomeAssistantApi } from "../src/core/home-assistant";
 import { LiveStartupTiming } from "../src/core/live-startup-timing";
+
+const clientProfile = vi.hoisted(() => ({
+  isIOS: false,
+  isCompanionApp: false,
+}));
+
+vi.mock("../src/core/client-profile", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../src/core/client-profile")>();
+  return {
+    ...original,
+    CLIENT_PROFILE: {
+      ...original.CLIENT_PROFILE,
+      get isIOS() {
+        return clientProfile.isIOS;
+      },
+      get isCompanionApp() {
+        return clientProfile.isCompanionApp;
+      },
+    },
+  };
+});
 
 const hlsMock = vi.hoisted(() => ({
   attachMedia: vi.fn(),
@@ -66,6 +89,8 @@ function installVideoFrameCallbacks(): Map<number, VideoFrameRequestCallback> {
 
 describe("Home Assistant HLS connection", () => {
   beforeEach(() => {
+    clientProfile.isIOS = false;
+    clientProfile.isCompanionApp = false;
     for (const mock of Object.values(hlsMock)) {
       mock.mockReset();
     }
@@ -432,54 +457,73 @@ describe("Home Assistant HLS connection", () => {
     expect(hlsMock.destroy).toHaveBeenCalledOnce();
   });
 
-  it("bootstraps Home Assistant LL-HLS without waiting for its master playlist", async () => {
-    vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue("");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        '#EXTM3U\n#EXT-X-PART-INF:PART-TARGET=1.000\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=2.000\n#EXT-X-PART:DURATION=1.000,URI="segment/0.0.m4s"\n',
-      ),
-    );
-    const callWS = vi.fn(async () => ({
-      url: "/api/hls/token/master_playlist.m3u8",
-    }));
-    const api: HomeAssistantApi = {
-      identity: {} as HomeAssistantApi["identity"],
-      callWS: callWS as HomeAssistantApi["callWS"],
-      resolveUrl: (path) => `https://ha.example${path}`,
-      subscribeMessage: vi.fn(),
-    };
-    const timing = new LiveStartupTiming("home_assistant_hls:camera.front");
-    const connecting = createHomeAssistantHlsConnection(
-      api,
-      "camera.front",
-      new AbortController().signal,
-      vi.fn(),
-      timing,
-      { initialMuted: true, lowLatencyHls: true },
-    );
+  it.each([
+    { source: "home_assistant", isIOS: false, isCompanionApp: true, rate: 2 },
+    { source: "frigate", isIOS: true, isCompanionApp: false, rate: 2 },
+    { source: "home_assistant", isIOS: true, isCompanionApp: true, rate: 1 },
+    { source: "frigate", isIOS: true, isCompanionApp: true, rate: 1 },
+  ])(
+    "bootstraps $source LL-HLS with max playback rate $rate (iOS=$isIOS, Companion=$isCompanionApp)",
+    async ({ source, isIOS, isCompanionApp, rate }) => {
+      clientProfile.isIOS = isIOS;
+      clientProfile.isCompanionApp = isCompanionApp;
+      vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue("");
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          '#EXTM3U\n#EXT-X-PART-INF:PART-TARGET=1.000\n#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=2.000\n#EXT-X-PART:DURATION=1.000,URI="segment/0.0.m4s"\n',
+        ),
+      );
+      const callWS = vi.fn(async () => ({
+        url: "/api/hls/token/master_playlist.m3u8",
+      }));
+      const api: HomeAssistantApi = {
+        identity: {} as HomeAssistantApi["identity"],
+        callWS: callWS as HomeAssistantApi["callWS"],
+        resolveUrl: (path) => `https://ha.example${path}`,
+        subscribeMessage: vi.fn(),
+      };
+      const timing = new LiveStartupTiming("home_assistant_hls:camera.front");
+      const connect =
+        source === "frigate"
+          ? createFrigateHlsConnection
+          : createHomeAssistantHlsConnection;
+      const connecting = connect(
+        api,
+        "camera.front",
+        new AbortController().signal,
+        vi.fn(),
+        timing,
+        { initialMuted: true, lowLatencyHls: true },
+      );
 
-    await vi.waitFor(() => expect(hlsMock.attachMedia).toHaveBeenCalled());
-    const video = hlsMock.attachMedia.mock.calls[0][0] as HTMLVideoElement;
-    video.dispatchEvent(new Event("loadeddata"));
-    const connection = await connecting;
+      await vi.waitFor(() => expect(hlsMock.attachMedia).toHaveBeenCalled());
+      const video = hlsMock.attachMedia.mock.calls[0][0] as HTMLVideoElement;
+      video.dispatchEvent(new Event("loadeddata"));
+      const connection = await connecting;
 
-    const lowLatencyUrl =
-      "https://ha.example/api/hls/token/playlist.m3u8?_HLS_msn=0&_HLS_part=0";
-    expect(fetch).toHaveBeenCalledWith(
-      lowLatencyUrl,
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
-    expect(hlsMock.loadSource).toHaveBeenCalledWith(lowLatencyUrl);
-    expect(hlsMock.construct).toHaveBeenCalledWith(
-      expect.objectContaining({
-        liveMaxLatencyDuration: 8,
-        liveSyncDuration: 2,
-        lowLatencyMode: true,
-      }),
-    );
-    expect(timing.snapshot().hlsMode).toBe("low_latency");
-    connection.close();
-  });
+      const lowLatencyUrl =
+        "https://ha.example/api/hls/token/playlist.m3u8?_HLS_msn=0&_HLS_part=0";
+      expect(callWS).toHaveBeenCalledWith({
+        type: `camera_optics/live/${source}/hls`,
+        entity_id: "camera.front",
+      });
+      expect(fetch).toHaveBeenCalledWith(
+        lowLatencyUrl,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(hlsMock.loadSource).toHaveBeenCalledWith(lowLatencyUrl);
+      expect(hlsMock.construct).toHaveBeenCalledWith(
+        expect.objectContaining({
+          liveMaxLatencyDuration: 8,
+          liveSyncDuration: 2,
+          lowLatencyMode: true,
+          maxLiveSyncPlaybackRate: rate,
+        }),
+      );
+      expect(timing.snapshot().hlsMode).toBe("low_latency");
+      connection.close();
+    },
+  );
 
   it("uses standard HLS when low-latency mode is disabled", async () => {
     vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue("");
