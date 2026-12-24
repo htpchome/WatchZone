@@ -311,3 +311,55 @@ async def test_go2rtc_alias_waits_for_input_modules_and_registers_once() -> None
     )
     rest.streams.add.assert_awaited_once()
     assert rest.schemes.list.await_count == 2
+
+
+@pytest.mark.parametrize("media", ["bundled live", "unbundled live", "talk"])
+async def test_shared_relay_signals_early_candidates_on_bundle_transport(
+    media: str,
+) -> None:
+    """Move early live ICE candidates to trickle signaling on the same socket."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock, call
+
+    from webrtc_models import RTCIceCandidateInit
+
+    from custom_components.camera_optics.providers.home_assistant.managed_live import (
+        _SignalingSession,
+    )
+
+    audio = "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:0\r\n"
+    video = "m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:1\r\n"
+    sdp = "v=0\r\n"
+    if media == "bundled live":
+        sdp += "a=group:BUNDLE 0 1\r\n"
+    sdp += audio
+    if media != "talk":
+        sdp += video
+    early = "candidate:1 1 udp 2113937151 192.0.2.1 10001 typ host"
+    pending = "candidate:2 1 udp 2113937151 192.0.2.1 10002 typ host"
+    later = "candidate:3 1 udp 2113937151 192.0.2.1 10003 typ host"
+    offer = sdp + f"a={early}\r\n"
+
+    socket = Mock(send=AsyncMock(), close=AsyncMock(), connected=True)
+    signaling = Mock(Go2RtcWsClient=Mock(return_value=socket))
+    relay = Mock(signaling=signaling, name="shared_camera")
+    configuration = SimpleNamespace(configuration=SimpleNamespace(ice_servers=[]))
+    camera = Mock(
+        async_get_webrtc_client_configuration=Mock(return_value=configuration)
+    )
+    session = _SignalingSession(camera, relay, Mock())
+
+    await session.async_add_candidate(RTCIceCandidateInit(pending))
+    await session.async_start(offer)
+    await session.async_add_candidate(RTCIceCandidateInit(later))
+    await session.async_close()
+
+    bundled = media == "bundled live"
+    signaling.WebRTCOffer.assert_called_once_with(sdp if bundled else offer, [])
+    assert signaling.WebRTCCandidate.call_args_list == [
+        call(candidate) for candidate in ([early] if bundled else []) + [pending, later]
+    ]
+    assert socket.send.await_args_list == [
+        call(signaling.WebRTCOffer.return_value),
+        *[call(signaling.WebRTCCandidate.return_value)] * (3 if bundled else 2),
+    ]

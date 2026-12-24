@@ -75,6 +75,36 @@ class _ManagedStream:
             ) from None
 
 
+def _split_bundled_offer_candidates(offer: str) -> tuple[str, tuple[str, ...]]:
+    """Separate early candidates from an offer with one bundled ICE transport."""
+    lines = offer.splitlines(keepends=True)
+    bundle = next(
+        (line.split()[1:] for line in lines if line.startswith("a=group:BUNDLE ")), []
+    )
+    mids = [
+        line.removeprefix("a=mid:").strip()
+        for line in lines
+        if line.startswith("a=mid:")
+    ]
+    if (
+        len(bundle) < 2
+        or set(bundle) != set(mids)
+        or len(mids) != sum(line.startswith("m=") for line in lines)
+        or any(line.rstrip() == "a=end-of-candidates" for line in lines)
+    ):
+        return offer, ()
+    candidates = tuple(
+        dict.fromkeys(
+            line[2:].strip() for line in lines if line.startswith("a=candidate:")
+        )
+    )
+    if not candidates:
+        return offer, ()
+    return "".join(
+        line for line in lines if not line.startswith("a=candidate:")
+    ), candidates
+
+
 class _SignalingSession:
     signaling_path = "home_assistant:shared_input"
 
@@ -103,11 +133,18 @@ class _SignalingSession:
             )
             socket.subscribe(self._on_message)
             config = self._camera.async_get_webrtc_client_configuration()
+            # The browser can append early candidates to the last media section.
+            # go2rtc's bundled peer expects them on the shared ICE transport.
+            offer, early_candidates = _split_bundled_offer_candidates(offer)
             try:
                 async with asyncio.timeout(_SIGNALING_TIMEOUT):
                     await socket.send(
                         signaling.WebRTCOffer(offer, config.configuration.ice_servers)
                     )
+                    for early_candidate in early_candidates:
+                        if self._closed:
+                            return
+                        await socket.send(signaling.WebRTCCandidate(early_candidate))
                     while self._pending_candidates and not self._closed:
                         candidate = self._pending_candidates.popleft()
                         await socket.send(
