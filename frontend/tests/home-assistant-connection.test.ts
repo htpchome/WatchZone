@@ -32,6 +32,23 @@ class FakeMediaStream {
   }
 }
 
+const EARLY_CANDIDATE = "candidate:early 1 udp 1 192.0.2.1 1234 typ host";
+const BUFFERED_CANDIDATE = "candidate:buffered 1 udp 1 192.0.2.3 1234 typ host";
+const LIVE_OFFER_LINES = [
+  "v=0",
+  "a=group:BUNDLE audio video",
+  "m=audio 9 UDP/TLS/RTP/SAVPF 111",
+  "a=mid:audio",
+  "m=video 9 UDP/TLS/RTP/SAVPF 96",
+  "a=mid:video",
+];
+const BROWSER_LIVE_OFFER = [
+  ...LIVE_OFFER_LINES.slice(0, 4),
+  `a=${EARLY_CANDIDATE}`,
+  ...LIVE_OFFER_LINES.slice(4),
+  "",
+].join("\r\n");
+
 class FakePeerConnection {
   public static instance?: FakePeerConnection;
 
@@ -40,6 +57,7 @@ class FakePeerConnection {
   public onicecandidate: ((event: RTCPeerConnectionIceEvent) => void) | null =
     null;
   public ontrack: ((event: RTCTrackEvent) => void) | null = null;
+  public localDescription: RTCSessionDescriptionInit | null = null;
   public remoteDescription: RTCSessionDescription | null = null;
   public readonly addIceCandidate = vi.fn(async () => undefined);
   public readonly addTransceiver = vi.fn();
@@ -47,17 +65,18 @@ class FakePeerConnection {
   public readonly createDataChannel = vi.fn();
   public readonly createOffer = vi.fn(async () => ({
     type: "offer" as RTCSdpType,
-    sdp: "camera_optics-offer",
+    sdp: [...LIVE_OFFER_LINES, ""].join("\r\n"),
   }));
   public readonly setLocalDescription = vi.fn(async () => {
-    this.onicecandidate?.({
-      candidate: {
-        candidate: "candidate:early 1 udp 1 192.0.2.1 1234 typ host",
-        toJSON: () => ({
-          candidate: "candidate:early 1 udp 1 192.0.2.1 1234 typ host",
-        }),
-      },
-    } as unknown as RTCPeerConnectionIceEvent);
+    this.localDescription = { type: "offer", sdp: BROWSER_LIVE_OFFER };
+    for (const candidate of [EARLY_CANDIDATE, BUFFERED_CANDIDATE]) {
+      this.onicecandidate?.({
+        candidate: {
+          candidate,
+          toJSON: () => ({ candidate, sdpMid: "audio", sdpMLineIndex: 0 }),
+        },
+      } as unknown as RTCPeerConnectionIceEvent);
+    }
   });
   public readonly setRemoteDescription = vi.fn(async (description) => {
     this.remoteDescription = description as RTCSessionDescription;
@@ -252,8 +271,7 @@ describe("WebRTC connections", () => {
       expect.objectContaining({
         type: "camera_optics/live/webrtc/offer",
         entity_id: "camera.front",
-        offer:
-          "camera_optics-offer\r\na=candidate:early 1 udp 1 192.0.2.1 1234 typ host\r\n",
+        offer: BROWSER_LIVE_OFFER,
       }),
     );
     expect(callWS).toHaveBeenCalledWith({
@@ -262,6 +280,16 @@ describe("WebRTC connections", () => {
       session_id: "session-1",
       candidate: {
         candidate: "candidate:late 1 udp 1 192.0.2.2 1234 typ host",
+      },
+    });
+    expect(callWS).toHaveBeenCalledWith({
+      type: "camera_optics/live/webrtc/candidate",
+      entity_id: "camera.front",
+      session_id: "session-1",
+      candidate: {
+        candidate: BUFFERED_CANDIDATE,
+        sdpMid: "audio",
+        sdpMLineIndex: 0,
       },
     });
     expect(callWS).not.toHaveBeenCalledWith(
