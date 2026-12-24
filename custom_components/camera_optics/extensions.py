@@ -39,6 +39,7 @@ from .providers.live_connection import (
     TalkCapabilityProvider,
 )
 from .providers.media import (
+    ActivityMediaDownload,
     ActivityMediaProvider,
     ArchivePlaybackProvider,
     ArchivePlaybackSource,
@@ -65,6 +66,7 @@ __all__ = [
     "PlaybackSource",
     "RecordingQuality",
     "ActivityUpdatesProvider",
+    "ActivityMediaDownload",
     "ActivityMediaProvider",
     "CameraRuntimeProvider",
     "CameraRecordingProvider",

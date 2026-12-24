@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 from urllib.parse import quote
@@ -68,6 +69,17 @@ class RecordedMediaResource:
     verify_ssl: bool
 
 
+@dataclass(frozen=True, slots=True)
+class ActivityMediaDownload:
+    """An open file stream owned by the provider's authenticated client."""
+
+    chunks: AsyncIterator[bytes]
+    content_length: int
+    content_type: str
+    filename: str
+    release: Callable[[], None]
+
+
 class RecordedMediaProvider(Protocol):
     """Optional provider capability for receiver-safe recorded media."""
 
@@ -87,5 +99,5 @@ class ActivityMediaProvider(Protocol):
 
     async def async_resolve_activity_media(
         self, hass: HomeAssistant, entity_id: str, item_id: str, asset: str
-    ) -> RecordedMediaResource:
+    ) -> RecordedMediaResource | ActivityMediaDownload:
         """Resolve a named review or event asset for an authorized camera."""

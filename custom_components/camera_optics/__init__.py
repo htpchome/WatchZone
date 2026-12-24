@@ -424,6 +424,7 @@ def _register_builtin_providers(hass: HomeAssistant) -> ProviderRegistry:
             entity_platforms=frozenset({reolink_camera.PROVIDER}),
             camera_runtime=reolink_camera,
             archive_playback=reolink_archive,
+            activity_media=reolink_archive,
             recordings=reolink_archive,
             reviews=reolink_archive,
         )

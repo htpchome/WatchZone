@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import voluptuous as vol
 from aiohttp import web
+from aiohttp.helpers import content_disposition_header
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.http.const import KEY_HASS_REFRESH_TOKEN_ID, KEY_HASS_USER
@@ -29,7 +30,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from ..const import DOMAIN
-from ..providers.media import ACTIVITY_MEDIA_PREFIX, activity_media_path
+from ..providers.media import (
+    ACTIVITY_MEDIA_PREFIX,
+    ActivityMediaDownload,
+    activity_media_path,
+)
 from . import runtime_from_hass
 from .media_proxy import fetch_media_text, proxy_media_resource
 
@@ -115,6 +120,25 @@ class ActivityMediaView(HomeAssistantView):
             ).recorded_media.async_resolve_activity(entity_id, item_id, asset)
         except HomeAssistantError as err:
             raise web.HTTPNotFound() from err
+        if isinstance(resource, ActivityMediaDownload):
+            try:
+                response = web.StreamResponse(
+                    headers={
+                        "Cache-Control": "private, no-store",
+                        "Content-Type": resource.content_type,
+                        "Content-Length": str(resource.content_length),
+                        "Content-Disposition": content_disposition_header(
+                            "attachment", filename=resource.filename
+                        ),
+                    },
+                )
+                await response.prepare(request)
+                async for chunk in resource.chunks:
+                    await response.write(chunk)
+                await response.write_eof()
+                return response
+            finally:
+                resource.release()
         if asset.endswith(".m3u8"):
             token_id = request.get(KEY_HASS_REFRESH_TOKEN_ID)
             if not isinstance(token_id, str) or not token_id:

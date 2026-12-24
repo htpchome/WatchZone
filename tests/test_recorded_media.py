@@ -1,11 +1,12 @@
 """Tests for receiver-safe recorded-media delivery."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
@@ -18,6 +19,7 @@ from custom_components.camera_optics.api.media_proxy import (
     fetch_media_text,
 )
 from custom_components.camera_optics.api.recorded_media import (
+    ActivityMediaView,
     _rewrite_manifest,
     add_remote_playback_source,
     recorded_media_path,
@@ -28,12 +30,51 @@ from custom_components.camera_optics.providers.frigate.activity_media import (
 from custom_components.camera_optics.providers.frigate.recorded_media import (
     FrigateRecordedMediaProvider,
 )
+from custom_components.camera_optics.providers.media import ActivityMediaDownload
 
 
 def _media_request(hass: HomeAssistant) -> web.Request:
     app = web.Application()
     app[KEY_HASS] = hass
     return make_mocked_request("GET", "/recorded-media", app=app)
+
+
+async def test_activity_download_checks_permissions_and_closes_stream(
+    hass, monkeypatch
+) -> None:
+    async def chunks():
+        yield b"clip bytes"
+
+    release = Mock()
+    resolve = AsyncMock(
+        return_value=ActivityMediaDownload(
+            chunks(), 10, "video/mp4", "review.mp4", release
+        )
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.recorded_media.runtime_from_hass",
+        lambda hass: SimpleNamespace(
+            recorded_media=SimpleNamespace(async_resolve_activity=resolve)
+        ),
+    )
+    request = _media_request(hass)
+    view = ActivityMediaView()
+    asset = ("camera.baby", "review-1", "review-clip.mp4")
+    with pytest.raises(web.HTTPForbidden):
+        await view.get(request, *asset)
+    resolve.assert_not_awaited()
+
+    request[KEY_HASS_USER] = SimpleNamespace(
+        permissions=SimpleNamespace(check_entity=lambda entity, policy: True)
+    )
+    response = await view.get(request, *asset)
+    assert (
+        response.headers["Content-Disposition"] == 'attachment; filename="review.mp4"'
+    )
+    assert response.headers["Content-Length"] == "10"
+    assert response.headers["Cache-Control"] == "private, no-store"
+    request._payload_writer.write.assert_called_once_with(b"clip bytes")
+    release.assert_called_once_with()
 
 
 async def test_activity_media_checks_native_item_camera(monkeypatch) -> None:

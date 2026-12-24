@@ -19,10 +19,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from ..media import (
+    ActivityMediaDownload,
     ArchivePlaybackSource,
     PlaybackSource,
     RecordedMediaResource,
     RecordingQuality,
+    activity_media_path,
 )
 from ..recordings import (
     RecordingAvailabilitySpan,
@@ -42,6 +44,7 @@ _ROOT = "media-source://reolink/"
 _ALERTS = {"person", "cry", "crying", "baby_crying", "doorbell", "visitor"}
 _CACHE_TTL = 55
 _DAYS = 31
+_DOWNLOAD_ASSET = "review-clip.mp4"
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +266,24 @@ class ArchiveProvider:
             for stream in archive.streams
         )
 
+    async def _find_clip(
+        self, hass: HomeAssistant, entity_id: str, clip_id: str
+    ) -> tuple[Archive, date, Clip] | None:
+        archive = _archive(hass, entity_id)
+        try:
+            day = date.fromisoformat(clip_id[:10])
+        except ValueError:
+            return None
+        if (
+            not archive
+            or not 0 <= (datetime.now(self._zone()).date() - day).days <= _DAYS
+        ):
+            return None
+        archive, _ = await self._index(archive)
+        clips = await self._clips(archive, day, archive.streams[0])
+        clip = next((item for item in clips if item.id == clip_id), None)
+        return (archive, day, clip) if clip is not None else None
+
     async def async_resolve_archive_clip(
         self,
         hass: HomeAssistant,
@@ -270,29 +291,21 @@ class ArchiveProvider:
         clip_id: str,
         quality: RecordingQuality,
     ) -> PlaybackSource:
-        archive = _archive(hass, entity_id)
-        try:
-            day = date.fromisoformat(clip_id[:10])
-        except ValueError as err:
-            raise HomeAssistantError("Invalid recording clip") from err
-        if (
-            not archive
-            or not 0 <= (datetime.now(self._zone()).date() - day).days <= _DAYS
-        ):
+        match = await self._find_clip(hass, entity_id, clip_id)
+        if match is None:
             raise HomeAssistantError("Recording clip is unavailable")
-        archive, _ = await self._index(archive)
-        clips = await self._clips(archive, day, archive.streams[0])
-        clip = next((item for item in clips if item.id == clip_id), None)
+        archive, day, clip = match
         stream = "sub" if quality == "low" else "main"
-        if clip is None or stream not in archive.streams:
+        if stream not in archive.streams:
             raise HomeAssistantError("Recording clip is unavailable")
         if stream != archive.streams[0]:
             variants = await self._clips(archive, day, stream)
-            clip = _matching_quality(clip, variants)
-            if clip is None:
+            variant = _matching_quality(clip, variants)
+            if variant is None:
                 raise HomeAssistantError(
                     "This clip is unavailable at the selected resolution"
                 )
+            clip = variant
         from reolink_aio.exceptions import ReolinkError
 
         try:
@@ -365,7 +378,7 @@ class ArchiveProvider:
             thumbnail_url=clip.thumbnail,
             snapshot_url=None,
             clip_url=None,
-            download_url=None,
+            download_url=activity_media_path(entity_id, clip.id, _DOWNLOAD_ASSET),
             playback_sources=self._sources(entity_id, archive, clip),
             preferred_transport="hls",
             zones=(),
@@ -376,19 +389,52 @@ class ArchiveProvider:
     async def async_get_review(
         self, hass: HomeAssistant, entity_id: str, review_id: str
     ) -> ReviewItem | None:
-        if (archive := _archive(hass, entity_id)) is None:
+        match = await self._find_clip(hass, entity_id, review_id)
+        if match is None:
             return None
+        archive, _, clip = match
+        return self._review(entity_id, archive, clip) if clip.labels else None
+
+    async def async_resolve_activity_media(
+        self, hass: HomeAssistant, entity_id: str, item_id: str, asset: str
+    ) -> ActivityMediaDownload:
+        """Open the saved event file through the configured Reolink client."""
+        match = (
+            await self._find_clip(hass, entity_id, item_id)
+            if asset == _DOWNLOAD_ASSET
+            else None
+        )
+        if match is None or not match[2].labels:
+            raise HomeAssistantError("Review download is unavailable")
+        archive, _, clip = match
+        config = hass.config_entries.async_get_entry(archive.entry)
+        if config is None or config.state is not ConfigEntryState.LOADED:
+            raise HomeAssistantError("Reolink archive is unavailable")
+
+        from reolink_aio.exceptions import ReolinkError
+
+        _, _, _, stream, filename, start, end = clip.media_id.removeprefix(_ROOT).split(
+            "|", 6
+        )
+        download_name = f"{entity_id}-{start}.mp4"
         try:
-            day = date.fromisoformat(review_id[:10])
-        except ValueError:
-            return None
-        if not 0 <= (datetime.now(self._zone()).date() - day).days <= _DAYS:
-            return None
-        archive, _ = await self._index(archive)
-        for clip in await self._clips(archive, day, archive.streams[0]):
-            if clip.id == review_id and clip.labels:
-                return self._review(entity_id, archive, clip)
-        return None
+            download = await config.runtime_data.host.api.download_vod(
+                filename,
+                wanted_filename=download_name,
+                start_time=start,
+                end_time=end,
+                channel=archive.channel,
+                stream=stream,
+            )
+        except ReolinkError, TimeoutError:
+            raise HomeAssistantError("Reolink review download failed") from None
+        return ActivityMediaDownload(
+            download.stream.iter_chunked(64 * 1024),
+            download.length,
+            "video/mp4",
+            download_name,
+            download.close,
+        )
 
     async def async_set_reviewed(
         self, hass: HomeAssistant, entity_id: str, review_id: str, reviewed: bool

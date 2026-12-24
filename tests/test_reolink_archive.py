@@ -4,7 +4,7 @@ import asyncio
 import sys
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.components.media_source.models import PlayMedia
@@ -83,6 +83,10 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
     assert review.labels == ("motion", "person")
     assert review.classification == "alert"
     assert review.playback_only
+    assert review.download_url == (
+        f"/api/camera_optics/activity-media/camera.baby/{review.id}/review-clip.mp4"
+    )
+    assert review.snapshot_url is None
     (recording,) = recordings.hours
     assert recording.start_time == start + 12 * 3600
     assert not recording.download_url
@@ -90,6 +94,50 @@ async def test_archive_shares_day_and_resolves_selected_quality(hass, monkeypatc
         recording.start_time,
         recording.end_time,
     )
+
+    async def chunks():
+        yield b"clip bytes"
+
+    download = AsyncMock(
+        return_value=SimpleNamespace(
+            stream=SimpleNamespace(iter_chunked=lambda size: chunks()),
+            length=10,
+            close=Mock(),
+        )
+    )
+    monkeypatch.setattr(
+        hass.config_entries,
+        "async_get_entry",
+        lambda entry: SimpleNamespace(
+            state=archive.ConfigEntryState.LOADED,
+            runtime_data=SimpleNamespace(
+                host=SimpleNamespace(api=SimpleNamespace(download_vod=download))
+            ),
+        ),
+    )
+    with pytest.raises(HomeAssistantError, match="Review download is unavailable"):
+        await provider.async_resolve_activity_media(
+            hass, "camera.baby", recording.id, "review-clip.mp4"
+        )
+    with pytest.raises(HomeAssistantError, match="Review download is unavailable"):
+        await provider.async_resolve_activity_media(
+            hass, "camera.baby", review.id, "review-preview.gif"
+        )
+    download.assert_not_awaited()
+    resource = await provider.async_resolve_activity_media(
+        hass, "camera.baby", review.id, "review-clip.mp4"
+    )
+    download.assert_awaited_once_with(
+        "162645.mp4",
+        wanted_filename=f"camera.baby-{date_id}162645.mp4",
+        start_time=f"{date_id}162645",
+        end_time=f"{date_id}162712",
+        channel=0,
+        stream="sub",
+    )
+    assert resource.content_type == "video/mp4"
+    assert b"".join([chunk async for chunk in resource.chunks]) == b"clip bytes"
+    resolve.assert_not_awaited()
 
     source = await provider.async_resolve_archive_clip(
         hass, "camera.baby", review.id, "high"
