@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.camera_optics.const import (
     CONF_DIAGNOSTIC_LOGGING,
+    CONF_WEBRTC_LAN_HOST,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     NAME,
@@ -76,3 +77,30 @@ async def test_preload_child_cannot_be_added(hass: HomeAssistant) -> None:
             context={"source": config_entries.SOURCE_USER},
         )
     assert not entry.subentries
+
+
+async def test_options_flow_configures_and_clears_webrtc_lan_host(
+    hass: HomeAssistant,
+) -> None:
+    """Accept a LAN host address and allow clearing the candidate override."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: "192.168.50.10:18555"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_WEBRTC_LAN_HOST: "invalid_webrtc_lan_host"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: "192.168.50.10"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_WEBRTC_LAN_HOST] == "192.168.50.10"
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_WEBRTC_LAN_HOST: ""}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_WEBRTC_LAN_HOST not in entry.options

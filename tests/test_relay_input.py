@@ -363,3 +363,39 @@ async def test_shared_relay_signals_early_candidates_on_bundle_transport(
         call(signaling.WebRTCOffer.return_value),
         *[call(signaling.WebRTCCandidate.return_value)] * (3 if bundled else 2),
     ]
+
+
+@pytest.mark.parametrize("lan_host", ["", "192.168.50.10"])
+def test_shared_relay_trickles_configured_tcp_candidate(lan_host: str) -> None:
+    """Send the relay answer and optional host candidate without delaying either."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock, call
+
+    from webrtc_models import RTCIceCandidateInit
+
+    from custom_components.camera_optics.providers.home_assistant.managed_live import (
+        _SignalingSession,
+    )
+
+    class Answer:
+        sdp = "v=0\r\n"
+
+    relay = Mock(signaling=SimpleNamespace(WebRTCAnswer=Answer))
+    send_event = Mock()
+    session = _SignalingSession(Mock(), relay, send_event, lan_host=lan_host)
+    session._on_message(Answer())
+
+    expected = [call({"type": "answer", "answer": Answer.sdp})]
+    if lan_host:
+        candidate = (
+            f"candidate:4242 1 tcp 1518280447 {lan_host} 18555 typ host tcptype passive"
+        )
+        expected.append(
+            call(
+                {
+                    "type": "candidate",
+                    "candidate": RTCIceCandidateInit(candidate).to_dict(),
+                }
+            )
+        )
+    assert send_event.call_args_list == expected

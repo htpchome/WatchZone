@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from secrets import token_hex
 from types import ModuleType
@@ -21,6 +22,7 @@ from .relay_input import RTSP_PRODUCER_TIMEOUT, CameraInputSlot, CameraRelayInpu
 
 _SIGNALING_TIMEOUT = 8
 _LOOPBACK_RTSP = "rtsp://127.0.0.1:18554"
+_MANAGED_WEBRTC_TCP_PORT = 18555
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
@@ -109,11 +111,17 @@ class _SignalingSession:
     signaling_path = "home_assistant:shared_input"
 
     def __init__(
-        self, camera: Camera, relay: _ManagedStream, send_event: SendLiveSignalingEvent
+        self,
+        camera: Camera,
+        relay: _ManagedStream,
+        send_event: SendLiveSignalingEvent,
+        *,
+        lan_host: str = "",
     ) -> None:
         self._camera = camera
         self._relay = relay
         self._send_event = send_event
+        self._lan_host = lan_host
         self._socket: Any = None
         self._socket_lock = asyncio.Lock()
         self._closed = False
@@ -157,25 +165,30 @@ class _SignalingSession:
                 ) from None
 
     def _on_message(self, message: object) -> None:
-        from webrtc_models import RTCIceCandidateInit
-
         if self._closed:
             return
         signaling = self._relay.signaling
         match message:
             case signaling.WebRTCAnswer():
                 self._send_event({"type": "answer", "answer": message.sdp})
+                if self._lan_host:
+                    self._send_candidate(
+                        f"candidate:4242 1 tcp 1518280447 {self._lan_host} "
+                        f"{_MANAGED_WEBRTC_TCP_PORT} typ host tcptype passive"
+                    )
             case signaling.WebRTCCandidate():
-                self._send_event(
-                    {
-                        "type": "candidate",
-                        "candidate": RTCIceCandidateInit(message.candidate).to_dict(),
-                    }
-                )
+                self._send_candidate(message.candidate)
             case signaling.WsError():
                 self._send_event(
                     {"type": "error", "message": "Shared camera WebRTC failed"}
                 )
+
+    def _send_candidate(self, candidate: str) -> None:
+        from webrtc_models import RTCIceCandidateInit
+
+        self._send_event(
+            {"type": "candidate", "candidate": RTCIceCandidateInit(candidate).to_dict()}
+        )
 
     async def async_add_candidate(self, candidate: RTCIceCandidateInit) -> None:
         if self._closed:
@@ -211,10 +224,15 @@ class HomeAssistantLiveRelay:
     """Prepare camera inputs only when live playback or prewarming needs them."""
 
     def __init__(
-        self, hass: HomeAssistant, *, diagnostics: BackendDiagnosticLog | None = None
+        self,
+        hass: HomeAssistant,
+        *,
+        diagnostics: BackendDiagnosticLog | None = None,
+        get_lan_host: Callable[[], str] | None = None,
     ) -> None:
         self._hass = hass
         self._diagnostics = diagnostics
+        self._get_lan_host = get_lan_host
         self._streams: dict[SplitResult, _ManagedStream] = {}
         self._routes: dict[str, tuple[CameraRelayInput, bool]] = {}
         self._camera_slots: dict[str, CameraInputSlot] = {}
@@ -409,7 +427,14 @@ class HomeAssistantLiveRelay:
             raise HomeAssistantError(
                 "The shared camera input does not support two-way audio"
             )
-        return _SignalingSession(camera, relay, send_event) if relay else None
+        if relay is None:
+            return None
+        return _SignalingSession(
+            camera,
+            relay,
+            send_event,
+            lan_host=self._get_lan_host() if not talk and self._get_lan_host else "",
+        )
 
     async def async_close(self) -> None:
         """Close all owned inputs before unloading their private aliases."""

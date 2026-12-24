@@ -36,6 +36,7 @@ from .const import (
     CARD_MODULE_URL,
     CONF_DIAGNOSTIC_LOGGING,
     CONF_HLS_PREWARM_CAMERAS,
+    CONF_WEBRTC_LAN_HOST,
     CONFIG_ENTRY_VERSION,
     DATA_RUNTIME,
     DEFAULT_DIAGNOSTIC_LOGGING,
@@ -233,7 +234,11 @@ async def async_setup_entry(
     providers = _register_builtin_providers(hass)
     camera_runtime = CameraRuntimeService(hass, providers)
     backend_log = BackendDiagnosticLog(enabled=_diagnostic_logging_enabled(entry))
-    live_relay = HomeAssistantLiveRelay(hass, diagnostics=backend_log)
+    live_relay = HomeAssistantLiveRelay(
+        hass,
+        diagnostics=backend_log,
+        get_lan_host=lambda: str(entry.options.get(CONF_WEBRTC_LAN_HOST, "")),
+    )
     hls_prewarm = HlsPrewarmService(
         hass,
         diagnostics=backend_log,

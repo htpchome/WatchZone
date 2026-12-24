@@ -2,12 +2,13 @@
 
 DOMAIN = "camera_optics"
 NAME = "CameraOptics"
-VERSION = "0.0.5-dev.372"
+VERSION = "0.0.5-dev.373"
 CONFIG_ENTRY_VERSION = 3
 
 DATA_RUNTIME = "runtime"
 
 CONF_DIAGNOSTIC_LOGGING = "diagnostic_logging"
+CONF_WEBRTC_LAN_HOST = "webrtc_lan_host"
 DEFAULT_DIAGNOSTIC_LOGGING = False
 
 CONF_DASHBOARD_NAVBARS = "dashboard_navbars"
