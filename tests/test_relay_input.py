@@ -366,24 +366,40 @@ async def test_shared_relay_signals_early_candidates_on_bundle_transport(
 
 
 @pytest.mark.parametrize("lan_host", ["", "192.168.50.10"])
-def test_shared_relay_trickles_configured_tcp_candidate(lan_host: str) -> None:
-    """Send the relay answer and optional host candidate without delaying either."""
+@pytest.mark.parametrize("talk", [False, True], ids=["live", "talk"])
+async def test_shared_relay_trickles_configured_tcp_candidate(
+    lan_host: str, talk: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Live and talk peers both receive the configured candidate after the answer."""
     from types import SimpleNamespace
-    from unittest.mock import Mock, call
+    from unittest.mock import AsyncMock, Mock, call
 
     from webrtc_models import RTCIceCandidateInit
 
     from custom_components.camera_optics.providers.home_assistant.managed_live import (
-        _SignalingSession,
+        HomeAssistantLiveRelay,
     )
 
     class Answer:
         sdp = "v=0\r\n"
 
-    relay = Mock(signaling=SimpleNamespace(WebRTCAnswer=Answer))
+    socket = Mock(send=AsyncMock(), close=AsyncMock())
+    stream = Mock(
+        backchannel=True,
+        signaling=SimpleNamespace(
+            Go2RtcWsClient=Mock(return_value=socket),
+            WebRTCOffer=Mock(),
+            WebRTCAnswer=Answer,
+        ),
+    )
+    relay = HomeAssistantLiveRelay(Mock(), get_lan_host=lambda: lan_host)
+    monkeypatch.setattr(relay, "_async_get_stream", AsyncMock(return_value=stream))
     send_event = Mock()
-    session = _SignalingSession(Mock(), relay, send_event, lan_host=lan_host)
-    session._on_message(Answer())
+    session = await relay.async_prepare_signaling(Mock(), send_event, talk=talk)
+    assert session is not None
+    await session.async_start("v=0\r\n")
+    callback = socket.subscribe.call_args.args[0]
+    callback(Answer())
 
     expected = [call({"type": "answer", "answer": Answer.sdp})]
     if lan_host:
@@ -399,3 +415,4 @@ def test_shared_relay_trickles_configured_tcp_candidate(lan_host: str) -> None:
             )
         )
     assert send_event.call_args_list == expected
+    await session.async_close()

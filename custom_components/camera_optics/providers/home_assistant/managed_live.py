@@ -433,7 +433,7 @@ class HomeAssistantLiveRelay:
             camera,
             relay,
             send_event,
-            lan_host=self._get_lan_host() if not talk and self._get_lan_host else "",
+            lan_host=self._get_lan_host() if self._get_lan_host else "",
         )
 
     async def async_close(self) -> None:
