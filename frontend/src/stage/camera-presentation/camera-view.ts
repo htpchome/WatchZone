@@ -252,7 +252,9 @@ export class CameraView extends LitElement {
       this._snapshotOnly ? this.posterUrl : undefined,
       snapshots,
       0,
-      this.snapshotInterval * 1000,
+      this._snapshotOnly
+        ? { intervalMs: this.snapshotInterval * 1000, hass: this.hass }
+        : undefined,
     );
     this._session.configure(
       this._snapshotOnly ? undefined : this.api,
@@ -302,7 +304,7 @@ export class CameraView extends LitElement {
                 .notices=${this._recording.active ? [] : this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
-                .posterUrl=${(this._snapshotOnly ? this._snapshot.poster : undefined) ?? this.posterUrl}
+                .posterUrl=${this._snapshotOnly && this.connect ? this._snapshot.poster : this.posterUrl}
                 .idleSourceLabel=${this.positioningPreview || this._snapshotOnly ? this.localize("preview.snapshot") : undefined}
                 .posterPriority=${this.active}
                 .selected=${this._session.selected}

@@ -6,20 +6,36 @@ import { decodeImage } from "../../ui/image-resource";
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
 const HA_CAMERA_STREAM_FEATURE = 2;
 
-function freshSnapshotUrl(source: string): string {
+interface SnapshotRefresh {
+  readonly intervalMs: number;
+  readonly hass?: HomeAssistant;
+}
+
+function fetchSnapshot(
+  source: string,
+  signal: AbortSignal,
+  refresh: SnapshotRefresh | undefined,
+): Promise<Response> {
+  const options: RequestInit = { cache: "no-store", signal };
+  if (!refresh) return fetch(source, options);
   const url = new URL(source, document.baseURI);
+  const hass = refresh.hass;
   // The native camera proxy authenticates by token and ignores extra query
   // parameters. Give it a distinct cache key even behind a service worker.
   if (
     url.origin === location.origin &&
     url.pathname.startsWith("/api/camera_proxy/") &&
-    url.searchParams.has("token") &&
-    !url.searchParams.has("authSig")
+    !url.searchParams.has("authSig") &&
+    (hass?.fetchWithAuth || url.searchParams.has("token"))
   ) {
     url.searchParams.set(`_${APP_ID}_snapshot`, String(Date.now()));
-    return url.href;
+    if (hass?.fetchWithAuth) {
+      url.searchParams.delete("token");
+      return hass.fetchWithAuth(url.pathname + url.search, options);
+    }
+    return fetch(url.href, options);
   }
-  return source;
+  return fetch(source, options);
 }
 
 export function isSnapshotCamera(
@@ -47,7 +63,7 @@ export class CameraSnapshotController implements ReactiveController {
   private _snapshotIdentity?: string;
   private _visible = false;
   private _revision?: number;
-  private _repeatInterval?: number;
+  private _refresh?: SnapshotRefresh;
   private _repeat?: ReturnType<typeof setInterval>;
   private _intersection?: IntersectionObserver;
   private _inView = true;
@@ -71,8 +87,15 @@ export class CameraSnapshotController implements ReactiveController {
     source: string | undefined,
     visible: boolean,
     revision: number,
-    repeatInterval?: number,
+    refreshOptions?: SnapshotRefresh,
   ): void {
+    const previousInterval = this._refresh?.intervalMs;
+    this._refresh = refreshOptions;
+    if (!source && identity && refreshOptions?.hass?.fetchWithAuth) {
+      source = refreshOptions.hass.hassUrl(
+        `/api/camera_proxy/${encodeURIComponent(identity)}`,
+      );
+    }
     const sourceChanged =
       this._snapshotIdentity !== identity || this._snapshotSource !== source;
     const refresh =
@@ -88,7 +111,7 @@ export class CameraSnapshotController implements ReactiveController {
     this._visible = visible;
     this._revision = revision;
     const repeating =
-      repeatInterval !== undefined &&
+      refreshOptions !== undefined &&
       visible &&
       Boolean(source) &&
       this._host.isConnected;
@@ -108,13 +131,19 @@ export class CameraSnapshotController implements ReactiveController {
     } else if (!repeating) {
       this._stopRepeating();
     }
-    if (repeating && this._repeatInterval !== repeatInterval) {
-      this._repeatInterval = repeatInterval;
+    if (
+      repeating &&
+      (this._repeat === undefined ||
+        previousInterval !== refreshOptions.intervalMs)
+    ) {
       clearInterval(this._repeat);
-      this._repeat = setInterval(this._refreshVisibleSnapshot, repeatInterval);
+      this._repeat = setInterval(
+        this._refreshVisibleSnapshot,
+        refreshOptions.intervalMs,
+      );
     }
     if (visible && source && refresh) {
-      if (repeatInterval !== undefined) this._refreshVisibleSnapshot();
+      if (refreshOptions) this._refreshVisibleSnapshot();
       else void this._refreshSnapshot(source);
     }
     if (!visible) this._abortSnapshot();
@@ -152,7 +181,6 @@ export class CameraSnapshotController implements ReactiveController {
     if (this._repeat === undefined) return;
     clearInterval(this._repeat);
     this._repeat = undefined;
-    this._repeatInterval = undefined;
     this._intersection?.disconnect();
     this._intersection = undefined;
     this._inView = true;
@@ -167,19 +195,18 @@ export class CameraSnapshotController implements ReactiveController {
     const request = new AbortController();
     this._snapshotRequest = request;
     this._snapshotTimeout = setTimeout(() => {
+      this._abortSnapshot();
       this._snapshotFailed = true;
       this._host.requestUpdate();
-      request.abort();
     }, SNAPSHOT_REQUEST_TIMEOUT_MS);
     let candidate: string | undefined;
     try {
-      const response = await fetch(
-        this._repeatInterval ? freshSnapshotUrl(source) : source,
-        {
-          cache: "no-store",
-          signal: request.signal,
-        },
+      const response = await fetchSnapshot(
+        source,
+        request.signal,
+        this._refresh,
       );
+      if (request.signal.aborted) return;
       if (!response.ok) throw new Error("Snapshot unavailable");
       const blob = await response.blob();
       if (

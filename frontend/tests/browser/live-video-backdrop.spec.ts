@@ -399,3 +399,55 @@ test("snapshot-only cameras paint fresh proxy frames at the configured cadence",
   );
   expect(sessions.some((key) => key.includes(snapshotCamera))).toBe(false);
 });
+
+test("snapshot refresh recovers from a stalled decode without an entity image token", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const snapshotCamera = "camera.preview_3";
+  let requests = 0;
+  await installPreview(page, 1100, false, 900, {
+    stageFlow,
+    snapshotCamera,
+    authenticatedSnapshots: true,
+    liveSnapshotInterval: 2,
+    beforeConfigure: async (page) => {
+      await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
+        expect(route.request().headers()["x-test-ha-auth"]).toBe("yes");
+        expect(new URL(route.request().url()).searchParams.has("token")).toBe(
+          false,
+        );
+        requests++;
+        return route.fulfill({
+          status: requests === 2 ? 503 : 200,
+          contentType: "image/svg+xml",
+          body: snapshot,
+        });
+      });
+    },
+  });
+  await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
+  const poster = page.locator(activeLive).locator("img.poster");
+  await expect(poster).toHaveAttribute("src", /^blob:/);
+  const firstFrame = await poster.getAttribute("src");
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      if (!this.src.startsWith("blob:")) return decode.call(this);
+      HTMLImageElement.prototype.decode = decode;
+      document.documentElement.dataset.snapshotDecodeStalled = "true";
+      return new Promise(() => {});
+    };
+  });
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-snapshot-decode-stalled",
+    "true",
+  );
+  await expect(poster).toHaveAttribute("src", firstFrame!);
+  const stalledCount = requests;
+  await page.clock.fastForward(5_000);
+  expect(requests).toBe(stalledCount);
+  await page.clock.fastForward(16_000);
+  await expect(poster).not.toHaveAttribute("src", firstFrame!);
+  await expect(poster).toHaveAttribute("src", /^blob:/);
+});

@@ -83,6 +83,7 @@ export interface HomeAssistant {
     target?: Readonly<Record<string, unknown>>,
   ): Promise<T>;
   callWS<T>(message: HomeAssistantMessage): Promise<T>;
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   hassUrl(path: string): string;
 }
 

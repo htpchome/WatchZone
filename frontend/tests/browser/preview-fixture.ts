@@ -21,6 +21,7 @@ export async function installPreview(
     timezone?: string;
     missingFirst?: boolean;
     snapshotCamera?: string;
+    authenticatedSnapshots?: boolean;
     liveSnapshotInterval?: LiveSnapshotInterval;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
@@ -225,6 +226,10 @@ export async function installPreview(
         });
       const hass = {
         locale: { language: "en", time_zone: options.timezone },
+        fetchWithAuth: options.authenticatedSnapshots
+          ? (path: string, init?: RequestInit) =>
+              fetch(path, { ...init, headers: { "X-Test-HA-Auth": "yes" } })
+          : undefined,
         states: {
           ...Object.fromEntries(
             cameras.map(({ entity_id, title }) => [
@@ -237,7 +242,11 @@ export async function installPreview(
                   ...(entity_id === options.snapshotCamera
                     ? {
                         supported_features: 0,
-                        entity_picture: `/api/camera_proxy/${entity_id}?token=fixture-token`,
+                        ...(options.authenticatedSnapshots
+                          ? {}
+                          : {
+                              entity_picture: `/api/camera_proxy/${entity_id}?token=fixture-token`,
+                            }),
                       }
                     : {
                         entity_picture: `/preview-still.svg?camera=${entity_id}`,

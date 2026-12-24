@@ -3,12 +3,16 @@ export async function decodeImage(
   url: string,
   signal: AbortSignal,
 ): Promise<void> {
+  signal.throwIfAborted();
   const image = new Image();
-  const abort = () => image.removeAttribute("src");
-  signal.addEventListener("abort", abort, { once: true });
-  image.src = url;
+  let abort!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+  });
   try {
-    await image.decode();
+    image.src = url;
+    await Promise.race([image.decode(), cancelled]);
     if (!image.naturalWidth || !image.naturalHeight)
       throw new Error("Image unavailable");
   } finally {
