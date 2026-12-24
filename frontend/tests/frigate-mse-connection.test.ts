@@ -168,6 +168,50 @@ describe("Frigate MSE connection", () => {
     expect(video!.isConnected).toBe(false);
   });
 
+  it("attaches a managed-only source and negotiates supported codecs", async () => {
+    class FakeManagedMediaSource extends FakeMediaSource {
+      public static isTypeSupported(mime: string): boolean {
+        return mime.includes("avc1.640029") || mime.includes("mp4a.40.2");
+      }
+    }
+    vi.stubGlobal("MediaSource", undefined);
+    vi.stubGlobal("ManagedMediaSource", FakeManagedMediaSource);
+    let video: HTMLVideoElement | undefined;
+    const ready = createFrigateMseConnection(
+      api(),
+      "camera.front",
+      new AbortController().signal,
+      vi.fn(),
+      new LiveStartupTiming("frigate-managed-mse"),
+      { initialMuted: true, onVideo: (element) => (video = element) },
+      source,
+    );
+    await nextMicrotask();
+
+    const [media] = FakeMediaSource.instances;
+    const [socket] = FakeWebSocket.instances;
+    expect(video?.srcObject).toBe(media);
+    expect(video?.disableRemotePlayback).toBe(true);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    socket.dispatchEvent(new Event("open"));
+    expect(socket.send).not.toHaveBeenCalled();
+    media.dispatchEvent(new Event("sourceopen"));
+    expect(socket.send).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({ type: "mse", value: "avc1.640029,mp4a.40.2" }),
+    );
+    socket.message('{"type":"mse","value":"video/mp4"}');
+    const segment = new ArrayBuffer(8);
+    socket.message(segment);
+    expect(media.buffer.appendBuffer).toHaveBeenCalledWith(segment);
+
+    video!.dispatchEvent(new Event("loadeddata"));
+    const connection = await ready;
+    expect(connection.transport).toBe("mse");
+    connection.close();
+    expect(video?.srcObject).toBeNull();
+    expect(socket.close).toHaveBeenCalledOnce();
+  });
+
   it("fails a stalled decoder before queued media can grow without bound", async () => {
     const onFailure = vi.fn();
     let video: HTMLVideoElement | undefined;

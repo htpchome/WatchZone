@@ -13,8 +13,16 @@ import type {
 const CONNECT_TIMEOUT_MS = 15_000;
 const MAX_PENDING_MEDIA_BYTES = 16 * 1024 * 1024;
 const SIGNED_PATH_SECONDS = 60;
-const CODECS =
-  "avc1.640029,avc1.64002A,avc1.640033,hvc1.1.6.L153.B0,mp4a.40.2,mp4a.40.5,flac,opus";
+const CODECS = [
+  "avc1.640029",
+  "avc1.64002A",
+  "avc1.640033",
+  "hvc1.1.6.L153.B0",
+  "mp4a.40.2",
+  "mp4a.40.5",
+  "flac",
+  "opus",
+];
 
 function websocketUrl(api: HomeAssistantApi, path: string): string {
   const url = new URL(api.resolveUrl(path), window.location.href);
@@ -32,7 +40,18 @@ export async function createFrigateMseConnection(
   options: MediaConnectionOptions,
   source: FrigateGo2RtcLiveSourceDescriptor,
 ): Promise<MediaConnection> {
-  if (!("MediaSource" in window)) throw new Error("MSE is unavailable");
+  const ManagedMediaSource = (
+    window as Window & { ManagedMediaSource?: typeof MediaSource }
+  ).ManagedMediaSource;
+  const useManagedSource = !window.MediaSource;
+  const MediaSourceClass = window.MediaSource ?? ManagedMediaSource;
+  if (!MediaSourceClass) throw new Error("MSE is unavailable");
+  const codecs = useManagedSource
+    ? CODECS.filter((codec) =>
+        MediaSourceClass.isTypeSupported(`video/mp4; codecs="${codec}"`),
+      ).join(",")
+    : CODECS.join(",");
+  if (!codecs) throw new Error("No supported Frigate MSE codecs");
   const proxyPath = `/api/frigate/${encodeURIComponent(
     source.frigate_instance_id,
   )}/go2rtc/ws/api/ws?src=${encodeURIComponent(source.stream_name)}`;
@@ -48,10 +67,10 @@ export async function createFrigateMseConnection(
   video.autoplay = true;
   video.playsInline = true;
   setMediaElementMuted(video, options.initialMuted);
-  const mediaSource = new MediaSource();
-  const objectUrl = URL.createObjectURL(mediaSource);
-  video.src = objectUrl;
-  options.onVideo?.(video);
+  const mediaSource = new MediaSourceClass();
+  const objectUrl = useManagedSource
+    ? undefined
+    : URL.createObjectURL(mediaSource);
 
   const socket = new WebSocket(websocketUrl(api, signed.path));
   socket.binaryType = "arraybuffer";
@@ -145,7 +164,7 @@ export async function createFrigateMseConnection(
 
   const start = (): void => {
     if (mediaOpen && socketOpen)
-      socket.send(JSON.stringify({ type: "mse", value: CODECS }));
+      socket.send(JSON.stringify({ type: "mse", value: codecs }));
   };
   const handleAbort = (): void => {
     rejectStartup(new DOMException("Connection cancelled", "AbortError"));
@@ -222,9 +241,10 @@ export async function createFrigateMseConnection(
     pendingBytes = 0;
     socket.close();
     video.pause();
+    if (useManagedSource) video.srcObject = null;
     video.removeAttribute("src");
     video.load();
-    URL.revokeObjectURL(objectUrl);
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
     video.remove();
   };
 
@@ -247,6 +267,14 @@ export async function createFrigateMseConnection(
   });
 
   try {
+    if (objectUrl) {
+      video.src = objectUrl;
+    } else {
+      // A Frigate MSE socket has no receiver-loadable URL for this element.
+      video.disableRemotePlayback = true;
+      video.srcObject = mediaSource;
+    }
+    options.onVideo?.(video);
     await ready;
   } catch (error) {
     cleanup();
