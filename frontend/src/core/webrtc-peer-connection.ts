@@ -118,29 +118,17 @@ function abortError(): DOMException {
   return new DOMException("Connection cancelled", "AbortError");
 }
 
-/** Keep the browser's candidate placement and trickle anything it has not serialized. */
-function signalingOffer(
-  peer: RTCPeerConnection,
-  offer: RTCSessionDescriptionInit,
-  pendingCandidates: RTCIceCandidateInit[],
+function appendIceCandidates(
+  offer: string,
+  candidates: readonly RTCIceCandidateInit[],
 ): string {
-  const sdp = peer.localDescription?.sdp ?? offer.sdp ?? "";
-  if (pendingCandidates.length) {
-    const media = sdp
-      .split(/^m=/mu)
-      .slice(1)
-      .map((section) => new Set(section.split(/\r?\n/u)));
-    for (let index = pendingCandidates.length - 1; index >= 0; index--) {
-      const candidate = pendingCandidates[index]!;
-      const section =
-        candidate.sdpMid == null
-          ? media[candidate.sdpMLineIndex ?? -1]
-          : media.find((lines) => lines.has(`a=mid:${candidate.sdpMid}`));
-      if (section?.has(`a=${candidate.candidate}`))
-        pendingCandidates.splice(index, 1);
-    }
-  }
-  return sdp;
+  const candidateLines = candidates
+    .map((candidate) => candidate.candidate?.trim())
+    .filter((candidate): candidate is string => Boolean(candidate))
+    .map((candidate) => `a=${candidate}\r\n`)
+    .join("");
+  if (!candidateLines) return offer;
+  return `${offer}${offer.endsWith("\r\n") ? "" : "\r\n"}${candidateLines}`;
 }
 
 /** Return whether a remote SDP answer accepts browser-to-camera audio. */
@@ -416,11 +404,17 @@ export async function createWebRtcPeerConnection(
           rejectPending?.(abortError());
           return;
         }
-        const localOffer = signalingOffer(peer, offer, localCandidates);
+        const offerWithCandidates = appendIceCandidates(
+          offer.sdp ?? "",
+          localCandidates.splice(0),
+        );
         timing.mark("signaling_started");
-        unsubscribe = await signaling.subscribe(localOffer, (event) => {
-          void handleSignalingEvent(event);
-        });
+        unsubscribe = await signaling.subscribe(
+          offerWithCandidates,
+          (event) => {
+            void handleSignalingEvent(event);
+          },
+        );
         if (closed) {
           unsubscribe();
           unsubscribe = undefined;
@@ -595,9 +589,12 @@ export function createWebRtcTalkPeerConnection(
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
         if (closed) return;
-        const localOffer = signalingOffer(peer, offer, localCandidates);
+        const offerWithCandidates = appendIceCandidates(
+          offer.sdp ?? "",
+          localCandidates.splice(0),
+        );
         unsubscribe = await options.signaling.subscribe(
-          localOffer,
+          offerWithCandidates,
           (event) => void handleEvent(event),
         );
         if (closed) unsubscribe();

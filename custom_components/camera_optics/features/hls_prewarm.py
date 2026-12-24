@@ -407,10 +407,11 @@ class HlsPrewarmService:
 
             if worker is not None:
                 await self._async_stop_relay(worker)
+            # Preserve RTP timing when packets arrive in bursts at the relay.
             stream = create_stream(
                 self._hass,
                 source,
-                options={"rtsp_transport": "tcp", "use_wallclock_as_timestamps": True},
+                options={"rtsp_transport": "tcp"},
                 dynamic_stream_settings=DynamicStreamSettings(),
                 stream_label=entity_id,
             )

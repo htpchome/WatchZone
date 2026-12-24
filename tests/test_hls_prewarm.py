@@ -73,6 +73,40 @@ async def test_selected_cameras_warm_sequentially_and_restore(
     second.stream.remove_provider.assert_awaited_once()
 
 
+async def test_relay_playback_reuses_prewarm_and_preserves_rtp_timing(
+    hass: HomeAssistant,
+) -> None:
+    """Both HLS paths use one relay worker with the original packet timing."""
+    hass.state = CoreState.running
+    camera = _camera()
+    worker = _camera().stream
+    worker.available = True
+    worker.pyav_options = {}
+    worker.stop = AsyncMock()
+    worker.endpoint_url = Mock(return_value="/api/hls/test/master_playlist.m3u8")
+    source = "rtsp://127.0.0.1:18554/test"
+    prepare_source = AsyncMock(return_value=source)
+    service = HlsPrewarmService(hass, prepare_relay_source=prepare_source)
+
+    with (
+        patch.object(service, "_camera", return_value=camera),
+        patch(
+            "homeassistant.components.stream.create_stream", return_value=worker
+        ) as create_stream,
+    ):
+        await service.async_setup(["camera.test"])
+        await hass.async_block_till_done()
+        url = await service.async_endpoint("camera.test")
+
+    assert url == "/api/hls/test/master_playlist.m3u8"
+    create_stream.assert_called_once()
+    assert create_stream.call_args.args == (hass, source)
+    assert create_stream.call_args.kwargs["options"] == {"rtsp_transport": "tcp"}
+    prepare_source.assert_awaited_once_with(camera)
+    camera.async_create_stream.assert_not_awaited()
+    await service.async_close()
+
+
 async def test_ready_requires_fresh_media_and_missing_output_recovers(
     hass: HomeAssistant,
 ) -> None:
