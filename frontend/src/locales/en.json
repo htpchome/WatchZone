@@ -247,7 +247,6 @@
   "editor.options_controls": "Options and Controls",
   "editor.low_latency_hls_description": "Reduce live delay when HLS supports it.",
   "editor.camera_switcher_overlay_description": "Show the camera picker over live video.",
-  "editor.use_theme_video_background_description": "Use the theme background around video.",
   "editor.low_latency_hls": "Low-Latency HLS",
   "editor.start_unmuted_pc_tablet": "Start Camera Unmuted on PC/Tablet",
   "editor.start_unmuted_phone": "Start Camera Unmuted on Mobile Phone",

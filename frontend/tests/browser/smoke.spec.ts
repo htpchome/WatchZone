@@ -13729,6 +13729,18 @@ test("editor uses exclusive accordions and shared draft status", async ({
     "aria-label",
     "Use Theme for Video Background",
   );
+  const liveToggles = liveMedia.locator(".live-settings-toggles ha-switch");
+  await expect(liveToggles.first()).toHaveAttribute(
+    "data-config-key",
+    "use_theme_video_background",
+  );
+  await expect(liveToggles.nth(1)).toHaveAttribute(
+    "data-config-key",
+    "camera_switcher_overlay",
+  );
+  await expect(videoBackground).toContainText(
+    "Use the theme background around video instead of a blurred background.",
+  );
   await reviews.locator("summary").click();
   const reviewHistory = reviews.locator("wzc-number-stepper");
   await expect(reviewHistory).toHaveCount(1);
@@ -13907,6 +13919,9 @@ test("editor uses exclusive accordions and shared draft status", async ({
   const snapshotFrequency = selectionBars.last().getByRole("radiogroup", {
     name: "Snapshot Update Frequency",
   });
+  await expect(
+    liveMedia.getByText("Applies to snapshot-only cameras.", { exact: true }),
+  ).toBeVisible();
   await expect(snapshotFrequency.getByRole("radio")).toHaveText([
     "1s",
     "2s",

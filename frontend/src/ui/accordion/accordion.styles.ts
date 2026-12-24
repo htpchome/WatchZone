@@ -78,7 +78,7 @@ export const accordionItemStyles = css`
     overflow-wrap: anywhere;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
-    font-weight: var(--wzc-font-weight-regular);
+    font-weight: initial;
   }
 
   .summary-text {
@@ -87,7 +87,7 @@ export const accordionItemStyles = css`
     max-inline-size: 45%;
     color: var(--wzc-color-text-2);
     font-size: var(--wzc-font-size-small);
-    font-weight: var(--wzc-font-weight-regular);
+    font-weight: initial;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

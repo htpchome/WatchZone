@@ -1,0 +1,9 @@
+{
+  "editor.preview_grid_columns": "Default Grid Columns",
+  "editor.preview_grid_columns_phone": "Mobile Phone",
+  "editor.preview_grid_columns_standard": "PC and Tablet",
+  "editor.preview_grid_columns_limited": "This Sections layout limits the PC and Tablet picker to {max} columns.",
+  "editor.live_snapshot_interval_description": "Applies to snapshot-only cameras.",
+  "editor.use_theme_video_background_description": "Use the theme background around video.",
+  "editor.use_theme_video_background_blur_description": "Use the theme background around video instead of a blurred background."
+}

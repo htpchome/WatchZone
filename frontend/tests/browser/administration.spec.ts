@@ -102,6 +102,8 @@ test("recorded media folders use the Media Browser and save either quality", asy
   );
   await expect(first).toContainText("Camera 0");
   await expect(first).toContainText("camera.c0");
+  await expect(first.locator(".subtitle")).toHaveCSS("font-weight", "400");
+  await expect(first.locator(".summary-text")).toHaveCSS("font-weight", "400");
   await expect(firstItem.locator("details")).not.toHaveAttribute("open", "");
   await expect(second).toBeVisible();
   await first.click();

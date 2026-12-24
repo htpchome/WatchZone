@@ -32,7 +32,7 @@ import {
   localizeAdditionalCatalog,
   type LocalizeFunction,
 } from "../core/localization";
-import previewGridEnglish from "../locales/editor/preview-grid-en.json";
+import settingsEnglish from "../locales/editor/settings-en.json";
 import type {
   SegmentedControlOption,
   SegmentedControlValueDetail,
@@ -175,13 +175,24 @@ function renderBooleanOption(
   </div>`;
 }
 
-function renderVideoBackgroundOption(options: CommonSectionOptions) {
+function renderVideoBackgroundOption(
+  options: CommonSectionOptions,
+  replacesBlur = false,
+) {
+  const settingsText = localizeAdditionalCatalog(
+    settingsEnglish,
+    options.hass?.locale?.language ?? options.hass?.language,
+  );
   return renderBooleanOption(
     options,
     "use_theme_video_background",
     options.localize("editor.use_theme_video_background"),
     options.config?.use_theme_video_background === true,
-    options.localize("editor.use_theme_video_background_description"),
+    settingsText(
+      replacesBlur
+        ? "editor.use_theme_video_background_blur_description"
+        : "editor.use_theme_video_background_description",
+    ),
   );
 }
 
@@ -303,7 +314,7 @@ export function renderPreviewPageSettings(options: PreviewPageSettingsOptions) {
     ? PREVIEW_GRID_NARROW_MAX_COLUMNS
     : PREVIEW_GRID_MAX_COLUMNS;
   const gridText = localizeAdditionalCatalog(
-    previewGridEnglish,
+    settingsEnglish,
     options.hass?.locale?.language ?? options.hass?.language,
   );
   const groupOptions = options.groups.map((group) => ({
@@ -584,6 +595,10 @@ export function renderLiveMediaPlayerSettings(
   options: LiveMediaPlayerSettingsOptions,
 ) {
   const { config, localize } = options;
+  const settingsText = localizeAdditionalCatalog(
+    settingsEnglish,
+    options.hass?.locale?.language ?? options.hass?.language,
+  );
   const ptzOptions: readonly SegmentedControlOption[] = [
     { label: localize("editor.ptz_overlay_none"), value: "none" },
     { label: localize("editor.ptz_overlay_overlay"), value: "overlay" },
@@ -658,6 +673,7 @@ export function renderLiveMediaPlayerSettings(
       ></wzc-segmented-control>
     </div>
     <div class="divided-settings-list live-settings-toggles">
+      ${renderVideoBackgroundOption(options, true)}
       ${renderBooleanOption(
         options,
         "camera_switcher_overlay",
@@ -689,7 +705,6 @@ export function renderLiveMediaPlayerSettings(
             )
           : null
       }
-      ${renderVideoBackgroundOption(options)}
     </div>
     ${renderSegmentedSetting(
       "live-snapshot-interval",
@@ -706,6 +721,7 @@ export function renderLiveMediaPlayerSettings(
         label: localize("editor.slide_advance_seconds", { seconds }),
         value: String(seconds),
       })),
+      settingsText("editor.live_snapshot_interval_description"),
     )}
   `;
 }
