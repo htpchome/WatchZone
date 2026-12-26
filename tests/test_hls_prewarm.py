@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.camera_optics.const import MAX_HLS_PREWARM_CAMERAS
 from custom_components.camera_optics.features.hls_prewarm import HlsPrewarmService
+from custom_components.camera_optics.providers.live import LiveRelaySource
 
 
 def _camera(
@@ -21,7 +22,7 @@ def _camera(
     entity_id: str = "camera.test",
 ) -> SimpleNamespace:
     settings = SimpleNamespace(preload_stream=original_preload)
-    output = SimpleNamespace(idle=True, last_segment=None)
+    output = SimpleNamespace(idle=True, last_segment=None, idle_timer=Mock())
     outputs: dict[str, SimpleNamespace] = {}
 
     def add_provider(name: str) -> SimpleNamespace:
@@ -85,7 +86,8 @@ async def test_relay_playback_reuses_prewarm_and_preserves_rtp_timing(
     worker.stop = AsyncMock()
     worker.endpoint_url = Mock(return_value="/api/hls/test/master_playlist.m3u8")
     source = "rtsp://127.0.0.1:18554/test"
-    prepare_source = AsyncMock(return_value=source)
+    release = Mock()
+    prepare_source = AsyncMock(return_value=LiveRelaySource(source, release))
     service = HlsPrewarmService(hass, prepare_relay_source=prepare_source)
 
     with (
@@ -104,6 +106,95 @@ async def test_relay_playback_reuses_prewarm_and_preserves_rtp_timing(
     assert create_stream.call_args.kwargs["options"] == {"rtsp_transport": "tcp"}
     prepare_source.assert_awaited_once_with(camera)
     camera.async_create_stream.assert_not_awaited()
+    release.assert_not_called()
+    await service.async_close()
+    release.assert_called_once()
+
+
+async def test_replacement_worker_preserves_old_playlist_until_idle(
+    hass: HomeAssistant,
+) -> None:
+    hass.state = CoreState.running
+    old_camera, new_camera = _camera(), _camera()
+    old_worker, new_worker = _camera().stream, _camera().stream
+    for name, worker in (("old", old_worker), ("new", new_worker)):
+        worker.available = True
+        worker.pyav_options = {}
+        worker.stop = AsyncMock()
+        worker.endpoint_url = Mock(return_value=f"/api/hls/{name}/playlist.m3u8")
+
+    def assert_stopped() -> None:
+        old_worker.stop.assert_awaited_once()
+
+    old_release, new_release = Mock(side_effect=assert_stopped), Mock()
+    prepare_source = AsyncMock(
+        side_effect=[
+            LiveRelaySource("rtsp://127.0.0.1/old", old_release),
+            LiveRelaySource("rtsp://127.0.0.1/new", new_release),
+        ]
+    )
+    service = HlsPrewarmService(hass, prepare_relay_source=prepare_source)
+    entity_id = "camera.test"
+
+    with (
+        patch.object(service, "_camera", return_value=old_camera) as resolve,
+        patch(
+            "homeassistant.components.stream.create_stream",
+            side_effect=[old_worker, new_worker],
+        ),
+    ):
+        await service.async_setup([entity_id])
+        await hass.async_block_till_done()
+        assert await service.async_endpoint(entity_id) == "/api/hls/old/playlist.m3u8"
+        old_worker.outputs()["hls"].idle = False
+
+        resolve.return_value = new_camera
+        service._handle_interval(dt_util.utcnow())  # noqa: SLF001
+        await hass.async_block_till_done()
+        assert await service.async_endpoint(entity_id) == "/api/hls/new/playlist.m3u8"
+        assert not old_worker.dynamic_stream_settings.preload_stream
+        assert new_worker.dynamic_stream_settings.preload_stream
+        old_worker.stop.assert_not_awaited()
+        old_release.assert_not_called()
+
+        old_worker.outputs().clear()  # HA expires the last viewer's output.
+        service._handle_interval(dt_util.utcnow())  # noqa: SLF001
+        await hass.async_block_till_done()
+        old_release.assert_called_once()
+        new_release.assert_not_called()
+
+    await service.async_close()
+    new_release.assert_called_once()
+
+
+async def test_on_demand_relay_releases_after_ha_expires_output(
+    hass: HomeAssistant,
+) -> None:
+    hass.state = CoreState.running
+    camera = _camera()
+    worker = _camera().stream
+    worker.pyav_options = {}
+    worker.stop = AsyncMock()
+    worker.endpoint_url = Mock(return_value="/api/hls/test/playlist.m3u8")
+    release = Mock()
+    source = LiveRelaySource("rtsp://127.0.0.1/test", release)
+    service = HlsPrewarmService(
+        hass, prepare_relay_source=AsyncMock(return_value=source)
+    )
+    with (
+        patch.object(service, "_camera", return_value=camera),
+        patch("homeassistant.components.stream.create_stream", return_value=worker),
+    ):
+        await service.async_setup([])
+        await service.async_endpoint("camera.test")
+        worker.outputs()["hls"].idle_timer.start.assert_called_once()
+        assert service._interval_unsub is not None  # noqa: SLF001
+        worker.outputs().clear()
+        service._handle_interval(dt_util.utcnow())  # noqa: SLF001
+        await hass.async_block_till_done()
+        worker.stop.assert_awaited_once()
+        release.assert_called_once()
+        assert service._interval_unsub is None  # noqa: SLF001
     await service.async_close()
 
 

@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections import deque
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from secrets import token_hex
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
@@ -18,12 +18,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.importlib import async_import_module
 
 from ...const import DOMAIN
+from ..live import LiveRelaySource
 from .relay_input import RTSP_PRODUCER_TIMEOUT, CameraInputSlot, CameraRelayInput
 
 _SIGNALING_TIMEOUT = 8
 _LOOPBACK_RTSP = "rtsp://127.0.0.1:18554"
 _MANAGED_WEBRTC_TCP_PORT = 18555
 _MAX_MANAGED_INPUTS = 128
+_RELAY_IDLE_GRACE = 15
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
@@ -34,7 +36,7 @@ if TYPE_CHECKING:
     from ..live import SendLiveSignalingEvent
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class _ManagedStream:
     provider: Any
     name: str
@@ -43,6 +45,10 @@ class _ManagedStream:
     producer_url: str
     input: CameraRelayInput
     backchannel: bool = False
+    device_id: str | None = None
+    consumers: int = 0
+    idle_since: float = 0
+    retiring: bool = False
 
     @property
     def rtsp_url(self) -> str:
@@ -118,11 +124,13 @@ class _SignalingSession:
         send_event: SendLiveSignalingEvent,
         *,
         candidates: Sequence[str] = (),
+        release: Callable[[], None] | None = None,
     ) -> None:
         self._camera = camera
         self._relay = relay
         self._send_event = send_event
         self._candidates = tuple(candidates)
+        self._release = release
         self._socket: Any = None
         self._socket_lock = asyncio.Lock()
         self._closed = False
@@ -216,9 +224,14 @@ class _SignalingSession:
         self._pending_candidates.clear()
         # The client can finish opening its socket after close starts.
         async with self._socket_lock:
-            if self._socket is not None:
-                socket, self._socket = self._socket, None
-                await socket.close()
+            try:
+                if self._socket is not None:
+                    socket, self._socket = self._socket, None
+                    await socket.close()
+            finally:
+                if self._release is not None:
+                    release, self._release = self._release, None
+                    release()
 
 
 class HomeAssistantLiveRelay:
@@ -245,18 +258,35 @@ class HomeAssistantLiveRelay:
         self._port: int | None = None
         self._lock = asyncio.Lock()
         self._closed = False
+        self._retire_timer: asyncio.TimerHandle | None = None
+        self._retire_task: asyncio.Task[None] | None = None
 
     async def _async_get_stream(self, camera: Camera) -> _ManagedStream | None:
         if self._closed:
             raise HomeAssistantError("The shared camera relay is shutting down")
         async with self._resolve_locks.setdefault(camera, asyncio.Lock()):
+            if self._closed:
+                raise HomeAssistantError("The shared camera relay is shutting down")
             stream = self._resolved.get(camera)
-            if stream is None or stream.provider is not camera.webrtc_provider:
+            # No await between the retirement check and taking a reference.
+            if (
+                stream is not None
+                and not stream.retiring
+                and stream.provider is camera.webrtc_provider
+            ):
+                stream.consumers += 1
+            else:
                 stream = await self._async_resolve_stream(camera)
                 if stream is None:
                     return None
                 self._resolved[camera] = stream
-            await stream.async_ensure_registered()
+            try:
+                await stream.async_ensure_registered()
+                if self._closed:
+                    raise HomeAssistantError("The shared camera relay is shutting down")
+            except BaseException:
+                self._release_stream(stream)
+                raise
             return stream
 
     async def _async_resolve_stream(self, camera: Camera) -> _ManagedStream | None:
@@ -322,9 +352,10 @@ class HomeAssistantLiveRelay:
                     )
                 name = f"{DOMAIN}_{token_hex(16)}"
                 entry = camera.registry_entry
+                device_id = entry.device_id if entry is not None else None
                 slot = (
-                    self._camera_slots.setdefault(entry.device_id, CameraInputSlot())
-                    if entry is not None and entry.device_id is not None
+                    self._camera_slots.setdefault(device_id, CameraInputSlot())
+                    if device_id is not None
                     else None
                 )
                 reolink_rtsp = (
@@ -361,11 +392,12 @@ class HomeAssistantLiveRelay:
                     producer_url,
                     camera_input,
                     backchannel,
+                    device_id,
                 )
             elif stream.provider is not provider:
-                stream = self._streams[url] = replace(
-                    stream, provider=provider, signaling=signaling
-                )
+                stream.provider = provider
+                stream.signaling = signaling
+            stream.consumers += 1
         return stream
 
     async def _async_input_url(
@@ -420,33 +452,124 @@ class HomeAssistantLiveRelay:
             return await camera_input.async_rtsp(request, allow_handoff=backchannel)
         return await camera_input.async_flv(request)
 
-    async def async_prepare_source(self, camera: Camera) -> str | None:
-        """Return the registered loopback input shared with WebRTC."""
+    async def async_prepare_source(self, camera: Camera) -> LiveRelaySource | None:
+        """Retain the registered loopback input for an HLS worker."""
         relay = await self._async_get_stream(camera)
-        return relay.rtsp_url if relay is not None else None
+        return (
+            LiveRelaySource(relay.rtsp_url, self._release_callback(relay))
+            if relay is not None
+            else None
+        )
 
     async def async_prepare_signaling(
         self, camera: Camera, send_event: SendLiveSignalingEvent, talk: bool = False
     ) -> _SignalingSession | None:
         """Share the source without opening a camera socket per viewer."""
         relay = await self._async_get_stream(camera)
-        if talk and relay is not None and not relay.backchannel:
+        if relay is None:
+            return None
+        if talk and not relay.backchannel:
+            self._release_stream(relay)
             raise HomeAssistantError(
                 "The shared camera input does not support two-way audio"
             )
-        if relay is None:
-            return None
-        return _SignalingSession(
-            camera,
-            relay,
-            send_event,
-            candidates=self._get_candidates() if self._get_candidates else (),
-        )
+        try:
+            return _SignalingSession(
+                camera,
+                relay,
+                send_event,
+                candidates=self._get_candidates() if self._get_candidates else (),
+                release=self._release_callback(relay),
+            )
+        except BaseException:
+            self._release_stream(relay)
+            raise
+
+    def _release_callback(self, stream: _ManagedStream) -> Callable[[], None]:
+        released = False
+
+        def release() -> None:
+            nonlocal released
+            if not released:
+                released = True
+                self._release_stream(stream)
+
+        return release
+
+    def _release_stream(self, stream: _ManagedStream) -> None:
+        stream.consumers -= 1
+        if stream.consumers == 0 and not self._closed:
+            stream.idle_since = self._hass.loop.time()
+            self._schedule_retirement()
+
+    def _schedule_retirement(self) -> None:
+        if self._retire_timer is None and not self._closed:
+            self._retire_timer = self._hass.loop.call_later(
+                _RELAY_IDLE_GRACE, self._start_retirement
+            )
+
+    def _start_retirement(self) -> None:
+        self._retire_timer = None
+        if not self._closed and self._retire_task is None:
+            self._retire_task = self._hass.async_create_task(
+                self._async_retire_idle(), f"{DOMAIN} retire idle camera relays"
+            )
+
+    async def _async_retire_idle(self) -> None:
+        try:
+            for url, stream in tuple(self._streams.items()):
+                async with self._lock:
+                    if self._closed:
+                        return
+                    if stream.consumers or (
+                        self._hass.loop.time() - stream.idle_since < _RELAY_IDLE_GRACE
+                    ):
+                        continue
+                    stream.retiring = True
+                    try:
+                        if not await self._async_remove_alias(stream):
+                            continue
+                        await stream.input.async_close()
+                        self._routes.pop(stream.name, None)
+                        del self._streams[url]
+                        for camera, cached in list(self._resolved.items()):
+                            if cached is stream:
+                                del self._resolved[camera]
+                        if stream.device_id is not None and not any(
+                            remaining.device_id == stream.device_id
+                            for remaining in self._streams.values()
+                        ):
+                            self._camera_slots.pop(stream.device_id, None)
+                    finally:
+                        stream.retiring = False
+        finally:
+            self._retire_task = None
+            if any(stream.consumers == 0 for stream in self._streams.values()):
+                self._schedule_retirement()
+
+    async def _async_remove_alias(self, stream: _ManagedStream) -> bool:
+        async with stream.lock:
+            try:
+                async with asyncio.timeout(_SIGNALING_TIMEOUT):
+                    async with stream.provider._session.delete(
+                        urljoin(stream.provider._url, "api/streams"),
+                        params={"src": stream.name},
+                    ) as response:
+                        status: int = response.status
+                        return 200 <= status < 300 or status == 404
+            except Exception:
+                # The managed service may be restarting. Retry idle cleanup later.
+                return False
 
     async def async_close(self) -> None:
         """Close all owned inputs before unloading their private aliases."""
+        self._closed = True
+        if self._retire_timer is not None:
+            self._retire_timer.cancel()
+            self._retire_timer = None
+        if self._retire_task is not None:
+            await self._retire_task
         async with self._lock:
-            self._closed = True
             streams = tuple(self._streams.values())
             self._streams.clear()
             self._routes.clear()
@@ -456,17 +579,7 @@ class HomeAssistantLiveRelay:
         if self._runner is not None:
             await self._runner.cleanup()
         for stream in streams:
-            async with stream.lock:
-                try:
-                    async with asyncio.timeout(_SIGNALING_TIMEOUT):
-                        async with stream.provider._session.delete(
-                            urljoin(stream.provider._url, "api/streams"),
-                            params={"src": stream.name},
-                        ):
-                            pass
-                except Exception:
-                    # HA may have already stopped its managed go2rtc process.
-                    continue
+            await self._async_remove_alias(stream)
 
 
 def _supported_input(url: SplitResult) -> bool:

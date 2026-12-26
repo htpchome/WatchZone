@@ -2,12 +2,83 @@
 
 import asyncio
 from contextlib import suppress
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 from urllib.parse import urlsplit
 
 import pytest
 from aiohttp import ClientSession, WSServerHandshakeError, web
+from homeassistant.core import HomeAssistant
 
-from custom_components.camera_optics.providers.home_assistant import relay_input
+from custom_components.camera_optics.providers.home_assistant import (
+    managed_live,
+    relay_input,
+)
+
+
+async def test_relay_retires_old_alias_after_last_consumer(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shared alias survives separate release of live, talk, and HLS."""
+    delete = Mock()
+    response = delete.return_value.__aenter__ = AsyncMock(
+        side_effect=[
+            SimpleNamespace(status=503),
+            SimpleNamespace(status=200),
+            SimpleNamespace(status=200),
+        ]
+    )
+    delete.return_value.__aexit__ = AsyncMock()
+    provider = SimpleNamespace(
+        _url="http://localhost/",
+        _session=SimpleNamespace(delete=delete),
+        _rest_client=SimpleNamespace(
+            streams=SimpleNamespace(list=AsyncMock(return_value=["old", "new"]))
+        ),
+    )
+    relay = managed_live.HomeAssistantLiveRelay(hass)
+
+    def add_input(name: str) -> tuple[Mock, Mock]:
+        camera = Mock(webrtc_provider=provider, entity_id="camera.test")
+        url = urlsplit(f"rtsp://camera.test/{name}")
+        camera_input = Mock(async_close=AsyncMock())
+        stream = managed_live._ManagedStream(  # noqa: SLF001
+            provider, name, asyncio.Lock(), Mock(), url.geturl(), camera_input, True
+        )
+        relay._streams[url] = stream  # noqa: SLF001
+        relay._resolved[camera] = stream  # noqa: SLF001
+        return camera, camera_input
+
+    old, old_input = add_input("old")
+    hls = await relay.async_prepare_source(old)
+    live = await relay.async_prepare_signaling(old, Mock())
+    talk = await relay.async_prepare_signaling(old, Mock(), talk=True)
+    assert hls is not None and live is not None and talk is not None
+    new, new_input = add_input("new")
+    replacement = await relay.async_prepare_source(new)
+    assert replacement is not None and hls.url != replacement.url
+
+    await live.async_close()
+    await talk.async_close()
+    await talk.async_close()
+    await relay._async_retire_idle()  # noqa: SLF001
+    delete.assert_not_called()
+    hls.release()
+    hls.release()
+    monkeypatch.setattr(managed_live, "_RELAY_IDLE_GRACE", 0)
+    await relay._async_retire_idle()  # noqa: SLF001
+    old_input.async_close.assert_not_awaited()
+    await relay._async_retire_idle()  # noqa: SLF001
+    old_input.async_close.assert_awaited_once()
+    new_input.async_close.assert_not_awaited()
+    assert [call.kwargs["params"]["src"] for call in delete.call_args_list] == [
+        "old",
+        "old",
+    ]
+    assert response.await_count == 2
+    replacement.release()
+    await relay.async_close()
+    new_input.async_close.assert_awaited_once()
 
 
 @pytest.mark.enable_socket
@@ -386,6 +457,7 @@ async def test_shared_relay_trickles_configured_tcp_candidate(
     socket = Mock(send=AsyncMock(), close=AsyncMock())
     stream = Mock(
         backchannel=True,
+        consumers=2,
         signaling=SimpleNamespace(
             Go2RtcWsClient=Mock(return_value=socket),
             WebRTCOffer=Mock(),

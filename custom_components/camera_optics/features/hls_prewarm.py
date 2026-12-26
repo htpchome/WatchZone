@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from ..backend_log import BackendDiagnosticLog
 from ..const import MAX_HLS_PREWARM_CAMERAS, NAME
+from ..providers.live import LiveRelaySource
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
@@ -79,7 +80,7 @@ class _Stream(Protocol):
         """Start the shared camera stream worker."""
 
 
-type PrepareRelaySource = Callable[[Camera], Awaitable[str | None]]
+type PrepareRelaySource = Callable[[Camera], Awaitable[LiveRelaySource | None]]
 
 
 class _Camera(Protocol):
@@ -95,6 +96,13 @@ class _Camera(Protocol):
 class _ManagedStream:
     original_preload: bool
     stream: _Stream
+
+
+@dataclass(slots=True)
+class _RelayWorker:
+    stream: Stream
+    camera: _Camera
+    source: LiveRelaySource
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,9 +143,9 @@ class HlsPrewarmService:
         self._diagnostics = diagnostics
         self._hass = hass
         self._prepare_relay_source = prepare_relay_source
-        self._relay_workers: dict[str, Stream] = {}
+        self._relay_workers: dict[str, _RelayWorker] = {}
         self._relay_locks: dict[str, asyncio.Lock] = {}
-        self._relay_cameras: dict[str, _Camera] = {}
+        self._draining_workers: dict[str, list[_RelayWorker]] = {}
         self._selected: tuple[str, ...] = ()
         self._managed: dict[str, _ManagedStream] = {}
         self._states: dict[str, str] = {}
@@ -174,7 +182,8 @@ class HlsPrewarmService:
         await self._cancel_reconcile()
         self._sync_interval()
         for entity_id in removed:
-            await self._async_release(entity_id)
+            async with self._relay_locks.setdefault(entity_id, asyncio.Lock()):
+                await self._async_release(entity_id)
             self._states.pop(entity_id, None)
             self._failure_reported.discard(entity_id)
         if self._hass.state is CoreState.running:
@@ -211,13 +220,16 @@ class HlsPrewarmService:
             self._interval_unsub()
             self._interval_unsub = None
         await self._cancel_reconcile()
-        for entity_id in tuple(self._managed):
-            await self._async_release(entity_id)
-        for entity_id, stream in tuple(self._relay_workers.items()):
-            async with self._relay_locks[entity_id]:
-                await self._async_stop_relay(stream)
+        for entity_id, lock in tuple(self._relay_locks.items()):
+            async with lock:
+                await self._async_release(entity_id)
+                workers = self._draining_workers.get(entity_id, [])
+                if (worker := self._relay_workers.get(entity_id)) is not None:
+                    workers = [*workers, worker]
+                for worker in workers:
+                    await self._async_stop_relay(worker)
         self._relay_workers.clear()
-        self._relay_cameras.clear()
+        self._draining_workers.clear()
         self._relay_locks.clear()
         self._states.clear()
         self._failure_reported.clear()
@@ -243,14 +255,17 @@ class HlsPrewarmService:
 
     @callback
     def _sync_interval(self) -> None:
-        if self._selected and self._interval_unsub is None:
+        needs_interval = bool(
+            self._selected or self._relay_workers or self._draining_workers
+        )
+        if needs_interval and self._interval_unsub is None:
             self._interval_unsub = async_track_time_interval(
                 self._hass,
                 self._handle_interval,
                 _RECONCILE_INTERVAL,
                 cancel_on_shutdown=True,
             )
-        elif not self._selected and self._interval_unsub is not None:
+        elif not needs_interval and self._interval_unsub is not None:
             self._interval_unsub()
             self._interval_unsub = None
 
@@ -292,51 +307,55 @@ class HlsPrewarmService:
     async def _async_reconcile(self) -> None:
         """Warm selected cameras sequentially in explicit user order."""
         try:
+            await self._async_collect_relay_workers()
             for entity_id in self._selected:
                 if self._closed:
                     return
-                try:
-                    camera = self._camera(entity_id)
-                    managed = self._managed.get(entity_id)
-                    worker = self._relay_workers.get(entity_id)
-                    # Let HA retry while its output still exists. Re-arm a
-                    # discarded output or a replacement camera's stream.
-                    if managed is not None and (
-                        (
-                            camera.stream is not managed.stream
-                            and (
-                                cast(_Stream | None, worker) is not managed.stream
-                                or self._relay_cameras.get(entity_id) is not camera
+                async with self._relay_locks.setdefault(entity_id, asyncio.Lock()):
+                    try:
+                        camera = self._camera(entity_id)
+                        managed = self._managed.get(entity_id)
+                        worker = self._relay_workers.get(entity_id)
+                        # Let HA retry while its output still exists. Re-arm a
+                        # discarded output or a replacement camera's stream.
+                        if managed is not None and (
+                            (
+                                camera.stream is not managed.stream
+                                and (
+                                    worker is None
+                                    or cast(_Stream, worker.stream)
+                                    is not managed.stream
+                                    or worker.camera is not camera
+                                )
                             )
-                        )
-                        or _HLS_PROVIDER not in managed.stream.outputs()
-                    ):
+                            or _HLS_PROVIDER not in managed.stream.outputs()
+                        ):
+                            await self._async_release(entity_id)
+                            managed = None
+                        if managed is None:
+                            self._set_state(entity_id, "warming")
+                            managed = await self._async_warm(entity_id, camera)
+                        elif worker is not None and not worker.stream.available:
+                            # Restore the private alias if HA restarted go2rtc.
+                            await self._async_stream(entity_id, camera)
+                        self._set_media_state(entity_id, managed)
+                    except asyncio.CancelledError:
+                        raise
+                    except _CameraNotReady:
                         await self._async_release(entity_id)
-                        managed = None
-                    if managed is None:
-                        self._set_state(entity_id, "warming")
-                        managed = await self._async_warm(entity_id, camera)
-                    elif worker is not None and not worker.available:
-                        # Restore the private alias if HA restarted go2rtc.
-                        await self._async_stream(entity_id, camera)
-                    self._set_media_state(entity_id, managed)
-                except asyncio.CancelledError:
-                    raise
-                except _CameraNotReady:
-                    await self._async_release(entity_id)
-                    self._set_state(entity_id, "pending")
-                    self._failure_reported.discard(entity_id)
-                except Exception as err:
-                    self._states[entity_id] = "failed"
-                    if entity_id not in self._failure_reported:
-                        _LOGGER.warning(
-                            "Unable to pre-warm HLS for %s (%s)",
-                            entity_id,
-                            type(err).__name__,
-                        )
-                        self._failure_reported.add(entity_id)
-                else:
-                    self._failure_reported.discard(entity_id)
+                        self._set_state(entity_id, "pending")
+                        self._failure_reported.discard(entity_id)
+                    except Exception as err:
+                        self._states[entity_id] = "failed"
+                        if entity_id not in self._failure_reported:
+                            _LOGGER.warning(
+                                "Unable to pre-warm HLS for %s (%s)",
+                                entity_id,
+                                type(err).__name__,
+                            )
+                            self._failure_reported.add(entity_id)
+                    else:
+                        self._failure_reported.discard(entity_id)
         finally:
             if self._reconcile_task is asyncio.current_task():
                 rerun = self._reconcile_requested
@@ -361,58 +380,65 @@ class HlsPrewarmService:
 
     async def async_endpoint(self, entity_id: str) -> str:
         """Start the same worker used for prewarming."""
-        try:
-            camera = self._camera(entity_id)
-        except _CameraNotReady:
-            raise HomeAssistantError("Camera is not ready") from None
-        stream = await self._async_stream(entity_id, camera)
-        stream.add_provider(_HLS_PROVIDER)
-        await stream.start()
-        return stream.endpoint_url(_HLS_PROVIDER)
+        async with self._relay_locks.setdefault(entity_id, asyncio.Lock()):
+            try:
+                camera = self._camera(entity_id)
+            except _CameraNotReady:
+                raise HomeAssistantError("Camera is not ready") from None
+            stream = await self._async_stream(entity_id, camera)
+            stream.add_provider(_HLS_PROVIDER)
+            if (worker := self._relay_workers.get(entity_id)) is not None and (
+                stream is cast(_Stream, worker.stream)
+            ):
+                # Arm HA's idle timeout even if the source never produces a segment.
+                worker.stream.outputs()[_HLS_PROVIDER].idle_timer.start()
+            await stream.start()
+            return stream.endpoint_url(_HLS_PROVIDER)
 
     async def _async_stream(self, entity_id: str, camera: _Camera) -> _Stream:
-        async with self._relay_locks.setdefault(entity_id, asyncio.Lock()):
-            if self._closed:
-                raise HomeAssistantError("CameraOptics is unloading")
-            worker = self._relay_workers.get(entity_id)
-            if (
-                worker is not None
-                and self._relay_cameras.get(entity_id) is camera
-                and worker.available
-                and worker.outputs()
-            ):
-                return cast(_Stream, worker)
-            source = (
-                await self._prepare_relay_source(cast("Camera", camera))
-                if self._prepare_relay_source is not None
-                else None
-            )
+        if self._closed:
+            raise HomeAssistantError("CameraOptics is unloading")
+        worker = self._relay_workers.get(entity_id)
+        if (
+            worker is not None
+            and worker.camera is camera
+            and worker.stream.available
+            and worker.stream.outputs()
+        ):
+            return cast(_Stream, worker.stream)
+        source = (
+            await self._prepare_relay_source(cast("Camera", camera))
+            if self._prepare_relay_source is not None
+            else None
+        )
+        try:
             if self._closed:
                 raise HomeAssistantError("CameraOptics is unloading")
             if source is None:
                 if worker is not None:
-                    if self._relay_cameras.get(entity_id) is camera:
+                    if worker.camera is camera:
                         raise HomeAssistantError("Camera relay is unavailable")
-                    await self._async_stop_relay(worker)
-                    del self._relay_workers[entity_id]
-                    del self._relay_cameras[entity_id]
                 native = await camera.async_create_stream()
                 if native is None:
                     raise HomeAssistantError("Camera does not expose an HLS stream")
+                if worker is not None:
+                    await self._async_drain_worker(entity_id, worker)
+                    del self._relay_workers[entity_id]
                 return native
-            if worker is not None and worker.source == source:
-                self._relay_cameras[entity_id] = camera
-                return cast(_Stream, worker)
+            if worker is not None and worker.source.url == source.url:
+                worker.camera = camera
+                return cast(_Stream, worker.stream)
 
             from homeassistant.components.camera.prefs import DynamicStreamSettings
             from homeassistant.components.stream import create_stream
 
             if worker is not None:
-                await self._async_stop_relay(worker)
+                await self._async_drain_worker(entity_id, worker)
+                del self._relay_workers[entity_id]
             # Preserve RTP timing when packets arrive in bursts at the relay.
             stream = create_stream(
                 self._hass,
-                source,
+                source.url,
                 options={"rtsp_transport": "tcp"},
                 dynamic_stream_settings=DynamicStreamSettings(),
                 stream_label=entity_id,
@@ -420,13 +446,45 @@ class HlsPrewarmService:
             # The local RTSP socket has no camera-facing timeout to enforce.
             # Give go2rtc time to replace the upstream before HA retries.
             stream.pyav_options["stimeout"] = "15000000"
-            self._relay_workers[entity_id] = stream
-            self._relay_cameras[entity_id] = camera
+            self._relay_workers[entity_id] = _RelayWorker(stream, camera, source)
+            source = None
+            self._sync_interval()
             return cast(_Stream, stream)
+        finally:
+            if source is not None:
+                source.release()
 
-    async def _async_stop_relay(self, stream: Stream) -> None:
+    async def _async_drain_worker(self, entity_id: str, worker: _RelayWorker) -> None:
+        managed = self._managed.get(entity_id)
+        if managed is not None and managed.stream is cast(_Stream, worker.stream):
+            await self._async_release(entity_id)
+        self._draining_workers.setdefault(entity_id, []).append(worker)
+
+    async def _async_collect_relay_workers(self) -> None:
+        for entity_id in self._relay_workers.keys() | self._draining_workers.keys():
+            async with self._relay_locks[entity_id]:
+                workers = self._draining_workers.get(entity_id)
+                if workers is not None:
+                    for worker in workers[:]:
+                        if not worker.stream.outputs():
+                            await self._async_stop_relay(worker)
+                            workers.remove(worker)
+                    if not workers:
+                        del self._draining_workers[entity_id]
+                current = self._relay_workers.get(entity_id)
+                if (
+                    current is not None
+                    and entity_id not in self._managed
+                    and not current.stream.outputs()
+                ):
+                    await self._async_stop_relay(current)
+                    del self._relay_workers[entity_id]
+        self._sync_interval()
+
+    async def _async_stop_relay(self, worker: _RelayWorker) -> None:
         from homeassistant.components.stream.const import ATTR_STREAMS, DOMAIN
 
+        stream = worker.stream
         stream.dynamic_stream_settings.preload_stream = False
         for output in tuple(stream.outputs().values()):
             await stream.remove_provider(output)
@@ -434,6 +492,7 @@ class HlsPrewarmService:
         registered = self._hass.data.get(DOMAIN, {}).get(ATTR_STREAMS, [])
         if stream in registered:
             registered.remove(stream)
+        worker.source.release()
 
     async def _async_warm(self, entity_id: str, camera: _Camera) -> _ManagedStream:
         stream = await self._async_stream(entity_id, camera)
@@ -444,10 +503,7 @@ class HlsPrewarmService:
         try:
             stream.add_provider(_HLS_PROVIDER)
             await stream.start()
-        except asyncio.CancelledError:
-            await self._async_release(entity_id)
-            raise
-        except Exception:
+        except asyncio.CancelledError, Exception:
             await self._async_release(entity_id)
             raise
         return managed

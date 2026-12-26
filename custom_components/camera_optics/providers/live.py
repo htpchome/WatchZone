@@ -1,6 +1,7 @@
 """Provider contract for live WebRTC signaling."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from webrtc_models import RTCIceCandidateInit
@@ -11,6 +12,14 @@ if TYPE_CHECKING:
 
 type LiveSignalingEvent = dict[str, object]
 type SendLiveSignalingEvent = Callable[[LiveSignalingEvent], None]
+
+
+@dataclass(frozen=True, slots=True)
+class LiveRelaySource:
+    """A loopback URL retained until its consumer releases it."""
+
+    url: str
+    release: Callable[[], None]
 
 
 class ProviderPreparationError(Exception):
