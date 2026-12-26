@@ -4,9 +4,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, call
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
+from homeassistant.auth.permissions import PermissionLookup, PolicyPermissions
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.http import KEY_HASS
 
-from custom_components.camera_optics.providers.cases import CaseRequest
+from custom_components.camera_optics.api import cases as cases_api
+from custom_components.camera_optics.providers.cases import (
+    CaseArchiveResource,
+    CaseRequest,
+)
 from custom_components.camera_optics.providers.frigate.cases import (
     FrigateCasesProvider,
     _normalize_case,
@@ -14,6 +23,51 @@ from custom_components.camera_optics.providers.frigate.cases import (
 from custom_components.camera_optics.providers.frigate.export_capabilities import (
     FrigateExportCapabilities,
 )
+
+
+@pytest.mark.parametrize(
+    ("policy", "allowed"),
+    [
+        ({"entities": True}, True),
+        ({"entities": {"all": {"read": True}}}, True),
+        ({"entities": {"entity_ids": {"camera.front": True}}}, False),
+        ({}, False),
+    ],
+)
+async def test_case_archive_requires_instance_wide_read_access(
+    monkeypatch, policy, allowed
+) -> None:
+    """Cover regular users, global viewers, and camera-restricted users."""
+    app = web.Application()
+    app[KEY_HASS] = SimpleNamespace()
+    request = make_mocked_request("GET", "/archive", app=app)
+    request[KEY_HASS_USER] = SimpleNamespace(
+        is_admin=False,
+        permissions=PolicyPermissions(policy, PermissionLookup(None, None)),
+    )
+    resource = CaseArchiveResource(
+        "https://provider.test/archive", {}, "case.zip", True
+    )
+    resolve = AsyncMock(return_value=resource)
+    proxy = AsyncMock(return_value=web.Response())
+    monkeypatch.setattr(
+        cases_api,
+        "runtime_from_hass",
+        lambda hass: SimpleNamespace(
+            cases=SimpleNamespace(async_resolve_archive=resolve)
+        ),
+    )
+    monkeypatch.setattr(cases_api, "proxy_media_resource", proxy)
+
+    if allowed:
+        await cases_api.CaseArchiveView().get(request, "camera.front", "case-1")
+        resolve.assert_awaited_once_with("camera.front", "case-1")
+        proxy.assert_awaited_once()
+    else:
+        with pytest.raises(web.HTTPForbidden):
+            await cases_api.CaseArchiveView().get(request, "camera.front", "case-1")
+        resolve.assert_not_awaited()
+        proxy.assert_not_awaited()
 
 
 def test_case_normalization_matches_frigate_018_contract() -> None:

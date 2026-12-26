@@ -46,7 +46,12 @@ class CaseArchiveView(HomeAssistantView):
         self, request: web.Request, entity_id: str, case_id: str
     ) -> web.StreamResponse:
         user = request.get(KEY_HASS_USER)
-        if user is None or not user.permissions.check_entity(entity_id, POLICY_READ):
+        # Frigate selects the archive members when it opens the ZIP. A prior
+        # membership lookup cannot authorize the clips in that later response.
+        if user is None or not (
+            user.permissions.check_entity(entity_id, POLICY_READ)
+            and user.permissions.access_all_entities(POLICY_READ)
+        ):
             raise web.HTTPForbidden()
         try:
             resource = await runtime_from_hass(

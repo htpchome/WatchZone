@@ -7,7 +7,7 @@ from functools import partial
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api import async_register_command
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import (
@@ -36,11 +36,11 @@ def _owner_id(connection: ActiveConnection) -> str:
     return f"{connection.user.id}:{id(connection)}"
 
 
-def _require_camera_read(connection: ActiveConnection, entity_id: str) -> None:
+def _require_camera_control(connection: ActiveConnection, entity_id: str) -> None:
     if connection.user is None or not connection.user.permissions.check_entity(
-        entity_id, POLICY_READ
+        entity_id, POLICY_CONTROL
     ):
-        raise ClientVisibleError("Camera access is not permitted")
+        raise ClientVisibleError("Camera control is not permitted")
 
 
 def _parse_candidate(value: Any) -> RTCIceCandidateInit:
@@ -65,7 +65,7 @@ async def ws_talk_capability(
 ) -> None:
     """Report whether Home Assistant exposes a usable two-way-audio path."""
     try:
-        _require_camera_read(connection, msg["entity_id"])
+        _require_camera_control(connection, msg["entity_id"])
         supported = await runtime_from_hass(hass).live_connection.async_talk_capability(
             msg["provider"], msg["entity_id"]
         )
@@ -107,7 +107,7 @@ async def ws_talk_offer(
     """Create an isolated provider-resolved microphone signaling session."""
     entity_id = msg["entity_id"]
     try:
-        _require_camera_read(connection, entity_id)
+        _require_camera_control(connection, entity_id)
         runtime = runtime_from_hass(hass)
         supported = await runtime.live_connection.async_talk_capability(
             msg["provider"], entity_id
@@ -173,7 +173,7 @@ async def ws_talk_candidate(
 ) -> None:
     """Forward one microphone peer ICE candidate."""
     try:
-        _require_camera_read(connection, msg["entity_id"])
+        _require_camera_control(connection, msg["entity_id"])
         await runtime_from_hass(hass).live_signaling.async_add_candidate(
             _owner_id(connection),
             msg["entity_id"],

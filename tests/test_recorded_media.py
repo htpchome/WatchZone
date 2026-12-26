@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from aiohttp import web
+from aiohttp import ClientError, web
 from aiohttp.test_utils import make_mocked_request
 from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.core import HomeAssistant
@@ -17,6 +17,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 from custom_components.camera_optics.api.media_proxy import (
     _MAX_MEDIA_TEXT_BYTES,
     fetch_media_text,
+    proxy_media_resource,
 )
 from custom_components.camera_optics.api.recorded_media import (
     ActivityMediaView,
@@ -37,6 +38,33 @@ def _media_request(hass: HomeAssistant) -> web.Request:
     app = web.Application()
     app[KEY_HASS] = hass
     return make_mocked_request("GET", "/recorded-media", app=app)
+
+
+async def test_media_proxy_failure_logs_only_upstream_status(
+    monkeypatch, caplog
+) -> None:
+    url = "https://provider.test/private-path?token=private-token"
+    upstream = Mock(status=403)
+    upstream.raise_for_status.side_effect = ClientError(f"Denied at {url}")
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.media_proxy.async_get_clientsession",
+        lambda hass: SimpleNamespace(get=AsyncMock(return_value=upstream)),
+    )
+
+    with pytest.raises(web.HTTPBadGateway) as err:
+        await proxy_media_resource(
+            _media_request(SimpleNamespace()),
+            url=url,
+            headers={},
+            content_type="video/mp4",
+            filename="clip.mp4",
+        )
+
+    assert "Provider media request failed with HTTP 403" in caplog.text
+    assert "private-path" not in caplog.text
+    assert "private-token" not in caplog.text
+    assert err.value.__suppress_context__
+    upstream.release.assert_called_once()
 
 
 async def test_activity_download_checks_permissions_and_closes_stream(
