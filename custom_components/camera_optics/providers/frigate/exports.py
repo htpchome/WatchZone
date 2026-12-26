@@ -8,6 +8,7 @@ import json
 from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 from aiohttp import ClientResponse
 from homeassistant.core import Context, HomeAssistant
@@ -144,7 +145,7 @@ class FrigateExportsProvider:
             hass,
             source,
             "GET",
-            f"api/jobs/export/{export_id}",
+            f"api/jobs/export/{quote(export_id, safe='')}",
             accepted_errors={404},
         )
         if response.status == 404:
@@ -153,26 +154,27 @@ class FrigateExportsProvider:
         payload = await _consume_json(response)
         if not isinstance(payload, dict) or payload.get("id") != export_id:
             raise HomeAssistantError("Frigate returned invalid export job data")
+        if payload.get("camera") != source.camera_name:
+            return None
         provider_state = payload.get("status")
-        states: dict[object, ExportJobState] = {
+        states: dict[str, ExportJobState] = {
             "queued": "queued",
             "running": "running",
             "success": "completed",
             "failed": "failed",
             "cancelled": "failed",
         }
-        state = states.get(provider_state)
+        state = states.get(provider_state) if isinstance(provider_state, str) else None
         if state is None:
             raise HomeAssistantError("Frigate returned invalid export job data")
         progress = payload.get("progress_percent", 0)
         if isinstance(progress, bool) or not isinstance(progress, (int, float)):
             progress = 0
-        error = payload.get("error_message")
         return ProviderExportJob(
             id=export_id,
             state=state,
             progress_percent=max(0.0, min(100.0, float(progress))),
-            error_message=error if isinstance(error, str) and error else None,
+            error_message=None,
         )
 
     async def async_rename_export(

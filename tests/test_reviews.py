@@ -5,6 +5,7 @@ from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.camera_optics.api.activity_dates import activity_day_bounds
 from custom_components.camera_optics.api.reviews import (
@@ -623,10 +624,12 @@ async def test_review_summary_skips_related_event_and_config_enrichment(
     related_events.assert_not_awaited()
 
 
-async def test_review_provider_sets_reviewed_state(
+@pytest.mark.parametrize("review_camera", ["front", "back", None])
+async def test_review_provider_checks_ownership_before_setting_reviewed_state(
     monkeypatch: pytest.MonkeyPatch,
+    review_camera: str | None,
 ) -> None:
-    """A normalized review ID is translated into Frigate's mutation payload."""
+    """Camera ownership is required before a Frigate review can be modified."""
 
     async def get_auth_headers() -> dict[str, str]:
         return {"Authorization": "Bearer token"}
@@ -644,6 +647,7 @@ async def test_review_provider_sets_reviewed_state(
         ),
     )
     hass = cast(Any, SimpleNamespace())
+    get_json = AsyncMock(return_value={"id": "review-1", "camera": review_camera})
     post_json = AsyncMock(return_value={"success": True})
 
     async def resolve_source(resolved_hass: Any, entity_id: str) -> FrigateSource:
@@ -655,9 +659,20 @@ async def test_review_provider_sets_reviewed_state(
         resolve_source,
     )
     monkeypatch.setattr(
+        "custom_components.camera_optics.providers.frigate.reviews._get_json", get_json
+    )
+    monkeypatch.setattr(
         "custom_components.camera_optics.providers.frigate.reviews._post_json",
         post_json,
     )
+
+    if review_camera != "front":
+        with pytest.raises(HomeAssistantError, match="Unable to update the review"):
+            await FrigateReviewsProvider().async_set_reviewed(
+                hass, "camera.front", "frigate_workshop:review-1", True
+            )
+        post_json.assert_not_awaited()
+        return
 
     await FrigateReviewsProvider().async_set_reviewed(
         hass,
@@ -666,6 +681,9 @@ async def test_review_provider_sets_reviewed_state(
         True,
     )
 
+    get_json.assert_awaited_once_with(
+        hass, source, "api/review/review-1", {}, {"Authorization": "Bearer token"}
+    )
     post_json.assert_awaited_once_with(
         hass,
         source,

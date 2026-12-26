@@ -565,8 +565,19 @@ async def test_create_uses_frigate_018_native_job(monkeypatch) -> None:
     provider.async_list_exports.assert_not_awaited()
 
 
-async def test_frigate_018_success_job_normalizes_to_completed(monkeypatch) -> None:
-    """Frigate's success state becomes the provider-neutral completed state."""
+@pytest.mark.parametrize(
+    ("camera", "status", "expected_state"),
+    [
+        ("front", "success", "completed"),
+        ("front", "failed", "failed"),
+        ("back", "running", None),
+        (None, "running", None),
+    ],
+)
+async def test_frigate_018_export_job_is_camera_scoped(
+    monkeypatch, camera, status, expected_state
+) -> None:
+    """Job status is only returned for the owning camera, without raw errors."""
     provider = FrigateExportsProvider()
     source = SimpleNamespace(camera_name="front")
     response = SimpleNamespace(
@@ -574,9 +585,10 @@ async def test_frigate_018_success_job_normalizes_to_completed(monkeypatch) -> N
         json=AsyncMock(
             return_value={
                 "id": "front-native",
-                "status": "success",
+                "camera": camera,
+                "status": status,
                 "progress_percent": 100,
-                "error_message": None,
+                "error_message": "Provider diagnostic details",
             }
         ),
         release=Mock(),
@@ -595,6 +607,10 @@ async def test_frigate_018_success_job_normalizes_to_completed(monkeypatch) -> N
         SimpleNamespace(), "camera.front", "front-native"
     )
 
+    if expected_state is None:
+        assert job is None
+        return
     assert job is not None
-    assert job.state == "completed"
+    assert job.state == expected_state
     assert job.progress_percent == 100
+    assert job.error_message is None

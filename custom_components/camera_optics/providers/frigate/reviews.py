@@ -235,17 +235,28 @@ class FrigateReviewsProvider:
     ) -> None:
         """Set one Frigate review's reviewed state."""
         source = await async_resolve_source(hass, entity_id)
-        prefix = f"{source.frigate_instance_id}:"
-        if not review_id.startswith(prefix) or not review_id.removeprefix(prefix):
-            raise HomeAssistantError("Review does not belong to this camera provider")
+        native_review_id = _native_id(review_id, source.frigate_instance_id)
         headers = await source.client.get_auth_headers()
         try:
+            review = await _get_json(
+                hass,
+                source,
+                f"api/review/{quote(native_review_id, safe='')}",
+                {},
+                headers,
+            )
+            if (
+                not isinstance(review, Mapping)
+                or review.get("id") != native_review_id
+                or review.get("camera") != source.camera_name
+            ):
+                raise HomeAssistantError("Unable to update the review")
             await _post_json(
                 hass,
                 source,
                 "api/reviews/viewed",
                 {
-                    "ids": [review_id.removeprefix(prefix)],
+                    "ids": [native_review_id],
                     "reviewed": reviewed,
                 },
                 headers,
