@@ -1,6 +1,7 @@
 import { INTEGRATION_ID } from "../core/constants";
 import type {
   HomeAssistantApi,
+  HomeAssistantMessage,
   HomeAssistantUnsubscribe,
 } from "../core/home-assistant";
 import type { LiveConnectionType } from "../core/config";
@@ -55,13 +56,28 @@ export function subscribeLiveOffer(
   provider: LiveConnectionType = "home_assistant",
   sourceKey?: string,
 ): Promise<HomeAssistantUnsubscribe> {
-  return api.subscribeMessage(callback, {
+  return subscribeWebRtcOffer(api, callback, {
     type: OFFER_COMMAND,
     entity_id: entityId,
     offer,
     provider,
     ...(sourceKey ? { source_key: sourceKey } : {}),
   });
+}
+
+export async function subscribeWebRtcOffer(
+  api: HomeAssistantApi,
+  callback: (event: LiveOfferEvent) => void,
+  message: HomeAssistantMessage,
+): Promise<HomeAssistantUnsubscribe> {
+  const unsubscribe = await api.subscribeMessage(callback, message);
+  return () => {
+    void Promise.resolve(unsubscribe()).catch((error: unknown) => {
+      if ((error as { code?: string } | null)?.code !== "not_found") {
+        console.warn("Unable to unsubscribe from WebRTC signaling");
+      }
+    });
+  };
 }
 
 export function sendLiveCandidate(

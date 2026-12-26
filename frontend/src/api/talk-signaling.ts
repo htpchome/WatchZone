@@ -3,7 +3,7 @@ import type {
   HomeAssistantApi,
   HomeAssistantUnsubscribe,
 } from "../core/home-assistant";
-import type { LiveOfferEvent } from "./live-signaling";
+import { subscribeWebRtcOffer, type LiveOfferEvent } from "./live-signaling";
 import type { LiveConnectionType } from "../core/config";
 
 const CAPABILITY_COMMAND = `${INTEGRATION_ID}/talk/capability`;
@@ -34,7 +34,7 @@ export function subscribeTalkOffer(
   callback: (event: LiveOfferEvent) => void,
   capabilityProbe = false,
 ): Promise<HomeAssistantUnsubscribe> {
-  return api.subscribeMessage(callback, {
+  return subscribeWebRtcOffer(api, callback, {
     type: OFFER_COMMAND,
     entity_id: entityId,
     provider,

@@ -29,6 +29,11 @@ type PrepareRelaySignaling = Callable[
     [Camera, SendLiveSignalingEvent, bool], Awaitable[LiveSignalingSession | None]
 ]
 
+_MAX_SESSIONS_PER_CONNECTION = 48
+_MAX_SESSIONS = 256
+_MAX_PENDING_CANDIDATES = 64
+_PROVIDER_OPERATION_TIMEOUT = 45
+
 
 class HomeAssistantLiveSignalingSession:
     """Delegate signaling to the selected Home Assistant camera implementation."""
@@ -68,6 +73,8 @@ class _OwnedSession:
     entity_id: str
     purpose: str
     session: LiveSignalingSession
+    pending_candidates: int = 0
+    starting: asyncio.Task[object] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +101,10 @@ class LiveSignalingService:
         self._providers = providers or get_provider_registry(hass)
         self._sessions: dict[str, _OwnedSession] = {}
         self._closing_sessions: dict[tuple[str, str, str], asyncio.Task[None]] = {}
+        # Keep preparation and provider shutdown inside the same capacity limit.
+        self._reservations: dict[str, str] = {}
+        self._preparing: set[asyncio.Task[object]] = set()
+        self._closed = False
 
     async def async_create(
         self,
@@ -105,6 +116,7 @@ class LiveSignalingService:
         force_standard: bool = False,
         purpose: str = "live",
         source_key: str | None = None,
+        verify_capability: Callable[[], Awaitable[None]] | None = None,
     ) -> CreatedLiveSignalingSession:
         """Create one signaling session without starting negotiation.
 
@@ -112,10 +124,60 @@ class LiveSignalingService:
         changes only signaling; connection identity and standard fallback stay
         owned by the selected connection.
         """
+        if (
+            self._closed
+            or len(self._reservations) >= _MAX_SESSIONS
+            or (
+                sum(owner == owner_id for owner in self._reservations.values())
+                >= _MAX_SESSIONS_PER_CONNECTION
+            )
+        ):
+            raise HomeAssistantError("WebRTC signaling is unavailable or at capacity")
+        session_id = ulid()
+        self._reservations[session_id] = owner_id
+        task = asyncio.current_task()
+        assert task is not None
+        self._preparing.add(task)
+        try:
+            async with asyncio.timeout(_PROVIDER_OPERATION_TIMEOUT):
+                await self._async_wait_for_closing(owner_id, entity_id, purpose)
+                if verify_capability is not None:
+                    await verify_capability()
+                session, fallback_reason = await self._async_prepare(
+                    session_id,
+                    entity_id,
+                    send_event,
+                    connection_provider_id,
+                    force_standard,
+                    purpose,
+                    source_key,
+                )
+            self._sessions[session_id] = _OwnedSession(
+                owner_id, entity_id, purpose, session
+            )
+            return CreatedLiveSignalingSession(
+                session_id, session.signaling_path, fallback_reason
+            )
+        except TimeoutError:
+            raise HomeAssistantError("WebRTC signaling preparation timed out") from None
+        finally:
+            self._preparing.discard(task)
+            if session_id not in self._sessions:
+                self._reservations.pop(session_id, None)
+
+    async def _async_prepare(
+        self,
+        session_id: str,
+        entity_id: str,
+        send_event: SendLiveSignalingEvent,
+        connection_provider_id: str,
+        force_standard: bool,
+        purpose: str,
+        source_key: str | None,
+    ) -> tuple[LiveSignalingSession, str | None]:
         from homeassistant.components.camera.const import StreamType
         from homeassistant.components.camera.helper import get_camera_from_entity_id
 
-        await self._async_wait_for_closing(owner_id, entity_id, purpose)
         camera = get_camera_from_entity_id(self._hass, entity_id)
         accelerated = self._providers.entity_signaling_acceleration(
             connection_provider_id
@@ -125,7 +187,6 @@ class LiveSignalingService:
         ):
             raise HomeAssistantError("Camera does not support WebRTC")
 
-        session_id = ulid()
         session: LiveSignalingSession | None = None
         fallback_reason: str | None = "standard_requested"
         if not accelerated:
@@ -154,12 +215,7 @@ class LiveSignalingService:
                 fallback_reason = None
         if session is None:
             session = HomeAssistantLiveSignalingSession(camera, session_id, send_event)
-        self._sessions[session_id] = _OwnedSession(
-            owner_id, entity_id, purpose, session
-        )
-        return CreatedLiveSignalingSession(
-            session_id, session.signaling_path, fallback_reason
-        )
+        return session, fallback_reason
 
     async def _async_prepare_explicit_provider_session(
         self,
@@ -193,7 +249,12 @@ class LiveSignalingService:
 
     async def async_start(self, session_id: str, offer: str) -> None:
         """Start a created signaling session."""
-        await self._sessions[session_id].session.async_start(offer)
+        owned = self._sessions[session_id]
+        owned.starting = asyncio.current_task()
+        try:
+            await owned.session.async_start(offer)
+        finally:
+            owned.starting = None
 
     async def async_add_candidate(
         self,
@@ -206,18 +267,37 @@ class LiveSignalingService:
         owned = self._sessions.get(session_id)
         if owned is None or owned.owner_id != owner_id or owned.entity_id != entity_id:
             raise HomeAssistantError("WebRTC session not found")
-        await owned.session.async_add_candidate(candidate)
+        if owned.pending_candidates >= _MAX_PENDING_CANDIDATES:
+            raise HomeAssistantError("Too many pending WebRTC candidates")
+        owned.pending_candidates += 1
+        try:
+            async with asyncio.timeout(_PROVIDER_OPERATION_TIMEOUT):
+                await owned.session.async_add_candidate(candidate)
+        except TimeoutError:
+            raise HomeAssistantError("WebRTC candidate timed out") from None
+        finally:
+            owned.pending_candidates -= 1
 
     def close(self, session_id: str) -> None:
         """Schedule complete cleanup for one signaling session."""
         if owned := self._sessions.pop(session_id, None):
             key = (owned.owner_id, owned.entity_id, owned.purpose)
             previous = self._closing_sessions.get(key)
+            starting = owned.starting
+            if starting is not None and starting is not asyncio.current_task():
+                starting.cancel()
+            else:
+                starting = None
 
             async def close_in_order() -> None:
-                if previous is not None:
-                    await asyncio.gather(previous, return_exceptions=True)
-                await owned.session.async_close()
+                try:
+                    if previous is not None:
+                        await asyncio.gather(previous, return_exceptions=True)
+                    if starting is not None:
+                        await asyncio.gather(starting, return_exceptions=True)
+                    await owned.session.async_close()
+                finally:
+                    self._reservations.pop(session_id, None)
 
             task = self._hass.async_create_task(
                 close_in_order(),
@@ -232,22 +312,21 @@ class LiveSignalingService:
 
     async def async_close(self) -> None:
         """Close every session during integration unload."""
-        sessions = [owned.session for owned in self._sessions.values()]
-        closing = list(self._closing_sessions.values())
-        self._sessions.clear()
-        self._closing_sessions.clear()
-        await asyncio.gather(
-            *(session.async_close() for session in sessions),
-            *closing,
-            return_exceptions=True,
-        )
+        self._closed = True
+        preparing = tuple(self._preparing)
+        for task in preparing:
+            task.cancel()
+        await asyncio.gather(*preparing, return_exceptions=True)
+        for session_id in tuple(self._sessions):
+            self.close(session_id)
+        await asyncio.gather(*self._closing_sessions.values(), return_exceptions=True)
 
     async def _async_wait_for_closing(
         self, owner_id: str, entity_id: str, purpose: str = "live"
     ) -> None:
         """Serialize replacement signaling behind complete prior cleanup."""
         if closing := self._closing_sessions.get((owner_id, entity_id, purpose)):
-            await asyncio.gather(closing, return_exceptions=True)
+            await asyncio.gather(asyncio.shield(closing), return_exceptions=True)
 
     def _forget_closing(
         self, key: tuple[str, str, str], completed: asyncio.Task[None]

@@ -15,6 +15,7 @@ from custom_components.camera_optics.extensions import (
     ProviderRegistry,
 )
 from custom_components.camera_optics.features.live import (
+    CreatedLiveSignalingSession,
     HomeAssistantLiveSignalingSession,
     LiveSignalingService,
     _OwnedSession,
@@ -693,3 +694,194 @@ def test_frigate_camera_name_uses_its_public_entity_attribute() -> None:
 
     assert _camera_name(hass, "camera.porch") == "porch"  # type: ignore[arg-type]
     assert _camera_name(hass, "camera.missing") is None  # type: ignore[arg-type]
+
+
+async def test_signaling_capacity_covers_preparation_and_cleanup(monkeypatch) -> None:
+    """An occupied slot is released only after the provider finishes closing."""
+    from homeassistant.components.camera.const import StreamType
+
+    from custom_components.camera_optics.features import live
+
+    monkeypatch.setattr(live, "_MAX_SESSIONS_PER_CONNECTION", 1)
+    preparing = asyncio.Event()
+    allow_prepare = asyncio.Event()
+    closing = asyncio.Event()
+    allow_close = asyncio.Event()
+
+    async def prepare(*_args):
+        preparing.set()
+        await allow_prepare.wait()
+        return session
+
+    async def close():
+        closing.set()
+        await allow_close.wait()
+
+    session = SimpleNamespace(signaling_path="test", async_close=close)
+    providers = Mock(entity_signaling_acceleration=Mock(return_value=True))
+    camera = SimpleNamespace(
+        camera_capabilities=SimpleNamespace(frontend_stream_types={StreamType.WEB_RTC})
+    )
+    service = LiveSignalingService(
+        _FakeHass(), providers, prepare_relay_signaling=prepare
+    )
+
+    async def create(entity_id: str):
+        return await service.async_create(
+            "owner",
+            entity_id,
+            Mock(),
+            connection_provider_id="home_assistant",
+            force_standard=True,
+        )
+
+    with patch(
+        "homeassistant.components.camera.helper.get_camera_from_entity_id",
+        return_value=camera,
+    ):
+        initial = asyncio.create_task(create("camera.front"))
+        await preparing.wait()
+        with pytest.raises(HomeAssistantError, match="at capacity"):
+            await create("camera.back")
+        initial.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await initial
+
+        allow_prepare.set()
+        created = await create("camera.front")
+
+        service.close(created.session_id)
+        await closing.wait()
+        with pytest.raises(HomeAssistantError, match="at capacity"):
+            await create("camera.back")
+        allow_close.set()
+        await service._async_wait_for_closing("owner", "camera.front")
+        await create("camera.back")
+
+    await service.async_close()
+
+
+@pytest.mark.parametrize("purpose", ["live", "talk"])
+async def test_signaling_disconnect_cancels_pending_preparation(purpose: str) -> None:
+    from custom_components.camera_optics.api.webrtc import async_open_offer
+
+    preparing = asyncio.Event()
+
+    async def prepare(*_args, **_kwargs):
+        preparing.set()
+        await asyncio.Future()
+
+    connection = SimpleNamespace(
+        user=SimpleNamespace(id="user"), subscriptions={}, send_message=Mock()
+    )
+    service = SimpleNamespace(async_create=prepare, close=Mock())
+    runtime = SimpleNamespace(
+        live_connection=SimpleNamespace(
+            async_talk_capability=AsyncMock(return_value=True)
+        ),
+        live_signaling=service,
+    )
+    offer = asyncio.create_task(
+        async_open_offer(
+            connection,
+            {
+                "id": 1,
+                "provider": "home_assistant",
+                "entity_id": "camera.front",
+                "offer": "offer",
+            },
+            runtime,
+            purpose=purpose,
+        )
+    )
+    await preparing.wait()
+    for unsubscribe in connection.subscriptions.values():
+        unsubscribe()
+    connection.subscriptions.clear()
+
+    with pytest.raises(asyncio.CancelledError):
+        await offer
+    connection.send_message.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", ["answer", "silence", "failure"])
+async def test_signaling_offer_cleanup(monkeypatch, outcome: str) -> None:
+    from custom_components.camera_optics.api import webrtc
+
+    closed = asyncio.Event()
+    received_signal = None
+
+    async def prepare(_owner, _entity, send_event, **_kwargs):
+        nonlocal received_signal
+        received_signal = send_event
+        return CreatedLiveSignalingSession("session", "test", None)
+
+    async def start(*_args):
+        if outcome == "answer":
+            assert received_signal is not None
+            received_signal({"type": "answer", "answer": "answer"})
+        if outcome == "failure":
+            raise HomeAssistantError("Provider startup failed")
+
+    monkeypatch.setattr(webrtc, "_OFFER_TIMEOUT", 0.01)
+    connection = SimpleNamespace(
+        user=SimpleNamespace(id="user"), subscriptions={}, send_message=Mock()
+    )
+    close = Mock(side_effect=lambda _session_id: closed.set())
+    runtime = SimpleNamespace(
+        live_signaling=SimpleNamespace(
+            async_create=prepare, async_start=start, close=close
+        )
+    )
+    await webrtc.async_open_offer(
+        connection,
+        {
+            "id": 1,
+            "provider": "home_assistant",
+            "entity_id": "camera.front",
+            "offer": "offer",
+        },
+        runtime,
+        purpose="live",
+    )
+
+    if outcome == "answer":
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(closed.wait(), 0.05)
+        connection.subscriptions.pop(1)()
+    else:
+        await asyncio.wait_for(closed.wait(), 1)
+        assert not connection.subscriptions
+        assert connection.send_message.call_args.args[0]["event"]["type"] == "error"
+    close.assert_called_once_with("session")
+
+
+async def test_signaling_shutdown_cancels_start_before_closing_provider() -> None:
+    """A provider cannot finish opening after integration shutdown closes it."""
+    starting = asyncio.Event()
+    start_cancelled = asyncio.Event()
+
+    async def start(_offer: str) -> None:
+        starting.set()
+        try:
+            await asyncio.Future()
+        finally:
+            start_cancelled.set()
+
+    async def close() -> None:
+        assert start_cancelled.is_set()
+
+    session = SimpleNamespace(
+        async_start=start, async_close=AsyncMock(side_effect=close)
+    )
+    service = LiveSignalingService(_FakeHass(), ProviderRegistry())
+    service._sessions["session"] = _OwnedSession(
+        "owner", "camera.front", "live", session
+    )
+    offer = asyncio.create_task(service.async_start("session", "offer"))
+    await starting.wait()
+
+    await service.async_close()
+
+    assert offer.cancelled()
+    session.async_close.assert_awaited_once()
