@@ -344,13 +344,12 @@ class ExportMediaView(HomeAssistantView):
             )
         except HomeAssistantError as err:
             _LOGGER.warning(
-                "Unable to resolve %s media for export %s on %s: %s",
+                "Unable to resolve %s export media for %s (%s)",
                 kind,
-                export_id,
                 entity_id,
-                err,
+                type(err).__name__,
             )
-            raise web.HTTPBadGateway() from err
+            raise web.HTTPBadGateway() from None
         return await proxy_media_resource(
             request,
             url=resource.url,

@@ -336,7 +336,11 @@ async def ws_live_offer(
     try:
         await runtime.live_signaling.async_start(created.session_id, msg["offer"])
     except Exception as err:
-        _LOGGER.debug("Live WebRTC signaling failed: %s", err)
+        _LOGGER.debug(
+            "Live WebRTC signaling failed for %s (%s)",
+            msg["entity_id"],
+            type(err).__name__,
+        )
         send_event(
             {
                 "type": "error",

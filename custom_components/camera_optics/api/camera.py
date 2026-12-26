@@ -118,8 +118,10 @@ async def ws_camera_runtime_set(
             operation="Change camera runtime state",
         )
         return
-    except Exception:
-        _LOGGER.exception("Unable to change runtime state for %s", entity_id)
+    except Exception as err:
+        _LOGGER.error(
+            "Unable to change runtime state for %s (%s)", entity_id, type(err).__name__
+        )
         connection.send_error(
             msg["id"], "camera_runtime_failed", "Unable to change camera state"
         )

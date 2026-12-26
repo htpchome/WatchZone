@@ -165,6 +165,8 @@ async def test_policy_is_public_but_log_and_camera_access_are_restricted(
             ["secret with spaces", "turn-secret"],
         ),
         ("Provider {'client_secret': 'very private secret'}", ["very private secret"]),
+        ("Authorization: Basic dGVzdDpzZWNyZXQ=", ["dGVzdDpzZWNyZXQ="]),
+        ("X-API-Key: private-key-value", ["private-key-value"]),
         ('Provider password="' + "private words " * 500, ["private words"]),
     ],
 )

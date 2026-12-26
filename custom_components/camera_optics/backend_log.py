@@ -23,9 +23,11 @@ _RECORD_OVERHEAD_BYTES: Final = 256
 _URL_PATTERN = re.compile(
     r"(?i)\b(?:(?:https?|wss?|rtsps?)://|(?:turns?|stuns?):)[^\s<>'\"]+"
 )
-_BEARER_PATTERN = re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]+")
+_AUTH_SCHEME_PATTERN = re.compile(
+    r"(?i)(\bbearer|\bauthorization[\"']?\s*[:=]\s*[\"']?basic)\s+[a-z0-9._~+/=-]+"
+)
 _SECRET_PATTERN = re.compile(
-    r"(?i)\b(authsig|access_token|refresh_token|token|api_key|password|secret|"
+    r"(?i)\b(authsig|access_token|refresh_token|token|api[-_]key|password|secret|"
     r"client_secret|private_key|credential|authorization)"
     r"([\"']?\s*[:=]\s*)"
     r"(?:\"[^\"]*(?:\"|$)|'[^']*(?:'|$)|[^\s,;}\]]+)"
@@ -251,7 +253,7 @@ def sanitize_diagnostic_message(value: str) -> str:
     """Remove URLs, common credentials, tokens, and control characters."""
     sanitized = _CONTROL_PATTERN.sub("", str(value)[:_MAX_MESSAGE_SOURCE_CHARS])
     sanitized = _URL_PATTERN.sub("[REDACTED_URL]", sanitized)
-    sanitized = _BEARER_PATTERN.sub("Bearer [REDACTED]", sanitized)
+    sanitized = _AUTH_SCHEME_PATTERN.sub(r"\1 [REDACTED]", sanitized)
     sanitized = _JWT_PATTERN.sub("[REDACTED_TOKEN]", sanitized)
     sanitized = _SECRET_PATTERN.sub(r"\1\2[REDACTED]", sanitized)
     if len(sanitized) > _MAX_MESSAGE_CHARS:

@@ -141,8 +141,10 @@ async def ws_ptz_move(
         async def async_stop_safely() -> None:
             try:
                 await service.async_stop(owned)
-            except Exception:
-                _LOGGER.exception("Unable to stop PTZ for %s", entity_id)
+            except Exception as err:
+                _LOGGER.error(
+                    "Unable to stop PTZ for %s (%s)", entity_id, type(err).__name__
+                )
 
         hass.async_create_task(
             async_stop_safely(),
@@ -225,8 +227,12 @@ async def ws_ptz_preset(
             operation="Recall PTZ preset",
         )
         return
-    except Exception:
-        _LOGGER.exception("Unable to recall PTZ preset for %s", msg["entity_id"])
+    except Exception as err:
+        _LOGGER.error(
+            "Unable to recall PTZ preset for %s (%s)",
+            msg["entity_id"],
+            type(err).__name__,
+        )
         connection.send_error(
             msg["id"], "ptz_preset_failed", "PTZ preset recall failed"
         )

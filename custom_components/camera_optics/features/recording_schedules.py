@@ -146,12 +146,12 @@ class RecordingSchedules:
         try:
             await self._stop(*recording_id)
             await self.async_remove(*recording_id)
-        except Exception:
+        except Exception as err:
             if recording_id not in self._failed:
                 _LOGGER.warning(
-                    "Unable to end timed recording for %s; retrying",
+                    "Unable to end timed recording for %s (%s); retrying",
                     recording_id[0],
-                    exc_info=True,
+                    type(err).__name__,
                 )
                 self._failed.add(recording_id)
             if self._deadlines.get(recording_id) == deadline:

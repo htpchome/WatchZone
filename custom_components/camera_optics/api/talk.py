@@ -155,7 +155,11 @@ async def ws_talk_offer(
     try:
         await runtime.live_signaling.async_start(created.session_id, msg["offer"])
     except Exception as err:
-        _LOGGER.debug("Two-way-talk signaling failed: %s", err)
+        _LOGGER.debug(
+            "Two-way-talk signaling failed for %s (%s)",
+            msg["entity_id"],
+            type(err).__name__,
+        )
         send_event({"type": "error", "message": "Talk signaling failed"})
 
 

@@ -69,8 +69,12 @@ class CameraOpticsRuntime:
             for service_name, async_close in services:
                 try:
                     await async_close()
-                except Exception:
-                    _LOGGER.exception("Unable to close %s service", service_name)
+                except Exception as err:
+                    _LOGGER.error(
+                        "Unable to close %s service (%s)",
+                        service_name,
+                        type(err).__name__,
+                    )
                 except BaseException as err:
                     fatal_error = fatal_error or err
         finally:

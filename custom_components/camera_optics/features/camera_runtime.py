@@ -152,7 +152,8 @@ class CameraRuntimeService:
         for result in results:
             if isinstance(result, BaseException):
                 _LOGGER.warning(
-                    "Unable to restore a camera resume schedule: %s", result
+                    "Unable to restore a camera resume schedule (%s)",
+                    type(result).__name__,
                 )
 
     async def async_snapshot(self, entity_id: str) -> CameraRuntimeSnapshot:
@@ -685,12 +686,12 @@ class CameraRuntimeService:
             snapshot = await self.async_snapshot(entity_id)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as err:
             if entity_id not in self._snapshot_failures:
                 _LOGGER.warning(
-                    "Unable to refresh camera runtime state for %s",
+                    "Unable to refresh camera runtime state for %s (%s)",
                     entity_id,
-                    exc_info=True,
+                    type(err).__name__,
                 )
                 self._snapshot_failures.add(entity_id)
         else:
@@ -743,9 +744,11 @@ class CameraRuntimeService:
         for listener in tuple(self._subscribers.get(entity_id, ())):
             try:
                 listener(snapshot)
-            except Exception:
-                _LOGGER.exception(
-                    "Unable to publish camera runtime state for %s", entity_id
+            except Exception as err:
+                _LOGGER.error(
+                    "Unable to publish camera runtime state for %s (%s)",
+                    entity_id,
+                    type(err).__name__,
                 )
 
 

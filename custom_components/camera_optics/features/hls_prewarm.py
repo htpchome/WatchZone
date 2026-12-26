@@ -326,11 +326,13 @@ class HlsPrewarmService:
                     await self._async_release(entity_id)
                     self._set_state(entity_id, "pending")
                     self._failure_reported.discard(entity_id)
-                except Exception:
+                except Exception as err:
                     self._states[entity_id] = "failed"
                     if entity_id not in self._failure_reported:
                         _LOGGER.warning(
-                            "Unable to pre-warm HLS for %s", entity_id, exc_info=True
+                            "Unable to pre-warm HLS for %s (%s)",
+                            entity_id,
+                            type(err).__name__,
                         )
                         self._failure_reported.add(entity_id)
                 else:

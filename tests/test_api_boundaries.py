@@ -956,11 +956,16 @@ async def test_registered_media_routes_translate_invalid_and_provider_failures(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
     tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """HTTP route validation and provider failures retain stable HA statuses."""
     await _async_setup_api(hass, tmp_path)
     client = await hass_client()
-    export_resolve = AsyncMock()
+    export_resolve = AsyncMock(
+        side_effect=HomeAssistantError(
+            "https://provider.test?authSig=private-signature"
+        )
+    )
     export_runtime = SimpleNamespace(
         exports=SimpleNamespace(async_resolve_media=export_resolve)
     )
@@ -975,6 +980,19 @@ async def test_registered_media_routes_translate_invalid_and_provider_failures(
 
     assert invalid.status == 404
     export_resolve.assert_not_awaited()
+
+    with patch(
+        "custom_components.camera_optics.api.exports.runtime_from_hass",
+        return_value=export_runtime,
+    ):
+        failed_export = await client.get(
+            "/api/camera_optics/exports/media/camera.front/export-1/thumbnail"
+        )
+
+    assert failed_export.status == 502
+    assert "Unable to resolve thumbnail export media for camera.front" in caplog.text
+    assert "private-signature" not in caplog.text
+    assert "private-signature" not in await failed_export.text()
 
     recorded_resolve = AsyncMock(side_effect=HomeAssistantError("provider failed"))
     recorded_runtime = SimpleNamespace(
