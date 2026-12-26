@@ -23,7 +23,13 @@ from homeassistant.helpers import config_validation as cv
 from ..const import DOMAIN
 from ..providers.live import ProviderPreparationError
 from . import ClientVisibleError, record_api_success, runtime_from_hass, send_api_error
-from .webrtc import async_open_offer, owner_id, parse_candidate, validate_offer
+from .webrtc import (
+    async_open_offer,
+    owner_id,
+    parse_candidate,
+    require_receive_only_offer,
+    validate_offer,
+)
 
 
 def _require_camera_read(connection: ActiveConnection, entity_id: str) -> None:
@@ -276,6 +282,7 @@ async def ws_live_offer(
     entity_id = msg["entity_id"]
     try:
         _require_camera_read(connection, entity_id)
+        require_receive_only_offer(msg["offer"])
         await async_open_offer(connection, msg, runtime_from_hass(hass), purpose="live")
     except HomeAssistantError as err:
         send_api_error(

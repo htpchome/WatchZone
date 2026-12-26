@@ -40,6 +40,39 @@ def _media_request(hass: HomeAssistant) -> web.Request:
     return make_mocked_request("GET", "/recorded-media", app=app)
 
 
+@pytest.mark.parametrize(
+    ("private_cache", "cache_control"),
+    [(False, "private, no-store"), (True, "private, max-age=60")],
+)
+async def test_media_proxy_sets_cache_policy_and_preserves_ranges(
+    hass, monkeypatch, private_cache, cache_control
+) -> None:
+    async def chunks(_size):
+        yield b"clip bytes"
+
+    upstream = Mock(
+        status=206,
+        headers={"Cache-Control": "public", "Content-Range": "bytes 0-9/20"},
+        content=SimpleNamespace(iter_chunked=chunks),
+    )
+    monkeypatch.setattr(
+        "custom_components.camera_optics.api.media_proxy.async_get_clientsession",
+        lambda hass: SimpleNamespace(get=AsyncMock(return_value=upstream)),
+    )
+    response = await proxy_media_resource(
+        _media_request(hass),
+        url="https://provider.test/clip",
+        headers={},
+        content_type="video/mp4",
+        filename="clip.mp4",
+        private_cache=private_cache,
+    )
+    assert response.status == 206
+    assert response.headers["Cache-Control"] == cache_control
+    assert response.headers["Content-Range"] == "bytes 0-9/20"
+    upstream.release.assert_called_once()
+
+
 async def test_media_proxy_failure_logs_only_upstream_status(
     monkeypatch, caplog
 ) -> None:

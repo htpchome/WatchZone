@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -21,6 +22,57 @@ from . import ClientVisibleError
 _LOGGER = logging.getLogger(__name__)
 _OFFER_TIMEOUT = 45
 validate_offer = vol.All(str, vol.Length(min=1, max=65536))
+_SDP_LINE = re.compile(r"[a-z]=[^\x00-\x1f\x7f-\x9f\u2028\u2029]*")
+_DIRECTIONS = {"sendrecv", "sendonly", "recvonly", "inactive"}
+
+
+def require_receive_only_offer(offer: str) -> None:
+    """Require an explicit receive direction on each live audio/video section."""
+    direction: str | None = None
+    media_kind: str | None = None
+    has_av = False
+    lines = offer.replace("\r\n", "\n").removesuffix("\n").split("\n")
+    for line in (*lines, None):
+        if line is not None and not _SDP_LINE.fullmatch(line):
+            break
+        if line is None or line.startswith("m="):
+            if media_kind in ("audio", "video") and direction != "recvonly":
+                break
+            if line is None:
+                if has_av:
+                    return
+                break
+            fields = line[2:].split(" ")
+            media_kind = fields[0]
+            if (
+                len(fields) < 4
+                or not all(fields)
+                or media_kind not in ("audio", "video", "application")
+            ):
+                break
+            # Firefox marks its bidirectional SCTP data channel sendrecv.
+            if media_kind == "application" and fields[2:] != [
+                "UDP/DTLS/SCTP",
+                "webrtc-datachannel",
+            ]:
+                break
+            has_av |= media_kind in ("audio", "video")
+            direction = None
+        elif line.startswith("a="):
+            attribute = line[2:]
+            name = attribute.partition(":")[0].strip().lower()
+            if name in _DIRECTIONS:
+                if (
+                    direction is not None
+                    or attribute != name
+                    or (
+                        media_kind != "application"
+                        and name not in ("recvonly", "inactive")
+                    )
+                ):
+                    break
+                direction = name
+    raise ClientVisibleError("Live WebRTC offers must be receive-only")
 
 
 def owner_id(connection: ActiveConnection) -> str:

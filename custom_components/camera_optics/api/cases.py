@@ -91,6 +91,9 @@ async def ws_cases_list(
             msg["id"], "cases_forbidden", "Camera access is not permitted"
         )
         return
+    if not connection.user.permissions.access_all_entities(POLICY_READ):
+        connection.send_result(msg["id"], {"scopes": [], "items": []})
+        return
     try:
         window = await runtime_from_hass(hass).cases.async_list(entity_ids)
     except HomeAssistantError as err:

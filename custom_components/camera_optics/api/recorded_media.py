@@ -174,7 +174,8 @@ class ActivityMediaView(HomeAssistantView):
             content_type=resource.content_type,
             filename=resource.filename,
             verify_ssl=resource.verify_ssl,
-            private_cache=True,
+            private_cache=asset in _ACTIVITY_IMAGES,
+            missing_is_not_found=True,
         )
 
 

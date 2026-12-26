@@ -257,9 +257,13 @@ async def ws_exports_assign_case(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Assign or unassign one export from a provider-owned case."""
-    if not _can_control(connection, msg["entity_id"]):
+    if (
+        connection.user is None
+        or not connection.user.is_admin
+        or not _can_control(connection, msg["entity_id"])
+    ):
         connection.send_error(
-            msg["id"], "exports_forbidden", "Camera control is not permitted"
+            msg["id"], "exports_forbidden", "Administrator camera control is required"
         )
         return
     try:

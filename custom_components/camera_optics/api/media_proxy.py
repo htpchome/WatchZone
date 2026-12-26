@@ -15,7 +15,6 @@ _MEDIA_TIMEOUT = ClientTimeout(total=None, sock_connect=15, sock_read=60)
 _MAX_MEDIA_TEXT_BYTES = 512 * 1024
 _FORWARDED_HEADERS = {
     "accept-ranges",
-    "cache-control",
     "content-length",
     "content-range",
     "etag",
@@ -32,6 +31,7 @@ async def proxy_media_resource(
     filename: str,
     verify_ssl: bool | None = None,
     private_cache: bool = False,
+    missing_is_not_found: bool = False,
 ) -> web.StreamResponse:
     """Stream one authenticated upstream resource with byte-range support."""
     upstream = None
@@ -50,7 +50,7 @@ async def proxy_media_resource(
         status = upstream.status if upstream is not None else None
         if upstream is not None:
             upstream.release()
-        if private_cache and status in (404, 410):
+        if missing_is_not_found and status in (404, 410):
             raise web.HTTPNotFound() from None
         _LOGGER.warning(
             "Provider media request failed%s",
@@ -62,18 +62,18 @@ async def proxy_media_resource(
         key: value
         for key, value in upstream.headers.items()
         if key.lower() in _FORWARDED_HEADERS
-        and not (private_cache and key.lower() == "cache-control")
     }
-    if private_cache:
-        response_headers["Cache-Control"] = "private, max-age=60"
+    response_headers["Cache-Control"] = (
+        "private, max-age=60" if private_cache else "private, no-store"
+    )
     if request.query.get("download") == "true":
         response_headers["Content-Disposition"] = content_disposition_header(
             "attachment", filename=filename
         )
     response = web.StreamResponse(status=upstream.status, headers=response_headers)
     response.content_type = content_type
-    await response.prepare(request)
     try:
+        await response.prepare(request)
         async for chunk in upstream.content.iter_chunked(64 * 1024):
             await response.write(chunk)
     finally:

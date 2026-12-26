@@ -23,6 +23,7 @@ from .relay_input import RTSP_PRODUCER_TIMEOUT, CameraInputSlot, CameraRelayInpu
 _SIGNALING_TIMEOUT = 8
 _LOOPBACK_RTSP = "rtsp://127.0.0.1:18554"
 _MANAGED_WEBRTC_TCP_PORT = 18555
+_MAX_MANAGED_INPUTS = 128
 
 if TYPE_CHECKING:
     from homeassistant.components.camera import Camera
@@ -313,6 +314,12 @@ class HomeAssistantLiveRelay:
                 raise HomeAssistantError("The shared camera relay is shutting down")
             stream = self._streams.get(url)
             if stream is None:
+                # Existing aliases can back active or prewarmed HA workers.
+                # Refuse new inputs at capacity rather than evict an alias in use.
+                if len(self._streams) >= _MAX_MANAGED_INPUTS:
+                    raise HomeAssistantError(
+                        "The shared camera relay has reached its input limit"
+                    )
                 name = f"{DOMAIN}_{token_hex(16)}"
                 entry = camera.registry_entry
                 slot = (

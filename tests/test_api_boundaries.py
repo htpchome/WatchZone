@@ -49,6 +49,86 @@ from custom_components.camera_optics.providers.media import RecordedMediaResourc
 from custom_components.camera_optics.providers.recordings import RecordingTimelineWindow
 
 
+@pytest.mark.parametrize("provider", ["home_assistant", "frigate_go2rtc"])
+async def test_live_webrtc_requires_receive_only_media(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    tmp_path: Path,
+    provider: str,
+) -> None:
+    await _async_setup_api(hass, tmp_path)
+    client = await hass_ws_client()
+    send_offer = AsyncMock(
+        side_effect=lambda connection, msg, *_args, **_kwargs: connection.send_result(
+            msg["id"]
+        )
+    )
+    base = {
+        "type": "camera_optics/live/webrtc/offer",
+        "entity_id": "camera.front",
+        "provider": provider,
+    }
+    video = "m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=recvonly\r\n"
+    audio = "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+    with (
+        patch("custom_components.camera_optics.api.live.async_open_offer", send_offer),
+        patch("custom_components.camera_optics.api.live.runtime_from_hass"),
+    ):
+        for direction in ("", "a=sendonly\r\n", "a=recvonly\r\na=sendrecv\r\n"):
+            await client.send_json_auto_id(
+                {**base, "offer": f"v=0\r\n{video}{audio}{direction}"}
+            )
+            result = await client.receive_json()
+            assert result["error"]["code"] == "webrtc_offer_failed"
+        send_offer.assert_not_awaited()
+        await client.send_json_auto_id(
+            {
+                **base,
+                "offer": (
+                    f"v=0\r\n{video}{audio}a=recvonly\r\n"
+                    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+                    "a=sendrecv\r\n"
+                ),
+            }
+        )
+        assert (await client.receive_json())["success"]
+        send_offer.assert_awaited_once()
+
+
+async def test_camera_scoped_user_cannot_access_instance_cases(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, tmp_path: Path
+) -> None:
+    await _async_setup_api(hass, tmp_path)
+    user = MockUser().add_to_hass(hass)
+    user.mock_policy({"entities": {"entity_ids": {"camera.front": True}}})
+    refresh_token = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
+    token = hass.auth.async_create_access_token(refresh_token)
+    client = await hass_ws_client(access_token=token)
+
+    with (
+        patch("custom_components.camera_optics.api.cases.runtime_from_hass") as cases,
+        patch(
+            "custom_components.camera_optics.api.exports.runtime_from_hass"
+        ) as exports,
+    ):
+        await client.send_json_auto_id(
+            {"type": "camera_optics/cases/list", "entity_ids": ["camera.front"]}
+        )
+        assert (await client.receive_json())["result"] == {"scopes": [], "items": []}
+        for case_id in ("case-1", None):
+            await client.send_json_auto_id(
+                {
+                    "type": "camera_optics/exports/assign_case",
+                    "entity_id": "camera.front",
+                    "export_id": "export-1",
+                    "case_id": case_id,
+                }
+            )
+            assert (await client.receive_json())["error"]["code"] == "exports_forbidden"
+        cases.assert_not_called()
+        exports.assert_not_called()
+
+
 async def test_live_sensor_subscription_replays_and_classifies_camera_activity(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,
