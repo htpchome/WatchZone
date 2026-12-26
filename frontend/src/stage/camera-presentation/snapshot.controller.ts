@@ -11,7 +11,7 @@ interface SnapshotRefresh {
   readonly hass?: HomeAssistant;
 }
 
-function fetchSnapshot(
+async function fetchSnapshot(
   source: string,
   signal: AbortSignal,
   refresh: SnapshotRefresh | undefined,
@@ -25,15 +25,26 @@ function fetchSnapshot(
   if (
     url.origin === location.origin &&
     url.pathname.startsWith("/api/camera_proxy/") &&
-    !url.searchParams.has("authSig") &&
-    (hass?.fetchWithAuth || url.searchParams.has("token"))
+    !url.searchParams.has("authSig")
   ) {
+    const token = url.searchParams.get("token");
     url.searchParams.set(`_${APP_ID}_snapshot`, String(Date.now()));
+    // Keep HA's camera-scoped query token when supplied. A browser's camera
+    // proxy interception may require a URL credential before forwarding.
+    if (token && token !== "undefined" && token !== "null") {
+      const response = await fetch(url.href, options);
+      if (
+        !hass?.fetchWithAuth ||
+        (response.status !== 401 && response.status !== 403)
+      ) {
+        return response;
+      }
+      signal.throwIfAborted();
+    }
     if (hass?.fetchWithAuth) {
       url.searchParams.delete("token");
       return hass.fetchWithAuth(url.pathname + url.search, options);
     }
-    return fetch(url.href, options);
   }
   return fetch(source, options);
 }
@@ -65,6 +76,7 @@ export class CameraSnapshotController implements ReactiveController {
   private _revision?: number;
   private _refresh?: SnapshotRefresh;
   private _repeat?: ReturnType<typeof setInterval>;
+  private _refreshDue = false;
   private _intersection?: IntersectionObserver;
   private _inView = true;
 
@@ -137,10 +149,10 @@ export class CameraSnapshotController implements ReactiveController {
         previousInterval !== refreshOptions.intervalMs)
     ) {
       clearInterval(this._repeat);
-      this._repeat = setInterval(
-        this._refreshVisibleSnapshot,
-        refreshOptions.intervalMs,
-      );
+      this._repeat = setInterval(() => {
+        if (this._snapshotRequest) this._refreshDue = true;
+        else this._refreshVisibleSnapshot();
+      }, refreshOptions.intervalMs);
     }
     if (visible && source && refresh) {
       if (refreshOptions) this._refreshVisibleSnapshot();
@@ -195,9 +207,13 @@ export class CameraSnapshotController implements ReactiveController {
     const request = new AbortController();
     this._snapshotRequest = request;
     this._snapshotTimeout = setTimeout(() => {
+      const refreshDue = this._refreshDue;
       this._abortSnapshot();
       this._snapshotFailed = true;
       this._host.requestUpdate();
+      // A stalled frame can consume one or more scheduled refreshes. Run a
+      // missed refresh as soon as its predecessor is cancelled.
+      if (refreshDue) this._refreshVisibleSnapshot();
     }, SNAPSHOT_REQUEST_TIMEOUT_MS);
     let candidate: string | undefined;
     try {
@@ -253,11 +269,13 @@ export class CameraSnapshotController implements ReactiveController {
         clearTimeout(this._snapshotTimeout);
         this._snapshotTimeout = undefined;
         this._snapshotRequest = undefined;
+        this._refreshDue = false;
       }
     }
   }
 
   private _abortSnapshot(): void {
+    this._refreshDue = false;
     clearTimeout(this._snapshotTimeout);
     this._snapshotTimeout = undefined;
     this._snapshotRequest?.abort();

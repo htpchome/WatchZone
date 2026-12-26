@@ -21,7 +21,7 @@ export async function installPreview(
     timezone?: string;
     missingFirst?: boolean;
     snapshotCamera?: string;
-    authenticatedSnapshots?: boolean;
+    authenticatedSnapshots?: boolean | "with-camera-token";
     liveSnapshotInterval?: LiveSnapshotInterval;
     validateResume?: boolean;
     groups?: readonly CameraGroup[];
@@ -242,7 +242,7 @@ export async function installPreview(
                   ...(entity_id === options.snapshotCamera
                     ? {
                         supported_features: 0,
-                        ...(options.authenticatedSnapshots
+                        ...(options.authenticatedSnapshots === true
                           ? {}
                           : {
                               entity_picture: `/api/camera_proxy/${entity_id}?token=fixture-token`,

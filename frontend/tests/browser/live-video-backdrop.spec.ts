@@ -348,11 +348,14 @@ test("snapshot-only cameras paint fresh proxy frames at the configured cadence",
   await installPreview(page, 1100, false, 900, {
     stageFlow,
     snapshotCamera,
+    authenticatedSnapshots: "with-camera-token",
     liveSnapshotInterval: 1,
     beforeConfigure: async (page) => {
       await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
         const params = new URL(route.request().url()).searchParams;
-        expect(params.get("token")).toBe("fixture-token");
+        if (params.get("token") !== "fixture-token") {
+          return route.fulfill({ status: 401 });
+        }
         const revision = params.get("_wzc_snapshot");
         if (revision && !revisions.includes(revision)) revisions.push(revision);
         // Simulate a cache that returns the original image for a reused URL.
@@ -400,7 +403,7 @@ test("snapshot-only cameras paint fresh proxy frames at the configured cadence",
   expect(sessions.some((key) => key.includes(snapshotCamera))).toBe(false);
 });
 
-test("snapshot refresh recovers from a stalled decode without an entity image token", async ({
+test("a snapshot stalled during an alert keeps its last frame and retries at timeout", async ({
   page,
 }) => {
   await page.clock.install();
@@ -410,7 +413,7 @@ test("snapshot refresh recovers from a stalled decode without an entity image to
     stageFlow,
     snapshotCamera,
     authenticatedSnapshots: true,
-    liveSnapshotInterval: 2,
+    liveSnapshotInterval: 10,
     beforeConfigure: async (page) => {
       await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
         expect(route.request().headers()["x-test-ha-auth"]).toBe("yes");
@@ -419,7 +422,6 @@ test("snapshot refresh recovers from a stalled decode without an entity image to
         );
         requests++;
         return route.fulfill({
-          status: requests === 2 ? 503 : 200,
           contentType: "image/svg+xml",
           body: snapshot,
         });
@@ -429,6 +431,31 @@ test("snapshot refresh recovers from a stalled decode without an entity image to
   await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
   const poster = page.locator(activeLive).locator("img.poster");
   await expect(poster).toHaveAttribute("src", /^blob:/);
+  const alertSubscribed = () =>
+    page.evaluate(
+      (entityId) =>
+        (
+          window as unknown as {
+            previewFixture: { activity: Map<string, unknown> };
+          }
+        ).previewFixture.activity.has(`${entityId}:reviews`),
+      snapshotCamera,
+    );
+  await expect.poll(alertSubscribed).toBe(true);
+  await page.evaluate((entityId) => {
+    (
+      window as unknown as {
+        previewFixture: { activity: Map<string, (value: unknown) => void> };
+      }
+    ).previewFixture.activity.get(`${entityId}:reviews`)?.({
+      cameraName: "preview_3",
+      classification: "alert",
+      id: "active-alert",
+      phase: "new",
+      topic: "reviews",
+    });
+  }, snapshotCamera);
+  await expect(page.locator("wzc-camera .activity-alert")).toBeVisible();
   const firstFrame = await poster.getAttribute("src");
   await page.evaluate(() => {
     const decode = HTMLImageElement.prototype.decode;
@@ -439,15 +466,16 @@ test("snapshot refresh recovers from a stalled decode without an entity image to
       return new Promise(() => {});
     };
   });
+  await page.clock.fastForward(10_000);
   await expect(page.locator("html")).toHaveAttribute(
     "data-snapshot-decode-stalled",
     "true",
   );
   await expect(poster).toHaveAttribute("src", firstFrame!);
   const stalledCount = requests;
-  await page.clock.fastForward(5_000);
+  await page.clock.fastForward(10_000);
   expect(requests).toBe(stalledCount);
-  await page.clock.fastForward(16_000);
+  await page.clock.fastForward(5_500);
   await expect(poster).not.toHaveAttribute("src", firstFrame!);
   await expect(poster).toHaveAttribute("src", /^blob:/);
 });
