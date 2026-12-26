@@ -46,10 +46,8 @@ import type {
 import "./live/presentation";
 import { CameraLiveSessionController } from "./live/session.controller";
 import { CameraRecordingController } from "./recording.controller";
-import {
-  CameraSnapshotController,
-  isSnapshotCamera,
-} from "./snapshot.controller";
+import { CameraSnapshotController } from "./snapshot.controller";
+import { isSnapshotCamera } from "./snapshot-camera";
 import { CameraRuntimeController } from "./runtime.controller";
 import {
   CameraStageResizeController,
@@ -304,7 +302,7 @@ export class CameraView extends LitElement {
                 .notices=${this._recording.active ? [] : this._toasts.notices}
                 .externalOverlayVisible=${this.overlayVisible}
                 .overlayInteractionEnabled=${this.overlayInteractionEnabled}
-                .posterUrl=${this._snapshotOnly && this.connect ? this._snapshot.poster : this.posterUrl}
+                .posterUrl=${this._snapshotOnly && (this.connect || this.hass?.fetchWithAuth) ? this._snapshot.poster : this.posterUrl}
                 .idleSourceLabel=${this.positioningPreview || this._snapshotOnly ? this.localize("preview.snapshot") : undefined}
                 .posterPriority=${this.active}
                 .selected=${this._session.selected}

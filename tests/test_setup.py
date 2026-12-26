@@ -121,10 +121,11 @@ async def test_setup_registers_packaged_frontend(
     assert paths[3].url_path == "/camera_optics/frontend/administration.js"
     assert paths[3].path == str(administration_path)
     assert paths[3].cache_headers is False
-    assert register_view.call_count == 5
-    assert "api:camera_optics:activity-media" in {
-        call.args[0].name for call in register_view.call_args_list
-    }
+    assert register_view.call_count == 6
+    assert {
+        "api:camera_optics:activity-media",
+        "api:camera_optics:camera-snapshot",
+    } <= {call.args[0].name for call in register_view.call_args_list}
 
 
 async def test_entry_adds_and_removes_card_module(hass: HomeAssistant) -> None:
@@ -279,6 +280,7 @@ async def test_runtime_close_continues_after_service_failure(
     service_names = (
         "activity_updates",
         "camera_runtime",
+        "camera_snapshots",
         "cases",
         "hls_prewarm",
         "live_signaling",

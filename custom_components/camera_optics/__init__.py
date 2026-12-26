@@ -56,6 +56,7 @@ from .features.administration import preloaded_camera_ids, webrtc_candidates
 from .features.archive_folders import archive_folders
 from .features.camera_groups import CameraGroupsService
 from .features.camera_runtime import CameraRuntimeService
+from .features.camera_snapshots import CameraSnapshots
 from .features.cases import CasesService
 from .features.dashboard_navbar import settings as navbar_settings
 from .features.events import EventsService
@@ -254,6 +255,7 @@ async def async_setup_entry(
         backend_log=backend_log,
         activity_updates=ActivityUpdatesService(hass, providers),
         camera_runtime=camera_runtime,
+        camera_snapshots=CameraSnapshots(hass),
         cases=CasesService(hass, providers),
         camera_groups=CameraGroupsService(hass, providers),
         hls_prewarm=hls_prewarm,

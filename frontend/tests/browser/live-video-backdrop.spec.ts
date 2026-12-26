@@ -340,11 +340,12 @@ test("recorded video and its snapshot share the backdrop in the review drawer", 
   );
 });
 
-test("snapshot-only cameras paint fresh proxy frames at the configured cadence", async ({
+test("snapshot-only cameras paint shared frames at the configured cadence", async ({
   page,
 }) => {
   const snapshotCamera = "camera.preview_3";
-  const revisions: string[] = [];
+  let captures = 0;
+  let nativeProxyRequests = 0;
   await installPreview(page, 1100, false, 900, {
     stageFlow,
     snapshotCamera,
@@ -352,20 +353,23 @@ test("snapshot-only cameras paint fresh proxy frames at the configured cadence",
     liveSnapshotInterval: 1,
     beforeConfigure: async (page) => {
       await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
-        const params = new URL(route.request().url()).searchParams;
-        if (params.get("token") !== "fixture-token") {
-          return route.fulfill({ status: 401 });
-        }
-        const revision = params.get("_wzc_snapshot");
-        if (revision && !revisions.includes(revision)) revisions.push(revision);
-        // Simulate a cache that returns the original image for a reused URL.
-        const color =
-          revisions.indexOf(revision ?? "") % 2 === 0 ? "#123456" : "#fedcba";
-        return route.fulfill({
-          contentType: "image/svg+xml",
-          body: snapshot.replace("#367a9b", color),
-        });
+        nativeProxyRequests++;
+        return route.fulfill({ status: 503 });
       });
+      await page.route(
+        `**/api/camera_optics/camera/snapshot/${snapshotCamera}`,
+        (route) => {
+          const params = new URL(route.request().url()).searchParams;
+          expect(params.has("token")).toBe(false);
+          expect(route.request().headers()["x-test-ha-auth"]).toBe("yes");
+          captures++;
+          const color = captures % 2 === 0 ? "#123456" : "#fedcba";
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: snapshot.replace("#367a9b", color),
+          });
+        },
+      );
     },
   });
   await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
@@ -394,7 +398,8 @@ test("snapshot-only cameras paint fresh proxy frames at the configured cadence",
       { timeout: 4_000 },
     )
     .toBe(true);
-  expect(revisions.length).toBeGreaterThanOrEqual(2);
+  expect(captures).toBeGreaterThanOrEqual(2);
+  expect(nativeProxyRequests).toBe(0);
   const sessions = await page.evaluate(
     () =>
       (window as unknown as { previewFixture: { created: string[] } })
@@ -415,17 +420,20 @@ test("a snapshot stalled during an alert keeps its last frame and retries at tim
     authenticatedSnapshots: true,
     liveSnapshotInterval: 10,
     beforeConfigure: async (page) => {
-      await page.route(`**/api/camera_proxy/${snapshotCamera}?*`, (route) => {
-        expect(route.request().headers()["x-test-ha-auth"]).toBe("yes");
-        expect(new URL(route.request().url()).searchParams.has("token")).toBe(
-          false,
-        );
-        requests++;
-        return route.fulfill({
-          contentType: "image/svg+xml",
-          body: snapshot,
-        });
-      });
+      await page.route(
+        `**/api/camera_optics/camera/snapshot/${snapshotCamera}`,
+        (route) => {
+          expect(route.request().headers()["x-test-ha-auth"]).toBe("yes");
+          expect(new URL(route.request().url()).searchParams.has("token")).toBe(
+            false,
+          );
+          requests++;
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: snapshot,
+          });
+        },
+      );
     },
   });
   await page.getByRole("tab", { name: "Camera 3", exact: true }).click();

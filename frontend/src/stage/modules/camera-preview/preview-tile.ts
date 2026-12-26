@@ -19,10 +19,8 @@ import {
   type LocalizeFunction,
 } from "../../../core/localization";
 import { CameraLiveSessionController } from "../../camera-presentation/live/session.controller";
-import {
-  CameraSnapshotController,
-  isSnapshotCamera,
-} from "../../camera-presentation/snapshot.controller";
+import { isSnapshotCamera } from "../../camera-presentation/snapshot-camera";
+import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import "../../camera-presentation/live/presentation";
 import { previewTileStyles } from "./preview-tile.styles";
@@ -107,6 +105,9 @@ export class PreviewTile extends LitElement {
       cameraImageUrl(hass, entityId),
       visible,
       !live || !this._session.selected ? this.refreshRevision : 0,
+      isSnapshotCamera(hass, entityId, camera?.connection)
+        ? { hass }
+        : undefined,
     );
   }
 

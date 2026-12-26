@@ -1,4 +1,5 @@
 import type { HomeAssistant } from "../../../core/home-assistant";
+import { isSnapshotCamera } from "../../camera-presentation/snapshot-camera";
 import { CameraElementsController } from "../../../ui/home-assistant-elements";
 import { html, LitElement, nothing } from "lit";
 
@@ -51,10 +52,7 @@ import {
 } from "../../../ui/media-overlay/frame-capture";
 import { mediaTransportLabel } from "../../camera-presentation/live/source-label";
 import { renderLiveStreamPicker } from "../../../ui/live-stream-picker";
-import {
-  CameraSnapshotController,
-  isSnapshotCamera,
-} from "../../camera-presentation/snapshot.controller";
+import { CameraSnapshotController } from "../../camera-presentation/snapshot.controller";
 import { CameraActivityHighlightController } from "../../camera-presentation/activity-highlight.controller";
 import { CameraRuntimeController } from "../../camera-presentation/runtime.controller";
 import {
@@ -295,6 +293,7 @@ export class CameraMinimalModule extends LitElement {
       camera?.posterUrl,
       snapshots,
       this._snapshotRevision,
+      this._snapshotOnly ? { hass: this.hass } : undefined,
     );
     if (changed.has("snapshotInterval") || !snapshots) {
       clearTimeout(this._snapshotTimer);
@@ -343,6 +342,12 @@ export class CameraMinimalModule extends LitElement {
       this._activeVideo?.videoWidth && this._activeVideo.videoHeight
         ? this._activeVideo.videoWidth / this._activeVideo.videoHeight
         : undefined;
+    const poster =
+      this._snapshot.poster ??
+      (this.liveMode === "always" &&
+      !(this._snapshotOnly && this.hass?.fetchWithAuth)
+        ? this.camera?.posterUrl
+        : undefined);
     return html`<div
         class=${`viewport${this._activity.classification ? ` activity-${this._activity.classification}` : ""}`}
         @pointerleave=${this._menuVisibility.handlePointerLeave}
@@ -354,14 +359,8 @@ export class CameraMinimalModule extends LitElement {
             suspended
               ? renderCameraSuspendedPresentation(this.localize)
               : !selected
-                ? (this._snapshot.poster ??
-                  (this.liveMode === "always"
-                    ? this.camera?.posterUrl
-                    : undefined))
-                  ? html`<img
-                      src=${this._snapshot.poster ?? (this.liveMode === "always" ? this.camera?.posterUrl : undefined)}
-                      alt=""
-                    />`
+                ? poster
+                  ? html`<img src=${poster} alt="" />`
                   : html`<div class="placeholder" aria-hidden="true">
                       ${renderIcon("camera")}
                     </div>`

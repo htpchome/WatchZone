@@ -1,13 +1,13 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import { APP_ID } from "../../core/constants";
+import { APP_ID, INTEGRATION_ID } from "../../core/constants";
 import type { HomeAssistant } from "../../core/home-assistant";
 import { decodeImage } from "../../ui/image-resource";
 
 const SNAPSHOT_REQUEST_TIMEOUT_MS = 15_000;
-const HA_CAMERA_STREAM_FEATURE = 2;
+const SHARED_SNAPSHOT_PATH = `/api/${INTEGRATION_ID}/camera/snapshot/`;
 
 interface SnapshotRefresh {
-  readonly intervalMs: number;
+  readonly intervalMs?: number;
   readonly hass?: HomeAssistant;
 }
 
@@ -17,9 +17,12 @@ async function fetchSnapshot(
   refresh: SnapshotRefresh | undefined,
 ): Promise<Response> {
   const options: RequestInit = { cache: "no-store", signal };
-  if (!refresh) return fetch(source, options);
+  const hass = refresh?.hass;
+  if (source.startsWith(SHARED_SNAPSHOT_PATH) && hass?.fetchWithAuth) {
+    return hass.fetchWithAuth(source, options);
+  }
+  if (refresh?.intervalMs === undefined) return fetch(source, options);
   const url = new URL(source, document.baseURI);
-  const hass = refresh.hass;
   // The native camera proxy authenticates by token and ignores extra query
   // parameters. Give it a distinct cache key even behind a service worker.
   if (
@@ -27,40 +30,10 @@ async function fetchSnapshot(
     url.pathname.startsWith("/api/camera_proxy/") &&
     !url.searchParams.has("authSig")
   ) {
-    const token = url.searchParams.get("token");
     url.searchParams.set(`_${APP_ID}_snapshot`, String(Date.now()));
-    // Keep HA's camera-scoped query token when supplied. A browser's camera
-    // proxy interception may require a URL credential before forwarding.
-    if (token && token !== "undefined" && token !== "null") {
-      const response = await fetch(url.href, options);
-      if (
-        !hass?.fetchWithAuth ||
-        (response.status !== 401 && response.status !== 403)
-      ) {
-        return response;
-      }
-      signal.throwIfAborted();
-    }
-    if (hass?.fetchWithAuth) {
-      url.searchParams.delete("token");
-      return hass.fetchWithAuth(url.pathname + url.search, options);
-    }
+    return fetch(url.href, options);
   }
   return fetch(source, options);
-}
-
-export function isSnapshotCamera(
-  hass: HomeAssistant | undefined,
-  entityId: string | undefined,
-  connection: string | undefined,
-): boolean {
-  const features =
-    entityId && hass?.states[entityId]?.attributes.supported_features;
-  return (
-    connection === "home_assistant" &&
-    typeof features === "number" &&
-    (features & HA_CAMERA_STREAM_FEATURE) === 0
-  );
 }
 
 /** One bounded, decoded still-image resource per camera presentation. */
@@ -103,10 +76,10 @@ export class CameraSnapshotController implements ReactiveController {
   ): void {
     const previousInterval = this._refresh?.intervalMs;
     this._refresh = refreshOptions;
-    if (!source && identity && refreshOptions?.hass?.fetchWithAuth) {
-      source = refreshOptions.hass.hassUrl(
-        `/api/camera_proxy/${encodeURIComponent(identity)}`,
-      );
+    if (identity && refreshOptions?.hass?.fetchWithAuth) {
+      // The authenticated URL is stable when Home Assistant rotates its
+      // camera-proxy token, so a credential refresh cannot cancel a capture.
+      source = SHARED_SNAPSHOT_PATH + encodeURIComponent(identity);
     }
     const sourceChanged =
       this._snapshotIdentity !== identity || this._snapshotSource !== source;
@@ -123,7 +96,7 @@ export class CameraSnapshotController implements ReactiveController {
     this._visible = visible;
     this._revision = revision;
     const repeating =
-      refreshOptions !== undefined &&
+      refreshOptions?.intervalMs !== undefined &&
       visible &&
       Boolean(source) &&
       this._host.isConnected;
@@ -155,7 +128,7 @@ export class CameraSnapshotController implements ReactiveController {
       }, refreshOptions.intervalMs);
     }
     if (visible && source && refresh) {
-      if (refreshOptions) this._refreshVisibleSnapshot();
+      if (repeating) this._refreshVisibleSnapshot();
       else void this._refreshSnapshot(source);
     }
     if (!visible) this._abortSnapshot();

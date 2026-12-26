@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.components.camera import Image
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -820,6 +821,38 @@ async def test_registered_command_enforces_ha_entity_permissions(
     assert response["error"]["code"] == "events_forbidden"
     assert response["error"]["message"] == "Camera access is not permitted"
     async_get.assert_not_awaited()
+
+
+async def test_snapshot_route_checks_each_viewers_permissions(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    await _async_setup_api(hass, tmp_path)
+    client = await hass_client()
+    anonymous = await hass_client_no_auth()
+    denied_user = MockUser().add_to_hass(hass)
+    denied_user.mock_policy({})
+    token = await hass.auth.async_create_refresh_token(denied_user, CLIENT_ID)
+    headers = {"Authorization": f"Bearer {hass.auth.async_create_access_token(token)}"}
+    capture = AsyncMock(return_value=Image("image/jpeg", b"frame"))
+    runtime = SimpleNamespace(camera_snapshots=SimpleNamespace(async_get=capture))
+    path = "/api/camera_optics/camera/snapshot/camera.front"
+
+    with patch(
+        "custom_components.camera_optics.api.camera.runtime_from_hass",
+        return_value=runtime,
+    ):
+        assert (await anonymous.get(path)).status == 401
+        assert (await anonymous.get(path, headers=headers)).status == 403
+        capture.assert_not_awaited()
+        response = await client.get(path)
+        assert response.status == 200
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert await response.read() == b"frame"
+        assert (await anonymous.get(path, headers=headers)).status == 403
+        capture.assert_awaited_once_with("camera.front")
 
 
 async def test_provider_error_details_do_not_cross_the_websocket_boundary(

@@ -3,6 +3,7 @@ import { cameraLabel } from "../../../core/camera-navigation";
 import { CAMERA_MODULE_TYPE, CAMERA_TAG } from "../../../core/constants";
 import { CLIENT_PROFILE } from "../../../core/client-profile";
 import { cameraImageUrl } from "../../../core/home-assistant";
+import { isSnapshotCamera } from "../../camera-presentation/snapshot-camera";
 import { englishLocalize } from "../../../core/localization";
 import type { MediaRetentionPreference } from "../../../core/media-retention-policy";
 import {
@@ -73,10 +74,13 @@ export const moduleDefinition: ModuleDefinition<
     ]),
   async prepare(config, context) {
     const first = config.cameras[0];
-    if (!first || !context.hass?.states[first.entityId]) return undefined;
+    if (
+      !first ||
+      isSnapshotCamera(context.hass, first.entityId, first.connection)
+    )
+      return;
     const posterUrl = cameraImageUrl(context.hass, first.entityId);
     if (posterUrl) preloadPoster(posterUrl);
-    return undefined;
   },
   define() {
     return (definitionPromise ??= import("./camera").then(() => undefined));

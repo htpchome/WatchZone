@@ -7,7 +7,9 @@ from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import web
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.components.websocket_api import async_register_command
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import (
@@ -18,6 +20,7 @@ from homeassistant.components.websocket_api.messages import event_message
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from ..const import DOMAIN
 from ..features.camera_runtime import snapshot_dict
@@ -25,6 +28,37 @@ from . import ClientVisibleError, record_api_success, runtime_from_hass, send_ap
 
 _MAX_RESUME_SECONDS = 31 * 24 * 60 * 60
 _LOGGER = logging.getLogger(__name__)
+
+
+class CameraSnapshotView(HomeAssistantView):
+    """Deliver shared stills to an authorized viewer."""
+
+    url = f"/api/{DOMAIN}/camera/snapshot/{{entity_id}}"
+    name = f"api:{DOMAIN}:camera-snapshot"
+
+    async def get(self, request: web.Request, entity_id: str) -> web.Response:
+        if not entity_id.startswith("camera."):
+            raise web.HTTPNotFound()
+        user = request.get(KEY_HASS_USER)
+        if user is None or not user.permissions.check_entity(entity_id, POLICY_READ):
+            raise web.HTTPForbidden()
+        try:
+            image = await runtime_from_hass(
+                request.app[KEY_HASS]
+            ).camera_snapshots.async_get(entity_id)
+        except HomeAssistantError as err:
+            raise web.HTTPServiceUnavailable() from err
+        if not user.permissions.check_entity(entity_id, POLICY_READ):
+            raise web.HTTPForbidden()
+        return web.Response(
+            body=image.content,
+            content_type=image.content_type,
+            headers={
+                "Cache-Control": "private, no-store",
+                "Content-Security-Policy": "sandbox",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
 
 def _require_entity_permission(
@@ -169,7 +203,8 @@ async def ws_camera_recording_set(
 
 
 def async_register(hass: HomeAssistant) -> None:
-    """Register camera runtime WebSocket commands."""
+    """Register camera runtime commands and the shared snapshot view."""
+    hass.http.register_view(CameraSnapshotView)
     async_register_command(hass, ws_camera_runtime_subscribe)
     async_register_command(hass, ws_camera_runtime_set)
     async_register_command(hass, ws_camera_recording_set)
