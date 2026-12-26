@@ -27,21 +27,23 @@ from custom_components.camera_optics.providers.frigate.live import (
     async_prepare_session,
 )
 from custom_components.camera_optics.providers.frigate.source import (
+    FrigateLiveSourceProvider,
     FrigateSource,
     _camera_name,
-    _stream_belongs_to_camera,
     _stream_name,
     async_resolve_source,
 )
+from custom_components.camera_optics.providers.live import ProviderPreparationError
+from custom_components.camera_optics.providers.live_connection import LiveSourceOption
 
 
-def test_frigate_substream_must_belong_to_authorized_camera() -> None:
-    """A card cannot select another camera's stream on the same instance."""
+async def test_frigate_source_picker_lists_only_mapped_available_substreams() -> None:
+    """Discovery intersects the camera's configured mappings with go2rtc."""
     entry = SimpleNamespace(entry_id="entry-home")
     source = FrigateSource(
         base_url="http://frigate:5000",
         camera_name="front",
-        client=SimpleNamespace(),  # type: ignore[arg-type]
+        client=Mock(validate_ssl=True, get_auth_headers=AsyncMock(return_value={})),
         config_entry=entry,  # type: ignore[arg-type]
         frigate_instance_id="frigate",
         stream_name="front",
@@ -52,7 +54,19 @@ def test_frigate_substream_must_belong_to_authorized_camera() -> None:
                 "entry-home": {
                     "config": {
                         "cameras": {
-                            "front": {"live": {"streams": {"Low quality": "mobile"}}}
+                            "front": {
+                                "live": {
+                                    "streams": {
+                                        "Main Stream": "front",
+                                        "Mobile": "mobile",
+                                        "Sub Stream": "front_sub",
+                                        "Offline": "offline",
+                                    }
+                                }
+                            },
+                            "front_garage": {
+                                "live": {"streams": {"Main Stream": "front_garage"}}
+                            },
                         }
                     }
                 }
@@ -60,10 +74,36 @@ def test_frigate_substream_must_belong_to_authorized_camera() -> None:
         }
     )
 
-    assert _stream_belongs_to_camera(hass, source, "front_sub")  # type: ignore[arg-type]
-    assert _stream_belongs_to_camera(hass, source, "mobile")  # type: ignore[arg-type]
-    assert not _stream_belongs_to_camera(hass, source, "front_audio")  # type: ignore[arg-type]
-    assert not _stream_belongs_to_camera(hass, source, "back_sub")  # type: ignore[arg-type]
+    response = Mock(
+        status=200,
+        json=AsyncMock(
+            return_value=dict.fromkeys(
+                ("front", "front_sub", "front_garage", "front_audio", "mobile")
+            )
+        ),
+    )
+    request = AsyncMock()
+    request.__aenter__.return_value = response
+    session = Mock(get=Mock(return_value=request))
+
+    with (
+        patch(
+            "custom_components.camera_optics.providers.frigate.source.async_resolve_source",
+            AsyncMock(return_value=source),
+        ),
+        patch(
+            "custom_components.camera_optics.providers.frigate.source.async_get_clientsession",
+            return_value=session,
+        ),
+    ):
+        options = await FrigateLiveSourceProvider().async_list_sources(
+            hass, "camera.front"
+        )  # type: ignore[arg-type]
+
+    assert options == (
+        LiveSourceOption(key="mobile", label="Mobile"),
+        LiveSourceOption(key="front_sub", label="Sub Stream"),
+    )
 
 
 class _FakeHass:
@@ -412,7 +452,9 @@ async def test_frigate_capability_uses_public_camera_identity_for_go2rtc() -> No
             )
         )
     )
-    config_entry = SimpleNamespace(data={"url": "http://frigate:5000"})
+    config_entry = SimpleNamespace(
+        entry_id="frigate-entry", data={"url": "http://frigate:5000"}
+    )
     websocket = AsyncMock()
     websession = SimpleNamespace(ws_connect=AsyncMock(return_value=websocket))
     client = SimpleNamespace(
@@ -424,6 +466,17 @@ async def test_frigate_capability_uses_public_camera_identity_for_go2rtc() -> No
         get_frigate_instance_id_for_config_entry=Mock(return_value="frigate"),
     )
     hass = SimpleNamespace(
+        data={
+            "frigate": {
+                "frigate-entry": {
+                    "config": {
+                        "cameras": {
+                            "porch": {"live": {"streams": {"Sub Stream": "porch_sub"}}}
+                        }
+                    }
+                }
+            }
+        },
         config_entries=SimpleNamespace(async_get_entry=Mock(return_value=config_entry)),
         states={"camera.porch": SimpleNamespace(attributes={"camera_name": "porch"})},
     )
@@ -483,6 +536,20 @@ async def test_frigate_sources_are_scoped_to_their_owning_instance() -> None:
         )
     )
     hass = SimpleNamespace(
+        data={
+            "frigate": {
+                "entry-home": {
+                    "config": {
+                        "cameras": {
+                            "front": {"live": {"streams": {"Sub Stream": "front_sub"}}},
+                            "front_garage": {
+                                "live": {"streams": {"Main Stream": "front_garage"}}
+                            },
+                        }
+                    }
+                }
+            }
+        },
         config_entries=SimpleNamespace(
             async_get_entry=lambda entry_id: entries.get(entry_id)
         ),
@@ -542,6 +609,18 @@ async def test_frigate_sources_are_scoped_to_their_owning_instance() -> None:
             cameras["camera.home"],  # type: ignore[arg-type]
             "front_sub",
         )
+        with pytest.raises(
+            ProviderPreparationError, match="frigate_stream_unavailable"
+        ):
+            await async_resolve_source(
+                hass, "camera.home", cameras["camera.home"], "front_garage"
+            )
+        with pytest.raises(
+            ProviderPreparationError, match="frigate_stream_unavailable"
+        ):
+            await async_resolve_source(
+                hass, "camera.workshop", cameras["camera.workshop"], "front_sub"
+            )
 
     assert home.frigate_instance_id == "frigate"
     assert workshop.frigate_instance_id == "myWorkshop"

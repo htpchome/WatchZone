@@ -23,7 +23,9 @@ which activity and hardware controls appear.
 For **Frigate go2rtc**, leave **Live stream** on **Automatic (main stream)** to
 use the default feed. To use a lower-bandwidth feed for live viewing, select
 its name from **Live stream**. The choices come from the camera's Frigate
-configuration. Set up a named stream in Frigate before selecting it here.
+configuration. Create the go2rtc stream and add it to the camera's
+`live.streams` mapping in Frigate before selecting it here. For example,
+`Sub Stream: hall_sub` shows **Sub Stream** in the picker.
 
 While viewing a camera, click or tap its live source label (such as **WebRTC**
 or **MSE**) to switch between **Main stream** and any available substreams.

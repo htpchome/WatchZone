@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from aiohttp import ClientTimeout
@@ -164,14 +164,12 @@ async def async_resolve_source(
     if source_key is None:
         return source
     selected = _normalize_stream_name(source_key)
-    if selected is None or not _stream_belongs_to_camera(hass, source, selected):
+    if selected == source.stream_name:
+        return source
+    if selected is None or selected not in _configured_stream_labels(hass, source):
         raise ProviderPreparationError("frigate_stream_unavailable")
-    return FrigateSource(
-        base_url=source.base_url,
-        camera_name=source.camera_name,
-        client=source.client,
-        config_entry=source.config_entry,
-        frigate_instance_id=source.frigate_instance_id,
+    return replace(
+        source,
         stream_name=selected,
         stream_source=(
             str(URL(source.stream_source).with_path(f"/{selected}"))
@@ -200,6 +198,10 @@ class FrigateLiveSourceProvider:
         self, hass: HomeAssistant, entity_id: str
     ) -> tuple[LiveSourceOption, ...]:
         source = await async_resolve_source(hass, entity_id)
+        configured = _configured_stream_labels(hass, source)
+        configured.pop(source.stream_name, None)
+        if not configured:
+            return ()
         try:
             headers = await source.client.get_auth_headers()
             session = async_get_clientsession(hass)
@@ -221,19 +223,12 @@ class FrigateLiveSourceProvider:
             raise ProviderPreparationError("frigate_stream_discovery_failed") from err
         if not isinstance(payload, dict):
             raise ProviderPreparationError("frigate_stream_discovery_failed")
-        configured = _configured_stream_labels(hass, source)
-        options = {
-            name: configured.get(name, _stream_label(source.camera_name, name))
-            for value in payload
-            if (name := _normalize_stream_name(value)) is not None
-            and name != source.stream_name
-            and _stream_belongs_to_camera(hass, source, name)
-        }
         return tuple(
             LiveSourceOption(key=key, label=label)
             for key, label in sorted(
-                options.items(), key=lambda item: item[1].casefold()
+                configured.items(), key=lambda item: (item[1].casefold(), item[0])
             )
+            if key in payload
         )
 
 
@@ -254,18 +249,6 @@ def _normalize_stream_name(value: object) -> str | None:
     return normalized
 
 
-def _stream_belongs_to_camera(
-    hass: HomeAssistant, source: FrigateSource, stream_name: str
-) -> bool:
-    """Prove a live-only source belongs to the authorized camera."""
-    if stream_name == source.stream_name:
-        return True
-    camera_key = source.camera_name.casefold()
-    if stream_name.casefold().startswith(f"{camera_key}_"):
-        return stream_name.casefold() != f"{camera_key}_audio"
-    return stream_name in _configured_stream_labels(hass, source)
-
-
 def _configured_stream_labels(
     hass: HomeAssistant, source: FrigateSource
 ) -> dict[str, str]:
@@ -282,13 +265,10 @@ def _configured_stream_labels(
     return {
         stream: label
         for label, stream in streams.items()
-        if isinstance(label, str) and isinstance(stream, str)
+        if isinstance(label, str)
+        and isinstance(stream, str)
+        and _normalize_stream_name(stream) == stream
     }
-
-
-def _stream_label(camera_name: str, stream_name: str) -> str:
-    suffix = stream_name[len(camera_name) :].lstrip("_-").replace("_", " ")
-    return suffix.title() or stream_name
 
 
 def _stream_name(stream_source: str | None, frigate_url: str) -> str | None:
