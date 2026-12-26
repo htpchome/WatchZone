@@ -70,7 +70,6 @@ export class CardLayoutController implements ReactiveController {
   private _heightMode: CardHeightMode = "auto";
   private _wideEditorPreview = false;
   private _committedCompanionPortrait?: boolean;
-  private _manualCompanionPortrait?: boolean;
   private _immersiveEligible = false;
   private _companionPendingPortrait?: boolean;
   private _companionSettlement?: Promise<CompanionRotationSettlement>;
@@ -118,7 +117,6 @@ export class CardLayoutController implements ReactiveController {
     this._viewportFit.configure(fitViewport, browserEdgeToEdge);
     if (!this._immersiveEligible) {
       if (wasImmersiveEligible) {
-        this._manualCompanionPortrait = undefined;
         this._cancelCompanionSettlement();
         this._releaseCompanionTopLayer();
       }
@@ -217,29 +215,14 @@ export class CardLayoutController implements ReactiveController {
     this._cancelCompanionSettlement();
     this._releaseCompanionTopLayer();
     this._committedCompanionPortrait = undefined;
-    this._manualCompanionPortrait = undefined;
     this._haLayout.release();
   }
 
   private readonly _handleCompanionOrientationChange = (
     event: MediaQueryListEvent,
   ): void => {
-    this._manualCompanionPortrait = undefined;
     this._beginCompanionSettlement(event.matches);
     this._scheduleMeasure();
-  };
-
-  private get _companionPortrait(): boolean | undefined {
-    return (
-      this._manualCompanionPortrait ?? this._companionPortraitQuery?.matches
-    );
-  }
-
-  public readonly toggleCompanionLayout = (): void => {
-    const portrait = this._companionPortrait;
-    if (portrait === undefined || !this._canUseCompanionTopLayer()) return;
-    this._manualCompanionPortrait = !portrait;
-    this._beginCompanionSettlement(!portrait);
   };
 
   private readonly _scheduleMeasure = (event?: Event): void => {
@@ -248,7 +231,7 @@ export class CardLayoutController implements ReactiveController {
       this._companionPortraitQuery &&
       this._sizeBoundary
     ) {
-      const portrait = this._companionPortrait!;
+      const portrait = this._companionPortraitQuery.matches;
       if (
         this._committedCompanionPortrait !== undefined &&
         this._committedCompanionPortrait !== portrait &&
@@ -292,7 +275,7 @@ export class CardLayoutController implements ReactiveController {
       );
       if (bounds.width <= 0 || availableBlockSize <= 0) return;
       if (this._companionPortraitQuery) {
-        const portrait = this._companionPortrait!;
+        const portrait = this._companionPortraitQuery.matches;
         if (
           !this._canUseCompanionTopLayer() &&
           bounds.width <= PHONE_STAGE_MAX_INLINE_SIZE
@@ -339,13 +322,13 @@ export class CardLayoutController implements ReactiveController {
     void settlement.then((controller) => {
       if (transaction !== this._companionTransaction) return;
       const boundary = this._sizeBoundary;
-      if (!boundary || this._companionPortrait !== portrait) {
+      if (!boundary || this._companionPortraitQuery?.matches !== portrait) {
         this._companionPendingPortrait = undefined;
         return;
       }
       controller.start(
         boundary,
-        this._companionPortraitQuery!.matches,
+        portrait,
         (geometry) => {
           if (transaction !== this._companionTransaction) return;
           this._viewportFit.useLayoutViewport(true);
@@ -355,7 +338,7 @@ export class CardLayoutController implements ReactiveController {
         (geometry) => {
           if (transaction !== this._companionTransaction) return;
           this._companionPendingPortrait = undefined;
-          if (this._companionPortrait !== portrait) return;
+          if (this._companionPortraitQuery?.matches !== portrait) return;
           this._viewportFit.useLayoutViewport(false);
           this._presentCompanionProfile(portrait, geometry);
           void this._finishCompanionProfileCommit(transaction);

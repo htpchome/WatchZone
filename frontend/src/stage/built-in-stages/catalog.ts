@@ -2,9 +2,6 @@ import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { CardConfig } from "../../core/config";
 import { stageExteriorStyles } from "../layout-exterior.styles";
-import { companionStageStyles } from "../companion-stage.styles";
-import phoneRotateIcon from "./phone-rotate.svg";
-import type { LocalizeFunction } from "../../core/localization";
 import type { LayoutRuntime } from "../layout-runtime";
 import type { StageNavigationContext } from "../stage-navigation-context";
 import { stageRuntimeStyles } from "../layout-runtime.styles";
@@ -91,14 +88,12 @@ export {
 export function renderStageExterior(
   runtime: LayoutRuntime,
   immersive: boolean,
-  companion: boolean,
 ) {
   const root = runtime.activeRoot;
   if (!root)
     return {
       before: html`<style>
         ${stageRuntimeStyles.cssText}
-        ${companion ? companionStageStyles.cssText : ""}
       </style>`,
     };
   const render = (surface: StageExteriorSurface) => {
@@ -122,29 +117,12 @@ export function renderStageExterior(
   return {
     before: html`<style>
         ${stageRuntimeStyles.cssText}
-        ${companion ? companionStageStyles.cssText : ""}
         ${header !== nothing || footer !== nothing ? stageExteriorStyles.cssText : ""}</style
       >${immersive ? nothing : header}`,
     after: immersive ? nothing : footer,
     dialogHeader: immersive ? header : nothing,
     dialogFooter: immersive ? footer : nothing,
   };
-}
-
-export function renderCompanionLayoutToggle(
-  landscape: boolean,
-  localize: LocalizeFunction,
-  toggle: () => void,
-) {
-  return html`<button
-    type="button"
-    class="companion-layout-toggle"
-    aria-label=${localize("card.landscape_layout")}
-    aria-pressed=${landscape ? "true" : "false"}
-    @click=${toggle}
-  >
-    <img src=${phoneRotateIcon} alt="" />
-  </button>`;
 }
 
 const SUMMARY_STAGE_ID = summaryStageJson.id;

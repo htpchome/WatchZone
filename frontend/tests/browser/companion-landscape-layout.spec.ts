@@ -112,29 +112,6 @@ async function configureCard(card: Locator, inset = 0) {
   }, inset);
 }
 
-async function mockCompanion(page: Page, platform: "iphone" | "android") {
-  await page.addInitScript((platform) => {
-    Object.defineProperty(navigator, "userAgent", {
-      configurable: true,
-      get: () =>
-        platform === "iphone"
-          ? "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Home Assistant/2026.9 Mobile/HomeAssistant, like Safari"
-          : "Mozilla/5.0 (Linux; Android 15; Mobile) Home Assistant/2026.9",
-    });
-    Object.defineProperty(navigator, "userAgentData", {
-      configurable: true,
-      get: () => ({
-        mobile: true,
-        platform: platform === "android" ? "Android" : "iOS",
-      }),
-    });
-    Object.defineProperty(navigator, "maxTouchPoints", {
-      configurable: true,
-      get: () => 5,
-    });
-  }, platform);
-}
-
 for (const scenario of [
   { platform: "iphone", width: 844, height: 390, inset: 20 },
   { platform: "iphone", width: 667, height: 375, inset: 0 },
@@ -149,7 +126,26 @@ for (const scenario of [
       width: scenario.height,
       height: scenario.width,
     });
-    await mockCompanion(page, scenario.platform);
+    await page.addInitScript((platform) => {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        get: () =>
+          platform === "iphone"
+            ? "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Home Assistant/2026.9 Mobile/HomeAssistant, like Safari"
+            : "Mozilla/5.0 (Linux; Android 15; Mobile) Home Assistant/2026.9",
+      });
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        get: () => ({
+          mobile: true,
+          platform: platform === "android" ? "Android" : "iOS",
+        }),
+      });
+      Object.defineProperty(navigator, "maxTouchPoints", {
+        configurable: true,
+        get: () => 5,
+      });
+    }, scenario.platform);
     await page.goto("/");
     await page.waitForFunction(
       () => !!customElements.get("camera-optics-card"),
@@ -634,65 +630,5 @@ for (const platform of ["iphone", "android"] as const) {
       false,
     );
     await expect(card.locator(".companion-rotation-cover")).toHaveCount(0);
-  });
-}
-
-for (const platform of ["iphone", "android"] as const) {
-  test(`Companion layout button switches both ways on ${platform}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await mockCompanion(page, platform);
-    await page.goto("/");
-    await page.waitForFunction(
-      () => !!customElements.get("camera-optics-card"),
-    );
-    const card = page.locator("camera-optics-card");
-    await configureCard(card);
-    const stage = card.locator(".stage-grid");
-    const toggle = card.getByRole("button", { name: "Landscape layout" });
-    const dialog = card.locator(".companion-stage-dialog");
-    await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    const camera = await card.locator("wzc-camera").elementHandle();
-
-    await toggle.click();
-    await expect(stage).toHaveAttribute(
-      "data-stage-presentation",
-      "wide-short",
-    );
-    await expect(dialog).toHaveAttribute("aria-modal", "true");
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    const cameraColumn = stage.locator(
-      '[data-layout-node$="default-camera-surface"]',
-    );
-    const activityColumn = stage.locator(
-      '[data-layout-node$="default-activity-surface"]',
-    );
-    const bounds = (await cameraColumn.boundingBox())!;
-    const activity = (await activityColumn.boundingBox())!;
-    expect(activity.x).toBeGreaterThanOrEqual(bounds.x + bounds.width - 1);
-    expect(activity.y).toBeCloseTo(bounds.y, 0);
-    await expect
-      .poll(() => camera!.evaluate((element) => element.isConnected))
-      .toBe(true);
-
-    await toggle.click();
-    await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-    await expect(dialog).not.toHaveAttribute("aria-modal", "true");
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(stage).toHaveAttribute(
-      "data-stage-presentation",
-      "wide-short",
-    );
-    await toggle.click();
-    await expect(stage).toHaveAttribute("data-stage-presentation", "compact");
-    await toggle.click();
-    await expect(stage).toHaveAttribute(
-      "data-stage-presentation",
-      "wide-short",
-    );
   });
 }

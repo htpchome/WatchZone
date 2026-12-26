@@ -304,7 +304,6 @@ export class DashboardCard extends LitElement {
       this._layoutRuntime,
       USES_COMPANION_STAGE_DIALOG &&
         this.classList.contains("companion-landscape-immersive"),
-      USES_COMPANION_STAGE_DIALOG,
     );
     return staticHtml`${exterior?.before}<ha-card class=${cardClasses}>
       ${
@@ -333,17 +332,6 @@ export class DashboardCard extends LitElement {
       aria-label=${config.title}
     >
       ${this._layoutRuntime.render()}
-      ${
-        USES_COMPANION_STAGE_DIALOG &&
-        !this.preview &&
-        config.stage_type === "full"
-          ? stageCatalog?.renderCompanionLayoutToggle(
-              this.classList.contains("companion-landscape-immersive"),
-              this._localization.localize,
-              this._cardLayout.toggleCompanionLayout,
-            )
-          : nothing
-      }
       ${
         this._backendIncident && this._backendIncident.kind !== "starting"
           ? (this._backendRecoveryRenderer?.(
