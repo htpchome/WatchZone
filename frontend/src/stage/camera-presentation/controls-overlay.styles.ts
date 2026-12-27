@@ -6,13 +6,15 @@ export const cameraControlsStyles = css`
   ${mediaOverlayControlSizingStyles}
 
   .video-expand {
-    position: absolute;
-    inset: auto auto 8px 8px;
+    grid-area: 1 / 1;
+    align-self: end;
+    justify-self: var(--wzc-companion-video-toggle-alignment, left);
+    margin: 0 8px 8px;
     display: grid;
     place-items: center;
     inline-size: var(--wzc-control-size);
     block-size: var(--wzc-control-size);
-    z-index: 1;
+    z-index: 3;
     appearance: none;
     padding: 0;
     border: 0;
@@ -29,8 +31,13 @@ export const cameraControlsStyles = css`
   }
 
   .video-expand[data-expanded="true"] {
-    bottom: calc(8px + var(--wzc-safe-area-inset-bottom, 0px));
-    left: calc(8px + var(--wzc-safe-area-inset-left, 0px));
+    margin-bottom: calc(8px + var(--wzc-safe-area-inset-bottom, 0px));
+    margin-left: calc(8px + var(--wzc-safe-area-inset-left, 0px));
+    margin-right: calc(8px + var(--wzc-safe-area-inset-right, 0px));
+  }
+
+  :host(:not([visible])) .video-expand:not(:focus-visible) svg {
+    opacity: var(--wzc-media-overlay-dimmed-opacity);
   }
 
   .video-expand svg {
@@ -62,6 +69,7 @@ export const cameraControlsStyles = css`
   }
 
   wzc-media-controls {
+    grid-area: 1 / 1;
     display: grid;
     align-items: center;
     justify-items: var(--wzc-media-controls-inline-alignment);

@@ -346,7 +346,9 @@ export class CameraLivePresentation extends LitElement {
     );
   }
 
-  private readonly _toggleCompanionFullscreen = (): void => {
+  private readonly _toggleCompanionFullscreen = (
+    event: CustomEvent<boolean>,
+  ): void => {
     if (this._expandedViewport) {
       this._closeCompanionFullscreen();
       return;
@@ -365,7 +367,8 @@ export class CameraLivePresentation extends LitElement {
     );
     document.addEventListener("keydown", this._handleFullscreenEscape, true);
     this._syncFullscreenFit();
-    this._overlay.reveal();
+    if (event.detail) this._overlay.revealFromTouch();
+    else this._overlay.reveal();
     this.requestUpdate();
   };
 

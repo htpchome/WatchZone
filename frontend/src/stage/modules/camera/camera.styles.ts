@@ -30,6 +30,7 @@ const cameraPrivateStyles = css`
   }
 
   :host([overlay-buttons-position="left"]) {
+    --wzc-companion-video-toggle-alignment: right;
     --wzc-live-controls-left: var(--wzc-camera-control-inline-inset);
     --wzc-live-controls-right: auto;
     --wzc-live-controls-overflow-left: calc(100% + var(--wzc-control-dock-gap));

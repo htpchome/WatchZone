@@ -23,13 +23,14 @@ for (const platform of ["iOS", "Android"] as const) {
     await installPreview(page, 390, false, 844, {
       realMedia: true,
       liveMediaFixture: "live-presentation-4x3.mp4",
+      ptzDrawerSide: platform === "iOS" ? "left" : undefined,
       stageFlow: {
         default: ["default-stage"],
         phone: ["default-mobile-stage"],
       },
     });
-    await page.getByRole("button", { name: /later cameras/ }).click();
-    await page.getByRole("tab", { name: "Camera 3", exact: true }).click();
+    await page.getByRole("button", { name: /later cameras/ }).tap();
+    await page.getByRole("tab", { name: "Camera 3", exact: true }).tap();
     const player = page.locator(".swiper-slide-active wzc-camera-live");
     const viewport = player.locator(".viewport");
     const video = player.locator(".fallback-host:not(.candidate) video");
@@ -48,9 +49,28 @@ for (const platform of ["iOS", "Android"] as const) {
         return { scale: transform.a, panX: transform.e };
       });
     const toggle = player.locator(".video-expand");
+    const cornerGap = async () => {
+      const bounds = (await viewport.boundingBox())!;
+      const button = (await toggle.boundingBox())!;
+      return platform === "iOS"
+        ? bounds.x + bounds.width - button.x - button.width
+        : button.x - bounds.x;
+    };
     await expect(toggle).toBeAttached();
     await expect(toggle).toBeHidden();
-    await viewport.tap({ position: { x: 100, y: 80 } });
+    await viewport.tap({ position: { x: 190, y: 120 } });
+    await expect(toggle).toBeVisible();
+    await expect.poll(cornerGap).toBeCloseTo(8, 0);
+    await toggle.tap();
+    await expect
+      .poll(() => viewport.boundingBox())
+      .toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    await expect.poll(cornerGap).toBeCloseTo(8, 0);
+    await expect(toggle.locator("svg")).toHaveCSS("opacity", "1");
+    await toggle.tap();
+    await expect.poll(() => viewport.boundingBox()).toEqual(original);
+    await page.mouse.move(190, 500);
+    await page.mouse.move(190, 120);
     await expect(toggle).toBeVisible();
     await toggle.tap();
     await expect
@@ -77,6 +97,13 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect
       .poll(() => viewport.boundingBox())
       .toEqual({ x: 0, y: 0, width: 390, height: 844 });
+    await page.mouse.move(120, 240);
+    await expect(toggle.locator("svg")).toHaveCSS("opacity", "1");
+    await page.mouse.dblclick(190, 400);
+    await expect(toggle.locator("svg")).toHaveCSS("opacity", "0.52", {
+      timeout: 6000,
+    });
+    await expect(toggle).toBeVisible();
     await toggle.tap();
     await expect.poll(() => viewport.boundingBox()).toEqual(original);
     expect(

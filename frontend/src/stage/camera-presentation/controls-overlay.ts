@@ -11,6 +11,7 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../core/localization";
+import { releaseTouchFocus } from "../../ui/controls/control-interaction";
 import type { IconName } from "../../ui/icons";
 import type {
   MediaControlDescriptor,
@@ -205,10 +206,11 @@ export class CameraControls extends LitElement {
       <button
         type="button"
         class="video-expand swiper-no-swiping"
-        ?hidden=${!this.visible}
+        ?hidden=${!expanded && !this.visible}
         data-expanded=${expanded}
         aria-label=${label}
         title=${label}
+        @pointerup=${releaseTouchFocus}
         @click=${this._toggleCompanionFullscreen}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -229,7 +231,11 @@ export class CameraControls extends LitElement {
 
   private readonly _toggleCompanionFullscreen = (event: MouseEvent): void => {
     event.stopPropagation();
-    this.dispatchEvent(new Event(CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT));
+    this.dispatchEvent(
+      new CustomEvent<boolean>(CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT, {
+        detail: event instanceof PointerEvent && event.pointerType === "touch",
+      }),
+    );
   };
 
   private _controlDescriptor(
