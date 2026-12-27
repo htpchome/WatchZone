@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 import { installRecordings } from "./recording-history-fixture";
 
 for (const scenario of [
@@ -298,7 +299,7 @@ for (const cameraOnly of [false, true]) {
       // there longer than the ordinary touch/hold-release hide timer.
       const bounds = (await handle.boundingBox())!;
       await handle.hover({ position: { x: bounds.width / 2, y: 2 } });
-      await page.waitForTimeout(2700);
+      await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 300);
       await expect(next).toHaveAttribute("aria-hidden", "false");
       await viewport.hover();
       await expect(next).toHaveAttribute("aria-hidden", "false");

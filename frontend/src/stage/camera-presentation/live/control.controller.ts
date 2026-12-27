@@ -19,7 +19,7 @@ import { downloadSnapshot } from "../../../ui/media-overlay/frame-capture";
 
 interface CameraLiveControlOptions {
   readonly captureFrame: () => Promise<Blob>;
-  readonly getFullscreenTarget: () => HTMLElement | undefined;
+  readonly getFullscreenTarget: (prepare?: boolean) => HTMLElement | undefined;
   readonly getLocalize: () => LocalizeFunction;
   readonly getSnapshotKey: () => string | undefined;
   readonly onMuteToggle: () => void;
@@ -200,7 +200,7 @@ export class CameraLiveControlController implements ReactiveController {
   private async _toggleFullscreen(): Promise<void> {
     try {
       await toggleMediaFullscreen(
-        this._options.getFullscreenTarget(),
+        this._options.getFullscreenTarget(true),
         this._activeVideo,
       );
     } catch (error) {

@@ -1283,7 +1283,9 @@ describe("layout composition", () => {
       getEntityIds: () => [],
       validateConfig: (value) => value,
       updateElement: (element, _config, context) => {
-        element.dataset.headerHidden = String(context.cameraHeaderHidden);
+        element.dataset.headerHidden = String(
+          context.cameraCarousel?.headerHidden,
+        );
       },
     });
     const reviews = vi.fn(async () => definition("reviews"));

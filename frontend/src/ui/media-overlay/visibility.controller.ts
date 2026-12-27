@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-export const MEDIA_OVERLAY_HIDE_DELAY_MS = 2500;
+export const MEDIA_OVERLAY_HIDE_DELAY_MS = 3500;
 
 export interface MediaOverlayVisibilityOptions {
   readonly dismissOnOutsidePointer?: boolean;

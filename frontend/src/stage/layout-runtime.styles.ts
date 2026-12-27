@@ -284,6 +284,24 @@ export const stageRuntimeStyles = css`
     block-size: var(--wzc-stage-stack-button-size);
   }
 
+  :is(.stage-grid, .stage-container):is(:fullscreen, :-webkit-full-screen) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-content: stretch;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  :is(.stage-grid, .stage-container):is(:fullscreen, :-webkit-full-screen)
+    > :not([data-stage-fullscreen-item]) {
+    display: none;
+  }
+
+  :is(.stage-grid, .stage-container):is(:fullscreen, :-webkit-full-screen)
+    > [data-stage-fullscreen-item] {
+    grid-area: 1 / 1 !important;
+    min-block-size: 0;
+  }
+
   .module-slot {
     display: block;
   }

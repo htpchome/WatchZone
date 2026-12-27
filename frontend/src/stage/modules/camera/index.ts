@@ -116,7 +116,8 @@ function updateCameraElement(
 ): void {
   camera.api = context.api;
   camera.hass = context.hass;
-  camera.headerHidden = context.cameraHeaderHidden === true;
+  camera.headerHidden = context.cameraCarousel?.headerHidden === true;
+  camera.getStageFullscreenContainer = context.cameraCarousel?.fullscreenTarget;
   camera.alertTakeoverMode = config.alertTakeoverMode;
   camera.cameraSelection = context.cameraSelection;
   camera.card = context.card;

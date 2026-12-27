@@ -952,7 +952,10 @@ export class LayoutRuntime implements ReactiveController {
       stackNavigationId: this.#tabbedStacks.has(record.scopeId)
         ? record.scopeId
         : undefined,
-      cameraHeaderHidden: this.#carousel?.headerHidden(record.node.id),
+      cameraCarousel: this.#carousel?.cameraOptions(
+        record.node.id,
+        record.element,
+      ),
       stagePresentation: this.#layoutProfile?.presentation,
     } as PlaceableRuntimeContext;
   }

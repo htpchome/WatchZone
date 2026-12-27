@@ -338,7 +338,7 @@ describe("minimal camera module", () => {
     expect(dialog?.open).toBe(true);
   });
 
-  it("keeps mouse-opened controls until pointer exit and touch-opened controls for 2500ms", async () => {
+  it("keeps mouse-opened controls until pointer exit and touch-opened controls for 3500ms", async () => {
     vi.useFakeTimers();
     const camera = document.createElement(
       "wzc-camera-minimal",
@@ -373,7 +373,7 @@ describe("minimal camera module", () => {
     menu?.click();
     await camera.updateComplete;
     expect(controls?.hidden).toBe(false);
-    await vi.advanceTimersByTimeAsync(2499);
+    await vi.advanceTimersByTimeAsync(3499);
     expect(controls?.hidden).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await camera.updateComplete;

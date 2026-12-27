@@ -153,7 +153,10 @@ export class CameraCarouselController implements ReactiveController {
   }
 
   public setNativeFullscreenActive(active: boolean): void {
-    if (active === this._nativeFullscreenActive) return;
+    if (active === this._nativeFullscreenActive) {
+      if (!active) this._scheduleResizeSync();
+      return;
+    }
     this._nativeFullscreenActive = active;
     if (active) {
       if (this._resizeFrame !== undefined)
@@ -491,6 +494,7 @@ export class CameraCarouselController implements ReactiveController {
       this._scheduleResizeSync();
     });
     this._resizeObserver.observe(this._host);
+    if (this._container) this._resizeObserver.observe(this._container);
   }
 
   private _scheduleResizeSync(): void {

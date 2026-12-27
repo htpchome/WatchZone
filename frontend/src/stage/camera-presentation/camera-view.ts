@@ -75,6 +75,7 @@ export class CameraView extends LitElement {
   public hass?: HomeAssistant;
   public homeAssistantElements?: unknown;
   public static properties = {
+    getFullscreenContainer: { attribute: false },
     hass: { attribute: false },
     homeAssistantElements: { attribute: false },
     active: { attribute: false, type: Boolean },
@@ -153,6 +154,10 @@ export class CameraView extends LitElement {
     }),
   );
   private _publishedContext?: CameraSessionContext;
+
+  public getFullscreenContainer?: (
+    prepare?: boolean,
+  ) => HTMLElement | undefined;
 
   public active = false;
   public connect = false;
@@ -286,6 +291,7 @@ export class CameraView extends LitElement {
                 ?inert=${this._recording.active}
                 .available=${this.connect && this.available && !this._snapshotOnly}
                 .controlsEnabled=${this.controlsEnabled}
+                .getFullscreenContainer=${this.getFullscreenContainer}
                 .positioningPreview=${this.positioningPreview}
                 .blurredBackdrop=${!this.positioningPreview}
                 .stillBackdrop=${this.stillBackdrop}

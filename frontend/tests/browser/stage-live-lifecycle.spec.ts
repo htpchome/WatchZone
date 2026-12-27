@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 
 test.use({ hasTouch: true });
 type StageType = "full" | "camera_only" | "minimal_camera_only";
@@ -116,7 +117,7 @@ test("Minimal menu requires a press, closes on pointer exit and times out after 
     bounds.y + bounds.height / 2,
   );
   await expect(controls).toBeVisible();
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS - 500);
   await expect(controls).toBeVisible();
   await expect(controls).toBeHidden({ timeout: 1500 });
 });

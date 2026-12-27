@@ -16,6 +16,8 @@ export async function installPreview(
   height = 900,
   options: {
     realMedia?: boolean;
+    cameraOnly?: boolean;
+    ptzDrawerSide?: "left" | "right";
     liveMediaFixture?: "live-presentation-4x3.mp4";
     reviewCount?: number;
     timezone?: string;
@@ -132,6 +134,7 @@ export async function installPreview(
       const cameras = Array.from({ length: 8 }, (_, index) => ({
         entity_id: `camera.preview_${index + 1}`,
         title: `Camera ${index + 1}`,
+        ...(index === 2 && options.ptzDrawerSide ? { ptz_enabled: true } : {}),
         ...(index === 0
           ? {
               additional_camera: {
@@ -307,7 +310,18 @@ export async function installPreview(
         callService: async (...args: unknown[]) => {
           fixture.serviceCalls.push(args);
         },
-        callWS: async (message: { type: string }) => {
+        callWS: async (message: { type: string; preset?: string }) => {
+          if (message.type === "camera_optics/ptz/capability")
+            return {
+              supported: true,
+              pan: true,
+              tilt: true,
+              presets: ["Entrance"],
+            };
+          if (message.type === "camera_optics/ptz/preset") {
+            fixture.serviceCalls.push(message.preset);
+            return {};
+          }
           if (message.type === "camera_optics/live/camera/ready")
             return { ready: false };
           if (message.type.startsWith("camera_optics/camera_groups/"))
@@ -363,6 +377,13 @@ export async function installPreview(
       fixture.config = {
         type: "custom:camera-optics-card",
         camera_switcher_overlay: true,
+        ...(options.ptzDrawerSide
+          ? {
+              ptz_overlay_control: "side_drawer",
+              live_media_player_overlay_buttons_position: options.ptzDrawerSide,
+            }
+          : {}),
+        ...(options.cameraOnly ? { stage_type: "camera_only" } : {}),
         card_height_mode: "fit_viewport",
         card_height_mode_phone: "fit_viewport",
         live_snapshot_interval: options.liveSnapshotInterval,
@@ -381,7 +402,7 @@ export async function installPreview(
       card.setConfig(fixture.config);
     }, fixtureOptions);
   await expect(page.locator("wzc-camera")).toBeVisible();
-  if (options.stageFlow) return;
+  if (options.stageFlow || options.cameraOnly) return;
   await page
     .locator("wzc-camera-navigation")
     .getByRole("tab", { name: "All", exact: true })

@@ -50,6 +50,31 @@ const cameraPrivateStyles = css`
     box-shadow: var(--wzc-live-shadow);
   }
 
+  :host([fullscreen-viewport]) {
+    block-size: 100% !important;
+    aspect-ratio: auto !important;
+  }
+
+  :host([fullscreen-viewport]) .camera-carousel {
+    --wzc-camera-stage-max-block-size: none;
+    --wzc-live-radius: 0px;
+    --wzc-stage-resize-handle-visibility: hidden;
+    --wzc-live-fit: contain;
+  }
+
+  :host([fullscreen-viewport]) .camera-carousel .overlay-top {
+    padding-block-start: max(
+      var(--wzc-camera-overlay-block-inset),
+      var(--wzc-safe-area-inset-top, 0px)
+    );
+  }
+
+  :host([fullscreen-viewport])
+    .camera-carousel
+    slot[name="overlay-top"]::slotted([presentation="overlay"]:not([hidden])) {
+    display: block;
+  }
+
   .camera-carousel::after {
     position: absolute;
     z-index: 5;

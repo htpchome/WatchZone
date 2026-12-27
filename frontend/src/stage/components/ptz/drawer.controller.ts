@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import { isMediaFullscreenActive } from "../../../core/fullscreen";
 import {
   motionDurations,
   motionEasings,
@@ -75,11 +76,13 @@ export class PtzDrawerController implements ReactiveController {
     this._motion.stop();
     const placement = element.dataset.placement;
     const hidden =
-      placement === "below"
-        ? "translateY(-100%)"
-        : placement === "left"
-          ? "translateX(100%)"
-          : "translateX(-100%)";
+      placement === "fullscreen"
+        ? "translateY(100%)"
+        : placement === "below"
+          ? "translateY(-100%)"
+          : placement === "left"
+            ? "translateX(100%)"
+            : "translateX(-100%)";
     const start = entering ? hidden : getComputedStyle(surface).transform;
     const target = open ? "translateX(0%)" : hidden;
     const generation = ++this._generation;
@@ -172,7 +175,8 @@ export class PtzDrawerController implements ReactiveController {
     const element = this._element,
       bounds = this._bounds();
     if (!element || !bounds) return;
-    const viewport = window.visualViewport;
+    const fullscreen = isMediaFullscreenActive();
+    const viewport = fullscreen ? undefined : window.visualViewport;
     const left = (viewport?.offsetLeft ?? 0) + 16;
     const top = (viewport?.offsetTop ?? 0) + 16;
     const right = left + (viewport?.width ?? window.innerWidth) - 32;
@@ -184,15 +188,25 @@ export class PtzDrawerController implements ReactiveController {
         ? bounds.left - width >= left
         : bounds.right + width <= right;
     const visibleBottom = Math.max(top + 56, Math.min(bounds.bottom, bottom));
-    const availableHeight = outside
-      ? visibleBottom - top
-      : Math.max(56, bottom - bounds.bottom);
+    const availableHeight = fullscreen
+      ? bottom - top
+      : outside
+        ? visibleBottom - top
+        : Math.max(56, bottom - bounds.bottom);
     element.style.width = `${width}px`;
     element.style.setProperty(
       "--wzc-ptz-drawer-max-block-size",
       `${Math.min(400, availableHeight)}px`,
     );
     const height = element.getBoundingClientRect().height;
+    if (fullscreen) {
+      element.dataset.placement = "fullscreen";
+      Object.assign(element.style, {
+        left: `${side === "left" ? left : right - width}px`,
+        top: `${bottom - height}px`,
+      });
+      return;
+    }
     const inlinePosition = outside
       ? side === "left"
         ? bounds.left - width

@@ -342,6 +342,7 @@ export class CameraModule extends LitElement {
     getMediaSessionManager().clearCameraActivity(this);
     if (this.selectionId) this.cameraSelection?.clear(this.selectionId, this);
     this._nativeFullscreenActive = false;
+    this.removeAttribute("fullscreen-viewport");
     this._clearSource();
     this._observeSlideshowCameras(undefined);
     super.disconnectedCallback();
@@ -422,6 +423,7 @@ export class CameraModule extends LitElement {
                     .cameraSession=${this.cameraSession}
                     .cameras=${item.cameras}
                     .classifications=${this._activityHighlight.classifications}
+                    .getFullscreenContainer=${this._getFullscreenContainer}
                     .layout=${item.layout}
                     .localize=${this.localize}
                     .mode=${this._groupMode(item)}
@@ -450,6 +452,7 @@ export class CameraModule extends LitElement {
               .frigateFallback=${item.cameras[0].frigateFallback}
               .frigateStream=${item.cameras[0].frigateStream}
               .interactionActive=${index === this._activeIndex}
+              .getFullscreenContainer=${this._getFullscreenContainer}
               .label=${item.cameras[0].label}
               .lowLatencyHls=${item.cameras[0].lowLatencyHls}
               .localize=${this.localize}
@@ -1014,11 +1017,25 @@ export class CameraModule extends LitElement {
     this._carousel.setInteractionLocked(event.detail.locked);
   };
 
+  public getStageFullscreenContainer?: (
+    prepare?: boolean,
+  ) => HTMLElement | undefined;
+
+  private readonly _getFullscreenContainer = (prepare?: boolean): HTMLElement =>
+    this.getStageFullscreenContainer?.(prepare) ?? this;
+
   private readonly _handleNativeFullscreenChange = (
     event: CustomEvent<CameraNativeFullscreenChangeDetail>,
   ): void => {
     this._nativeFullscreenActive = event.detail.active;
-    this._carousel.setNativeFullscreenActive(event.detail.active);
+    const carouselFullscreen =
+      this._getFullscreenContainer()?.matches(
+        ":is(:fullscreen, :-webkit-full-screen)",
+      ) === true;
+    this.toggleAttribute("fullscreen-viewport", carouselFullscreen);
+    this._carousel.setNativeFullscreenActive(
+      event.detail.active && !carouselFullscreen,
+    );
   };
 
   private _applyStageSize(): void {

@@ -81,7 +81,7 @@ export class CarouselStackController {
     this._interaction.release();
     this._interaction.configure(undefined);
   }
-  public headerHidden(id: string): boolean {
+  private _headerHidden(id: string): boolean {
     return this._nodes.some(
       (node) =>
         node.targetModuleId === id &&
@@ -92,6 +92,46 @@ export class CarouselStackController {
             this._sideFallbacks.has(node.id))),
     );
   }
+  public cameraOptions(cameraId: string, camera: HTMLElement | undefined) {
+    return {
+      headerHidden: this._headerHidden(cameraId),
+      fullscreenTarget: (prepare?: boolean) =>
+        this._fullscreenContainer(cameraId, camera, prepare),
+    };
+  }
+
+  private _fullscreenContainer(
+    cameraId: string,
+    camera: HTMLElement | undefined,
+    prepare = false,
+  ): HTMLElement | undefined {
+    const slot = camera?.parentElement;
+    const container = slot?.parentElement;
+    if (!container?.matches(".stage-grid, .stage-container")) return undefined;
+    const stackIds = new Set(
+      this._nodes
+        .filter((node) => node.targetModuleId === cameraId)
+        .map((node) => node.id),
+    );
+    const children = Array.from(container.children);
+    const stacks = children.filter(
+      (child) =>
+        child.classList.contains("stage-carousel") &&
+        stackIds.has(child.getAttribute("data-layout-node") ?? ""),
+    );
+    if (!stacks.length) return undefined;
+
+    if (prepare) {
+      for (const child of children) {
+        child.toggleAttribute(
+          "data-stage-fullscreen-item",
+          child === slot || stacks.includes(child),
+        );
+      }
+    }
+    return container;
+  }
+
   public accessories(node: StageStackNode): StageComponentNode[] {
     return [
       ACTIVITY_CALENDAR_COMPONENT_TYPE,

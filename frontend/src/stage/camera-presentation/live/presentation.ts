@@ -103,6 +103,7 @@ export class CameraLivePresentation extends LitElement {
   public hass?: HomeAssistant;
   public homeAssistantElements?: unknown;
   public static properties = {
+    getFullscreenContainer: { attribute: false },
     hass: { attribute: false },
     homeAssistantElements: { attribute: false },
     cameraSession: { attribute: false },
@@ -146,6 +147,10 @@ export class CameraLivePresentation extends LitElement {
     webRtcStream: { attribute: false },
     zoomKey: { attribute: false },
   };
+
+  public getFullscreenContainer?: (
+    prepare?: boolean,
+  ) => HTMLElement | undefined;
 
   public cameraSession?: CameraSessionContext;
 
@@ -198,8 +203,10 @@ export class CameraLivePresentation extends LitElement {
   });
   private readonly _controls = new CameraLiveControlController(this, {
     captureFrame: () => this.captureFrame(),
-    getFullscreenTarget: () =>
-      this.renderRoot.querySelector<HTMLElement>(".viewport") ?? undefined,
+    getFullscreenTarget: (prepare) =>
+      this.getFullscreenContainer?.(prepare) ??
+      this.renderRoot.querySelector<HTMLElement>(".viewport") ??
+      undefined,
     getLocalize: () => this.localize,
     getSnapshotKey: () => this.zoomKey,
     onFullscreenExit: () => this._restoreActiveVideoAfterFullscreen(),

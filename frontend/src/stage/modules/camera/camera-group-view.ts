@@ -99,6 +99,7 @@ const suspendDialogTag = unsafeStatic(CAMERA_SUSPEND_DIALOG_TAG);
 export class CameraGroupView extends LitElement {
   public hass?: HomeAssistant;
   public static properties = {
+    getFullscreenContainer: { attribute: false },
     hass: { attribute: false },
     active: { attribute: false, type: Boolean },
     api: { attribute: false },
@@ -154,6 +155,10 @@ export class CameraGroupView extends LitElement {
     undefined,
     (size) => this._handleStageSizeChange(size),
   );
+
+  public getFullscreenContainer?: (
+    prepare?: boolean,
+  ) => HTMLElement | undefined;
 
   public active = false;
   public api?: HomeAssistantApi;
@@ -875,7 +880,8 @@ export class CameraGroupView extends LitElement {
 
   private _fullscreenSupported(video?: HTMLVideoElement): boolean {
     return mediaFullscreenSupported(
-      this.renderRoot.querySelector<HTMLElement>(".group"),
+      this.getFullscreenContainer?.() ??
+        this.renderRoot.querySelector<HTMLElement>(".group"),
       video,
     );
   }
@@ -883,7 +889,8 @@ export class CameraGroupView extends LitElement {
   private async _toggleFullscreen(video?: HTMLVideoElement): Promise<void> {
     try {
       await toggleMediaFullscreen(
-        this.renderRoot.querySelector<HTMLElement>(".group"),
+        this.getFullscreenContainer?.(true) ??
+          this.renderRoot.querySelector<HTMLElement>(".group"),
         video,
       );
     } catch (error) {

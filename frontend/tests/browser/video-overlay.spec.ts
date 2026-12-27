@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MEDIA_OVERLAY_HIDE_DELAY_MS } from "../../src/ui/media-overlay/visibility.controller";
 import { installRecordings } from "./recording-history-fixture";
 
 const shellSelector = "wzc-recorded-media-video-overlay";
@@ -324,7 +325,7 @@ test("loading keeps the transport visible and the close button above the pending
   await page.locator("wzc-reviews .tile-player").first().click();
   const shell = page.locator(shellSelector);
   await expect(shell.locator(".loading-presentation")).toBeVisible();
-  await page.waitForTimeout(2800);
+  await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 300);
   await expect(shell.locator("wzc-recorded-video-transport")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("pending-source.png") });
   await shell.locator(".close").click({ timeout: 1000 });
@@ -358,7 +359,9 @@ test("Video Overlay uses timed reveal, single activation toggling and double-cli
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await expect(transport).toBeVisible();
-  await expect(transport).toHaveAttribute("inert", "", { timeout: 3500 });
+  await expect(transport).toHaveAttribute("inert", "", {
+    timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
+  });
   await page.waitForTimeout(500);
   await page.mouse.click(x, y);
   await expect(transport).not.toHaveAttribute("inert", "");
@@ -417,7 +420,9 @@ test.describe("touch Video Overlay", () => {
     await page.waitForTimeout(500);
     await page.touchscreen.tap(x, y);
     await expect(transport).not.toHaveAttribute("inert", "");
-    await expect(transport).toHaveAttribute("inert", "", { timeout: 3500 });
+    await expect(transport).toHaveAttribute("inert", "", {
+      timeout: MEDIA_OVERLAY_HIDE_DELAY_MS + 1_000,
+    });
     const beforeZoom = await viewport.getAttribute("aria-label");
     await page.touchscreen.tap(x, y);
     await page.touchscreen.tap(x, y);
@@ -444,7 +449,7 @@ test("an active seek drag keeps the dock visible until release", async ({
   const seek = (await transport.locator("input.timeline").boundingBox())!;
   await page.mouse.move(seek.x + seek.width / 3, seek.y + seek.height / 2);
   await page.mouse.down();
-  await page.waitForTimeout(2800);
+  await page.waitForTimeout(MEDIA_OVERLAY_HIDE_DELAY_MS + 300);
   await expect(transport).not.toHaveAttribute("inert", "");
   await page.mouse.up();
   await page.mouse.move(0, 1000);

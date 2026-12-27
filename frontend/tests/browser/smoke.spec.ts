@@ -969,7 +969,7 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
   });
   await expect(mute).toBeVisible();
   await expect(mute).toHaveAttribute("aria-expanded", "false", {
-    timeout: 3_500,
+    timeout: 4_500,
   });
   await expect(popover).toBeHidden();
 
@@ -991,7 +991,9 @@ test("uses the narrow recorded-volume popover without changing mute on long pres
       (moreMenuBox?.y ?? 0) + (moreMenuBox?.height ?? 0) - (moreBox?.y ?? 0),
     ),
   ).toBeLessThanOrEqual(1.1);
-  await expect(moreMenu).toBeHidden({ timeout: 3_500 });
+  await expect(moreMenu).toBeHidden({
+    timeout: 4_500,
+  });
   await more.click();
   await expect(moreMenu).toBeVisible();
   await transport.locator('[data-control="cast"]').click();
