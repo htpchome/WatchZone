@@ -2,10 +2,12 @@
 
 import asyncio
 import sys
+from collections import Counter
 from datetime import timedelta
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.core import (
     Context,
     HomeAssistant,
@@ -28,6 +30,7 @@ from custom_components.camera_optics.features.camera_runtime import (
     CameraRuntimeSnapshot,
 )
 from custom_components.camera_optics.providers.camera import CameraRuntimeState
+from custom_components.camera_optics.providers.frigate import camera as frigate_camera
 from custom_components.camera_optics.providers.frigate.camera import (
     async_get_state,
     async_set_suspended,
@@ -153,7 +156,10 @@ async def test_frigate_camera_runtime_uses_public_camera_contract() -> None:
         },
     )
 
-    state = await async_get_state(hass, "camera.porch")  # type: ignore[arg-type]
+    with patch.object(
+        frigate_camera, "_async_configured_enabled", AsyncMock(return_value=True)
+    ):
+        state = await async_get_state(hass, "camera.porch")  # type: ignore[arg-type]
 
     assert state == CameraRuntimeState(
         available=True,
@@ -169,9 +175,10 @@ async def test_frigate_camera_runtime_uses_public_camera_contract() -> None:
             "supported_features": 2,
         },
     )
-    active_state = await async_get_state(  # type: ignore[arg-type]
-        hass, "camera.porch"
-    )
+    with patch.object(
+        frigate_camera, "_async_configured_enabled", AsyncMock(return_value=True)
+    ):
+        active_state = await async_get_state(hass, "camera.porch")  # type: ignore[arg-type]
     assert active_state.suspended is False
     assert active_state.supported is True
     context = Context(user_id="user")
@@ -188,6 +195,93 @@ async def test_frigate_camera_runtime_uses_public_camera_contract() -> None:
         blocking=True,
         context=context,
     )
+
+
+async def test_frigate_configuration_disable_is_distinct_and_refreshes(
+    hass: HomeAssistant,
+) -> None:
+    """The owning instance's base configuration disambiguates identical HA states."""
+    registry = er.async_get(hass)
+    urls = ("http://first-frigate", "http://second-frigate")
+    cameras = []
+    for index, url in enumerate(urls):
+        entry = MockConfigEntry(domain="frigate", data={"url": url})
+        entry.add_to_hass(hass)
+        camera = registry.async_get_or_create(
+            "camera", "frigate", f"porch-{index}", config_entry=entry
+        )
+        cameras.append(camera.entity_id)
+        hass.states.async_set(
+            camera.entity_id,
+            "idle",
+            {
+                "camera_name": "porch",
+                "client_id": "frigate",
+                "supported_features": 0,
+            },
+        )
+    flags = {urls[0]: False, urls[1]: True}
+    fetched: Counter[str] = Counter()
+
+    async def config(_hass, source, method, path):
+        assert (method, path) == ("GET", "api/config")
+        fetched[source.base_url] += 1
+        return {
+            "cameras": {
+                "porch": {
+                    "enabled": False,
+                    "enabled_in_config": flags.get(source.base_url),
+                }
+            }
+        }
+
+    providers = ProviderRegistry()
+    providers.register(
+        ProviderExtension(
+            api_version=EXTENSION_API_VERSION,
+            provider_id="frigate",
+            entity_platforms=frozenset({"frigate"}),
+            camera_runtime=frigate_camera,
+        )
+    )
+    runtime = CameraRuntimeService(hass, providers)
+    clock = Mock(return_value=0.0)
+    command = AsyncMock()
+    with (
+        patch.object(
+            frigate_camera, "async_get_frigate_client", AsyncMock(return_value=Mock())
+        ),
+        patch.object(frigate_camera, "async_request_json", config),
+        patch.object(frigate_camera, "async_set_suspended", command),
+        patch.object(frigate_camera, "monotonic", clock),
+    ):
+        disabled, repeated, suspended = await asyncio.gather(
+            runtime.async_snapshot(cameras[0]),
+            runtime.async_snapshot(cameras[0]),
+            runtime.async_snapshot(cameras[1]),
+        )
+        assert not disabled.available and disabled.disabled
+        assert (
+            not disabled.supported and not disabled.suspended and not disabled.missing
+        )
+        assert repeated == disabled
+        assert suspended.available and suspended.supported and suspended.suspended
+        assert not suspended.disabled
+        assert fetched == Counter(urls)
+        with pytest.raises(HomeAssistantError, match="disabled"):
+            await runtime.async_set_suspended(cameras[0], False, None, None)
+        command.assert_not_awaited()
+
+        flags[urls[0]] = True
+        clock.return_value = 20.0
+        recovered = await runtime.async_snapshot(cameras[0])
+        assert recovered.supported and recovered.suspended and not recovered.disabled
+
+        del flags[urls[0]]
+        clock.return_value = 40.0
+        unknown = await runtime.async_snapshot(cameras[0])
+        assert not unknown.disabled and not unknown.supported and not unknown.suspended
+    await runtime.async_close()
 
 
 async def test_timed_suspension_preserves_provider_authority(

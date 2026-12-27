@@ -319,7 +319,9 @@ test("long press reveals volume without toggling mute, and removing PTZ releases
   const power = live.locator('[data-control="suspend"]');
   const powerBefore = (await power.boundingBox())!;
   await live.evaluate((element) => {
-    (element as HTMLElement & { suspended: boolean }).suspended = true;
+    (element as HTMLElement & { runtime: { suspended: boolean } }).runtime = {
+      suspended: true,
+    };
   });
   await expect(power).toHaveAttribute("aria-pressed", "true");
   await expect(live.locator(".volume-panel")).toBeHidden();

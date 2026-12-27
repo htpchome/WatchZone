@@ -49,6 +49,7 @@ class CameraRuntimeSnapshot:
     resume_at: str | None
     supported: bool
     suspended: bool
+    disabled: bool = False
     missing: bool = False
     recording_supported: bool = False
     recording: bool = False
@@ -60,6 +61,10 @@ class CameraRuntimeSnapshot:
 @dataclass(frozen=True, slots=True)
 class _ResumeSchedule:
     resume_at: datetime | None
+
+
+class _CameraDisabledError(HomeAssistantError):
+    """The provider configuration prevents a runtime state change."""
 
 
 class CameraRuntimeService:
@@ -184,16 +189,19 @@ class CameraRuntimeService:
             provider=state.provider,
             resume_at=(
                 schedule.resume_at.isoformat()
-                if schedule and schedule.resume_at
+                if schedule and schedule.resume_at and not state.disabled
                 else None
             ),
             supported=state.supported,
             suspended=state.suspended,
+            disabled=state.disabled,
         )
 
     async def _with_recording(
         self, snapshot: CameraRuntimeSnapshot
     ) -> CameraRuntimeSnapshot:
+        if snapshot.disabled:
+            return snapshot
         entity_id = snapshot.entity_id
         entry = er.async_get(self._hass).async_get(entity_id)
         provider = self._providers.camera_recording(entry.platform) if entry else None
@@ -303,6 +311,10 @@ class CameraRuntimeService:
         if provider is None:
             raise HomeAssistantError("Camera suspension is not supported")
         state = await provider.async_get_state(self._hass, entity_id)
+        if state.disabled:
+            raise _CameraDisabledError(
+                "Camera is disabled in its provider configuration"
+            )
         if not state.supported:
             raise HomeAssistantError("Camera suspension is not supported")
 
@@ -606,7 +618,9 @@ class CameraRuntimeService:
         if provider is None:
             return
         state = await provider.async_get_state(self._hass, entity_id)
-        if state.available and state.supported and not state.suspended:
+        if state.disabled or (
+            state.available and state.supported and not state.suspended
+        ):
             self._remove_schedule(entity_id)
             await self._save()
             self._start_snapshot_notification(entity_id)
@@ -635,12 +649,12 @@ class CameraRuntimeService:
         )
 
     async def _async_resume(self, entity_id: str) -> None:
-        provider = self._provider(entity_id)
-        if provider is None:
-            self._schedule_retry(entity_id)
-            return
         try:
             await self.async_set_suspended(entity_id, False, None, None)
+        except _CameraDisabledError:
+            self._remove_schedule(entity_id)
+            await self._save()
+            self._start_snapshot_notification(entity_id)
         except Exception:
             self._schedule_retry(entity_id)
 

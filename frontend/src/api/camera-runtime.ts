@@ -5,6 +5,8 @@ export interface CameraRuntimeSnapshot {
   readonly available: boolean;
   /** Confirmed absent from HA state and registry after HA has started. */
   readonly missing?: boolean;
+  /** Disabled in the camera provider's configuration. */
+  readonly disabled?: boolean;
   readonly entity_id: string;
   readonly provider: string | null;
   readonly resume_at: string | null;

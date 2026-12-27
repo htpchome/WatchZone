@@ -249,7 +249,7 @@ export class CameraMinimalModule extends LitElement {
       camera?.entityId,
     );
     const runtime = this._runtime.snapshot;
-    const suspended = runtime?.suspended === true;
+    const blocked = runtime?.suspended || runtime?.disabled;
     this._activity.configure(
       this.api,
       camera?.entityId,
@@ -273,16 +273,16 @@ export class CameraMinimalModule extends LitElement {
         live &&
         runtime !== undefined &&
         runtime.available !== false &&
-        !suspended,
+        !blocked,
       camera?.connection,
       camera?.lowLatencyHls,
       camera?.frigateFallback,
-      !suspended,
+      !blocked,
       false,
       camera?.frigateStream,
     );
     const visible =
-      this._visible && document.visibilityState !== "hidden" && !suspended;
+      this._visible && document.visibilityState !== "hidden" && !blocked;
     const snapshots =
       !this.positioningPreview &&
       (this.liveMode !== "always" || this._snapshotOnly) &&
@@ -309,32 +309,33 @@ export class CameraMinimalModule extends LitElement {
 
   protected render() {
     const selected = this._session.selected;
-    const suspended = this._runtime.snapshot?.suspended === true;
+    const runtime = this._runtime.snapshot;
+    const blocked = runtime?.suspended || runtime?.disabled;
     const showFullscreen =
-      !suspended &&
+      !blocked &&
       this.showFullscreenButton &&
       mediaFullscreenSupported(this._viewport ?? this, this._activeVideo);
     const showPictureInPicture =
-      !suspended &&
+      !blocked &&
       this.showPictureInPictureButton &&
       (this.positioningPreview ||
         pictureInPictureMethod(this._activeVideo) !== undefined);
     const controls = {
-      snapshot: !suspended && this.showSnapshotButton,
+      snapshot: !blocked && this.showSnapshotButton,
       fullscreen: showFullscreen,
-      mute: !suspended && this._liveRequested && this.showMuteButton,
+      mute: !blocked && this._liveRequested && this.showMuteButton,
       pictureInPicture: showPictureInPicture,
       source:
-        !suspended &&
+        !blocked &&
         this.showSourceLabel &&
         (this.positioningPreview || !this._liveRequested)
           ? this.localize("preview.snapshot")
-          : !suspended && this.showSourceLabel && this._session.transport
+          : !blocked && this.showSourceLabel && this._session.transport
             ? mediaTransportLabel(
                 this._session.transport,
                 this._session.effectiveLowLatencyHls,
               )
-            : !suspended && this.showSourceLabel && this._session.failed
+            : !blocked && this.showSourceLabel && this._session.failed
               ? this.localize("editor.frigate_stream")
               : undefined,
     };
@@ -354,10 +355,13 @@ export class CameraMinimalModule extends LitElement {
       >
         ${this._dialog.openState ? nothing : this._elements.render()}
         <div class="media">
-          ${!selected && !suspended && this._runtime.snapshot?.missing ? renderCameraMissingPresentation(this.localize) : nothing}
+          ${!selected && !blocked && this._runtime.snapshot?.missing ? renderCameraMissingPresentation(this.localize) : nothing}
           ${
-            suspended
-              ? renderCameraSuspendedPresentation(this.localize)
+            blocked
+              ? renderCameraSuspendedPresentation(
+                  this.localize,
+                  runtime?.disabled,
+                )
               : !selected
                 ? poster
                   ? html`<img src=${poster} alt="" />`
@@ -367,7 +371,7 @@ export class CameraMinimalModule extends LitElement {
                 : nothing
           }
           ${
-            suspended
+            blocked
               ? nothing
               : html`<div
                     class="video-host fallback"
@@ -379,7 +383,7 @@ export class CameraMinimalModule extends LitElement {
           }
         </div>
         ${
-          suspended
+          blocked
             ? nothing
             : html`<button
                   class="interaction-surface"
@@ -438,8 +442,11 @@ export class CameraMinimalModule extends LitElement {
         >
           ${this._dialog.openState ? this._elements.render() : nothing}
           ${
-            suspended
-              ? renderCameraSuspendedPresentation(this.localize)
+            blocked
+              ? renderCameraSuspendedPresentation(
+                  this.localize,
+                  runtime?.disabled,
+                )
               : html`<div class="dialog-video-host fallback"></div>
                   <div
                     class=${`dialog-video-host webrtc${selected === "webrtc" ? " selected" : ""}`}
@@ -901,7 +908,8 @@ export class CameraMinimalModule extends LitElement {
   }
 
   private _openLiveDialog(): void {
-    if (this._runtime.snapshot?.suspended === true) return;
+    if (this._runtime.snapshot?.suspended || this._runtime.snapshot?.disabled)
+      return;
     this._dialog.open();
   }
 

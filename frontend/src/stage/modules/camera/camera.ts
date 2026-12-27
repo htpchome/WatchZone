@@ -976,7 +976,9 @@ export class CameraModule extends LitElement {
       if (this.hass && !this.hass.states[entityId]) return false;
       const snapshot = this._slideshowRuntime.get(entityId)?.snapshot;
       // Wait for runtime state before visiting a camera whose suspension is unknown.
-      return snapshot ? !snapshot.suspended && !snapshot.missing : !this.api;
+      return snapshot
+        ? !snapshot.suspended && !snapshot.disabled && !snapshot.missing
+        : !this.api;
     });
   }
 

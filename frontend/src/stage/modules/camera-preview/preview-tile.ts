@@ -82,6 +82,7 @@ export class PreviewTile extends LitElement {
     this._sourceOverlay.setActive(visible);
     this._runtime.configure(visible ? api : undefined, entityId);
     const runtime = this._runtime.snapshot;
+    const blocked = runtime?.suspended || runtime?.disabled;
     this._session.configure(
       api,
       entityId,
@@ -91,19 +92,19 @@ export class PreviewTile extends LitElement {
         entityId &&
         hass?.states[entityId] &&
         runtime?.available &&
-        !runtime.suspended,
+        !blocked,
       ),
       camera?.connection,
       camera?.low_latency_hls,
       camera?.frigate_fallback,
-      !runtime?.suspended,
+      !blocked,
       false,
       camera?.frigate_stream,
     );
     this._snapshot.configure(
       entityId,
       cameraImageUrl(hass, entityId),
-      visible,
+      visible && !runtime?.disabled,
       !live || !this._session.selected ? this.refreshRevision : 0,
       isSnapshotCamera(hass, entityId, camera?.connection)
         ? { hass }
@@ -137,13 +138,13 @@ export class PreviewTile extends LitElement {
       <div class="picture">
         ${staticHtml`<${presentationTag} class="presentation"
           .active=${live} .available=${live && runtime?.available !== false && !failed}
-          .missing=${runtime?.missing === true}
+          .runtime=${runtime}
           .controlsEnabled=${false} .overlayInteractionEnabled=${false} .displayZoomEnabled=${false}
           .externalOverlayVisible=${this._sourceOverlay.visible}
           .idleSourceLabel=${!this._liveRequested || failed ? this.localize("preview.snapshot") : undefined}
           .lowLatencyHls=${this._session.effectiveLowLatencyHls}
           .posterUrl=${this._snapshot.poster} .muted=${true} .localize=${this.localize}
-          .failed=${failed} .suspended=${runtime?.suspended === true}
+          .failed=${failed}
           .fallbackVideo=${this._session.fallbackVideo} .webRtcMedia=${this._session.webRtcVideo}
           .acquireFallbackVideoOutput=${this._session.acquireFallbackVideoOutput}
           .webRtcStream=${this._session.webRtcStream} .selected=${this._session.selected}
@@ -159,7 +160,7 @@ export class PreviewTile extends LitElement {
           @click=${this._open}
         ></button>
         ${this._elements.render()}
-        ${!runtime?.missing && (failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
+        ${!runtime?.missing && !runtime?.disabled && (failed || this._snapshot.failed) ? html`<span class="status" role="status">${this.localize(failed ? "preview.live_unavailable" : "preview.snapshot_unavailable")}</span>` : nothing}
       </div>
       ${
         this.showMeta

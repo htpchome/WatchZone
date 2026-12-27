@@ -11,6 +11,7 @@ async function installSlideshow(page: Page, grouped = false) {
     };
     const entities = ["camera.front", "camera.paused", "camera.back"];
     if (grouped) entities.push("camera.missing");
+    else entities.push("camera.disabled");
     const cameraState = (entity_id: string) => ({
       entity_id,
       state: "idle",
@@ -18,14 +19,16 @@ async function installSlideshow(page: Page, grouped = false) {
     });
     const listeners = new Map<string, Set<(value: unknown) => void>>();
     const suspended = new Set([grouped ? "camera.missing" : "camera.paused"]);
+    const disabled = new Set(["camera.disabled"]);
     const states = Object.fromEntries(
       entities.map((id) => [id, cameraState(id)]),
     );
     const snapshot = (entity_id: string) => ({
       entity_id,
-      available: entity_id in states,
+      available: entity_id in states && !disabled.has(entity_id),
       missing: !(entity_id in states),
       suspended: suspended.has(entity_id),
+      disabled: disabled.has(entity_id),
       provider: null,
       resume_at: null,
       supported: false,
@@ -60,7 +63,9 @@ async function installSlideshow(page: Page, grouped = false) {
       states["camera.missing"] = cameraState("camera.missing");
       card.hass = { ...hass, states: { ...states } };
       suspended.clear();
-      for (const id of ["camera.missing", "camera.paused"]) publish(id);
+      disabled.clear();
+      for (const id of ["camera.missing", "camera.paused", "camera.disabled"])
+        publish(id);
     });
     card.addEventListener("test-suspend-first-feed", () => {
       suspended.add("camera.paused");
@@ -87,6 +92,7 @@ async function installSlideshow(page: Page, grouped = false) {
             }
           : { entity_id: "camera.paused" },
         { entity_id: "camera.missing" },
+        ...(!grouped ? [{ entity_id: "camera.disabled" }] : []),
         { entity_id: "camera.back" },
       ],
     });
@@ -94,7 +100,7 @@ async function installSlideshow(page: Page, grouped = false) {
   return card;
 }
 
-test("slideshow skips suspended and missing cameras and includes them again after recovery", async ({
+test("slideshow skips suspended, disabled and missing cameras until recovery", async ({
   page,
 }) => {
   const card = await installSlideshow(page);
@@ -113,6 +119,13 @@ test("slideshow skips suspended and missing cameras and includes them again afte
 
   await camera("paused").click();
   await expect(camera("paused")).toHaveAttribute("aria-selected", "true");
+  await camera("disabled").click();
+  await expect(
+    card.getByText("Disabled in Frigate", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByRole("button", { name: "Resume camera" })).toHaveCount(
+    0,
+  );
   await camera("missing").click();
   await expect(camera("missing")).toHaveAttribute("aria-selected", "true");
   await page.clock.fastForward(5_100);
@@ -125,6 +138,11 @@ test("slideshow skips suspended and missing cameras and includes them again afte
   await expect(camera("paused")).toHaveAttribute("aria-selected", "true");
   await page.clock.fastForward(5_100);
   await expect(camera("missing")).toHaveAttribute("aria-selected", "true");
+  await page.clock.fastForward(5_100);
+  await expect(camera("disabled")).toHaveAttribute("aria-selected", "true");
+  await expect(
+    card.getByText("Disabled in Frigate", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("slideshow includes a combined camera if either feed is eligible", async ({

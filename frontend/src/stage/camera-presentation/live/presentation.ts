@@ -1,3 +1,4 @@
+import type { CameraRuntimeSnapshot } from "../../../api/camera-runtime";
 import { CameraElementsController } from "../../../ui/home-assistant-elements";
 import type { HomeAssistant } from "../../../core/home-assistant";
 import { html, LitElement, nothing } from "lit";
@@ -108,6 +109,7 @@ export class CameraLivePresentation extends LitElement {
     homeAssistantElements: { attribute: false },
     cameraSession: { attribute: false },
     active: { attribute: false, type: Boolean },
+    runtime: { attribute: false },
     available: { attribute: false, type: Boolean },
     controlsEnabled: { attribute: false, type: Boolean },
     positioningPreview: { attribute: false, type: Boolean },
@@ -119,7 +121,6 @@ export class CameraLivePresentation extends LitElement {
     sourceStatusEnabled: { attribute: false, type: Boolean },
     streamSelection: { attribute: false },
     failed: { attribute: false, type: Boolean },
-    missing: { attribute: false, type: Boolean },
     fallbackVideo: { attribute: false },
     acquireFallbackVideoOutput: { attribute: false },
     onActiveVideoChanged: { attribute: false },
@@ -141,7 +142,6 @@ export class CameraLivePresentation extends LitElement {
     recordingAvailable: { attribute: false, type: Boolean },
     suspendPending: { attribute: false, type: Boolean },
     suspendSupported: { attribute: false, type: Boolean },
-    suspended: { attribute: false, type: Boolean },
     transport: { attribute: false },
     webRtcMedia: { attribute: false },
     webRtcStream: { attribute: false },
@@ -240,7 +240,6 @@ export class CameraLivePresentation extends LitElement {
   public sourceStatusEnabled = true;
   public streamSelection?: LiveStreamSelection;
   public failed = false;
-  public missing = false;
   public fallbackVideo?: HTMLVideoElement;
   public acquireFallbackVideoOutput?: (video: HTMLVideoElement) => void;
   public onActiveVideoChanged?: (video: HTMLVideoElement | undefined) => void;
@@ -262,7 +261,10 @@ export class CameraLivePresentation extends LitElement {
   public recordingAvailable = false;
   public suspendPending = false;
   public suspendSupported = false;
-  public suspended = false;
+  public runtime?: Pick<
+    CameraRuntimeSnapshot,
+    "missing" | "disabled" | "suspended"
+  >;
   public transport?: MediaTransport;
   public webRtcMedia?: HTMLVideoElement;
   public webRtcStream?: MediaStream;
@@ -452,20 +454,20 @@ export class CameraLivePresentation extends LitElement {
       this._overlay.revealSource();
     }
     if (changed.has("zoomKey")) this._zoom.configure(this.zoomKey);
-    if (changed.has("suspended") && this.suspended) this._zoom.resetZoom();
+    if (changed.has("runtime") && this._liveBlocked) this._zoom.resetZoom();
     if (changed.has("active") || changed.has("overlayInteractionEnabled")) {
       this._overlay.setActive(this.active && this.overlayInteractionEnabled);
     }
   }
 
   public get sourceStatus(): MediaSourceStatus | undefined {
-    if (this.missing) return undefined;
+    if (this.runtime?.missing) return undefined;
     const connecting =
-      !this.suspended && this.available && !this.failed && !this.selected;
-    const resolved = !this.suspended && this.selected && this.transport;
+      !this._liveBlocked && this.available && !this.failed && !this.selected;
+    const resolved = !this._liveBlocked && this.selected && this.transport;
     const idle =
-      !this.suspended && !this.available && Boolean(this.idleSourceLabel);
-    const canSwitch = !this.suspended && this.failed && this.streamSelection;
+      !this._liveBlocked && !this.available && Boolean(this.idleSourceLabel);
+    const canSwitch = !this._liveBlocked && this.failed && this.streamSelection;
     if (!connecting && !resolved && !idle && !canSwitch) return undefined;
     return {
       label:
@@ -476,6 +478,10 @@ export class CameraLivePresentation extends LitElement {
       idle,
     };
   }
+  private get _liveBlocked(): boolean {
+    return Boolean(this.runtime?.suspended || this.runtime?.disabled);
+  }
+
   protected render() {
     const sourceVisible =
       (this.failed && Boolean(this.streamSelection)) ||
@@ -510,8 +516,11 @@ export class CameraLivePresentation extends LitElement {
         ${this.blurredBackdrop ? mediaBackdrop : nothing}
         <div class=${this.displayZoomEnabled ? "media-surface zoomable" : "media-surface"}>
           ${
-            this.suspended
-              ? renderCameraSuspendedPresentation(this.localize)
+            this._liveBlocked
+              ? renderCameraSuspendedPresentation(
+                  this.localize,
+                  this.runtime?.disabled,
+                )
               : html`${!this.selected ? this._renderFallback() : nothing}
                   <div
                     class=${
@@ -529,13 +538,14 @@ export class CameraLivePresentation extends LitElement {
         ${this.sourceStatusEnabled ? this._sourceStatus.render(this.sourceStatus, sourceVisible, this.localize, this.streamSelection, this.holdOverlay) : nothing}
         ${
           this.controlsEnabled &&
-          (this.selected || this.suspended || this.cameraSession)
+          !this.runtime?.disabled &&
+          (this.selected || this.runtime?.suspended || this.cameraSession)
             ? staticHtml`<${controlsTag}
                 class="player-tools swiper-no-swiping"
                 .cameraSession=${this.cameraSession}
                 .entityId=${this.zoomKey}
                 .mediaAvailable=${this.positioningPreview || this.selected !== undefined}
-                .visible=${this.suspended || this.externalOverlayVisible || this._overlay.visible}
+                .visible=${this.runtime?.suspended || this.externalOverlayVisible || this._overlay.visible}
                 .companionFullscreenActive=${Boolean(this._expandedViewport)}
                 .companionFullscreenSupported=${this._companionFullscreenSupported}
                 .fullscreenActive=${this._controls.fullscreenActive}
@@ -556,7 +566,7 @@ export class CameraLivePresentation extends LitElement {
                 .snapshotPending=${this._controls.snapshotPending}
                 .suspendPending=${this.suspendPending}
                 .suspendSupported=${this.suspendSupported}
-                .suspended=${this.suspended}
+                .suspended=${this.runtime?.suspended}
                 @camera-control=${this._handleCameraControl}
                 @${unsafeStatic(CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT)}=${this._toggleCompanionFullscreen}
                 @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
@@ -624,7 +634,7 @@ export class CameraLivePresentation extends LitElement {
       this._activeVideo ??
         this.renderRoot.querySelector<HTMLImageElement>(".poster") ??
         undefined,
-      this.active && !this.suspended,
+      this.active && !this._liveBlocked,
       this.stillBackdrop,
     );
     if (changed.has("selected") && this.selected === "webrtc") {
@@ -680,7 +690,7 @@ export class CameraLivePresentation extends LitElement {
           <circle cx="26" cy="34.5" r="8" />
         </svg>
       </div>
-      ${this.missing ? renderCameraMissingPresentation(this.localize) : nothing}
+      ${this.runtime?.missing ? renderCameraMissingPresentation(this.localize) : nothing}
       ${
         this.posterUrl && !this._posterFailed
           ? html`<img

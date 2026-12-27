@@ -329,6 +329,7 @@
   "camera.resuming_progress": "Resuming…",
   "camera.not_found": "Camera not found in Home Assistant.",
   "camera.suspended": "Camera suspended",
+  "camera.disabled": "Disabled in Frigate",
   "camera.suspended_description": "Resume this camera to restore live video.",
   "camera.suspended_success": "Camera suspended.",
   "camera.resumed_success": "Camera resumed.",

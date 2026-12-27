@@ -236,6 +236,7 @@ export class CameraView extends LitElement {
     );
     const runtime = this._runtime.snapshot;
     const suspended = runtime?.suspended === true;
+    const blocked = suspended || runtime?.disabled;
     this._audio.configure(
       this.entityId,
       this.startUnmutedPcTablet,
@@ -248,7 +249,7 @@ export class CameraView extends LitElement {
       this.connect &&
       this.available &&
       runtime?.available !== false &&
-      !suspended &&
+      !blocked &&
       !this._recording.active;
     this._snapshot.configure(
       this.entityId,
@@ -265,12 +266,12 @@ export class CameraView extends LitElement {
       this.connect &&
         this.available &&
         runtime?.available !== false &&
-        !suspended &&
+        !blocked &&
         !this._snapshotOnly,
       this.connection,
       this.lowLatencyHls,
       this.frigateFallback,
-      !suspended,
+      !blocked,
       this.discardSessionsOnDisconnect,
       this.frigateStream,
     );
@@ -289,14 +290,14 @@ export class CameraView extends LitElement {
                 .cameraSession=${this.publishSession && !this._recording.active ? this.cameraSession : undefined}
                 class=${this._recording.element ? "live-presentation covered" : "live-presentation"}
                 ?inert=${this._recording.active}
-                .available=${this.connect && this.available && !this._snapshotOnly}
+                .available=${this.connect && this.available && runtime?.available !== false && !this._snapshotOnly}
                 .controlsEnabled=${this.controlsEnabled}
                 .getFullscreenContainer=${this.getFullscreenContainer}
                 .positioningPreview=${this.positioningPreview}
                 .blurredBackdrop=${!this.positioningPreview}
                 .stillBackdrop=${this.stillBackdrop}
                 .failed=${this._session.failed}
-                .missing=${runtime?.missing === true}
+                .runtime=${runtime}
                 .fallbackVideo=${this._session.fallbackVideo}
                 .acquireFallbackVideoOutput=${this._session.acquireFallbackVideoOutput}
                 .lowLatencyHls=${this._session.effectiveLowLatencyHls}
@@ -320,7 +321,6 @@ export class CameraView extends LitElement {
                 .recordingAvailable=${this.recordingAvailable}
                 .suspendPending=${this._runtime.pending}
                 .suspendSupported=${runtime?.supported === true}
-                .suspended=${suspended}
                 .transport=${this._session.transport}
                 .sourceStatusEnabled=${this.sourceStatusEnabled}
                 .streamSelection=${this.liveStreamSelection}

@@ -16,6 +16,7 @@ class CameraRuntimeState:
     provider: str
     supported: bool
     suspended: bool
+    disabled: bool = False
 
 
 class CameraRuntimeProvider(Protocol):
