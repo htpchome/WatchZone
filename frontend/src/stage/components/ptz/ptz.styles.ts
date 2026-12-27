@@ -188,6 +188,54 @@ export const ptzStyles = css`
     pointer-events: none;
   }
 
+  .ptz-layer:popover-open {
+    --wzc-ptz-overlay-size: clamp(7.5rem, 36dvh, 10rem);
+    position: fixed;
+    inset: auto;
+    right: calc(
+      var(--wzc-safe-area-inset-right, 0px) +
+        var(--wzc-camera-side-lane-inline-size)
+    );
+    bottom: calc(
+      var(--wzc-safe-area-inset-bottom, 0px) +
+        var(--wzc-camera-overlay-metadata-row-size)
+    );
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: var(--wzc-control-dock-gap);
+    inline-size: max-content;
+    block-size: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  :host([drawer-side="left"]) .ptz-layer:popover-open {
+    right: auto;
+    left: calc(
+      var(--wzc-safe-area-inset-left, 0px) +
+        var(--wzc-camera-side-lane-inline-size)
+    );
+    flex-direction: row;
+  }
+
+  .ptz-layer ha-dropdown {
+    pointer-events: auto;
+  }
+
+  .ptz-layer:popover-open .preset-toggle {
+    position: static;
+    translate: none;
+    inline-size: var(--wzc-camera-control-size);
+    block-size: var(--wzc-camera-control-size);
+    color: var(--wzc-ptz-overlay-pad-color);
+    border-color: var(--wzc-ptz-overlay-pad-divider-color);
+    pointer-events: auto;
+  }
+
   .circle-pad {
     position: relative;
     box-sizing: border-box;
@@ -212,6 +260,9 @@ export const ptzStyles = css`
       --wzc-ptz-overlay-pad-button-background
     );
     --wzc-ptz-pad-divider-color: var(--wzc-ptz-overlay-pad-divider-color);
+    --wzc-ptz-pad-center-background: var(
+      --wzc-ptz-overlay-pad-center-background
+    );
     --wzc-ptz-pad-hover-background: var(--wzc-ptz-overlay-pad-hover-background);
     --wzc-ptz-pad-active-background: var(
       --wzc-ptz-overlay-pad-active-background

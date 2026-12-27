@@ -24,6 +24,8 @@ for (const platform of ["iOS", "Android"] as const) {
       realMedia: true,
       liveMediaFixture: "live-presentation-4x3.mp4",
       ptzDrawerSide: platform === "iOS" ? "left" : undefined,
+      ptzOverlaySide: platform === "Android" ? "right" : undefined,
+      ptzPresets: platform === "Android" ? ["Entrance", "Porch"] : undefined,
       stageFlow: {
         default: ["default-stage"],
         phone: ["default-mobile-stage"],
@@ -60,6 +62,20 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect(toggle).toBeHidden();
     await viewport.tap({ position: { x: 190, y: 120 } });
     await expect(toggle).toBeVisible();
+    const camera = page.locator("wzc-camera");
+    const ptz = camera.locator("wzc-ptz");
+    const light = camera.locator(".light-trigger");
+    const ptzToggle = player.locator('[data-control="wzc-ptz"]');
+    const dial = ptz.locator(".ptz-control");
+    const larger = async () => (await dial.boundingBox())!.width;
+    const checkSide = async (control: typeof dial, side: "left" | "right") => {
+      const bounds = (await viewport.boundingBox())!;
+      const button = (await control.boundingBox())!;
+      const offset = button.x + button.width / 2 - bounds.x - bounds.width / 2;
+      expect(side === "left" ? offset : -offset).toBeLessThan(0);
+    };
+    await expect(light).toBeVisible();
+    await checkSide(light, platform === "iOS" ? "right" : "left");
     await expect.poll(cornerGap).toBeCloseTo(8, 0);
     await toggle.tap();
     await expect
@@ -72,6 +88,13 @@ for (const platform of ["iOS", "Android"] as const) {
     await page.mouse.move(190, 500);
     await page.mouse.move(190, 120);
     await expect(toggle).toBeVisible();
+    if (platform === "Android") {
+      if (!(await ptzToggle.isVisible()))
+        await player.locator("#more-control").tap();
+      await ptzToggle.tap();
+      await expect(dial).toBeVisible();
+      await checkSide(dial, "right");
+    }
     await toggle.tap();
     await expect
       .poll(() => viewport.boundingBox())
@@ -79,18 +102,46 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect
       .poll(async () => (await matrix()).scale)
       .toBeCloseTo(844 / (390 * 0.75), 2);
+    await viewport.tap({ position: { x: 190, y: 120 } });
+    if (platform === "iOS") await ptzToggle.tap();
+    await expect(ptz.locator(".ptz-layer:popover-open")).toBeVisible();
+    await expect(ptz.locator(".ptz-drawer")).toHaveCount(0);
+    await expect.poll(larger).toBeCloseTo(160, 0);
+    await checkSide(dial, platform === "iOS" ? "left" : "right");
+    const padPosition = await dial.boundingBox();
     await page.mouse.move(150, 330);
     await page.mouse.down();
     await page.mouse.move(235, 330, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => (await matrix()).panX).toBeGreaterThan(30);
+    expect(await dial.boundingBox()).toEqual(padPosition);
     await page.setViewportSize({ width: 844, height: 390 });
     await expect
       .poll(() => viewport.boundingBox())
       .toEqual({ x: 0, y: 0, width: 844, height: 390 });
     await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
-    await viewport.press("+");
+    await checkSide(dial, platform === "iOS" ? "left" : "right");
+    await dial.getByRole("button", { name: "Zoom in" }).tap();
     await expect.poll(async () => (await matrix()).scale).toBeGreaterThan(1);
+    await dial.getByRole("button", { name: "Zoom out" }).tap();
+    await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
+    if (platform === "iOS") {
+      await ptz.getByRole("button", { name: "Move camera to Entrance" }).tap();
+    } else {
+      const presets = ptz.getByRole("button", { name: "Camera presets" });
+      const entrance = ptz.getByRole("menuitem", { name: "Entrance" });
+      await presets.tap();
+      await entrance.press("Escape");
+      await expect(entrance).toBeHidden();
+      await expect(viewport).toHaveAttribute("popover", "manual");
+      await presets.tap();
+      await entrance.tap();
+    }
+    await expect
+      .poll(() =>
+        page.evaluate(() => Reflect.get(window, "previewFixture").serviceCalls),
+      )
+      .toContain("Entrance");
     await viewport.press("0");
     await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -106,6 +157,8 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect(toggle).toBeVisible();
     await toggle.tap();
     await expect.poll(() => viewport.boundingBox()).toEqual(original);
+    await expect(ptz.locator(".ptz-layer:popover-open")).toHaveCount(0);
+    await expect(ptz.locator(".ptz-drawer")).toBeHidden();
     expect(
       await video.evaluate((el, before) => el === before, originalVideo),
     ).toBe(true);

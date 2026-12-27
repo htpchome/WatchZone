@@ -24,6 +24,7 @@ import {
 } from "./session.controller";
 import { AnchoredPopoverController } from "../../../ui/popover/anchored-popover.controller";
 import { PopoverInteractionController } from "../../../ui/popover/interaction.controller";
+import { PresentationLayerController } from "../../../ui/presentation-layer.controller";
 import { PtzDrawerController } from "./drawer.controller";
 import { ptzStyles } from "./ptz.styles";
 import {
@@ -51,22 +52,40 @@ export class PtzComponent extends LitElement {
     initialState: { attribute: false },
     localize: { attribute: false },
     presentation: { reflect: true },
-    drawerSide: { attribute: false },
+    drawerSide: { attribute: "drawer-side", reflect: true },
     _presetsOpen: { state: true },
   };
 
   private _presetsOpen = false;
   private _releasePresetOverlay?: () => void;
   private _presetGeneration = 0;
+  private _fullscreenLayerElement?: HTMLElement;
+  private readonly _fullscreenLayer = new PresentationLayerController(
+    this,
+    () => undefined,
+  );
+  private _fullscreen = false;
+
+  private get _overlayPresentation(): boolean {
+    return this.presentation === "overlay" || this._fullscreen;
+  }
+
+  private get _nativePresetMenu(): boolean {
+    return Boolean(
+      this._fullscreen &&
+      customElements.get("ha-dropdown") &&
+      customElements.get("ha-dropdown-item"),
+    );
+  }
   private readonly _presetPopover = new AnchoredPopoverController(
     this,
-    () => this._presetsOpen,
+    () => this._presetsOpen && !this._nativePresetMenu,
     ".preset-toggle",
     ".preset-menu",
   );
   private readonly _presetInteraction = new PopoverInteractionController(
     this,
-    () => this._presetsOpen,
+    () => this._presetsOpen && !this._nativePresetMenu,
     () => this._setPresetsOpen(false),
     ".preset-toggle",
   );
@@ -129,6 +148,16 @@ export class PtzComponent extends LitElement {
       this._session.configure(this.api, this.cameraSession, this.cameras);
     const camera = this._session.camera;
     const hidden = this.presentation !== "panel" && camera?.recordedPlayback;
+    const fullscreen =
+      this.presentation !== "panel" && camera?.companionFullscreen === true;
+    if (fullscreen !== this._fullscreen) {
+      this._fullscreen = fullscreen;
+      this._overlay.release();
+      this._setPresetsOpen(false);
+      this._press.cancel();
+      this._stop();
+      if (!fullscreen && this.presentation === "drawer") this.expanded = false;
+    }
     this._overlay.configure(hidden ? undefined : camera);
     if (hidden) this._stop();
     const cameraEntityId = camera?.entityId;
@@ -145,7 +174,7 @@ export class PtzComponent extends LitElement {
       !camera?.available ||
       !camera.overlayVisible ||
       !this.expanded ||
-      this.presentation !== "overlay" ||
+      !this._overlayPresentation ||
       (this._session.capability?.presets.length ?? 0) < 2
     )
       this._setPresetsOpen(false);
@@ -159,7 +188,7 @@ export class PtzComponent extends LitElement {
       this.expanded = this.initialState === "open";
     }
     if (cameraEntityId !== undefined) this._lastCameraEntityId = cameraEntityId;
-    if (hidden || !this.expanded || this.presentation !== "overlay") {
+    if (hidden || !this.expanded || !this._overlayPresentation) {
       this._controlVisibilityMotion.disconnect();
       this._panelMotion.cancel();
     }
@@ -198,7 +227,7 @@ export class PtzComponent extends LitElement {
     if (this.presentation === "panel") {
       return this._renderPanel(capability);
     }
-    if (this.presentation === "drawer") {
+    if (!this._overlayPresentation) {
       return html`<div
         class="ptz-drawer"
         popover="manual"
@@ -230,7 +259,13 @@ export class PtzComponent extends LitElement {
       this.expanded &&
       (camera.overlayVisible || this._activeDirection !== undefined);
     return staticHtml`<div class="ptz-layer"
+      popover=${this._fullscreen ? "manual" : nothing}
       @click=${this._stopPropagation} @dblclick=${this._stopPropagation}
+      @pointerdown=${this._stopPropagation}
+      @pointerenter=${this._overlay.handlePointerEnter}
+      @pointerleave=${this._overlay.handlePointerLeave}
+      @focusin=${this._overlay.handleFocusIn}
+      @focusout=${this._overlay.handleFocusOut}
     >
       <${toastRegionTag}
         class="ptz-toast"
@@ -251,20 +286,29 @@ export class PtzComponent extends LitElement {
         aria-hidden=${this.expanded && visible ? "false" : "true"}
         aria-label=${this.expanded ? this.localize("ptz.controls") : nothing}
         ?inert=${!this.expanded || !visible}
-        @pointerenter=${this._overlay.handlePointerEnter}
-        @pointerleave=${this._overlay.handlePointerLeave}
-        @pointerdown=${this._stopPropagation}
-        @focusin=${this._overlay.handleFocusIn}
-        @focusout=${this._overlay.handleFocusOut}
       >
         ${this._renderPad(capability, "overlay")}
       </div>
-      ${this._presetsOpen ? this._renderPresetMenu(capability) : nothing}
+      ${this._fullscreen && visible ? this._renderPresetToggle(capability) : nothing}
+      ${this._presetsOpen && !this._nativePresetMenu ? this._renderPresetMenu(capability) : nothing}
     </div>`;
   }
 
   protected updated(changed: PropertyValues<this>): void {
-    if (this.presentation !== "overlay" || !this.expanded) return;
+    const layer =
+      this._fullscreen && this.expanded
+        ? (this.renderRoot.querySelector<HTMLElement>(".ptz-layer") ??
+          undefined)
+        : undefined;
+    if (layer !== this._fullscreenLayerElement) {
+      this._retireFullscreenLayer();
+      if (layer) {
+        layer.showPopover();
+        this._fullscreenLayer.activate(layer);
+        this._fullscreenLayerElement = layer;
+      }
+    }
+    if (!this._overlayPresentation || !this.expanded) return;
     const control =
       this.renderRoot.querySelector<HTMLElement>(".ptz-control") ?? undefined;
     this._controlVisibilityMotion.update(
@@ -296,6 +340,7 @@ export class PtzComponent extends LitElement {
   }
 
   public disconnectedCallback(): void {
+    this._retireFullscreenLayer();
     this._setPresetsOpen(false);
     this._activePreset = undefined;
     this._presetGeneration += 1;
@@ -304,6 +349,13 @@ export class PtzComponent extends LitElement {
     this._actionContext = undefined;
     this._panelMotion.cancel();
     super.disconnectedCallback();
+  }
+
+  private _retireFullscreenLayer(): void {
+    this._fullscreenLayer.deactivate();
+    const layer = this._fullscreenLayerElement;
+    if (layer?.matches(":popover-open")) layer.hidePopover();
+    this._fullscreenLayerElement = undefined;
   }
 
   private readonly _handleDirectionPointerUp = (event: PointerEvent): void => {
@@ -323,7 +375,7 @@ export class PtzComponent extends LitElement {
     if (this._activeDirection === direction) return;
     this._activeDirection = direction;
     this.requestUpdate();
-    void this._session.start(direction, this.presentation === "overlay");
+    void this._session.start(direction, this._overlayPresentation);
   }
 
   private _stop(allowPendingZoomFallback = false): void {
@@ -444,7 +496,7 @@ export class PtzComponent extends LitElement {
         : nothing;
     })}
     ${
-      presentation === "overlay"
+      presentation === "overlay" && !this._fullscreen
         ? this._renderPresetToggle(capability)
         : html`<div class="center-hub">
             ${this._renderLensButton("zoom_in", "+", "center-half top")}
@@ -460,23 +512,40 @@ export class PtzComponent extends LitElement {
       presets.length === 1 ? "ptz.preset" : "ptz.presets",
       { preset: presets[0]! },
     );
-    return html`<button
+    const native = presets.length > 1 && this._nativePresetMenu;
+    const trigger = html`<button
       class="preset-toggle"
+      slot=${native ? "trigger" : nothing}
       type="button"
       aria-label=${label}
       title=${label}
       aria-haspopup=${presets.length > 1 ? "menu" : nothing}
-      aria-expanded=${presets.length > 1 ? String(this._presetsOpen) : nothing}
-      aria-controls=${presets.length > 1 ? "preset-menu" : nothing}
+      aria-expanded=${!native && presets.length > 1 ? String(this._presetsOpen) : nothing}
+      aria-controls=${!native && presets.length > 1 ? "preset-menu" : nothing}
       ?disabled=${this._activePreset !== undefined}
       @pointerup=${releaseTouchFocus}
-      @click=${() => (presets.length === 1 ? void this._recallPreset(presets[0]!) : this._setPresetsOpen(!this._presetsOpen))}
-      @keydown=${this._handlePresetToggleKeyDown}
+      @click=${native ? nothing : () => (presets.length === 1 ? void this._recallPreset(presets[0]!) : this._setPresetsOpen(!this._presetsOpen))}
+      @keydown=${native ? nothing : this._handlePresetToggleKeyDown}
     >
       <ha-icon
         .icon=${presets.length === 1 ? "mdi:home" : "mdi:dots-horizontal"}
       ></ha-icon>
     </button>`;
+    if (!native) return trigger;
+    return html`<ha-dropdown
+      placement="top"
+      .open=${this._presetsOpen}
+      @wa-show=${() => this._setPresetsOpen(true)}
+      @wa-hide=${() => this._setPresetsOpen(false)}
+      @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
+        void this._recallPreset(event.detail.item.value)}
+    >
+      ${trigger}
+      ${presets.map(
+        (preset) =>
+          html`<ha-dropdown-item .value=${preset}>${preset}</ha-dropdown-item>`,
+      )}
+    </ha-dropdown>`;
   }
 
   private _renderPresetMenu(capability: PtzCapability) {
@@ -519,6 +588,7 @@ export class PtzComponent extends LitElement {
       : undefined;
     if (open) {
       this._stop();
+      if (this._nativePresetMenu) return;
       void this.updateComplete.then(() => {
         if (this._presetsOpen)
           this.renderRoot

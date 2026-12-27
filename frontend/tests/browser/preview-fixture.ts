@@ -18,6 +18,8 @@ export async function installPreview(
     realMedia?: boolean;
     cameraOnly?: boolean;
     ptzDrawerSide?: "left" | "right";
+    ptzOverlaySide?: "left" | "right";
+    ptzPresets?: readonly string[];
     liveMediaFixture?: "live-presentation-4x3.mp4";
     reviewCount?: number;
     timezone?: string;
@@ -127,6 +129,7 @@ export async function installPreview(
       const realMedia = options.realMedia === true;
       const playbackPath = "/src/core/media-playback.ts";
       const { resumeMediaElement } = await import(playbackPath);
+      const ptzSide = options.ptzOverlaySide ?? options.ptzDrawerSide;
       const card = element as HTMLElement & {
         hass: unknown;
         setConfig(config: unknown): void;
@@ -134,7 +137,12 @@ export async function installPreview(
       const cameras = Array.from({ length: 8 }, (_, index) => ({
         entity_id: `camera.preview_${index + 1}`,
         title: `Camera ${index + 1}`,
-        ...(index === 2 && options.ptzDrawerSide ? { ptz_enabled: true } : {}),
+        ...(index === 2 && ptzSide
+          ? {
+              ptz_enabled: true,
+              lights: [{ entity_id: "light.porch" }],
+            }
+          : {}),
         ...(index === 0
           ? {
               additional_camera: {
@@ -316,7 +324,7 @@ export async function installPreview(
               supported: true,
               pan: true,
               tilt: true,
-              presets: ["Entrance"],
+              presets: options.ptzPresets ?? ["Entrance"],
             };
           if (message.type === "camera_optics/ptz/preset") {
             fixture.serviceCalls.push(message.preset);
@@ -377,10 +385,12 @@ export async function installPreview(
       fixture.config = {
         type: "custom:camera-optics-card",
         camera_switcher_overlay: true,
-        ...(options.ptzDrawerSide
+        ...(ptzSide
           ? {
-              ptz_overlay_control: "side_drawer",
-              live_media_player_overlay_buttons_position: options.ptzDrawerSide,
+              ptz_overlay_control: options.ptzOverlaySide
+                ? "overlay"
+                : "side_drawer",
+              live_media_player_overlay_buttons_position: ptzSide,
             }
           : {}),
         ...(options.cameraOnly ? { stage_type: "camera_only" } : {}),

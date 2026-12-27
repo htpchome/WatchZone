@@ -153,6 +153,11 @@ export class CameraLivePresentation extends LitElement {
   ) => HTMLElement | undefined;
 
   public cameraSession?: CameraSessionContext;
+  public onCompanionFullscreenChanged?: () => void;
+
+  public get companionFullscreen(): boolean {
+    return Boolean(this._expandedViewport);
+  }
 
   private _expandedViewport?: HTMLElement;
   private _fullscreenOrientation?: MediaQueryList;
@@ -369,11 +374,22 @@ export class CameraLivePresentation extends LitElement {
     this._syncFullscreenFit();
     if (event.detail) this._overlay.revealFromTouch();
     else this._overlay.reveal();
+    this.onCompanionFullscreenChanged?.();
     this.requestUpdate();
   };
 
   private readonly _handleFullscreenEscape = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
+    if (
+      event.key !== "Escape" ||
+      event
+        .composedPath()
+        .some(
+          (target) =>
+            target instanceof HTMLElement &&
+            target.matches('[role="menu"]:popover-open, ha-dropdown[open]'),
+        )
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
     this._closeCompanionFullscreen();
@@ -403,6 +419,7 @@ export class CameraLivePresentation extends LitElement {
     if (viewport.matches(":popover-open")) viewport.hidePopover();
     viewport.removeAttribute("popover");
     this._syncFullscreenFit();
+    this.onCompanionFullscreenChanged?.();
     this.requestUpdate();
   }
 
@@ -549,7 +566,7 @@ export class CameraLivePresentation extends LitElement {
                 .entityId=${this.zoomKey}
                 .mediaAvailable=${this.positioningPreview || this.selected !== undefined}
                 .visible=${this.runtime?.suspended || this.externalOverlayVisible || this._overlay.visible}
-                .companionFullscreenActive=${Boolean(this._expandedViewport)}
+                .companionFullscreenActive=${this.companionFullscreen}
                 .companionFullscreenSupported=${this._companionFullscreenSupported}
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}

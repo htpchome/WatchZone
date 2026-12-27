@@ -8,6 +8,7 @@ export interface RetainedCameraAudio {
 /** Narrow camera capability surface shared with non-Stage document features. */
 export interface ActiveCameraSession {
   readonly available: boolean;
+  readonly companionFullscreen?: boolean;
   readonly connection: LiveConnectionType;
   readonly entityId: string;
   readonly incomingStream?: MediaStream;

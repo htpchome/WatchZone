@@ -328,6 +328,7 @@ export class CameraView extends LitElement {
                 .webRtcStream=${this._session.webRtcStream}
                 .zoomKey=${this.entityId}
                 .onActiveVideoChanged=${this._handleActiveVideoChanged}
+                .onCompanionFullscreenChanged=${this._handleCompanionFullscreenChanged}
                 @camera-media-dimensions=${this._handleMediaDimensions}
                 @camera-mute-toggle=${this._handleMuteToggle}
                 @${recordingToggleEvent}=${this._handleRecordingToggle}
@@ -427,35 +428,17 @@ export class CameraView extends LitElement {
       this._publishedContext?.clear(this);
       this._publishedContext = this.cameraSession;
     }
-    if (!this.publishSession || !this.active || !this.entityId) {
+    const session = this.publishSession && this.active && this.getSession();
+    if (!session) {
       this.cameraSession?.clear(this);
       return;
     }
-    this.cameraSession?.publish(this, {
-      available:
-        this.available &&
-        this._runtime.snapshot?.available !== false &&
-        this._runtime.snapshot?.suspended !== true,
-      entityId: this.entityId,
-      connection: this.connection,
-      incomingStream: this._session.webRtcStream,
-      label: this.label,
-      muted: this._audio.muted,
-      recordedPlayback: this._recording.active,
-      overlayVisible: this.overlayVisible,
-      overlayOwner: this,
-      getViewportRect: () => this.getBoundingClientRect(),
-      holdOverlay: () => this._presentation?.holdOverlay() ?? (() => undefined),
-      retainIncomingAudio: () => this._session.retainIncomingAudio(),
-      revealOverlay: () => this._presentation?.revealOverlay(),
-      setMuted: (muted) => this._audio.setUserMuted(muted),
-      setTalkAudioActive: (active) => this._audio.setTalkAudioActive(active),
-      zoomDisplay: (direction) =>
-        this._recording.element
-          ? this._recording.element.zoomDisplay(direction)
-          : this._presentation?.zoomDisplay(direction),
-    });
+    this.cameraSession?.publish(this, session);
   }
+
+  private readonly _handleCompanionFullscreenChanged = (): void => {
+    if (this.isConnected) this._publishCameraSession();
+  };
 
   public getSession(): ActiveCameraSession | undefined {
     if (!this.entityId) return undefined;
@@ -464,6 +447,7 @@ export class CameraView extends LitElement {
         this.available &&
         this._runtime.snapshot?.available !== false &&
         this._runtime.snapshot?.suspended !== true,
+      companionFullscreen: this._presentation?.companionFullscreen,
       entityId: this.entityId,
       connection: this.connection,
       incomingStream: this._session.webRtcStream,

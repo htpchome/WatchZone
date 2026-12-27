@@ -287,6 +287,16 @@ const cameraPrivateStyles = css`
     justify-self: end;
   }
 
+  :host([overlay-buttons-position="left"]) slot[name="controls-leading"] {
+    grid-column: 3;
+    justify-self: start;
+  }
+
+  :host([overlay-buttons-position="left"]) slot[name="controls-trailing"] {
+    grid-column: 1;
+    justify-self: start;
+  }
+
   .camera-carousel.square-camera-corners {
     --wzc-live-radius: var(--wzc-camera-square-radius);
   }
