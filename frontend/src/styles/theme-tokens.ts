@@ -359,6 +359,8 @@ export const themeTokens = /* @__PURE__ */ css`
     --wzc-activity-popover-shadow: var(--wzc-popover-shadow);
 
     --wzc-media-overlay-color: var(--ha-color-neutral-90, #e6e6e6);
+    --wzc-media-overlay-outline-icon-color: #fff;
+    --wzc-media-overlay-outline-icon-stroke: #000;
     --wzc-media-overlay-surface: var(--ha-color-neutral-05, #111111);
     --wzc-media-overlay-opacity: 72%;
     --wzc-media-overlay-hover-opacity: 84%;

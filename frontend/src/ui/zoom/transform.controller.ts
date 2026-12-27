@@ -48,6 +48,7 @@ interface MediaZoomCallbacks {
 /** Owns media zoom, bounded pan, gestures, and lifecycle cleanup. */
 export class ZoomTransformController implements ReactiveController {
   private _basePresentationScale = 1;
+  private _fullscreenFit?: "cover" | "contain";
   private _animateNextTransform = false;
   private _dragStart?: DragStart;
   private _gestureMoved = false;
@@ -96,7 +97,7 @@ export class ZoomTransformController implements ReactiveController {
 
   public get transform(): string {
     const { panX, panY, scale } = this._presentationTransform();
-    return `translate3d(${panX}px, ${panY}px, 0) scale(${scale * this._basePresentationScale})`;
+    return `translate3d(${panX}px, ${panY}px, 0) scale(${scale * this._effectiveBaseScale})`;
   }
 
   public get zoomed(): boolean {
@@ -104,7 +105,25 @@ export class ZoomTransformController implements ReactiveController {
   }
 
   public get pannable(): boolean {
-    return this.scale * this._basePresentationScale > MIN_ZOOM;
+    return this.scale * this._effectiveBaseScale > MIN_ZOOM;
+  }
+
+  private get _effectiveBaseScale(): number {
+    if (!this._fullscreenFit) return this._basePresentationScale;
+    if (this._fullscreenFit === "contain") return MIN_ZOOM;
+    const ratio = this._mediaHeightRatio;
+    const { _surfaceWidth: width, _surfaceHeight: height } = this;
+    if (!ratio || !width || !height) return MIN_ZOOM;
+    const relativeRatio = height / width / ratio;
+    return Math.max(relativeRatio, 1 / relativeRatio);
+  }
+
+  public setFullscreenFit(fit: "cover" | "contain" | undefined): void {
+    if (this._fullscreenFit === fit) return;
+    this._fullscreenFit = fit;
+    this._clampPan();
+    this._renderPresentation();
+    this._host.requestUpdate();
   }
 
   public setBasePresentationScale(scale: number): void {
@@ -173,8 +192,13 @@ export class ZoomTransformController implements ReactiveController {
         this._surfaceHeight = entry.contentRect.height;
       }
       if (!this.stageResizeActive) this._clampPan();
-      if (this._panX !== previousPanX || this._panY !== previousPanY) {
+      if (
+        this._fullscreenFit === "cover" ||
+        this._panX !== previousPanX ||
+        this._panY !== previousPanY
+      ) {
         this._renderPresentation();
+        if (this._fullscreenFit === "cover") this._host.requestUpdate();
       }
     });
     this._resizeObserver.observe(surface);
@@ -573,7 +597,7 @@ export class ZoomTransformController implements ReactiveController {
     panY: number,
     userScale: number,
   ): Point {
-    const scale = userScale * this._basePresentationScale;
+    const scale = userScale * this._effectiveBaseScale;
     if (scale <= MIN_ZOOM) return { x: 0, y: 0 };
     const width = this._surfaceWidth;
     const height = this._surfaceHeight;

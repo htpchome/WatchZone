@@ -56,6 +56,32 @@ export const cameraLiveViewStyles = css`
     border-radius: 0;
   }
 
+  .viewport:popover-open {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+    background: var(--wzc-live-background);
+    --wzc-live-fit: contain;
+  }
+
+  .viewport:popover-open .media-surface {
+    touch-action: none;
+  }
+
+  .viewport:popover-open .source-indicator {
+    margin-block-start: var(--wzc-safe-area-inset-top, 0px);
+    margin-inline-end: calc(8px + var(--wzc-safe-area-inset-right, 0px));
+  }
+
   .media-surface {
     position: relative;
     grid-column: 1 / -1;

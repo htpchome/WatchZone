@@ -24,14 +24,16 @@ import {
   englishLocalize,
   type LocalizeFunction,
 } from "../../../core/localization";
+import { CLIENT_PROFILE } from "../../../core/client-profile";
+import { PresentationLayerController } from "../../../ui/presentation-layer.controller";
 import { DeviceProfileController } from "../../../core/device-profile";
 import type { ToastNotice, ToastSeverity } from "../../../ui/toast/manager";
 import "../../../ui/badge";
-import type {
-  CameraControlAction,
-  CameraControlEventDetail,
+import {
+  CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT,
+  type CameraControlAction,
+  type CameraControlEventDetail,
 } from "../controls-overlay";
-import "../controls-overlay";
 import {
   MediaSourceStatusController,
   type MediaSourceStatus,
@@ -146,6 +148,13 @@ export class CameraLivePresentation extends LitElement {
   };
 
   public cameraSession?: CameraSessionContext;
+
+  private _expandedViewport?: HTMLElement;
+  private _fullscreenOrientation?: MediaQueryList;
+  private readonly _fullscreenLayer = new PresentationLayerController(
+    this,
+    () => this._syncFullscreenFit(),
+  );
 
   private _activeVideo?: HTMLVideoElement;
   private _attachedWebRtcVideo?: HTMLVideoElement;
@@ -317,6 +326,74 @@ export class CameraLivePresentation extends LitElement {
     document.addEventListener("visibilitychange", this._handleVisibilityChange);
   }
 
+  private get _companionFullscreenSupported(): boolean {
+    return (
+      CLIENT_PROFILE.isCompanionApp &&
+      (CLIENT_PROFILE.isIOS || CLIENT_PROFILE.isAndroid) &&
+      CLIENT_PROFILE.isMobile &&
+      this.overlayInteractionEnabled &&
+      !this.positioningPreview &&
+      "showPopover" in HTMLElement.prototype
+    );
+  }
+
+  private readonly _toggleCompanionFullscreen = (): void => {
+    if (this._expandedViewport) {
+      this._closeCompanionFullscreen();
+      return;
+    }
+    if (!this.active || !this._companionFullscreenSupported) return;
+    const viewport = this.renderRoot.querySelector<HTMLElement>(".viewport");
+    if (!viewport) return;
+    viewport.setAttribute("popover", "manual");
+    viewport.showPopover();
+    this._expandedViewport = viewport;
+    this._fullscreenLayer.activate(viewport);
+    this._fullscreenOrientation = window.matchMedia("(orientation: portrait)");
+    this._fullscreenOrientation.addEventListener(
+      "change",
+      this._syncFullscreenFit,
+    );
+    document.addEventListener("keydown", this._handleFullscreenEscape, true);
+    this._syncFullscreenFit();
+    this._overlay.reveal();
+    this.requestUpdate();
+  };
+
+  private readonly _handleFullscreenEscape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    this._closeCompanionFullscreen();
+  };
+
+  private readonly _syncFullscreenFit = (): void => {
+    this._zoom.setFullscreenFit(
+      this._expandedViewport
+        ? this._fullscreenOrientation?.matches
+          ? "cover"
+          : "contain"
+        : undefined,
+    );
+  };
+
+  private _closeCompanionFullscreen(): void {
+    const viewport = this._expandedViewport;
+    if (!viewport) return;
+    this._expandedViewport = undefined;
+    this._fullscreenLayer.deactivate();
+    this._fullscreenOrientation?.removeEventListener(
+      "change",
+      this._syncFullscreenFit,
+    );
+    this._fullscreenOrientation = undefined;
+    document.removeEventListener("keydown", this._handleFullscreenEscape, true);
+    if (viewport.matches(":popover-open")) viewport.hidePopover();
+    viewport.removeAttribute("popover");
+    this._syncFullscreenFit();
+    this.requestUpdate();
+  }
+
   public disconnectedCallback(): void {
     document.removeEventListener(
       "visibilitychange",
@@ -328,6 +405,7 @@ export class CameraLivePresentation extends LitElement {
     // after the current task, so route changes retain no element-owned work.
     queueMicrotask(() => {
       if (this.isConnected || generation !== this._disconnectGeneration) return;
+      this._closeCompanionFullscreen();
       this._cancelWebRtcAdvanceObserver();
       this._detachWebRtcVideo();
       this._webRtcAttachment.release();
@@ -345,6 +423,11 @@ export class CameraLivePresentation extends LitElement {
   };
 
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (
+      this._expandedViewport &&
+      (!this.active || !this._companionFullscreenSupported)
+    )
+      this._closeCompanionFullscreen();
     if (changed.has("active") || changed.has("displayZoomEnabled"))
       this._zoom.setActive(this.active && this.displayZoomEnabled);
     if (changed.has("posterUrl")) {
@@ -394,7 +477,7 @@ export class CameraLivePresentation extends LitElement {
       this._overlay.visible;
     return staticHtml`
       <div
-        class="viewport media-overlay-layout"
+        class="viewport media-overlay-layout ${this._expandedViewport ? "swiper-no-swiping" : ""}"
         tabindex=${this.displayZoomEnabled ? "0" : nothing}
         aria-label=${
           this.displayZoomEnabled
@@ -446,6 +529,8 @@ export class CameraLivePresentation extends LitElement {
                 .entityId=${this.zoomKey}
                 .mediaAvailable=${this.positioningPreview || this.selected !== undefined}
                 .visible=${this.suspended || this.externalOverlayVisible || this._overlay.visible}
+                .companionFullscreenActive=${Boolean(this._expandedViewport)}
+                .companionFullscreenSupported=${this._companionFullscreenSupported}
                 .fullscreenActive=${this._controls.fullscreenActive}
                 .fullscreenSupported=${this._controls.fullscreenSupported()}
                 .muted=${this.muted}
@@ -466,6 +551,7 @@ export class CameraLivePresentation extends LitElement {
                 .suspendSupported=${this.suspendSupported}
                 .suspended=${this.suspended}
                 @camera-control=${this._handleCameraControl}
+                @${unsafeStatic(CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT)}=${this._toggleCompanionFullscreen}
                 @${mediaOverlayInteractionEvent}=${this._handleOverlayControlInteraction}
               ></${controlsTag}>`
             : nothing

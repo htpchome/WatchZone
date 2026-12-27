@@ -86,6 +86,10 @@ export class ZoomController implements ReactiveController {
     this._zoom.setBasePresentationScale(scale);
   }
 
+  public setFullscreenFit(fit: "cover" | "contain" | undefined): void {
+    this._zoom.setFullscreenFit(fit);
+  }
+
   public setMediaDimensions(width: number, height: number): void {
     this._zoom.setMediaDimensions(width, height);
   }

@@ -20,6 +20,8 @@ import "../../ui/media-overlay/controls";
 import type { CameraSessionContext } from "../camera-session-context";
 import { cameraControlsStyles } from "./controls-overlay.styles";
 
+export const CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT = `${CAMERA_CONTROLS_TAG}-expand`;
+
 const mediaControlsTag = unsafeStatic(MEDIA_CONTROLS_TAG);
 const mediaControlEvent = unsafeStatic(MEDIA_CONTROL_EVENT);
 
@@ -71,6 +73,8 @@ export class CameraControls extends LitElement {
     holdOverlay: { attribute: false },
     entityId: { attribute: false },
     combined: { attribute: false },
+    companionFullscreenActive: { attribute: false, type: Boolean },
+    companionFullscreenSupported: { attribute: false, type: Boolean },
     fullscreenActive: { attribute: false, type: Boolean },
     fullscreenSupported: { attribute: false, type: Boolean },
     muted: { attribute: false, type: Boolean },
@@ -119,6 +123,8 @@ export class CameraControls extends LitElement {
     this.requestUpdate();
   }
 
+  public companionFullscreenActive = false;
+  public companionFullscreenSupported = false;
   public fullscreenActive = false;
   public fullscreenSupported = false;
   public muted = true;
@@ -180,10 +186,51 @@ export class CameraControls extends LitElement {
       .holdOverlay=${this.holdOverlay}
       .label=${this.localize("camera.controls")}
       .visible=${this.visible}
-      .viewportEdge=${this.fullscreenActive}
+      .viewportEdge=${this.fullscreenActive || this.companionFullscreenActive}
       @${mediaControlEvent}=${this._handleControl}
-    ></${mediaControlsTag}>`;
+    ></${mediaControlsTag}>
+    ${this._renderCompanionFullscreen()}`;
   }
+
+  private _renderCompanionFullscreen() {
+    if (!this.companionFullscreenSupported) return;
+    const expanded = this.companionFullscreenActive;
+    if (!expanded && (!this.mediaAvailable || this.suspended)) return;
+    const label = this.localize(
+      expanded
+        ? "media_player.exit_fullscreen"
+        : "media_player.enter_fullscreen",
+    );
+    return staticHtml`
+      <button
+        type="button"
+        class="video-expand swiper-no-swiping"
+        ?hidden=${!this.visible}
+        data-expanded=${expanded}
+        aria-label=${label}
+        title=${label}
+        @click=${this._toggleCompanionFullscreen}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <g class="video-expand-bars">
+            <rect x="1.6196" y="1.6539" width="21.1" height="3.9141" rx="1.0583" />
+            <rect x="1.5583" y="18.528" width="21.1" height="3.9141" rx="1.0583" />
+          </g>
+          <path d=${
+            expanded
+              ? "m10 15.529h1.5v2h1v-2h1.5l-2-2-2 2m4-7h-1.5v-2h-1v2h-1.5l2 2 2-2m-6 3v1h8v-1z"
+              : "m11.779 6.75-3 3h2.25v4.5h-2.25l3 3 3-3h-2.25v-4.5h2.25z"
+          }
+          />
+        </svg>
+      </button>
+    `;
+  }
+
+  private readonly _toggleCompanionFullscreen = (event: MouseEvent): void => {
+    event.stopPropagation();
+    this.dispatchEvent(new Event(CAMERA_COMPANION_FULLSCREEN_TOGGLE_EVENT));
+  };
 
   private _controlDescriptor(
     control: ControlDefinition,
