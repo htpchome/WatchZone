@@ -159,9 +159,9 @@ describe("PTZ component", () => {
     context.publish({}, cameraSession());
 
     await vi.waitFor(() =>
-      expect(
-        element.shadowRoot?.querySelectorAll("button[data-direction]"),
-      ).toHaveLength(2),
+      expect(element.shadowRoot?.querySelectorAll("button.wedge")).toHaveLength(
+        2,
+      ),
     );
     const up =
       element.shadowRoot?.querySelector<HTMLButtonElement>("button.up");
@@ -279,9 +279,9 @@ describe("PTZ component", () => {
         "camera.front",
       ),
     );
-    expect(
-      element.shadowRoot?.querySelectorAll("button[data-direction]"),
-    ).toHaveLength(4);
+    expect(element.shadowRoot?.querySelectorAll("button.wedge")).toHaveLength(
+      4,
+    );
   });
 
   it("preserves a user expansion after the overlay hides", async () => {
@@ -324,7 +324,7 @@ describe("PTZ component", () => {
     expect(element.expanded).toBe(true);
     expect(
       element.shadowRoot
-        ?.querySelector(".ptz-control")
+        ?.querySelector(".ptz-overlay-controls")
         ?.classList.contains("visible"),
     ).toBe(false);
     context.publish(owner, cameraSession());
@@ -364,7 +364,9 @@ describe("PTZ component", () => {
     await element.updateComplete;
     expect(element.expanded).toBe(false);
     expect(
-      element.shadowRoot?.querySelector(".ptz-control")?.hasAttribute("hidden"),
+      element.shadowRoot
+        ?.querySelector(".ptz-overlay-controls")
+        ?.hasAttribute("hidden"),
     ).toBe(true);
     element.remove();
     expect(context.overlayActions("camera.front")).toHaveLength(0);

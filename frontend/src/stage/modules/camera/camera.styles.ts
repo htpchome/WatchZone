@@ -264,6 +264,7 @@ const cameraPrivateStyles = css`
   .camera-overlay-lower > slot,
   .camera-overlay-center {
     display: grid;
+    grid-row: 1;
     grid-auto-columns: max-content;
     grid-auto-flow: column;
     align-items: end;
@@ -285,6 +286,7 @@ const cameraPrivateStyles = css`
   slot[name="controls-trailing"] {
     grid-column: 3;
     justify-self: end;
+    margin-right: var(--wzc-control-dock-gap);
   }
 
   :host([overlay-buttons-position="left"]) slot[name="controls-leading"] {
@@ -295,6 +297,8 @@ const cameraPrivateStyles = css`
   :host([overlay-buttons-position="left"]) slot[name="controls-trailing"] {
     grid-column: 1;
     justify-self: start;
+    margin-right: 0;
+    margin-left: var(--wzc-control-dock-gap);
   }
 
   .camera-carousel.square-camera-corners {

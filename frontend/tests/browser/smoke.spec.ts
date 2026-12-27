@@ -9768,6 +9768,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
     .first();
   const talkButton = talk.locator("button.inactive");
   const ptzControl = ptz.locator(".ptz-control");
+  const ptzDial = ptz.locator(".ptz-dial");
   const ptzTrigger = selectedLiveViewport.locator(
     'wzc-media-controls button[data-control="wzc-ptz"]',
   );
@@ -9977,7 +9978,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   await expect(ptzControl).toBeHidden();
   await selectedLiveViewport.hover({ force: true });
   await ptzTrigger.click();
-  await expect(ptzControl).toHaveClass(/\bexpanded\b/);
+  await expect(ptz).toHaveAttribute("expanded", "");
   const expansionFrames = await ptzControl.evaluate(async (element) => {
     const frames: Array<{
       computedWidth: string;
@@ -10017,9 +10018,9 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   await selectedLiveViewport.hover({ force: true });
   await ptzControl.hover({ force: true });
   await ptzCollapse.click();
-  await expect(ptzControl).toHaveAttribute("hidden", "");
+  await expect(ptzControl).toBeHidden();
   await ptzTrigger.click();
-  await expect(ptzControl).toHaveClass(/\bexpanded\b/);
+  await expect(ptz).toHaveAttribute("expanded", "");
   await selectedLiveViewport.hover({ force: true });
   await ptzControl.hover({ force: true });
   await expect(ptz).toHaveAttribute(
@@ -10174,7 +10175,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   expect(lowerArea.left).toBeCloseTo(leftArea.right, 1);
   expect(lowerArea.right).toBeCloseTo(rightArea.left, 1);
   expect(lowerArea.bottom).toBeCloseTo(metadataArea.top, 1);
-  expect(ptzHostBox.x + ptzHostBox.width).toBeCloseTo(lowerArea.right, 0);
+  expect(lowerArea.right - (ptzHostBox.x + ptzHostBox.width)).toBeCloseTo(8, 0);
   expect(controlsSlotBox.x).toBeCloseTo(cameraBox.x, 1);
   expect(controlsSlotBox.y).toBeCloseTo(cameraBox.y, 1);
   expect(controlsSlotBox.width).toBeCloseTo(cameraBox.width, 1);
@@ -10199,11 +10200,15 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   expect(
     currentPtzControlBox.y + currentPtzControlBox.height,
   ).toBeLessThanOrEqual(cameraBox.y + cameraBox.height);
-  expect(
-    currentPtzControlBox.x +
-      currentPtzControlBox.width / 2 -
-      (ptzHostBox.x + ptzHostBox.width / 2),
-  ).toBeCloseTo(0, 0);
+  const ptzDialBox = (await ptzDial.boundingBox())!;
+  expect(currentPtzControlBox.x + currentPtzControlBox.width / 2).toBeCloseTo(
+    ptzDialBox.x + ptzDialBox.width / 2,
+    0,
+  );
+  expect(currentPtzControlBox.x + currentPtzControlBox.width).toBeCloseTo(
+    ptzHostBox.x + ptzHostBox.width,
+    0,
+  );
   expect(
     currentPtzControlBox.y +
       currentPtzControlBox.height / 2 -
@@ -10673,7 +10678,7 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   await expect(activeTalkCenter).toBeVisible();
   await selectedLiveViewport.hover();
   await ptzTrigger.click();
-  await expect(ptzControl).toHaveClass(/\bexpanded\b/);
+  await expect(ptz).toHaveAttribute("expanded", "");
   await activeTalkCenter.click();
   await expect(talkButton).toBeVisible();
   const lowerAreaBox = await page
@@ -10683,10 +10688,11 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
   expect(lowerAreaBox).not.toBeNull();
   expect(restoredPtzHostBox).not.toBeNull();
   if (!lowerAreaBox || !restoredPtzHostBox) return;
-  expect(restoredPtzHostBox.x + restoredPtzHostBox.width).toBeCloseTo(
-    lowerAreaBox.x + lowerAreaBox.width,
-    0,
-  );
+  expect(
+    lowerAreaBox.x +
+      lowerAreaBox.width -
+      (restoredPtzHostBox.x + restoredPtzHostBox.width),
+  ).toBeCloseTo(8, 0);
   const sharedControlSize = await ptzTrigger.evaluate(
     (button) =>
       Number.parseFloat(
@@ -11056,12 +11062,14 @@ test("keeps toolbar talk while light follows the resizing camera overlay", async
         mobileLightBox.y + mobileLightBox.height,
         0,
       );
-      expect(mobilePtzBox.x + mobilePtzBox.width).toBeCloseTo(
-        mobileLowerAreaBox.x + mobileLowerAreaBox.width,
-        0,
-      );
-      expect(mobilePtzBox.width * 1.5).toBeCloseTo(ptzHostBox.width, 1);
-      expect(mobilePtzBox.height * 1.5).toBeCloseTo(ptzHostBox.height, 1);
+      expect(
+        mobileLowerAreaBox.x +
+          mobileLowerAreaBox.width -
+          (mobilePtzBox.x + mobilePtzBox.width),
+      ).toBeCloseTo(8, 0);
+      const mobileDial = (await ptzDial.boundingBox())!;
+      expect(mobileDial.width * 1.5).toBeCloseTo(ptzDialBox.width, 1);
+      expect(mobileDial.height * 1.5).toBeCloseTo(ptzDialBox.height, 1);
       const mobileHandleVisualTop = await mobileResizeHandle.evaluate(
         (element) => {
           const handle = element.getBoundingClientRect();

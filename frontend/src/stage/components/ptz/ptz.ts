@@ -273,12 +273,7 @@ export class PtzComponent extends LitElement {
         .notices=${this._toasts.notices}
       ></${toastRegionTag}>
       <div
-        class=${[
-          "ptz-control",
-          "circle-pad",
-          this.expanded ? "expanded" : "",
-          visible ? "visible" : "",
-        ]
+        class=${["ptz-overlay-controls", visible ? "visible" : ""]
           .filter(Boolean)
           .join(" ")}
         ?hidden=${!this.expanded}
@@ -287,9 +282,17 @@ export class PtzComponent extends LitElement {
         aria-label=${this.expanded ? this.localize("ptz.controls") : nothing}
         ?inert=${!this.expanded || !visible}
       >
-        ${this._renderPad(capability, "overlay")}
+        <div class="ptz-dial">
+          <div class="ptz-control">
+            <div class="circle-pad">${this._renderPad("overlay")}</div>
+            ${this._renderPresetToggle(capability)}
+          </div>
+        </div>
+        <div class="ptz-zoom">
+          ${this._renderLensButton("zoom_in", "+", "zoom-button")}
+          ${this._renderLensButton("zoom_out", "−", "zoom-button")}
+        </div>
       </div>
-      ${this._fullscreen && visible ? this._renderPresetToggle(capability) : nothing}
       ${this._presetsOpen && !this._nativePresetMenu ? this._renderPresetMenu(capability) : nothing}
     </div>`;
   }
@@ -311,9 +314,12 @@ export class PtzComponent extends LitElement {
     if (!this._overlayPresentation || !this.expanded) return;
     const control =
       this.renderRoot.querySelector<HTMLElement>(".ptz-control") ?? undefined;
+    const overlay =
+      this.renderRoot.querySelector<HTMLElement>(".ptz-overlay-controls") ??
+      undefined;
     this._controlVisibilityMotion.update(
-      control,
-      control?.classList.contains("visible") ?? false,
+      overlay,
+      overlay?.classList.contains("visible") ?? false,
     );
     if (changed.has("expanded")) this._panelMotion.cancel();
     if (
@@ -428,7 +434,7 @@ export class PtzComponent extends LitElement {
           role="group"
           aria-label=${this.localize("ptz.controls")}
         >
-          ${this._renderPad(capability, "panel")}
+          ${this._renderPad("panel")}
         </div>
         ${
           this._session.supportsDirection("focus_in")
@@ -469,10 +475,7 @@ export class PtzComponent extends LitElement {
     </div>`;
   }
 
-  private _renderPad(
-    capability: PtzCapability,
-    presentation: "overlay" | "panel",
-  ) {
+  private _renderPad(presentation: "overlay" | "panel") {
     return html`${DIRECTIONS.map(({ direction, icon }) => {
       const supported = this._session.supportsDirection(direction);
       return supported
@@ -496,12 +499,12 @@ export class PtzComponent extends LitElement {
         : nothing;
     })}
     ${
-      presentation === "overlay" && !this._fullscreen
-        ? this._renderPresetToggle(capability)
-        : html`<div class="center-hub">
+      presentation === "panel"
+        ? html`<div class="center-hub">
             ${this._renderLensButton("zoom_in", "+", "center-half top")}
             ${this._renderLensButton("zoom_out", "−", "center-half bottom")}
           </div>`
+        : nothing
     }`;
   }
 
@@ -533,6 +536,7 @@ export class PtzComponent extends LitElement {
     </button>`;
     if (!native) return trigger;
     return html`<ha-dropdown
+      class="preset-anchor"
       placement="top"
       .open=${this._presetsOpen}
       @wa-show=${() => this._setPresetsOpen(true)}

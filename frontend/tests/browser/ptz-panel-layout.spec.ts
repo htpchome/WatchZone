@@ -362,10 +362,12 @@ test("PTZ shares toggle styling and overlay hiding without collapsed artifacts",
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(dial).toBeHidden();
-  await expect(dial).toHaveAttribute("hidden", "");
+  await expect(fixture.locator(".ptz-overlay-controls")).toHaveAttribute(
+    "hidden",
+    "",
+  );
   for (const visible of [false, true, false, true]) {
     await setVisibility(visible);
-    await expect(dial).toHaveCSS("display", "none");
     await expect(dial).toBeHidden();
   }
   expect(errors).toEqual([]);

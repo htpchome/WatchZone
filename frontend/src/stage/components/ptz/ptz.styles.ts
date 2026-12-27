@@ -21,6 +21,10 @@ export const ptzStyles = css`
     }
   }
 
+  :host([presentation="overlay"]) {
+    inline-size: max-content;
+  }
+
   :host([presentation="overlay"]:not([expanded])) {
     display: none;
   }
@@ -110,11 +114,15 @@ export const ptzStyles = css`
     block-size: var(--wzc-ptz-drawer-control-size);
   }
 
+  .preset-anchor,
   .preset-toggle {
     position: absolute;
     z-index: 2;
     inset: 50% auto auto 50%;
     translate: -50% -50%;
+  }
+
+  .preset-toggle {
     display: grid;
     place-items: center;
     inline-size: max(30px, var(--wzc-ptz-pad-center-size));
@@ -194,16 +202,12 @@ export const ptzStyles = css`
     inset: auto;
     right: calc(
       var(--wzc-safe-area-inset-right, 0px) +
-        var(--wzc-camera-side-lane-inline-size)
+        var(--wzc-camera-side-lane-inline-size) + var(--wzc-control-dock-gap)
     );
     bottom: calc(
       var(--wzc-safe-area-inset-bottom, 0px) +
         var(--wzc-camera-overlay-metadata-row-size)
     );
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    gap: var(--wzc-control-dock-gap);
     inline-size: max-content;
     block-size: auto;
     margin: 0;
@@ -217,23 +221,20 @@ export const ptzStyles = css`
     right: auto;
     left: calc(
       var(--wzc-safe-area-inset-left, 0px) +
-        var(--wzc-camera-side-lane-inline-size)
+        var(--wzc-camera-side-lane-inline-size) + var(--wzc-control-dock-gap)
     );
-    flex-direction: row;
   }
 
-  .ptz-layer ha-dropdown {
-    pointer-events: auto;
+  .preset-anchor {
+    inline-size: max(30px, var(--wzc-ptz-pad-center-size));
+    block-size: max(30px, var(--wzc-ptz-pad-center-size));
   }
 
-  .ptz-layer:popover-open .preset-toggle {
+  .preset-anchor .preset-toggle {
     position: static;
     translate: none;
-    inline-size: var(--wzc-camera-control-size);
-    block-size: var(--wzc-camera-control-size);
-    color: var(--wzc-ptz-overlay-pad-color);
-    border-color: var(--wzc-ptz-overlay-pad-divider-color);
-    pointer-events: auto;
+    inline-size: 100%;
+    block-size: 100%;
   }
 
   .circle-pad {
@@ -247,9 +248,12 @@ export const ptzStyles = css`
     box-shadow: var(--wzc-ptz-pad-shadow);
   }
 
-  .ptz-control {
-    grid-column: 1;
-    grid-row: 1;
+  .ptz-overlay-controls {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: var(--wzc-control-dock-gap);
+    color: var(--wzc-ptz-overlay-pad-color);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -273,7 +277,7 @@ export const ptzStyles = css`
 
   /* Paint only the dividers behind the wedges; a solid pad would erase
      the shared overlay transparency in both normal and hover states. */
-  .ptz-control::before {
+  .ptz-control .circle-pad::before {
     position: absolute;
     inset: 0;
     content: "";
@@ -293,16 +297,36 @@ export const ptzStyles = css`
       );
   }
 
-  .ptz-control.expanded {
+  .ptz-dial {
+    position: relative;
+  }
+
+  .ptz-dial,
+  .ptz-control {
     inline-size: var(--wzc-ptz-overlay-size);
     block-size: var(--wzc-ptz-overlay-size);
   }
 
-  .ptz-control[hidden] {
+  .ptz-control {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+  }
+
+  .ptz-control .circle-pad {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  :host([drawer-side="left"]) .ptz-overlay-controls {
+    flex-direction: row;
+  }
+
+  .ptz-overlay-controls[hidden] {
     display: none;
   }
 
-  .ptz-control.expanded.visible {
+  .ptz-overlay-controls.visible {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
@@ -375,13 +399,39 @@ export const ptzStyles = css`
     translate: 0 -50%;
   }
 
+  .ptz-zoom {
+    display: grid;
+    --wzc-ptz-zoom-gap: calc(var(--wzc-control-dock-gap) / 2);
+    gap: var(--wzc-ptz-zoom-gap);
+  }
+
+  .zoom-button {
+    inline-size: var(--wzc-camera-control-size);
+    block-size: min(
+      var(--wzc-camera-control-size),
+      calc((var(--wzc-ptz-overlay-size) - var(--wzc-ptz-zoom-gap)) / 2)
+    );
+    padding: 0;
+    color: inherit;
+    background: var(--wzc-ptz-pad-center-background);
+    border: 1px solid var(--wzc-ptz-pad-divider-color);
+    border-radius: var(--wzc-radius-small);
+    font-size: var(--wzc-ptz-pad-zoom-font-size);
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+  }
+
   .wedge:active,
+  .zoom-button:active,
   .center-half:active {
     color: var(--wzc-ptz-pad-active-color);
     background: var(--wzc-ptz-pad-active-background);
   }
 
   .wedge:focus-visible,
+  .zoom-button:focus-visible,
   .center-half:focus-visible {
     background: var(--wzc-ptz-pad-hover-background);
     outline: none;

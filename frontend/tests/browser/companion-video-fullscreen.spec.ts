@@ -3,8 +3,12 @@ import { installPreview } from "./preview-fixture";
 
 test.use({ hasTouch: true });
 
-for (const platform of ["iOS", "Android"] as const) {
-  test(`Companion video stays expanded through rotation on ${platform}`, async ({
+for (const [platform, railSide] of [
+  ["iOS", "left"],
+  ["Android", "right"],
+  ["Android", "left"],
+] as const) {
+  test(`Companion video stays expanded through rotation on ${platform} with the rail on the ${railSide}`, async ({
     page,
   }) => {
     await page.addInitScript((platform) => {
@@ -23,8 +27,8 @@ for (const platform of ["iOS", "Android"] as const) {
     await installPreview(page, 390, false, 844, {
       realMedia: true,
       liveMediaFixture: "live-presentation-4x3.mp4",
-      ptzDrawerSide: platform === "iOS" ? "left" : undefined,
-      ptzOverlaySide: platform === "Android" ? "right" : undefined,
+      ptzDrawerSide: platform === "iOS" ? railSide : undefined,
+      ptzOverlaySide: platform === "Android" ? railSide : undefined,
       ptzPresets: platform === "Android" ? ["Entrance", "Porch"] : undefined,
       stageFlow: {
         default: ["default-stage"],
@@ -54,7 +58,7 @@ for (const platform of ["iOS", "Android"] as const) {
     const cornerGap = async () => {
       const bounds = (await viewport.boundingBox())!;
       const button = (await toggle.boundingBox())!;
-      return platform === "iOS"
+      return railSide === "left"
         ? bounds.x + bounds.width - button.x - button.width
         : button.x - bounds.x;
     };
@@ -67,6 +71,8 @@ for (const platform of ["iOS", "Android"] as const) {
     const light = camera.locator(".light-trigger");
     const ptzToggle = player.locator('[data-control="wzc-ptz"]');
     const dial = ptz.locator(".ptz-control");
+    const zoomIn = ptz.getByRole("button", { name: "Zoom in" });
+    const zoomOut = ptz.getByRole("button", { name: "Zoom out" });
     const larger = async () => (await dial.boundingBox())!.width;
     const checkSide = async (control: typeof dial, side: "left" | "right") => {
       const bounds = (await viewport.boundingBox())!;
@@ -75,7 +81,7 @@ for (const platform of ["iOS", "Android"] as const) {
       expect(side === "left" ? offset : -offset).toBeLessThan(0);
     };
     await expect(light).toBeVisible();
-    await checkSide(light, platform === "iOS" ? "right" : "left");
+    await checkSide(light, railSide === "left" ? "right" : "left");
     await expect.poll(cornerGap).toBeCloseTo(8, 0);
     await toggle.tap();
     await expect
@@ -91,9 +97,22 @@ for (const platform of ["iOS", "Android"] as const) {
     if (platform === "Android") {
       if (!(await ptzToggle.isVisible()))
         await player.locator("#more-control").tap();
+      const beforeLight = await light.boundingBox();
       await ptzToggle.tap();
       await expect(dial).toBeVisible();
-      await checkSide(dial, "right");
+      await checkSide(dial, railSide);
+      const railButton = (await player
+        .locator('[data-control="mute"]')
+        .boundingBox())!;
+      await expect
+        .poll(async () => {
+          const pad = (await dial.boundingBox())!;
+          return railSide === "left"
+            ? pad.x - railButton.x - railButton.width
+            : railButton.x - pad.x - pad.width;
+        })
+        .toBeGreaterThanOrEqual(7);
+      expect(await light.boundingBox()).toEqual(beforeLight);
     }
     await toggle.tap();
     await expect
@@ -107,7 +126,7 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect(ptz.locator(".ptz-layer:popover-open")).toBeVisible();
     await expect(ptz.locator(".ptz-drawer")).toHaveCount(0);
     await expect.poll(larger).toBeCloseTo(160, 0);
-    await checkSide(dial, platform === "iOS" ? "left" : "right");
+    await checkSide(dial, railSide);
     const padPosition = await dial.boundingBox();
     await page.mouse.move(150, 330);
     await page.mouse.down();
@@ -120,21 +139,31 @@ for (const platform of ["iOS", "Android"] as const) {
       .poll(() => viewport.boundingBox())
       .toEqual({ x: 0, y: 0, width: 844, height: 390 });
     await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
-    await checkSide(dial, platform === "iOS" ? "left" : "right");
-    await dial.getByRole("button", { name: "Zoom in" }).tap();
+    if (!(await zoomIn.isVisible()))
+      await viewport.tap({ position: { x: 422, y: 120 } });
+    await expect(zoomIn).toBeVisible();
+    await checkSide(dial, railSide);
+    const pad = (await dial.boundingBox())!;
+    const zoom = (await zoomIn.boundingBox())!;
+    expect(
+      railSide === "left"
+        ? zoom.x - pad.x - pad.width
+        : pad.x - zoom.x - zoom.width,
+    ).toBeGreaterThanOrEqual(7);
+    await zoomIn.tap();
     await expect.poll(async () => (await matrix()).scale).toBeGreaterThan(1);
-    await dial.getByRole("button", { name: "Zoom out" }).tap();
+    await zoomOut.tap();
     await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
     if (platform === "iOS") {
-      await ptz.getByRole("button", { name: "Move camera to Entrance" }).tap();
+      await dial.getByRole("button", { name: "Move camera to Entrance" }).tap();
     } else {
-      const presets = ptz.getByRole("button", { name: "Camera presets" });
+      const presets = dial.getByRole("button", { name: "Camera presets" });
       const entrance = ptz.getByRole("menuitem", { name: "Entrance" });
       await presets.tap();
       await entrance.press("Escape");
       await expect(entrance).toBeHidden();
       await expect(viewport).toHaveAttribute("popover", "manual");
-      await presets.tap();
+      await presets.press("Enter");
       await entrance.tap();
     }
     await expect
@@ -148,8 +177,13 @@ for (const platform of ["iOS", "Android"] as const) {
     await expect
       .poll(() => viewport.boundingBox())
       .toEqual({ x: 0, y: 0, width: 390, height: 844 });
-    await page.mouse.move(120, 240);
-    await expect(toggle.locator("svg")).toHaveCSS("opacity", "1");
+    const expandIcon = toggle.locator("svg");
+    if (
+      (await expandIcon.evaluate((icon) => getComputedStyle(icon).opacity)) !==
+      "1"
+    )
+      await viewport.tap({ position: { x: 190, y: 120 } });
+    await expect(expandIcon).toHaveCSS("opacity", "1");
     await page.mouse.dblclick(190, 400);
     await expect(toggle.locator("svg")).toHaveCSS("opacity", "0.52", {
       timeout: 6000,
