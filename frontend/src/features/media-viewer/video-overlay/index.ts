@@ -4,6 +4,7 @@ import {
   RECORDED_MEDIA_DIMENSIONS_EVENT,
   RECORDED_VIDEO_CLOSE_EVENT,
 } from "../../../core/constants";
+import { isMediaFullscreenActive } from "../../../core/fullscreen";
 import type { HomeAssistantApi } from "../../../core/home-assistant";
 import {
   englishLocalize,
@@ -154,6 +155,8 @@ export class RecordedMediaVideoOverlay extends LitElement {
       this._observer = new ResizeObserver(this._syncGeometry);
       const card = this._layer.ownerCard;
       if (card) this._observer.observe(card);
+      document.addEventListener("fullscreenchange", this._syncGeometry);
+      document.addEventListener("webkitfullscreenchange", this._syncGeometry);
       window.addEventListener("resize", this._syncGeometry);
       window.addEventListener("scroll", this._syncGeometry, true);
       dialog.focus({ preventScroll: true });
@@ -229,6 +232,9 @@ export class RecordedMediaVideoOverlay extends LitElement {
     const dialog = this._dialog();
     const bounds = this._anchor()?.getActiveCameraStageRect();
     if (!dialog || !bounds) return;
+    const spaceBelow = window.innerHeight - bounds.bottom - 8;
+    const dockDetails = spaceBelow < 120 && isMediaFullscreenActive();
+    dialog.toggleAttribute("data-dock-details", dockDetails);
     const appearance = this._anchor()?.getActiveCameraStageAppearance?.();
     const radius =
       appearance?.rounded === false ? "0px" : "var(--wzc-live-radius)";
@@ -250,7 +256,7 @@ export class RecordedMediaVideoOverlay extends LitElement {
     );
     dialog.style.setProperty(
       "--wzc-recorded-details-max-height",
-      `${Math.max(120, window.innerHeight - bounds.bottom - 8)}px`,
+      `${dockDetails ? Math.min(bounds.height * 0.6, bounds.height - 96) : Math.max(120, spaceBelow)}px`,
     );
   };
 
@@ -276,6 +282,8 @@ export class RecordedMediaVideoOverlay extends LitElement {
   private _dismiss(): void {
     this._observer?.disconnect();
     this._observer = undefined;
+    document.removeEventListener("fullscreenchange", this._syncGeometry);
+    document.removeEventListener("webkitfullscreenchange", this._syncGeometry);
     window.removeEventListener("resize", this._syncGeometry);
     window.removeEventListener("scroll", this._syncGeometry, true);
     this._layer.deactivate();

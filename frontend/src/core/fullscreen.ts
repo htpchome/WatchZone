@@ -34,12 +34,16 @@ export function dispatchCameraNativeFullscreenChange(
 }
 
 /** Shared browser fullscreen capability boundary for live and recorded media. */
-export function isMediaFullscreenActive(video?: HTMLVideoElement): boolean {
+export function isMediaFullscreenActive(
+  video?: HTMLVideoElement,
+  target?: HTMLElement | null,
+): boolean {
   const documentObject = document as FullscreenDocument;
   const fullscreenVideo = video as FullscreenVideo | undefined;
   return Boolean(
-    document.fullscreenElement ||
-    documentObject.webkitFullscreenElement ||
+    (target
+      ? target.matches(":is(:fullscreen, :-webkit-full-screen)")
+      : document.fullscreenElement || documentObject.webkitFullscreenElement) ||
     (fullscreenVideo?.webkitDisplayingFullscreen &&
       fullscreenVideo.webkitPresentationMode !== "picture-in-picture"),
   );
@@ -62,10 +66,15 @@ export function mediaFullscreenSupported(
 export async function toggleMediaFullscreen(
   target: HTMLElement | null | undefined,
   video?: HTMLVideoElement,
+  scopeToTarget = false,
 ): Promise<boolean> {
   const documentObject = document as FullscreenDocument;
   const fullscreenTarget = target as FullscreenElement | null | undefined;
-  if (document.fullscreenElement || documentObject.webkitFullscreenElement) {
+  if (
+    (document.fullscreenElement || documentObject.webkitFullscreenElement) &&
+    (!scopeToTarget ||
+      fullscreenTarget?.matches(":is(:fullscreen, :-webkit-full-screen)"))
+  ) {
     if (document.exitFullscreen) await document.exitFullscreen();
     else await documentObject.webkitExitFullscreen?.();
     return false;

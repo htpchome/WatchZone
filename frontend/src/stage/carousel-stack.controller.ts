@@ -107,7 +107,8 @@ export class CarouselStackController {
   ): HTMLElement | undefined {
     const slot = camera?.parentElement;
     const container = slot?.parentElement;
-    if (!container?.matches(".stage-grid, .stage-container")) return undefined;
+    if (!slot || !container?.matches(".stage-grid, .stage-container"))
+      return undefined;
     const stackIds = new Set(
       this._nodes
         .filter((node) => node.targetModuleId === cameraId)
@@ -121,15 +122,27 @@ export class CarouselStackController {
     );
     if (!stacks.length) return undefined;
 
+    // The shell also owns downstream dialogs opened by the carousel.
+    const shell = container.closest<HTMLElement>(".shell");
+    if (!shell) return undefined;
     if (prepare) {
-      for (const child of children) {
-        child.toggleAttribute(
-          "data-stage-fullscreen-item",
-          child === slot || stacks.includes(child),
-        );
+      for (const item of shell.querySelectorAll(
+        "[data-stage-fullscreen-item]",
+      )) {
+        item.removeAttribute("data-stage-fullscreen-item");
+      }
+      for (const item of [slot, ...stacks]) {
+        item.setAttribute("data-stage-fullscreen-item", "");
+      }
+      for (
+        let track: Element | null = container;
+        track && track !== shell;
+        track = track.parentElement
+      ) {
+        track.setAttribute("data-stage-fullscreen-item", "");
       }
     }
-    return container;
+    return shell;
   }
 
   public accessories(node: StageStackNode): StageComponentNode[] {

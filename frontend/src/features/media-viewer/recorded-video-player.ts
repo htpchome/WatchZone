@@ -1001,7 +1001,10 @@ export class RecordedVideoPlayer extends LitElement {
     const volume = this._volumeControllable
       ? finiteVolume(video?.volume)
       : this._volume;
-    const fullscreenActive = isMediaFullscreenActive(video);
+    const fullscreenActive = isMediaFullscreenActive(
+      video,
+      this._playerFrame(),
+    );
     const pictureInPictureActive = isPictureInPictureActive(video);
     if (
       muted === this._muted &&
@@ -1235,7 +1238,7 @@ export class RecordedVideoPlayer extends LitElement {
       return;
     }
     try {
-      await toggleMediaFullscreen(playerFrame, video);
+      await toggleMediaFullscreen(playerFrame, video, true);
     } catch {
       this._reportControlError(this.localize("media_player.fullscreen_failed"));
     }

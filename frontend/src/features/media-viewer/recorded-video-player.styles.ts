@@ -61,13 +61,17 @@ export const recordedVideoPlayerStyles = css`
 
   .details-viewport {
     position: absolute;
-    inset-block-start: calc(100% - var(--wzc-recorded-details-radius, 0px));
+    inset-block-start: var(
+      --wzc-recorded-details-top,
+      calc(100% - var(--wzc-recorded-details-radius, 0px))
+    );
+    inset-block-end: var(--wzc-recorded-details-bottom, auto);
     inset-inline: 0;
     /* Clip the upward-moving panel at its seam while preserving side/bottom
        shadows. Only the panel itself contributes interactive hit targets. */
     clip-path: inset(0 -100vmax -100vmax);
     visibility: hidden;
-    z-index: 1;
+    z-index: var(--wzc-recorded-details-layer, 1);
   }
   .details-panel {
     box-sizing: border-box;

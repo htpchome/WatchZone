@@ -35,6 +35,11 @@ export const videoOverlayStyles = css`
     border-radius: inherit;
     overflow: hidden;
   }
+  dialog[data-dock-details] wzc-recorded-video-player {
+    --wzc-recorded-details-top: auto;
+    --wzc-recorded-details-bottom: 44px;
+    --wzc-recorded-details-layer: 3;
+  }
   wzc-recorded-video-player {
     --wzc-recorded-overlay-handle-size: 18px;
   }
