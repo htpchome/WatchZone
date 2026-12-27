@@ -303,10 +303,7 @@ for (const view of ["sections", "panel"] as const) {
           preview_page: { show_meta: false },
         });
       });
-      await expect(card.locator("wzc-camera-preview")).not.toHaveAttribute(
-        "data-preview-meta",
-        "",
-      );
+      await expect(preview.locator(".metadata")).toHaveCount(0);
       await expect
         .poll(async () => {
           const outer = (await card.boundingBox())!;
@@ -352,26 +349,18 @@ test("Landscape Full Stage places Activity beside the camera and camera previews
   await expect(activity.locator('[data-module-type="toolbar"]')).toBeVisible();
   await expect(activity.locator("wzc-reviews")).toBeVisible();
   await expect(preview.locator("[data-entity-id]")).toHaveCount(8);
-  await expect
-    .poll(() =>
-      preview
-        .locator(".tiles")
-        .evaluate(
-          (element) =>
-            getComputedStyle(element).gridTemplateColumns.split(" ").length,
-        ),
-    )
-    .toBe(4);
+  const columnCount = () =>
+    preview
+      .locator(".tiles")
+      .evaluate(
+        (element) =>
+          getComputedStyle(element).gridTemplateColumns.split(" ").length,
+      );
+  await expect.poll(columnCount).toBe(4);
   await preview.getByRole("button", { name: "Fewer columns" }).click();
-  await expect(preview.locator("wzc-camera-preview")).toHaveAttribute(
-    "data-preview-columns",
-    "3",
-  );
+  await expect.poll(columnCount).toBe(3);
   await preview.getByRole("button", { name: "More columns" }).click();
-  await expect(preview.locator("wzc-camera-preview")).toHaveAttribute(
-    "data-preview-columns",
-    "4",
-  );
+  await expect.poll(columnCount).toBe(4);
   const moreColumns = preview.getByRole("button", { name: "More columns" });
   const fewerColumns = preview.getByRole("button", { name: "Fewer columns" });
   for (let columns = 4; columns < 8; columns++) await moreColumns.click();

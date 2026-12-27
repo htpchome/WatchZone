@@ -50,7 +50,6 @@ export const cardStyles = css`
     --wzc-activity-list-min-block-size: 0px;
     --wzc-recording-list-min-block-size: 0px;
     --wzc-export-list-min-block-size: 0px;
-    min-block-size: 0;
   }
 
   :host(.height-mode-fit-viewport) {
@@ -104,7 +103,6 @@ export const cardStyles = css`
   ha-card.card-picker-preview-shell {
     display: block;
     block-size: auto;
-    min-block-size: 0;
     padding: 0;
   }
 
@@ -215,7 +213,6 @@ export const cardStyles = css`
     position: fixed !important;
     top: var(--wzc-immersive-viewport-top, 0px) !important;
     left: var(--wzc-immersive-viewport-left, 0px) !important;
-    box-sizing: border-box;
     inline-size: var(--wzc-immersive-viewport-width, 100dvw) !important;
     max-inline-size: none !important;
     block-size: var(--wzc-immersive-viewport-height, 100dvh) !important;
@@ -242,10 +239,8 @@ export const cardStyles = css`
   }
 
   :host(.companion-landscape-immersive) .companion-stage-dialog > .shell {
-    inline-size: 100%;
     block-size: 100% !important;
     height: 100% !important;
-    min-block-size: 0;
     container-type: size;
   }
 

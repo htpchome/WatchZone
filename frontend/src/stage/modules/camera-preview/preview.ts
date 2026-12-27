@@ -348,14 +348,9 @@ export class CameraPreviewModule extends LitElement {
                     this._groupMenuOpen = false;
                 }}
               >
-                ${[
-                  { value: "", label: allCameras },
-                  ...groups.map((group) => ({
-                    value: group.id,
-                    label: groupLabel(group),
-                  })),
-                ].map(
-                  ({ value, label }) => html`
+                ${[null, ...groups].map((group) => {
+                  const value = group?.id ?? "";
+                  return html`
                     <button
                       class="option"
                       type="button"
@@ -363,15 +358,13 @@ export class CameraPreviewModule extends LitElement {
                       @click=${() => {
                         this._groups.select(value);
                         this._groupMenuOpen = false;
-                        this.renderRoot
-                          .querySelector<HTMLElement>(".group-trigger")
-                          ?.focus();
+                        this._groupTrigger?.focus();
                       }}
                     >
-                      ${label}
+                      ${group ? groupLabel(group) : allCameras}
                     </button>
-                  `,
-                )}
+                  `;
+                })}
               </div>
             `
           : nothing
@@ -425,18 +418,14 @@ export class CameraPreviewModule extends LitElement {
     </button>`;
   }
 
+  private get _groupTrigger(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(".group-trigger");
+  }
+
   protected updated(): void {
     if (!this.isConnected) return;
-    const trigger =
-      this.renderRoot.querySelector<HTMLElement>(".group-trigger");
+    const trigger = this._groupTrigger;
     if (trigger) void syncHomeAssistantButtonPopup(trigger);
-    if (this.config.targetModuleId) {
-      this.dataset.previewColumns = String(this._grid.columns);
-      this.toggleAttribute(
-        "data-preview-meta",
-        this.config.preview_page.show_meta,
-      );
-    }
     const selection = this.config.targetModuleId ? undefined : this.selection;
     if (
       this._publishedSelection !== selection ||
