@@ -1,8 +1,9 @@
 import { css } from "lit";
 import { responsiveWidths } from "../../../styles/responsive-widths";
+import { mediaOverlayControlButtonStyles } from "../../../ui/controls/overlay-control.styles";
 import { anchoredPopoverSurfaceStyles } from "../../../ui/popover/surface.styles";
 
-export const ptzStyles = css`
+const ptzComponentStyles = css`
   ${anchoredPopoverSurfaceStyles}
   :host {
     --wzc-ptz-overlay-size: var(--wzc-ptz-panel-size);
@@ -114,19 +115,23 @@ export const ptzStyles = css`
     block-size: var(--wzc-ptz-drawer-control-size);
   }
 
-  .preset-anchor,
-  .preset-toggle {
+  .preset-anchor {
+    --wzc-ptz-preset-size: max(30px, calc(var(--wzc-ptz-overlay-size) * 0.34));
     position: absolute;
     z-index: 2;
     inset: 50% auto auto 50%;
     translate: -50% -50%;
+    inline-size: var(--wzc-ptz-preset-size);
+    block-size: var(--wzc-ptz-preset-size);
+    line-height: 0;
   }
 
   .preset-toggle {
     display: grid;
     place-items: center;
-    inline-size: max(30px, var(--wzc-ptz-pad-center-size));
-    block-size: max(30px, var(--wzc-ptz-pad-center-size));
+    box-sizing: border-box;
+    inline-size: var(--wzc-ptz-preset-size);
+    block-size: var(--wzc-ptz-preset-size);
     padding: 0;
     color: inherit;
     background: var(--wzc-ptz-overlay-pad-center-background);
@@ -225,18 +230,6 @@ export const ptzStyles = css`
     );
   }
 
-  .preset-anchor {
-    inline-size: max(30px, var(--wzc-ptz-pad-center-size));
-    block-size: max(30px, var(--wzc-ptz-pad-center-size));
-  }
-
-  .preset-anchor .preset-toggle {
-    position: static;
-    translate: none;
-    inline-size: 100%;
-    block-size: 100%;
-  }
-
   .circle-pad {
     position: relative;
     box-sizing: border-box;
@@ -332,6 +325,10 @@ export const ptzStyles = css`
     pointer-events: auto;
   }
 
+  .ptz-overlay-controls.visible[data-dimmed] {
+    opacity: var(--wzc-media-overlay-dimmed-opacity);
+  }
+
   button {
     margin: 0;
     font: inherit;
@@ -401,37 +398,22 @@ export const ptzStyles = css`
 
   .ptz-zoom {
     display: grid;
-    --wzc-ptz-zoom-gap: calc(var(--wzc-control-dock-gap) / 2);
-    gap: var(--wzc-ptz-zoom-gap);
+    gap: calc(var(--wzc-control-dock-gap) / 2);
   }
 
-  .zoom-button {
-    inline-size: var(--wzc-camera-control-size);
-    block-size: min(
-      var(--wzc-camera-control-size),
-      calc((var(--wzc-ptz-overlay-size) - var(--wzc-ptz-zoom-gap)) / 2)
-    );
-    padding: 0;
-    color: inherit;
-    background: var(--wzc-ptz-pad-center-background);
-    border: 1px solid var(--wzc-ptz-pad-divider-color);
-    border-radius: var(--wzc-radius-small);
-    font-size: var(--wzc-ptz-pad-zoom-font-size);
-    font-weight: 700;
-    line-height: 1;
-    cursor: pointer;
-    touch-action: none;
+  .ptz-zoom .control-button {
+    --wzc-control-size: calc(var(--wzc-camera-control-size) * 0.78);
+    --wzc-control-icon-size: calc(var(--wzc-camera-control-icon-size) * 0.78);
+    --wzc-control-touch-action: none;
   }
 
   .wedge:active,
-  .zoom-button:active,
   .center-half:active {
     color: var(--wzc-ptz-pad-active-color);
     background: var(--wzc-ptz-pad-active-background);
   }
 
   .wedge:focus-visible,
-  .zoom-button:focus-visible,
   .center-half:focus-visible {
     background: var(--wzc-ptz-pad-hover-background);
     outline: none;
@@ -640,3 +622,5 @@ export const ptzStyles = css`
     }
   }
 `;
+
+export const ptzStyles = [mediaOverlayControlButtonStyles, ptzComponentStyles];

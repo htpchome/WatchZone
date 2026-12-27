@@ -172,7 +172,7 @@ export class PtzComponent extends LitElement {
       cameraChanged ||
       hidden ||
       !camera?.available ||
-      !camera.overlayVisible ||
+      (!this._fullscreen && !camera.overlayVisible) ||
       !this.expanded ||
       !this._overlayPresentation ||
       (this._session.capability?.presets.length ?? 0) < 2
@@ -257,7 +257,9 @@ export class PtzComponent extends LitElement {
     }
     const visible =
       this.expanded &&
-      (camera.overlayVisible || this._activeDirection !== undefined);
+      (this._fullscreen ||
+        camera.overlayVisible ||
+        this._activeDirection !== undefined);
     return staticHtml`<div class="ptz-layer"
       popover=${this._fullscreen ? "manual" : nothing}
       @click=${this._stopPropagation} @dblclick=${this._stopPropagation}
@@ -277,6 +279,7 @@ export class PtzComponent extends LitElement {
           .filter(Boolean)
           .join(" ")}
         ?hidden=${!this.expanded}
+        ?data-dimmed=${this._fullscreen && !camera.overlayVisible}
         role=${this.expanded ? "group" : nothing}
         aria-hidden=${this.expanded && visible ? "false" : "true"}
         aria-label=${this.expanded ? this.localize("ptz.controls") : nothing}
@@ -285,12 +288,18 @@ export class PtzComponent extends LitElement {
         <div class="ptz-dial">
           <div class="ptz-control">
             <div class="circle-pad">${this._renderPad("overlay")}</div>
-            ${this._renderPresetToggle(capability)}
+            ${
+              capability.presets.length
+                ? html`<div class="preset-anchor">
+                    ${this._renderPresetToggle(capability)}
+                  </div>`
+                : nothing
+            }
           </div>
         </div>
         <div class="ptz-zoom">
-          ${this._renderLensButton("zoom_in", "+", "zoom-button")}
-          ${this._renderLensButton("zoom_out", "−", "zoom-button")}
+          ${this._renderLensButton("zoom_in", "+", "control-button", "plus")}
+          ${this._renderLensButton("zoom_out", "−", "control-button", "minus")}
         </div>
       </div>
       ${this._presetsOpen && !this._nativePresetMenu ? this._renderPresetMenu(capability) : nothing}
@@ -380,6 +389,7 @@ export class PtzComponent extends LitElement {
     this._setPresetsOpen(false);
     if (this._activeDirection === direction) return;
     this._activeDirection = direction;
+    if (this._fullscreen) this._overlay.reveal();
     this.requestUpdate();
     void this._session.start(direction, this._overlayPresentation);
   }
@@ -510,7 +520,6 @@ export class PtzComponent extends LitElement {
 
   private _renderPresetToggle(capability: PtzCapability) {
     const presets = capability.presets;
-    if (presets.length === 0) return nothing;
     const label = this.localize(
       presets.length === 1 ? "ptz.preset" : "ptz.presets",
       { preset: presets[0]! },
@@ -536,7 +545,6 @@ export class PtzComponent extends LitElement {
     </button>`;
     if (!native) return trigger;
     return html`<ha-dropdown
-      class="preset-anchor"
       placement="top"
       .open=${this._presetsOpen}
       @wa-show=${() => this._setPresetsOpen(true)}
@@ -642,6 +650,7 @@ export class PtzComponent extends LitElement {
     direction: "zoom_in" | "zoom_out" | "focus_in" | "focus_out",
     label: string,
     classes: string,
+    icon?: IconName,
   ) {
     const accessibleLabel =
       direction === "focus_in" || direction === "focus_out"
@@ -661,12 +670,13 @@ export class PtzComponent extends LitElement {
       @keydown=${this._press.handleKeyDown}
       @keyup=${this._press.handleKeyUp}
     >
-      ${label}
+      ${icon ? renderIcon(icon) : label}
     </button>`;
   }
 
   private async _recallPreset(preset: string): Promise<void> {
     if (this._activePreset !== undefined) return;
+    if (this._fullscreen) this._overlay.reveal();
     const generation = ++this._presetGeneration;
     this._activePreset = preset;
     this.requestUpdate();

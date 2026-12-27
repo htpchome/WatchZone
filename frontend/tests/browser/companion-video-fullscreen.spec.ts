@@ -24,6 +24,47 @@ for (const [platform, railSide] of [
         value: undefined,
       });
     }, platform);
+    const nativePresets = platform === "Android" && railSide === "left";
+    if (nativePresets) {
+      await page.addInitScript(() => {
+        customElements.define("ha-dropdown-item", class extends HTMLElement {});
+        customElements.define(
+          "ha-dropdown",
+          class extends HTMLElement {
+            set open(open: boolean) {
+              this.toggleAttribute("open", open);
+              this.shadowRoot!.querySelector("div")!.hidden = !open;
+            }
+
+            constructor() {
+              super();
+              // The HA dropdown can render without its own layout box.
+              this.attachShadow({ mode: "open" }).innerHTML = `
+                <style>
+                  :host { display: contents; }
+                  div { position: absolute; bottom: 100%; line-height: normal; }
+                </style>
+                <slot name="trigger"></slot>
+                <div role="menu" hidden><slot></slot></div>`;
+              this.addEventListener("click", this.onClick);
+            }
+
+            private readonly onClick = (event: MouseEvent) => {
+              const target = event.target as HTMLElement;
+              if (target.closest('button[slot="trigger"]')) {
+                const open = !this.hasAttribute("open");
+                this.dispatchEvent(new Event(open ? "wa-show" : "wa-hide"));
+              } else if (target.closest("ha-dropdown-item")) {
+                this.dispatchEvent(
+                  new CustomEvent("wa-select", { detail: { item: target } }),
+                );
+                this.dispatchEvent(new Event("wa-hide"));
+              }
+            };
+          },
+        );
+      });
+    }
     await installPreview(page, 390, false, 844, {
       realMedia: true,
       liveMediaFixture: "live-presentation-4x3.mp4",
@@ -127,7 +168,32 @@ for (const [platform, railSide] of [
     await expect(ptz.locator(".ptz-drawer")).toHaveCount(0);
     await expect.poll(larger).toBeCloseTo(160, 0);
     await checkSide(dial, railSide);
-    const padPosition = await dial.boundingBox();
+    const padPosition = (await dial.boundingBox())!;
+    const preset = dial.locator("button.preset-toggle");
+    const verifyPresetCenter = async () => {
+      const pad = (await dial.boundingBox())!;
+      const trigger = (await preset.boundingBox())!;
+      expect(trigger.width).toBeCloseTo(pad.width * 0.34, 0);
+      expect(trigger.height).toBeCloseTo(trigger.width, 0);
+      expect(trigger.x + trigger.width / 2).toBeCloseTo(
+        pad.x + pad.width / 2,
+        0,
+      );
+      expect(trigger.y + trigger.height / 2).toBeCloseTo(
+        pad.y + pad.height / 2,
+        0,
+      );
+    };
+    await verifyPresetCenter();
+    const mute = player.locator('[data-control="mute"]');
+    expect((await zoomIn.boundingBox())!.width).toBeCloseTo(
+      (await mute.boundingBox())!.width * 0.78,
+      0,
+    );
+    const overlayBackground = await mute.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    await expect(zoomIn).toHaveCSS("background-color", overlayBackground);
     await page.mouse.move(150, 330);
     await page.mouse.down();
     await page.mouse.move(235, 330, { steps: 5 });
@@ -143,6 +209,7 @@ for (const [platform, railSide] of [
       await viewport.tap({ position: { x: 422, y: 120 } });
     await expect(zoomIn).toBeVisible();
     await checkSide(dial, railSide);
+    await verifyPresetCenter();
     const pad = (await dial.boundingBox())!;
     const zoom = (await zoomIn.boundingBox())!;
     expect(
@@ -156,6 +223,9 @@ for (const [platform, railSide] of [
     await expect.poll(matrix).toEqual({ scale: 1, panX: 0 });
     if (platform === "iOS") {
       await dial.getByRole("button", { name: "Move camera to Entrance" }).tap();
+    } else if (nativePresets) {
+      await preset.tap();
+      await ptz.getByRole("menu").getByText("Entrance", { exact: true }).tap();
     } else {
       const presets = dial.getByRole("button", { name: "Camera presets" });
       const entrance = ptz.getByRole("menuitem", { name: "Entrance" });
@@ -189,6 +259,16 @@ for (const [platform, railSide] of [
       timeout: 6000,
     });
     await expect(toggle).toBeVisible();
+    const ptzOverlay = ptz.locator(".ptz-overlay-controls");
+    await expect(ptzOverlay).toHaveCSS("opacity", "0.52");
+    await expect(zoomIn).toBeVisible();
+    const zoomBefore = (await matrix()).scale;
+    await zoomIn.tap();
+    await expect
+      .poll(async () => (await matrix()).scale)
+      .toBeGreaterThan(zoomBefore);
+    await expect(ptzOverlay).toHaveCSS("opacity", "1");
+    await expect(expandIcon).toHaveCSS("opacity", "1");
     await toggle.tap();
     await expect.poll(() => viewport.boundingBox()).toEqual(original);
     await expect(ptz.locator(".ptz-layer:popover-open")).toHaveCount(0);

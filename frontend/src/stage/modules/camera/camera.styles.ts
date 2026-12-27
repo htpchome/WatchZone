@@ -252,8 +252,6 @@ const cameraPrivateStyles = css`
     position: absolute;
     inset-inline: var(--wzc-camera-side-lane-inline-size);
     inset-block-end: var(--wzc-camera-overlay-metadata-row-size);
-    --wzc-camera-control-size: var(--wzc-camera-lower-control-size);
-    --wzc-camera-control-icon-size: var(--wzc-camera-lower-control-icon-size);
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     align-items: end;
@@ -271,6 +269,12 @@ const cameraPrivateStyles = css`
     gap: var(--wzc-control-dock-gap);
     min-inline-size: 0;
     pointer-events: none;
+  }
+
+  slot[name="controls-leading"],
+  .camera-overlay-center {
+    --wzc-camera-control-size: var(--wzc-camera-lower-control-size);
+    --wzc-camera-control-icon-size: var(--wzc-camera-lower-control-icon-size);
   }
 
   slot[name="controls-leading"] {
